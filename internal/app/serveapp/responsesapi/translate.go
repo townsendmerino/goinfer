@@ -86,54 +86,109 @@ func InputToMessages(raw json.RawMessage) ([]wirecore.ChatMessage, error) {
 	return msgs, nil
 }
 
-// Content converts a Responses message content into a chat message content: plain text when no input_image is present,
-// or an ordered chat content array of text and image_url parts. Images referenced by file_id are refused.
+// Content converts a Responses message content into a chat message content: plain text when no input_image or
+// input_audio part is present, or an ordered chat content array of text, image_url and input_audio parts. Media
+// referenced by file_id is refused; this server stores no files.
 func Content(raw json.RawMessage) (json.RawMessage, error) {
 	var parts []struct {
-		Type     string          `json:"type"`
-		Text     string          `json:"text"`
-		ImageURL json.RawMessage `json:"image_url"`
-		FileID   string          `json:"file_id"`
+		Type       string          `json:"type"`
+		Text       string          `json:"text"`
+		ImageURL   json.RawMessage `json:"image_url"`
+		AudioURL   string          `json:"audio_url"`
+		InputAudio *inputAudio     `json:"input_audio"`
+		Format     json.RawMessage `json:"format"`
+		FileID     string          `json:"file_id"`
 	}
 	if json.Unmarshal(raw, &parts) != nil {
 		return wirecore.RawStr(ContentText(raw)), nil
 	}
-	hasImage := false
+	hasMedia := false
 	for _, p := range parts {
-		hasImage = hasImage || p.Type == "input_image"
+		hasMedia = hasMedia || p.Type == "input_image" || p.Type == "input_audio"
 	}
-	if !hasImage {
+	if !hasMedia {
 		return wirecore.RawStr(ContentText(raw)), nil
 	}
 	type imageURL struct {
 		URL string `json:"url"`
 	}
 	type chatPart struct {
-		Type     string    `json:"type"`
-		Text     string    `json:"text,omitempty"`
-		ImageURL *imageURL `json:"image_url,omitempty"`
+		Type       string      `json:"type"`
+		Text       string      `json:"text,omitempty"`
+		ImageURL   *imageURL   `json:"image_url,omitempty"`
+		InputAudio *inputAudio `json:"input_audio,omitempty"`
 	}
 	out := make([]chatPart, 0, len(parts))
 	for _, p := range parts {
-		if p.Type != "input_image" {
+		switch p.Type {
+		case "input_image":
+			if p.FileID != "" {
+				return nil, fmt.Errorf("input_image by file_id is not supported (this server stores no files); send image_url as a base64 data: URI")
+			}
+			var url string
+			if json.Unmarshal(p.ImageURL, &url) != nil {
+				var u imageURL
+				_ = json.Unmarshal(p.ImageURL, &u)
+				url = u.URL
+			}
+			if url == "" {
+				return nil, fmt.Errorf("input_image needs image_url (a base64 data: URI)")
+			}
+			out = append(out, chatPart{Type: "image_url", ImageURL: &imageURL{URL: url}})
+		case "input_audio":
+			ia, err := audioPart(p.InputAudio, p.AudioURL, p.Format, p.FileID)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, chatPart{Type: "input_audio", InputAudio: ia})
+		default:
 			out = append(out, chatPart{Type: "text", Text: p.Text})
-			continue
 		}
-		if p.FileID != "" {
-			return nil, fmt.Errorf("input_image by file_id is not supported (this server stores no files); send image_url as a base64 data: URI")
-		}
-		var url string
-		if json.Unmarshal(p.ImageURL, &url) != nil {
-			var u imageURL
-			_ = json.Unmarshal(p.ImageURL, &u)
-			url = u.URL
-		}
-		if url == "" {
-			return nil, fmt.Errorf("input_image needs image_url (a base64 data: URI)")
-		}
-		out = append(out, chatPart{Type: "image_url", ImageURL: &imageURL{URL: url}})
 	}
 	return json.Marshal(out)
+}
+
+// inputAudio is chat's input_audio payload: base64 data (or a data: URI) and a format name such as "wav".
+type inputAudio struct {
+	Data   string `json:"data"`
+	Format string `json:"format"`
+}
+
+// audioPart reads a Responses input_audio part in either documented shape, the nested input_audio {data, format} or a
+// flat audio_url data: URI with an optional format, into chat's input_audio payload. The decode and the format check
+// are chat's (media.ContentPartsImages), so both routes accept and refuse the same clips.
+func audioPart(nested *inputAudio, audioURL string, format json.RawMessage, fileID string) (*inputAudio, error) {
+	switch {
+	case fileID != "":
+		return nil, fmt.Errorf("input_audio by file_id is not supported (this server stores no files); send audio_url as a base64 data: URI")
+	case nested != nil && nested.Data != "":
+		return nested, nil
+	case audioURL == "":
+		return nil, fmt.Errorf("input_audio needs audio_url (a base64 data: URI) or input_audio.data")
+	case !strings.HasPrefix(audioURL, "data:"):
+		return nil, fmt.Errorf("input_audio audio_url must be a base64 data: URI (server-side URL fetch is not supported)")
+	}
+	return &inputAudio{Data: audioURL, Format: audioFormatName(format)}, nil
+}
+
+// audioFormatName maps a flat part's format, a name ("wav") or an object naming a media type ({"type": "audio/wav"}),
+// to chat's format name; an unknown media type passes through so chat's refusal names it.
+func audioFormatName(raw json.RawMessage) string {
+	var name string
+	if json.Unmarshal(raw, &name) == nil {
+		return name
+	}
+	var obj struct {
+		Type string `json:"type"`
+	}
+	_ = json.Unmarshal(raw, &obj)
+	switch obj.Type {
+	case "audio/wav", "audio/wave", "audio/x-wav":
+		return "wav"
+	case "audio/mpeg", "audio/mp3":
+		return "mp3"
+	}
+	return obj.Type
 }
 
 // ToolOutputText flattens a function_call_output's output field: a plain string when it is one, content-part text
