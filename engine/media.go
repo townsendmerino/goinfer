@@ -46,6 +46,12 @@ type mediaModel interface {
 
 var _ mediaModel = (*decoder.Model)(nil)
 
+// GenerateMedia starts req, whose Media is set, on m without a session or speculation: the generator Local.Start
+// takes for a Media request, for a caller that holds a *decoder.Model and no Local.
+func GenerateMedia(ctx context.Context, m *decoder.Model, req Request) (<-chan int, *decoder.Generation) {
+	return generateMedia(ctx, m, req)
+}
+
 // generateMedia starts req, whose Media is set, on the generator its Kind names. Media turns take no session (a
 // multimodal prompt opts out of the CPU-side prefix reuse).
 func generateMedia(ctx context.Context, m mediaModel, req Request) (<-chan int, *decoder.Generation) {

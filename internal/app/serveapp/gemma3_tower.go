@@ -95,7 +95,3 @@ func resolveGemma3VisionQuantMetal(cfg config, note io.Writer) config {
 		"(weights in groups of 32, activations f32; -vision-quant f32 forces f16)\n", mem.GiB(free), mem.GiB(need))
 	return cfg
 }
-
-func gemma3FloatDefault(cfg config, int8Tower bool) bool {
-	return cfg.visionQuant == "" && (cfg.towerBackend() == "cuda" || cfg.towerBackend() == "metal") && !int8Tower
-}

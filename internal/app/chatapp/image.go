@@ -25,7 +25,7 @@ import (
 // preprocess (the checkpoint's pixel budget, halved) -> the vision tower (f32; on the backend's device tower when this binary has
 // one, as serve's planGridTower picks it, else the CPU) -> GenerateQwenVL, with the
 // image block spliced into the glm_ocr chat template as SPECIAL text (multimodal.SpliceImageBlock, the helper serve uses).
-// GLM-OCR is the only vision family goinfer-chat carries; goinfer-serve handles the others.
+// The other vision families take serve's media path (media.go).
 //
 // With --schema the user turn is the model's EXTRACTION prompt: the card's instruction plus the schema's JSON template
 // (constrain.TemplateFromSchema), and the schema's grammar constrains the reply. The same replace-only-if-bare rule serve
@@ -57,20 +57,6 @@ const (
 	imageDefaultMax  = 2048
 )
 
-// checkImageFlags is the flag-level validation, pure so it is testable without a model: --image is one image for one answer.
-func checkImageFlags(image, model, batch string) error {
-	if image == "" {
-		return nil
-	}
-	if batch != "" {
-		return fmt.Errorf("--image attaches one image to one answer; it cannot be combined with --batch (put image parts in a batch line's own messages through goinfer-serve)")
-	}
-	if model == "" {
-		return fmt.Errorf("--image needs --model <a GLM-OCR checkpoint directory> (zai-org/GLM-OCR)")
-	}
-	return nil
-}
-
 // isGlmOcrDir reports whether dir is a GLM-OCR checkpoint (model_type glm_ocr with a vision_config and a preprocessor config).
 func isGlmOcrDir(dir string) bool {
 	raw, err := os.ReadFile(filepath.Join(dir, "config.json"))
@@ -90,7 +76,7 @@ func isGlmOcrDir(dir string) bool {
 func loadImageInput(dir, imagePath string, maxPixels int) (*imageInput, error) {
 	fi, err := os.Stat(dir)
 	if err != nil || !fi.IsDir() || !isGlmOcrDir(dir) {
-		return nil, fmt.Errorf("--image: %q is not a GLM-OCR checkpoint directory (model_type glm_ocr with its vision tower and preprocessor_config.json); goinfer-chat's image input is GLM-OCR only, goinfer-serve handles the other vision families", dir)
+		return nil, fmt.Errorf("--image: %q is not a GLM-OCR checkpoint directory (model_type glm_ocr with its vision tower and preprocessor_config.json)", dir)
 	}
 	raw, err := os.ReadFile(imagePath)
 	if err != nil {

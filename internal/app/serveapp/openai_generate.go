@@ -21,6 +21,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/carriedids"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/jobs"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/stores"
+	"github.com/townsendmerino/goinfer/internal/app/serveapp/towerload"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/wirecore"
 	"github.com/townsendmerino/goinfer/internal/clef"
 	"github.com/townsendmerino/goinfer/internal/cost"
@@ -687,15 +688,12 @@ func (lm *loadedModel) driveVL(parent context.Context, gr genRequest, vi visionI
 	}
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
-	// The image paths take every image's span; a one-media builder (GLM-OCR, audio) sets only the first.
-	spans, grids := decoderSpans(vi.Spans), vi.Grids
-	if len(spans) == 0 {
-		spans, grids = []decoder.ImageSpan{{Pos: vi.ImgPos, Len: vi.ImgLen, Hash: vi.ImgHash}}, [][3]int{vi.Grid}
-	}
+	md := towerload.Media(vi, lm.vision)
+	spans := md.Spans
 	gr.clock.Start()
 	st := lm.genEngine().Start(cost.WithCounter(ctx, gr.clock.CostCounter()), engine.Request{
 		PromptIDs: gr.promptIDs, MaxTokens: gr.maxTokens, Sampling: decoder.SamplingParams(gr.sp),
-		Scope: gr.kvScopeFor(parent), Media: viMedia(vi, spans, grids, lm),
+		Scope: gr.kvScopeFor(parent), Media: md,
 	})
 	defer st.Close()
 	if vi.ReplyPrefix != "" {
@@ -727,22 +725,6 @@ func (lm *loadedModel) driveVL(parent context.Context, gr genRequest, vi visionI
 	}
 	logKVCopy(rep)
 	return turnResult{finish: finish, nComp: n, logprobs: rep.Logprobs, stopHit: stopHit, reused: reuseOf(rep), cancelReason: cr}, genErr(rep.Err)
-}
-
-func viMedia(vi visionInput, spans []decoder.ImageSpan, grids [][3]int, lm *loadedModel) *engine.Media {
-	md := &engine.Media{Kind: engine.MediaImage, Spans: spans, Features: vi.Features}
-	switch {
-	case vi.ASR:
-		md.Kind = engine.MediaAudio
-	case vi.Qwen:
-		g := lm.qwenGrid()
-		md.Kind, md.Grids, md.Merge, md.ImageToken, md.DeepSets = engine.MediaQwen, grids, g.Merge, g.ImgTok, vi.DeepSets
-	case vi.Gemma4:
-		md.Kind = engine.MediaGemma4
-	case vi.Causal:
-		md.Kind = engine.MediaImageCausal
-	}
-	return md
 }
 
 // streamTokens consumes a token-id channel, applying stop strings (holding back a trailing partial stop match) and
