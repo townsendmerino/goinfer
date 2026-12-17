@@ -31,7 +31,8 @@ Each cell: where the image or audio **tower** runs / where the **decoder** runs 
 a URL the server fetches) on chat's `image_url`, Anthropic's `image` and Responses' `input_image`. Audio is a 16-bit PCM
 WAV at any rate: chat's and Responses' `input_audio` (`"format": "wav"`) for Gemma 4 E2B/E4B, Qwen3-ASR and Voxtral; for
 Whisper, `POST /v1/audio/transcriptions` (`stream=true` answers with server-sent events) and `POST /v1/audio/translations`.
-Fields and limits are in `docs/server.md`.
+In the terminal, `goinfer-chat --image` takes every image family in the table and `--audio` a WAV clip for the chat audio
+families. Fields and limits are in `docs/server.md`.
 
 > **Status (2026-10-02, audited: `docs/measurements/multimodal-audit-2026-10-02.md`; table and bullets brought up to date 2026-10-06, see "2026-10-06" notes): five families read images, and the GPU story differs by family and by backend.
 > Everything below §"2026-09 update" is the June plan kept as the design record; it describes an earlier, narrower state than this block.**
@@ -74,7 +75,7 @@ Fields and limits are in `docs/server.md`.
 > - **Release binaries.** `goinfer-serve-linux-{amd64,arm64}` is built from `cuda/cmd/serve` with `CGO_ENABLED=0 -tags cuda`: **CUDA is cgo-free, so a downloaded Linux
 >   binary on an NVIDIA box does Gemma 3 images with the resident tower** (run: `encoder int8/cuda-resident`, 4.9 s for a cold image). The darwin binaries carry Metal (no tower,
 >   see above) and the Windows binaries are CPU. WebGPU is in **no** release binary: it is the one cgo build (`-tags gpu`, `gpu/cmd/serve`), and its resident tower needs
->   `--ctx` small enough to leave VRAM for it (on an 8 GB card the default aborts startup). `goinfer-chat --image` is GLM-OCR only; `demo/agent` images are Gemma 3 only (tower
+>   `--ctx` small enough to leave VRAM for it (on an 8 GB card the default aborts startup). `goinfer-chat --image` takes every family serve takes images for, and `--audio` the audio-in families, through serve's own loader (`internal/app/serveapp/towerload/towerload.go:Attach`); `demo/agent` images are Gemma 3 only (tower
 >   `cpu` or `webgpu`).
 > - **Numbers, each with its record.** CPU SigLIP tower **31.3 s/image**, recorded 2026-09-08 (`docs/benchmarks.md` §A "Vision tower CPU prefill"), not re-measured. CUDA Gemma 3
 >   tower **26.0 s -> 4.1 s/image (6.4x)**, recorded 2026-09-21 (`docs/measurements/vision-tower-mma-2026-09-21.md`; the fused kernel is the default by the owner's override,

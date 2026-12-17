@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/townsendmerino/goinfer/chat"
-	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/anthropicapi"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/towers"
 )
@@ -31,17 +30,6 @@ func (lm *loadedModel) imagesPrompt(tm *chat.Template, system string, turns []ch
 		MsgText:   msgText,
 		WrapCache: wrapCache,
 	})
-}
-
-func decoderSpans(spans []imageSpan) []decoder.ImageSpan {
-	if spans == nil {
-		return nil
-	}
-	out := make([]decoder.ImageSpan, len(spans))
-	for i, s := range spans {
-		out[i] = decoder.ImageSpan(s)
-	}
-	return out
 }
 
 func (lm *loadedModel) cachedFeatures(tower func() ([]float32, error), raw []byte, family string) func() ([]float32, error) {

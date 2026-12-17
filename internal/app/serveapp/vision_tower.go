@@ -12,15 +12,12 @@ type (
 	imageSpan     = towers.ImageSpan
 	gridTowerPlan = towers.GridTowerPlan
 
-	gemma3Vision = towers.Gemma3Vision
 	qwen25Vision = towers.Qwen25Vision
 	qwen3Vision  = towers.Qwen3Vision
 	qwen3Tower   = towers.Qwen3Tower
 	glmVision    = towers.GlmVision
 	glmOcrTower  = towers.GlmOcrTower
 	gemma4Vision = towers.Gemma4Vision
-	lfm2vlTower  = towers.Lfm2VLTower
-	pixtralTower = towers.PixtralTower
 	gemma4Audio  = towers.Gemma4Audio
 	qwenASRAudio = towers.QwenASRAudio
 	voxtralAudio = towers.VoxtralAudio
