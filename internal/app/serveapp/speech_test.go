@@ -20,9 +20,10 @@ import (
 // G-S14i1: the shapes of POST /v1/audio/transcriptions and its refusals, on a stub engine.
 
 type stubSpeech struct {
-	got  whisper.TranscribeOptions
-	n    int // samples seen
-	segs []whisper.Segment
+	got         whisper.TranscribeOptions
+	n           int // samples seen
+	segs        []whisper.Segment
+	noTranslate bool // an English-only checkpoint: no translate task
 }
 
 var stubWords = map[int]string{1: " Hello", 2: " world", 3: " -->", 4: " again"}
@@ -44,6 +45,9 @@ func (s *stubSpeech) Text(ids []int) string {
 	return b.String()
 }
 func (s *stubSpeech) HasLanguage(c string) bool { return c == "en" || c == "fr" }
+func (s *stubSpeech) HasTask(task string) bool {
+	return task == "transcribe" || task == "translate" && !s.noTranslate
+}
 func (s *stubSpeech) PromptTokens(text string) ([]int, error) {
 	if text == "unencodable" {
 		return nil, errors.New("no tokens")
@@ -233,7 +237,7 @@ func TestSpeechModels_listedInModels(t *testing.T) {
 	if len(out.Data) != 1 || out.Data[0]["id"] != "whisper-small" {
 		t.Fatalf("models: %v", out.Data)
 	}
-	if caps, _ := out.Data[0]["capabilities"].([]any); len(caps) != 1 || caps[0] != "audio.transcriptions" {
+	if caps, _ := out.Data[0]["capabilities"].([]any); len(caps) != 2 || caps[0] != "audio.transcriptions" || caps[1] != "audio.translations" {
 		t.Errorf("capabilities: %v", out.Data[0]["capabilities"])
 	}
 	if _, has := out.Data[0]["decode_path"]; has {
@@ -277,6 +281,7 @@ func (b *blockSpeech) TranscribeWith(x []float32, o whisper.TranscribeOptions) (
 }
 func (b *blockSpeech) Text([]int) string                  { return "" }
 func (b *blockSpeech) HasLanguage(string) bool            { return true }
+func (b *blockSpeech) HasTask(string) bool                { return true }
 func (b *blockSpeech) PromptTokens(string) ([]int, error) { return nil, nil }
 func (b *blockSpeech) Close() error                       { b.closed.Store(true); return nil }
 

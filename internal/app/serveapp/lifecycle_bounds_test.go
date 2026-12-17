@@ -303,6 +303,7 @@ func (fakeSpeech) TranscribeWith([]float32, whisper.TranscribeOptions) (*whisper
 }
 func (fakeSpeech) Text([]int) string                  { return "" }
 func (fakeSpeech) HasLanguage(string) bool            { return true }
+func (fakeSpeech) HasTask(string) bool                { return true }
 func (fakeSpeech) PromptTokens(string) ([]int, error) { return nil, nil }
 
 func TestSpeech_rejectsNaNTemperature(t *testing.T) {

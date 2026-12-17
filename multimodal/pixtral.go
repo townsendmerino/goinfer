@@ -1,10 +1,8 @@
 package multimodal
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
-	"image"
 	"math"
 	"os"
 	"path/filepath"
@@ -12,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/goinfer/internal/vision/imgdecode"
 	"github.com/townsendmerino/goinfer/internal/vision/imgproc"
 )
 
@@ -119,7 +118,7 @@ func PixtralResizeTarget(h, w int, c PixtralPreprocessConfig) (int, int) {
 // PixtralPreprocess decodes an image and returns it resized and normalised, channels-first [3, h, w], with h and w; its
 // patch grid is (h/patch, w/patch) and its merged grid half that.
 func PixtralPreprocess(data []byte, c PixtralPreprocessConfig) ([]float32, int, int, error) {
-	ic, _, err := image.DecodeConfig(bytes.NewReader(data))
+	ic, _, err := imgdecode.Config(data)
 	if err != nil {
 		return nil, 0, 0, fmt.Errorf("pixtral: decode image header: %w", err)
 	}
@@ -129,7 +128,7 @@ func PixtralPreprocess(data []byte, c PixtralPreprocessConfig) ([]float32, int, 
 	if slices.Contains(c.Std[:], 0) {
 		return nil, 0, 0, fmt.Errorf("pixtral: image_std contains zero (%v)", c.Std)
 	}
-	img, _, err := image.Decode(bytes.NewReader(data))
+	img, err := imgdecode.Decode(data, ic)
 	if err != nil {
 		return nil, 0, 0, fmt.Errorf("pixtral: decode image: %w", err)
 	}

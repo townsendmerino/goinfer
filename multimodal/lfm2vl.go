@@ -1,11 +1,9 @@
 package multimodal
 
 import (
-	"bytes"
 	"cmp"
 	"encoding/json"
 	"fmt"
-	"image"
 	"math"
 	"os"
 	"path/filepath"
@@ -13,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/goinfer/internal/vision/imgdecode"
 	"github.com/townsendmerino/goinfer/internal/vision/imgproc"
 )
 
@@ -182,14 +181,14 @@ func (l Lfm2VLLayout) Tokens(c Lfm2VLPreprocessConfig) []int {
 // Lfm2VLPreprocess decodes an image and lays it out as HF's processor does: resize_and_split, then rescale and
 // normalise.
 func Lfm2VLPreprocess(data []byte, c Lfm2VLPreprocessConfig) (Lfm2VLLayout, error) {
-	ic, _, err := image.DecodeConfig(bytes.NewReader(data))
+	ic, _, err := imgdecode.Config(data)
 	if err != nil {
 		return Lfm2VLLayout{}, fmt.Errorf("lfm2-vl: decode image header: %w", err)
 	}
 	if ic.Width <= 0 || ic.Height <= 0 || ic.Width > 16384 || ic.Height > 16384 || int64(ic.Width)*int64(ic.Height) > visionMaxInputPixels {
 		return Lfm2VLLayout{}, fmt.Errorf("lfm2-vl: image %dx%d out of range", ic.Width, ic.Height)
 	}
-	img, _, err := image.Decode(bytes.NewReader(data))
+	img, err := imgdecode.Decode(data, ic)
 	if err != nil {
 		return Lfm2VLLayout{}, fmt.Errorf("lfm2-vl: decode image: %w", err)
 	}
