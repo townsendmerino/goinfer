@@ -3,8 +3,9 @@
 A correctness gate for a new capability, not a benchmark: no number here is a speed claim.
 
 **Question.** Do goinfer's word timestamps (`TranscribeOptions.Words`: the checkpoint's alignment heads, per-frame
-normalisation, median filter, DTW, word grouping and punctuation merging) give the words and times transformers' ASR
-pipeline gives with `return_timestamps="word"`?
+normalisation, median filter, DTW, word grouping and punctuation merging) give the words and times transformers gives:
+`generate(return_timestamps=True, return_token_timestamps=True)` with the feature extractor's attention mask, then the ASR
+pipeline's word collation (`_decode_asr` with `return_timestamps="word"`) over its tokens and token timestamps?
 
 **Arms.** whisper-small (`~/models/whisper-small`, local NVMe), float32 on the CPU, greedy, language detected,
 `task="transcribe"`. Reference: transformers 5.11.0, torch 2.16.0 CPU, eager attention, `words_ref.py` here. goinfer:
@@ -26,6 +27,12 @@ bands as G-C1w (one case: words not identical is FAIL).
 
 **Recorded beside, not graded:** the fraction of boundaries exactly equal (to 0.01 s), the worst difference, and the clips
 whose words differ with the first differing word.
+
+**Amendment, 2026-12-17, before any gate result was read.** The reference first registered was the ASR pipeline called
+end to end. A development check on one clip found that the pipeline's own generate call decodes that clip differently
+from `model.generate` on the same features (" Apostle" against token 50244, " apostle"), which goinfer already matches
+(G-S14g3). That arm would grade the decoding, not the word timing, so the reference is the pipeline's word collation run
+over `model.generate`'s tokens and token timestamps. The bars are unchanged.
 
 **Stopping rule.** One run of each. The tolerance and bars are not moved after a result is read. A FAIL is read for its
 cause; a bug fix is a new run, and both runs are recorded in RESULTS.md.
