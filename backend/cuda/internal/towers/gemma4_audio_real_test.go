@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/townsendmerino/goinfer/internal/audio"
+	"github.com/townsendmerino/goinfer/internal/testgate"
 	"github.com/townsendmerino/goinfer/multimodal"
 )
 
@@ -18,11 +19,9 @@ import (
 // (~/models/gemma-4-E2B-unq, gemma-4-E4B-unq; never the archive) with their conformer blocks on CUDA, the subsampler before
 // and FinishBlocks after on the host, against the CPU Forward: every soft token at cosine >= 0.9999 (0.999-0.9999 parked), on
 // the three EmbeddingGemma 2 clips and the LibriSpeech clip. A checkpoint that is absent is skipped by name. Times are
-// exploratory. Heavy: GOINFER_HEAVY_TESTS=1.
+// exploratory. Heavy (testgate.RequireHeavy).
 func TestG4ATower_realTowers(t *testing.T) {
-	if os.Getenv("GOINFER_HEAVY_TESTS") != "1" {
-		t.Skip("heavy: set GOINFER_HEAVY_TESTS=1")
-	}
+	testgate.RequireHeavy(t)
 	home, _ := os.UserHomeDir()
 	ran := 0
 	for _, m := range []string{"gemma-4-E2B-unq", "gemma-4-E4B-unq"} {
