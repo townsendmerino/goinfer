@@ -140,3 +140,104 @@ func TestSessionQwenVLReal_resend(t *testing.T) {
 		})
 	}
 }
+
+// TestSessionGemma4VLReal_resend is IS-B1's tier-1 gate for Gemma 4 on the real E2B (an E-model: PLE, a shared-KV tail;
+// CPU, int8): the committed test image through goinfer's preprocessing and tower, text around it, then on one session a
+// cold turn and a byte-identical resend. Bars: the cold session turn bit-identical to the model's path, the resend reusing
+// all but the last row with its first logits bit-identical to the cold turn's, no tower call, the same greedy tokens. It logs
+// the time to the first logits of the model's path (tower rows given) and of the session's resend: exploratory, not a row.
+//
+//	GOINFER_HEAVY_TESTS=1 go test -tags realckpt ./decoder/ -run TestSessionGemma4VLReal_resend -v -timeout 60m
+func TestSessionGemma4VLReal_resend(t *testing.T) {
+	testgate.RequireHeavy(t)
+	ckpt := assetPath(t, "GOINFER_GEMMA4_E2B_UNQ")
+	png, err := os.ReadFile("../testdata/qwen35vl_preprocess_image.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg struct {
+		ImageToken int `json:"image_token_id"`
+		BOI        int `json:"boi_token_id"`
+		EOI        int `json:"eoi_token_id"`
+		SoftTokens int `json:"vision_soft_tokens_per_image"`
+	}
+	raw, err := os.ReadFile(filepath.Join(ckpt, "config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &cfg); err != nil || cfg.ImageToken == 0 || cfg.SoftTokens == 0 {
+		t.Fatalf("config: %v (%+v)", err, cfg)
+	}
+	pv, pos, err := vision.Gemma4Preprocess(png, cfg.SoftTokens)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enc, err := vision.LoadGemma4Encoder(ckpt, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t0 := time.Now()
+	feats, err := enc.Forward(pv, pos)
+	towerDur := time.Since(t0)
+	enc.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := Load(ckpt, Options{Quant: "int8"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	if !gemma4IsEModel(m.w.Arch) {
+		t.Fatal("E2B did not resolve to a Gemma 4 E-model")
+	}
+	nImg := len(feats) / m.w.Arch.HiddenDim
+	text := func(n, base int) []int {
+		ids := make([]int, n)
+		for i := range ids {
+			ids[i] = base + i
+		}
+		return ids
+	}
+	pre, post := text(24, 1000), text(40, 2000)
+	ids := slices.Concat(pre, []int{cfg.BOI}, slices.Repeat([]int{cfg.ImageToken}, nImg), []int{cfg.EOI}, post)
+	spans := []ImageSpan{{Pos: len(pre) + 1, Len: nImg, Hash: 0xfeed}}
+	t.Logf("prompt %d tokens, image %d rows, tower %v", len(ids), nImg, towerDur.Round(time.Millisecond))
+
+	run := func(s *Session, maxTokens int) (vlTurn, time.Duration) {
+		var r vlTurn
+		var first time.Duration
+		t0 := time.Now()
+		features := func() ([]float32, error) { r.towers++; return feats, nil }
+		sp := SamplingParams{Temperature: 0, LogitProcessor: func(prev []int, logits []float32) {
+			if len(prev) == 0 {
+				first, r.logits = time.Since(t0), slices.Clone(logits)
+			}
+		}}
+		var stream <-chan int
+		if s == nil {
+			stream, r.gen = m.GenerateGemma4VLSpans(context.Background(), ids, spans, features, maxTokens, sp)
+		} else {
+			stream, r.gen = s.GenerateGemma4VLSpans(context.Background(), ids, spans, features, maxTokens, sp)
+		}
+		for id := range stream {
+			r.tokens = append(r.tokens, id)
+		}
+		if err := r.gen.Err(); err != nil {
+			t.Fatal(err)
+		}
+		return r, first
+	}
+	whole, wholeFirst := run(nil, 1)
+	s := m.NewSession(0)
+	cold, _ := run(s, 8)
+	resend, resendFirst := run(s, 8)
+	checkBitEqual(t, "the cold session turn against the model's path", cold.logits, whole.logits)
+	checkReuse(t, "resend", resend, len(ids)-1, 0, 0)
+	checkBitEqual(t, "resend against the cold turn", resend.logits, cold.logits)
+	if !slices.Equal(resend.tokens, cold.tokens) {
+		t.Errorf("resend streamed %v, the cold turn %v", resend.tokens, cold.tokens)
+	}
+	t.Logf("exploratory, one pair: to the first logits, model's path %v (tower rows given), session resend %v",
+		wholeFirst.Round(time.Millisecond), resendFirst.Round(time.Millisecond))
+}
