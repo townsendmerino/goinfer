@@ -5,7 +5,7 @@
 // Contract. Run(root, backend) loads each family from root's fixtures with float32 weights, feeds it fixed synthetic
 // inputs, and returns one Case per (family, input): the SHA-256 of the output's float32 bits and whether the device path
 // attached. backend "cpu" runs every family on the CPU; a device name ("metal", "cuda", "webgpu") runs only the families
-// that backend declares (multimodal.DeclaredTowers, and multimodal.WhisperDevices for the Whisper encoders), and a
+// that backend declares (multimodal.DeclaredTowers; whisperBackends and qwenASRBackends for the Whisper and Qwen3-ASR encoders), and a
 // declared family whose device path does not attach is an error, never a CPU fallback.
 //
 // Check is the test every backend module calls: two runs must agree, and out (when not empty) receives the record. The
@@ -52,7 +52,8 @@ type Record struct {
 	Cases   []Case `json:"cases"`
 }
 
-// The Whisper encoders have their own device registry (multimodal.UseWhisperDevice), outside the tower support table.
+// The Whisper encoders and Qwen3-ASR's have their own device registries (multimodal.UseWhisperDevice, UseQwenASRDevice),
+// outside the tower support table.
 const (
 	FamilyWhisper = "whisper"
 	FamilyVoxtral = "voxtral"
@@ -83,12 +84,19 @@ func caseKey(family, input string) string { return family + "\x00" + input }
 // the registry would just omit it.
 var whisperBackends = []string{"cuda"}
 
+// qwenASRBackends are the backends that serve Qwen3-ASR's encoder layers (multimodal.UseQwenASRDevice), declared here for the
+// same reason as whisperBackends.
+var qwenASRBackends = []string{"cuda"}
+
 func (r *runner) device(family string) bool {
 	if r.backend == "cpu" {
 		return false
 	}
 	if family == FamilyWhisper || family == FamilyVoxtral {
 		return slices.Contains(whisperBackends, r.backend)
+	}
+	if family == FamilyQwenASR {
+		return slices.Contains(qwenASRBackends, r.backend)
 	}
 	if family == FamilySiglipInt8 {
 		return slices.Contains(siglipInt8Backends, r.backend)
@@ -515,20 +523,28 @@ func (r *runner) voxtral() error {
 }
 
 func (r *runner) qwenASR() error {
-	if r.backend != "cpu" {
-		return nil // no device path
+	dev := r.device(FamilyQwenASR)
+	if r.backend != "cpu" && !dev {
+		return nil
 	}
 	enc, err := audio.LoadQwenASREncoder(r.path("testdata/qwen3asr-tiny"))
 	if err != nil {
 		return fmt.Errorf("qwen3-asr: %w", err)
 	}
 	defer enc.Close()
+	if dev {
+		d, err := multimodal.UseQwenASRDevice(r.backend, enc)
+		if err != nil {
+			return fmt.Errorf("qwen3-asr on %s: %w", r.backend, err)
+		}
+		defer d.Close()
+	}
 	const T, valid = 200, 150 // feats [128][T], T a multiple of 100
 	out, n, err := enc.Forward(normal(90, 128*T, 1, 0), T, valid)
 	if err != nil {
 		return fmt.Errorf("qwen3-asr: %w", err)
 	}
-	r.add(FamilyQwenASR, fmt.Sprintf("T=%d valid=%d n=%d", T, valid, n), false, out)
+	r.add(FamilyQwenASR, fmt.Sprintf("T=%d valid=%d n=%d", T, valid, n), dev, out)
 	return nil
 }
 

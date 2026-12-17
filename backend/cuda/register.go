@@ -56,6 +56,9 @@ func init() {
 	embeddinggemma2.RegisterAudioAccelerator("cuda", func(enc *audio.Gemma4AudioEncoder) (embeddinggemma2.AudioAccelerator, error) {
 		return newG4ATower(enc)
 	})
+	multimodal.RegisterQwenASRDevice("cuda", func(enc *audio.QwenASREncoder) (audio.QwenASRDevice, error) {
+		return newQwenASRTower(enc)
+	})
 	multimodal.RegisterQwen3Tower("cuda", func(enc *vision.Qwen3VisionEncoder) (multimodal.GridTowerAccelerator, error) {
 		return newQwen3Tower(enc)
 	})

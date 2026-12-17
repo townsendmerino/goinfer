@@ -50,6 +50,10 @@ func newG4ATower(enc *audio.Gemma4AudioEncoder) (*towers.G4ATower, error) {
 	return towers.NewG4ATower(enc, towerPTX())
 }
 
+func newQwenASRTower(enc *audio.QwenASREncoder) (*towers.QwenASRTower, error) {
+	return towers.NewQwenASRTower(enc, towerPTX())
+}
+
 func newQwen3Tower(enc *vision.Qwen3VisionEncoder) (*towers.GridTower, error) {
 	return towers.NewQwen3Tower(enc, towerPTX())
 }

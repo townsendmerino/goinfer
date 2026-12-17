@@ -141,6 +141,13 @@
         "sha256": "4d6eb4426d10861f7764d48fff681d69b7160a27116f816c1de654b7a46cfda2"
       },
       {
+        "family": "qwen3-asr",
+        "input": "T=200 valid=150 n=20",
+        "device": true,
+        "values": 480,
+        "sha256": "a1d5065ea80a58e756b707fe828516f0d46d544b9f7b869eb8fa47966f4b4e14"
+      },
+      {
         "family": "siglip-int8",
         "input": "normal-9",
         "device": true,
