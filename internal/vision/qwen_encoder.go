@@ -723,7 +723,7 @@ func (e *QwenVisionEncoder) windowIndex(gridTHW [][3]int) (winIdx, cuWin []int) 
 	return winIdx, cuWin
 }
 
-// qwenFullSegments is the Qwen2.5-VL CPU tower's full-attention boundaries, a variable so a planted-defect test can
+// qwenFullSegments is the Qwen CPU towers' full-attention boundaries (Qwen2.5-VL's and Qwen3's), a variable so a planted-defect test can
 // merge a video's frame groups into one segment (G-S15b).
 var qwenFullSegments = cuSeqlensFull
 

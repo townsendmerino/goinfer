@@ -51,7 +51,10 @@ func ImageSpans(runs [][2]int, preps []ImagePrep, kind string) ([]ImageSpan, [][
 				if runs[r][1] != ln {
 					return nil, nil, fmt.Errorf("image placeholder run = %d tokens, want %d (tokenizer/template mismatch)", runs[r][1], ln)
 				}
-				spans = append(spans, ImageSpan{Pos: runs[r][0], Len: ln, Hash: p.Hash})
+				spans = append(spans, ImageSpan{Pos: runs[r][0], Len: ln, Hash: p.Hash, Video: p.Video, TimeStep: p.TimeStep})
+				if p.Video { // a Qwen3-VL frame group: a t = 1 grid of the clip's size
+					grids = append(grids, [3]int{1, p.Grid[1], p.Grid[2]})
+				}
 				r++
 			}
 			continue

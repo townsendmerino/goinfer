@@ -70,7 +70,12 @@ func QwenVideoPreprocess(frames [][]byte, cfg QwenPreprocessConfig) ([]float32, 
 
 // qwenVideoGrid is the per-frame resized size of an n-frame h x w clip under cfg, refused past MaxVideoPixels.
 func qwenVideoGrid(n, h, w int, cfg QwenPreprocessConfig) (hb, wb int, err error) {
-	if hb, wb, err = qwenResizeGrid(h, w, cfg); err != nil {
+	if cfg.FramesInBudget {
+		hb, wb, err = qwen3VideoResize(n, h, w, cfg)
+	} else {
+		hb, wb, err = qwenResizeGrid(h, w, cfg)
+	}
+	if err != nil {
 		return 0, 0, err
 	}
 	if total := int64(n) * int64(hb) * int64(wb); total > MaxVideoPixels {
@@ -99,7 +104,7 @@ func QwenVideoPreprocessImages(frames []image.Image, cfg QwenPreprocessConfig) (
 	tp := cfg.TemporalPatchSize
 	norm := make([][]float32, 0, len(frames)+tp)
 	for _, f := range frames {
-		norm = append(norm, qwenResizeNormalize(f, h, w, hb, wb, cfg))
+		norm = append(norm, qwenVideoResizeNormalize(f, h, w, hb, wb, cfg))
 	}
 	for len(norm)%tp != 0 { // transformers pads with the last frame repeated, never zeros
 		norm = append(norm, norm[len(norm)-1])

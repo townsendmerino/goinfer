@@ -328,6 +328,13 @@ func attachQwen35Tower(targets []Target, tower *towers.Qwen3Tower, pp multimodal
 		if q.ImgTok < 0 {
 			return fmt.Errorf("vision: tokenizer has no %q token (needed to place image embeddings)", multimodal.QwenImagePad)
 		}
+		if id, ok := t.TowerTokenizer().TokenID(multimodal.QwenVideoPad); ok && id > 0 {
+			vpp, err := multimodal.LoadQwen3VideoPreprocessConfig(dir)
+			if err != nil {
+				return err
+			}
+			q.VideoPad, q.VideoPP = id, vpp
+		}
 		family := "Qwen3.5"
 		if tower.Deep > 0 {
 			family = "Qwen3-VL"

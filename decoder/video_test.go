@@ -198,3 +198,102 @@ func unpackVideoTiny(t *testing.T, archive string) string {
 		}
 	}
 }
+
+// qwen3VideoTinyGolden is the Qwen3.5 half of testdata/qwen3_video_tiny_golden.json.gz (scripts/s15_video_hf_reference.py qwen3).
+type qwen3VideoTinyGolden struct {
+	Meta struct {
+		VideoToken int `json:"video_token"`
+	} `json:"meta"`
+	Qwen35 struct {
+		Grid     [3]int `json:"grid"`
+		Features string `json:"features"`
+		Layouts  map[string]struct {
+			InputIDs    []int    `json:"input_ids"`
+			Spans       [][2]int `json:"spans"` // [pos, len], one per frame group
+			PositionIDs [][]int  `json:"position_ids"`
+			RopeDelta   int      `json:"rope_delta"`
+			Logits      string   `json:"logits"`
+		} `json:"layouts"`
+	} `json:"qwen35"`
+}
+
+// TestQwen35Video_tiny is G-S15c on testdata/qwen35vl-tiny for the Qwen3-VL video layout Qwen3.5 shares: a 3-frame
+// clip (two frame groups), each group a t = 1 grid after its "<t seconds>" text (stand-in tokens here), the whole inside
+// the template's outer <|vision_start|>…<|vision_end|>, against transformers given the same tower features. The bar, as
+// registered: positions equal, last position at cosine >= 0.9999 with an equal argmax, and an equal argmax at every
+// position after the video. The planted defect, which must miss it: the timestamps dropped from the prompt.
+func TestQwen35Video_tiny(t *testing.T) {
+	var g qwen3VideoTinyGolden
+	raw, err := readTwoImageGolden("../testdata/qwen3_video_tiny_golden.json.gz")
+	if err != nil {
+		t.Fatalf("read golden: %v", err)
+	}
+	if err := json.Unmarshal(raw, &g); err != nil {
+		t.Fatal(err)
+	}
+	m, err := Load("../testdata/qwen35vl-tiny", Options{})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	defer m.Close()
+	const merge, bar = 2, 0.9999
+	ctx := context.Background()
+	feats := goldenF32(t, g.Qwen35.Features)
+	layout := func(name string) ([]int, []ImageSpan, [][3]int, [][3]int) {
+		l := g.Qwen35.Layouts[name]
+		var spans []ImageSpan
+		var grids [][3]int
+		for _, s := range l.Spans {
+			spans = append(spans, ImageSpan{Pos: s[0], Len: s[1], Video: true})
+			grids = append(grids, [3]int{1, g.Qwen35.Grid[1], g.Qwen35.Grid[2]})
+		}
+		pos, err := vlprep.MRoPEPositions(l.InputIDs, spans, grids, merge, -1)
+		if err != nil {
+			t.Fatalf("%s: positions: %v", name, err)
+		}
+		samePos := len(pos) == len(l.PositionIDs[0])
+		for i := 0; samePos && i < len(pos); i++ {
+			for a := range 3 {
+				samePos = samePos && pos[i][a] == l.PositionIDs[a][i]
+			}
+		}
+		if !samePos || rope.MRoPEDelta(pos, len(l.InputIDs)) != l.RopeDelta {
+			t.Errorf("%s: m-RoPE positions (or delta %d, transformers %d) differ from transformers'", name, rope.MRoPEDelta(pos, len(l.InputIDs)), l.RopeDelta)
+		}
+		return l.InputIDs, spans, pos, grids
+	}
+	// last is the logits at ids' last position, through the hybrid's own image prefill.
+	last := func(ids []int, spans []ImageSpan, pos [][3]int) []float32 {
+		c := m.NewCache(len(ids))
+		lg, err := m.prefillLogitsQwenVLSpans(ctx, ids, spans, feats, pos, c)
+		if err != nil {
+			t.Fatalf("prefill: %v", err)
+		}
+		return lg
+	}
+	for _, name := range []string{"stamped", "unstamped"} {
+		ids, spans, pos, _ := layout(name)
+		want := rowsOf(goldenF32(t, g.Qwen35.Layouts[name].Logits), len(ids))
+		end := spans[len(spans)-1].Pos + spans[len(spans)-1].Len
+		got := last(ids, spans, pos)
+		cos := logitCosine(got, want[len(ids)-1])
+		pass := cos >= bar
+		for i := end; i < len(ids); i++ { // each position after the video, by its own prefix
+			pass = pass && sampling.Argmax(last(ids[:i+1], spans, pos[:i+1])) == sampling.Argmax(want[i])
+		}
+		t.Logf("%s: last cosine %.7f, argmax %d (transformers %d), pass %v", name, cos, sampling.Argmax(got), sampling.Argmax(want[len(ids)-1]), pass)
+		if !pass {
+			t.Errorf("%s: misses the bar (last cosine %.7f >= %.4f, argmax equal after the video)", name, cos, bar)
+		}
+	}
+	// Planted defect: goinfer's prompt without the timestamps, against transformers' prompt with them.
+	ids, spans, pos, _ := layout("unstamped")
+	stamped := g.Qwen35.Layouts["stamped"]
+	want := rowsOf(goldenF32(t, stamped.Logits), len(stamped.InputIDs))[len(stamped.InputIDs)-1]
+	got := last(ids, spans, pos)
+	cos := logitCosine(got, want)
+	t.Logf("planted defect, timestamps dropped: last cosine %.7f, argmax %d (transformers %d)", cos, sampling.Argmax(got), sampling.Argmax(want))
+	if cos >= bar && sampling.Argmax(got) == sampling.Argmax(want) {
+		t.Errorf("BLIND: the timestamps dropped still clears the bar (cosine %.7f)", cos)
+	}
+}

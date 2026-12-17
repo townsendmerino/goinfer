@@ -77,3 +77,67 @@ func mediaRuns(ids []int, v VisionTower) [][2]int {
 	}
 	return runs
 }
+
+// VideoTok is the <|video_pad|> id.
+func (q *Qwen3Vision) VideoTok() int { return q.VideoPad }
+
+// PrepVideo preprocesses a client's frames as Qwen3VLVideoProcessor does with do_sample_frames=False (every frame
+// used), each frame at index/fps seconds.
+func (q *Qwen3Vision) PrepVideo(hiddenDim int, v media.Video) (ImagePrep, error) {
+	pv, grid, err := multimodal.QwenVideoPreprocess(v.Frames, q.VideoPP)
+	if err != nil {
+		return ImagePrep{}, err
+	}
+	times := make([]float64, len(v.Frames))
+	for i := range times {
+		times[i] = float64(i) / v.FPS
+	}
+	return q.videoPrep(hiddenDim, pv, grid, times, v.Key()), nil
+}
+
+// gifVideo is an animated GIF as a video prep, sampled as Qwen25Vision's is, each frame at its start time; ok is
+// false for any other image.
+func (q *Qwen3Vision) gifVideo(hiddenDim int, img media.ImageRef) (p ImagePrep, ok bool, err error) {
+	a, err := multimodal.DecodeAnimatedGIF(img.Data)
+	if a == nil || err != nil {
+		return ImagePrep{}, false, err
+	}
+	idx, _ := a.SampleIndices(qwenGIFSampleFPS, 4, multimodal.MaxVideoFrames, q.VideoPP.TemporalPatchSize)
+	pv, grid, err := multimodal.QwenVideoPreprocessImages(a.Composite(idx), q.VideoPP)
+	if err != nil {
+		return ImagePrep{}, false, err
+	}
+	times := make([]float64, len(idx))
+	for i, k := range idx {
+		times[i] = a.Starts[k]
+	}
+	return q.videoPrep(hiddenDim, pv, grid, times, img.Data), true, nil
+}
+
+// videoPrep is one video's prep: one placeholder run per frame group, each a t = 1 grid after its "<t seconds>" text,
+// and the tower run once over the whole clip (its rows, then each DeepStack set, in group order).
+func (q *Qwen3Vision) videoPrep(hiddenDim int, pv []float32, grid [3]int, times []float64, key []byte) ImagePrep {
+	tp := q.VideoPP.TemporalPatchSize
+	perGroup := multimodal.QwenMergedTokens([3]int{1, grid[1], grid[2]}, q.Merge)
+	n := perGroup * grid[0]
+	deepSets := q.DeepSets()
+	runs := make([]int, grid[0])
+	for i := range runs {
+		runs[i] = perGroup
+	}
+	p := ImagePrep{
+		N: n, RunLens: runs, Grid: grid, Hash: multimodal.HashImageBytes(key), DeepSets: deepSets, Video: true,
+		Block: multimodal.Qwen3VideoBlock(perGroup, multimodal.Qwen3VideoPairTimes(times, tp)),
+	}
+	p.Features = func() ([]float32, error) {
+		feats, err := q.Features(pv, grid)
+		if err != nil {
+			return nil, fmt.Errorf("qwen3 vision encoder (video): %w", err)
+		}
+		if len(feats) != n*hiddenDim*(1+deepSets) {
+			return nil, fmt.Errorf("qwen3 encoder emitted %d features for a video, want %d (%d rows x %d, %d DeepStack sets)", len(feats), n*hiddenDim*(1+deepSets), n, hiddenDim, deepSets)
+		}
+		return feats, nil
+	}
+	return p
+}
