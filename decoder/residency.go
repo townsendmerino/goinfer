@@ -230,11 +230,12 @@ type ResidentPrice struct {
 // ResidentMemory is a backend's own plan of a resident build's device memory, taken over one free-memory reading as the build
 // takes its decisions. Ctx in ResidentPrice is one KV slot's context; ConversationCtx is what one conversation may use of the
 // shared pool (at least Ctx). KVBytes is every slot's KV pools as the device charges them. Note names what the plan could not
-// price, "" when nothing.
+// price, "" when nothing. ResidentExpertBytes is the routed experts held on the device whole; ExpertCacheSlots the expert cache's
+// slots a layer (0: no cache), and ExpertCacheWhy why the build turned the cache on itself ("" when it was asked for).
 type ResidentMemory struct {
-	FreeBytes, DenseBytes, SlackBytes, KVBytes, MarginBytes, ExtraBytes int64
-	KVSlots, KVSlotsAsked, ConversationCtx                              int
-	KVPrecision, Note                                                   string
+	FreeBytes, DenseBytes, SlackBytes, KVBytes, MarginBytes, ExtraBytes, ResidentExpertBytes int64
+	KVSlots, KVSlotsAsked, ConversationCtx, ExpertCacheSlots                                 int
+	KVPrecision, Note, ExpertCacheWhy                                                        string
 }
 
 // ResidentDeclineError is a backend's reason for not building a resident path: an ordinary decline
@@ -664,9 +665,14 @@ func (m *Model) backendDeclinedErr() error {
 func (m *Model) LoadAbort() <-chan struct{} { return m.opts.LoadAbort }
 
 // residencyGate is withResidency's checks before it asks the backend to build: the backend's residency, the quant's resident
-// kernels, -backend auto's precision rule and admission, all Admit's (admit.go) over the model's facts. why is the decline they record, "" with the backend to build on.
+// kernels, -backend auto's precision rule and admission, all Admit's (admit.go) over the model's facts, then no CUDA build under a
+// pager (the cuda BuildDemand prices none). why is the decline they record, "" with the backend to build on.
 func (m *Model) residencyGate() (rb ResidencyBackend, why string) {
-	if why := Admit(m.admitFacts()).Why; why != "" {
+	why = Admit(m.admitFacts()).Why
+	if why == "" && m.be.Name() == "cuda" && (m.pager != nil || m.layerPager != nil) {
+		why = "--stream-weights pages the weights on the CPU, and the CUDA resident path would copy them all to the GPU; leave it out to run on the GPU"
+	}
+	if why != "" {
 		return nil, why
 	}
 	return m.be.(ResidencyBackend), ""
