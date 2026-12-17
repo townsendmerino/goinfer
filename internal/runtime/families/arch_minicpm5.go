@@ -78,5 +78,5 @@ func minicpm5MoeArchitecture(cfg *Config) (*darch.Architecture, *archparts.Tenso
 		RoPEGlobalBase: base,
 		RoPEScaling:    scaling,
 		TiedLMHead:     false,
-	}, &Glm4MoETensorSchema, nil
+	}, &MiniCPM5MoeTensorSchema, nil
 }

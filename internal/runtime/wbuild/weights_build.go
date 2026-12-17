@@ -128,7 +128,7 @@ func (b *stBuild) loadLayer(i int) error {
 		// layer type, so q_proj differs between layers. headsAt collapses to NumHeads for every other family, leaving
 		// lqDim == qDim.
 		lqDim := arch.HeadsAt(i) * headDim
-		if arch.Name == "minicpm5_moe" {
+		if s.QGateInterleaved {
 			if l.QProj, l.GProj, err = b.loadInterleavedQGate(i, arch.HeadsAt(i), headDim, hd); err != nil {
 				return err
 			}

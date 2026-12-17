@@ -54,3 +54,15 @@ func TestMiniCPM5_mlpLayerTypes(t *testing.T) {
 		t.Errorf("non-prefix dense layer: err = %v, want an mlp_layer_types refusal", err)
 	}
 }
+
+// TestMiniCPM5_schemaInterleavesQGate: the minicpm5_moe schema marks q_proj as per-head [query ‖ gate], the flag the
+// safetensors loader splits on; GLM-4-MoE, whose tensor names it shares, does not.
+func TestMiniCPM5_schemaInterleavesQGate(t *testing.T) {
+	_, s, err := Resolve(miniCPM5Cfg())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !s.QGateInterleaved || Glm4MoETensorSchema.QGateInterleaved {
+		t.Errorf("QGateInterleaved: minicpm5_moe %v, glm4_moe %v; want true, false", s.QGateInterleaved, Glm4MoETensorSchema.QGateInterleaved)
+	}
+}
