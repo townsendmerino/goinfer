@@ -263,3 +263,27 @@ func TestLocal_cpuImageTurnTakesASession(t *testing.T) {
 		t.Errorf("reused %v, %d tower calls, %d checkouts, %d check-ins; want [0 %d], 1, 2, 2", reused, towers, pool.out, pool.checks, len(ids)-1)
 	}
 }
+
+// TestLocal_cpuGemma4ImageTurnTakesASession: with no resident, a MediaGemma4 turn runs on a pool session too (it is checked
+// out and back in). The fixture is not Gemma 4, so the turn itself is refused; the routing is what is under test.
+func TestLocal_cpuGemma4ImageTurnTakesASession(t *testing.T) {
+	m, err := decoder.Load("../testdata/gemma3-vl-tiny", decoder.Options{})
+	if err != nil {
+		t.Fatalf("load the committed fixture: %v", err)
+	}
+	defer m.Close()
+	pool := &onePoolCounting{s: m.NewSession(0)}
+	md := &Media{Kind: MediaGemma4, Spans: []decoder.ImageSpan{{Pos: 1, Len: 1, Hash: 1}},
+		Features: func() ([]float32, error) { return make([]float32, m.Config().HiddenDim), nil }}
+	st := Local{Model: m, Pool: pool}.Start(context.Background(), Request{PromptIDs: []int{2, 30, 3}, MaxTokens: 1, Media: md})
+	for range st.Tokens() {
+	}
+	r := st.Report()
+	st.Close()
+	if r == nil || r.Err == nil {
+		t.Errorf("a Gemma 4 image turn on a Gemma 3 model: report %+v, want an error", r)
+	}
+	if pool.out != 1 || pool.checks != 1 {
+		t.Errorf("%d checkouts, %d check-ins; want 1, 1", pool.out, pool.checks)
+	}
+}
