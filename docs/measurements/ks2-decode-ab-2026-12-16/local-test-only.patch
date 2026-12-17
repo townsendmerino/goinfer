@@ -1,0 +1,212 @@
+diff --git a/internal/runtime/cpuengine/attnworkers_testhooks.go b/internal/runtime/cpuengine/attnworkers_testhooks.go
+index 5bf32c77f..188ef70e7 100644
+--- a/internal/runtime/cpuengine/attnworkers_testhooks.go
++++ b/internal/runtime/cpuengine/attnworkers_testhooks.go
+@@ -17,3 +17,6 @@ func SetAttnWorkerCapForTest(n int) {
+ // SetDecodeAttnWorkersForTest sets the decode head fan-out cap (decodeAttnWorkerCap) for the rest of the process, or restores the
+ // default with 0. It is read on every decode call, so one process can interleave settings between generations.
+ func SetDecodeAttnWorkersForTest(n int) { decodeAttnCapOverride.Store(int32(max(n, 0))) }
++
++// SetKQOffForTest turns the decode K·Q product off (KS2-KQ-OFF, local, test only).
++func SetKQOffForTest(on bool) { kqOffForTest.Store(on) }
+diff --git a/internal/runtime/cpuengine/forwardn.go b/internal/runtime/cpuengine/forwardn.go
+index d581d1774..18a2430fe 100644
+--- a/internal/runtime/cpuengine/forwardn.go
++++ b/internal/runtime/cpuengine/forwardn.go
+@@ -543,7 +543,8 @@ func (a *kvAttend) oneHeadTile(qhead, t0, kt int, kvWS, ws *HeadWorkerScratch, m
+ 	// skipping the kh gather. MatmulQKAcc64 interleaves 8 keys' dot products as concurrent f64 accumulator chains to hide FMA latency;
+ 	// each key's own d-order fold is unchanged, so the result is bit-identical to the plain strided reduction
+ 	// (TestAttendStrided_matchesGatherReference checks it at this stride).
+-	if a.f16 {
++	if a.K == 1 && kqOffForTest.Load() { // KS2-KQ-OFF (local, test only)
++	} else if a.f16 {
+ 		attn.MatmulQKAcc64F16(qh[:kt*hd], a.keysH, scores[:kt*nKeys], kt, hd, nKeys, kvh*hd, a.rs)
+ 	} else if a.useAcc64 {
+ 		attn.MatmulQKAcc64(qh[:kt*hd], a.keys, scores[:kt*nKeys], kt, hd, nKeys, kvh*hd, a.rs)
+@@ -603,13 +604,17 @@ func (a *kvAttend) oneHeadTile(qhead, t0, kt int, kvWS, ws *HeadWorkerScratch, m
+ // Q for these heads is contiguous in q's [K,qDim] layout (and so is ctx), so no gather is needed. Softmax stays per head, row by
+ // row, identical to oneHead's non-tree branch: grouping shares the QKᵀ and scores·V loads and folds, never the reduction inside each
+ // head's softmax.
++// kqOffForTest skips the decode K·Q product (KS2-KQ-OFF, local, test only): scores keep what the scratch last held.
++var kqOffForTest atomic.Bool
++
+ func (a *kvAttend) groupedHeads(kvh int, ws *HeadWorkerScratch) {
+ 	group, hd, nKeys := a.group, a.hd, a.nKeys
+ 	qh0 := kvh * group
+ 	q := a.q[qh0*hd : qh0*hd+group*hd]
+ 	ws.growGrouped(group*nKeys, group*hd) // the batched forward's pool carries none until a one-row exact pass needs it
+ 	gScores := ws.GroupScores[:group*nKeys]
+-	if a.f16 {
++	if a.K == 1 && kqOffForTest.Load() { // KS2-KQ-OFF (local, test only)
++	} else if a.f16 {
+ 		attn.MatmulQKAcc64GroupF16(q, a.keysH, gScores, group, hd, nKeys, kvh*hd, a.rs)
+ 	} else {
+ 		attn.MatmulQKAcc64Group(q, a.keys, gScores, group, hd, nKeys, kvh*hd, a.rs)
+@@ -698,7 +703,8 @@ func (a *kvAttend) groupedLayer(pool []HeadWorkerScratch) {
+ 			slice := ws.GroupScores[:group*sliceLen]
+ 			qh0 := kvh * group
+ 			qg := a.q[qh0*hd : qh0*hd+group*hd]
+-			if a.f16 {
++			if a.K == 1 && kqOffForTest.Load() { // KS2-KQ-OFF (local, test only)
++			} else if a.f16 {
+ 				attn.MatmulQKAcc64GroupF16(qg, a.keysH, slice, group, hd, sliceLen, kvh*hd+lo*a.rs, a.rs)
+ 			} else {
+ 				attn.MatmulQKAcc64Group(qg, a.keys, slice, group, hd, sliceLen, kvh*hd+lo*a.rs, a.rs)
+diff --git a/decoder/ks2_kq_ab_test.go b/decoder/ks2_kq_ab_test.go
+new file mode 100644
+index 000000000..f7f68a1e1
+--- /dev/null
++++ b/decoder/ks2_kq_ab_test.go
+@@ -0,0 +1,152 @@
++//go:build goinfer_testhooks
++
++package decoder
++
++// KS2-KQ-OFF (local, test only, not committed): the decode K·Q product's share of a token at depth 3,900, as an in-process
++// A B B A between the build as it is (A) and the same build with the decode K·Q product skipped (B). Served options (f16 KV
++// from auto, the v19 sidecar, the default int4/int8 head), one model a process.
++//
++//	KS2_MODEL=1.5B=$HOME/models/...gguf KS2_PAIRS=6 GOINFER_MEASURE_TESTS=1 GOINFER_TEST_MEMLIMIT=off \
++//	  ./dec.test -test.run '^TestKS2_kqShareAB$' -test.v -test.timeout 60m
++
++import (
++	"context"
++	"fmt"
++	"os"
++	"strconv"
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/townsendmerino/aikit/v2/linalg"
++	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
++	"github.com/townsendmerino/goinfer/internal/testgate"
++	"github.com/townsendmerino/goinfer/tokenizer"
++)
++
++func TestKS2_kqShareAB(t *testing.T) {
++	testgate.RequireMeasure(t)
++	sidecarInTests = true
++	spec := strings.SplitN(os.Getenv("KS2_MODEL"), "=", 2)
++	if len(spec) != 2 {
++		t.Fatal("KS2_MODEL=name=path")
++	}
++	name, path := spec[0], os.ExpandEnv(spec[1])
++	depth, pairs, ntok := 3900, 6, 24
++	if v, err := strconv.Atoi(os.Getenv("KS2_PAIRS")); err == nil && v > 0 {
++		pairs = v
++	}
++	start := time.Now()
++	say := func(f string, a ...any) {
++		fmt.Printf("KS2 %7.1fs "+f+"\n", append([]any{time.Since(start).Seconds()}, a...)...)
++	}
++	m, err := Load(path, Options{Backend: "cpu", Quant: "int4", KVPrecision: "auto", KVQuant: "auto", ResidentContext: 4096,
++		EmbedInt4: true, EmbedInt4Default: true})
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer m.Close()
++	say("%s loaded %s; kv %+v; decode path %s", name, path, m.KVPrecisionReports(), m.DecodePath())
++	tk, err := tokenizer.LoadGGUF(path)
++	if err != nil {
++		t.Fatal(err)
++	}
++	ids, err := tk.Encode("Continue this text. "+strings.Repeat(" the", depth+64), true)
++	if err != nil || len(ids) < depth {
++		t.Fatalf("encode: %d tokens, %v", len(ids), err)
++	}
++	ids = ids[:depth]
++	box := func() (float64, int) {
++		la, _ := os.ReadFile("/proc/loadavg")
++		l, _ := strconv.ParseFloat(strings.Fields(string(la))[0], 64)
++		mi, _ := os.ReadFile("/proc/meminfo")
++		av := 0
++		for ln := range strings.SplitSeq(string(mi), "\n") {
++			if f := strings.Fields(ln); len(f) > 1 && f[0] == "MemAvailable:" {
++				av, _ = strconv.Atoi(f[1])
++			}
++		}
++		return l, av / 1024
++	}
++	gen := func(label string, off bool, prompt []int, n int) (ttft, dec float64, toks []int) {
++		for w := 0; ; w++ { // the heavy-load rule: a cell starts at a 1-minute load of 8.0 or less
++			if l, _ := box(); l <= 8.0 {
++				break
++			}
++			if w == 0 {
++				say("%s: waiting for the load to fall to 8.0", label)
++			}
++			time.Sleep(time.Second)
++		}
++		l, av := box()
++		cpuengine.SetKQOffForTest(off)
++		defer cpuengine.SetKQOffForTest(false)
++		t0 := time.Now()
++		var first, last time.Time
++		out, g := m.Generate(context.Background(), prompt, n, SamplingParams{Temperature: 0})
++		for id := range out {
++			last = time.Now()
++			if first.IsZero() {
++				first = last
++			}
++			toks = append(toks, id)
++		}
++		if g.err != nil {
++			t.Fatalf("%s: %v", label, g.err)
++		}
++		ttft = float64(first.Sub(t0).Microseconds()) / 1000
++		if len(toks) > 1 {
++			dec = float64(last.Sub(first).Microseconds()) / 1000 / float64(len(toks)-1)
++		}
++		say("CELL %s kqOff=%v load1 %.2f MemAvailable %d MiB ttft %.1f ms decode %.3f ms/tok over %d tokens first5 %v",
++			label, off, l, av, ttft, dec, len(toks), toks[:min(5, len(toks))])
++		return
++	}
++	gen("warm-up", false, ids[:32], 4)
++	var ratios []float64
++	for p := range pairs {
++		order := []bool{false, true}
++		if p%2 == 1 {
++			order = []bool{true, false}
++		}
++		var a, b float64
++		for _, off := range order {
++			arm := "A"
++			if off {
++				arm = "B"
++			}
++			_, d, _ := gen(fmt.Sprintf("%s pair %d arm %s", name, p, arm), off, ids, ntok)
++			if off {
++				b = d
++			} else {
++				a = d
++			}
++		}
++		ratios = append(ratios, b/a)
++		say("PAIR %s %d: A %.3f B %.3f ms/tok, K·Q share 1-B/A = %.4f", name, p, a, b, 1-b/a)
++	}
++	say("DONE %s pairs %d ratios %v", name, pairs, ratios)
++}
++
++// TestKS5b_widthAB is KS5 (b)(1)'s in-process kill arm (local, test only): matmul width 12 (ON) against the default, width 0 =
++// GOMAXPROCS (OFF), 5 interleaved pairs on one loaded model at depth 128, through cpuDecodeAB. KS5B_CELL picks 1.5B or phi3-mini.
++func TestKS5b_widthAB(t *testing.T) {
++	cells := map[string]struct{ env, def, quant string }{
++		"1.5B":      {"GOINFER_CPU_MODEL", "$HOME/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf", "int4"},
++		"phi3-mini": {"GOINFER_CPU_MODEL_PHI3", "$HOME/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf", "q4k"},
++	}
++	name := os.Getenv("KS5B_CELL")
++	c, ok := cells[name]
++	if !ok {
++		t.Fatalf("KS5B_CELL=%q: want 1.5B or phi3-mini", name)
++	}
++	h := newCPUDecodeABWith(t, c.env, c.def, 128, Options{Quant: c.quant})
++	t.Cleanup(func() { linalg.SetParallelWidth(0) })
++	h.run("matmul width 12 vs default ("+name+"@128)", 5, func(on bool) {
++		if on {
++			linalg.SetParallelWidth(12)
++		} else {
++			linalg.SetParallelWidth(0)
++		}
++	})
++}

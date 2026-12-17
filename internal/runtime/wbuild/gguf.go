@@ -475,13 +475,13 @@ func releaseTensor(g *gguf.GGUFFile, name string) {
 }
 
 // GGUFQKPermuted reports whether llama.cpp's GGUF conversion permuted this architecture's q/k weights (and their per-row
-// biases and head-dim norms). It permutes only for the NORM rope type: llama and dense granite (llama.cpp's GraniteModel
-// inherits LlamaModel's undo_permute). The NEOX rope type (qwen2/qwen3/gemma, mellum and the other modern families) leaves
+// biases and head-dim norms). It permutes only for the NORM rope type: llama, dense granite and nanbeige (llama.cpp's
+// GraniteModel and NanbeigeModel inherit LlamaModel's undo_permute). The NEOX rope type (qwen2/qwen3/gemma, mellum and the other modern families) leaves
 // q/k in HF rotate_half order, so no un-permutation is needed; un-permuting a NEOX file scrambles every head's rotary pairs
 // and the output is fluent-looking garbage, not NaN. Unknown archs default to NEOX (no permute), the common modern case.
 func GGUFQKPermuted(archName string) bool {
 	switch archName {
-	case "llama", "granite", "granitemoe", "arcee", "olmo":
+	case "llama", "granite", "granitemoe", "arcee", "olmo", "nanbeige":
 		return true
 	default:
 		return false

@@ -127,6 +127,12 @@ var moeRowsPTX []byte
 //go:embed testdata/audio_encoder.ptx
 var audioEncoderPTX []byte
 
+// whisperDecoderPTX: whisper_linear and whisper_attn, the Whisper decoder's projections and attention at a decode step's one query row. See
+// cuda/whisper_decoder.cu.
+//
+//go:embed testdata/whisper_decoder.ptx
+var whisperDecoderPTX []byte
+
 // topkPTX: topk_compact / topk_finish / topk_z, the device-side bounded top-K the sampled-decode fast path reads instead of the full logits row.
 // Built at the ambient NVRTC (12.9.86). See cuda/topk.cu.
 //
@@ -291,6 +297,12 @@ var w4permPTX []byte
 //
 //go:embed testdata/gemv_w4f32.ptx
 var gemvW4F32PTX []byte
+
+// gemmF16TC80PTX: gemm_f16f32_tc80 and attn_f16_hd64_tc80, the towers' projection and attention in f16, for the Whisper encoder of a checkpoint that f16 holds exactly.
+// compute_80 PTX: an older device fails to load it and the tower keeps its f32 weights and GEMM. See cuda/gemm_f16_tc80.cu.
+//
+//go:embed testdata/gemm_f16_tc80.ptx
+var gemmF16TC80PTX []byte
 
 // fusedQKVPTX: the fused QKV super-kernel: rmsnorm+quant folded into the Q/K/V GEMV by redundant per-block recompute, removing
 // a GridX:1 glue kernel and 3 launches.

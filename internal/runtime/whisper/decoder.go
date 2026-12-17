@@ -71,23 +71,31 @@ type Decoder struct {
 	// mapping's only release (aikit safetensors.SafetensorsFile.Close).
 	st     *safetensors.SafetensorsFile
 	closed bool
+	dev    *deviceSlot // nil: the CPU
 }
 
 // errDecoderClosed is what the decoder returns after Close.
 var errDecoderClosed = errors.New("whisper: the decoder is closed")
 
-// Close releases the checkpoint mapping the weights alias. NewState, and so Detect and Generate, return an error
+// errStateReplaced is what a State on a device returns once another State has taken the device's caches.
+var errStateReplaced = errors.New("whisper: a later request has taken this one's place on the device")
+
+// Close closes the device SetDevice gave the decoder and releases the checkpoint mapping the weights alias. NewState, and so Detect and Generate, return an error
 // afterwards; a State started before Close must not be stepped after it. Calling Close again does nothing.
 func (d *Decoder) Close() error {
 	if d.closed {
 		return nil
 	}
-	st := d.st
+	st, dev := d.st, d.dev
 	*d = Decoder{Cfg: d.Cfg, closed: true} // drop every view into the mapping before unmapping it
-	if st == nil {
-		return nil
+	var err error
+	if dev != nil {
+		err = dev.close()
 	}
-	return st.Close()
+	if st != nil {
+		err = errors.Join(err, st.Close())
+	}
+	return err
 }
 
 // Load reads the decoder from a Whisper checkpoint directory: config.json and the tensors under "model.decoder." (or "decoder.", or none) of model.safetensors or a shard index.
@@ -163,6 +171,8 @@ type State struct {
 	crossVt        [][][]float32 // per layer, per head, [hd][nSrc]: the cross values, transposed, so the weighted sum is the same product
 	selfK, selfV   [][]float32   // per layer, [pos][D], grown as tokens arrive
 	pos            int
+	dev            *deviceSlot // the device this state steps on; nil on the CPU
+	devRun         int         // its request there
 }
 
 // NewState starts a request over the encoder's last hidden state enc ([nSrc][D], aikit's WhisperEncoder.Forward output).
@@ -175,6 +185,13 @@ func (d *Decoder) NewState(enc []float32) (*State, error) {
 		return nil, fmt.Errorf("whisper: %d encoder values for d_model %d", len(enc), D)
 	}
 	nSrc := len(enc) / D
+	if d.dev != nil && d.defect == defectNone {
+		run, err := d.dev.begin(enc)
+		if err != nil {
+			return nil, err
+		}
+		return &State{d: d, nSrc: nSrc, dev: d.dev, devRun: run}, nil
+	}
 	s := &State{d: d, nSrc: nSrc, selfK: make([][]float32, len(d.layers)), selfV: make([][]float32, len(d.layers))}
 	for i := range d.layers {
 		l := &d.layers[i]
@@ -194,9 +211,10 @@ func (d *Decoder) NewState(enc []float32) (*State, error) {
 // Pos is how many tokens the state holds.
 func (s *State) Pos() int { return s.pos }
 
-// Clone copies the state so a caller can branch (language detection runs over one token and the prompt then starts from scratch, so a fresh State is the usual choice; this exists for a test).
+// Clone copies the state so a caller can branch (language detection runs over one token and the prompt then starts from scratch, so a fresh State is the usual choice; this exists for a test). A state on a device has no copy: its clone returns an error when stepped.
 func (s *State) Clone() *State {
 	c := *s
+	c.devRun = -1 // no request of a device's
 	c.selfK, c.selfV = make([][]float32, len(s.selfK)), make([][]float32, len(s.selfV))
 	for i := range s.selfK {
 		c.selfK[i], c.selfV[i] = slices.Clone(s.selfK[i]), slices.Clone(s.selfV[i])
@@ -233,6 +251,23 @@ func (s *State) Forward(tokens []int, all bool) ([][]float32, error) {
 			x[i*D+j] = e[j] + pe[j]
 		}
 	}
+	if s.dev != nil {
+		flat, err := s.dev.forward(s.devRun, x, s.pos, all)
+		if err != nil {
+			return nil, err
+		}
+		s.pos += m
+		return rowsOf(flat, c.Vocab), nil
+	}
+	return s.forwardEmbedded(x, all)
+}
+
+// forwardEmbedded is Forward on the CPU past the embedding: x is [m][D], the tokens' embeddings with their positions added, and is overwritten.
+func (s *State) forwardEmbedded(x []float32, all bool) ([][]float32, error) {
+	d := s.d
+	c := d.Cfg
+	D := c.D
+	m := len(x) / D
 	hd := D / c.Heads
 	scale := float32(1 / math.Sqrt(float64(hd)))
 	if d.defect == defectNoScale {
@@ -285,11 +320,16 @@ func (s *State) Forward(tokens []int, all bool) ([][]float32, error) {
 	}
 	flat := make([]float32, nOut*c.Vocab)
 	linalg.MatmulBT(rows, head, flat, nOut, D, c.Vocab)
-	out := make([][]float32, nOut)
+	return rowsOf(flat, c.Vocab), nil
+}
+
+// rowsOf views flat [n*w] as n rows.
+func rowsOf(flat []float32, w int) [][]float32 {
+	out := make([][]float32, len(flat)/w)
 	for i := range out {
-		out[i] = flat[i*c.Vocab : (i+1)*c.Vocab]
+		out[i] = flat[i*w : (i+1)*w]
 	}
-	return out, nil
+	return out
 }
 
 // headLayouts splits the cross keys and values ([n][D] each) into per-head matrices: keys [n][hd] and values transposed to [hd][n], so that scores = q . keys^T and the weighted sum = scores . valuesT^T are both one MatmulBT.
@@ -417,7 +457,10 @@ func add(x, y []float32) {
 	}
 }
 
-// layerNorm normalises each of the n rows of x [n][D] in place (epsilon 1e-5, torch's default).
+// layerNormEps is torch's default, which Whisper's modules use.
+const layerNormEps = 1e-5
+
+// layerNorm normalises each of the n rows of x [n][D] in place.
 func layerNorm(x, w, b []float32, n, D int) {
 	for i := range n {
 		row := x[i*D : (i+1)*D]
@@ -431,7 +474,7 @@ func layerNorm(x, w, b []float32, n, D int) {
 			d := float64(v) - mean
 			vr += d * d
 		}
-		inv := 1 / math.Sqrt(vr/float64(D)+1e-5)
+		inv := 1 / math.Sqrt(vr/float64(D)+layerNormEps)
 		for j, v := range row {
 			row[j] = float32((float64(v)-mean)*inv)*w[j] + b[j]
 		}

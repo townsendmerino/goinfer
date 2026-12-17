@@ -4,8 +4,11 @@ package towers
 
 import (
 	"fmt"
+	"math"
+	"slices"
 	"sync"
 
+	"github.com/townsendmerino/aikit/v2/linalg"
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 
 	"github.com/townsendmerino/goinfer/internal/audio"
@@ -15,6 +18,10 @@ import (
 // The Whisper-style audio encoder on CUDA: aikit's audio.WhisperEncoder (Whisper's, and Voxtral's tower) run in
 // float32 on the SigLIP tower's machinery: the two Conv1d stems as im2col + GEMM (audio_encoder.cu), the learned positions added, pre-LayerNorm layers (biased q, v and out; no bias
 // on k) with the fused attention kernel, an exact-GELU MLP, a final LayerNorm. Nothing is quantized: the result is held to the CPU encoder by cosine, not by bits.
+//
+// When f16 holds every projection weight exactly (a checkpoint published in float16, as Whisper large-v3-turbo is) and the device has the tensor cores
+// for it, the layers' projections are kept as f16 and run on them, and so does the attention: half the memory, with the activations rounded to f16 and the
+// products summed in f32.
 
 // audioDefect numbers the planted defects the same way audio.WhisperEncoder's are (SetDefectForTest), so one list drives both encoders.
 type audioDefect int
@@ -44,6 +51,8 @@ type AudioTower struct {
 	layers          []audioLayer // every layer's weights on the device; streamed: one slot, refilled per layer from host
 	host            []audio.WhisperLayerWeights
 	streamed        bool
+	half            bool     // the layers' projection weights are f16
+	halfBuf         []uint16 // fillLayer's, one projection at a time
 	lnW, lnB        Buffer
 	geluErf, im2col Pipeline
 	planted         audioDefect
@@ -52,10 +61,14 @@ type AudioTower struct {
 
 // Placement says where the weights live, for the one line serve prints about the encoder.
 func (t *AudioTower) Placement() string {
+	where := "weights resident"
 	if t.streamed {
-		return "layers streamed from host, one at a time"
+		where = "layers streamed from host, one at a time"
 	}
-	return "weights resident"
+	if t.half {
+		where += ", f16"
+	}
+	return where
 }
 
 // NewAudioTower holds every layer's weights on the device.
@@ -67,7 +80,10 @@ func NewAudioTower(enc *audio.WhisperEncoder, ptx PTX) (*AudioTower, error) {
 // copy before each layer of every window: the same kernels on the same bytes, so the result is bit-identical to the resident tower's,
 // for the price of the weights crossing the bus once per window.
 func NewAudioTowerMode(enc *audio.WhisperEncoder, streamed bool, ptx PTX) (*AudioTower, error) {
-	w := enc.Weights()
+	return audioTowerFrom(enc.Weights(), streamed, ptx)
+}
+
+func audioTowerFrom(w audio.WhisperWeights, streamed bool, ptx PTX) (*AudioTower, error) {
 	c := w.Cfg
 	if len(w.Layers) != c.Layers || len(w.Pos) != c.MaxPositions*c.DModel {
 		return nil, fmt.Errorf("cuda: Whisper encoder export: %d layers for %d, %d position values for %d x %d", len(w.Layers), c.Layers, len(w.Pos), c.MaxPositions, c.DModel)
@@ -95,9 +111,16 @@ func NewAudioTowerMode(enc *audio.WhisperEncoder, streamed bool, ptx PTX) (*Audi
 		}
 		t.conv1, t.conv2 = p(w.Conv1W, w.Conv1B, D, c.MelBins*3), p(w.Conv2W, w.Conv2B, D, D*3)
 		t.posB = o.up(w.Pos)
+		t.half = halfHolds(w.Layers) && o.loadHalf(ptx.GemmF16TC80)
 		if streamed {
 			t.layers = []audioLayer{t.emptyLayer()}
 		} else {
+			p := p
+			if t.half {
+				p = func(wt, b []float32, out, in int) gridProj {
+					return gridProj{w: gpu.NewBufferOfOn(o.dev, mem.LineCompanion, toHalf(wt)), b: o.up(b), out: out, in: in, half: true}
+				}
+			}
 			for _, l := range w.Layers {
 				t.layers = append(t.layers, audioLayer{ln1W: o.up(l.LN1W), ln1B: o.up(l.LN1B), ln2W: o.up(l.LN2W), ln2B: o.up(l.LN2B),
 					q: p(l.QW, l.QB, D, D), k: p(l.KW, nil, D, D), v: p(l.VW, l.VB, D, D), o: p(l.OW, l.OB, D, D), fc1: p(l.FC1W, l.FC1B, c.FFN, D), fc2: p(l.FC2W, l.FC2B, D, c.FFN)})
@@ -122,7 +145,12 @@ func (t *AudioTower) emptyLayer() audioLayer {
 	D, F := c.DModel, c.FFN
 	buf := func(n int) Buffer { return gpu.NewBufferLenOfOn[float32](o.dev, mem.LineCompanion, n) }
 	p := func(out, in int, bias bool) gridProj {
-		r := gridProj{w: buf(out * in), out: out, in: in}
+		r := gridProj{out: out, in: in, half: t.half}
+		if t.half {
+			r.w = gpu.NewBufferLenOfOn[uint16](o.dev, mem.LineCompanion, out*in)
+		} else {
+			r.w = buf(out * in)
+		}
 		if bias {
 			r.b = buf(out)
 		}
@@ -139,13 +167,62 @@ func (t *AudioTower) fillLayer(dst *audioLayer, h *audio.WhisperLayerWeights) er
 		b Buffer
 		x []float32
 	}{{dst.ln1W, h.LN1W}, {dst.ln1B, h.LN1B}, {dst.ln2W, h.LN2W}, {dst.ln2B, h.LN2B},
-		{dst.q.w, h.QW}, {dst.q.b, h.QB}, {dst.k.w, h.KW}, {dst.v.w, h.VW}, {dst.v.b, h.VB}, {dst.o.w, h.OW}, {dst.o.b, h.OB},
-		{dst.fc1.w, h.FC1W}, {dst.fc1.b, h.FC1B}, {dst.fc2.w, h.FC2W}, {dst.fc2.b, h.FC2B}} {
+		{dst.q.b, h.QB}, {dst.v.b, h.VB}, {dst.o.b, h.OB}, {dst.fc1.b, h.FC1B}, {dst.fc2.b, h.FC2B}} {
 		if err := gpu.Upload(u.b, u.x); err != nil {
 			return err
 		}
 	}
+	for _, u := range []struct {
+		p *gridProj
+		x []float32
+	}{{&dst.q, h.QW}, {&dst.k, h.KW}, {&dst.v, h.VW}, {&dst.o, h.OW}, {&dst.fc1, h.FC1W}, {&dst.fc2, h.FC2W}} {
+		var err error
+		if u.p.half {
+			t.halfBuf = slices.Grow(t.halfBuf[:0], len(u.x))[:len(u.x)]
+			linalg.F32ToF16Slice(t.halfBuf, u.x)
+			err = gpu.Upload(u.p.w, t.halfBuf)
+		} else {
+			err = gpu.Upload(u.p.w, u.x)
+		}
+		if err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+func toHalf(x []float32) []uint16 {
+	h := make([]uint16, len(x))
+	linalg.F32ToF16Slice(h, x)
+	return h
+}
+
+// halfHolds reports whether f16 holds every projection weight exactly: each comes back with its own bits.
+func halfHolds(layers []audio.WhisperLayerWeights) bool {
+	for _, l := range layers {
+		if !halfExact(l.QW, l.KW, l.VW, l.OW, l.FC1W, l.FC2W) {
+			return false
+		}
+	}
+	return len(layers) > 0
+}
+
+// halfExact reports whether f16 holds every value of ws exactly.
+func halfExact(ws ...[]float32) bool {
+	var h [1024]uint16
+	var back [1024]float32
+	for _, w := range ws {
+		for c := range slices.Chunk(w, len(h)) {
+			linalg.F32ToF16Slice(h[:len(c)], c)
+			linalg.F16ToF32Slice(back[:len(c)], h[:len(c)])
+			for i, v := range c {
+				if math.Float32bits(v) != math.Float32bits(back[i]) {
+					return false
+				}
+			}
+		}
+	}
+	return true
 }
 
 // gelu is the encoder's activation: the exact kernel, or the tanh form under the planted defect.

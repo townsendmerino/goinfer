@@ -113,7 +113,7 @@ func (a *Architecture) LayerOps(l int, hasExperts bool) []op {
 		ops = append(ops, post(slotPostMLP))
 	}
 	ops = append(ops, op{Kind: opResidual})
-	if a.LoopLayers > 0 && (l+1)%a.LoopLayers == 0 && l+1 < a.NumLayers && !a.SkipLoopFinalNorm {
+	if lp := a.Loop; lp != nil && !lp.SkipFinalNorm && (l+1)%lp.PhysLayers == 0 && l+1 < a.NumLayers {
 		ops = append(ops, op{Kind: opNorm, In: regH, Out: regH, Norm: normParams{Slot: slotFinal, Form: a.NormForm(), Eps: a.NormEps, AddOne: a.RMSAddOne, Bias: true}})
 	}
 	return ops

@@ -291,6 +291,9 @@ func (wr *Writer) WriteHeadGlobals(w *darch.Weights, id string) error {
 	if wr.Arch != nil && wr.Arch.Qwen4 != nil {
 		wr.writeQwen4Head(wr.Arch.Qwen4Head)
 	}
+	if wr.Arch != nil && wr.Arch.Loop != nil {
+		numLayers = wr.Arch.Loop.PhysLayers // a looped decoder stores each physical layer once
+	}
 
 	wr.U32(uint32(numLayers))
 	return wr.Err
@@ -513,6 +516,9 @@ func WalkSerializedWeights(data []byte, crcAlreadyVerified bool, beforeWalk func
 	if arch != nil && arch.Qwen4 != nil {
 		arch.Qwen4Head = r.readQwen4Head()
 	}
+	if arch != nil && arch.Loop != nil {
+		wantLayers = arch.Loop.PhysLayers
+	}
 	n := int(r.U32())
 	if n < 0 || n > MaxSerializedLayers {
 		return nil, &SerializeError{"implausible layer count"}
@@ -536,6 +542,11 @@ func WalkSerializedWeights(data []byte, crcAlreadyVerified bool, beforeWalk func
 		w.Layers = make([]darch.LayerWeights, len(visits))
 		for v, vis := range visits {
 			w.Layers[v] = stored[vis.Phys]
+		}
+	} else if arch != nil && arch.Loop != nil {
+		w.Layers = make([]darch.LayerWeights, arch.NumLayers)
+		for i := range w.Layers {
+			w.Layers[i] = stored[arch.WeightLayerOf(i)]
 		}
 	} else {
 		w.Layers = stored

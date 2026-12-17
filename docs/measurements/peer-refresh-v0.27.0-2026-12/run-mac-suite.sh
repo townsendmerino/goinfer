@@ -9,6 +9,9 @@
 #
 #   bash run-mac-suite.sh            the night job (the suite takes the exclusive timing lock itself)
 #   CHECK_ONLY=1 bash run-mac-suite.sh   pins, the build and the suite's flag parse; loads no model, times nothing
+#   PHI3_NEWGUARD=1 bash run-mac-suite.sh   only the Phi-3 mini cells (all four engines), with goinfer's Metal server built
+#           from this tree's HEAD (the memory guard of 2026-12-15) instead of v0.27.0, and no bridge step (README.md here,
+#           "Amendment, 2026-12-17"); results in results/dense-phi3-newguard
 #
 # It builds repotool once from this worktree's HEAD into a fixed path and runs that binary, so a tree that moves after the
 # job is queued does not change what runs. Exit 75 (the night queue retries) when the start check of the void rule, a fit
@@ -26,6 +29,7 @@ mkdir -p "$TMPDIR"
 W=$HOME/goinfer-bench/pt17-mac-2026-12-14
 P=$HOME/goinfer-bench/peers
 SMETAL=$W/bin/serve-metal-v0.27.0
+PHI3_NEWGUARD=${PHI3_NEWGUARD:-0}
 OLLAMA_NEW=$P/ollama-0.40.22/ollama OLLAMA_NEW_MODELS=$P/ollama-0.40.22-models
 OLLAMA_OLD=/opt/homebrew/bin/ollama OLLAMA_OLD_MODELS=$HOME/.ollama/models
 LLAMA=$P/llama.cpp-v1.1.1/build/bin/llama-server
@@ -57,7 +61,7 @@ if ! grep -q 'func bpsStampSwap' cmd/repotool/bench_peer_suite.go; then
   [ "${CHECK_ONLY:-}" = 1 ] || fatal "HEAD $HEAD_SHA lacks the suite's void-recording fix (#1761)"
   echo "warning: HEAD $HEAD_SHA lacks the suite's void-recording fix (#1761); the night run refuses it"
 fi
-sha_ok $SHA_METAL "$SMETAL" || fatal "$SMETAL is not the registered build"
+[ "$PHI3_NEWGUARD" = 1 ] || sha_ok $SHA_METAL "$SMETAL" || fatal "$SMETAL is not the registered build"
 sha_ok $SHA_OLLAMA_NEW "$OLLAMA_NEW" || fatal "$OLLAMA_NEW is not the recorded binary"
 sha_ok $SHA_LLAMA "$LLAMA" || fatal "$LLAMA is not the recorded build"
 sha_ok $SHA_MLXSRV "$MLXSRV" || fatal "$MLXSRV is not the recorded script"
@@ -73,6 +77,14 @@ if [ ! -x "$RT" ] || [ ! -x "$HM" ]; then
   go build -o "$RT" ./cmd/repotool || fatal "repotool did not build at $HEAD_SHA"
   go build -o "$HM" ./cmd/hostmem || fatal "hostmem did not build at $HEAD_SHA"
 fi
+DSTEP=dense
+if [ "$PHI3_NEWGUARD" = 1 ]; then
+  # goinfer's arm is this tree's own Metal server, built as v0.27.0's was (README.md here, the Mac amendment's item 2).
+  SMETAL=$BIN/serve-metal-${HEAD_SHA:0:10}
+  [ -x "$SMETAL" ] || (cd backend/metal && CGO_ENABLED=0 go build -o "$SMETAL" ./cmd/serve) || fatal "serve did not build at $HEAD_SHA"
+  SHA_METAL=$(shasum -a 256 "$SMETAL" | cut -d' ' -f1)
+  DSTEP=dense-phi3-newguard
+fi
 
 export GOINFER_SERVE_METAL=$SMETAL GOINFER_SERVE=$SMETAL
 export OLLAMA_BIN=$OLLAMA_NEW OLLAMA_MODELS=$OLLAMA_NEW_MODELS
@@ -81,7 +93,8 @@ export LLAMACPP_BIN=$LLAMA MLX_SERVER_BIN=$MLXSRV
 export BENCH_MAX_BUSY=20
 MLX=(-mlx-model "0.5B=$MLX05" -mlx-model "1.5B=$MLX15" -mlx-model "phi3-mini=$MLXPHI")
 OLD=(-ollama-old-bin "$OLLAMA_OLD" -ollama-old-models "$OLLAMA_OLD_MODELS")
-DENSE=(-models 0.5B,1.5B,phi3-mini -engines goinfer,ollama,llamacpp,mlx -backend metal "${MLX[@]}")
+DMODELS=0.5B,1.5B,phi3-mini; [ "$PHI3_NEWGUARD" = 1 ] && DMODELS=phi3-mini
+DENSE=(-models $DMODELS -engines goinfer,ollama,llamacpp,mlx -backend metal "${MLX[@]}")
 BRIDGE=(-models 1.5B -engines ollama_old -backend metal -prefill-depths none -decode-depths 128 "${OLD[@]}")
 
 if [ "${CHECK_ONLY:-}" = 1 ]; then
@@ -96,9 +109,10 @@ if [ "${CHECK_ONLY:-}" = 1 ]; then
 fi
 
 STAMP=$(date +%Y%m%dT%H%M%S)
-for d in dense bridge; do [ -e "$OUT/$d" ] && mv "$OUT/$d" "$OUT/$d.before-$STAMP"; done
+for d in $DSTEP bridge; do [ -e "$OUT/$d" ] && mv "$OUT/$d" "$OUT/$d.before-$STAMP"; done
 { echo "started   $(ts)"
   echo "tree      $REPO HEAD $HEAD_SHA (clean)"
+  echo "mode      PHI3_NEWGUARD=$PHI3_NEWGUARD (step $DSTEP)"
   echo "repotool  $RT sha256 $(shasum -a 256 "$RT" | cut -d' ' -f1) ($(go version | awk '{print $3}'))"
   echo "serve     $SMETAL sha256 $SHA_METAL ($("$SMETAL" --version 2>&1 | head -1))"
   echo "host      $(hostname -s) $(sw_vers -productName) $(sw_vers -productVersion) ($(sw_vers -buildVersion)); $(sysctl -n machdep.cpu.brand_string); $(( $(sysctl -n hw.memsize) / 1073741824 )) GiB; power $(pmset -g batt | head -1 | sed "s/Now drawing from //")"
@@ -134,8 +148,10 @@ fit() { # fit <name> <args...>
 }
 echo "== fit checks $(ts)"
 fok=0
-fit 0.5B -model bench="$P05" -backend metal -ctx 4096 -quant int4 -require-backend || fok=1
-fit 1.5B -model bench="$P15" -backend metal -ctx 4096 -quant int4 -require-backend || fok=1
+if [ "$PHI3_NEWGUARD" != 1 ]; then
+  fit 0.5B -model bench="$P05" -backend metal -ctx 4096 -quant int4 -require-backend || fok=1
+  fit 1.5B -model bench="$P15" -backend metal -ctx 4096 -quant int4 -require-backend || fok=1
+fi
 fit phi3-mini -model bench="$PPHI" -backend metal -ctx 4096 -quant q4k -require-backend || fok=1
 [ $fok = 0 ] || { echo "== a fit check refused or resolved the wrong path: nothing timed; exit 75 $(ts)"; exit 75; }
 
@@ -143,18 +159,23 @@ fit phi3-mini -model bench="$PPHI" -backend metal -ctx 4096 -quant q4k -require-
 busiest() { echo "== busiest processes $(ts) ($1)"; ps -Ao pcpu,pmem,comm -r | head -15; }
 busiest "before dense"
 echo "== $(ts) START dense"
-"$RT" bench-peer-suite "${DENSE[@]}" "$OUT/dense" 2>&1 | tee "$LOG/dense-$STAMP.log"
+"$RT" bench-peer-suite "${DENSE[@]}" "$OUT/$DSTEP" 2>&1 | tee "$LOG/$DSTEP-$STAMP.log"
 rc_dense=${PIPESTATUS[0]}
 echo "== $(ts) END dense rc=$rc_dense"
-grep -q '^REFUSED' "$LOG/dense-$STAMP.log" && busiest "dense refused"
-if [ "$rc_dense" = 75 ] && [ ! -e "$OUT/dense/suite-summary.json" ]; then
+grep -q '^REFUSED' "$LOG/$DSTEP-$STAMP.log" && busiest "dense refused"
+if [ "$rc_dense" = 75 ] && [ ! -e "$OUT/$DSTEP/suite-summary.json" ]; then
   echo "== the suite could not take the timing lock: nothing timed; exit 75"; exit 75
 fi
 # The idle gate at the suite's start (not "REFUSED mid-sweep") refused before any session ran: let the queue retry it.
-if [ "$rc_dense" != 0 ] && [ ! -e "$OUT/dense/suite-summary.json" ] \
-   && ! grep -qE '^# (suite session|session|continuing after voided session) ' "$LOG/dense-$STAMP.log" \
-   && grep -qE '^REFUSED: .*(CPUs busy|load average)' "$LOG/dense-$STAMP.log"; then
+if [ "$rc_dense" != 0 ] && [ ! -e "$OUT/$DSTEP/suite-summary.json" ] \
+   && ! grep -qE '^# (suite session|session|continuing after voided session) ' "$LOG/$DSTEP-$STAMP.log" \
+   && grep -qE '^REFUSED: .*(CPUs busy|load average)' "$LOG/$DSTEP-$STAMP.log"; then
   echo "== $(ts) the idle gate refused the dense step before any cell: nothing timed; exit 75"; exit 75
+fi
+if [ "$PHI3_NEWGUARD" = 1 ]; then
+  echo "finished  $(ts) $DSTEP rc=$rc_dense (no bridge step in this mode)" | tee -a "$LOG/provenance-$STAMP.txt"
+  [ "$rc_dense" = 75 ] && rc_dense=1
+  exit "$rc_dense"
 fi
 echo "== $(ts) START bridge"
 "$RT" bench-peer-suite "${BRIDGE[@]}" "$OUT/bridge" 2>&1 | tee "$LOG/bridge-$STAMP.log"

@@ -13,7 +13,7 @@
     "attention_dropout": 0.0,
     "bos_token_id": 0,
     "eos_token_id": 1,
-    "final_logit_softcapping": 20.0,
+    "final_logit_softcapping": 1.0,
     "head_dim": 16,
     "hidden_activation": "silu",
     "hidden_size": 32,
