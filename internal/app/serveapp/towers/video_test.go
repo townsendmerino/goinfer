@@ -1,6 +1,12 @@
 package towers
 
 import (
+	"bytes"
+	"image"
+	"image/color/palette"
+	"image/gif"
+	"image/png"
+	"slices"
 	"strings"
 	"testing"
 
@@ -87,5 +93,58 @@ func TestImageSpans_qwen3Video(t *testing.T) {
 		if grids[i] != want || spans[i].Video != (i > 0) {
 			t.Errorf("span %d: %+v grid %v, want video %v grid %v", i, spans[i], grids[i], i > 0, want)
 		}
+	}
+}
+
+// gemma4TestFrames is n frames h×w, PNG-encoded, and the same frames as a GIF animation with delay hundredths each.
+func gemma4TestFrames(t *testing.T, n, h, w, delay int) ([][]byte, []byte) {
+	t.Helper()
+	var pngs [][]byte
+	anim := &gif.GIF{}
+	for f := range n {
+		img := image.NewPaletted(image.Rect(0, 0, w, h), palette.Plan9)
+		for y := range h {
+			for x := range w {
+				img.SetColorIndex(x, y, uint8((x*7+y*3+f*40)%256))
+			}
+		}
+		var b bytes.Buffer
+		if err := png.Encode(&b, img); err != nil {
+			t.Fatal(err)
+		}
+		pngs = append(pngs, b.Bytes())
+		anim.Image, anim.Delay = append(anim.Image, img), append(anim.Delay, delay)
+	}
+	var g bytes.Buffer
+	if err := gif.EncodeAll(&g, anim); err != nil {
+		t.Fatal(err)
+	}
+	return pngs, g.Bytes()
+}
+
+// TestGemma4Video_prep: a Gemma 4 video prep is one run of soft tokens per frame inside Gemma4VideoBlock at the
+// frames' times (index/fps), and an animated GIF in an image part takes the same route, each frame at its start time.
+func TestGemma4Video_prep(t *testing.T) {
+	g := &Gemma4Vision{ImgTok: 7, VideoSoft: 9, MaxSoft: 280}
+	if g.VideoTok() != 9 {
+		t.Fatalf("VideoTok %d, want 9", g.VideoTok())
+	}
+	frames, anim := gemma4TestFrames(t, 3, 30, 40, 50)
+	p, err := g.PrepVideo(16, media.Video{Frames: frames, FPS: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(p.RunLens, []int{63, 63, 63}) || p.N != 189 {
+		t.Fatalf("runs %v (N %d), want three of 63", p.RunLens, p.N)
+	}
+	if want := multimodal.Gemma4VideoBlock(63, []float64{0, 0.5, 1}); p.Block != want {
+		t.Errorf("block\n %q\nwant\n %q", p.Block, want)
+	}
+	q, err := g.Prep(16, media.ImageRef{Data: anim})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(q.RunLens, []int{63, 63, 63}) || q.Block != p.Block {
+		t.Errorf("the GIF: runs %v, block %q; want the frames' prep", q.RunLens, q.Block)
 	}
 }

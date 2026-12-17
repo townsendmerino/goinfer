@@ -1,8 +1,8 @@
-# IS-C2: video on Qwen2.5-VL, Qwen3-VL and Qwen3.5, the S15 gates (2026-12-17)
+# IS-C2: video on Qwen2.5-VL, Qwen3-VL, Qwen3.5 and Gemma 4, the S15 gates (2026-12-17)
 
 The gates G-S15a to G-S15d were registered on 2026-10-07, before any S15 code, in
 `docs/completed/task-multimodal-support-2026-10.md` § "S15 — Video". This record holds their readings for Qwen2.5-VL,
-Qwen3-VL and Qwen3.5, in that order. Gemma 4 was not built. The S15 desk map (`docs/measurements/multimodal-support-2026-10/s15-video-deskmap-2026-10-07.md`)
+Qwen3-VL, Qwen3.5 and Gemma 4, in that order. The S15 desk map (`docs/measurements/multimodal-support-2026-10/s15-video-deskmap-2026-10-07.md`)
 describes transformers' video path, and this work matches it.
 
 - **Box:** amd64, Ryzen 7 3700X (16 threads), 62 GB, RTX 2070 SUPER 8 GB, the CUDA driver anchored in `docs/benchmarks.md`.
@@ -10,8 +10,10 @@ describes transformers' video path, and this work matches it.
 - **Reference:** transformers 5.15.0, torch 2.16.0 CPU, torchvision 0.29.2, float32, in a venv built for this work.
   `scripts/s15_video_hf_reference.py` writes every reference: `tiny` writes the committed goldens, and `real` writes the
   3B artifacts to the working machine's log folder. Those artifacts are not committed (4.7 MB).
-- **Checkpoints:** Qwen2.5-VL-3B-Instruct, Qwen3-VL-2B-Instruct and Qwen3.5-0.8B, from `~/models` on NVMe
-  (`GOINFER_QWEN25VL_3B`, `GOINFER_QWEN3VL_2B`, `GOINFER_QWEN35VL_08B`).
+- **Checkpoints:** Qwen2.5-VL-3B-Instruct, Qwen3-VL-2B-Instruct, Qwen3.5-0.8B and Gemma 4 E2B, from `~/models` on
+  NVMe (`GOINFER_QWEN25VL_3B`, `GOINFER_QWEN3VL_2B`, `GOINFER_QWEN35VL_08B`, `GOINFER_GEMMA4_E2B`). The E2B
+  checkpoint ships no processor config and no chat template, so the Gemma 4 reference takes both from Gemma 4
+  E4B-it's folder; the two tokenizers are byte-identical.
 - **Clips:**
   - Synthesised frames (`synth_frame`; Go has the same function, `multimodal`'s `synthVideoFrame`): a ramp drifting
     with the frame index and a square moving right.
@@ -48,8 +50,7 @@ level, within the bar, and the Qwen3 processor's wide case read two levels, outs
 | G-S15d | served on CUDA, the device tower against `-vision-device cpu`, the `video` part | first difference at token 7: `.` p 0.403, `,` p 0.395 | identical, or a near-tie | PASS |
 | G-S15d | the same clip as an animated GIF (50 hundredths a frame) | first difference at token 11: ` pink` p 0.172, ` transition` p 0.149 | the same | PASS |
 
-Registered planted defect 3 of G-S15c (Gemma 4's `MM:SS`) belongs to the family not built here; defects 2 and 4 are
-in the Qwen3 readings below.
+Defects 2 and 4 of G-S15c are in the Qwen3 readings below, and defect 3 in the Gemma 4 readings.
 
 ### How the tiny fixture was sharpened
 
@@ -115,10 +116,39 @@ The rule reads FAIL, and this record keeps it. What was measured about the cause
 So something on the device-tower arm other than the tower's output moves the int4 decoder's distribution for any image
 input on this family. It is an open question for the served vision path, not for video. G-S15d stands as 3 of 4 cells.
 
+## Readings: Gemma 4
+
+Gemma 4 has no video tower of its own: `Gemma4VideoProcessor` is the image processor at a budget of 70 soft tokens a
+frame (torchvision's antialiased bicubic, a plain [0, 1] rescale), every frame goes through the image tower alone, and
+the prompt is one `MM:SS <|image>{<|video|>×n}<image|>` per frame, joined by spaces, the time truncated to whole
+seconds and the minutes not wrapped into hours. Positions are ordinary 1D ones. E2B has no bidirectional vision
+attention (`use_bidirectional_attention` is null), and the decoder reads a span's per-layer input from the pad token
+whatever the soft token, so video runs are spans like an image's.
+
+transformers 5.15's `Gemma4Model.forward` fails on any video: it calls `.to` on `get_video_features`'s
+`pooler_output`, a tuple of per-video tensors, where its image branch concatenates that tuple first. The reference
+script patches `get_video_features` to concatenate as the image branch does; nothing else is changed.
+
+| gate | what | reading | bar | verdict |
+|---|---|---|---|---|
+| G-S15a | 3 synthesised clips (40×30, 100×36, 64×64; 2 or 3 frames; 1, 2 and 4 fps) | each frame's patches max \|diff\| 7.4e-8, positions equal (63, 65 and 64 soft tokens a frame); the block equal to `Gemma4Processor`'s expansion | within one 8-bit level (0.00392), equal | PASS |
+| G-S15a | the timestamp format: 0, 0.5, 59.9, 60, 61.5, 3599.9 and 3600.2 s | `00:00 00:00 00:59 01:00 01:01 59:59 60:00`, equal | equal | PASS |
+| G-S15a | E2B, the real clip | max \|diff\| 6.0e-8, 63 soft tokens a frame; the prompt with goinfer's block tokenizes to transformers' 591 ids | as above | PASS |
+| G-S15b | E2B CPU tower, frame by frame | worst token cosine 1.0000000 over 504 tokens | >= 0.9999 | PASS |
+| G-S15c | E2B, the real clip | last cosine 1.0000000, argmax equal; argmax equal at 13 of 13 positions after the video (a prefill to the first, then decode steps); 24-token continuation equal to transformers' forward | >= 0.9999, argmax equal | PASS |
+| G-S15c | planted, E2B: (3) each frame's `MM:SS` dropped | last cosine 0.9113, argmax changed | below | red |
+| G-S15d | served on CUDA, E2B, the `video` part | first difference at token 9: ` from` p 0.439, ` (` p 0.396 | identical, or a near-tie | PASS |
+| G-S15d | E2B, the animated GIF | first difference at token 9: ` from` p 0.427, ` (` p 0.365 | the same | PASS |
+
+Gemma 4's video tower on CUDA is its image tower, already held to the CPU one image by image. An animated GIF is
+sampled at 2 fps as for the Qwen families (`Gemma4VideoProcessor`'s own sampling takes a fixed 32 frames, which a
+short GIF does not hold), each frame at its start time.
+
 ### Speed, exploratory
 
-On the served path, time to first token for the 8-frame clip (432 video tokens, 460 in the prompt) was 7.6 s with the
-CPU tower and 1.7 s with the CUDA tower, the decoder on CUDA (int4) in both. That is one request each, not a measured
+On the served path, time to first token for the 8-frame clip was, with the CPU tower and then the CUDA tower, the
+decoder on CUDA (int4) in both: Qwen2.5-VL-3B (432 video tokens, 460 in the prompt) 7.6 s and 1.7 s; Gemma 4 E2B (504
+video tokens, 595 in the prompt) 10.6 s and 2.0 s. That is one request each, not a measured
 run. The night speed record against S7's 5 s bar was not run.
 
 ## Reproduce
@@ -144,4 +174,11 @@ GOINFER_HEAVY_TESTS=1 go test -tags realckpt ./decoder -run TestQwen3VideoReal -
 GOINFER_HEAVY_TESTS=1 go test -tags cuda ./backend/cuda/internal/towers -run TestQwen3CUDA_video -v
 bash docs/measurements/is-c2-video-2026-12/run-gs15d-served.sh <cuda serve binary> <out> ~/models/qwen3-vl-2b-instruct <frames dir> <python with Pillow>
 GS15D_ARMS="cpu cpu" bash docs/measurements/is-c2-video-2026-12/run-gs15d-served.sh …   # the run-to-run control
+
+# Gemma 4
+python3 -I scripts/s15_video_hf_reference.py gemma4     # the committed golden
+python3 -I scripts/s15_video_hf_reference.py gemma4real # after real: the E2B artifacts beside its frames
+go test ./multimodal -run Gemma4Video -v
+GOINFER_HEAVY_TESTS=1 go test -tags realckpt ./decoder -run TestGemma4VideoReal -v -timeout 60m
+bash docs/measurements/is-c2-video-2026-12/run-gs15d-served.sh <cuda serve binary> <out> ~/models/gemma-4-E2B-unq <frames dir> <python with Pillow>
 ```
