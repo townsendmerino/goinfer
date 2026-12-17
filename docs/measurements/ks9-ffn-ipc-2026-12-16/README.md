@@ -26,6 +26,15 @@ reading is taken as the FFN's.
 - **Stalled:** IPC(w) < 0.80 × IPC(1). **Idle:** B(w) < 0.80. Either can hold with the other.
 - **Ambiguous, parked:** any figure between 0.80 and 0.90 that does not fall under the two lines above.
 
+**Amendment (2026-12-16 21:14 PST, while the cells ran and before any trace or counter was read; only first-token times had been seen).**
+The KS9 registration of 2026-12-02 (the CPU-kernel task doc, § "KS9", in the private notes) has its own kill arm, found after the
+rule above was written. It is the primary rule here; the rule above is reported beside it:
+
+- **Closes into KS3:** at width 32, at least 24 of 32 threads busy (B(32) ≥ 0.75) and the W4A8 IPC within 20% of one thread's
+  (IPC(32) ≥ 0.80 × IPC(1)). The 2026-12-02 arm named `GOMAXPROCS=1`; here the one-thread arm is matmul width 1 at `GOMAXPROCS` 32, which
+  runs the same kernel on one worker.
+- **Otherwise it stays open.** Width 12 is read the same way, as context.
+
 **Validity.** A cell starting at a 1-minute load above 8.0 or with less than 4 GB available is void and re-run. The traced and perf cells' median time to
 the first token must sit within 10% of the plain cell's at the same width, or that instrument's reading at that width is flagged as perturbed.
 CPU boost is left as found and recorded; the clock is reported from cycles ÷ CPU time. IPC is per cycle, so it is read across clocks; the busy fraction
