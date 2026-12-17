@@ -71,6 +71,9 @@ func TestToolsAgent_noToolCallFails(t *testing.T) {
 	if !strings.Contains(res.Detail, "no tool call") || !strings.Contains(res.Detail, "subprocess") {
 		t.Errorf("the reason must say no tool call came and show the reply, got %q", res.Detail)
 	}
+	if !strings.Contains(res.Detail, "built from opencode v2.5.1's source") {
+		t.Errorf("the fail line must say the request was built from the agent's source, got %q", res.Detail)
+	}
 }
 
 // A well-formed call to a tool that works on the task passes, and the request sent is the fixture's: its system prompt,
@@ -82,8 +85,8 @@ func TestToolsAgent_sensibleCallPasses(t *testing.T) {
 	if !res.OK {
 		t.Fatalf("a well-formed call to %s must pass, got %+v", a.SensibleTools[0], res)
 	}
-	if !strings.Contains(res.Detail, a.Agent) || !strings.Contains(res.Detail, "names no tool") {
-		t.Errorf("the ok line must say which agent's request it replayed and that the task names no tool, got %q", res.Detail)
+	if !strings.Contains(res.Detail, "a request built from "+a.Agent+"'s source") || !strings.Contains(res.Detail, "names no tool") {
+		t.Errorf("the ok line must say the request was built from the agent's source, not recorded, and that the task names no tool, got %q", res.Detail)
 	}
 	tools, _ := f.sent["tools"].([]any)
 	if f.sent["model"] != "served" || f.sent["temperature"] != 0.0 || f.sent["stream"] != false || len(tools) != len(a.offeredTools()) {
@@ -136,7 +139,7 @@ func TestToolsAgent_overBudgetSkipsWithEstimate(t *testing.T) {
 	if !res.Skip || res.OK {
 		t.Fatalf("an estimate over budget must skip, got %+v", res)
 	}
-	for _, want := range []string{"7000 tokens", "1m10s", "100 tok/s", "-agent-budget 0"} {
+	for _, want := range []string{"built from opencode v2.5.1's source", "7000 tokens", "1m10s", "100 tok/s", "-agent-budget 0"} {
 		if !strings.Contains(res.Detail, want) {
 			t.Errorf("the skip must carry %q, got %q", want, res.Detail)
 		}

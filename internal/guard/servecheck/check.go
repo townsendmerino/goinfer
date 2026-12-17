@@ -663,7 +663,7 @@ func (c *Client) Tools(ctx context.Context, model string) Result {
 //
 // It shows only that: a short request that names the tool. An agent's request is many times longer and does not name
 // the tool, and a model can pass this row and give the agent no tool call (docs/measurements/cold-user-2026-12-12-mbp2.md,
-// scenario B), so the ok line says what was sent. ToolsAgent replays an agent's request.
+// scenario B), so the ok line says what was sent. ToolsAgent sends a request built from an agent's source.
 //
 // A model that does not call the tool is a SKIP, as in Tools: a property of the checkpoint, not of the route.
 func (c *Client) ToolsHarness(ctx context.Context, model string) Result {

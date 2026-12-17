@@ -48,9 +48,9 @@ type Checkpoint struct {
 	Kind    string `json:"kind,omitempty"`
 	GoodFor string `json:"good_for"` // what it is worth using for
 	Needs   string `json:"needs"`    // what it costs to run
-	// Tools records what `internal/servecheck`'s two tools rows measured for this checkpoint: "tools,
-	// OpenAI" is a one-function schema, "tools, harness-scale" a dozen-tool schema shaped like a real
-	// agent's. From a RECORDED `serve check` run, never guessed (TestRegistry_toolsColumnIsNonEmpty).
+	// Tools records what `internal/servecheck`'s tools rows measured for this checkpoint: "tools,
+	// OpenAI" is a one-function schema, "tools, harness-scale" a dozen tools in a short request that
+	// names the tool. From a RECORDED `serve check` run, never guessed (TestRegistry_toolsColumnIsNonEmpty).
 	Tools string `json:"tools"`
 
 	// Family and Parity are copied off the matrix row at load, so a caller listing checkpoints can
@@ -151,9 +151,9 @@ func (t CuratedTier) Describe(name string) string {
 // downloadGB is a download size in SI gigabytes, the unit Hugging Face lists.
 func downloadGB(b int64) string { return fmt.Sprintf("%6.2f GB", float64(b)/1e9) }
 
-// DescribeTools reports what `serve check`'s two tools rows measured for this checkpoint: whether it
-// calls a tool at all, and separately whether it still does under a real agent's full tool schema.
-// The two are not the same fact; a model can pass the first and skip the second.
+// DescribeTools reports what `serve check`'s tools rows measured for this checkpoint: whether it calls a tool
+// from a one-function schema, and whether it still does among a dozen tools in a short request that names the
+// tool. Neither shows it calls one for an agent, whose request is longer and names no tool.
 func (c Checkpoint) DescribeTools() string {
 	if c.Tools == "" {
 		return "not yet measured"

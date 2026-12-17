@@ -1,7 +1,7 @@
 # Agent request fixture
 
-`opencode-v2.5.1.json` is the request `serve check`'s `tools, agent request` row replays (`ToolsAgent`): an agent's
-first request, with its system prompt and tool list and a task that names no tool. It is embedded in the binary.
+`opencode-v2.5.1.json` is the request `serve check`'s `tools, agent request` row sends (`ToolsAgent`): a first
+request built from an agent's source, with its system prompt and tool list and a task that names no tool. It is embedded in the binary.
 
 - `agent`: the agent and version the row prints.
 - `sensible_tools`: the tools a first call on the task may go to (read, search or change the file; `shell`). A call to

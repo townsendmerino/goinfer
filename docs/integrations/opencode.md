@@ -42,11 +42,12 @@ tools, harness-scale ......  ok    call get_weather({"city": "Paris"}) among 12 
 ```
 
 A `skip` there means stop and pick a different checkpoint. An `ok` is not enough: on 2026-12-12
-Qwen2.5-Coder-1.5B passed it and gave opencode v2.5.1 no tool call in two tries, because the agent's
-request was 7,169 tokens and did not name the tool
-([record](../measurements/cold-user-2026-12-12-mbp2.md), scenario B). The `tools, agent request` row
-replays opencode v2.5.1's first request, its system prompt and tool list with a task that names no
-tool, and passes only on a well-formed call to a tool that works on the task. Where that prompt would
+Qwen2.5-Coder-1.5B passed it on a server started with `-lenient-tool-calls` and gave opencode v2.5.1
+no tool call in two tries, against a request of 7,169 tokens that did not name the tool
+([record](../measurements/cold-user-2026-12-12-mbp2.md), scenario B); on a default server it makes no
+call in this row either. The `tools, agent request` row sends a request built from opencode v2.5.1's
+source (its system prompt and tool list, with a task that names no tool; not a recording, and
+shorter than the measured one), and passes only on a well-formed call to a tool that works on the task. Where that prompt would
 take more than a minute to read it is skipped with the estimate; `-agent-budget 0` runs it anyway.
 
 ## The working configuration, measured

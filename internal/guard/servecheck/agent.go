@@ -13,16 +13,17 @@ import (
 	"time"
 )
 
-// agentRequestJSON is an agent's first request, with its system prompt, its tool list and a task that names no tool.
-// testdata/agent-request/README.md says where it comes from.
+// agentRequestJSON is a first request built from an agent's published source, with its system prompt, its tool list and
+// a task that names no tool. It is not a recording: testdata/agent-request/README.md cites the source and how far the
+// request falls short of the measured one.
 //
 //go:embed testdata/agent-request/opencode-v2.5.1.json
 var agentRequestJSON []byte
 
-// agentRequest is the fixture: the request body as the agent sends it, what produced it, and the tools a first call
-// on its task may sensibly go to.
+// agentRequest is the fixture: the request body, the agent and version it was built from, and the tools a first call on
+// its task may sensibly go to.
 type agentRequest struct {
-	Agent         string         `json:"agent"` // the agent and version, as the row prints it
+	Agent         string         `json:"agent"` // the agent and version whose source the request is built from
 	SensibleTools []string       `json:"sensible_tools"`
 	Request       map[string]any `json:"request"`
 }
@@ -54,8 +55,8 @@ func (a agentRequest) offeredTools() []string {
 // agentMaxTokens bounds the reply: enough for one tool call's arguments on the fixture's task, and no long decode.
 const agentMaxTokens = 384
 
-// ToolsAgent replays an agent's recorded first request: its own system prompt and tool list, and a task that does not
-// name a tool. It passes when the model answers with a well-formed tool call to a tool that works on the task, and
+// ToolsAgent sends a first request built from an agent's published source: its system prompt and tool list, and a task
+// that does not name a tool. It is not a recording, and is shorter than the request the agent was measured sending. It passes when the model answers with a well-formed tool call to a tool that works on the task, and
 // fails when no call comes back: that is the turn on which an agent stops. ToolsHarness cannot show this, because its
 // request is short and names the tool.
 //
@@ -84,8 +85,8 @@ func (c *Client) ToolsAgent(ctx context.Context, model string, budget time.Durat
 		}
 		if est := time.Duration(float64(tokens) / rate * float64(time.Second)); est > budget {
 			res.Skip = true
-			res.Detail = fmt.Sprintf("%s's first request (%d tokens, %d tools) would take at least %s to read here (prefill %.0f tok/s), over -agent-budget %s; "+
-				"-agent-budget 0 runs it", a.Agent, tokens, len(offered), est.Round(time.Second), rate, budget)
+			res.Detail = fmt.Sprintf("a request built from %s's source (%d tokens, %d tools) would take at least %s to read here (prefill %.0f tok/s), "+
+				"over -agent-budget %s; -agent-budget 0 runs it", a.Agent, tokens, len(offered), est.Round(time.Second), rate, budget)
 			return res
 		}
 	}
@@ -126,7 +127,7 @@ func (c *Client) ToolsAgent(ctx context.Context, model string, budget time.Durat
 		return res
 	}
 	took := time.Since(start)
-	what := fmt.Sprintf("%s's first request (%d prompt tokens, %d tools, a task that names no tool)", a.Agent, out.Usage.PromptTokens, len(offered))
+	what := fmt.Sprintf("a request built from %s's source (%d prompt tokens, %d tools, a task that names no tool)", a.Agent, out.Usage.PromptTokens, len(offered))
 	msg := out.Choices[0].Message
 	if len(msg.ToolCalls) == 0 {
 		res.Detail = fmt.Sprintf("no tool call for %s: finish_reason=%q, replied %q", what, out.Choices[0].FinishReason, trunc(msg.Content, 80))
@@ -155,10 +156,10 @@ func (c *Client) ToolsAgent(ctx context.Context, model string, budget time.Durat
 func contextSkipOr(res Result, agent, doing string, err error) Result {
 	if strings.Contains(err.Error(), "-ctx") {
 		res.Skip = true
-		res.Detail = fmt.Sprintf("this server's context cannot hold %s's first request: %s", agent, trunc(err.Error(), 160))
+		res.Detail = fmt.Sprintf("this server's context cannot hold the request built from %s's source: %s", agent, trunc(err.Error(), 160))
 		return res
 	}
-	res.Detail = fmt.Sprintf("%s's first request, %s: %s", agent, doing, err)
+	res.Detail = fmt.Sprintf("the request built from %s's source, %s: %s", agent, doing, err)
 	return res
 }
 
