@@ -24,6 +24,7 @@ type GenConfig struct {
 	PrevSOT       *int           `json:"prev_sot_token_id"`
 	LangToID      map[string]int `json:"lang_to_id"`
 	TaskToID      map[string]int `json:"task_to_id"`
+	Language      string         `json:"language"` // the language when the caller names none ("<|en|>", "en" or "english"); empty: detected
 	Suppress      []int          `json:"suppress_tokens"`
 	BeginSuppress []int          `json:"begin_suppress_tokens"`
 }
@@ -118,9 +119,15 @@ func (d *Decoder) maxLength(g GenConfig, promptLen int) int {
 	return min(g.MaxLength+min(d.Cfg.MaxTarget/2-1, promptLen), d.Cfg.MaxTarget)
 }
 
-// promptFor is the decoder's prompt: <|startoftranscript|> <|lang|> <|task|>, then <|notimestamps|> unless timestamps are wanted. With no language it is detected from enc.
+// promptFor is the decoder's prompt: <|startoftranscript|> <|lang|> <|task|>, then <|notimestamps|> unless timestamps are wanted. With no language it is
+// the checkpoint's configured one (GenConfig.Language), as in transformers' generate, and with neither it is detected from enc.
 func (d *Decoder) promptFor(enc []float32, g GenConfig, language, task string, timestamps bool) (prompt []int, langTok string, err error) {
 	var langID int
+	if language == "" && g.Language != "" {
+		if language = LanguageCode(g.Language); language == "" {
+			return nil, "", fmt.Errorf("whisper: generation_config.json's language %q is not a Whisper language", g.Language)
+		}
+	}
 	if language == "" {
 		if langTok, langID, err = d.Detect(enc, g); err != nil {
 			return nil, "", err

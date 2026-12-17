@@ -4,10 +4,15 @@ package cuda
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"maps"
 	"math"
+	"math/rand/v2"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -821,4 +826,293 @@ func TestQwen4_cudaPLEReadErrorPropagates(t *testing.T) {
 	if err := g2.Err(); err == nil || !strings.Contains(err.Error(), injected.Error()) {
 		t.Fatalf("decode PLE read failure: Generate.Err() = %v, want error containing %q", err, injected.Error())
 	}
+}
+
+// MiniCPM5-MoE on CUDA against the CPU. The committed fixture (minicpm5-moe-tiny: hidden 32, MoE intermediate 24) is under the
+// CUDA MoE kernels' 32-element alignment and declines residency, so the test widens a copy in a temp dir
+// (minicpm5WidenedFixture) and runs that. The bar is the family bar of TestQwen35ResidentParityCUDA (worst cosine >= 0.95,
+// drift <= 0.02, the replay after Reset reproducing the first run), with one allowance: up to minicpm5TieMax positions may
+// read under the floor when each is a near-tie. Both sides quantize activations at int4, each with its own rounding, and on
+// random weights a router whose top experts nearly tie flips at one position. A near-tie here is a low position between two
+// high ones (no decay) where the CPU's own logits also move when its int4 projections run on f32 activations
+// (decoder.SetInt4FloatActForTest): the position is sensitive to activation rounding on the CPU itself, which a CUDA wiring
+// error is not. The plant drops the shared expert from every layer of the built resident, and the same bar must go red on it.
+
+const (
+	minicpm5ParityTokens = 128
+	minicpm5TieMax       = 2     // isolated near-tie positions allowed under the floor
+	minicpm5TieNeighbour = 0.999 // a near-tie position's neighbours read at least this
+)
+
+type minicpm5Parity struct {
+	cos    []float64
+	agree  int
+	replay float64
+}
+
+// grade returns the worst cosine and the drift (first minus worst) over every position but the near-ties, and the count of
+// low positions that are not near-ties. sensitive marks the positions where the CPU's logits move with activation rounding.
+func (p minicpm5Parity) grade(sensitive map[int]bool) (worst, drift float64, ties []int, bad int) {
+	worst = 1
+	for i, c := range p.cos {
+		if c >= 0.95 {
+			worst = min(worst, c)
+			continue
+		}
+		isolated := i > 0 && i+1 < len(p.cos) && p.cos[i-1] >= minicpm5TieNeighbour && p.cos[i+1] >= minicpm5TieNeighbour
+		if isolated && sensitive[i] && len(ties) < minicpm5TieMax {
+			ties = append(ties, i)
+			continue
+		}
+		bad++
+		worst = min(worst, c)
+	}
+	return worst, p.cos[0] - worst, ties, bad
+}
+
+func (p minicpm5Parity) red(sensitive map[int]bool) bool {
+	worst, drift, _, bad := p.grade(sensitive)
+	return bad > 0 || worst < 0.95 || drift > 0.02 || p.agree < len(p.cos)-minicpm5TieMax || p.replay < 0.9999999
+}
+
+func (p minicpm5Parity) report(sensitive map[int]bool) string {
+	worst, drift, ties, bad := p.grade(sensitive)
+	return fmt.Sprintf("worst cosine %.6f outside near-ties (tok1 %.6f, drift %.4f), near-tie positions %v (cos %v), other low positions %d, argmax agree %d/%d, replay self-cosine %.9f",
+		worst, p.cos[0], drift, ties, tieCos(p.cos, ties), bad, p.agree, len(p.cos), p.replay)
+}
+
+func tieCos(cos []float64, at []int) []string {
+	var out []string
+	for _, i := range at {
+		out = append(out, fmt.Sprintf("%.3f", cos[i]))
+	}
+	return out
+}
+
+// minicpm5CUDARun decodes minicpm5ParityTokens positions resident on CUDA against the CPU logits cpu, then replays the first 16
+// after Reset. plant, when non-nil, edits the built resident before the run.
+func minicpm5CUDARun(t *testing.T, ckpt, quant string, cpu [][]float32, vocab int, plant func(*testing.T, *cudaResident)) minicpm5Parity {
+	t.Helper()
+	m, err := decoder.Load(ckpt, decoder.Options{Backend: "cuda", Quant: quant})
+	if err != nil {
+		t.Fatalf("load cuda: %v", err)
+	}
+	defer m.Close()
+	rf := m.ResidentForwardForTest()
+	if rf == nil {
+		t.Fatalf("minicpm5_moe did not go resident on CUDA (path %q): %s", m.DecodePath(), m.ResidentDecline())
+	}
+	r, ok := rf.(*cudaResident)
+	if !ok {
+		t.Fatalf("resident is %T, want *cudaResident", rf)
+	}
+	if !slices.ContainsFunc(r.layers, func(l cudaLayer) bool { return l.walk.FFN.FFN.MoE.SharedIntermediateDim > 0 }) {
+		t.Fatal("no layer of the resident carries a shared expert")
+	}
+	if plant != nil {
+		plant(t, r)
+	}
+	rf.Reset()
+	p := minicpm5Parity{replay: 1}
+	var opening [][]float32
+	for i := range minicpm5ParityTokens {
+		lr, err := rf.Forward(m.EmbedResidentForTest((i*131+7)%vocab), i)
+		if err != nil {
+			t.Fatalf("resident forward[%d]: %v", i, err)
+		}
+		if len(opening) < 16 {
+			opening = append(opening, slices.Clone(lr))
+		}
+		if argmaxF32(cpu[i]) == argmaxF32(lr) {
+			p.agree++
+		}
+		cos, _ := cosF32(cpu[i], lr)
+		p.cos = append(p.cos, cos)
+	}
+	rf.Reset()
+	for i := range opening {
+		lr, err := rf.Forward(m.EmbedResidentForTest((i*131+7)%vocab), i)
+		if err != nil {
+			t.Fatalf("resident replay[%d]: %v", i, err)
+		}
+		cos, _ := cosF32(opening[i], lr)
+		p.replay = min(p.replay, cos)
+	}
+	return p
+}
+
+func TestMiniCPM5ResidentParityCUDA(t *testing.T) {
+	const src, quant = "../../decoder/testdata/minicpm5-moe-tiny", "int4" // the CUDA stacked-expert GEMVs are int4 only
+	requireDeviceAndFixture(t, src)
+	ckpt := minicpm5WidenedFixture(t, src)
+
+	cpuLogits := func(floatAct bool) ([][]float32, int) {
+		mc, err := decoder.Load(ckpt, decoder.Options{Backend: "cpu", Quant: quant})
+		if err != nil {
+			t.Fatalf("load cpu: %v", err)
+		}
+		defer mc.Close()
+		decoder.SetInt4FloatActForTest(mc, floatAct)
+		defer decoder.SetInt4FloatActForTest(mc, false)
+		_, _, _, _, _, _, vocab := mc.Dims()
+		cache := mc.NewCache(minicpm5ParityTokens + 1)
+		out := make([][]float32, minicpm5ParityTokens)
+		for i := range minicpm5ParityTokens {
+			l, err := mc.ForwardForTest((i*131+7)%vocab, cache)
+			if err != nil {
+				t.Fatalf("cpu forward[%d] (f32 activations %v): %v", i, floatAct, err)
+			}
+			out[i] = slices.Clone(l)
+		}
+		return out, vocab
+	}
+	cpu, vocab := cpuLogits(false)
+	cpuF, _ := cpuLogits(true)
+	if n := decoder.Int4FloatActMissedForTest(); n != 0 {
+		t.Fatalf("%d int4 projections ran on int8 activations with f32 activations requested", n)
+	}
+	sensitive := map[int]bool{}
+	for i := range cpu {
+		if c, _ := cosF32(cpu[i], cpuF[i]); c < minicpm5TieNeighbour {
+			sensitive[i] = true
+		}
+	}
+	t.Logf("positions where the CPU's logits move with activation rounding (cosine under %g): %v", minicpm5TieNeighbour, slices.Sorted(maps.Keys(sensitive)))
+
+	base := minicpm5CUDARun(t, ckpt, quant, cpu, vocab, nil)
+	t.Logf("minicpm5_moe widened at %s, %d positions: %s", quant, minicpm5ParityTokens, base.report(sensitive))
+	if base.red(sensitive) {
+		t.Errorf("minicpm5_moe on CUDA fails the family bar against the CPU (worst >= 0.95 and drift <= 0.02 outside at most %d isolated near-ties, argmax agree >= %d/%d, replay >= 0.9999999)",
+			minicpm5TieMax, minicpm5ParityTokens-minicpm5TieMax, minicpm5ParityTokens)
+	}
+
+	planted := minicpm5CUDARun(t, ckpt, quant, cpu, vocab, func(t *testing.T, r *cudaResident) {
+		for i := range r.layers {
+			r.layers[i].walk.FFN.FFN.MoE.SharedIntermediateDim = 0
+		}
+	})
+	t.Logf("plant (shared expert dropped on every layer): %s, red=%v", planted.report(sensitive), planted.red(sensitive))
+	if !planted.red(sensitive) {
+		t.Error("with the shared expert dropped, the CUDA run still passes the bar: this test cannot see a broken MoE layer")
+	}
+}
+
+// minicpm5WidenedFixture writes a random-weight copy of the MiniCPM5-MoE checkpoint at src into a test temp dir at widths the
+// CUDA resident accepts (hidden 64, MoE and shared-expert intermediate 64, dense intermediate 128) and returns its path. Tensor
+// names, attention head shapes and the rest of the config are the source's; each tensor is drawn from a normal at the source
+// tensor's own mean and spread, from a fixed seed. It tests wiring, so the weights need no meaning.
+func minicpm5WidenedFixture(t *testing.T, src string) string {
+	t.Helper()
+	const hidden, moeInter, denseInter = 64, 64, 128
+	raw, err := os.ReadFile(filepath.Join(src, "model.safetensors"))
+	if err != nil {
+		t.Skipf("no fixture at %s: %v", src, err)
+	}
+	var cfg map[string]any
+	cfgRaw, err := os.ReadFile(filepath.Join(src, "config.json"))
+	if err != nil {
+		t.Fatalf("read config: %v", err)
+	}
+	if err := json.Unmarshal(cfgRaw, &cfg); err != nil {
+		t.Fatalf("parse config: %v", err)
+	}
+	cfg["hidden_size"], cfg["moe_intermediate_size"], cfg["intermediate_size"] = hidden, moeInter, denseInter
+
+	if len(raw) < 8 {
+		t.Fatalf("%s: truncated safetensors", src)
+	}
+	hlen := binary.LittleEndian.Uint64(raw[:8])
+	var hdr map[string]json.RawMessage
+	if err := json.Unmarshal(raw[8:8+hlen], &hdr); err != nil {
+		t.Fatalf("parse safetensors header: %v", err)
+	}
+	data := raw[8+hlen:]
+	type tinfo struct {
+		Dtype   string `json:"dtype"`
+		Shape   []int  `json:"shape"`
+		Offsets [2]int `json:"data_offsets"`
+	}
+	// shape gives a tensor's widened [out, in]: only the hidden size and the FFN widths change.
+	shape := func(name string, s []int) []int {
+		inter := moeInter
+		if strings.Contains(name, "layers.0.mlp.") { // the dense prefix layer (first_k_dense_replace 1)
+			inter = denseInter
+		}
+		switch {
+		case strings.HasSuffix(name, "norm.weight"):
+			return []int{hidden}
+		case strings.Contains(name, "e_score_correction_bias"):
+			return s
+		case strings.Contains(name, "down_proj"):
+			return []int{hidden, inter}
+		case strings.Contains(name, "gate_proj") || strings.Contains(name, "up_proj"):
+			return []int{inter, hidden}
+		case strings.Contains(name, "o_proj"):
+			return []int{hidden, s[1]}
+		default: // embed_tokens, lm_head, the router, q/k/v
+			return []int{s[0], hidden}
+		}
+	}
+	rng := rand.New(rand.NewPCG(20261217, 0))
+	names := make([]string, 0, len(hdr))
+	for name := range hdr {
+		if name != "__metadata__" {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	outHdr := map[string]tinfo{}
+	var blob []byte
+	for _, name := range names {
+		var ti tinfo
+		if err := json.Unmarshal(hdr[name], &ti); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if ti.Dtype != "F32" {
+			t.Fatalf("%s: dtype %s, want F32", name, ti.Dtype)
+		}
+		var mean, sq float64
+		n := (ti.Offsets[1] - ti.Offsets[0]) / 4
+		for off := ti.Offsets[0]; off < ti.Offsets[1]; off += 4 {
+			v := float64(math.Float32frombits(binary.LittleEndian.Uint32(data[off:])))
+			mean += v
+			sq += v * v
+		}
+		mean /= float64(n)
+		std := math.Sqrt(max(0, sq/float64(n)-mean*mean))
+		if std == 0 {
+			std = 0.02
+		}
+		s := shape(name, ti.Shape)
+		cnt := 1
+		for _, d := range s {
+			cnt *= d
+		}
+		start := len(blob)
+		for range cnt {
+			blob = binary.LittleEndian.AppendUint32(blob, math.Float32bits(float32(mean+std*rng.NormFloat64())))
+		}
+		outHdr[name] = tinfo{Dtype: "F32", Shape: s, Offsets: [2]int{start, len(blob)}}
+	}
+	hb, err := json.Marshal(outHdr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for len(hb)%8 != 0 {
+		hb = append(hb, ' ')
+	}
+	out := binary.LittleEndian.AppendUint64(nil, uint64(len(hb)))
+	out = append(append(out, hb...), blob...)
+	cb, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), cb, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "model.safetensors"), out, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }

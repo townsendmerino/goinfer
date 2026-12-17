@@ -9,11 +9,12 @@ reviewed: ""
 facts:
   - {label: "endpoint", value: "OpenAI's POST /v1/audio/transcriptions, five response formats"}
   - {label: "against transformers, whisper-small", value: "73/73 clips with the same text, 6.70% word error rate on both sides"}
+  - {label: "against transformers, whisper-large-v3-turbo", value: "73/73 clips with the same text, 3.91% word error rate on both sides, on the CPU and on an NVIDIA GPU"}
   - {label: "timestamps", value: "13 segments of a 70 s recording, the same tokens and times"}
-  - {label: "checked so far", value: "whisper-small, English, WAV files"}
+  - {label: "checked so far", value: "whisper-small and whisper-large-v3-turbo, English, WAV files"}
 doesnt:
-  - title: "It has been checked on one Whisper size and one language."
-    text: "Every comparison here used `openai/whisper-small` and English recordings. The other sizes load the same way, large-v3 included, but none has been compared with the reference, and no other language has been transcribed in a check."
+  - title: "It has been checked on two Whisper checkpoints and one language."
+    text: "The comparisons used `openai/whisper-small` and `openai/whisper-large-v3-turbo`, and English recordings. Other checkpoints load the same way, but none has been compared with the reference, and no other language has been transcribed in a check. On the GPU, turbo was checked on a card without the tensor cores goinfer's float16 path needs, so it ran in 32-bit floating point there too."
   - title: "It reads WAV files only."
     text: "The file has to be a 16-bit PCM WAV, at any sample rate and channel count, and at most 600 s long. An mp3 or an m4a is refused with a 400, because goinfer does not decode them. Convert first, for example with ffmpeg."
   - title: "It doesn't do everything OpenAI's endpoint does."
@@ -28,6 +29,7 @@ figures:
   - {text: "73/73", source: "docs/completed/task-multimodal-support-2026-10.md"}
   - {text: "6.70%", source: "docs/completed/task-multimodal-support-2026-10.md"}
   - {text: "0/73", source: "docs/completed/task-multimodal-support-2026-10.md"}
+  - {text: "3.91%", source: "docs/measurements/is-b3-whisper-2026-12/RESULTS.md"}
   - {text: "225 s", source: "docs/completed/task-multimodal-support-2026-10.md"}
   - {text: "3.1 s", source: "docs/completed/task-multimodal-support-2026-10.md"}
   - {text: "1e-9", source: "docs/completed/task-multimodal-support-2026-10.md"}
