@@ -97,7 +97,7 @@ func (t *Template) RenderTools(system string, turns []Turn, tools []Tool) string
 
 // RenderToolsSegments renders system + turns + tool declarations into Special and literal-text segments.
 func (t *Template) RenderToolsSegments(system string, turns []Turn, tools []Tool) []Segment {
-	if len(tools) == 0 {
+	if len(tools) == 0 || t.foreignCalls {
 		return t.RenderSegments(system, turns)
 	}
 	system = t.systemOr(system)
@@ -141,6 +141,9 @@ func (t *Template) renderFlintTools(system string, turns []Turn, tools []Tool) [
 
 // SupportsTools reports whether this family has a tool-calling template.
 func (t *Template) SupportsTools() bool {
+	if t != nil && t.foreignCalls {
+		return false
+	}
 	if t != nil && t.enc != nil {
 		_, ok := t.enc.(toolEncoding)
 		return ok
@@ -161,6 +164,9 @@ func (t *Template) harmonyEffort() string {
 
 // ToolCallWrapper returns how a single JSON tool call is framed for constrained decoding.
 func (t *Template) ToolCallWrapper() (prefix, suffix, argsKey string, array, ok bool) {
+	if t.foreignCalls {
+		return "", "", "", false, false
+	}
 	switch t.name {
 	case "chatml", "mellum2":
 		if t.usesNativeTools() {
@@ -177,6 +183,9 @@ func (t *Template) ToolCallWrapper() (prefix, suffix, argsKey string, array, ok 
 
 // ParseToolCalls extracts structured tool calls and leading prose from the model's reply.
 func (t *Template) ParseToolCalls(out string) ([]ToolCall, string) {
+	if t != nil && t.foreignCalls {
+		return nil, out
+	}
 	if t != nil && t.enc != nil {
 		if te, ok := t.enc.(toolEncoding); ok {
 			return te.ParseTools(out, nil)
@@ -212,6 +221,8 @@ func (t *Template) ParseToolCallsFor(out string, tools []Tool) ([]ToolCall, stri
 	var calls []ToolCall
 	var lead string
 	switch {
+	case t != nil && t.foreignCalls:
+		return nil, out
 	case t != nil && t.enc != nil:
 		if te, ok := t.enc.(toolEncoding); ok {
 			return te.ParseTools(out, tools)
@@ -251,6 +262,9 @@ func (t *Template) AcceptsBareToolCall() bool {
 
 // ToolCallOpener reports the literal bounding the prose lead and whether prose may be streamed incrementally.
 func (t *Template) ToolCallOpener() (string, bool) {
+	if t != nil && t.foreignCalls {
+		return "", false
+	}
 	if t != nil && t.enc != nil {
 		if te, ok := t.enc.(toolEncoding); ok {
 			return te.ToolCallOpener()

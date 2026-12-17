@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/townsendmerino/goinfer/internal/chat/jinja"
+	"github.com/townsendmerino/goinfer/internal/chat/reasoning"
 )
 
 // JinjaConfig is what CompileJinja needs beside the template text: the values a checkpoint's tokenizer config passes
@@ -44,7 +45,9 @@ func CompileJinja(source string, cfg JinjaConfig) (*Template, error) {
 	if err != nil {
 		return nil, err
 	}
-	enc := &jinjaEncoding{tmpl: tmpl, cfg: cfg, markers: jinjaMarkers(source, cfg)}
+	enc := &jinjaEncoding{tmpl: tmpl, cfg: cfg, markers: jinjaMarkers(source, cfg),
+		thinks:        strings.Contains(source, "<think>") && strings.Contains(source, "</think>"),
+		bindsThinking: strings.Contains(source, "enable_thinking")}
 	enc.stops = cfg.Stops
 	if enc.stops == nil {
 		enc.stops = jinjaStops(source, cfg)
@@ -59,28 +62,63 @@ type jinjaEncoding struct {
 	cfg     JinjaConfig
 	markers []string // longest first
 	stops   []string
+	// thinks: the template writes <think>…</think> blocks, which a reply's reasoning is split on. bindsThinking: it
+	// reads enable_thinking, which WithThinking(ThinkOn / ThinkOff) sets unless cfg.Vars does.
+	thinks, bindsThinking bool
 }
 
 func (e *jinjaEncoding) Name() string    { return "jinja" }
 func (e *jinjaEncoding) Stops() []string { return slices.Clone(e.stops) }
 
 // Render is the template's output for the conversation as segments, or nil when the template raises or exceeds a limit.
-func (e *jinjaEncoding) Render(_ encodingOpts, system string, turns []Turn, tools []Tool) []Segment {
-	segs, _ := e.render(system, turns, tools)
+func (e *jinjaEncoding) Render(opts encodingOpts, system string, turns []Turn, tools []Tool) []Segment {
+	segs, _ := e.render(opts, system, turns, tools)
 	return segs
+}
+
+func (e *jinjaEncoding) Reasoning(encodingOpts) *Reasoning {
+	if !e.thinks {
+		return nil
+	}
+	return wrapReasoning(&reasoning.Spec{OpenText: "<think>", CloseText: "</think>", OpenTok: "<think>", CloseTok: "</think>",
+		DefaultIsOn: true})
+}
+
+// ThinkingPossible: a <think> template thinks unless thinking is off and the template reads enable_thinking.
+func (e *jinjaEncoding) ThinkingPossible(opts encodingOpts) bool {
+	return e.thinks && (opts.think != ThinkOff || !e.bindsThinking)
+}
+
+// PromptOpensThink reports whether the generation prompt the template writes ends in an open <think>.
+func (e *jinjaEncoding) PromptOpensThink(opts encodingOpts) bool {
+	if !e.thinks {
+		return false
+	}
+	segs, err := e.render(opts, "", []Turn{{Role: "user", Content: "u"}}, nil)
+	if err != nil {
+		return false
+	}
+	var b strings.Builder
+	for _, s := range segs {
+		b.WriteString(s.Text)
+	}
+	return strings.HasSuffix(strings.TrimRight(b.String(), " \n"), "<think>")
 }
 
 // CheckTurns renders the conversation and reports why the template would not.
 func (e *jinjaEncoding) CheckTurns(turns []Turn) error {
-	_, err := e.render("", turns, nil)
+	_, err := e.render(encodingOpts{}, "", turns, nil)
 	if re, ok := errors.AsType[*jinja.RaiseError](err); ok {
 		return fmt.Errorf("%w (%s)", ErrRefused, re.Message)
 	}
 	return err
 }
 
-func (e *jinjaEncoding) render(system string, turns []Turn, tools []Tool) ([]Segment, error) {
+func (e *jinjaEncoding) render(opts encodingOpts, system string, turns []Turn, tools []Tool) ([]Segment, error) {
 	vars := map[string]any{}
+	if opts.think == ThinkOn || opts.think == ThinkOff {
+		vars["enable_thinking"] = opts.think == ThinkOn
+	}
 	for k, v := range e.cfg.Vars {
 		vars[k] = v
 	}

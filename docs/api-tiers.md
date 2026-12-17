@@ -112,6 +112,8 @@ patch. Pin a version if you depend on them. Each graduates when it settles.
 - **Fit and placement reports.** `decoder.FitDeclineError`, `ErrWontFitResident` and `ResidentDeclineError`, and
   `Model.EffectiveBackend`, `BackendReport` and `CPUConcurrentSafe`: what a load or a backend decided, and why.
 - **Embeddings.** The `embeddinggemma2` package (EmbeddingGemma 2's text, image and audio encoders).
+- **Template resolution.** `chat.ResolveTemplate`, `ValidTemplateMode`, `TemplateModes`, `TemplateFamilies` and
+  `ErrRawMode`: choosing between the native renderers and the Jinja engine, as `--chat-template` does.
 - **The backend/residency seam.** `decoder.Backend`, `RegisterBackend`, `QuantBackend`,
   `QuantBatchBackend`, `ResidencyBackend`, `Prefiller`, `ResidentForward`,
   `ResidentCapped`, `ResidentDrafterHost`, `ResidentBlockDrafter`,

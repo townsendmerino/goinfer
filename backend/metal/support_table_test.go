@@ -8,6 +8,7 @@ import (
 
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/embeddinggemma2"
+	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
 	"github.com/townsendmerino/goinfer/multimodal"
 )
 
@@ -29,6 +30,9 @@ func TestSupportTable_metalDeclarations(t *testing.T) {
 	_, hybrid := any((*metalResident)(nil)).(decoder.ResidentHybridMRoPEPrefill)
 	if hybrid != decoder.HybridImagePrefillDeclared("metal", false) {
 		t.Errorf("Metal implements ResidentHybridMRoPEPrefill: %v; decoder declares it for Metal: %v", hybrid, decoder.HybridImagePrefillDeclared("metal", false))
+	}
+	if reg := slices.Contains(whisper.Devices(), "metal"); reg != multimodal.WhisperDecoderDeclared("metal") {
+		t.Errorf("Metal registers a Whisper decoder device: %v; multimodal declares one: %v", reg, multimodal.WhisperDecoderDeclared("metal"))
 	}
 	if _, undeclared := multimodal.TowerDrift(live, declared[1:]); len(undeclared) != 1 || undeclared[0] != declared[0] {
 		t.Errorf("planted: a tower dropped from the declaration (%s) was not reported as registered but undeclared: %v", declared[0], undeclared)

@@ -248,6 +248,28 @@ type transcriptionWord struct {
 	End   float64 `json:"end"`
 }
 
+// streamField reads stream ("true" or "false", empty is false) and, on the translations route, refuses the transcription
+// fields OpenAI does not document for it (and stream itself).
+func streamField(form map[string][]string, v, task string) (bool, error) {
+	if task == "translate" {
+		for _, k := range []string{"language", "timestamp_granularities[]", "timestamp_granularities", "chunking_strategy"} {
+			if len(form[k]) > 0 {
+				return false, errors.New(k + " is not a field of /v1/audio/translations: the text is English, and the language spoken is detected")
+			}
+		}
+	}
+	switch v {
+	case "", "false":
+		return false, nil
+	case "true":
+		if task == "translate" {
+			return false, errors.New("stream is not supported on /v1/audio/translations (OpenAI documents it only for transcriptions)")
+		}
+		return true, nil
+	}
+	return false, fmt.Errorf("stream %q must be true or false", v)
+}
+
 // granularities reads timestamp_granularities[] (or the bare name): whether words and segments were asked for.
 func granularities(form map[string][]string) (words, segments bool, err error) {
 	for _, g := range append(form["timestamp_granularities[]"], form["timestamp_granularities"]...) {
@@ -324,25 +346,9 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 		}
 		return ""
 	}
-	if task == "translate" {
-		for _, k := range []string{"language", "timestamp_granularities[]", "timestamp_granularities"} {
-			if len(form.Value[k]) > 0 {
-				writeErr(w, http.StatusBadRequest, k+" is not a field of /v1/audio/translations: the text is English, and the language spoken is detected")
-				return
-			}
-		}
-	}
-	stream := false
-	switch v := val("stream"); v {
-	case "", "false":
-	case "true":
-		stream = true
-	default:
-		writeErr(w, http.StatusBadRequest, fmt.Sprintf("stream %q must be true or false", v))
-		return
-	}
-	if stream && task == "translate" {
-		writeErr(w, http.StatusBadRequest, "stream is not supported on /v1/audio/translations (OpenAI documents it only for transcriptions)")
+	stream, err := streamField(form.Value, val("stream"), task)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	words, segmentsAsked, err := granularities(form.Value)
@@ -383,6 +389,11 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 			return
 		}
 		temperature = v
+	}
+	chunking, err := parseChunking(val("chunking_strategy"))
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
 	}
 	files := form.File["file"]
 	if len(files) == 0 {
@@ -425,6 +436,12 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 	}
 	samples := wav.Decode()
 	opts := transcriptionPolicy(temperature)
+	if chunking != nil {
+		if opts.Speech, err = speechSpans(samples, *chunking); err != nil {
+			writeErr(w, http.StatusInternalServerError, "chunking_strategy: "+err.Error())
+			return
+		}
+	}
 	opts.Language, opts.Task, opts.Seed, opts.Prompt, opts.Words = language, task, uint64(time.Now().UnixNano()), prompt, words
 	ctx := r.Context()
 	var ts *transcriptStream
