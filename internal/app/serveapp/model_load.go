@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -215,7 +216,11 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 	if cfg.maxQueue > 0 {
 		lm.queue = scheduler.NewQueue(1, cfg.maxQueue)
 	}
-	if tmpl, derr := codec.Template(tk); derr == nil {
+	tmpl, derr := codec.TemplateFor(tk, deref(spec.chatTmpl, cfg.chatTemplate))
+	if derr != nil && !errors.Is(derr, chat.ErrUnknownTemplate) {
+		return nil, fmt.Errorf("--model %q: %w", spec.path, derr)
+	}
+	if derr == nil {
 		lm.tmpl = cfg.tuneTemplate(tmpl)
 		for _, str := range tmpl.Stops().Strings {
 			if id, ok := tk.TokenID(str); ok {

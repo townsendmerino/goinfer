@@ -81,6 +81,9 @@ type templateTools struct {
 	contentBeforeCalls bool
 	lenientFenced      bool
 	groupsToolResults  bool
+	// foreignCalls: the checkpoint's template writes tool calls in a form goinfer does not render or parse (LFM2's
+	// <|tool_call_start|> pythonic calls), so the template supports no tools rather than the Hermes form in their place.
+	foreignCalls bool
 }
 
 type templateVocab struct {
@@ -273,6 +276,7 @@ func detect(meta Meta) (*Template, error) {
 			c.reason = detectChatMLReasoning(t)
 			c.nativeTools = declaresQwen35XMLTools(t, c.reason)
 			c.groupsToolResults = detectGroupedToolResults(t)
+			c.foreignCalls = strings.Contains(t, "<|tool_call_start|>")
 			return c, nil
 		case strings.Contains(t, "[INST]"):
 			return Mistral(), nil
