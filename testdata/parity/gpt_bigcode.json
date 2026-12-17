@@ -10,7 +10,7 @@
     "internal/runtime/families/arch_ollama_text_sweep.go",
     "internal/runtime/wbuild/weights_ollama_sweep.go"
   ],
-  "deps_hash": "sha256:474ba19ad7e7d81a81ea20a08797ea85bb9d38ea653f9d2d3ae3e3a9e0464f9e",
+  "deps_hash": "sha256:7bbd3e9096a4ef5941dda3a61f4d4754b72a172bfe73856b3add0a2a18a58ad5",
   "status": "experimental",
   "validated_at": "64801ef35",
   "date": "2026-12-07",
