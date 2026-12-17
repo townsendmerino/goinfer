@@ -1,0 +1,22 @@
+=== RUN   TestSideCall_cudaReadOnlyKeepsMainSlot
+=== RUN   TestSideCall_cudaReadOnlyKeepsMainSlot/side_calls_leave_the_active_conversation
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 6836 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6838 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 6838 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6704 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6838 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows
+cuda: prefill width 2048 rows (117 MiB of scratch; 6322 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv2_copy_test.go:549: main turn 2 reused 0 tokens after two read-only side calls, want 321
+=== RUN   TestSideCall_cudaReadOnlyKeepsMainSlot/cascading_side_calls_on_a_full_pool_displace_one_conversation_at_most
+cuda: prefill width 2048 rows (117 MiB of scratch; 6322 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv2_copy_test.go:568: conv B turn 2 reused 0 after three side calls, want 320
+--- FAIL: TestSideCall_cudaReadOnlyKeepsMainSlot (6.69s)
+    --- FAIL: TestSideCall_cudaReadOnlyKeepsMainSlot/side_calls_leave_the_active_conversation (4.51s)
+    --- FAIL: TestSideCall_cudaReadOnlyKeepsMainSlot/cascading_side_calls_on_a_full_pool_displace_one_conversation_at_most (2.08s)
+FAIL
+ledger: 8 device(s) released in this run
+FAIL	github.com/townsendmerino/goinfer/backend/cuda	6.750s
+FAIL
+exit status 1

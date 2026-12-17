@@ -1,0 +1,19 @@
+=== RUN   TestSideCall_cudaReadOnlyKeepsMainSlot
+=== RUN   TestSideCall_cudaReadOnlyKeepsMainSlot/side_calls_leave_the_active_conversation
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 6836 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6838 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 6838 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6704 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6838 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows
+cuda: prefill width 2048 rows (117 MiB of scratch; 6322 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (117 MiB of scratch; 5902 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestSideCall_cudaReadOnlyKeepsMainSlot/cascading_side_calls_on_a_full_pool_displace_one_conversation_at_most
+cuda: prefill width 2048 rows (117 MiB of scratch; 6322 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+--- PASS: TestSideCall_cudaReadOnlyKeepsMainSlot (6.44s)
+    --- PASS: TestSideCall_cudaReadOnlyKeepsMainSlot/side_calls_leave_the_active_conversation (4.66s)
+    --- PASS: TestSideCall_cudaReadOnlyKeepsMainSlot/cascading_side_calls_on_a_full_pool_displace_one_conversation_at_most (1.69s)
+PASS
+ledger: 9 device(s) released in this run
+ok  	github.com/townsendmerino/goinfer/backend/cuda	6.506s
