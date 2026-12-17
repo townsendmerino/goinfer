@@ -44,23 +44,7 @@ func (c *Config) LagunaGatePerHead() (enabled, perHead bool, err error) {
 // truncated.
 func (c *Config) LagunaFirstKDense() (int, error) {
 	if len(c.MlpLayerTypes) > 0 {
-		if n := len(c.MlpLayerTypes); n != c.NumLayers {
-			return 0, fmt.Errorf("decoder(laguna): mlp_layer_types has %d entries, want %d (num_hidden_layers)", n, c.NumLayers)
-		}
-		k := 0
-		for i, t := range c.MlpLayerTypes {
-			switch t {
-			case "dense":
-				if i != k {
-					return 0, fmt.Errorf("decoder(laguna): mlp_layer_types has a non-prefix dense layer at %d; FirstKDense cannot express it", i)
-				}
-				k++
-			case "sparse":
-			default:
-				return 0, fmt.Errorf("decoder(laguna): mlp_layer_types[%d]=%q unsupported (dense / sparse)", i, t)
-			}
-		}
-		return k, nil
+		return c.mlpLayerTypesDensePrefix("laguna")
 	}
 	if len(c.MlpOnlyLayers) == 0 {
 		return 0, nil
