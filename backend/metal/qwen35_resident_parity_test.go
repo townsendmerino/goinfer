@@ -3,6 +3,7 @@
 package metal
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -302,6 +303,92 @@ func buildQwen4TestGIW(t *testing.T, quant string) string {
 	return out
 }
 
+// qwen4ArgmaxTieNoise sets when a different argmax counts as a tie: the CPU's gap between the two tokens is at most this
+// many times the position's RMS logit difference between Metal and the CPU. Two logits closer than the implementations'
+// ordinary disagreement have no determined order.
+const qwen4ArgmaxTieNoise = 2.0
+
+// qwen4RMSDiff is the root-mean-square elementwise difference of a and b.
+func qwen4RMSDiff(a, b []float32) float64 {
+	var ss float64
+	for i := range a {
+		d := float64(a[i] - b[i])
+		ss += d * d
+	}
+	return math.Sqrt(ss / float64(len(a)))
+}
+
+// qwen4SelectionTieMax is the largest relative score gap between the last QSA group selected and the first one left
+// out that counts as a near-tie.
+const qwen4SelectionTieMax = 0.02
+
+// qwen4SelectionTie is a position whose logits fell below the parity bar, with the QSA group scores Metal computed there.
+type qwen4SelectionTie struct {
+	pos    int
+	cos    float64
+	scores []float32
+}
+
+// qwen4SelectionTieAt records position p of r's last forward. The fixture has one QSA layer, so q4.scores holds its scores;
+// scores exist only when the selection ran (more complete groups than the budget).
+func qwen4SelectionTieAt(t *testing.T, r *resident, p int, cos float64) qwen4SelectionTie {
+	t.Helper()
+	q4 := r.q4
+	if q4.nQSA != 1 {
+		t.Fatalf("the selection-tie check reads one QSA layer's scores; the model has %d", q4.nQSA)
+	}
+	tie := qwen4SelectionTie{pos: p, cos: cos}
+	for l := range r.layers {
+		if ql := r.layers[l].q4; ql != nil && !ql.isLinear && ql.idxCompCount > q4.idxGroupBudget {
+			tie.scores = slices.Clone(q4.scores.Floats()[:ql.idxCompCount])
+		}
+	}
+	return tie
+}
+
+// qwen4CheckSelectionFlip passes a position below the bar only when both hold: Metal's QSA scores there put the last
+// selected group and the first one left out within qwen4SelectionTieMax of each other, and re-running that position with
+// those two groups swapped meets the bar against the CPU, which shows the CPU took the other group.
+func qwen4CheckSelectionFlip(t *testing.T, mr *metalResident, e2e *decoder.Model, seq []int, wantCPU [][]float32, tie qwen4SelectionTie, bar float64) {
+	t.Helper()
+	q4 := mr.r.q4
+	b := q4.idxGroupBudget
+	if len(tie.scores) <= b {
+		t.Errorf("pos %d: cosine vs CPU %.6f < %.6f, and no QSA group selection ran there", tie.pos, tie.cos, bar)
+		return
+	}
+	sorted := slices.Clone(tie.scores)
+	slices.SortFunc(sorted, func(x, y float32) int { return cmp.Compare(y, x) })
+	in, out := sorted[b-1], sorted[b]
+	rel := float64(in-out) / math.Abs(float64(in))
+	if rel > qwen4SelectionTieMax {
+		t.Errorf("pos %d: cosine vs CPU %.6f < %.6f, and the selection boundary is not a tie (scores %.4f vs %.4f, gap %.2f%%)",
+			tie.pos, tie.cos, bar, in, out, 100*rel)
+		return
+	}
+	mr.Reset()
+	for p := range tie.pos {
+		if _, err := mr.Forward(e2e.EmbedResidentForTest(seq[p]), p); err != nil {
+			t.Fatalf("replay pos %d: %v", p, err)
+		}
+	}
+	q4.plantDefect = qwen4PlantSwapBoundary
+	lg, err := mr.Forward(e2e.EmbedResidentForTest(seq[tie.pos]), tie.pos)
+	q4.plantDefect = 0
+	if err != nil {
+		t.Fatalf("swapped forward pos %d: %v", tie.pos, err)
+	}
+	swapped := qwen4Cosine32(lg, wantCPU[tie.pos])
+	t.Logf("pos %d: QSA selection tie (scores %.4f vs %.4f, gap %.2f%%): cosine vs CPU %.6f as selected, %.6f with the two groups swapped",
+		tie.pos, in, out, 100*rel, tie.cos, swapped)
+	if swapped < bar {
+		t.Errorf("pos %d: with the tied QSA groups swapped, cosine vs CPU %.6f < %.6f: the drop is not the selection flip", tie.pos, swapped, bar)
+	}
+	if a, c := argmaxF32(lg), argmaxF32(wantCPU[tie.pos]); a != c {
+		t.Errorf("pos %d: with the tied QSA groups swapped, argmax %d vs CPU %d", tie.pos, a, c)
+	}
+}
+
 func TestQwen4ResidentParityMetal(t *testing.T) {
 	if _, err := CreateSystemDefaultDevice(); err != nil {
 		t.Skipf("no metal device: %v", err)
@@ -328,12 +415,12 @@ func TestQwen4ResidentParityMetal(t *testing.T) {
 		checkGoldArg bool
 	}{
 		{"safetensors_int8int8_f16kv", qwen4TinyDir, "int8int8", true, "f16", true, 0.999, 0.999, 30, true},
-		{"safetensors_int4_f16kv", qwen4TinyDir, "int4", true, "f16", false, 0.90, 0.99, 27, true},
+		{"safetensors_int4_f16kv", qwen4TinyDir, "int4", true, "f16", false, 0.999, 0.999, 30, true},
 		{"giw_int8int8_f16kv", giwInt8, "int8int8", false, "f16", true, 0.999, 0.999, 30, true},
 		{"giw_int8int8_f32kv", giwInt8, "int8int8", false, "f32", true, 0.9999, 0.9999, 30, true},
 		{"giw_int8int8_i8kv", giwInt8, "int8int8", false, "i8", true, 0.999, 0.999, 30, true},
-		{"giw_int4_f16kv", giwInt4, "int4", false, "f16", false, 0.90, 0.99, 27, true},
-		{"giw_int4_f32kv", giwInt4, "int4", false, "f32", false, 0.90, 0.99, 27, true},
+		{"giw_int4_f16kv", giwInt4, "int4", false, "f16", false, 0.999, 0.999, 30, true},
+		{"giw_int4_f32kv", giwInt4, "int4", false, "f32", false, 0.999, 0.999, 30, true},
 	}
 
 	for _, tc := range cases {
@@ -368,6 +455,7 @@ func TestQwen4ResidentParityMetal(t *testing.T) {
 			pass1 := make([][]float32, len(seq))
 			worstCPU, sumCPU := 1.0, 0.0
 			argmaxMatches := 0
+			var tied []qwen4SelectionTie
 			for p, id := range seq {
 				emb := e2e.EmbedResidentForTest(id)
 				lg, err := mr.Forward(emb, p)
@@ -376,16 +464,27 @@ func TestQwen4ResidentParityMetal(t *testing.T) {
 				}
 				pass1[p] = slices.Clone(lg)
 				cos := qwen4Cosine32(lg, wantCPU[p])
+				if cos < tc.minCos {
+					// Below the bar only where the QSA block selection sits on a near-tie; checked after the pass.
+					tied = append(tied, qwen4SelectionTieAt(t, r, p, cos))
+					continue
+				}
 				worstCPU = min(worstCPU, cos)
 				sumCPU += cos
-				if argmaxF32(lg) == argmaxF32(wantCPU[p]) {
+				if a, c := argmaxF32(lg), argmaxF32(wantCPU[p]); a == c {
 					argmaxMatches++
-				}
-				if cos < tc.minCos {
-					t.Errorf("pos %d: cosine vs CPU %.6f < %.6f", p, cos, tc.minCos)
+				} else if gap, noise := float64(wantCPU[p][c]-wantCPU[p][a]), qwen4RMSDiff(lg, wantCPU[p]); gap <= qwen4ArgmaxTieNoise*noise {
+					t.Logf("pos %d: argmax %d vs CPU %d, a logit tie (CPU gap %.3g <= %g x RMS logit difference %.3g)", p, a, c, gap, qwen4ArgmaxTieNoise, noise)
+					argmaxMatches++
+				} else {
+					t.Errorf("pos %d: argmax %d vs CPU %d, CPU logit gap %.3g > %g x RMS logit difference %.3g", p, a, c, gap, qwen4ArgmaxTieNoise, noise)
 				}
 			}
-			meanCos := sumCPU / float64(len(seq))
+			for _, tie := range tied {
+				qwen4CheckSelectionFlip(t, mr, e2e, seq, wantCPU, tie, tc.minCos)
+			}
+			n := len(seq) - len(tied)
+			meanCos := sumCPU / float64(n)
 			lastGoldIdx := len(g.PromptIDs) - 1
 			cosMetalGold := qwen4Cosine32(pass1[lastGoldIdx], g.LastLogits)
 			cosCPUGold := qwen4Cosine32(wantCPU[lastGoldIdx], g.LastLogits)
@@ -394,8 +493,8 @@ func TestQwen4ResidentParityMetal(t *testing.T) {
 			if meanCos < tc.meanCos {
 				t.Errorf("mean cosine vs CPU %.6f < %.6f", meanCos, tc.meanCos)
 			}
-			if argmaxMatches < tc.minArgMatch {
-				t.Errorf("argmax matches vs CPU = %d/%d, want >= %d", argmaxMatches, len(seq), tc.minArgMatch)
+			if argmaxMatches+len(tied) < tc.minArgMatch {
+				t.Errorf("argmax matches vs CPU = %d/%d (%d positions at a QSA selection tie), want >= %d", argmaxMatches, n, len(tied), tc.minArgMatch)
 			}
 			if tc.checkGoldArg && argmaxF32(pass1[lastGoldIdx]) != g.Argmax {
 				t.Errorf("golden argmax at pos %d = %d, want %d", lastGoldIdx, argmaxF32(pass1[lastGoldIdx]), g.Argmax)
@@ -608,6 +707,11 @@ func TestQwen4PrefixReuseAndRewindMetal(t *testing.T) {
 	prompt4 := slices.Clone(prompt3[:6])
 	gen4, g4 := genGreedy(t, mShared, prompt4, 6)
 	t.Logf("turn 4 (shorter prefix): prompt=%d reused=%d gen=%v", len(prompt4), g4.PrefillReused, gen4)
+	// Qwen4 state cannot rewind to a mid-sequence position (no recurrent snapshots), so a prefix shorter than the
+	// cached sequence must re-prefill from position 0.
+	if g4.PrefillReused != 0 {
+		t.Fatalf("turn 4 reused %d positions of a longer cached sequence, want 0 (re-prefill from 0)", g4.PrefillReused)
+	}
 	mFresh4, _ := loadQwen4Metal(t, qwen4TinyDir, decoder.Options{Quant: "int8int8", DirectLoad: true, ResidentContext: 128})
 	fresh4, _ := genGreedy(t, mFresh4, prompt4, 6)
 	if !slices.Equal(gen4, fresh4) {

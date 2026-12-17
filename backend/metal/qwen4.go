@@ -28,6 +28,7 @@ const (
 	qwen4PlantSkipHC uint32 = 1 << iota
 	qwen4PlantSkipQSA
 	qwen4PlantSkipPLE
+	qwen4PlantSwapBoundary // swaps the last selected QSA group with the first one left out
 )
 
 // qwen4Mat holds one uploaded Qwen4 dense projection matrix: either group-32 int4 (w8 == false)
@@ -1225,6 +1226,10 @@ func (r *resident) encodeQwen4QSA(e **Encoder, l, pos int, ql *qwen4Layer) error
 			sort.SliceStable(sg, func(i, j int) bool {
 				return sg[i].score > sg[j].score
 			})
+		}
+		if q4.plantDefect&qwen4PlantSwapBoundary != 0 {
+			b := q4.idxGroupBudget
+			sg[b-1], sg[b] = sg[b], sg[b-1]
 		}
 		nSel = 0
 		for i := range q4.idxGroupBudget {
