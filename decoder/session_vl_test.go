@@ -142,6 +142,10 @@ func TestSessionQwenVL_resendReuses(t *testing.T) {
 			if !slices.Equal(resend.tokens, cold.tokens) {
 				t.Errorf("resend streamed %v, the cold turn %v", resend.tokens, cold.tokens)
 			}
+			// A resend restored at Keep keeps that checkpoint: a later turn parts there, so moving it to the end would send it cold.
+			again := f.run(t, s, scope, ids, spans, maxTokens)
+			checkReuse(t, "second resend", again, tc.wantReuse, tc.wantReuse, 0)
+			checkBitEqual(t, "second resend against the cold turn", again.logits, cold.logits)
 			t.Logf("checkpoint: %d host bytes", s.vl.ckpt.bytes())
 		})
 	}
