@@ -1,0 +1,305 @@
+=== RUN   TestKS5b_shipRule
+KS5B     1.1s 1.5B loaded $HOME/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf quant int4; prompt 3900 tokens; GOMAXPROCS-width 0
+KS5B     1.1s CELL-START 1.5B prefill@512 warm-up W32 load1 0.96 MemAvailable 57743 MiB
+DECODE TIMING (1 tok, gpu=false): forward 42.0 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 7.85 ms | MLP 25.79 ms | LM head 8.09 ms | residual 0.30 ms /token
+DECODE SPLIT MLP: gate+up matmuls 17.23 ms | activation 0.00 ms | down cpuengine.Matmul 8.54 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.68 ms | rope+KV+scores/softmax/AV core 2.84 ms | o cpuengine.Matmul 2.34 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 42.1 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 7.95 ms | MLP 25.61 ms | LM head 8.20 ms | residual 0.31 ms /token
+DECODE SPLIT MLP: gate+up matmuls 17.11 ms | activation 0.00 ms | down cpuengine.Matmul 8.47 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.77 ms | rope+KV+scores/softmax/AV core 2.78 ms | o cpuengine.Matmul 2.40 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 41.8 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 7.96 ms | MLP 25.35 ms | LM head 8.15 ms | residual 0.29 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.97 ms | activation 0.00 ms | down cpuengine.Matmul 8.36 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.68 ms | rope+KV+scores/softmax/AV core 2.86 ms | o cpuengine.Matmul 2.42 ms /token
+KS5B    44.0s 1.5B prefill@512 warm-up W32 ttft ms 13884.5 14335.0 14692.7 (median 14335.0) first token 15
+KS5B    44.0s CELL-START 1.5B prefill@512 W12 load1 16.64 MemAvailable 57614 MiB
+DECODE TIMING (1 tok, gpu=false): forward 39.6 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 7.14 ms | MLP 24.42 ms | LM head 7.81 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.45 ms | activation 0.00 ms | down cpuengine.Matmul 7.95 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.28 ms | rope+KV+scores/softmax/AV core 2.56 ms | o cpuengine.Matmul 2.31 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 40.1 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 7.45 ms | MLP 24.57 ms | LM head 7.81 ms | residual 0.25 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.64 ms | activation 0.00 ms | down cpuengine.Matmul 7.92 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.35 ms | rope+KV+scores/softmax/AV core 2.78 ms | o cpuengine.Matmul 2.32 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 39.4 ms | sample 0.08 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 7.13 ms | MLP 24.11 ms | LM head 7.85 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.25 ms | activation 0.00 ms | down cpuengine.Matmul 7.84 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.35 ms | rope+KV+scores/softmax/AV core 2.59 ms | o cpuengine.Matmul 2.19 ms /token
+KS5B    48.6s 1.5B prefill@512 W12 ttft ms 1499.9 1539.3 1552.5 (median 1539.3) first token 15
+KS5B    48.6s CELL-START 1.5B prefill@512 W32 load1 16.34 MemAvailable 57302 MiB
+DECODE TIMING (1 tok, gpu=false): forward 42.0 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 8.18 ms | MLP 25.30 ms | LM head 8.17 ms | residual 0.32 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.83 ms | activation 0.00 ms | down cpuengine.Matmul 8.45 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.76 ms | rope+KV+scores/softmax/AV core 2.96 ms | o cpuengine.Matmul 2.46 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 42.0 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 7.94 ms | MLP 25.58 ms | LM head 8.17 ms | residual 0.30 ms /token
+DECODE SPLIT MLP: gate+up matmuls 17.14 ms | activation 0.00 ms | down cpuengine.Matmul 8.42 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.63 ms | rope+KV+scores/softmax/AV core 2.86 ms | o cpuengine.Matmul 2.45 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 42.0 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 8.34 ms | MLP 25.26 ms | LM head 8.09 ms | residual 0.33 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.86 ms | activation 0.00 ms | down cpuengine.Matmul 8.38 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.80 ms | rope+KV+scores/softmax/AV core 3.04 ms | o cpuengine.Matmul 2.50 ms /token
+KS5B    92.5s 1.5B prefill@512 W32 ttft ms 14483.3 14598.6 14821.3 (median 14598.6) first token 15
+KS5B    92.5s PAIR 1.5B prefill@512 0: W12 1539.3 | W32 14598.6 ms | W12 is 9.484x faster
+KS5B    92.5s CELL-START 1.5B prefill@512 W32 load1 23.28 MemAvailable 57015 MiB
+DECODE TIMING (1 tok, gpu=false): forward 41.8 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 8.42 ms | MLP 24.94 ms | LM head 8.12 ms | residual 0.32 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.57 ms | activation 0.00 ms | down cpuengine.Matmul 8.34 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.93 ms | rope+KV+scores/softmax/AV core 3.06 ms | o cpuengine.Matmul 2.43 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 41.8 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 8.18 ms | MLP 25.24 ms | LM head 8.10 ms | residual 0.28 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.87 ms | activation 0.00 ms | down cpuengine.Matmul 8.35 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.87 ms | rope+KV+scores/softmax/AV core 2.87 ms | o cpuengine.Matmul 2.44 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 42.4 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 8.27 ms | MLP 25.75 ms | LM head 8.12 ms | residual 0.28 ms /token
+DECODE SPLIT MLP: gate+up matmuls 17.02 ms | activation 0.00 ms | down cpuengine.Matmul 8.71 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.73 ms | rope+KV+scores/softmax/AV core 3.02 ms | o cpuengine.Matmul 2.52 ms /token
+KS5B   135.3s 1.5B prefill@512 W32 ttft ms 13850.0 14298.9 14624.9 (median 14298.9) first token 15
+KS5B   135.3s CELL-START 1.5B prefill@512 W12 load1 27.98 MemAvailable 57001 MiB
+DECODE TIMING (1 tok, gpu=false): forward 39.6 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 7.34 ms | MLP 24.27 ms | LM head 7.73 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.41 ms | activation 0.00 ms | down cpuengine.Matmul 7.84 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.54 ms | rope+KV+scores/softmax/AV core 2.58 ms | o cpuengine.Matmul 2.22 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 40.2 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 7.31 ms | MLP 24.84 ms | LM head 7.76 ms | residual 0.25 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.72 ms | activation 0.00 ms | down cpuengine.Matmul 8.10 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.52 ms | rope+KV+scores/softmax/AV core 2.58 ms | o cpuengine.Matmul 2.21 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 40.0 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 7.30 ms | MLP 24.73 ms | LM head 7.76 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.76 ms | activation 0.00 ms | down cpuengine.Matmul 7.96 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.44 ms | rope+KV+scores/softmax/AV core 2.66 ms | o cpuengine.Matmul 2.19 ms /token
+KS5B   139.8s 1.5B prefill@512 W12 ttft ms 1478.4 1517.1 1548.3 (median 1517.1) first token 15
+KS5B   139.8s PAIR 1.5B prefill@512 1: W12 1517.1 | W32 14298.9 ms | W12 is 9.425x faster
+KS5B   139.8s CELL-START 1.5B prefill@512 W12 load1 26.70 MemAvailable 56996 MiB
+DECODE TIMING (1 tok, gpu=false): forward 39.3 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 7.11 ms | MLP 24.21 ms | LM head 7.75 ms | residual 0.24 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.24 ms | activation 0.00 ms | down cpuengine.Matmul 7.95 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.37 ms | rope+KV+scores/softmax/AV core 2.56 ms | o cpuengine.Matmul 2.17 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 39.7 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 7.28 ms | MLP 24.42 ms | LM head 7.74 ms | residual 0.25 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.51 ms | activation 0.00 ms | down cpuengine.Matmul 7.89 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.49 ms | rope+KV+scores/softmax/AV core 2.60 ms | o cpuengine.Matmul 2.19 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 40.0 ms | sample 0.08 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 7.42 ms | MLP 24.41 ms | LM head 7.84 ms | residual 0.28 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.37 ms | activation 0.00 ms | down cpuengine.Matmul 8.02 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.50 ms | rope+KV+scores/softmax/AV core 2.58 ms | o cpuengine.Matmul 2.33 ms /token
+KS5B   144.4s 1.5B prefill@512 W12 ttft ms 1496.2 1516.2 1557.9 (median 1516.2) first token 15
+KS5B   144.4s CELL-START 1.5B prefill@512 W32 load1 26.70 MemAvailable 56904 MiB
+DECODE TIMING (1 tok, gpu=false): forward 42.0 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 8.05 ms | MLP 25.57 ms | LM head 8.13 ms | residual 0.30 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.98 ms | activation 0.00 ms | down cpuengine.Matmul 8.55 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.81 ms | rope+KV+scores/softmax/AV core 2.72 ms | o cpuengine.Matmul 2.52 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 41.5 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 8.27 ms | MLP 24.86 ms | LM head 8.11 ms | residual 0.30 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.62 ms | activation 0.00 ms | down cpuengine.Matmul 8.22 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.79 ms | rope+KV+scores/softmax/AV core 2.95 ms | o cpuengine.Matmul 2.53 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 41.8 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 8.15 ms | MLP 25.31 ms | LM head 8.06 ms | residual 0.28 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.88 ms | activation 0.00 ms | down cpuengine.Matmul 8.41 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.84 ms | rope+KV+scores/softmax/AV core 2.89 ms | o cpuengine.Matmul 2.42 ms /token
+KS5B   186.0s 1.5B prefill@512 W32 ttft ms 13559.5 13896.6 14204.6 (median 13896.6) first token 15
+KS5B   186.0s PAIR 1.5B prefill@512 2: W12 1516.2 | W32 13896.6 ms | W12 is 9.165x faster
+KS5B   186.0s CELL-START 1.5B prefill@512 W32 load1 30.22 MemAvailable 56700 MiB
+DECODE TIMING (1 tok, gpu=false): forward 41.5 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 8.02 ms | MLP 25.09 ms | LM head 8.07 ms | residual 0.32 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.78 ms | activation 0.00 ms | down cpuengine.Matmul 8.28 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.76 ms | rope+KV+scores/softmax/AV core 2.85 ms | o cpuengine.Matmul 2.41 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 41.8 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 8.24 ms | MLP 25.08 ms | LM head 8.23 ms | residual 0.31 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.73 ms | activation 0.00 ms | down cpuengine.Matmul 8.32 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.79 ms | rope+KV+scores/softmax/AV core 2.99 ms | o cpuengine.Matmul 2.45 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 41.6 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 8.11 ms | MLP 25.14 ms | LM head 8.09 ms | residual 0.29 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.70 ms | activation 0.00 ms | down cpuengine.Matmul 8.42 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.85 ms | rope+KV+scores/softmax/AV core 2.82 ms | o cpuengine.Matmul 2.43 ms /token
+KS5B   229.4s 1.5B prefill@512 W32 ttft ms 14217.4 14538.2 14587.4 (median 14538.2) first token 15
+KS5B   229.4s CELL-START 1.5B prefill@512 W12 load1 30.84 MemAvailable 56698 MiB
+DECODE TIMING (1 tok, gpu=false): forward 39.6 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 7.14 ms | MLP 24.52 ms | LM head 7.70 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.36 ms | activation 0.00 ms | down cpuengine.Matmul 8.13 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.34 ms | rope+KV+scores/softmax/AV core 2.58 ms | o cpuengine.Matmul 2.22 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 40.1 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 6.92 ms | MLP 25.26 ms | LM head 7.71 ms | residual 0.25 ms /token
+DECODE SPLIT MLP: gate+up matmuls 17.15 ms | activation 0.00 ms | down cpuengine.Matmul 8.08 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.43 ms | rope+KV+scores/softmax/AV core 2.29 ms | o cpuengine.Matmul 2.20 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 39.5 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 7.21 ms | MLP 24.39 ms | LM head 7.65 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.38 ms | activation 0.00 ms | down cpuengine.Matmul 7.99 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.41 ms | rope+KV+scores/softmax/AV core 2.59 ms | o cpuengine.Matmul 2.21 ms /token
+KS5B   233.9s 1.5B prefill@512 W12 ttft ms 1490.8 1497.7 1505.6 (median 1497.7) first token 15
+KS5B   233.9s PAIR 1.5B prefill@512 3: W12 1497.7 | W32 14538.2 ms | W12 is 9.707x faster
+KS5B   233.9s CELL-START 1.5B prefill@512 W12 load1 28.45 MemAvailable 56697 MiB
+DECODE TIMING (1 tok, gpu=false): forward 39.5 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 7.24 ms | MLP 24.15 ms | LM head 7.80 ms | residual 0.27 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.23 ms | activation 0.00 ms | down cpuengine.Matmul 7.90 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.47 ms | rope+KV+scores/softmax/AV core 2.48 ms | o cpuengine.Matmul 2.28 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 40.0 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 7.22 ms | MLP 24.86 ms | LM head 7.71 ms | residual 0.23 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.79 ms | activation 0.00 ms | down cpuengine.Matmul 8.05 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.44 ms | rope+KV+scores/softmax/AV core 2.56 ms | o cpuengine.Matmul 2.22 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 39.8 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 6.99 ms | MLP 24.67 ms | LM head 7.88 ms | residual 0.23 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.62 ms | activation 0.00 ms | down cpuengine.Matmul 8.03 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.31 ms | rope+KV+scores/softmax/AV core 2.50 ms | o cpuengine.Matmul 2.19 ms /token
+KS5B   238.5s 1.5B prefill@512 W12 ttft ms 1503.7 1531.7 1551.2 (median 1531.7) first token 15
+KS5B   238.5s CELL-START 1.5B prefill@512 W32 load1 27.13 MemAvailable 56687 MiB
+DECODE TIMING (1 tok, gpu=false): forward 41.9 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 8.19 ms | MLP 25.28 ms | LM head 8.14 ms | residual 0.29 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.85 ms | activation 0.00 ms | down cpuengine.Matmul 8.40 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.76 ms | rope+KV+scores/softmax/AV core 2.92 ms | o cpuengine.Matmul 2.51 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 41.5 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 8.03 ms | MLP 25.00 ms | LM head 8.15 ms | residual 0.31 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.63 ms | activation 0.00 ms | down cpuengine.Matmul 8.34 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.70 ms | rope+KV+scores/softmax/AV core 2.87 ms | o cpuengine.Matmul 2.45 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 41.9 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 8.29 ms | MLP 25.23 ms | LM head 8.11 ms | residual 0.31 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.95 ms | activation 0.00 ms | down cpuengine.Matmul 8.25 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.80 ms | rope+KV+scores/softmax/AV core 2.98 ms | o cpuengine.Matmul 2.51 ms /token
+KS5B   280.5s 1.5B prefill@512 W32 ttft ms 13622.4 13771.6 14693.6 (median 13771.6) first token 15
+KS5B   280.5s PAIR 1.5B prefill@512 4: W12 1531.7 | W32 13771.6 ms | W12 is 8.991x faster
+KS5B   280.5s RESULT 1.5B prefill@512: paired median 9.425x (min 8.991 max 9.707, n=5) ratios [9.484103503608853 9.425272529045817 9.165304283822358 9.706831752382108 8.991042655761166]
+KS5B   280.5s CLOCK 1.5B prefill@512 W12: busy GHz median 3.63 over 46 busy ticks; others' CPUs busy median 0.00 max 0.86
+KS5B   280.5s CLOCK 1.5B prefill@512 W32: busy GHz median 0.72 over 427 busy ticks; others' CPUs busy median 1.07 max 2.84
+DECODE TIMING (24 tok, gpu=false): forward 40.3 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 6.71 ms | MLP 25.21 ms | LM head 8.15 ms | residual 0.29 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.77 ms | activation 0.00 ms | down cpuengine.Matmul 8.42 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.77 ms | rope+KV+scores/softmax/AV core 1.65 ms | o cpuengine.Matmul 2.29 ms /token
+KS5B   285.3s CELL-START 1.5B decode@128 W32 load1 28.46 MemAvailable 56595 MiB
+DECODE TIMING (24 tok, gpu=false): forward 40.4 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 6.70 ms | MLP 25.25 ms | LM head 8.13 ms | residual 0.29 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.81 ms | activation 0.00 ms | down cpuengine.Matmul 8.42 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.75 ms | rope+KV+scores/softmax/AV core 1.64 ms | o cpuengine.Matmul 2.31 ms /token
+KS5B   290.0s CELL-START 1.5B decode@128 W12 load1 28.75 MemAvailable 56595 MiB
+DECODE TIMING (24 tok, gpu=false): forward 37.9 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.75 ms | MLP 24.16 ms | LM head 7.75 ms | residual 0.25 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.22 ms | activation 0.00 ms | down cpuengine.Matmul 7.92 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.38 ms | rope+KV+scores/softmax/AV core 1.36 ms | o cpuengine.Matmul 2.01 ms /token
+KS5B   291.4s CELL-START 1.5B decode@128 W32 load1 28.75 MemAvailable 56624 MiB
+DECODE TIMING (24 tok, gpu=false): forward 39.8 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 6.54 ms | MLP 24.89 ms | LM head 8.08 ms | residual 0.28 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.54 ms | activation 0.00 ms | down cpuengine.Matmul 8.34 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.70 ms | rope+KV+scores/softmax/AV core 1.60 ms | o cpuengine.Matmul 2.25 ms /token
+    ks5b_shiprule_local_test.go:280: 1.5B decode@128 pair 0: ON 37.90 | OFF 39.80 ms/tok | ON is 1.050x faster
+KS5B   295.9s CELL-START 1.5B decode@128 W32 load1 29.09 MemAvailable 56625 MiB
+DECODE TIMING (24 tok, gpu=false): forward 39.8 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 6.58 ms | MLP 24.80 ms | LM head 8.09 ms | residual 0.29 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.53 ms | activation 0.00 ms | down cpuengine.Matmul 8.26 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.73 ms | rope+KV+scores/softmax/AV core 1.60 ms | o cpuengine.Matmul 2.26 ms /token
+KS5B   300.5s CELL-START 1.5B decode@128 W12 load1 29.32 MemAvailable 56632 MiB
+DECODE TIMING (24 tok, gpu=false): forward 37.6 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.68 ms | MLP 24.03 ms | LM head 7.70 ms | residual 0.23 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.15 ms | activation 0.00 ms | down cpuengine.Matmul 7.87 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.36 ms | rope+KV+scores/softmax/AV core 1.35 ms | o cpuengine.Matmul 1.97 ms /token
+    ks5b_shiprule_local_test.go:280: 1.5B decode@128 pair 1: ON 37.64 | OFF 39.76 ms/tok | ON is 1.056x faster
+KS5B   301.8s CELL-START 1.5B decode@128 W12 load1 29.32 MemAvailable 56634 MiB
+DECODE TIMING (24 tok, gpu=false): forward 37.7 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.75 ms | MLP 24.04 ms | LM head 7.71 ms | residual 0.24 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.14 ms | activation 0.00 ms | down cpuengine.Matmul 7.89 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.39 ms | rope+KV+scores/softmax/AV core 1.39 ms | o cpuengine.Matmul 1.97 ms /token
+KS5B   303.2s CELL-START 1.5B decode@128 W32 load1 29.32 MemAvailable 56636 MiB
+DECODE TIMING (24 tok, gpu=false): forward 39.9 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 6.60 ms | MLP 24.96 ms | LM head 8.10 ms | residual 0.28 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.61 ms | activation 0.00 ms | down cpuengine.Matmul 8.33 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.74 ms | rope+KV+scores/softmax/AV core 1.59 ms | o cpuengine.Matmul 2.27 ms /token
+    ks5b_shiprule_local_test.go:280: 1.5B decode@128 pair 2: ON 37.73 | OFF 39.94 ms/tok | ON is 1.058x faster
+KS5B   307.6s CELL-START 1.5B decode@128 W32 load1 29.54 MemAvailable 56639 MiB
+DECODE TIMING (24 tok, gpu=false): forward 39.7 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 6.53 ms | MLP 24.82 ms | LM head 8.08 ms | residual 0.28 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.51 ms | activation 0.00 ms | down cpuengine.Matmul 8.29 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.72 ms | rope+KV+scores/softmax/AV core 1.60 ms | o cpuengine.Matmul 2.20 ms /token
+KS5B   311.8s CELL-START 1.5B decode@128 W12 load1 29.73 MemAvailable 56639 MiB
+DECODE TIMING (24 tok, gpu=false): forward 37.7 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.71 ms | MLP 24.09 ms | LM head 7.69 ms | residual 0.24 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.19 ms | activation 0.00 ms | down cpuengine.Matmul 7.88 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.36 ms | rope+KV+scores/softmax/AV core 1.36 ms | o cpuengine.Matmul 1.99 ms /token
+    ks5b_shiprule_local_test.go:280: 1.5B decode@128 pair 3: ON 37.73 | OFF 39.71 ms/tok | ON is 1.052x faster
+KS5B   313.1s CELL-START 1.5B decode@128 W12 load1 29.73 MemAvailable 56639 MiB
+DECODE TIMING (24 tok, gpu=false): forward 37.6 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.67 ms | MLP 24.05 ms | LM head 7.69 ms | residual 0.24 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.15 ms | activation 0.00 ms | down cpuengine.Matmul 7.89 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.35 ms | rope+KV+scores/softmax/AV core 1.35 ms | o cpuengine.Matmul 1.96 ms /token
+KS5B   314.4s CELL-START 1.5B decode@128 W32 load1 29.73 MemAvailable 56639 MiB
+DECODE TIMING (24 tok, gpu=false): forward 40.2 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 6.68 ms | MLP 25.09 ms | LM head 8.15 ms | residual 0.29 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.70 ms | activation 0.00 ms | down cpuengine.Matmul 8.37 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.73 ms | rope+KV+scores/softmax/AV core 1.66 ms | o cpuengine.Matmul 2.29 ms /token
+    ks5b_shiprule_local_test.go:280: 1.5B decode@128 pair 4: ON 37.65 | OFF 40.21 ms/tok | ON is 1.068x faster
+KS5B   318.8s CELL-START 1.5B decode@128 W32 load1 29.84 MemAvailable 56642 MiB
+    ks5b_shiprule_local_test.go:280: 1.5B decode@128: mean ON 37.73 OFF 39.88 ms/tok | paired median 1.056x (min 1.050 max 1.068, n=5)
+KS5B   318.8s RESULT 1.5B decode@128: paired median 1.056x
+KS5B   318.8s CLOCK 1.5B decode@128 W12: busy GHz median 3.66 over 14 busy ticks; others' CPUs busy median 0.00 max 0.00
+KS5B   318.8s CLOCK 1.5B decode@128 W32: busy GHz median 0.81 over 53 busy ticks; others' CPUs busy median 0.55 max 3.27
+DECODE TIMING (24 tok, gpu=false): forward 53.8 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 19.19 ms | MLP 26.04 ms | LM head 8.26 ms | residual 0.33 ms /token
+DECODE SPLIT MLP: gate+up matmuls 17.36 ms | activation 0.00 ms | down cpuengine.Matmul 8.65 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.85 ms | rope+KV+scores/softmax/AV core 14.16 ms | o cpuengine.Matmul 2.18 ms /token
+KS5B   415.5s CELL-START 1.5B decode@3900 W32 load1 30.78 MemAvailable 56638 MiB
+DECODE TIMING (24 tok, gpu=false): forward 53.3 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 18.77 ms | MLP 25.91 ms | LM head 8.26 ms | residual 0.32 ms /token
+DECODE SPLIT MLP: gate+up matmuls 17.24 ms | activation 0.00 ms | down cpuengine.Matmul 8.65 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.81 ms | rope+KV+scores/softmax/AV core 13.77 ms | o cpuengine.Matmul 2.19 ms /token
+KS5B   523.2s CELL-START 1.5B decode@3900 W12 load1 34.66 MemAvailable 56802 MiB
+DECODE TIMING (24 tok, gpu=false): forward 49.6 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 17.19 ms | MLP 24.30 ms | LM head 7.82 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.36 ms | activation 0.00 ms | down cpuengine.Matmul 7.92 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.36 ms | rope+KV+scores/softmax/AV core 12.89 ms | o cpuengine.Matmul 1.94 ms /token
+KS5B   536.6s CELL-START 1.5B decode@3900 W32 load1 29.75 MemAvailable 56721 MiB
+DECODE TIMING (24 tok, gpu=false): forward 51.9 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 18.40 ms | MLP 25.02 ms | LM head 8.14 ms | residual 0.30 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.67 ms | activation 0.00 ms | down cpuengine.Matmul 8.33 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.69 ms | rope+KV+scores/softmax/AV core 13.66 ms | o cpuengine.Matmul 2.05 ms /token
+    ks5b_shiprule_local_test.go:280: 1.5B decode@3900 pair 0: ON 49.56 | OFF 51.87 ms/tok | ON is 1.046x faster
+KS5B   634.5s CELL-START 1.5B decode@3900 W32 load1 32.05 MemAvailable 56404 MiB
+DECODE TIMING (24 tok, gpu=false): forward 51.9 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 18.33 ms | MLP 25.10 ms | LM head 8.16 ms | residual 0.31 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.74 ms | activation 0.00 ms | down cpuengine.Matmul 8.34 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.73 ms | rope+KV+scores/softmax/AV core 13.51 ms | o cpuengine.Matmul 2.09 ms /token
+KS5B   722.8s CELL-START 1.5B decode@3900 W12 load1 31.37 MemAvailable 56405 MiB
+DECODE TIMING (24 tok, gpu=false): forward 49.6 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 17.17 ms | MLP 24.39 ms | LM head 7.77 ms | residual 0.25 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.42 ms | activation 0.00 ms | down cpuengine.Matmul 7.95 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.40 ms | rope+KV+scores/softmax/AV core 12.84 ms | o cpuengine.Matmul 1.94 ms /token
+    ks5b_shiprule_local_test.go:280: 1.5B decode@3900 pair 1: ON 49.58 | OFF 51.90 ms/tok | ON is 1.047x faster
+KS5B   736.1s CELL-START 1.5B decode@3900 W12 load1 27.08 MemAvailable 56391 MiB
+DECODE TIMING (24 tok, gpu=false): forward 49.2 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 16.61 ms | MLP 24.54 ms | LM head 7.83 ms | residual 0.24 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.56 ms | activation 0.00 ms | down cpuengine.Matmul 7.96 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.38 ms | rope+KV+scores/softmax/AV core 12.34 ms | o cpuengine.Matmul 1.89 ms /token
+KS5B   749.3s CELL-START 1.5B decode@3900 W32 load1 25.38 MemAvailable 56386 MiB
+DECODE TIMING (24 tok, gpu=false): forward 51.8 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 18.29 ms | MLP 25.06 ms | LM head 8.13 ms | residual 0.30 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.70 ms | activation 0.00 ms | down cpuengine.Matmul 8.34 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.75 ms | rope+KV+scores/softmax/AV core 13.49 ms | o cpuengine.Matmul 2.06 ms /token
+    ks5b_shiprule_local_test.go:280: 1.5B decode@3900 pair 2: ON 49.23 | OFF 51.79 ms/tok | ON is 1.052x faster
+KS5B   836.3s CELL-START 1.5B decode@3900 W32 load1 30.47 MemAvailable 56371 MiB
+DECODE TIMING (24 tok, gpu=false): forward 52.1 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 18.73 ms | MLP 24.97 ms | LM head 8.13 ms | residual 0.30 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.66 ms | activation 0.00 ms | down cpuengine.Matmul 8.30 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.67 ms | rope+KV+scores/softmax/AV core 13.96 ms | o cpuengine.Matmul 2.10 ms /token
+KS5B   932.8s CELL-START 1.5B decode@3900 W12 load1 32.13 MemAvailable 55945 MiB
+DECODE TIMING (24 tok, gpu=false): forward 48.9 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 16.64 ms | MLP 24.27 ms | LM head 7.77 ms | residual 0.25 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.37 ms | activation 0.00 ms | down cpuengine.Matmul 7.88 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.37 ms | rope+KV+scores/softmax/AV core 12.37 ms | o cpuengine.Matmul 1.90 ms /token
+    ks5b_shiprule_local_test.go:280: 1.5B decode@3900 pair 3: ON 48.93 | OFF 52.13 ms/tok | ON is 1.065x faster
+KS5B   946.0s CELL-START 1.5B decode@3900 W12 load1 27.96 MemAvailable 55930 MiB
+DECODE TIMING (24 tok, gpu=false): forward 49.4 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 16.98 ms | MLP 24.37 ms | LM head 7.78 ms | residual 0.25 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.42 ms | activation 0.00 ms | down cpuengine.Matmul 7.93 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.35 ms | rope+KV+scores/softmax/AV core 12.70 ms | o cpuengine.Matmul 1.93 ms /token
+KS5B   959.3s CELL-START 1.5B decode@3900 W32 load1 25.51 MemAvailable 55933 MiB
+DECODE TIMING (24 tok, gpu=false): forward 51.7 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 18.22 ms | MLP 25.04 ms | LM head 8.13 ms | residual 0.31 ms /token
+DECODE SPLIT MLP: gate+up matmuls 16.69 ms | activation 0.00 ms | down cpuengine.Matmul 8.33 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.70 ms | rope+KV+scores/softmax/AV core 13.44 ms | o cpuengine.Matmul 2.09 ms /token
+    ks5b_shiprule_local_test.go:280: 1.5B decode@3900 pair 4: ON 49.38 | OFF 51.70 ms/tok | ON is 1.047x faster
+KS5B  1052.3s CELL-START 1.5B decode@3900 W32 load1 30.59 MemAvailable 55858 MiB
+    ks5b_shiprule_local_test.go:280: 1.5B decode@3900: mean ON 49.34 OFF 51.88 ms/tok | paired median 1.047x (min 1.046 max 1.065, n=5)
+KS5B  1052.3s RESULT 1.5B decode@3900: paired median 1.047x
+KS5B  1052.3s CLOCK 1.5B decode@3900 W12: busy GHz median 3.45 over 133 busy ticks; others' CPUs busy median 0.00 max 1.99
+KS5B  1052.3s CLOCK 1.5B decode@3900 W32: busy GHz median 0.72 over 1141 busy ticks; others' CPUs busy median 1.24 max 4.45
+KS5B  1052.3s DONE 1.5B
+--- PASS: TestKS5b_shipRule (1052.27s)
+PASS
