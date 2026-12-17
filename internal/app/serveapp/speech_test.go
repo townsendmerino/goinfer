@@ -178,7 +178,7 @@ func TestTranscriptions_refusals(t *testing.T) {
 		msg      string
 	}{
 		"no file":               {map[string]string{}, nil, nil, 400, "file is required"},
-		"not a wav":             {map[string]string{}, nil, []byte("ID3 not a wav"), 400, "16-bit PCM WAV"},
+		"not a wav":             {map[string]string{}, nil, []byte("RIFF\x00\x00\x00\x00WAVEnot a wav"), 400, "WAV"},
 		"too long":              {map[string]string{}, nil, wavBytes((speechMaxSeconds+5)*16000, 16000), 400, "over the 600 s"},
 		"unknown language":      {map[string]string{"language": "klingon"}, nil, wav, 400, "language"},
 		"language not in model": {map[string]string{"language": "de"}, nil, wav, 400, "language"},

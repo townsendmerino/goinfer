@@ -53,17 +53,9 @@ func ResumeRows(embedN func([]int) []float32, ids []int, spans []ImageSpan, from
 	if from < 0 || from >= len(ids) {
 		return nil, fmt.Errorf("decoder: resume from row %d of a %d-row prompt", from, len(ids))
 	}
-	var tail []ImageSpan
-	held := 0
-	for _, s := range spans {
-		switch {
-		case s.Pos+s.Len <= from:
-			held += s.Len
-		case s.Pos < from:
-			return nil, fmt.Errorf("decoder: the reused rows end inside image block [%d,%d)", s.Pos, s.Pos+s.Len)
-		default:
-			tail = append(tail, ImageSpan{Pos: s.Pos - from, Len: s.Len, Hash: s.Hash})
-		}
+	tail, tailFeats, err := ResumeSpans(spans, from, hidden, feats)
+	if err != nil {
+		return nil, err
 	}
 	sub := ids[from:]
 	if len(tail) == 0 {
@@ -74,13 +66,53 @@ func ResumeRows(embedN func([]int) []float32, ids []int, spans []ImageSpan, from
 		}
 		return rows, nil
 	}
+	for i := range tail {
+		tail[i].Pos -= from
+	}
+	return SplicedRows(embedN, sub, tail, tailFeats, hidden)
+}
+
+// ResumeSpans splits spans at row from for a prefill that resumes there: tail is the spans at or after from (absolute
+// positions, in order) and tailFeats their rows, feats being every span's rows in order. A span across from, or a tail span
+// with no feats, is an error (ResumeRows).
+func ResumeSpans(spans []ImageSpan, from, hidden int, feats []float32) (tail []ImageSpan, tailFeats []float32, err error) {
+	held := 0
+	for _, s := range spans {
+		switch {
+		case s.Pos+s.Len <= from:
+			held += s.Len
+		case s.Pos < from:
+			return nil, nil, fmt.Errorf("decoder: the reused rows end inside image block [%d,%d)", s.Pos, s.Pos+s.Len)
+		default:
+			tail = append(tail, s)
+		}
+	}
+	if len(tail) == 0 {
+		return nil, nil, nil
+	}
 	if feats == nil {
-		return nil, fmt.Errorf("decoder: the resume at row %d needs image rows the tower was not run for", from)
+		return nil, nil, fmt.Errorf("decoder: the resume at row %d needs image rows the tower was not run for", from)
 	}
 	if held*hidden > len(feats) {
-		return nil, fmt.Errorf("decoder: %d image feature values for %d held image rows", len(feats), held)
+		return nil, nil, fmt.Errorf("decoder: %d image feature values for %d held image rows", len(feats), held)
 	}
-	return SplicedRows(embedN, sub, tail, feats[held*hidden:], hidden)
+	return tail, feats[held*hidden:], nil
+}
+
+// CheckpointRow is the row at which a recurrent model's CPU prefill of an n-row prompt from row from saves its checkpoint, so that
+// the next turn finds it: keep, where the next turn parts from this prompt (residency.KVScope.Keep), moved to an image's start
+// when it falls inside one (a cut there would hold half the image). With no such row after from and before n, it is n.
+func CheckpointRow(keep, from, n int, spans []ImageSpan) int {
+	q := keep
+	for _, s := range spans {
+		if s.Pos < q && q < s.Pos+s.Len {
+			q = s.Pos
+		}
+	}
+	if q <= from || q >= n {
+		return n
+	}
+	return q
 }
 
 // PrefillCut prefills rows, the prompt's rows from row from on, through step, and calls save with q on the state at row q: between
@@ -98,4 +130,31 @@ func PrefillCut(rows [][]float32, from, q int, step func(rows [][]float32, pos i
 		save(from + len(rows))
 	}
 	return logits, err
+}
+
+// PrefillSegments runs the prefill of an n-row prompt from row from through at, which prefills rows [a, b) at the cache's
+// position a, and returns the last row's logits. With from < q < n it runs two segments around row q, so the rows after q are
+// computed as a resume from q computes them; save, when non-nil, sees the state after row q-1, with that row's logits when q is
+// n and nil otherwise.
+func PrefillSegments(n, from, q int, at func(a, b int) ([]float32, error), save func(q int, logits []float32)) ([]float32, error) {
+	if save == nil {
+		save = func(int, []float32) {}
+	}
+	if q > from && q < n {
+		if _, err := at(from, q); err != nil {
+			return nil, err
+		}
+		save(q, nil)
+		return at(q, n)
+	}
+	logits, err := at(from, n)
+	if err == nil {
+		save(n, logits)
+	}
+	return logits, err
+}
+
+// Shift is fill (rows in prompt positions) as a row source for a prefill that starts at row a.
+func Shift(fill func(dst []float32, lo, hi int), a int) func(dst []float32, lo, hi int) {
+	return func(dst []float32, lo, hi int) { fill(dst, a+lo, a+hi) }
 }

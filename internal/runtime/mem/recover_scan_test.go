@@ -17,6 +17,7 @@ import (
 // this list must let a programming bug through: classify the value with DeviceAllocFailed (which a runtime.Error never passes) or
 // call RepanicBug first.
 var recoverExempt = map[string]string{
+	"multimodal/audio_formats.go:decoderPanic":                      "third-party audio decoders (go-mp3) panic with runtime errors on malformed uploads; the decode reads only the upload's bytes, so it fails that clip and nothing else",
 	"internal/app/serveapp/panicguard.go:*":                         "the server's goroutine guards: a panic fails its one request, job or batch line, with the stack on stderr",
 	"internal/app/serveapp/stores/batches.go:recoverFinalizeLocked": "the batch finalizer goroutine's guard: a panic marks that batch failed, with the stack on stderr",
 	"internal/app/serveapp/streamframe/sse.go:recoverHeartbeat":     "the SSE heartbeat goroutine's guard: a write panic ends keep-alives without taking the process down",

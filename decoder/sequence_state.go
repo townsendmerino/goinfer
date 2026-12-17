@@ -49,7 +49,12 @@ func (c cpuSequenceState) Root() kvmgr.Root {
 	return c.s.sequenceRoot(c.s.kvAdapter)
 }
 
-func (c cpuSequenceState) Images() []kvmgr.ImageSpan { return nil }
+func (c cpuSequenceState) Images() []kvmgr.ImageSpan {
+	if c.s == nil {
+		return nil
+	}
+	return c.s.vl.spans
+}
 
 func (c cpuSequenceState) Classes() []kvmgr.ClassRun {
 	if c.s == nil {
@@ -62,9 +67,16 @@ func (c cpuSequenceState) Recurrent() bool {
 	return c.s != nil && c.s.cache != nil && c.s.cache.c.HasRecurrentState()
 }
 
-func (c cpuSequenceState) Checkpoint() int { return 0 }
+func (c cpuSequenceState) Checkpoint() int {
+	if c.s == nil || c.s.vl.ckpt == nil {
+		return 0
+	}
+	return c.s.vl.ckpt.n
+}
 
-func (c cpuSequenceState) CheckpointSeeded() bool { return false }
+func (c cpuSequenceState) CheckpointSeeded() bool {
+	return c.s != nil && c.s.vl.ckpt != nil && c.s.vl.ckpt.seed != nil
+}
 
 func (c cpuSequenceState) Floor() int { return 0 }
 
@@ -76,7 +88,8 @@ func (c cpuSequenceState) ReusablePrefix(prefix int) int {
 	if prefix > kv.Pos() {
 		return 0
 	}
-	if prefix < kv.Pos() && kv.holdsStateHandled(lcRewind, hInexact) {
+	// A recurrent checkpoint makes its own row exact again (Session.restoreCheckpoint).
+	if prefix < kv.Pos() && kv.holdsStateHandled(lcRewind, hInexact) && prefix != c.Checkpoint() {
 		return 0
 	}
 	for _, r := range kv.c.Rings {
@@ -90,6 +103,9 @@ func (c cpuSequenceState) ReusablePrefix(prefix int) int {
 func (c cpuSequenceState) Truncate(target int) bool {
 	if c.s == nil || c.s.cache == nil || target < 0 || target > c.s.cache.Pos() {
 		return false
+	}
+	if target > 0 && target < c.s.cache.Pos() && target == c.Checkpoint() {
+		return c.s.restoreCheckpoint()
 	}
 	return c.s.cache.TruncateTo(target)
 }
