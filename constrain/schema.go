@@ -52,8 +52,8 @@ type node struct {
 	kind schemaKind
 
 	// object
-	props        []propNode // index i ↔ bit i in the seen/cand masks (≤64 props)
-	requiredMask uint64     // bit i set if props[i] is required
+	props        []propNode // index i ↔ bit i in the seen/cand masks (≤maxProps props)
+	requiredMask bits256    // bit i set if props[i] is required
 
 	// array
 	items    *node
@@ -62,9 +62,11 @@ type node struct {
 
 	// number
 	intOnly bool
-	nonNeg  bool // reject a leading '-' (unsigned Go kinds; JSON Schema minimum:0)
+	nonNeg  bool      // reject a leading '-' (unsigned Go kinds; JSON Schema minimum:0)
+	bounds  *intRange // an integer's bounds; nil for none
 
-	// enum: the allowed values' compact JSON encodings (≤64 entries)
+	// enum: the allowed values' compact JSON encodings, sorted bytewise for a kEnum (≤maxEnum entries) so the literals a
+	// prefix leaves are a contiguous range of them; in a kTagEnum, in the order of tags
 	enum [][]byte
 
 	// free: an object whose keys are any strings and whose values are any JSON values (anyObjNode)
@@ -77,6 +79,7 @@ type node struct {
 
 	// string: the `format` the grammar holds it to (fmtNone: any string)
 	format strFormat
+	str    *strRule // minLength, maxLength, pattern; nil for none
 
 	// union: the alternatives, no two of which begin with the same byte. variant: the object alternatives, whose
 	// properties are merged in props
@@ -95,7 +98,7 @@ var (
 	anyArrNode = &node{kind: kArray, items: anyNode, maxItems: -1}
 	anyStrNode = &node{kind: kString}
 	anyNumNode = &node{kind: kNumber}
-	anyLitNode = &node{kind: kEnum, enum: [][]byte{[]byte("true"), []byte("false"), []byte("null")}}
+	anyLitNode = enumNode([][]byte{[]byte("true"), []byte("false"), []byte("null")})
 )
 
 // neverNode is what a schema compiles to when no value fits it within maxSchemaDepth (compiler.overDepth). Whatever
@@ -126,6 +129,16 @@ var compositeKeywords = map[string]bool{
 	"allOf": true, "not": true, "$dynamicRef": true, "if": true, "then": true,
 	"else": true, "patternProperties": true, "prefixItems": true, "dependentSchemas": true, "propertyNames": true,
 	"contains": true, "unevaluatedProperties": true, "unevaluatedItems": true, "additionalItems": true,
+}
+
+// maxEnum is the most literals an enum may list.
+const maxEnum = 1024
+
+// enumNode is the kEnum over lits, sorted and without repeats.
+func enumNode(lits [][]byte) *node {
+	lits = slices.Clone(lits)
+	slices.SortFunc(lits, bytes.Compare)
+	return &node{kind: kEnum, enum: slices.CompactFunc(lits, bytes.Equal)}
 }
 
 type propNode struct {
@@ -187,8 +200,7 @@ func compileDocument(doc map[string]any, lenient bool, depth int) (*node, error)
 
 // maxSchemaDepth caps object/array nesting. Unbounded depth would let a several-MB
 // `response_format` body drive one mask step's frame-stack copy to O(vocab × depth). 64 is
-// generous against any schema a human writes (the package's own >64 properties/enum-entries
-// caps are the same order of magnitude) and small against that attack shape.
+// generous against any schema a human writes and small against that attack shape.
 const maxSchemaDepth = 64
 
 // schemaKeywords are the keywords compile enforces. With annotationKeywords they are every keyword a schema may
@@ -199,7 +211,9 @@ const maxSchemaDepth = 64
 var schemaKeywords = map[string]bool{
 	"type": true, "enum": true, "const": true,
 	"properties": true, "required": true, "additionalProperties": true, "items": true,
-	"minItems": true, "maxItems": true, "minimum": true, "format": true, "$ref": true,
+	"minItems": true, "maxItems": true, "format": true, "$ref": true,
+	"minimum": true, "maximum": true, "exclusiveMinimum": true, "exclusiveMaximum": true,
+	"minLength": true, "maxLength": true, "pattern": true,
 	"anyOf": true, "oneOf": true,
 }
 
@@ -262,15 +276,15 @@ func (c compiler) compileStrict(s map[string]any, depth int) (*node, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &node{kind: kEnum, enum: [][]byte{enc}}, nil
+		return enumNode([][]byte{enc}), nil
 	}
 	if e, ok := s["enum"]; ok {
 		vals, ok := e.([]any)
 		if !ok || len(vals) == 0 {
 			return nil, fmt.Errorf("constrain: enum must be a non-empty array")
 		}
-		if len(vals) > 64 {
-			return nil, fmt.Errorf("constrain: enum with >64 entries unsupported")
+		if len(vals) > maxEnum {
+			return nil, fmt.Errorf("constrain: enum with more than %d entries unsupported", maxEnum)
 		}
 		enum := make([][]byte, len(vals))
 		for i, v := range vals {
@@ -280,7 +294,7 @@ func (c compiler) compileStrict(s map[string]any, depth int) (*node, error) {
 			}
 			enum[i] = enc
 		}
-		return &node{kind: kEnum, enum: enum}, nil
+		return enumNode(enum), nil
 	}
 
 	switch typ := s["type"].(type) {
@@ -316,17 +330,29 @@ func (c compiler) compileType(s map[string]any, typ string, depth int) (*node, e
 		return c.compileArray(s, depth)
 	case "string":
 		f, _ := s["format"].(string)
-		return &node{kind: kString, format: stringFormats[f]}, nil
+		rule, err := compileStrRule(s)
+		switch {
+		case err != nil && !c.lenient:
+			return nil, err
+		case err != nil:
+			rule = nil
+		case rule != nil && stringFormats[f] != fmtNone:
+			if !c.lenient {
+				return nil, fmt.Errorf("constrain: format %q beside minLength, maxLength or pattern is not supported", f)
+			}
+			rule = nil
+		}
+		return &node{kind: kString, format: stringFormats[f], str: rule}, nil
 	case "number", "integer":
-		nn, err := nonNegativeKeyword(s)
+		nn, bounds, err := numberKeywords(s, typ == "integer")
 		if err != nil && !c.lenient {
 			return nil, err
 		}
-		return &node{kind: kNumber, intOnly: typ == "integer", nonNeg: nn}, nil
+		return &node{kind: kNumber, intOnly: typ == "integer", nonNeg: nn, bounds: bounds}, nil
 	case "boolean":
-		return &node{kind: kEnum, enum: [][]byte{[]byte("true"), []byte("false")}}, nil
+		return enumNode([][]byte{[]byte("true"), []byte("false")}), nil
 	case "null":
-		return &node{kind: kEnum, enum: [][]byte{[]byte("null")}}, nil
+		return enumNode([][]byte{[]byte("null")}), nil
 	}
 	return nil, fmt.Errorf("constrain: unsupported type %q", typ)
 }
@@ -360,11 +386,11 @@ func (c compiler) compileObject(s map[string]any, depth int) (*node, error) {
 		}
 		apClosed = true
 	}
-	if len(propsRaw) > 64 {
+	if len(propsRaw) > maxProps {
 		if c.lenient {
 			return anyObjNode, nil
 		}
-		return nil, fmt.Errorf("constrain: object with >64 properties unsupported")
+		return nil, fmt.Errorf("constrain: object with more than %d properties unsupported", maxProps)
 	}
 	// An object with no declared properties and no `additionalProperties:false` is the freeform
 	// "any object" shape (the standard freeform tool-arguments schema). The grammar can only build
@@ -428,7 +454,7 @@ func (c compiler) compileObject(s map[string]any, depth int) (*node, error) {
 			continue
 		}
 		if req[name] {
-			n.requiredMask |= 1 << uint(len(n.props))
+			n.requiredMask = n.requiredMask.with(len(n.props))
 		}
 		n.props = append(n.props, propNode{name: name, schema: child})
 	}
@@ -553,35 +579,4 @@ func unescapeLineSeparators(b []byte) []byte {
 		i++
 	}
 	return out
-}
-
-// nonNegativeKeyword reads `minimum`, which is supported for the value 0 ONLY: the grammar can
-// enforce "no leading minus" as a prefix rule, which is all minimum:0 is, but a general numeric
-// bound needs magnitude comparison the byte FSM does not do. Anything else is refused rather
-// than silently ignored.
-//
-// SchemaFromStruct emits minimum:0 for the unsigned Go kinds.
-func nonNegativeKeyword(s map[string]any) (bool, error) {
-	raw, ok := s["minimum"]
-	if !ok {
-		return false, nil
-	}
-	var f float64
-	switch v := raw.(type) {
-	case json.Number:
-		p, err := v.Float64()
-		if err != nil {
-			return false, fmt.Errorf("constrain: minimum must be a number")
-		}
-		f = p
-	case float64:
-		f = v
-	default:
-		return false, fmt.Errorf("constrain: minimum must be a number")
-	}
-	if f != 0 {
-		return false, fmt.Errorf("constrain: only minimum:0 is supported (a general numeric "+
-			"bound is not enforceable by a byte grammar), got %v", raw)
-	}
-	return true, nil
 }

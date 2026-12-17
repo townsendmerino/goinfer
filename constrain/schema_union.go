@@ -241,7 +241,7 @@ func (c compiler) merge(what string, alts []unionAlt) (*node, error) {
 		return nil, fmt.Errorf("constrain: %s names more than %d literals between its alternatives", what, maxUnionAlts)
 	}
 	if len(enum) > 0 {
-		out = append(out, &node{kind: kEnum, enum: enum})
+		out = append(out, enumNode(enum))
 	}
 	switch len(out) {
 	case 0:
@@ -296,7 +296,7 @@ func (u *unionState) id(n *node) int {
 		for i, p := range n.props {
 			k.WriteString(strconv.Quote(p.name))
 			k.WriteString(strconv.Itoa(u.id(p.schema)))
-			if n.requiredMask&(1<<uint(i)) != 0 {
+			if n.requiredMask.has(i) {
 				k.WriteByte('!')
 			}
 			k.WriteByte(',')
@@ -308,8 +308,14 @@ func (u *unionState) id(n *node) int {
 		}
 	case kString:
 		fmt.Fprintf(&k, "S%d", n.format)
+		if r := n.str; r != nil {
+			fmt.Fprintf(&k, ":%d:%d:%q", r.minLen, r.maxLen, r.pattern)
+		}
 	case kNumber:
 		fmt.Fprintf(&k, "N%t%t", n.intOnly, n.nonNeg)
+		if n.bounds != nil {
+			fmt.Fprintf(&k, "%d:%d", n.bounds.lo, n.bounds.hi)
+		}
 	case kEnum:
 		k.WriteByte('E')
 		lits := slices.Clone(n.enum)
@@ -361,9 +367,10 @@ func (u *unionState) covers(a, b *node) bool {
 		return a.minItems <= b.minItems && (a.maxItems < 0 || (b.maxItems >= 0 && b.maxItems <= a.maxItems)) &&
 			(b.maxItems == 0 || u.covers(a.items, b.items))
 	case kString:
-		return a.format == fmtNone
+		return a.format == fmtNone && a.str == nil
 	case kNumber:
-		return (!a.intOnly || b.intOnly) && (!a.nonNeg || b.nonNeg)
+		return (!a.intOnly || b.intOnly) && (!a.nonNeg || b.nonNeg) &&
+			(a.bounds == nil || (b.bounds != nil && a.bounds.lo <= b.bounds.lo && b.bounds.hi <= a.bounds.hi))
 	}
 	return false
 }
@@ -428,12 +435,12 @@ func (u *unionState) objectsExclude(a, b *node) bool {
 	for j, bp := range b.props {
 		i := propIndex(a, bp.name)
 		if i < 0 {
-			if b.requiredMask&(1<<uint(j)) != 0 {
+			if b.requiredMask.has(j) {
 				return true
 			}
 			continue
 		}
-		if (a.requiredMask&(1<<uint(i)) != 0 || b.requiredMask&(1<<uint(j)) != 0) && u.excludes(a.props[i].schema, bp.schema) {
+		if (a.requiredMask.has(i) || b.requiredMask.has(j)) && u.excludes(a.props[i].schema, bp.schema) {
 			return true
 		}
 	}
@@ -476,5 +483,6 @@ func literalOutside(n *node, lit []byte) bool {
 		return false
 	}
 	f, err := strconv.ParseFloat(string(lit), 64)
-	return err == nil && ((n.nonNeg && f < 0) || (n.intOnly && f != math.Trunc(f)))
+	return err == nil && ((n.nonNeg && f < 0) || (n.intOnly && f != math.Trunc(f)) ||
+		(n.bounds != nil && (f < float64(n.bounds.lo) || f > float64(n.bounds.hi))))
 }

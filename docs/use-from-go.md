@@ -204,9 +204,10 @@ stop markers, which the masker allows only once the document is complete:
 	fmt.Printf("%+v\n", p)
 ```
 
-**What is guaranteed is the shape**: the keys, which are required, and each value's JSON type.
-**What is not** is a number's magnitude (JSON Schema's integer has no width, so a `uint8` field
-can be handed 99999 and `json.Unmarshal` returns an error), and that the values are correct. The
+**What is guaranteed is the shape**: the keys, which are required, and each value's JSON type, with
+an `int8`/`int16`/`int32` or `uint8`/`uint16`/`uint32` field held to its range so `json.Unmarshal`
+cannot overflow it. **What is not** is the magnitude of an `int`, `int64`, `uint` or `uint64` field
+(a 20-digit number makes `json.Unmarshal` return an error), and that the values are correct. The
 model can still fill in the wrong name. `GrammarFromStruct` refuses a type it cannot describe:
 a recursive type, a struct with no exported fields, a string field tagged `,string`, and a type of
 any kind with its own `UnmarshalJSON` (except `time.Time` and `json.RawMessage`, which map to a
@@ -235,6 +236,13 @@ The supported subset:
 - objects, with required and optional properties and `additionalProperties: false`;
 - arrays, with `items`, `minItems` and `maxItems`;
 - `string`, `number`, `integer`, `boolean` and `null`;
+- an integer's `minimum`, `maximum`, `exclusiveMinimum` and `exclusiveMaximum` (each within
+  ±10^18); a `number` takes `minimum: 0` only;
+- a string's `minLength` and `maxLength`, counted in characters, and `pattern`, a regular expression
+  in the RE2 syntax that matches anywhere in the string unless anchored with `^` and `$`. A
+  string held to one of these is written as valid UTF-8 with the short escapes only (`\n`, `\"`,
+  …, never `\u`). A pattern RE2 cannot parse (lookaround, a backreference), one with `\b` or a
+  multi-line anchor, and one whose automaton passes 1,024 states are refused;
 - a string's `format`, held for `date`, `time`, `date-time`, `uuid`, `ipv4` and `email` (any other
   format is an annotation, so the string stays free);
 - `enum` and `const`;
@@ -246,10 +254,10 @@ The supported subset:
   written so far decide which alternatives the object can still be;
 - nesting, to 64 levels.
 
-An object may have up to 64 properties, an enum up to 64 values and a union up to 64
-alternatives. A keyword or shape outside the subset is an error from `JSONSchema`, so a
-constraint that could not be enforced is never silently dropped: `allOf`, `not`, `pattern`,
-`maxLength` and `maximum` are refused, as are a union whose alternatives the grammar cannot tell
+An object may have up to 256 properties, an enum up to 1,024 values and a union up to 64
+alternatives (whose objects declare up to 64 properties between them). A keyword or shape outside
+the subset is an error from `JSONSchema`, so a constraint that could not be enforced is never
+silently dropped: `allOf`, `not`, `multipleOf` and a `number`'s `maximum` are refused, as are a union whose alternatives the grammar cannot tell
 apart (two arrays with different `items`) and a `oneOf` whose alternatives are not shown to
 exclude each other. [`docs/server.md`](server.md), under "What a `json_schema` may contain", has
 the whole list. A property-based test in `constrain` checks that every constrained generation

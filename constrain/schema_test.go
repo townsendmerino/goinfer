@@ -8,10 +8,12 @@ import (
 	"maps"
 	"math"
 	"math/rand/v2"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 // A small byte-piece "vocabulary" for the property test: every printable ASCII
@@ -127,6 +129,23 @@ func propertySchemas(t *testing.T) map[string][]byte {
 				"required":["id"]}},
 			"required":["user"]}`),
 		"top-level array": []byte(`{"type":"array","items":{"type":"integer"},"minItems":2,"maxItems":2}`),
+		"bounded integers": []byte(`{
+			"type":"object","additionalProperties":false,
+			"properties":{"a":{"type":"integer","minimum":10,"maximum":20},
+				"b":{"type":"integer","minimum":-5,"exclusiveMaximum":4},
+				"c":{"type":"integer","minimum":-1000,"maximum":-100},
+				"d":{"type":"integer","exclusiveMinimum":6.5},
+				"e":{"type":"integer","maximum":-3},
+				"f":{"type":"integer","minimum":0,"maximum":0},
+				"g":{"type":"array","items":{"type":"integer","minimum":-128,"maximum":127}}},
+			"required":["a","b","c","d","e","f","g"]}`),
+		"held strings": []byte(`{
+			"type":"object","additionalProperties":false,
+			"properties":{"code":{"type":"string","pattern":"^[A-Z]{2}[0-9]{1,3}$"},
+				"name":{"type":"string","minLength":2,"maxLength":5},
+				"tag":{"type":"string","pattern":"x"},
+				"abc":{"type":"string","pattern":"^[a-c ]+$","maxLength":4}},
+			"required":["code","name","tag","abc"]}`),
 	}
 }
 
@@ -203,7 +222,7 @@ func TestGrammarFromStruct_roundTrip(t *testing.T) {
 //     of M-28).
 //
 // Not covered here: base64 CONTENT validity. A random grammar-legal string is not guaranteed to
-// be valid base64 (this package has no "pattern" JSON Schema keyword to constrain that), so this
+// be valid base64 (GrammarFromStruct emits no pattern for it), so this
 // checks the SCHEMA shape directly rather than fuzzing a full struct round-trip — the scope is the
 // "array vs string" and "no length limit" shape guarantees M-28 is about, matching
 // what json.Unmarshal actually rejects on SHAPE (before ever getting to whether the bytes decode).
@@ -451,17 +470,31 @@ func conformsAt(root, schema map[string]any, val any, open bool) error {
 			}
 		}
 	case "string":
-		if _, ok := val.(string); !ok {
+		str, ok := val.(string)
+		if !ok {
 			return fmt.Errorf("want string, got %T", val)
+		}
+		if mi, ok := schemaInt(schema["minLength"]); ok && utf8.RuneCountInString(str) < mi {
+			return fmt.Errorf("string %q is shorter than minLength %d", str, mi)
+		}
+		if ma, ok := schemaInt(schema["maxLength"]); ok && utf8.RuneCountInString(str) > ma {
+			return fmt.Errorf("string %q is longer than maxLength %d", str, ma)
+		}
+		if p, ok := schema["pattern"].(string); ok && !regexp.MustCompile(p).MatchString(str) {
+			return fmt.Errorf("string %q does not match pattern %q", str, p)
 		}
 	case "integer", "number":
 		num, ok := val.(json.Number)
 		if !ok || (typ == "integer" && strings.ContainsAny(num.String(), ".eE")) {
 			return fmt.Errorf("want %s, got %v", typ, val)
 		}
-		if _, bounded := schema["minimum"]; bounded { // the grammar takes minimum 0 only
-			if f, err := num.Float64(); err != nil || f < 0 {
-				return fmt.Errorf("want a number that is not negative, got %v", val)
+		f, _ := num.Float64() // an exponent past float64's range is still a number; a bounded schema takes integers only
+		for kw, out := range map[string]func(b float64) bool{
+			"minimum": func(b float64) bool { return f < b }, "exclusiveMinimum": func(b float64) bool { return f <= b },
+			"maximum": func(b float64) bool { return f > b }, "exclusiveMaximum": func(b float64) bool { return f >= b },
+		} {
+			if b, ok := schemaFloat(schema[kw]); ok && out(b) {
+				return fmt.Errorf("%v is outside %s %v", val, kw, b)
 			}
 		}
 	case "boolean":
@@ -484,6 +517,17 @@ func schemaInt(v any) (int, bool) {
 	case json.Number:
 		i, err := n.Int64()
 		return int(i), err == nil
+	}
+	return 0, false
+}
+
+func schemaFloat(v any) (float64, bool) {
+	switch n := v.(type) {
+	case float64:
+		return n, true
+	case json.Number:
+		f, err := n.Float64()
+		return f, err == nil
 	}
 	return 0, false
 }
