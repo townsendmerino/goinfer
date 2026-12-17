@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"slices"
 
 	"github.com/townsendmerino/goinfer/internal/audio"
 )
@@ -115,6 +116,10 @@ type TranscribeOptions struct {
 	Prompt                    []int  // text before the clip, as PromptTokens gives it: transformers' prompt_ids, "first-segment", without <|startofprev|>
 	SkipSilence               bool   // skip a window whose audio holds no sound, and keep no text timed after the clip's end (silence.go): not transformers'
 	Seed                      uint64 // the sampling stream of an attempt above temperature 0
+	// OnSegments, when set, is called on the decoding goroutine with each window's kept segments as that window finishes,
+	// before the next one starts; a window that keeps none makes no call. The calls together carry the result's Segments, in
+	// order. segs is the caller's to keep. A run that ends in an error may already have made calls.
+	OnSegments func(segs []Segment)
 }
 
 // compressionRatio is _retrieve_compression_ratio: each token id as int(log2(vocab)/8)+1 little-endian bytes, the length over its zlib-compressed length.
@@ -221,9 +226,10 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 			return nil, err
 		}
 		num := min(T-seek, WindowFrames)
-		if n := sound.silent(seek, num); n > 0 {
+		heard := sound.window(seek, num)
+		if heard.skip > 0 {
 			res.Windows = append(res.Windows, WindowInfo{Seek: seek, Skipped: true})
-			seek += n
+			seek += heard.skip
 			continue
 		}
 		enc, err := t.Enc.Forward(Window(feats, t.Mels, T, seek, num)) // a short clip's padded 3000 frames are stepped through by seek like any other: the loop is the same
@@ -237,8 +243,10 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 		}
 		prompt, sotAt := init, 0
 		before := earlier
-		if !doCond {
-			before = given // without the earlier windows' text the caller's still goes first, as in transformers
+		if !doCond || heard.apart {
+			// Without the earlier windows' text the caller's still goes first, as in transformers. A window far quieter than the rest goes
+			// without it because the model, hearing little, repeats it.
+			before = given
 		}
 		if len(before) > 0 && prevSOT >= 0 {
 			prompt, sotAt = d.conditionedPrompt(before, init, prevSOT, tsBegin)
@@ -268,6 +276,13 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 			}
 		}
 		doCond = o.ConditionOnPrev && lastTemp < 0.5
+		words := 0
+		for _, id := range kept.ids {
+			if id < g.EOS {
+				words++
+			}
+		}
+		skip = skip || heard.tooFewWords(words)
 		if skip {
 			info.Skipped = true
 			res.Windows = append(res.Windows, info)
@@ -298,6 +313,9 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 		}
 		seek += adv
 		segs = sound.within(segs)
+		if o.OnSegments != nil && len(segs) > 0 {
+			o.OnSegments(slices.Clone(segs))
+		}
 		res.Segments = append(res.Segments, segs...)
 		earlier = append(earlier, segs...)
 		for _, s := range segs {

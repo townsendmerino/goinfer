@@ -67,6 +67,7 @@ var heavyFamilies = []heavyFamily{
 	{Group: "glm-ocr", Rank: 46, re: regexp.MustCompile(`(?i)glm-ocr`)},
 	{Group: "gemma2-2b", Rank: 44, re: regexp.MustCompile(`(?i)gemma-2-2b`)},
 	{Group: "gemma4-e2b", Rank: 45, re: regexp.MustCompile(`(?i)gemma-4-e2b`)},
+	{Group: "whisper", Rank: 43, re: regexp.MustCompile(`(?i)whisper-large|distil-large-v3|librispeech-dummy`)}, // the 73 clips are this group's data
 	// KV10's long-context harness loads a small checkpoint but runs for many minutes, so it gets its own process rather
 	// than eat the shared group's timeout. It is keyed on the env name only that harness reads, and outranks small.
 	// docs/code-notes/cmd-gate.md, "cudaHeavy: the kv10 group".

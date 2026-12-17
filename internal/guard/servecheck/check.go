@@ -657,19 +657,15 @@ func (c *Client) Tools(ctx context.Context, model string) Result {
 	return res
 }
 
-// ToolsHarness is Tools' harness-scale twin. `Tools` above passes with a ONE-function schema,
-// while a real agent harness (opencode) driving the same server and model can still get a tool
-// call printed as plain-text JSON instead of a real tool_calls response
-// (docs/measurements/cold-user-2026-09-06-nobara-pc.md). The question is "does the model still
-// call the right tool once the schema looks like a real agent's", which `Tools`'s minimal schema
-// cannot expose. This row reproduces that shape: a dozen tools with
-// nested object parameters, the same target (get_weather) and prompt as `Tools`, so the schema
-// SIZE is the only variable that differs between the two rows.
+// ToolsHarness is Tools' harness-scale twin: a dozen tools shaped like a coding agent's, several with nested object
+// parameters, and the same target (get_weather) and prompt as Tools, so the schema's size is the only variable between
+// the two rows.
 //
-// A model that cannot manage this is reported as a SKIP, not a failure — same rule as `Tools`:
-// this is a property of the checkpoint (small models under a large tool schema), and a red row
-// here would train an operator to ignore it exactly the way `Tools` already guards against for
-// the minimal case.
+// It shows only that: a short request that names the tool. An agent's request is many times longer and does not name
+// the tool, and a model can pass this row and give the agent no tool call (docs/measurements/cold-user-2026-12-12-mbp2.md,
+// scenario B), so the ok line says what was sent. ToolsAgent sends a request built from an agent's source.
+//
+// A model that does not call the tool is a SKIP, as in Tools: a property of the checkpoint, not of the route.
 func (c *Client) ToolsHarness(ctx context.Context, model string) Result {
 	res := Result{Name: "tools, harness-scale"}
 	tools := harnessScaleTools()
@@ -689,9 +685,12 @@ func (c *Client) ToolsHarness(ctx context.Context, model string) Result {
 		return res
 	}
 	res.OK = true
-	res.Detail = fmt.Sprintf("call %s(%s) among %d tools", call.name, trunc(call.args, 32), len(tools))
+	res.Detail = fmt.Sprintf("call %s(%s) among %d tools, %s", call.name, trunc(call.args, 32), len(tools), harnessScope)
 	return res
 }
+
+// harnessScope is what the two harness rows' ok lines say they sent, so an ok is not read as an agent's.
+const harnessScope = "from a short request that names the tool"
 
 // ToolsHarnessMessages is ToolsHarness in the Anthropic dialect: the same dozen tools and the same prompt through
 // /v1/messages, which is what Claude Code speaks. The two rows differ only in the wire, so a model that calls under one
@@ -756,7 +755,7 @@ func (c *Client) ToolsHarnessMessages(ctx context.Context, model string) Result 
 		res.Detail = fmt.Sprintf("a tool_use block with stop_reason %q — a Messages client runs a tool only on \"tool_use\"", out.StopReason)
 	default:
 		res.OK = true
-		res.Detail = fmt.Sprintf("call %s(%s) among %d tools", b.Name, trunc(string(b.Input), 32), len(tools))
+		res.Detail = fmt.Sprintf("call %s(%s) among %d tools, %s", b.Name, trunc(string(b.Input), 32), len(tools), harnessScope)
 	}
 	return res
 }

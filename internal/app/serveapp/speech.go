@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/townsendmerino/goinfer/internal/audio"
 	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
@@ -20,13 +21,15 @@ import (
 )
 
 // A Whisper model is served as a speech model: it is not a decoder.Model, so it lives in server.speech and not in server.models, which everything
-// (sessions, KV slots, templates, adapters, the resident path) assumes holds decoders. It answers POST /v1/audio/transcriptions and is listed by GET /v1/models.
+// (sessions, KV slots, templates, adapters, the resident path) assumes holds decoders. It answers POST /v1/audio/transcriptions and
+// POST /v1/audio/translations and is listed by GET /v1/models.
 
 // speechEngine is what the route needs of a Whisper model; *whisper.Transcriber is the real one, a stub stands in for the handler tests.
 type speechEngine interface {
 	TranscribeWith(samples []float32, o whisper.TranscribeOptions) (*whisper.LongResult, error)
 	Text(ids []int) string
 	HasLanguage(code string) bool
+	HasTask(task string) bool
 	PromptTokens(text string) ([]int, error)
 }
 
@@ -151,10 +154,26 @@ func loadSpeech(spec modelSpec, cfg config) (*speechModel, error) {
 			name = filepath.Base(strings.TrimRight(spec.path, "/"))
 		}
 	}
-	_, where := attachWhisperDevice(tr.Enc, cfg.towerBackend(), os.Stderr)
-	fmt.Fprintf(os.Stderr, "loaded Whisper %q (%d mels, d_model %d, %d+%d layers, %d languages; float32, encoder on %s, decoder on the CPU; POST /v1/audio/transcriptions) in %s\n",
-		name, tr.Mels, tr.Dec.Cfg.D, tr.Enc.Cfg.Layers, tr.Dec.Cfg.Layers, len(tr.Gen.LangToID), where, time.Since(t0).Round(time.Millisecond))
+	_, encOn := attachWhisperDevice(tr.Enc, cfg.towerBackend(), os.Stderr)
+	decOn := attachWhisperDecoder(tr.Dec, cfg.towerBackend(), os.Stderr)
+	fmt.Fprintf(os.Stderr, "loaded Whisper %q (%d mels, d_model %d, %d+%d layers, %d languages; float32 unless it says f16, encoder on %s, decoder on %s; POST /v1/audio/transcriptions, translations) in %s\n",
+		name, tr.Mels, tr.Dec.Cfg.D, tr.Enc.Cfg.Layers, tr.Dec.Cfg.Layers, len(tr.Gen.LangToID), encOn, decOn, time.Since(t0).Round(time.Millisecond))
 	return &speechModel{name: name, dir: spec.path, eng: tr}, nil
+}
+
+// attachWhisperDecoder attaches a Whisper decoder to backend's device when one is registered, returning a human-readable placement label.
+func attachWhisperDecoder(dec *whisper.Decoder, backend string, warn io.Writer) string {
+	ok, err := dec.UseDevice(backend)
+	if err != nil {
+		fmt.Fprintf(warn, "audio: the %s Whisper decoder declined (%v); the decoder runs on the CPU\n", backend, err)
+	}
+	if !ok {
+		return "CPU"
+	}
+	if p := dec.DevicePlacement(); p != "" {
+		return backend + " (" + p + ")"
+	}
+	return backend
 }
 
 // speechByName is an exact lookup under the read lock.
@@ -216,6 +235,18 @@ func clock(sec float64, sep string) string {
 
 // handleTranscriptions is POST /v1/audio/transcriptions (OpenAI's route, multipart/form-data); the accepted fields and what is refused are in docs/completed/task-multimodal-support-2026-10.md (the transcriptions route's gate).
 func (s *server) handleTranscriptions(w http.ResponseWriter, r *http.Request) {
+	s.handleSpeech(w, r, "transcribe")
+}
+
+// handleTranslations is POST /v1/audio/translations: OpenAI's route, English text from speech in any language the model knows.
+// Its form is the transcriptions route's without language, stream and timestamp_granularities, which OpenAI does not document
+// for it and which are refused by name.
+func (s *server) handleTranslations(w http.ResponseWriter, r *http.Request) {
+	s.handleSpeech(w, r, "translate")
+}
+
+// handleSpeech answers both speech routes; task is Whisper's task token, "transcribe" or "translate".
+func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task string) {
 	form, ok := parseUpload(w, r, "the request must be multipart/form-data with a file part")
 	if !ok {
 		return
@@ -227,8 +258,25 @@ func (s *server) handleTranscriptions(w http.ResponseWriter, r *http.Request) {
 		}
 		return ""
 	}
-	if v := val("stream"); v != "" && v != "false" {
-		writeErr(w, http.StatusBadRequest, "stream is not supported by this server")
+	if task == "translate" {
+		for _, k := range []string{"language", "timestamp_granularities[]", "timestamp_granularities"} {
+			if len(form.Value[k]) > 0 {
+				writeErr(w, http.StatusBadRequest, k+" is not a field of /v1/audio/translations: the text is English, and the language spoken is detected")
+				return
+			}
+		}
+	}
+	stream := false
+	switch v := val("stream"); v {
+	case "", "false":
+	case "true":
+		stream = true
+	default:
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf("stream %q must be true or false", v))
+		return
+	}
+	if stream && task == "translate" {
+		writeErr(w, http.StatusBadRequest, "stream is not supported on /v1/audio/translations (OpenAI documents it only for transcriptions)")
 		return
 	}
 	for _, g := range append(form.Value["timestamp_granularities[]"], form.Value["timestamp_granularities"]...) {
@@ -247,6 +295,10 @@ func (s *server) handleTranscriptions(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, fmt.Sprintf("response_format %q is not supported: json, text, srt, vtt or verbose_json", format))
 		return
 	}
+	if stream && format != "json" && format != "text" {
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf("stream needs response_format json or text, as OpenAI's does; %q does not stream", format))
+		return
+	}
 	sm, ok := s.speechFor(val("model"))
 	if !ok {
 		if val("model") == "" {
@@ -254,6 +306,10 @@ func (s *server) handleTranscriptions(w http.ResponseWriter, r *http.Request) {
 		} else {
 			s.modelNotFound(w, val("model"))
 		}
+		return
+	}
+	if task == "translate" && !sm.eng.HasTask(task) {
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf("speech model %q cannot translate: its checkpoint has no translate task (an English-only Whisper)", sm.name))
 		return
 	}
 	language := ""
@@ -313,8 +369,32 @@ func (s *server) handleTranscriptions(w http.ResponseWriter, r *http.Request) {
 	}
 	samples := wav.Decode()
 	opts := transcriptionPolicy(temperature)
-	opts.Language, opts.Task, opts.Seed, opts.Prompt = language, "transcribe", uint64(time.Now().UnixNano()), prompt
-	res, err := sm.transcribe(r.Context(), samples, opts)
+	opts.Language, opts.Task, opts.Seed, opts.Prompt = language, task, uint64(time.Now().UnixNano()), prompt
+	ctx := r.Context()
+	var ts *transcriptStream
+	if stream {
+		f, ok := w.(http.Flusher)
+		if !ok {
+			writeErr(w, http.StatusInternalServerError, "streaming unsupported")
+			return
+		}
+		ts = &transcriptStream{w: w, ss: newSSEWriter(w, f), text: sm.eng.Text}
+		var cancel context.CancelFunc
+		ctx, cancel = ts.ss.CancelOnFail(ctx)
+		defer cancel()
+		opts.OnSegments = ts.segments
+	}
+	res, err := sm.transcribe(ctx, samples, opts)
+	if ts != nil && ts.started {
+		// The status line is sent: an error can only be a frame, and a client that left reads nothing.
+		switch {
+		case err == nil:
+			ts.done(strings.TrimSpace(sm.eng.Text(res.Tokens)))
+		case ctx.Err() == nil:
+			sseErr(ts.ss, "transcription: "+err.Error())
+		}
+		return
+	}
 	switch {
 	case err == nil:
 	case errors.Is(err, errSpeechClosed):
@@ -333,6 +413,10 @@ func (s *server) handleTranscriptions(w http.ResponseWriter, r *http.Request) {
 			Temperature: sg.Temperature, AvgLogprob: sg.AvgLogprob, CompressionRatio: sg.CompressionRatio, NoSpeechProb: sg.NoSpeechProb}
 	}
 	text := strings.TrimSpace(sm.eng.Text(res.Tokens))
+	if ts != nil { // a clip with no text sends no delta
+		ts.done(text)
+		return
+	}
 	switch format {
 	case "text":
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -357,8 +441,60 @@ func (s *server) handleTranscriptions(w http.ResponseWriter, r *http.Request) {
 		}
 		io.WriteString(w, b.String())
 	case "verbose_json":
-		writeJSON(w, http.StatusOK, map[string]any{"task": "transcribe", "language": whisper.LanguageName(res.Language), "duration": float64(len(samples)) / audio.WhisperSampleRate, "text": text, "segments": segs})
+		writeJSON(w, http.StatusOK, map[string]any{"task": task, "language": whisper.LanguageName(res.Language), "duration": float64(len(samples)) / audio.WhisperSampleRate, "text": text, "segments": segs})
 	default:
 		writeJSON(w, http.StatusOK, map[string]string{"text": text})
 	}
+}
+
+// transcriptStream writes stream=true's server-sent events: a transcript.text.delta as each window's segments are decoded and one
+// transcript.text.done, OpenAI's shapes (docs/server.md, the speech section). Its status line goes with the first event, so an
+// error before any text is still a plain JSON error.
+type transcriptStream struct {
+	w       http.ResponseWriter
+	ss      *sseWriter
+	text    func(ids []int) string
+	ids     []int  // every token delivered so far
+	sent    string // the text the deltas carried
+	started bool
+}
+
+// segments is TranscribeOptions.OnSegments: the delta is the decoded text so far past what was sent. The text so far is the
+// whole response's prefix as the final TrimSpace gives it, so trailing space and a trailing U+FFFD (a character split across
+// segments) wait for the next delta.
+func (t *transcriptStream) segments(segs []whisper.Segment) {
+	for _, sg := range segs {
+		t.ids = append(t.ids, sg.Tokens...)
+	}
+	cur := strings.TrimLeftFunc(t.text(t.ids), unicode.IsSpace)
+	for {
+		trimmed := strings.TrimSuffix(strings.TrimRightFunc(cur, unicode.IsSpace), "\uFFFD")
+		if trimmed == cur {
+			break
+		}
+		cur = trimmed
+	}
+	if len(cur) > len(t.sent) && strings.HasPrefix(cur, t.sent) {
+		t.send(map[string]string{"type": "transcript.text.delta", "delta": cur[len(t.sent):]})
+		t.sent = cur
+	}
+}
+
+// done sends the rest of text as a last delta, when the deltas so far are its prefix, then transcript.text.done.
+func (t *transcriptStream) done(text string) {
+	if len(text) > len(t.sent) && strings.HasPrefix(text, t.sent) {
+		t.send(map[string]string{"type": "transcript.text.delta", "delta": text[len(t.sent):]})
+	}
+	t.send(map[string]string{"type": "transcript.text.done", "text": text})
+}
+
+func (t *transcriptStream) send(v any) {
+	if !t.started {
+		t.started = true
+		h := t.w.Header()
+		h.Set("Content-Type", "text/event-stream")
+		h.Set("Cache-Control", "no-cache")
+		h.Set("Connection", "keep-alive")
+	}
+	sseSend(t.ss, v)
 }

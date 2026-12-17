@@ -2,6 +2,7 @@ package whisper
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -82,4 +83,50 @@ func TestGenerate_rules(t *testing.T) {
 	if d.maxLength(GenConfig{MaxLength: 60}, 4) != 64 || d.maxLength(GenConfig{}, 4) != 64 {
 		t.Errorf("max_length is never past max_target_positions (64): got %d and %d", d.maxLength(GenConfig{MaxLength: 60}, 4), d.maxLength(GenConfig{}, 4))
 	}
+}
+
+// A generation_config.json that names a language (distil-large-v3's names "<|en|>") is what transformers' generate uses when the caller names none: no
+// detection runs. promptFor is where short-form and long-form both take the language. A language the caller names still wins, and a configured language
+// the checkpoint lacks is an error.
+func TestGenerate_configLanguage(t *testing.T) {
+	_, _, cases := tinyCases(t)
+	d := loadTiny(t, defectNone)
+	enc := cases[0].enc
+	_, detID, err := d.Detect(enc, tinyGen())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var other string // a language detection does not pick
+	for tok, id := range tinyGen().LangToID {
+		if id != detID {
+			other = tok
+			break
+		}
+	}
+	for _, spelling := range []string{other, strings.Trim(other, "<|>"), LanguageName(other)} {
+		g := tinyGen()
+		g.Language = spelling
+		res, err := d.Generate(enc, g, "", "transcribe")
+		if err != nil || res.Language != other || res.Prompt[1] != g.LangToID[other] {
+			t.Errorf("language %q in the config: got %v (prompt %v, err %v), want %s", spelling, res.Language, res.Prompt, err, other)
+		}
+	}
+	g := tinyGen()
+	g.Language = other
+	if res, err := d.Generate(enc, g, strings.Trim(LanguageToken(tokOf(g, detID)), "<|>"), "transcribe"); err != nil || res.Prompt[1] != detID {
+		t.Errorf("a named language lost to the config's: %v (err %v)", res, err)
+	}
+	g.Language = "<|ja|>"
+	if _, err := d.Generate(enc, g, "", "transcribe"); err == nil {
+		t.Error("a configured language the checkpoint lacks was accepted")
+	}
+}
+
+func tokOf(g GenConfig, id int) string {
+	for tok, i := range g.LangToID {
+		if i == id {
+			return tok
+		}
+	}
+	return ""
 }
