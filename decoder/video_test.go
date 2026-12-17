@@ -1,11 +1,16 @@
 package decoder
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"context"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
+	"io"
 	"math"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/rope"
@@ -58,7 +63,7 @@ func goldenF32(t *testing.T, s string) []float32 {
 // defect, which must miss it: the video's time step ignored (every frame group one position apart, as an image's would
 // be). It is not visible at 4 fps, where transformers' step is 0, so it is graded on the other rates only.
 func TestQwen25VLVideo_tiny(t *testing.T) {
-	const ckpt = "../testdata/qwen25vl-video-tiny"
+	ckpt := unpackVideoTiny(t, "../testdata/qwen25vl-video-tiny.tar.gz")
 	var g videoTinyGolden
 	raw, err := readTwoImageGolden("../testdata/qwen25vl_video_tiny_golden.json.gz")
 	if err != nil {
@@ -103,7 +108,7 @@ func TestQwen25VLVideo_tiny(t *testing.T) {
 				grids, feats = append(grids, g.Image.Grid), append(feats, ifeat...)
 			}
 		}
-		pos, err := qwenMRoPEPositions(l.InputIDs, spans, grids, merge, g.Meta.ImageToken)
+		pos, err := vlprep.MRoPEPositions(l.InputIDs, spans, grids, merge, g.Meta.ImageToken)
 		if err != nil {
 			t.Fatalf("%s: positions: %v", name, err)
 		}
@@ -145,7 +150,7 @@ func TestQwen25VLVideo_tiny(t *testing.T) {
 			flat[i] = s
 			flat[i].TimeStep = 1
 		}
-		bad, err := qwenMRoPEPositions(l.InputIDs, flat, grids, merge, g.Meta.ImageToken)
+		bad, err := vlprep.MRoPEPositions(l.InputIDs, flat, grids, merge, g.Meta.ImageToken)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -153,6 +158,43 @@ func TestQwen25VLVideo_tiny(t *testing.T) {
 		t.Logf("%s: planted defect, time step ignored: last cosine %.7f, pass %v", name, bcos, bpass)
 		if bpass {
 			t.Errorf("%s: BLIND: the video's time step ignored still clears the bar (cosine %.7f)", name, bcos)
+		}
+	}
+}
+
+// unpackVideoTiny unpacks testdata/qwen25vl-video-tiny.tar.gz (scripts/s15_video_hf_reference.py tiny) into a temporary
+// directory and returns it: the sharpened fixture the video goldens were made from, committed as an archive because it
+// is qwen25vl-tiny's architecture, which the decision census already reads.
+func unpackVideoTiny(t *testing.T, archive string) string {
+	t.Helper()
+	f, err := os.Open(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	tr := tar.NewReader(zr)
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return dir
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if h.Name != filepath.Base(h.Name) || h.Typeflag != tar.TypeReg {
+			t.Fatalf("%s: unexpected entry %q", archive, h.Name)
+		}
+		b, err := io.ReadAll(tr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, h.Name), b, 0o644); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

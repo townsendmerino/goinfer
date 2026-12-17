@@ -3,7 +3,7 @@
 
 Run from the repo root with a venv holding transformers 5.15, torch, torchvision and Pillow:
 
-    python3 -I scripts/s15_video_hf_reference.py tiny      # testdata/qwen25vl-video-tiny/ + the tiny and preprocess goldens
+    python3 -I scripts/s15_video_hf_reference.py tiny      # testdata/qwen25vl-video-tiny.tar.gz + the tiny and preprocess goldens
     python3 -I scripts/s15_video_hf_reference.py real      # the 3B golden, under ~/goinfer-logs/is-c2/real (not committed)
 
 The frames are synthesised (synth_frame, mirrored in Go by multimodal's synthVideoFrame) or cropped from a committed test
@@ -11,10 +11,13 @@ image, so no third-party clip is involved.
 """
 import base64
 import gzip
+import io
 import json
 import os
 import shutil
 import sys
+import tarfile
+import tempfile
 
 import numpy as np
 import torch
@@ -53,6 +56,19 @@ def video_processor(src):
 def preprocess(vp, frames):
     out = vp(videos=[np.stack(frames)], return_tensors="pt", do_sample_frames=False)
     return out["pixel_values_videos"].float().numpy(), [int(v) for v in out["video_grid_thw"][0]]
+
+
+def pack_fixture(src, dst):
+    """Writes src's three files as a reproducible .tar.gz (mtime 0, fixed order)."""
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w") as tf:
+        for name in ["config.json", "generation_config.json", "model.safetensors"]:
+            data = open(os.path.join(src, name), "rb").read()
+            ti = tarfile.TarInfo(name)
+            ti.size, ti.mtime, ti.mode = len(data), 0, 0o644
+            tf.addfile(ti, io.BytesIO(data))
+    with open(dst, "wb") as f, gzip.GzipFile(fileobj=f, mode="wb", mtime=0, filename="") as g:
+        g.write(buf.getvalue())
 
 
 def sharpen_tiny(dst):
@@ -101,8 +117,11 @@ def tiny():
              {"meta": {"note": "S15 G-S15a: Qwen2VLVideoProcessor (do_sample_frames=False) on synthesised frames, the 3B's processor config; transformers 5.15.0"}, "cases": cases})
 
     # G-S15b/c on the sharpened tiny fixture.
-    dst = os.path.join(TD, "qwen25vl-video-tiny")
+    # The fixture is committed as an archive the tests unpack, not as a model directory: it is qwen25vl-tiny's
+    # architecture, which the decision census already covers through qwen25vl-tiny.
+    dst = tempfile.mkdtemp(prefix="qwen25vl-video-tiny-")
     sharpen_tiny(dst)
+    pack_fixture(dst, os.path.join(TD, "qwen25vl-video-tiny.tar.gz"))
     model = Qwen2_5_VLForConditionalGeneration.from_pretrained(dst, torch_dtype=torch.float32).eval()
     cfg = model.config
     vp = Qwen2VLVideoProcessor()  # the family defaults: patch 14, merge 2, CLIP normalisation
@@ -150,7 +169,7 @@ def tiny():
                 "logits": b64f32(logits), "vocab": int(logits.shape[-1]),
             }
     write_gz(os.path.join(TD, "qwen25vl_video_tiny_golden.json.gz"), {
-        "meta": {"note": "S15 G-S15b/c: testdata/qwen25vl-video-tiny (norms and biases randomised, seed 1507; rope theta 10) through transformers 5.15.0; frames synth_frame(0..2, 56x84), image synth_frame(7, 56x56)",
+        "meta": {"note": "S15 G-S15b/c: testdata/qwen25vl-video-tiny.tar.gz (norms and biases randomised, seed 1507; rope theta 10) through transformers 5.15.0; frames synth_frame(0..2, 56x84), image synth_frame(7, 56x56)",
                  "video_token_id": VID, "image_token_id": IMG, "tokens_per_second": cfg.vision_config.tokens_per_second},
         "video": {"grid": grid, "pixel_values": b64f32(pv), "features": b64f32(vfeat)},
         "image": {"grid": img_grid, "pixel_values": b64f32(img_pv), "features": b64f32(ifeat)},

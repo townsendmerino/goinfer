@@ -48,7 +48,7 @@ Gemma 4's `MM:SS`) belong to the families not built here.
 
 ### How the tiny fixture was sharpened
 
-`testdata/qwen25vl-video-tiny` is `testdata/qwen25vl-tiny` with every norm and bias randomised, rope theta 10, the text
+`testdata/qwen25vl-video-tiny.tar.gz` (unpacked by the tests; an archive because the decision census already reads this architecture through `qwen25vl-tiny`) is `testdata/qwen25vl-tiny` with every norm and bias randomised, rope theta 10, the text
 q/k projections ×8, the tower's qkv ×16 and its output projection ×6. Each step was taken because a planted defect was
 blind at the step before it. At rope theta 10000 and the fixture's head dim of 16, a temporal step of 1 against 4
 barely turns any rotary pair, so the time-step defect read 0.99999. At init scale, attention was close to uniform, and

@@ -1,9 +1,14 @@
 package vision
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"encoding/base64"
 	"encoding/binary"
+	"io"
 	"math"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -89,7 +94,7 @@ func checkQwenVideoTower(t *testing.T, enc *QwenVisionEncoder, pv []float32, gri
 	}
 }
 
-// TestQwenVideoTower_tiny is G-S15b on the sharpened tiny fixture (testdata/qwen25vl-video-tiny): a 3-frame clip
+// TestQwenVideoTower_tiny is G-S15b on the sharpened tiny fixture (testdata/qwen25vl-video-tiny.tar.gz): a 3-frame clip
 // (grid t = 2, the second group padded with the third frame) against transformers' tower
 // (scripts/s15_video_hf_reference.py).
 func TestQwenVideoTower_tiny(t *testing.T) {
@@ -101,10 +106,47 @@ func TestQwenVideoTower_tiny(t *testing.T) {
 		} `json:"video"`
 	}
 	readMaybeGzipJSON(t, "../../testdata/qwen25vl_video_tiny_golden.json.gz", &g)
-	enc, err := LoadQwenVisionEncoder("../../testdata/qwen25vl-video-tiny", false)
+	enc, err := LoadQwenVisionEncoder(unpackVideoTiny(t, "../../testdata/qwen25vl-video-tiny.tar.gz"), false)
 	if err != nil {
 		t.Fatalf("LoadQwenVisionEncoder: %v", err)
 	}
 	defer enc.Close()
 	checkQwenVideoTower(t, enc, videoGoldenF32(t, g.Video.PixelValues), g.Video.Grid, videoGoldenF32(t, g.Video.Features), 1)
+}
+
+// unpackVideoTiny unpacks testdata/qwen25vl-video-tiny.tar.gz (scripts/s15_video_hf_reference.py tiny) into a temporary
+// directory and returns it: the sharpened fixture the video goldens were made from, committed as an archive because it
+// is qwen25vl-tiny's architecture, which the decision census already reads.
+func unpackVideoTiny(t *testing.T, archive string) string {
+	t.Helper()
+	f, err := os.Open(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	tr := tar.NewReader(zr)
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return dir
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if h.Name != filepath.Base(h.Name) || h.Typeflag != tar.TypeReg {
+			t.Fatalf("%s: unexpected entry %q", archive, h.Name)
+		}
+		b, err := io.ReadAll(tr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, h.Name), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 }

@@ -5,7 +5,15 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/media"
+	"github.com/townsendmerino/goinfer/multimodal"
 )
+
+// TestVideoFrameCap_sameOnBothSides: the request parser's frame cap is the preprocessors' own.
+func TestVideoFrameCap_sameOnBothSides(t *testing.T) {
+	if media.MaxVideoFrames != multimodal.MaxVideoFrames {
+		t.Errorf("media.MaxVideoFrames %d, multimodal.MaxVideoFrames %d", media.MaxVideoFrames, multimodal.MaxVideoFrames)
+	}
+}
 
 type fakeVideoTower struct{ img, vid int }
 

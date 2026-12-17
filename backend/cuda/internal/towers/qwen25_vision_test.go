@@ -14,6 +14,7 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/townsendmerino/goinfer/internal/testgate"
 	"github.com/townsendmerino/goinfer/internal/vision"
 	"github.com/townsendmerino/goinfer/multimodal"
 )
@@ -190,9 +191,7 @@ func TestQwen25CUDA_real(t *testing.T) {
 // the 8 frames scripts/s15_video_hf_reference.py real writes (grid t = 4, each frame group its own attention segment),
 // at G-S3a's bar. The CPU tower is graded against transformers by TestQwenVideoTower_real.
 func TestQwen25CUDA_video(t *testing.T) {
-	if os.Getenv("GOINFER_HEAVY_TESTS") != "1" {
-		t.Skip("heavy: set GOINFER_HEAVY_TESTS=1 (loads the real tower)")
-	}
+	testgate.RequireHeavy(t)
 	newTestTower(t, 64)
 	home, _ := os.UserHomeDir()
 	dir := filepath.Join(home, "models", "qwen2.5-vl-3b")

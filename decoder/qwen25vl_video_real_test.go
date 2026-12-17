@@ -109,7 +109,7 @@ func TestQwen25VLVideoReal(t *testing.T) {
 	}
 	step := multimodal.QwenVideoTimeStep(tokensPerSecond, 2, g.FPS)
 	spans := []ImageSpan{{Pos: runs[0][0], Len: runs[0][1], Video: true, TimeStep: step}}
-	pos, err := qwenMRoPEPositions(g.InputIDs, spans, [][3]int{grid}, merge, 151655)
+	pos, err := vlprep.MRoPEPositions(g.InputIDs, spans, [][3]int{grid}, merge, 151655)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func TestQwen25VLVideoReal(t *testing.T) {
 	}
 	flat := slices.Clone(spans)
 	flat[0].TimeStep = 1
-	bad, _ := qwenMRoPEPositions(g.InputIDs, flat, [][3]int{grid}, merge, 151655)
+	bad, _ := vlprep.MRoPEPositions(g.InputIDs, flat, [][3]int{grid}, merge, 151655)
 	if grade("planted defect, time step ignored", bad) {
 		t.Error("BLIND: the video's time step ignored still clears the bar")
 	}

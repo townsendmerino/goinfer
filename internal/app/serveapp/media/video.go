@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-
-	"github.com/townsendmerino/goinfer/multimodal"
 )
 
 // The video content part takes the shape of Alibaba Model Studio's OpenAI-compatible API for Qwen-VL (DashScope's
@@ -21,6 +19,11 @@ const DefaultVideoFPS = 2.0
 
 // MaxVideoFPS is the highest frame rate a video part may declare.
 const MaxVideoFPS = 60.0
+
+// MaxVideoFrames is the most frames a video part may carry: multimodal.MaxVideoFrames, the preprocessors' own cap,
+// repeated here so a request over it is refused before its frames are decoded from base64 (a towers test holds the
+// two equal).
+const MaxVideoFrames = 64
 
 // Video is a clip from a request: its frames, each an encoded image, in order, taken at FPS frames per second.
 type Video struct {
@@ -43,8 +46,8 @@ func decodeVideoPart(raw json.RawMessage, fps *float64) (ImageRef, error) {
 	if len(uris) == 0 {
 		return ImageRef{}, fmt.Errorf("a video part needs at least one frame")
 	}
-	if len(uris) > multimodal.MaxVideoFrames {
-		return ImageRef{}, fmt.Errorf("a video part has %d frames; at most %d are taken (sample the clip first)", len(uris), multimodal.MaxVideoFrames)
+	if len(uris) > MaxVideoFrames {
+		return ImageRef{}, fmt.Errorf("a video part has %d frames; at most %d are taken (sample the clip first)", len(uris), MaxVideoFrames)
 	}
 	v := &Video{FPS: DefaultVideoFPS, Frames: make([][]byte, len(uris))}
 	if fps != nil {

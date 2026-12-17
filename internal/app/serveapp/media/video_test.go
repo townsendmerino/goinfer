@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-
-	"github.com/townsendmerino/goinfer/multimodal"
 )
 
 func frameURIs(n int) []string {
@@ -62,7 +60,7 @@ func TestContentPartsVideo(t *testing.T) {
 // TestContentPartsVideo_refused: what the part does not take is refused while parsing, before any frame is decoded.
 func TestContentPartsVideo_refused(t *testing.T) {
 	for name, raw := range map[string]json.RawMessage{
-		"too many frames": videoPart(frameURIs(multimodal.MaxVideoFrames+1), ""),
+		"too many frames": videoPart(frameURIs(MaxVideoFrames+1), ""),
 		"no frames":       videoPart(nil, ""),
 		"fps zero":        videoPart(frameURIs(2), "0"),
 		"fps too high":    videoPart(frameURIs(2), "1000"),
