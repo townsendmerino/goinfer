@@ -1,0 +1,64 @@
+== 1 of 9: width 32 plain, 0 min in
+CELL w32-plain start 2026-12-16T21:09:04-0800 idle 99.9 load 0.37 MemAvailable 59323 MiB boost 1
+  w32-plain KS0     1.1s 1.5B linalg width 32
+  w32-plain ttft 14120.0 ms
+  w32-plain ttft 13586.2 ms
+  w32-plain ttft 14167.4 ms
+DONE w32-plain rc 0 boost 1->1 ok VmHWM 1351 MiB
+== 2 of 9: width 32 trace, 0 min in
+CELL w32-trace start 2026-12-16T21:10:29-0800 idle 99.8 load 7.41 MemAvailable 59314 MiB boost 1
+  w32-trace KS0     1.0s 1.5B linalg width 32
+  w32-trace ttft 14761.0 ms
+  w32-trace ttft 13897.6 ms
+  w32-trace ttft 14260.5 ms
+DONE w32-trace rc 0 boost 1->1 ok VmHWM 1363 MiB
+== 3 of 9: width 32 perf, 2 min in
+CELL w32-perf start 2026-12-16T21:12:09-0800 idle 99.9 load 7.9 MemAvailable 59310 MiB boost 1
+  w32-perf KS0     1.0s 1.5B linalg width 32
+  w32-perf ttft 13958.9 ms
+  w32-perf ttft 14172.1 ms
+  w32-perf ttft 14521.4 ms
+DONE w32-perf rc 0 boost 1->1 ok VmHWM 1365 MiB
+== 4 of 9: width 12 plain, 3 min in
+CELL w12-plain start 2026-12-16T21:14:00-0800 idle 99.8 load 7.71 MemAvailable 59213 MiB boost 1
+  w12-plain KS0     1.0s 1.5B linalg width 12
+  w12-plain ttft 1499.7 ms
+  w12-plain ttft 1536.6 ms
+  w12-plain ttft 1499.2 ms
+DONE w12-plain rc 0 boost 1->1 ok VmHWM 1420 MiB
+== 5 of 9: width 12 trace, 5 min in
+CELL w12-trace start 2026-12-16T21:14:09-0800 idle 99.7 load 7.78 MemAvailable 59187 MiB boost 1
+  w12-trace KS0     0.9s 1.5B linalg width 12
+  w12-trace ttft 1493.9 ms
+  w12-trace ttft 1526.0 ms
+  w12-trace ttft 1482.3 ms
+DONE w12-trace rc 0 boost 1->1 ok VmHWM 1428 MiB
+== 6 of 9: width 12 perf, 5 min in
+CELL w12-perf start 2026-12-16T21:14:20-0800 idle 99.8 load 7.47 MemAvailable 59228 MiB boost 1
+  w12-perf KS0     1.0s 1.5B linalg width 12
+  w12-perf ttft 1531.1 ms
+  w12-perf ttft 1536.4 ms
+  w12-perf ttft 1550.9 ms
+DONE w12-perf rc 0 boost 1->1 ok VmHWM 1434 MiB
+== 7 of 9: width 1 plain, 5 min in
+CELL w1-plain start 2026-12-16T21:14:27-0800 idle 99.8 load 7.83 MemAvailable 59188 MiB boost 1
+  w1-plain KS0     1.0s 1.5B linalg width 1
+  w1-plain ttft 10777.6 ms
+  w1-plain ttft 10811.2 ms
+  w1-plain ttft 10773.8 ms
+DONE w1-plain rc 0 boost 1->1 ok VmHWM 1364 MiB
+== 8 of 9: width 1 trace, 5 min in
+CELL w1-trace start 2026-12-16T21:15:03-0800 idle 99.9 load 4.81 MemAvailable 59286 MiB boost 1
+  w1-trace KS0     0.9s 1.5B linalg width 1
+  w1-trace ttft 10769.9 ms
+  w1-trace ttft 10756.7 ms
+  w1-trace ttft 10756.6 ms
+DONE w1-trace rc 0 boost 1->1 ok VmHWM 1369 MiB
+== 9 of 9: width 1 perf, 6 min in
+CELL w1-perf start 2026-12-16T21:15:39-0800 idle 99.9 load 3.14 MemAvailable 59286 MiB boost 1
+  w1-perf KS0     0.9s 1.5B linalg width 1
+  w1-perf ttft 11112.7 ms
+  w1-perf ttft 11149.7 ms
+  w1-perf ttft 11120.3 ms
+DONE w1-perf rc 0 boost 1->1 ok VmHWM 1370 MiB
+KS9 WINDOW END 7 min

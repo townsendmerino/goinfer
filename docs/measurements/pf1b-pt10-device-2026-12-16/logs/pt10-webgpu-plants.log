@@ -1,0 +1,43 @@
+=== RUN   TestAttnOutputGateResidentParityWebGPU
+=== RUN   TestAttnOutputGateResidentParityWebGPU/planted:_AttnGate_dropped/minicpm5_moe/int8int8
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 2: cpu=12 webgpu=28 cos=0.826003
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 4: cpu=43 webgpu=12 cos=0.399968
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 5: cpu=94 webgpu=126 cos=0.774016
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 7: cpu=94 webgpu=12 cos=0.889020
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 9: cpu=100 webgpu=16 cos=0.865907
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 10: cpu=54 webgpu=113 cos=0.728383
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 11: cpu=43 webgpu=12 cos=0.761874
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 12: cpu=64 webgpu=73 cos=0.812623
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 13: cpu=8 webgpu=73 cos=0.903338
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 15: cpu=18 webgpu=16 cos=0.806777
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 16: cpu=113 webgpu=8 cos=0.873025
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 17: cpu=86 webgpu=16 cos=0.789423
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 18: cpu=50 webgpu=8 cos=0.934632
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 20: cpu=79 webgpu=8 cos=0.775821
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 21: cpu=50 webgpu=8 cos=0.906874
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 23: cpu=20 webgpu=73 cos=0.836095
+    attn_fidelity_test.go:593: NIGHT5 argmax agree 8/24
+    attn_fidelity_test.go:595: planted AttnGate dropped, minicpm5_moe/int8int8: worst cos=0.399968 relL2=1.279 against the bar 0.9999
+=== RUN   TestAttnOutputGateResidentParityWebGPU/planted:_AttnGate_dropped/minicpm5_moe/int4
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 2: cpu=12 webgpu=28 cos=0.824849
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 3: cpu=75 webgpu=94 cos=0.724670
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 4: cpu=43 webgpu=94 cos=0.385869
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 5: cpu=94 webgpu=126 cos=0.788156
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 7: cpu=63 webgpu=12 cos=0.873378
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 8: cpu=73 webgpu=43 cos=0.710233
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 12: cpu=64 webgpu=73 cos=0.827310
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 13: cpu=8 webgpu=73 cos=0.887770
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 15: cpu=18 webgpu=16 cos=0.816880
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 16: cpu=113 webgpu=73 cos=0.825943
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 17: cpu=86 webgpu=68 cos=0.767564
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 18: cpu=50 webgpu=73 cos=0.796646
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 21: cpu=50 webgpu=8 cos=0.908049
+    attn_fidelity_test.go:593: NIGHT5 argmax differs at pos 22: cpu=0 webgpu=73 cos=0.884553
+    attn_fidelity_test.go:593: NIGHT5 argmax agree 10/24
+    attn_fidelity_test.go:595: planted AttnGate dropped, minicpm5_moe/int4: worst cos=0.385869 relL2=1.292 against the bar 0.9999
+--- PASS: TestAttnOutputGateResidentParityWebGPU (3.40s)
+    --- PASS: TestAttnOutputGateResidentParityWebGPU/planted:_AttnGate_dropped/minicpm5_moe/int8int8 (1.64s)
+    --- PASS: TestAttnOutputGateResidentParityWebGPU/planted:_AttnGate_dropped/minicpm5_moe/int4 (1.48s)
+PASS
+ledger: 13 Context(s) closed in this run
+ok  	github.com/townsendmerino/goinfer/backend/webgpu	3.492s
