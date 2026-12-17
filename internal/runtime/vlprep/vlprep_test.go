@@ -195,3 +195,41 @@ func TestPrefillCut(t *testing.T) {
 		t.Errorf("a failed prefill: err %v, %v", err, log)
 	}
 }
+
+// TestCheckpointRow: the cut is Keep, moved to an image's start when it falls inside one, and the prompt's end when it is not
+// after the resume row and before the end.
+func TestCheckpointRow(t *testing.T) {
+	spans := []ImageSpan{{Pos: 4, Len: 6}}
+	for _, c := range []struct{ keep, from, n, want int }{
+		{12, 0, 15, 12}, // Keep itself
+		{7, 0, 15, 4},   // inside the image: its start
+		{0, 0, 15, 15},  // no Keep: the end
+		{15, 0, 15, 15}, // Keep at the end
+		{12, 12, 15, 15},
+		{7, 5, 15, 15}, // moved to 4, not after the resume row
+	} {
+		if got := CheckpointRow(c.keep, c.from, c.n, spans); got != c.want {
+			t.Errorf("CheckpointRow(keep %d, from %d, n %d) = %d, want %d", c.keep, c.from, c.n, got, c.want)
+		}
+	}
+}
+
+// TestResumeSpans: the spans at or after the resume row keep their absolute positions and take their own rows of feats; a span
+// across the row, or a tail with no feats, is an error.
+func TestResumeSpans(t *testing.T) {
+	spans := []ImageSpan{{Pos: 1, Len: 2}, {Pos: 5, Len: 1}}
+	feats := []float32{1, 1, 2, 2, 3, 3} // hidden 2: rows of span 0 (two), then span 1 (one)
+	tail, tf, err := ResumeSpans(spans, 4, 2, feats)
+	if err != nil || len(tail) != 1 || tail[0].Pos != 5 || !slices.Equal(tf, []float32{3, 3}) {
+		t.Fatalf("from 4: tail %v feats %v err %v; want span at 5 with rows [3 3]", tail, tf, err)
+	}
+	if tail, tf, err := ResumeSpans(spans, 6, 2, nil); err != nil || tail != nil || tf != nil {
+		t.Fatalf("from 6: tail %v feats %v err %v; want nothing past it", tail, tf, err)
+	}
+	if _, _, err := ResumeSpans(spans, 2, 2, feats); err == nil {
+		t.Error("from 2, inside the first span: no error")
+	}
+	if _, _, err := ResumeSpans(spans, 4, 2, nil); err == nil {
+		t.Error("a tail span with no feats: no error")
+	}
+}

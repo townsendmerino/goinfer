@@ -156,7 +156,7 @@ var cacheStateGrid = map[cacheState]map[lifecyclePath]stateCell{
 		lcRewind:       {hInexact, "the blocks are position ranges with no per-position rewind; a rewind below one would let new text attend bidirectionally"},
 		lcReset:        {hCleared, "resetMultimodal (audit M-25)"},
 		lcSnapshot:     {hRefused, "the snapshot format does not carry image blocks"},
-		lcReuse:        {hInexact, "follows the rewind"},
+		lcReuse:        {hInexact, "follows the rewind; a CPU session's image turn clears the blocks and sets its own (Session.rewindImages)"},
 		lcSpecRollback: {hTransient, "the speculative loops take text prompts; nothing they run puts an image block in their cache"},
 		lcPublish:      {hExact, "each span's content hash, offset and length are in the key of every block it touches"},
 		lcShare:        {hColdOnMismatch, "a span is taken whole, and only when the request claims the same image at the same place; otherwise the match stops at its start"},
@@ -168,7 +168,7 @@ var cacheStateGrid = map[cacheState]map[lifecyclePath]stateCell{
 		lcRewind:       {hInexact, "positions and the decode delta are set by the image prefill and have no per-position rewind"},
 		lcReset:        {hCleared, "resetMultimodal (audit M-25)"},
 		lcSnapshot:     {hRefused, "the snapshot format does not carry m-RoPE positions"},
-		lcReuse:        {hInexact, "follows the rewind"},
+		lcReuse:        {hInexact, "follows the rewind; a CPU session's image turn clears them and sets its own prompt's (Session.rewindImages), the rows before the reused point being the same tokens and images"},
 		lcSpecRollback: {hTransient, "the speculative loops take text prompts; nothing they run sets m-RoPE positions in their cache"},
 		lcPublish:      {hCallerBound, "the positions of published rows are in their K rows and follow from the image spans, which are in the key; the decode delta is not stored"},
 		lcShare:        {hCallerBound, "GenerateQwenVL recomputes the positions and the delta from the prompt's placeholder run and image grid on every call"},
@@ -237,7 +237,7 @@ var recurrentCells = map[lifecyclePath]stateCell{
 	lcPublish:      {hKept, "the state is not in any block: it stays live in the resident, which is why such a model has one slot (residentSlotCount)"},
 	lcShare:        {hInexact, "a strict extension of the whole sequence continues from where the state stopped; a request that matches it only through its checkpoint restarts from there (lcCkptRestore); on a resident whose prefix snapshots carry the state (KVSnapshotterAvailable.KVSnapshotRecurrent: CUDA and Metal, Gated-DeltaNet, Mamba-2 and short-conv), a prompt that repeats a snapshot's exact prefix restores it and continues (B35, kvsnap.go); anything else is cold"},
 	lcEvict:        {hCleared, "the resident re-zeroes it at position 0 of the prefill that follows; the sequence's checkpoint record goes with it"},
-	lcCkptSave:     {hExact, "the resident copies every recurrent layer's state and conv window at c, the end of the prompt (RecurrentCheckpointBytes); one that cannot copy every recurrent kind the model has keeps none"},
+	lcCkptSave:     {hExact, "the resident copies every recurrent layer's state and conv window at c, the end of the prompt (RecurrentCheckpointBytes); one that cannot copy every recurrent kind the model has keeps none. A CPU session's image turn copies Gated DeltaNet states only (Session.saveCheckpoint), and keeps none for another kind"},
 	lcCkptRestore:  {hExact, "copied back whole at c, conv window included; the prefill continues from c"},
 }
 
