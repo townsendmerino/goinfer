@@ -365,3 +365,47 @@ func TestLoadPressure_PSIJudgedSinceArming(t *testing.T) {
 		}
 	})
 }
+
+// A load's PSI trip needs sustained stall: a burst like the one recorded during the 26B's pinned allocation (1.8 s of full
+// stall within 3.5 s, then quiet) does not abort it, while stall that continues still does, and within the window.
+// docs/measurements/pt21-pressure-guard-26b-load-2026-12-16/README.md, "Follow-up, same day".
+func TestLoadPressure_PSIStallMustBeSustained(t *testing.T) {
+	t.Setenv("GOINFER_SWAP_GUARD", "")
+	t0 := time.Date(2026, 12, 16, 19, 0, 0, 0, time.UTC)
+	const s = uint64(time.Second / time.Microsecond)
+	at := func(sec float64) time.Time { return t0.Add(time.Duration(sec * float64(time.Second))) }
+	psi := func(stallUS uint64) probe.PressureSample {
+		return probe.PressureSample{Level: probe.PressureNormal, PSIKnown: true,
+			PSISomeTotalUS: 900*s + stallUS, PSIFullTotalUS: 800*s + stallUS, SwapKnown: true, SwapUsedBytes: 4 << 30}
+	}
+	load := func() *PressureEvaluator { return NewPressureEvaluator(loadPressureConfig("linux", true)) }
+
+	t.Run("a 1.8 s burst after arming does not trip", func(t *testing.T) {
+		ev := load()
+		var stall uint64
+		for i := 0; i <= 120; i++ { // 60 s at the load guard's 0.5 s poll
+			if sec := float64(i) * 0.5; sec >= 12 && sec < 15.5 {
+				stall += s * 26 / 100 // 0.26 s per 0.5 s poll for seven polls: 1.82 s
+			}
+			if e, why := ev.Observe(at(float64(i)*0.5), psi(stall)); e != EventNone {
+				t.Fatalf("t=%.1fs: a 1.8 s burst tripped: %q", float64(i)*0.5, why)
+			}
+		}
+	})
+	t.Run("stall that continues trips within the window", func(t *testing.T) {
+		ev := load()
+		for i := 0; i <= 60; i++ { // full stall half of every second, from arming
+			e, why := ev.Observe(at(float64(i)*0.5), psi(uint64(i)*s/4))
+			if e == EventTrip {
+				if !strings.Contains(why, "since the guard armed") {
+					t.Fatalf("tripped with %q, want the since-arming PSI trip", why)
+				}
+				if sec := float64(i) * 0.5; sec > 30 {
+					t.Fatalf("50%% full stall took %.1f s to trip, want within the 30 s window", sec)
+				}
+				return
+			}
+		}
+		t.Fatal("50% full stall for 30 s never tripped")
+	})
+}
