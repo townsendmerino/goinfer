@@ -1,0 +1,17 @@
+    0.37 backend: cuda (auto: a CUDA device answered; -backend cpu to use the CPU)
+    0.38 loading + quantizing…
+    1.10 decoder: gemma-4-26B_q4_0-it.int4.cuda.v19.giw is not in memory: reading its 14.6 GB once before the load
+  128.38 decoder: predicted mapped-MoE decode rate ~1527.29 tok/s (a prior, not a measurement — see moeHitRatePrior's own doc comment)
+  128.88 swap guard (load): armed for /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw: PSI some>=25% or full>=10%, server swap +512 MiB over baseline, system swap +4096 MiB as a backstop (poll 500ms)
+  128.88 swap guard (load): baseline pressure=normal, system swap 4260.4 MiB (zram_only=false)
+  129.20 cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+  129.20 cuda: prefill width 2048 rows (30 MiB of scratch; 6832 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+  129.66 cuda: prefill width 2048 rows (9 MiB of scratch; 6836 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+  129.94 cuda: prefill width 2048 rows (7 MiB of scratch; 6836 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+  130.35 cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+  130.35 cuda: prefill width 2048 rows (10 MiB of scratch; 6704 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+  130.61 cuda: prefill width 2048 rows (9 MiB of scratch; 6836 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows
+  131.04 cuda: windowed KV: sliding-window layers hold 1536 positions (window 1024 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 4096
+  131.04 cuda: expert cache on: every expert resident does not fit; --moe-cache-experts=false declines to the CPU instead
+  143.89 swap guard (load): TRIPPED — kernel memory pressure critical (PSI some avg10=15.4%, full avg10=15.2%); aborting the load of /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+  145.86 load model (/home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw): load aborted: kernel memory pressure critical (PSI some avg10=15.4%, full avg10=15.2%) during load — gemma-4-26B_q4_0-it.int4.cuda.v19.giw needs ~0.00 GiB resident at quant int4; this machine currently has 57.27 GiB of memory available (budget 40.09 GiB = 70% of that); drop -direct-load (and GOINFER_GGUF_DIRECT) so the .gguf loads through its sidecar .giw, or use a smaller -quant: cuda: resident build aborted before uploading layer 29 of 30: decoder: load aborted

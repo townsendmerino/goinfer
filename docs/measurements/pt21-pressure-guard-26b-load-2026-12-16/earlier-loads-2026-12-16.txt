@@ -1,0 +1,32 @@
+after-26b-q40-r2:    15.36 swap guard (load): armed for /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw: PSI some>=25% or full>=10%, server swap +512 MiB over baseline, system swap +4096 MiB as a backstop (poll 50
+after-26b-q40-r2:    15.36 swap guard (load): baseline pressure=critical, system swap 4527.3 MiB (zram_only=false)
+after-26b-q40-r2:    15.36 swap guard (load): TRIPPED — kernel memory pressure critical (PSI some avg10=57.1%, full avg10=56.8%); aborting the load of /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+after-26b-q40-r3:     1.03 swap guard (load): armed for /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw: PSI some>=25% or full>=10%, server swap +512 MiB over baseline, system swap +4096 MiB as a backstop (poll 50
+after-26b-q40-r3:     1.03 swap guard (load): baseline pressure=normal, system swap 4525.1 MiB (zram_only=false)
+after-26b-q40-r3:     6.53 swap guard (load): TRIPPED — kernel memory pressure critical (PSI some avg10=13.5%, full avg10=13.3%); aborting the load of /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+after-26b-q40:   104.21 swap guard (load): armed for /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw: PSI some>=25% or full>=10%, server swap +512 MiB over baseline, system swap +4096 MiB as a backstop (poll 500ms
+after-26b-q40:   104.21 swap guard (load): baseline pressure=critical, system swap 4480.8 MiB (zram_only=false)
+after-26b-q40:   104.21 swap guard (load): TRIPPED — kernel memory pressure critical (PSI some avg10=21.3%, full avg10=21.3%); aborting the load of /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+after-warm-26b-q40:     1.75 swap guard (load): armed for /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw: PSI some>=25% or full>=10%, server swap +512 MiB over baseline, system swap +4096 MiB as a backstop (poll 
+after-warm-26b-q40:     1.75 swap guard (load): baseline pressure=normal, system swap 4502.9 MiB (zram_only=false)
+after-warm-26b-q40:    15.63 loaded 30-layer model (hidden 2816, vocab 262144) in 13.88s [backend=cuda [int4 layout: canonical (down, gate/up, qkv)] decode=cuda-resident (int4)]
+after-warm-26b-q40:    22.79 [256 tok, 35.8 tok/s]
+before-26b-q40-r2:     1.06 swap guard (load): armed for /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw: PSI some>=25% or full>=10%, server swap +512 MiB over baseline, system swap +4096 MiB as a backstop (poll 5
+before-26b-q40-r2:     1.06 swap guard (load): baseline pressure=normal, system swap 4478.5 MiB (zram_only=false)
+before-26b-q40-r2:    45.58 swap guard (load): TRIPPED — kernel memory pressure critical (PSI some avg10=11.2%, full avg10=11.2%); aborting the load of /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+before-26b-q40:     1.52 swap guard (load): armed for /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw: PSI some>=25% or full>=10%, server swap +512 MiB over baseline, system swap +4096 MiB as a backstop (poll 500m
+before-26b-q40:     1.52 swap guard (load): baseline pressure=normal, system swap 4453.1 MiB (zram_only=false)
+before-26b-q40:    93.04 swap guard (load): TRIPPED — kernel memory pressure critical (PSI some avg10=15.4%, full avg10=15.4%); aborting the load of /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+before-cold-26b-q40:     0.94 swap guard (sidecar build): armed for /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.gguf: PSI some>=25% or full>=10%, server swap +512 MiB over baseline, system swap +4096 MiB as a backstop (poll 500
+before-cold-26b-q40:     0.94 swap guard (sidecar build): baseline pressure=normal, system swap 4481.5 MiB (zram_only=false)
+before-cold-26b-q40:   231.00 swap guard (load): armed for /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw: PSI some>=25% or full>=10%, server swap +512 MiB over baseline, system swap +4096 MiB as a backstop (poll
+before-cold-26b-q40:   231.00 swap guard (load): baseline pressure=normal, system swap 4480.8 MiB (zram_only=false)
+before-cold-26b-q40:   296.96 loaded 30-layer model (hidden 2816, vocab 262144) in 1m5.962s [backend=cuda [int4 layout: canonical (down, gate/up, qkv)] decode=cpu (int4) — requested auto (cuda) → running on cpu: cuda: cuda: executor job
+before-cold-26b-q40:   464.06 [256 tok, 1.5 tok/s]
+before-flag-26b-q40:     1.06 swap guard (load): armed for /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw: PSI some>=25% or full>=10%, server swap +512 MiB over baseline, system swap +4096 MiB as a backstop (poll
+before-flag-26b-q40:     1.06 swap guard (load): baseline pressure=normal, system swap 4524.3 MiB (zram_only=false)
+before-flag-26b-q40:     5.57 swap guard (load): TRIPPED — kernel memory pressure critical (PSI some avg10=17.0%, full avg10=16.8%); aborting the load of /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+before-warm-26b-q40:     0.94 swap guard (load): armed for /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw: PSI some>=25% or full>=10%, server swap +512 MiB over baseline, system swap +4096 MiB as a backstop (poll
+before-warm-26b-q40:     0.94 swap guard (load): baseline pressure=normal, system swap 4502.2 MiB (zram_only=false)
+before-warm-26b-q40:    36.11 loaded 30-layer model (hidden 2816, vocab 262144) in 35.177s [backend=cuda [int4 layout: canonical (down, gate/up, qkv)] decode=cpu (int4) — requested auto (cuda) → running on cpu: cuda: cuda: executor job 
+before-warm-26b-q40:    88.26 [256 tok, 4.9 tok/s]
