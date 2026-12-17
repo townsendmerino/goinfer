@@ -621,7 +621,9 @@ tower, a Qwen3.5+ checkpoint and a GLM-OCR checkpoint, and routes each to its ow
 returns 400). Images in the newest message are taken, up to 8, each its own block where its part sat among the text
 (S11; `/v1/responses` `input_image` parts too). Images in earlier messages are replaced by a visible note and an
 `X-Goinfer-Images-Omitted` header. GLM-OCR takes one image per request, and an audio clip must be the only media in its
-request. An image runs through the matching pure-Go vision tower into the
+request. An audio clip is an OpenAI `input_audio` part, on `/v1/chat/completions` and `/v1/responses` alike
+(Responses also takes the flat `audio_url` base64 `data:` URI form), for a model with an audio tower (Gemma 4 E2B/E4B,
+Qwen3-ASR, Voxtral). An image runs through the matching pure-Go vision tower into the
 decoder's embed-by-vector seam; image tokens count in `usage`. `demo/agent`'s web UI takes a
 dropped/pasted image too, for Gemma 3 only. Qwen3-VL is its text decoder only (no tower), and a
 `mistral3` checkpoint's tower is ignored: an image on either is a 400 "this model has no vision tower".

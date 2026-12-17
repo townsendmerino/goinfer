@@ -2,6 +2,7 @@ package responsesapi
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/chat"
@@ -51,5 +52,55 @@ func TestReqFastAndStatus(t *testing.T) {
 	obj := WithCachedTokens(Object("resp_1", "m", 10, "incomplete", []any{}, 5, 3), 2)
 	if obj["incomplete_details"] == nil {
 		t.Fatalf("missing incomplete_details on incomplete response: %+v", obj)
+	}
+}
+
+// TestContent_inputAudio: a Responses input_audio part becomes chat's input_audio part, in its place among the text
+// parts, from either documented shape: nested input_audio {data, format} (the SDK's ResponseInputAudioParam) or a flat
+// audio_url data: URI with an optional format object. file_id, a remote audio_url and a part with no audio are refused
+// by name.
+func TestContent_inputAudio(t *testing.T) {
+	type chatAudio struct {
+		Type       string `json:"type"`
+		Text       string `json:"text"`
+		InputAudio *struct {
+			Data   string `json:"data"`
+			Format string `json:"format"`
+		} `json:"input_audio"`
+	}
+	for name, c := range map[string]struct {
+		part, data, format string
+	}{
+		"nested":           {`{"type":"input_audio","input_audio":{"data":"UklGRg==","format":"wav"}}`, "UklGRg==", "wav"},
+		"flat, format":     {`{"type":"input_audio","audio_url":"data:audio/wav;base64,UklGRg==","format":{"type":"audio/wav"}}`, "data:audio/wav;base64,UklGRg==", "wav"},
+		"flat, mpeg":       {`{"type":"input_audio","audio_url":"data:audio/mpeg;base64,SUQz","format":{"type":"audio/mpeg"}}`, "data:audio/mpeg;base64,SUQz", "mp3"},
+		"flat, no format":  {`{"type":"input_audio","audio_url":"data:audio/wav;base64,UklGRg=="}`, "data:audio/wav;base64,UklGRg==", ""},
+		"flat, string fmt": {`{"type":"input_audio","audio_url":"data:audio/wav;base64,UklGRg==","format":"wav"}`, "data:audio/wav;base64,UklGRg==", "wav"},
+	} {
+		raw, err := Content(json.RawMessage(`[{"type":"input_text","text":"Transcribe: "},` + c.part + `]`))
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		var parts []chatAudio
+		if err := json.Unmarshal(raw, &parts); err != nil || len(parts) != 2 {
+			t.Errorf("%s: content %s (%v)", name, raw, err)
+			continue
+		}
+		if parts[0].Type != "text" || parts[0].Text != "Transcribe: " {
+			t.Errorf("%s: first part %+v, want the text", name, parts[0])
+		}
+		if a := parts[1]; a.Type != "input_audio" || a.InputAudio == nil || a.InputAudio.Data != c.data || a.InputAudio.Format != c.format {
+			t.Errorf("%s: audio part %s, want input_audio {data %q, format %q}", name, raw, c.data, c.format)
+		}
+	}
+	for name, part := range map[string]string{
+		"file_id":    `{"type":"input_audio","file_id":"file-1"}`,
+		"remote url": `{"type":"input_audio","audio_url":"https://example.com/a.wav"}`,
+		"no audio":   `{"type":"input_audio"}`,
+	} {
+		if _, err := Content(json.RawMessage(`[` + part + `]`)); err == nil || !strings.Contains(err.Error(), "input_audio") {
+			t.Errorf("%s: want an input_audio error, got %v", name, err)
+		}
 	}
 }
