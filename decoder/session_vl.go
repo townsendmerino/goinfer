@@ -21,29 +21,17 @@ type sessionImages struct {
 }
 
 // cpuCheckpoint is a copy of a recurrent cache's Gated DeltaNet states taken after row n of the session's tokens. A turn that
-// parts from the tokens at n, or repeats them through n, truncates the attention KV to n and copies these states back; the
-// copy is never run forward, so one checkpoint serves any number of restores. seed is row n-1's logits when the copy was
-// taken at its prompt's end, so an exact repeat of that prompt has no row to prefill; nil otherwise.
+// parts from the tokens at n, or repeats them through n, truncates the attention KV to n and copies the states back. seed is
+// row n-1's logits when the copy was taken at its prompt's end, so an exact repeat of that prompt has no row to prefill; nil
+// otherwise.
 type cpuCheckpoint struct {
 	n     int
-	delta []*cpuengine.DeltaState
+	state *cpuengine.DeltaCheckpoint
 	seed  []float32
 }
 
-// bytes is the host memory the checkpoint holds: every layer's matrix state and conv window, and the seed logits.
-func (c *cpuCheckpoint) bytes() int64 {
-	var n int64
-	for _, st := range c.delta {
-		if st == nil {
-			continue
-		}
-		n += int64(len(st.S)) * 4
-		for _, row := range st.ConvWin {
-			n += int64(len(row)) * 4
-		}
-	}
-	return n + int64(len(c.seed))*4
-}
+// bytes is the host memory the checkpoint holds: the recurrent states and the seed logits.
+func (c *cpuCheckpoint) bytes() int64 { return c.state.Bytes() + int64(len(c.seed))*4 }
 
 // clip keeps what stays true once the session's tokens are cut back to their first n: the spans that end by n, and the
 // checkpoint when it lies at or before n.
@@ -66,43 +54,27 @@ func (v *sessionImages) firstImage(n int) int {
 	return n
 }
 
-// deltaCheckpointable reports whether c's recurrent state is only Gated DeltaNet states, the one kind copyDeltaStates copies.
-func (c *KVCache) deltaCheckpointable() bool {
-	r := &c.c.CacheRecurrent
-	return r.Delta != nil && r.Conv == nil && r.Mamba == nil && r.KDA == nil && r.Ink == nil && r.Qwen4 == nil && r.MLALatent == nil
-}
-
 // saveCheckpoint copies the cache's recurrent state, which has just processed row n-1 of the session's prompt, as the
-// session's checkpoint; seed, when non-nil, is that row's logits and is copied too.
+// session's checkpoint; seed, when non-nil, is that row's logits and is copied too. A cache holding a recurrent kind other
+// than Gated DeltaNet keeps none.
 func (s *Session) saveCheckpoint(n int, seed []float32) (time.Duration, bool) {
-	s.vl.ckpt = nil
-	if !s.cache.deltaCheckpointable() {
-		return 0, false
-	}
 	t0 := time.Now()
-	src := s.cache.c.Delta
-	cp := &cpuCheckpoint{n: n, delta: make([]*cpuengine.DeltaState, len(src)), seed: slices.Clone(seed)}
-	for l, st := range src {
-		if st != nil {
-			cp.delta[l] = &cpuengine.DeltaState{}
-		}
+	s.vl.ckpt = nil
+	if st := s.cache.c.SaveDelta(); st != nil {
+		s.vl.ckpt = &cpuCheckpoint{n: n, state: st, seed: slices.Clone(seed)}
 	}
-	if err := copyDeltaStates(cp.delta, src); err != nil {
-		return 0, false
-	}
-	s.vl.ckpt = cp
-	return time.Since(t0), true
+	return time.Since(t0), s.vl.ckpt != nil
 }
 
 // restoreCheckpoint cuts the cache back to the checkpoint's row and copies its recurrent state in. The attention KV is
 // positional, so the cut is exact for it; TruncateTo reports the recurrent part inexact, which the copy then makes true.
 func (s *Session) restoreCheckpoint() bool {
 	cp := s.vl.ckpt
-	if cp == nil || cp.n <= 0 || cp.n > s.cache.Pos() || !s.cache.deltaCheckpointable() {
+	if cp == nil || cp.n <= 0 || cp.n > s.cache.Pos() {
 		return false
 	}
 	s.cache.TruncateTo(cp.n)
-	return copyDeltaStates(s.cache.c.Delta, cp.delta) == nil
+	return s.cache.c.RestoreDelta(cp.state) == nil
 }
 
 // rewindImages rewinds the cache for an image turn over ids with image claims, and returns how many leading rows the turn
@@ -226,34 +198,20 @@ func (s *Session) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, s
 		if from == len(ids) { // an exact repeat restored with its prompt's last logits
 			logits = slices.Clone(s.vl.ckpt.seed)
 		} else {
-			tail, tailFeats, err := vlprep.ResumeSpans(spans, from, hidden, feats)
-			if err != nil {
-				g.err = err
-				return
-			}
-			eng := m.cpuEngine()
-			fill := vlprep.QwenFill(&eng, ids, tail, tailFeats)
-			segment := func(a, b int) ([]float32, error) {
-				return vlprep.PrefillQwenVLAt(ctx, &eng, qwen35VLPerToken, b-a, func(dst []float32, lo, hi int) { fill(dst, a+lo, a+hi) }, m.cpuCache(s.cache))
-			}
 			saving := s.cache.c.HasRecurrentState() && !kvScopeOf(ctx).ReadOnly
 			q := len(ids)
 			if saving && deep == nil {
 				q = vlprep.CheckpointRow(kvScopeOf(ctx).Keep, from, len(ids), spans)
 			}
+			var save func(q int, logits []float32)
+			if saving {
+				save = func(q int, logits []float32) { g.CheckpointSave, g.CheckpointSaved = s.saveCheckpoint(q, logits) }
+			}
 			if deep != nil {
 				c.Deepstack = &deepstackRows{Spans: spans, Rows: deep}
 			}
-			if q < len(ids) {
-				if _, err = segment(from, q); err == nil {
-					if saving {
-						g.CheckpointSave, g.CheckpointSaved = s.saveCheckpoint(q, nil)
-					}
-					logits, err = segment(q, len(ids))
-				}
-			} else if logits, err = segment(from, len(ids)); err == nil && saving {
-				g.CheckpointSave, g.CheckpointSaved = s.saveCheckpoint(len(ids), logits)
-			}
+			eng := m.cpuEngine()
+			logits, err = vlprep.PrefillQwenVLCut(ctx, &eng, qwen35VLPerToken, ids, spans, feats, from, q, m.cpuCache(s.cache), save)
 			c.Deepstack = nil // the prefill's alone; nothing after it may see the sets
 			if err != nil {
 				g.err = err

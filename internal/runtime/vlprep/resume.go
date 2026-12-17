@@ -1,8 +1,11 @@
 package vlprep
 
 import (
+	"context"
 	"fmt"
 	"sync"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 )
 
 // OnceFeatures wraps a lazy feature closure so that it runs at most once: every call after the first returns the first's result,
@@ -128,6 +131,36 @@ func PrefillCut(rows [][]float32, from, q int, step func(rows [][]float32, pos i
 	logits, err := step(rows, from)
 	if err == nil {
 		save(from + len(rows))
+	}
+	return logits, err
+}
+
+// PrefillQwenVLCut prefills ids[from:] of a Qwen VL prompt at the cache's position, from, the image spans past from taking
+// their rows of feats (ResumeSpans), and returns the last row's logits. With from < q < len(ids) it runs two segments around
+// row q, so the rows after q are computed as a resume from q computes them; save, when non-nil, sees the state after row q-1,
+// with that row's logits when q is the prompt's end and nil otherwise. cache.MRopePos must hold the whole prompt's positions.
+func PrefillQwenVLCut(ctx context.Context, eng *cpuengine.Engine, forcePerToken bool, ids []int, spans []ImageSpan, feats []float32, from, q int, cache *cpuengine.Cache, save func(q int, logits []float32)) ([]float32, error) {
+	tail, tailFeats, err := ResumeSpans(spans, from, eng.W.Arch.HiddenDim, feats)
+	if err != nil {
+		return nil, err
+	}
+	fill := QwenFill(eng, ids, tail, tailFeats)
+	segment := func(a, b int) ([]float32, error) {
+		return PrefillQwenVLAt(ctx, eng, forcePerToken, b-a, func(dst []float32, lo, hi int) { fill(dst, a+lo, a+hi) }, cache)
+	}
+	if save == nil {
+		save = func(int, []float32) {}
+	}
+	if q > from && q < len(ids) {
+		if _, err := segment(from, q); err != nil {
+			return nil, err
+		}
+		save(q, nil)
+		return segment(q, len(ids))
+	}
+	logits, err := segment(from, len(ids))
+	if err == nil {
+		save(len(ids), logits)
 	}
 	return logits, err
 }

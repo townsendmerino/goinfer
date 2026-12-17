@@ -76,27 +76,7 @@ func (c *KVCache) copyStateFrom(src *KVCache) error {
 		c.c.KeysBuf[l] = append(c.c.KeysBuf[l][:0], src.c.KeysBuf[l]...)
 		c.c.ValsBuf[l] = append(c.c.ValsBuf[l][:0], src.c.ValsBuf[l]...)
 	}
-	return copyDeltaStates(c.c.Delta, src.c.Delta)
-}
-
-// copyDeltaStates copies every Gated DeltaNet state of src (conv window and matrix state) into dst's state for the same layer,
-// deep, so neither can reach the other's memory. A layer with a state in src and none in dst is an error.
-func copyDeltaStates(dst, src []*cpuengine.DeltaState) error {
-	for l, st := range src {
-		if st == nil {
-			continue
-		}
-		if l >= len(dst) || dst[l] == nil {
-			return fmt.Errorf("decoder: layer %d has a recurrent state in the checkpoint and none in the target", l)
-		}
-		d := dst[l]
-		d.ConvWin = make([][]float32, len(st.ConvWin))
-		for i, row := range st.ConvWin {
-			d.ConvWin[i] = slices.Clone(row)
-		}
-		d.S = append(d.S[:0], st.S...)
-	}
-	return nil
+	return cpuengine.CopyDeltaStates(c.c.Delta, src.c.Delta)
 }
 
 // checkpointPrefix prefills prefix on the CPU in a fresh cache and keeps the cache as a checkpoint.
