@@ -154,7 +154,7 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 - `attnSoftcapOff`: a test seam applied in withResidency at load: it zeroes the arch's attention softcap before the CPU program and the resident are built; the paths run whatever was built
 - `moeSlowFloor`: a test seam read when a paged or mapped MoE load is checked against the working-set floor, before its sidecar is built and at load
 - `noSelfTest`: the resident self-test's own fixture loads; read by the self-test at load
-- `planResidency`: FitQuery's open of a .giw and PlanResidentLoad's open, which build no resident and are closed before they run anything
+- `planResidency`: FitQuery's open of a .giw, PlanResidentLoad's open and the sidecar self-check's, which build no resident and are closed before they run anything
 - `seams`: test seams read while the weights are built and priced; a loaded model runs whatever was built
 
 ## Kinds of cache state × lifecycle paths
