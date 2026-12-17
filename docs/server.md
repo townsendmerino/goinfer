@@ -1199,9 +1199,11 @@ the replies are identical, line for line.
   the estimate appears after ten lines and is a mean — lines differ in cost) and a `… still running` line each minute inside a
   slow one. The exit status is 0 when every line produced a response, 1 when some failed, 130 when interrupted.
 
-**Speech to text.** Point `--model` at an OpenAI Whisper checkpoint in Hugging Face's layout (`config.json` with `model_type: whisper`, `tokenizer.json`, `generation_config.json`, the safetensors: `openai/whisper-small` and its siblings; a 128-mel
-checkpoint such as large-v3 loads the same way, but only whisper-small is checked) and the server answers OpenAI's `POST /v1/audio/transcriptions`. It is a pure-Go Whisper in float32, held on the CPU to transformers' own generation token for
-token (docs/completed/task-multimodal-support-2026-10.md, G-S14f to G-S14i). A Whisper model is served beside decoders, listed in `GET /v1/models` with `"capabilities": ["audio.transcriptions"]`, and has no chat route.
+**Speech to text.** Point `--model` at an OpenAI Whisper checkpoint in Hugging Face's layout (`config.json` with `model_type: whisper`, `tokenizer.json`, `generation_config.json`, the safetensors: `openai/whisper-small` and its siblings; the 128-mel
+large ones load the same way) and the server answers OpenAI's `POST /v1/audio/transcriptions`. It is a pure-Go Whisper in float32, held on the CPU to transformers' own generation token for
+token (docs/completed/task-multimodal-support-2026-10.md, G-S14f to G-S14i). Checked against transformers on 73 LibriSpeech clips, texts byte-equal on all 73: `whisper-small`
+and `whisper-large-v3-turbo`, the latter on the CPU and with both halves on CUDA (docs/measurements/is-b3-whisper-2026-12/RESULTS.md); other checkpoints load but are not checked.
+When a request names no `language`, the checkpoint's `generation_config.json` `language` is used if it sets one (distil-large-v3 sets English), as transformers does, and the language is detected otherwise. A Whisper model is served beside decoders, listed in `GET /v1/models` with `"capabilities": ["audio.transcriptions"]`, and has no chat route.
 Under `--backend cuda` the encoder and the decoder both run on the GPU, also in float32, except that weights float16 holds exactly (large-v3-turbo's) are kept in float16 where the card has the tensor cores for it; each falls back to the CPU on its own if the card has no room, and the load line says where each one is. `--vision-device cpu` keeps both on the CPU.
 
 ```bash
