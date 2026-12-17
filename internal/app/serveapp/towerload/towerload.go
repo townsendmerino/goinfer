@@ -297,18 +297,18 @@ func loadQwen35VisionTower(targets []Target, dir string, int8Tower bool, backend
 }
 
 func loadQwen35MMProj(targets []Target, path string, int8Tower bool, backend string, require bool) error {
-	for _, t := range targets {
-		c := t.TowerModel().Config()
-		tower, pp, err := towers.SetupQwen35MMProj(path, c.ModelType, c.HiddenDim, int8Tower)
-		if err != nil {
-			return err
-		}
-		if tower.Plan, err = towers.PlanGridTower("Qwen3.5", multimodal.Qwen3Towers(), int8Tower, backend, require); err != nil {
-			return err
-		}
-		return attachQwen35Tower(targets, tower, pp, path)
+	if len(targets) == 0 {
+		return fmt.Errorf("-vision %s: no model is loaded", path)
 	}
-	return fmt.Errorf("-vision %s: no model is loaded", path)
+	c := targets[0].TowerModel().Config()
+	tower, pp, err := towers.SetupQwen35MMProj(path, c.ModelType, c.HiddenDim, int8Tower)
+	if err != nil {
+		return err
+	}
+	if tower.Plan, err = towers.PlanGridTower("Qwen3.5", multimodal.Qwen3Towers(), int8Tower, backend, require); err != nil {
+		return err
+	}
+	return attachQwen35Tower(targets, tower, pp, path)
 }
 
 func attachQwen35Tower(targets []Target, tower *towers.Qwen3Tower, pp multimodal.QwenPreprocessConfig, dir string) error {

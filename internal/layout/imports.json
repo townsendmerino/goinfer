@@ -2174,6 +2174,7 @@
       "internal/runtime/prequant",
       "internal/runtime/sidecar",
       "internal/testassets",
+      "internal/testgate",
       "internal/vision",
       "multimodal",
       "pull",

@@ -13,7 +13,6 @@ import (
 type (
 	visionRoute    = towerfit.VisionRoute
 	deviceFallback = towerfit.DeviceFallback
-	towerSwap      = towerfit.TowerSwap
 )
 
 const (
