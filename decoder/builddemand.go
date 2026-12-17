@@ -181,7 +181,7 @@ type archFacts struct {
 func configFacts(c *Config, arch *darch.Architecture) archFacts {
 	a := archFacts{resolved: true, state: memprice.StateBuffers(arch), checkpoint: memprice.RecurrentCheckpointBuffers(arch)}
 	if arch.MoE != nil && arch.MoE.NumExperts > 0 && arch.MoE.IntermediateDim > 0 {
-		a.moeLayers = max(c.NumLayers-max(c.FirstKDenseReplace, 0), 0)
+		a.moeLayers = max(c.NumLayers-max(arch.FirstKDense, 0), 0)
 		a.numExperts, a.expertIntermediate, a.hidden = arch.MoE.NumExperts, arch.MoE.IntermediateDim, c.HiddenDim
 	}
 	return a

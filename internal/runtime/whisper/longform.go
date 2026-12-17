@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"slices"
 
 	"github.com/townsendmerino/goinfer/internal/audio"
 )
@@ -115,6 +116,10 @@ type TranscribeOptions struct {
 	Prompt                    []int  // text before the clip, as PromptTokens gives it: transformers' prompt_ids, "first-segment", without <|startofprev|>
 	SkipSilence               bool   // skip a window whose audio holds no sound, and keep no text timed after the clip's end (silence.go): not transformers'
 	Seed                      uint64 // the sampling stream of an attempt above temperature 0
+	// OnSegments, when set, is called on the decoding goroutine with each window's kept segments as that window finishes,
+	// before the next one starts; a window that keeps none makes no call. The calls together carry the result's Segments, in
+	// order. segs is the caller's to keep. A run that ends in an error may already have made calls.
+	OnSegments func(segs []Segment)
 }
 
 // compressionRatio is _retrieve_compression_ratio: each token id as int(log2(vocab)/8)+1 little-endian bytes, the length over its zlib-compressed length.
@@ -308,6 +313,9 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 		}
 		seek += adv
 		segs = sound.within(segs)
+		if o.OnSegments != nil && len(segs) > 0 {
+			o.OnSegments(slices.Clone(segs))
+		}
 		res.Segments = append(res.Segments, segs...)
 		earlier = append(earlier, segs...)
 		for _, s := range segs {

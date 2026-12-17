@@ -621,7 +621,9 @@ tower, a Qwen3.5+ checkpoint and a GLM-OCR checkpoint, and routes each to its ow
 returns 400). Images in the newest message are taken, up to 8, each its own block where its part sat among the text
 (S11; `/v1/responses` `input_image` parts too). Images in earlier messages are replaced by a visible note and an
 `X-Goinfer-Images-Omitted` header. GLM-OCR takes one image per request, and an audio clip must be the only media in its
-request. An image runs through the matching pure-Go vision tower into the
+request. An audio clip is an OpenAI `input_audio` part, on `/v1/chat/completions` and `/v1/responses` alike
+(Responses also takes the flat `audio_url` base64 `data:` URI form), for a model with an audio tower (Gemma 4 E2B/E4B,
+Qwen3-ASR, Voxtral). An image runs through the matching pure-Go vision tower into the
 decoder's embed-by-vector seam; image tokens count in `usage`. `demo/agent`'s web UI takes a
 dropped/pasted image too, for Gemma 3 only. Qwen3-VL is its text decoder only (no tower), and a
 `mistral3` checkpoint's tower is ignored: an image on either is a 400 "this model has no vision tower".
@@ -1215,8 +1217,12 @@ segment, as Whisper does. Fields: `model` (optional when one speech model is ser
 window skipped, each window conditioned on the earlier text. Whisper also writes text for silence that those thresholds let through, so the server skips a window whose audio holds no sound (no 90 ms that is over -60 dBFS and over the lower of two levels: 35 dB under the
 clip's loud parts, and 10 dB over the window's own background) and keeps no text timed after the clip's end. A window with nothing within 20 dB of the clip's loud parts is decoded without the earlier text, which Whisper otherwise repeats there; one with
 nothing within 35 dB is also skipped when it holds under half a second of sound, and dropped when its text has under one token a second of sound; a `temperature` above 0 is one attempt at that temperature. `verbose_json` carries each segment's `seek`, `start`, `end`, `text`, `tokens`, `temperature`,
-`avg_logprob`, `compression_ratio` and `no_speech_prob`. `prompt` is text the clip follows, its last 223 tokens at most for a released checkpoint: Whisper keeps its spellings and names. Not supported, and refused by name: `stream`, word-level `timestamp_granularities[]`. Sampling above temperature 0 draws from a seeded stream of this server's, not transformers';
+`avg_logprob`, `compression_ratio` and `no_speech_prob`. `prompt` is text the clip follows, its last 223 tokens at most for a released checkpoint: Whisper keeps its spellings and names. Not supported, and refused by name: word-level `timestamp_granularities[]`. Sampling above temperature 0 draws from a seeded stream of this server's, not transformers';
 greedy decoding is what the checks compare. The request body is capped by `--max-body-bytes`, else 256 MiB; one transcription runs at a time per model.
+
+`stream=true` answers with OpenAI's server-sent events (https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create): one `data: {"type":"transcript.text.delta","delta":"..."}` as each window's
+segments are decoded, then `data: {"type":"transcript.text.done","text":"..."}`, whose text is the deltas joined and the non-stream response's. There is no `event:` line and no `[DONE]`; the optional `logprobs`, `usage` and `languages` are
+not sent. It takes `response_format` `json` or `text` (other formats are a 400). A client that disconnects stops the decode at its next token. An error after the first event is a `data: {"error": ...}` frame.
 
 `POST /v1/audio/translations` is OpenAI's translation route: English text from speech in any language the checkpoint knows, by Whisper's own translate task. It takes the transcription route's form and decode policy, and answers in
 the same five formats (`verbose_json` says `"task": "translate"`, and its `language` is the language detected in the clip), with the fields OpenAI documents for it: `file`, `model`, `prompt` (English text, as OpenAI asks), `response_format`
