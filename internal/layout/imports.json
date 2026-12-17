@@ -398,6 +398,7 @@
           "internal/vision"
         ],
         "internal/vision": [
+          "internal/vision/imgdecode",
           "internal/vision/imgproc"
         ]
       },
@@ -407,7 +408,7 @@
         "github.com/townsendmerino/aikit/v2/safetensors",
         "github.com/townsendmerino/aikit/v2/tokenizer"
       ],
-      "why": "The towers moved from aikit (AX) as model semantics over aikit's kernels: no goinfer package, and from outside the standard library only aikit's linalg and embed. One exception: internal/audio may import internal/vision, whose tower program type the audio towers walk (Francis, 2026-10-29). A second: internal/vision may import internal/vision/imgproc, its own standard-library-only image math leaf, which this rule also covers (maintainer decision, 2026-11-27: the resize, normalization and patch math split out of the tower package without opening it to any other goinfer import)."
+      "why": "The towers moved from aikit (AX) as model semantics over aikit's kernels: no goinfer package, and from outside the standard library only aikit's linalg and embed. One exception: internal/audio may import internal/vision, whose tower program type the audio towers walk (Francis, 2026-10-29). A second: internal/vision may import internal/vision/imgproc, its own standard-library-only image math leaf, which this rule also covers (maintainer decision, 2026-11-27: the resize, normalization and patch math split out of the tower package without opening it to any other goinfer import). A third: internal/vision may import internal/vision/imgdecode, the image-format leaf every image entry point decodes through (maintainer decision, 2026-12-17: WebP and GIF input), so the tower package itself still imports nothing outside the standard library and aikit."
     },
     {
       "name": "gpudev-standalone",
@@ -1020,6 +1021,20 @@
         "*"
       ],
       "why": "internal/vision/imgproc holds the pure image math under internal/vision: bilinear resize with normalization, torchvision's antialiased bicubic and bilinear resizes, aspect-ratio-preserving target sizes, and patch unfolding. It imports no goinfer package and nothing outside the standard library."
+    },
+    {
+      "name": "vision-imgdecode-leaf",
+      "from": [
+        "internal/vision/imgdecode"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_external": [
+        "golang.org/x/image/webp"
+      ],
+      "why": "internal/vision/imgdecode is the one place an uploaded image is decoded: it registers PNG, JPEG, GIF and WebP and checks a decoded image against its header. It imports no goinfer package, and from outside the standard library only the WebP decoder (maintainer decision, 2026-12-17: the root module may take golang.org/x/image for WebP input)."
     },
     {
       "name": "giwkv-leaf",
@@ -1849,6 +1864,7 @@
       "tokenizer"
     ],
     "internal/vision": [
+      "internal/vision/imgdecode",
       "internal/vision/imgproc"
     ],
     "internal/wrappedupload": [
@@ -1857,6 +1873,7 @@
     "multimodal": [
       "internal/audio",
       "internal/vision",
+      "internal/vision/imgdecode",
       "internal/vision/imgproc",
       "tokenizer"
     ],
