@@ -2275,6 +2275,7 @@
       "multimodal"
     ],
     "internal/app/serveapp/towerload": [
+      "embeddinggemma2",
       "engine",
       "internal/app/serveapp/towers"
     ],

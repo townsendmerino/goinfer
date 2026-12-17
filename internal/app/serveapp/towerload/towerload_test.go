@@ -9,7 +9,6 @@ import (
 	"github.com/townsendmerino/goinfer/embeddinggemma2"
 	"github.com/townsendmerino/goinfer/engine"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/towers"
-	"github.com/townsendmerino/goinfer/internal/audio"
 )
 
 // TestMedia_spans: the spans the generators receive are the prompt's, field for field (the hash is the image's
@@ -74,12 +73,16 @@ func TestModalities(t *testing.T) {
 // TestGemma4AudioDevice_takesTheBackendsTower: Gemma 4's audio blocks go to the serving backend's audio accelerator when the
 // binary registers one for it, CUDA as well as Metal, and stay on the CPU for a backend with none or no backend at all.
 func TestGemma4AudioDevice_takesTheBackendsTower(t *testing.T) {
-	embeddinggemma2.RegisterAudioAccelerator("cuda", func(*audio.Gemma4AudioEncoder) (embeddinggemma2.AudioAccelerator, error) {
-		return nil, fmt.Errorf("a test registration; never built")
-	})
+	embeddinggemma2.RegisterAudioAccelerator("cuda", neverBuilt)
 	for _, c := range []struct{ backend, want string }{{"cuda", "cuda"}, {"webgpu", ""}, {"", ""}} {
 		if got, where := gemma4AudioDevice(c.backend); got != c.want || (got == "") != (where == "CPU") {
 			t.Errorf("backend %q: device %q (%s), want %q", c.backend, got, where, c.want)
 		}
 	}
+}
+
+// neverBuilt is a registration that is never built. It is generic so the factory's encoder type is inferred, keeping this
+// leaf's tests off internal/audio (internal/layout's serveapp-towerload-leaf rule).
+func neverBuilt[E any](*E) (embeddinggemma2.AudioAccelerator, error) {
+	return nil, fmt.Errorf("a test registration; never built")
 }
