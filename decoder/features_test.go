@@ -255,8 +255,8 @@ var admissionGolden = map[string][]string{
 	// spark2_5: admitted on cuda, metal, and webgpu (sigmoid attention output gate, exact-erf gated GELU, and mixed-length RoPE).
 	"spark2_5":          {"cuda", "metal", "webgpu"},
 	"olmicro":           {"cuda", "metal", "webgpu"},
-	"muse_glimmer":      {},
-	"muse_glimmer_text": {},
+	"muse_glimmer":      {"webgpu"},
+	"muse_glimmer_text": {"webgpu"},
 	"nanbeige":          {},
 	"lfm2":              {"cuda", "metal", "webgpu"},
 	"inkling2_loop":     {"cuda", "metal"},           // CUDA and Metal implement OpInkling2; WebGPU declines it
@@ -496,6 +496,7 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 			darch.FeatShortConv,             // gated depthwise causal short-conv mixer (gpu.TestLFM2ResidentParityWebGPU)
 			darch.FeatAttnOutputGateSigmoid, // separate sigmoid g_proj before o_proj (gpu.TestAttnOutputGateResidentParityWebGPU, kernels.TestAttnGateInPlace_perElementAndPerHead)
 			darch.FeatGatedGELUErf,          // exact-erf gated GELU MLP: kernels.TestGegluErfUp_matchesErf tells erf from tanh; gpu.TestSpark25ResidentParityWebGPU sees SiLU
+			darch.FeatPostNormEps,           // separate epsilon on post-attention / post-MLP sandwich norms (gpu.TestMuseGlimmerResidentParityWebGPU, kernels.TestPostNormEps_decodeAndPrefill)
 		},
 	}
 	// CUDA's admission reads its operation table; the evidence each
@@ -533,7 +534,7 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 		darch.FeatGatedGELUErf: true, darch.FeatNonGatedGELUErf: true, // FeatGatedActUnknown is left out on purpose: it names no kernel
 		darch.FeatNonGatedGELUTanh: true, darch.FeatNonGatedSiLU: true, darch.FeatNonGatedReLU2: true, // FeatNonGatedActUnknown likewise
 		darch.FeatAttnOutputGateSoftplus: true, darch.FeatAttnOutputGateSigmoid: true, darch.FeatPerLayerQueryHeads: true,
-		darch.FeatInkling2: true, darch.FeatShortConv: true,
+		darch.FeatInkling2: true, darch.FeatShortConv: true, darch.FeatPostNormEps: true,
 	}
 	for be, set := range residentBackendFeatures {
 		for f := range set {

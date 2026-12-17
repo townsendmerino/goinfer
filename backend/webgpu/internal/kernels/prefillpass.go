@@ -21,7 +21,7 @@ type prefillPass struct {
 	M                          int
 	hidden, nH, nKV, hd, inter int
 	positions                  []int
-	eps, scale                 float32
+	eps, postEps, scale        float32
 	addOne                     bool
 
 	enc  *wgpu.CommandEncoder
@@ -376,12 +376,17 @@ func (pa *prefillPass) gatedQuantB(gatePacked *wgpu.Buffer, up prefillBindEntry,
 	return aqC, asC
 }
 
-// rmsF32B is decode's float RMSNorm (rmsnormShaderWGSL) for all M rows of a packed [M, hidden] buffer.
-func (pa *prefillPass) rmsF32B(inPacked, w *wgpu.Buffer) *wgpu.Buffer {
+// rmsF32BEps is decode's float RMSNorm (rmsnormShaderWGSL) for all M rows of a packed [M, hidden] buffer with a chosen epsilon.
+func (pa *prefillPass) rmsF32BEps(inPacked, w *wgpu.Buffer, eps float32) *wgpu.Buffer {
 	out := pa.storF(pa.M * pa.hidden)
-	p := pa.uni([]uint32{uint32(pa.hidden), F32bits(pa.eps), BoolU32(pa.addOne), 0})
+	p := pa.uni([]uint32{uint32(pa.hidden), F32bits(eps), BoolU32(pa.addOne), 0})
 	pa.disp(pa.c.rmsnormBatchedPipeline, pa.bind(pa.c.rmsnormBatchedLayout, inPacked, w, out, p), 1, uint32(pa.M))
 	return out
+}
+
+// rmsF32B is rmsF32BEps using the model's NormEps.
+func (pa *prefillPass) rmsF32B(inPacked, w *wgpu.Buffer) *wgpu.Buffer {
+	return pa.rmsF32BEps(inPacked, w, pa.eps)
 }
 
 // vNormB is decode's value norm (vNormWGSL, one workgroup a head) over every row's heads at once.

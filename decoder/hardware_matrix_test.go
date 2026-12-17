@@ -349,7 +349,7 @@ func TestHardwareMatrix_declineReasonsNotHidden(t *testing.T) {
 		want               []string
 		exact              string
 	}{
-		{modelType: "muse_glimmer", backend: "webgpu", want: []string{"`post-norm-eps`"}},
+		{modelType: "muse_glimmer", backend: "metal", want: []string{"`post-norm-eps`"}},
 		{modelType: "laguna", backend: "metal", want: []string{"(out-gate): metal does not implement this attention output gate", "`per-layer-query-heads`"}},
 		{modelType: "granitemoehybrid", backend: "cuda", exact: "runner shape: " + archparts.RunnerShapeBringUp},
 		{modelType: "granitemoehybrid", backend: "webgpu", exact: "runner shape: " + archparts.RunnerShapeBringUp},

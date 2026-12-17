@@ -301,6 +301,7 @@ func RunModelToPrefill(rm *RunModel, hd int) (ModelW, prefillProjs, bool) {
 		GatedGELU:      rm.GatedGELU,
 		KVF16:          rm.KvF16,
 		QKNormPostRoPE: rm.QKNormPostRoPE,
+		PostNormEps:    rm.PostNormEps,
 	}, pp, true
 }
 
@@ -333,9 +334,13 @@ func (c *Context) prefillLastRows(xs [][]float32, m ModelW, pp prefillProjs, mro
 	if err != nil {
 		return nil, err
 	}
+	postEps := m.PostNormEps
+	if postEps == 0 {
+		postEps = eps
+	}
 	pa := &prefillPass{
 		c: c, m: m, pp: pp, M: M, hidden: hidden, nH: nH, nKV: nKV, hd: hd, inter: inter, positions: positions,
-		eps: eps, scale: scale, addOne: addOne, enc: enc, free: map[int][]*wgpu.Buffer{}, axisBufs: map[int]*wgpu.Buffer{},
+		eps: eps, postEps: postEps, scale: scale, addOne: addOne, enc: enc, free: map[int][]*wgpu.Buffer{}, axisBufs: map[int]*wgpu.Buffer{},
 	}
 	defer pa.release()
 	if err := pa.upload(xs, mrope); err != nil {
@@ -660,7 +665,7 @@ func (pa *prefillPass) layerOutFFN(l prefillLayer, ctxv *wgpu.Buffer) {
 	attnOut := pa.projQB(ctxQ, ctxS, M, lp.o, nil)
 	pa.profBoundary(profGemm)
 	if lp.postAttnNorm != nil && PrefillDefectForTest != 7 {
-		attnOut = pa.rmsF32B(attnOut, lp.postAttnNorm)
+		attnOut = pa.rmsF32BEps(attnOut, lp.postAttnNorm, pa.postEps)
 	}
 	pa.xd = pa.residualB(pa.xd, attnOut) // in-place: xd += attnOut
 	mlpNorm := lw.MLPNorm.buf
@@ -676,7 +681,7 @@ func (pa *prefillPass) layerOutFFN(l prefillLayer, ctxv *wgpu.Buffer) {
 	down := pa.projQB(midQ, midS, M, lp.down, nil)
 	pa.profBoundary(profGemm)
 	if lp.postMLPNorm != nil {
-		down = pa.rmsF32B(down, lp.postMLPNorm)
+		down = pa.rmsF32BEps(down, lp.postMLPNorm, pa.postEps)
 	}
 	pa.xd = pa.residualB(pa.xd, down) // in-place: xd += down
 	if lp.pleGate.set() && PrefillDefectForTest != 5 {
