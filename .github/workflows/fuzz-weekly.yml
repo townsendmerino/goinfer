@@ -49,6 +49,7 @@ jobs:
           - { pkg: internal/app/serveapp, fn: FuzzServeEmbeddingsInput }
           - { pkg: internal/app/serveapp, fn: FuzzServeSystemOne }
           - { pkg: internal/vision, fn: FuzzPreprocess }
+          - { pkg: internal/vision/imgdecode, fn: FuzzDecode }
           - { pkg: multimodal, fn: FuzzParseWAV }
           - { pkg: internal/batchio, fn: FuzzParseInput }
           - { pkg: internal/clef, fn: FuzzParse }
