@@ -1,0 +1,35 @@
+=== RUN   TestKS2_kqShareAB
+KS2     0.7s 1.5B loaded $HOME/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf; kv [{Cache:cpu Requested:auto Delivered:f16 Reason:auto is f16 on the CPU for this family}]; decode path cpu (int4) [int4 layout: canonical (down, gate/up, qkv)]
+KS2     1.5s CELL warm-up kqOff=false load1 7.60 MemAvailable 59218 MiB ttft 641.9 ms decode 40.041 ms/tok over 4 tokens first5 [279 279 279 279]
+KS2    91.2s CELL 1.5B pair 0 arm A kqOff=false load1 7.60 MemAvailable 59209 MiB ttft 88546.8 ms decode 49.224 ms/tok over 24 tokens first5 [15 198 73594 12669 198]
+KS2    91.2s 1.5B pair 0 arm B: waiting for the load to fall to 8.0
+KS2   253.1s CELL 1.5B pair 0 arm B kqOff=true load1 7.50 MemAvailable 58832 MiB ttft 86475.4 ms decode 45.835 ms/tok over 24 tokens first5 [15 15 15 15 15]
+KS2   253.1s PAIR 1.5B 0: A 49.224 B 45.835 ms/tok, K·Q share 1-B/A = 0.0688
+KS2   253.1s 1.5B pair 1 arm B: waiting for the load to fall to 8.0
+KS2   414.8s CELL 1.5B pair 1 arm B kqOff=true load1 7.92 MemAvailable 58845 MiB ttft 93399.6 ms decode 45.674 ms/tok over 24 tokens first5 [15 15 15 15 15]
+KS2   414.8s 1.5B pair 1 arm A: waiting for the load to fall to 8.0
+KS2   578.9s CELL 1.5B pair 1 arm A kqOff=false load1 7.66 MemAvailable 58862 MiB ttft 92645.4 ms decode 49.186 ms/tok over 24 tokens first5 [15 198 73594 12669 198]
+KS2   578.9s PAIR 1.5B 1: A 49.186 B 45.674 ms/tok, K·Q share 1-B/A = 0.0714
+KS2   578.9s 1.5B pair 2 arm A: waiting for the load to fall to 8.0
+KS2   743.0s CELL 1.5B pair 2 arm A kqOff=false load1 7.81 MemAvailable 58862 MiB ttft 91627.7 ms decode 48.798 ms/tok over 24 tokens first5 [15 198 73594 12669 198]
+KS2   743.0s 1.5B pair 2 arm B: waiting for the load to fall to 8.0
+KS2   912.5s CELL 1.5B pair 2 arm B kqOff=true load1 7.48 MemAvailable 58868 MiB ttft 96131.2 ms decode 45.910 ms/tok over 24 tokens first5 [15 15 15 15 15]
+KS2   912.5s PAIR 1.5B 2: A 48.798 B 45.910 ms/tok, K·Q share 1-B/A = 0.0592
+KS2   912.5s 1.5B pair 3 arm B: waiting for the load to fall to 8.0
+KS2  1071.6s CELL 1.5B pair 3 arm B kqOff=true load1 7.76 MemAvailable 58854 MiB ttft 89789.6 ms decode 45.723 ms/tok over 24 tokens first5 [15 15 15 15 15]
+KS2  1071.6s 1.5B pair 3 arm A: waiting for the load to fall to 8.0
+KS2  1235.2s CELL 1.5B pair 3 arm A kqOff=false load1 7.57 MemAvailable 58866 MiB ttft 88189.8 ms decode 48.707 ms/tok over 24 tokens first5 [15 198 73594 12669 198]
+KS2  1235.2s PAIR 1.5B 3: A 48.707 B 45.723 ms/tok, K·Q share 1-B/A = 0.0613
+KS2  1235.2s 1.5B pair 4 arm A: waiting for the load to fall to 8.0
+KS2  1397.2s CELL 1.5B pair 4 arm A kqOff=false load1 7.94 MemAvailable 58648 MiB ttft 90465.9 ms decode 49.006 ms/tok over 24 tokens first5 [15 198 73594 12669 198]
+KS2  1397.2s 1.5B pair 4 arm B: waiting for the load to fall to 8.0
+KS2  1563.9s CELL 1.5B pair 4 arm B kqOff=true load1 7.39 MemAvailable 58756 MiB ttft 87370.3 ms decode 45.698 ms/tok over 24 tokens first5 [15 15 15 15 15]
+KS2  1563.9s PAIR 1.5B 4: A 49.006 B 45.698 ms/tok, K·Q share 1-B/A = 0.0675
+KS2  1563.9s 1.5B pair 5 arm B: waiting for the load to fall to 8.0
+KS2  1727.3s CELL 1.5B pair 5 arm B kqOff=true load1 7.69 MemAvailable 58766 MiB ttft 90058.8 ms decode 45.800 ms/tok over 24 tokens first5 [15 15 15 15 15]
+KS2  1727.3s 1.5B pair 5 arm A: waiting for the load to fall to 8.0
+KS2  1889.7s CELL 1.5B pair 5 arm A kqOff=false load1 7.73 MemAvailable 58758 MiB ttft 87940.9 ms decode 48.799 ms/tok over 24 tokens first5 [15 198 73594 12669 198]
+KS2  1889.7s PAIR 1.5B 5: A 48.799 B 45.800 ms/tok, K·Q share 1-B/A = 0.0615
+KS2  1889.7s DONE 1.5B pairs 6 ratios [0.9311505875536147 0.9285976315303297 0.940834539143079 0.9387175067461356 0.9324964667242164 0.9385359134481314]
+--- PASS: TestKS2_kqShareAB (1889.71s)
+PASS
