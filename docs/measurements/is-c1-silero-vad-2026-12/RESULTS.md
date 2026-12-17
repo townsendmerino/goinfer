@@ -25,3 +25,25 @@ Why embedded and not fetched like a checkpoint: the file is under 1 MB, MIT, and
 Fetching it would mean a new asset kind for `pull`, a path flag on `serve`, and a request that fails when the file is
 absent. The cost is about 1 MB in the root module, and a change to `NOTICE`, which said the source tree embeds no model
 weights; it now names this one. That is the maintainer's call to reverse (DECISION in the PR).
+
+## Shown, not gated: Whisper over long quiet, with and without the VAD
+
+`TestVAD_whisperOnLongQuiet` (whisper-small, CPU, the serve route's decode policy, English given), log
+`whisper-on-quiet.log` here. Arms: no silence guard; the energy guard serve runs today (`SkipSilence`); the energy guard
+after the VAD at its defaults (`TranscribeOptions.Speech`).
+
+| clip | no guard | energy guard (today) | energy guard + VAD |
+|---|---|---|---|
+| speech, 40 s of zeros, speech | no invented text | no invented text | no invented text |
+| speech, 40 s of noise at 0.005, speech | no invented text | no invented text | no invented text |
+| 60 s of noise at 0.03 alone | nothing | nothing | nothing (no speech found, no decode) |
+| speech, then 60 s of noise at 0.03 | **"The gospel is a very important part of the gospel." five times, 30–66 s** | **the same five** | none |
+
+The one case that hallucinated is the one the energy guard cannot catch: noise loud enough to count as sound. The VAD
+removes it. On the first two clips the VAD arm also differs in timing. Without it, the second sentence is timed from 30 s,
+inside the quiet. With it, the first sentence's segment ends at 46.45 s: its end, 0.5 s past the first span in the joined
+audio, maps into the second span. faster-whisper's map has the same property. Word times (`timestamp_granularities[]=word`)
+are mapped one by one and do not have it.
+
+Whether the VAD should be on by default is the maintainer's call: it changes timing and text on every request, and costs
+about 0.36 ms of CPU per 32 ms of audio on this machine.
