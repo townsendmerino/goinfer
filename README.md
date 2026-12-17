@@ -173,8 +173,10 @@ goinfer-chat  --model demo:0.5b
 Interrupted transfers resume. Downloads land in your user cache dir and print the exact `--model`
 command to run them; `goinfer-chat cache` lists what is there, and `goinfer-chat cache prune-sidecars` the old-format `.giw` sidecars it can reclaim. A family that ships no GGUF (safetensors only) is fetched whole with
 `:safetensors` — `pull HuggingFaceTB/SmolLM3-3B:safetensors`, or `--model hf:…:safetensors` — as one verified set
-of config, tokenizer and weight shards; nothing lands until every file has checked out. Access is anonymous only; a gated repo is detected and named before the
-transfer starts. A plain path still means a plain path — only the `hf:` and `demo:` prefixes are
+of config, tokenizer and weight shards; nothing lands until every file has checked out. A gated or private repo needs a
+HuggingFace token: `pull --hf-token-file <file>` (or `--hf-token`, `HF_TOKEN`, or the token `huggingface-cli login` saved),
+sent only to `https://huggingface.co`, never to the download CDN. Without one, a gated repo is detected and named before
+the transfer starts. A plain path still means a plain path — only the `hf:` and `demo:` prefixes are
 special.
 
 To see the checkpoints this project has actually run:

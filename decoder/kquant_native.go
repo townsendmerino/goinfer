@@ -57,11 +57,13 @@ func (m *Model) OpenKQuant() (*KQuantReader, error) {
 	return &KQuantReader{g: g, w: m.w, owned: true}, nil
 }
 
-// releaseKQuantFile unmaps the load's GGUF once the resident build that reads it has run. A later OpenKQuant maps the
-// file again.
+// releaseKQuantFile unmaps the load's GGUF once the resident build that reads it has run, unless weights still alias
+// it (Weights.GGUF, closed by Model.Close). A later OpenKQuant maps the file again.
 func (m *Model) releaseKQuantFile() {
 	if m.w != nil && m.w.KQuantFile != nil {
-		_ = m.w.KQuantFile.Close()
+		if m.w.KQuantFile != m.w.GGUF {
+			_ = m.w.KQuantFile.Close()
+		}
 		m.w.KQuantFile = nil
 	}
 }

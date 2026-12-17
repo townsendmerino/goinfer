@@ -2,6 +2,7 @@ package pull
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -285,5 +286,136 @@ func TestDownload_shortBodyRefusedAndKept(t *testing.T) {
 	st, err := os.Stat(filepath.Join(dir, "m.gguf.part"))
 	if err != nil || st.Size() != 50 {
 		t.Fatalf("the 50-byte .part was not kept for resume: %v %v", st, err)
+	}
+}
+
+// hopTransport answers each host from a table: a redirect target, or a 200. It records the Authorization header each
+// request carried, by URL, without touching the network.
+type hopTransport struct {
+	next map[string]string // host -> the URL it redirects to; a host not here answers 200
+	auth map[string]string // URL -> the Authorization it carried
+}
+
+func (h *hopTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	h.auth[req.URL.String()] = req.Header.Get("Authorization")
+	resp := &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("payload")), Request: req}
+	if to, ok := h.next[req.URL.Host]; ok {
+		resp.StatusCode = http.StatusFound
+		resp.Header.Set("Location", to)
+	}
+	return resp, nil
+}
+
+// TestPull_hfTokenSentOnlyToHubAndStrippedOnRedirect: a token reaches https://huggingface.co and nothing else. A
+// redirect to the download CDN, even a subdomain net/http would forward the header to, goes without it; so does plain
+// HTTP, another port, or a request with no token in its context.
+func TestPull_hfTokenSentOnlyToHubAndStrippedOnRedirect(t *testing.T) {
+	const tok = "hf_secret"
+	rt := &hopTransport{
+		next: map[string]string{
+			"huggingface.co":         "https://cdn-lfs.huggingface.co/blob",
+			"cdn-lfs.huggingface.co": "https://cas-bridge.xethub.hf.co/x",
+		},
+		auth: map[string]string{},
+	}
+	proxy, _ := url.Parse("http://proxy.example:3128") // the hosts are judged by the proxy, not resolved here
+	c := &http.Client{Transport: rt, CheckRedirect: redirectPolicy(func(*http.Request) (*url.URL, error) { return proxy, nil })}
+	ctx := WithHFToken(WithHTTPClient(context.Background(), c), " "+tok+"\n")
+	for _, u := range []string{"https://huggingface.co/o/r/resolve/main/m.gguf", "http://huggingface.co/api/models/o/r", "https://huggingface.co:8443/api/models/o/r", "https://evil.example/huggingface.co"} {
+		resp, err := get(ctx, u)
+		if err != nil {
+			t.Fatalf("%s: %v", u, err)
+		}
+		resp.Body.Close()
+	}
+	want := map[string]string{
+		"https://huggingface.co/o/r/resolve/main/m.gguf": "Bearer " + tok,
+		"https://cdn-lfs.huggingface.co/blob":            "",
+		"https://cas-bridge.xethub.hf.co/x":              "",
+		"http://huggingface.co/api/models/o/r":           "",
+		"https://huggingface.co:8443/api/models/o/r":     "",
+		"https://evil.example/huggingface.co":            "",
+	}
+	for u, w := range want {
+		got, ok := rt.auth[u]
+		if !ok {
+			t.Errorf("%s: never requested", u)
+		} else if got != w {
+			t.Errorf("%s: Authorization %q, want %q", u, got, w)
+		}
+	}
+	// A redirect that keeps the hostname but changes the port: net/http's own rule may forward the header there.
+	rt.next["huggingface.co"] = "https://huggingface.co:8443/blob"
+	clear(rt.auth)
+	resp, err := get(ctx, "https://huggingface.co/o/r/resolve/main/x.gguf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if a := rt.auth["https://huggingface.co:8443/blob"]; a != "" {
+		t.Errorf("a redirect to another port carried %q", a)
+	}
+	// The policy itself removes a header the client copied onto the next hop.
+	hop := mustReq(t, "https://cdn-lfs.huggingface.co/blob").WithContext(ctx)
+	hop.Header.Set("Authorization", "Bearer "+tok)
+	if err := redirectPolicy(func(*http.Request) (*url.URL, error) { return proxy, nil })(hop, []*http.Request{mustReq(t, "https://huggingface.co/o/r/resolve/main/m.gguf")}); err != nil {
+		t.Fatal(err)
+	}
+	if a := hop.Header.Get("Authorization"); a != "" {
+		t.Errorf("redirectPolicy left %q on a CDN hop", a)
+	}
+	rt.next["huggingface.co"] = "https://cdn-lfs.huggingface.co/blob"
+	clear(rt.auth)
+	resp, err = get(WithHTTPClient(context.Background(), c), "https://huggingface.co/o/r/resolve/main/m.gguf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	for u, a := range rt.auth {
+		if a != "" {
+			t.Errorf("no token in the context, yet %s carried %q", u, a)
+		}
+	}
+}
+
+// TestHFToken_order: the flag wins, then the flag's file, then HF_TOKEN, HUGGING_FACE_HUB_TOKEN and the login token
+// file; an unreadable --hf-token-file is an error and a missing default file is none.
+func TestHFToken_order(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "tok")
+	if err := os.WriteFile(file, []byte("from-file\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	home := filepath.Join(dir, "hfhome")
+	if err := os.MkdirAll(home, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "token"), []byte("from-login\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HF_TOKEN_PATH", "")
+	t.Setenv("HF_HOME", home)
+	t.Setenv("HF_TOKEN", "from-env")
+	t.Setenv("HUGGING_FACE_HUB_TOKEN", "from-hub-env")
+	for _, c := range []struct{ flag, file, unset, want string }{
+		{"from-flag", file, "", "from-flag"},
+		{"", file, "", "from-file"},
+		{"", "", "", "from-env"},
+		{"", "", "HF_TOKEN", "from-hub-env"},
+		{"", "", "HUGGING_FACE_HUB_TOKEN", "from-login"},
+	} {
+		if c.unset != "" {
+			t.Setenv(c.unset, "")
+		}
+		if got, err := HFToken(c.flag, c.file); err != nil || got != c.want {
+			t.Errorf("HFToken(%q, %q): %q, %v; want %q", c.flag, c.file, got, err, c.want)
+		}
+	}
+	t.Setenv("HF_HOME", filepath.Join(dir, "nowhere"))
+	if got, err := HFToken("", ""); got != "" || err != nil {
+		t.Errorf("no token anywhere: %q, %v", got, err)
+	}
+	if _, err := HFToken("", filepath.Join(dir, "missing")); err == nil {
+		t.Error("an unreadable --hf-token-file was not an error")
 	}
 }

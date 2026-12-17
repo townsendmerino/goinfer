@@ -317,6 +317,7 @@ func dispatchSubcommand() bool {
 		// ../cmd/serve@latest` installs a binary called `serve`.
 		self := filepath.Base(os.Args[0])
 		fmt.Fprintf(out, `%[1]s — OpenAI/Anthropic-compatible local inference server.
+%[1]s -h prints the short help: the flags a first run needs.
 
   %[1]s --model <file.gguf|dir|hf:owner/repo:quant>     serve one model
   %[1]s --model m.gguf --web                            + browser UI at /

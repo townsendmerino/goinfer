@@ -157,8 +157,8 @@ type Weights struct {
 	GGUFPath   string
 	KQuantFile *gguf.GGUFFile
 
-	// GGUF is the load's mapping when weights alias it (Options.NativeExperts's native-kind experts), held until Model.Close;
-	// nil for any other load.
+	// GGUF is the load's mapping when weights alias it (Options.NativeExperts's native-kind experts, a q4k heap load's
+	// contiguous K-quant projections), held until Model.Close; nil for any other load.
 	GGUF *gguf.GGUFFile
 }
 

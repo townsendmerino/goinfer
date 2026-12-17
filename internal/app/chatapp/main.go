@@ -321,29 +321,7 @@ or download goinfer-serve-<os>-<arch> from the latest release. It installs as `+
 	// in particular is the answer to "what should I download", which is worthless if the only way
 	// to discover it is to already know.
 	flag.Usage = func() {
-		self := filepath.Base(os.Args[0])
-		fmt.Fprintf(flag.CommandLine.Output(), `%[1]s — chat with a local model. One binary, no daemon, no Python.
-
-  %[1]s models                          what to download, and what each one costs
-  %[1]s pull <name>                     fetch one, sha256-verified
-  %[1]s cache                           what pull has put on disk, and the --model path for each
-  %[1]s cache prune-sidecars [-apply]   list (or delete) old-format .giw sidecars and the files beside them
-  %[1]s fit <file.gguf|dir>             will this fit, and how — per backend, before you load it
-  %[1]s decide --model <f> in.jsonl     decisions: a distribution over each line's options, one prefill each
-  %[1]s --model <f> --batch in.jsonl -o out.jsonl   run a batch file locally; resumable
-  %[1]s --model <file.gguf|dir>         chat with it
-  %[1]s --model <f> --temp 0            greedy, for reproducible output
-  %[1]s --model <f> -p "prompt"         one answer on stdout, plain (no colours, banner or prompt), then exit
-  %[1]s --version                       version + the backends compiled in
-
-Reads a .gguf or an HF checkpoint dir. The server (OpenAI/Anthropic routes, --web,
-model zoo) is a separate binary — see goinfer-serve.
-
-%[2]s
-
-All flags:
-
-`, self, pull.CacheHelp())
+		fmt.Fprint(flag.CommandLine.Output(), longHelpHeader(filepath.Base(os.Args[0])))
 		flag.PrintDefaults()
 	}
 
@@ -367,6 +345,34 @@ All flags:
 		os.Exit(2)
 	}
 	return cf
+}
+
+// longHelpHeader is what --help prints above every flag, for the binary invoked as self: a pointer to the short help,
+// then the subcommands.
+func longHelpHeader(self string) string {
+	return fmt.Sprintf(`%[1]s — chat with a local model. One binary, no daemon, no Python.
+%[1]s -h prints the short help: the flags a first run needs.
+
+  %[1]s models                          what to download, and what each one costs
+  %[1]s pull <name>                     fetch one, sha256-verified
+  %[1]s cache                           what pull has put on disk, and the --model path for each
+  %[1]s cache prune-sidecars [-apply]   list (or delete) old-format .giw sidecars and the files beside them
+  %[1]s fit <file.gguf|dir>             will this fit, and how — per backend, before you load it
+  %[1]s decide --model <f> in.jsonl     decisions: a distribution over each line's options, one prefill each
+  %[1]s --model <f> --batch in.jsonl -o out.jsonl   run a batch file locally; resumable
+  %[1]s --model <file.gguf|dir>         chat with it
+  %[1]s --model <f> --temp 0            greedy, for reproducible output
+  %[1]s --model <f> -p "prompt"         one answer on stdout, plain (no colours, banner or prompt), then exit
+  %[1]s --version                       version + the backends compiled in
+
+Reads a .gguf or an HF checkpoint dir. The server (OpenAI/Anthropic routes, --web,
+model zoo) is a separate binary — see goinfer-serve.
+
+%[2]s
+
+All flags:
+
+`, self, pull.CacheHelp())
 }
 
 // preflight checks --image, --audio and --batch before a model loads. It returns GLM-OCR's preprocessed image, or the
