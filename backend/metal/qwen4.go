@@ -497,7 +497,7 @@ func (b *residentBuild) buildQwen4Mixer(lb *layerBuild) error {
 }
 
 // declareScratch registers every Qwen4 per-token scratch buffer and uniform on q4.scratch.
-// The totals must match memprice.MetalQwen4ScratchTerms byte-for-byte.
+// The totals must match memprice.metalQwen4ScratchTerms element for element.
 func (q4 *qwen4Resident) declareScratch(H int) {
 	sc := &q4.scratch
 	moeMaxInter := max(q4.moeInter, q4.sharedInter)
