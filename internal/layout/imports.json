@@ -1902,6 +1902,10 @@
       "internal/audio",
       "tokenizer"
     ],
+    "internal/runtime/whisper/whisperclips": [
+      "internal/runtime/whisper",
+      "multimodal"
+    ],
     "internal/vision": [
       "internal/vision/imgdecode",
       "internal/vision/imgproc"
@@ -1964,6 +1968,8 @@
       "internal/runtime/moecache",
       "internal/runtime/program",
       "internal/runtime/sampling",
+      "internal/runtime/whisper",
+      "internal/runtime/whisper/whisperclips",
       "internal/testassets",
       "internal/testgate",
       "internal/vision",
@@ -2445,6 +2451,11 @@
       "internal/audio",
       "multimodal",
       "tokenizer"
+    ],
+    "internal/runtime/whisper/whisperclips": [
+      "internal/runtime/whisper",
+      "internal/testassets",
+      "internal/testgate"
     ],
     "internal/vision": [
       "internal/vision/imgproc"
