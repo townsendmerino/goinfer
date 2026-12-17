@@ -539,7 +539,7 @@ func (e *Qwen3VisionEncoder) forwardBlocks(pixelValues []float32, gridTHW [][3]i
 	nPatches := len(h) / hidden
 	headDim := hidden / c.NumHeads
 	cos, sin := e.rotaryCosSin(gridTHW, nPatches)
-	cu := cuSeqlensFull(gridTHW)
+	cu := qwenFullSegments(gridTHW)
 	s := newQwenScratch(nPatches, hidden, inter, headDim, maxSegment(cu), c.NumHeads)
 	prog := Qwen3Program(c)
 	regs := &towerRegs{x: h, xn: s.n1, q: s.q, k: s.k, v: s.v, ctx: s.att, mid: s.gate, qkv: s.qkv, tmp: s.o}

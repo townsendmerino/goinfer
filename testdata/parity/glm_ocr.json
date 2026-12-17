@@ -13,7 +13,7 @@
   "programs": [
     "testdata/glm-ocr-tiny"
   ],
-  "deps_hash": "sha256:a1935caea73d7afe95856f516913e5fc57dd1ad85e87992fc764ab54fbdb760b",
+  "deps_hash": "sha256:c06b330afa9b45de535284d437053a846034c499772600b08ca21c3624a36964",
   "status": "experimental",
   "validated_at": "d626689cd",
   "date": "2026-12-05",

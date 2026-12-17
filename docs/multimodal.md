@@ -27,7 +27,7 @@ Each cell: where the image or audio **tower** runs / where the **decoder** runs 
 
 <!-- END images-and-audio support table -->
 
-**Inputs and routes, today.** Images are PNG, JPEG, WebP or a GIF's first frame, sent inline as a base64 `data:` URI (never
+**Inputs and routes, today.** Images are PNG, JPEG, WebP or GIF (its first frame; the video families take an animated one as video, below), sent inline as a base64 `data:` URI (never
 a URL the server fetches) on chat's `image_url`, Anthropic's `image` and Responses' `input_image`. Audio is a 16-bit PCM
 WAV, an MP3 or a FLAC at any rate (M4A, Ogg and WebM are refused by name): chat's and Responses' `input_audio`
 (`"format"` `wav`, `mp3` or `flac`) for Gemma 4 E2B/E4B, Qwen3-ASR and Voxtral; for
@@ -36,6 +36,21 @@ In the terminal, `goinfer-chat --image` takes every image family in the table an
 families. Under `--backend cuda` the audio encoders run on the GPU as well: Gemma 4's conformer, Qwen3-ASR's layer
 stack, and the Whisper encoder (Whisper's and Voxtral's), each kept on the CPU when the card cannot hold it or
 `--vision-device cpu` asks. Fields and limits are in `docs/server.md`.
+
+**Video, today (IS-C2, 2026-12-17):** Qwen2.5-VL, Qwen3-VL and Qwen3.5+ take video, as a client-sent frame list (a `video` content part:
+frame data URIs and an fps, the shape of Alibaba's OpenAI-compatible Qwen-VL API) or as an animated GIF in an image
+part (composited, sampled to 2 fps by its delays). goinfer decodes no video container (no pure-Go H.264 decoder; S15's
+option (c) stays out). The frames are preprocessed as transformers' video processors do with every frame used, and run
+through the family's own tower at t > 1 (the CPU one and the CUDA one, each frame pair its own attention segment).
+Qwen2.5-VL positions them by transformers 5.15's `get_rope_index` for a video, including its two quirks the S15 desk map
+records (`int()` truncation of the time step, and the text after a video resuming at max(h, w)/2). Qwen3-VL and Qwen3.5+
+count the frames in the processor's pixel budget, write each frame pair as its own `<t seconds>` block, and position
+each pair as a one-frame grid; Qwen3-VL's DeepStack sets are added to the video rows. Gates G-S15a to c passed on the
+tiny fixtures and on Qwen2.5-VL-3B, Qwen3-VL-2B and Qwen3.5-0.8B; the served check G-S15d passed on the 3B and the 2B,
+and on the 0.8B for the frame list but not for the GIF, where the device-tower arm shifts the first-token distribution
+as it already does for a still image (the record says what was measured):
+`docs/measurements/is-c2-video-2026-12/README.md`. Gemma 4 refuses a video part and keeps a GIF's first frame, as
+every other family does; its video is S15's remaining work.
 
 > **Status (2026-10-02, audited: `docs/measurements/multimodal-audit-2026-10-02.md`; table and bullets brought up to date 2026-10-06, see "2026-10-06" notes): five families read images, and the GPU story differs by family and by backend.
 > Everything below §"2026-09 update" is the June plan kept as the design record; it describes an earlier, narrower state than this block.**

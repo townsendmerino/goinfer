@@ -2,9 +2,11 @@ package vlprep
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"github.com/townsendmerino/goinfer/internal/runtime/residency"
+	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 )
 
 // ImageSpan is one image or audio placeholder run in a prompt: ids[Pos, Pos+Len)
@@ -112,4 +114,21 @@ func SpanRow(spans []ImageSpan, pos int) (int, bool) {
 		off += s.Len
 	}
 	return 0, false
+}
+
+// MRoPEPositions is a Qwen-VL prompt's m-RoPE positions, one grid per span. With images only they are found by
+// imageToken runs (rope.MRoPEPositions); a video among the spans is another placeholder token with another temporal
+// rule, so then every span is laid out where it lies (rope.MRoPESpanPositions).
+func MRoPEPositions(ids []int, spans []ImageSpan, gridTHW [][3]int, merge, imageToken int) ([][3]int, error) {
+	if !slices.ContainsFunc(spans, func(s ImageSpan) bool { return s.Video }) {
+		return rope.MRoPEPositions(ids, imageToken, gridTHW, merge)
+	}
+	if len(gridTHW) != len(spans) {
+		return nil, fmt.Errorf("vlprep: %d spans and %d grids; each span needs its own grid", len(spans), len(gridTHW))
+	}
+	rs := make([]rope.MRoPESpan, len(spans))
+	for i, s := range spans {
+		rs[i] = rope.MRoPESpan{Pos: s.Pos, Len: s.Len, Grid: gridTHW[i], Video: s.Video, TimeStep: s.TimeStep}
+	}
+	return rope.MRoPESpanPositions(len(ids), rs, merge)
 }
