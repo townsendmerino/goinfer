@@ -36,8 +36,8 @@ func NewFormat(tm *chat.Template) Format {
 // Align walks d (the reply's bytes) against t from t's start. ok reports that d is consumed with every difference on the closed
 // list; end is where d ends in t, at[i] is the byte of t that d[i] stands for (at[len(d)] == end), and differs reports that
 // some difference was skipped. The first bytes must match: a difference before them would take in the template's bytes
-// ahead of the reply (the newline after the assistant header, next to an opening delimiter). at grows with the walk, so a start that
-// fails early costs little: a caller tries every start of a long text against every cached reply.
+// ahead of the reply (the newline after the assistant header, next to an opening delimiter). at grows with the walk, so a start whose
+// first byte differs allocates nothing: a caller tries every start of a long text against every cached reply.
 func (f Format) Align(d, t string) (end int, at []int, differs, ok bool) {
 	i, j := 0, 0
 	inCall, inStr, esc := false, false, false

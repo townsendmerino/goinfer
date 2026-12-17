@@ -186,37 +186,64 @@ func (f Format) alignBefore(d, t string) (end int, at []int, differs, ok bool) {
 }
 
 // TestAlign_sameAsBeforeAndCheapToFail: Align gives what it gave when it allocated at in full, on every start of texts built from the
-// closed list's differences, and a start that fails on its first byte allocates nothing.
+// closed list's differences, among them runs of several skipped bytes on the reply's side, and a start that fails on its first byte
+// allocates nothing.
 func TestAlign_sameAsBeforeAndCheapToFail(t *testing.T) {
 	f := Format{ROpen: "<think>", RClose: "</think>", COpen: "<tool_call>", CClose: "</tool_call>"}
 	d := "<think>\nplan it</think>\nok <tool_call>{\"name\": \"w\", \"arguments\": {\"p\": \"a b\"}}</tool_call>"
+	wide := "<think>\n\n\nplan it\n\n</think>\n\n\nok <tool_call>{  \"name\" :  \"w\" }</tool_call>"
 	texts := []string{
 		"<|im_start|>assistant\n" + d + "<|im_end|>",
 		"x<think>\n\nplan it\n</think>\n\nok <tool_call>{\"name\":\"w\",\"arguments\":{\"p\":\"a b\"}}</tool_call>",
 		"<think>plan it</think>ok <tool_call>\n{ \"name\" : \"w\" }</tool_call>",
 		"<think>\nplan  it</think>\nok",
+		"y<think>\nplan it\n</think>\nok <tool_call>{\"name\":\"w\"}</tool_call>",
 	}
-	n := 0
+	aligned, skipped, wideRuns := 0, 0, 0
 	for _, tx := range texts {
-		for _, dd := range []string{d, d[:20], "\n" + d, "ok"} {
+		for _, dd := range []string{d, d[:20], "\n" + d, "ok", "", wide} {
 			for a := range len(tx) + 1 {
 				e1, at1, df1, ok1 := f.Align(dd, tx[a:])
 				e0, at0, df0, ok0 := f.alignBefore(dd, tx[a:])
 				if e1 != e0 || df1 != df0 || ok1 != ok0 || !slices.Equal(at1, at0) {
 					t.Fatalf("d %q at %d of %q: got (%d %v %v %v), before (%d %v %v %v)", dd, a, tx, e1, at1, df1, ok1, e0, at0, df0, ok0)
 				}
-				if ok1 {
-					n++
+				if !ok1 {
+					continue
+				}
+				aligned++
+				if df1 {
+					skipped++
+				}
+				for k := 2; k < len(dd); k++ {
+					if at1[k] == at1[k-1] && at1[k-1] == at1[k-2] {
+						wideRuns++
+						break
+					}
 				}
 			}
 		}
 	}
-	if n < 3 {
-		t.Fatalf("only %d starts aligned: the test shows little", n)
+	if aligned < 3 || skipped < 3 || wideRuns < 1 {
+		t.Fatalf("%d starts aligned, %d with a skipped difference, %d with a run of 3+ reply bytes skipped: the test shows little", aligned, skipped, wideRuns)
 	}
 	long := strings.Repeat("reply text ", 2000)
 	other := "z" + long
 	if a := testing.AllocsPerRun(20, func() { f.Align(long, other) }); a != 0 {
 		t.Errorf("a start that fails on its first byte allocated %v times", a)
+	}
+}
+
+// BenchmarkAlign_everyStart is matchCachedReply's pattern for one cached reply: Align at every start of a text twice the reply's length
+// ahead of it, where almost every start fails at once.
+func BenchmarkAlign_everyStart(b *testing.B) {
+	f := Format{ROpen: "<think>", RClose: "</think>", COpen: "<tool_call>", CClose: "</tool_call>"}
+	d := strings.Repeat("a reply of ordinary words, with a tool call later. ", 320)
+	text := strings.Repeat("the conversation so far, many turns of it. ", 6000) + d
+	b.ReportAllocs()
+	for b.Loop() {
+		for a := len(text) - 1; a >= len(text)-2*len(d); a-- {
+			f.Align(d, text[a:])
+		}
 	}
 }
