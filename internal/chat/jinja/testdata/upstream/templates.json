@@ -22,5 +22,11 @@
   "bos_token": "",
   "eos_token": "<|endoftext|>",
   "revision": "cbb2c7cfb52fa128a9660cb1a7a78e017899e115"
+ },
+ "lfm25": {
+  "repo": "LiquidAI/LFM2.5-2.6B",
+  "bos_token": "<|startoftext|>",
+  "eos_token": "<|im_end|>",
+  "revision": "7141b56cd4650af95c7c7b86983443aed050c96a"
  }
 }

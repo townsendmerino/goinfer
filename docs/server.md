@@ -89,7 +89,11 @@ streaming (SSE); the sampling knobs (`temperature`/`top_p`/`top_k`/`seed`/
 `frequency_penalty`/`presence_penalty`/`stop`/`logprobs`/`logit_bias`); and **`response_format`**
 — `{"type":"json_schema", …}` or `{"type":"json_object"}` gives schema-constrained
 output the model cannot violate (the same grammar as above). The chat template is
-auto-detected per model.
+auto-detected per model: goinfer's native renderer when it recognizes the checkpoint's template, else the checkpoint's own
+Jinja template through goinfer's Jinja engine (banner `[chat: jinja]`), else raw completion. `--chat-template` (per model:
+`chat-template=`) chooses instead: `native`, `jinja` (the checkpoint's own template, even where a native renderer matches;
+`--thinking on`/`off` sets its `enable_thinking`), a family name, `@FILE` or `raw`. Tool calls are parsed and constrained
+only on a native renderer.
 
 **Sampling defaults.** A sampling field a request leaves out takes the model's own recommended value, when the checkpoint
 carries one; a field the request sends always wins. The values come from a Hugging Face directory's

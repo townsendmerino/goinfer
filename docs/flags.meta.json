@@ -460,6 +460,12 @@
    "type": ""
   },
   {
+   "name": "chat-template",
+   "group": "Reasoning models",
+   "summary": "Which renderer writes the prompt: `auto` (the default: the native renderer when goinfer recognizes the template, else the checkpoint's own Jinja template, else raw completion), `native`, `jinja`, a family name, `@FILE` (a Jinja template) or `raw`. Tool calls are parsed only on a native renderer. Per model: `chat-template=`.",
+   "type": "auto | native | jinja | FAMILY | @FILE | raw"
+  },
+  {
    "name": "tool-format",
    "group": "Reasoning models",
    "summary": "How tools are put in the prompt for a model whose own template declares a call form goinfer can render exactly (Qwen3.5's XML, Gemma 4's canonical template): `auto` (the default: each family's measured default — the model's own form for Gemma 4, goinfer's prompt for Qwen3.5), `hermes` (goinfer's own prompt) or `template` (the model's own; a `tool_choice` naming a function is then a 400).",

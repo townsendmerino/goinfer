@@ -170,6 +170,7 @@ var Settings = []Setting{
 	{Name: "reasoning-budget", Flag: "reasoning-budget", Apps: Serve, Default: "auto", Doc: "docs/flags.md"},
 	{Name: "lenient-tool-calls", Flag: "lenient-tool-calls", Apps: Serve, Default: "false", Doc: "docs/flags.md"},
 	{Name: "tool-format", Flag: "tool-format", Apps: Serve, Default: "auto", Doc: "docs/flags.md"},
+	{Name: "chat-template", Flag: "chat-template", Apps: Serve, Default: "auto", Doc: "docs/flags.md"},
 	{Name: "log-requests", Flag: "log-requests", Apps: Serve, Default: "false", Doc: "docs/flags.md"},
 	{Name: "log-token-ids", Flag: "log-token-ids", Apps: Serve, Doc: "docs/flags.md"},
 	{Name: "carry-ids", Flag: "carry-ids", Apps: Serve, Default: "true", Doc: "docs/flags.md"},
