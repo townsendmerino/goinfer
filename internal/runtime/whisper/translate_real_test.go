@@ -64,7 +64,10 @@ func TestWhisperSmall_translate(t *testing.T) {
 		if res.Prompt[2] != tr.Gen.TaskToID[task] {
 			t.Errorf("%s: prompt %v does not carry the task token %d", task, res.Prompt, tr.Gen.TaskToID[task])
 		}
-		got := append(slices.Clone(res.Prompt), res.IDs...)
+		got := res.IDs // transformers' sequence is the generated ids without the prompt or the stop token
+		if len(got) > 0 && got[len(got)-1] == tr.Gen.EOS {
+			got = got[:len(got)-1]
+		}
 		if !slices.Equal(got, want.Sequence) {
 			t.Errorf("%s: goinfer %v\n transformers %v", task, got, want.Sequence)
 		}
