@@ -31,7 +31,8 @@ Each cell: where the image or audio **tower** runs / where the **decoder** runs 
 a URL the server fetches) on chat's `image_url`, Anthropic's `image` and Responses' `input_image`. Audio is a 16-bit PCM
 WAV, an MP3 or a FLAC at any rate (M4A, Ogg and WebM are refused by name): chat's and Responses' `input_audio`
 (`"format"` `wav`, `mp3` or `flac`) for Gemma 4 E2B/E4B, Qwen3-ASR and Voxtral; for
-Whisper, `POST /v1/audio/transcriptions` (`stream=true` answers with server-sent events) and `POST /v1/audio/translations`.
+Whisper, `POST /v1/audio/transcriptions` (`stream=true` answers with server-sent events, `chunking_strategy` turns on Silero voice
+activity detection, off unless asked, and `timestamp_granularities[]=word` times each word) and `POST /v1/audio/translations`.
 In the terminal, `goinfer-chat --image` takes every image family in the table and `--audio` a clip for the chat audio
 families. Under `--backend cuda` the audio encoders run on the GPU as well: Gemma 4's conformer, Qwen3-ASR's layer
 stack, and the Whisper encoder (Whisper's and Voxtral's), each kept on the CPU when the card cannot hold it or
