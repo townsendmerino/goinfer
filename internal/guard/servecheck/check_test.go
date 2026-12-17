@@ -400,6 +400,9 @@ func TestToolsHarness_roundTripOK(t *testing.T) {
 	if !strings.Contains(res.Detail, "among") {
 		t.Errorf("detail should say how many tools it competed with, got %q", res.Detail)
 	}
+	if !strings.Contains(res.Detail, "short request that names the tool") {
+		t.Errorf("detail must say the request was short and named the tool, so an ok is not read as an agent's, got %q", res.Detail)
+	}
 }
 
 // The gate's central claim: a model that cannot find the tool under a dozen-tool schema is
@@ -455,6 +458,9 @@ func TestToolsHarnessMessages_okAndTheToolsAreMessagesShaped(t *testing.T) {
 	}
 	if want := len(harnessScaleTools()); len(tools) != want || !strings.Contains(res.Detail, fmt.Sprintf("among %d tools", want)) {
 		t.Errorf("sent %d tools, detail %q; want the %d harness-scale tools", len(tools), res.Detail, want)
+	}
+	if !strings.Contains(res.Detail, "short request that names the tool") {
+		t.Errorf("detail must say the request was short and named the tool, got %q", res.Detail)
 	}
 	sawWeather := false
 	for _, tl := range tools {
