@@ -105,11 +105,18 @@ func (d Local) lazyConstrained(ctx context.Context, prompt []int, max int, sp de
 // the media, drafted and speculative paths get it turned off, so the request's report is empty there, never partial.
 func (d Local) generate(ctx context.Context, req Request) (stream <-chan int, gen *decoder.Generation, done func()) {
 	if req.Media != nil {
+		mctx := cost.Off(decoder.WithKVScope(ctx, req.Scope))
+		if k := req.Media.Kind; k != MediaAudio && k != MediaGemma4 && d.media == nil && d.Pool != nil && !d.Model.ResidentActive() && !d.AdapterBound {
+			// A CPU image turn takes a session, whose prefix reuse knows images and keeps a hybrid's recurrent checkpoint.
+			sess := acquireSession(d.Pool, req.PromptIDs, req.Scope.ReadOnly)
+			stream, gen = generateMedia(mctx, sessionMedia{sess, d.Model}, req)
+			return stream, gen, func() { d.Pool.Checkin(sess) }
+		}
 		var m mediaModel = d.Model
 		if d.media != nil {
 			m = d.media
 		}
-		stream, gen = generateMedia(cost.Off(decoder.WithKVScope(ctx, req.Scope)), m, req)
+		stream, gen = generateMedia(mctx, m, req)
 		return stream, gen, nil
 	}
 	// GPU-resident models take the stateless path. Generate engages the resident DecodeRunner only with no session

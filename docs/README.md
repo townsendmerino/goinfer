@@ -84,6 +84,11 @@ separate sweep because this step kept being skipped at move time.
   Go inference peers (yzma, Kronk, go-llama.cpp and others), Ollama, langchaingo and Charm's tools: 143 user-filed issues coded by hand into
   themes, set against goinfer's current posture. A dated evidence pass with its sampling limits stated, not a plan of record; it is not
   updated when the trackers move.
+- [`competitor-gap-analysis-2026-12-17.md`](competitor-gap-analysis-2026-12-17.md) — dated product and competitor gap analysis (`v0.27.0`
+  baseline against Ollama, `llama.cpp`, `mlx-lm`, `goccy/go-llama`, cgo `llama.cpp` bindings, and `llamafile`), recording the 2026-12-17
+  product decisions (balanced Go library and agent-server wedges, dual curated + pure-Go Jinja chat templates behind flags, zero-copy
+  native-block GGUF `mmap` default with `.giw` kept for `safetensors`/`-embed`/opt-in `W4A8` compilation, and 71-family breadth freeze)
+  alongside the sequenced overnight execution plan (`ON-1` through `ON-6`).
 - `audit-<date>.md` — a whole-repo audit at a named commit; findings are dispositioned in place
   and the file moves to `completed/` when every one is closed. A large audit may split its closed
   findings out incrementally before that, the way the queue docs do — a

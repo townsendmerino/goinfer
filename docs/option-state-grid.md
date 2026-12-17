@@ -213,7 +213,7 @@ Every `KVCache` field belongs to one of these kinds, or is declared geometry, a 
 - DeltaNet state × publish: the state is not in any block: it stays live in the resident, which is why such a model has one slot (residentSlotCount)
 - DeltaNet state × share: a strict extension of the whole sequence continues from where the state stopped; a request that matches it only through its checkpoint restarts from there (lcCkptRestore); on a resident whose prefix snapshots carry the state (KVSnapshotterAvailable.KVSnapshotRecurrent: CUDA and Metal, Gated-DeltaNet, Mamba-2 and short-conv), a prompt that repeats a snapshot's exact prefix restores it and continues (B35, kvsnap.go); anything else is cold
 - DeltaNet state × evict: the resident re-zeroes it at position 0 of the prefill that follows; the sequence's checkpoint record goes with it
-- DeltaNet state × checkpoint save: the resident copies every recurrent layer's state and conv window at c, the end of the prompt (RecurrentCheckpointBytes); one that cannot copy every recurrent kind the model has keeps none
+- DeltaNet state × checkpoint save: the resident copies every recurrent layer's state and conv window at c, the end of the prompt (RecurrentCheckpointBytes); one that cannot copy every recurrent kind the model has keeps none. A CPU session's image turn copies Gated DeltaNet states only (Session.saveCheckpoint), and keeps none for another kind
 - DeltaNet state × checkpoint restore: copied back whole at c, conv window included; the prefill continues from c
 - short-conv window × partial rewind: mutated in place per token; no per-position history to rewind to
 - short-conv window × full reset: resetRecurrent (audit C-01, C-03)
@@ -223,7 +223,7 @@ Every `KVCache` field belongs to one of these kinds, or is declared geometry, a 
 - short-conv window × publish: the state is not in any block: it stays live in the resident, which is why such a model has one slot (residentSlotCount)
 - short-conv window × share: a strict extension of the whole sequence continues from where the state stopped; a request that matches it only through its checkpoint restarts from there (lcCkptRestore); on a resident whose prefix snapshots carry the state (KVSnapshotterAvailable.KVSnapshotRecurrent: CUDA and Metal, Gated-DeltaNet, Mamba-2 and short-conv), a prompt that repeats a snapshot's exact prefix restores it and continues (B35, kvsnap.go); anything else is cold
 - short-conv window × evict: the resident re-zeroes it at position 0 of the prefill that follows; the sequence's checkpoint record goes with it
-- short-conv window × checkpoint save: the resident copies every recurrent layer's state and conv window at c, the end of the prompt (RecurrentCheckpointBytes); one that cannot copy every recurrent kind the model has keeps none
+- short-conv window × checkpoint save: the resident copies every recurrent layer's state and conv window at c, the end of the prompt (RecurrentCheckpointBytes); one that cannot copy every recurrent kind the model has keeps none. A CPU session's image turn copies Gated DeltaNet states only (Session.saveCheckpoint), and keeps none for another kind
 - short-conv window × checkpoint restore: copied back whole at c, conv window included; the prefill continues from c
 - Mamba-2 state × partial rewind: mutated in place per token; no per-position history to rewind to
 - Mamba-2 state × full reset: resetRecurrent (audit C-01, C-03)
@@ -233,7 +233,7 @@ Every `KVCache` field belongs to one of these kinds, or is declared geometry, a 
 - Mamba-2 state × publish: the state is not in any block: it stays live in the resident, which is why such a model has one slot (residentSlotCount)
 - Mamba-2 state × share: a strict extension of the whole sequence continues from where the state stopped; a request that matches it only through its checkpoint restarts from there (lcCkptRestore); on a resident whose prefix snapshots carry the state (KVSnapshotterAvailable.KVSnapshotRecurrent: CUDA and Metal, Gated-DeltaNet, Mamba-2 and short-conv), a prompt that repeats a snapshot's exact prefix restores it and continues (B35, kvsnap.go); anything else is cold
 - Mamba-2 state × evict: the resident re-zeroes it at position 0 of the prefill that follows; the sequence's checkpoint record goes with it
-- Mamba-2 state × checkpoint save: the resident copies every recurrent layer's state and conv window at c, the end of the prompt (RecurrentCheckpointBytes); one that cannot copy every recurrent kind the model has keeps none
+- Mamba-2 state × checkpoint save: the resident copies every recurrent layer's state and conv window at c, the end of the prompt (RecurrentCheckpointBytes); one that cannot copy every recurrent kind the model has keeps none. A CPU session's image turn copies Gated DeltaNet states only (Session.saveCheckpoint), and keeps none for another kind
 - Mamba-2 state × checkpoint restore: copied back whole at c, conv window included; the prefill continues from c
 - KDA state × partial rewind: mutated in place per token; no per-position history to rewind to
 - KDA state × full reset: resetRecurrent (audit C-01, C-03)
@@ -243,7 +243,7 @@ Every `KVCache` field belongs to one of these kinds, or is declared geometry, a 
 - KDA state × publish: the state is not in any block: it stays live in the resident, which is why such a model has one slot (residentSlotCount)
 - KDA state × share: a strict extension of the whole sequence continues from where the state stopped; a request that matches it only through its checkpoint restarts from there (lcCkptRestore); on a resident whose prefix snapshots carry the state (KVSnapshotterAvailable.KVSnapshotRecurrent: CUDA and Metal, Gated-DeltaNet, Mamba-2 and short-conv), a prompt that repeats a snapshot's exact prefix restores it and continues (B35, kvsnap.go); anything else is cold
 - KDA state × evict: the resident re-zeroes it at position 0 of the prefill that follows; the sequence's checkpoint record goes with it
-- KDA state × checkpoint save: the resident copies every recurrent layer's state and conv window at c, the end of the prompt (RecurrentCheckpointBytes); one that cannot copy every recurrent kind the model has keeps none
+- KDA state × checkpoint save: the resident copies every recurrent layer's state and conv window at c, the end of the prompt (RecurrentCheckpointBytes); one that cannot copy every recurrent kind the model has keeps none. A CPU session's image turn copies Gated DeltaNet states only (Session.saveCheckpoint), and keeps none for another kind
 - KDA state × checkpoint restore: copied back whole at c, conv window included; the prefill continues from c
 - Inkling 2 conv windows × partial rewind: mutated in place per token; no per-position history to rewind to
 - Inkling 2 conv windows × full reset: resetRecurrent (audit C-01, C-03)
@@ -253,7 +253,7 @@ Every `KVCache` field belongs to one of these kinds, or is declared geometry, a 
 - Inkling 2 conv windows × publish: the state is not in any block: it stays live in the resident, which is why such a model has one slot (residentSlotCount)
 - Inkling 2 conv windows × share: a strict extension of the whole sequence continues from where the state stopped; a request that matches it only through its checkpoint restarts from there (lcCkptRestore); on a resident whose prefix snapshots carry the state (KVSnapshotterAvailable.KVSnapshotRecurrent: CUDA and Metal, Gated-DeltaNet, Mamba-2 and short-conv), a prompt that repeats a snapshot's exact prefix restores it and continues (B35, kvsnap.go); anything else is cold
 - Inkling 2 conv windows × evict: the resident re-zeroes it at position 0 of the prefill that follows; the sequence's checkpoint record goes with it
-- Inkling 2 conv windows × checkpoint save: the resident copies every recurrent layer's state and conv window at c, the end of the prompt (RecurrentCheckpointBytes); one that cannot copy every recurrent kind the model has keeps none
+- Inkling 2 conv windows × checkpoint save: the resident copies every recurrent layer's state and conv window at c, the end of the prompt (RecurrentCheckpointBytes); one that cannot copy every recurrent kind the model has keeps none. A CPU session's image turn copies Gated DeltaNet states only (Session.saveCheckpoint), and keeps none for another kind
 - Inkling 2 conv windows × checkpoint restore: copied back whole at c, conv window included; the prefill continues from c
 - Qwen4 state × partial rewind: mutated in place per token; no per-position history to rewind to
 - Qwen4 state × full reset: resetRecurrent (audit C-01, C-03)
@@ -263,12 +263,12 @@ Every `KVCache` field belongs to one of these kinds, or is declared geometry, a 
 - Qwen4 state × publish: the state is not in any block: it stays live in the resident, which is why such a model has one slot (residentSlotCount)
 - Qwen4 state × share: a strict extension of the whole sequence continues from where the state stopped; a request that matches it only through its checkpoint restarts from there (lcCkptRestore); on a resident whose prefix snapshots carry the state (KVSnapshotterAvailable.KVSnapshotRecurrent: CUDA and Metal, Gated-DeltaNet, Mamba-2 and short-conv), a prompt that repeats a snapshot's exact prefix restores it and continues (B35, kvsnap.go); anything else is cold
 - Qwen4 state × evict: the resident re-zeroes it at position 0 of the prefill that follows; the sequence's checkpoint record goes with it
-- Qwen4 state × checkpoint save: the resident copies every recurrent layer's state and conv window at c, the end of the prompt (RecurrentCheckpointBytes); one that cannot copy every recurrent kind the model has keeps none
+- Qwen4 state × checkpoint save: the resident copies every recurrent layer's state and conv window at c, the end of the prompt (RecurrentCheckpointBytes); one that cannot copy every recurrent kind the model has keeps none. A CPU session's image turn copies Gated DeltaNet states only (Session.saveCheckpoint), and keeps none for another kind
 - Qwen4 state × checkpoint restore: copied back whole at c, conv window included; the prefill continues from c
 - image blocks × partial rewind: the blocks are position ranges with no per-position rewind; a rewind below one would let new text attend bidirectionally
 - image blocks × full reset: resetMultimodal (audit M-25)
 - image blocks × snapshot: the snapshot format does not carry image blocks
-- image blocks × session prefix reuse: follows the rewind
+- image blocks × session prefix reuse: follows the rewind; a CPU session's image turn clears the blocks and sets its own (Session.rewindImages)
 - image blocks × speculative rollback: the speculative loops take text prompts; nothing they run puts an image block in their cache
 - image blocks × publish: each span's content hash, offset and length are in the key of every block it touches
 - image blocks × share: a span is taken whole, and only when the request claims the same image at the same place; otherwise the match stops at its start
@@ -278,7 +278,7 @@ Every `KVCache` field belongs to one of these kinds, or is declared geometry, a 
 - m-RoPE positions × partial rewind: positions and the decode delta are set by the image prefill and have no per-position rewind
 - m-RoPE positions × full reset: resetMultimodal (audit M-25)
 - m-RoPE positions × snapshot: the snapshot format does not carry m-RoPE positions
-- m-RoPE positions × session prefix reuse: follows the rewind
+- m-RoPE positions × session prefix reuse: follows the rewind; a CPU session's image turn clears them and sets its own prompt's (Session.rewindImages), the rows before the reused point being the same tokens and images
 - m-RoPE positions × speculative rollback: the speculative loops take text prompts; nothing they run sets m-RoPE positions in their cache
 - m-RoPE positions × publish: the positions of published rows are in their K rows and follow from the image spans, which are in the key; the decode delta is not stored
 - m-RoPE positions × share: GenerateQwenVL recomputes the positions and the delta from the prompt's placeholder run and image grid on every call

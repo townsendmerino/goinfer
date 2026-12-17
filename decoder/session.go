@@ -53,6 +53,9 @@ type Session struct {
 	// Generate (Generation.PrefillShared, KVCopy).
 	shared  int
 	copyDur time.Duration
+
+	// vl is the image spans among tokens and the recurrent checkpoint an image turn saved (GenerateQwenVLDeepstackSpans).
+	vl sessionImages
 }
 
 // NewSession allocates an empty session. capHint pre-sizes the KV cache for an
@@ -88,6 +91,7 @@ func (s *Session) Reset() {
 	s.cache.TruncateTo(0)
 	s.tokens = s.tokens[:0]
 	s.classes = nil
+	s.vl = sessionImages{}
 	s.cleanCache = true
 }
 
@@ -96,7 +100,10 @@ func (s *Session) Reset() {
 // prefix reuse never reads stale history. Callers must skip it, and reconcile, for an empty prompt so a rejected call
 // leaves a warm session untouched.
 func (s *Session) rewindForReuse(prompt []int) (matched int) {
-	defer func() { s.classes = kvmgr.ClipClassRuns(s.classes, matched) }()
+	defer func() {
+		s.classes = kvmgr.ClipClassRuns(s.classes, matched)
+		s.vl.clip(matched)
+	}()
 	// A just-created or Reset session has nothing for TruncateTo(0) to clear, and the reset would otherwise zero a recurrent
 	// state that is already zero. Every guard fails toward resetting: the flag is consumed here whatever happens.
 	clean := s.cleanCache && len(s.tokens) == 0 && s.cache.Pos() == 0
