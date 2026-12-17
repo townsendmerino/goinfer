@@ -32,6 +32,9 @@ func (s *stubSpeech) TranscribeWith(x []float32, o whisper.TranscribeOptions) (*
 	s.got, s.n = o, len(x)
 	r := &whisper.LongResult{Language: "<|en|>"}
 	for _, sg := range s.segs {
+		if o.OnSegments != nil {
+			o.OnSegments([]whisper.Segment{sg})
+		}
 		r.Segments = append(r.Segments, sg)
 		r.Tokens = append(r.Tokens, sg.Tokens...)
 	}
@@ -180,7 +183,10 @@ func TestTranscriptions_refusals(t *testing.T) {
 		"unknown language":      {map[string]string{"language": "klingon"}, nil, wav, 400, "language"},
 		"language not in model": {map[string]string{"language": "de"}, nil, wav, 400, "language"},
 		"unknown model":         {map[string]string{"model": "nope"}, nil, wav, 404, "not found"},
-		"stream":                {map[string]string{"stream": "true"}, nil, wav, 400, "stream"},
+		"stream with srt":       {map[string]string{"stream": "true", "response_format": "srt"}, nil, wav, 400, "stream"},
+		"stream with vtt":       {map[string]string{"stream": "true", "response_format": "vtt"}, nil, wav, 400, "stream"},
+		"stream verbose_json":   {map[string]string{"stream": "true", "response_format": "verbose_json"}, nil, wav, 400, "stream"},
+		"stream not a boolean":  {map[string]string{"stream": "yes"}, nil, wav, 400, "stream"},
 		"word granularity":      {map[string]string{}, map[string][]string{"timestamp_granularities[]": {"word"}}, wav, 400, "timestamp_granularities"},
 		"bad response format":   {map[string]string{"response_format": "docx"}, nil, wav, 400, "response_format"},
 		"bad temperature":       {map[string]string{"temperature": "2"}, nil, wav, 400, "temperature"},
@@ -289,6 +295,19 @@ func (b *blockSpeech) Close() error                       { b.closed.Store(true)
 func speechReq(ctx context.Context) *http.Request {
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
+	fw, _ := mw.CreateFormFile("file", "a.wav")
+	fw.Write(wavBytes(16000, 16000))
+	mw.Close()
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/v1/audio/transcriptions", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	return req
+}
+
+// speechStreamReq is speechReq with stream=true.
+func speechStreamReq(ctx context.Context) *http.Request {
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	mw.WriteField("stream", "true")
 	fw, _ := mw.CreateFormFile("file", "a.wav")
 	fw.Write(wavBytes(16000, 16000))
 	mw.Close()
