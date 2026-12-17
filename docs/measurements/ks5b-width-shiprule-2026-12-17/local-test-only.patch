@@ -1,0 +1,297 @@
+diff --git a/decoder/ks5b_shiprule_local_test.go b/decoder/ks5b_shiprule_local_test.go
+new file mode 100644
+index 000000000..46a089c4e
+--- /dev/null
++++ b/decoder/ks5b_shiprule_local_test.go
+@@ -0,0 +1,291 @@
++//go:build goinfer_testhooks
++
++package decoder
++
++// KS5(b) ship rule (local, test only, not committed): matmul width 12 (ON) against width 0 = GOMAXPROCS (OFF, the do-nothing
++// arm), in-process A B B A on one loaded model, at every cell the registered rule names: prefill K = 512 (time to the first
++// token, the median of three passes an arm), decode at depth 128 and at depth 3,900 (forward ms a token over 24 greedy tokens
++// after a fresh prefill, through cpuDecodeAB). A sampler records, per arm and cell, the busy clock (/proc/cpuinfo, busy-weighted
++// over CPUs, ticks with more than 4 CPUs busy) and the CPUs other processes kept busy.
++//
++//	KS5B_CELL=0.5B|1.5B|phi3-mini GOINFER_HEAVY_TESTS=1 GOINFER_MEASURE_TESTS=1 GOINFER_TEST_MEMLIMIT=off \
++//	  ./dec.test -test.run '^TestKS5b_shipRule$' -test.v -test.timeout 90m
++
++import (
++	"context"
++	"fmt"
++	"os"
++	"slices"
++	"strconv"
++	"strings"
++	"sync"
++	"testing"
++	"time"
++
++	"github.com/townsendmerino/aikit/v2/linalg"
++	"github.com/townsendmerino/goinfer/internal/testgate"
++)
++
++type ks5bTick struct{ busy, others, ghz float64 }
++
++type ks5bClock struct {
++	mu    sync.Mutex
++	label string
++	ticks map[string][]ks5bTick
++	stop  chan struct{}
++	done  chan struct{}
++}
++
++func ks5bStat() (per [][2]int64, err error) {
++	b, err := os.ReadFile("/proc/stat")
++	if err != nil {
++		return nil, err
++	}
++	for ln := range strings.SplitSeq(string(b), "\n") {
++		if len(ln) > 3 && strings.HasPrefix(ln, "cpu") && ln[3] >= '0' && ln[3] <= '9' {
++			f := strings.Fields(ln)[1:9]
++			var tot, idle int64
++			for i, s := range f {
++				v, _ := strconv.ParseInt(s, 10, 64)
++				tot += v
++				if i == 3 || i == 4 {
++					idle += v
++				}
++			}
++			per = append(per, [2]int64{tot, idle})
++		}
++	}
++	return per, nil
++}
++
++func ks5bSelfTicks() int64 {
++	b, _ := os.ReadFile("/proc/self/stat")
++	s := string(b)
++	f := strings.Fields(s[strings.LastIndexByte(s, ')')+2:])
++	u, _ := strconv.ParseInt(f[11], 10, 64)
++	k, _ := strconv.ParseInt(f[12], 10, 64)
++	return u + k
++}
++
++func ks5bMHz() []float64 {
++	b, _ := os.ReadFile("/proc/cpuinfo")
++	var out []float64
++	for ln := range strings.SplitSeq(string(b), "\n") {
++		if strings.HasPrefix(ln, "cpu MHz") {
++			v, _ := strconv.ParseFloat(strings.TrimSpace(ln[strings.IndexByte(ln, ':')+1:]), 64)
++			out = append(out, v)
++		}
++	}
++	return out
++}
++
++func newKS5bClock() *ks5bClock {
++	c := &ks5bClock{ticks: map[string][]ks5bTick{}, stop: make(chan struct{}), done: make(chan struct{})}
++	go func() {
++		defer close(c.done)
++		a, _ := ks5bStat()
++		sa := ks5bSelfTicks()
++		tk := time.NewTicker(500 * time.Millisecond)
++		defer tk.Stop()
++		for {
++			select {
++			case <-c.stop:
++				return
++			case <-tk.C:
++			}
++			b, _ := ks5bStat()
++			sb := ks5bSelfTicks()
++			m := ks5bMHz()
++			var busy, wsum, jif float64
++			for i := range min(len(a), len(b), len(m)) {
++				d := float64(b[i][0] - a[i][0])
++				if d <= 0 {
++					continue
++				}
++				w := max(0, 1-float64(b[i][1]-a[i][1])/d)
++				busy += w
++				wsum += w * m[i]
++				jif += d
++			}
++			n := float64(min(len(a), len(b)))
++			self := 0.0
++			if jif > 0 && n > 0 {
++				self = float64(sb-sa) / (jif / n) // CPUs this process kept busy over the tick
++			}
++			a, sa = b, sb
++			c.mu.Lock()
++			if c.label != "" && busy > 0 {
++				c.ticks[c.label] = append(c.ticks[c.label], ks5bTick{busy, max(0, busy-self), wsum / busy / 1000})
++			}
++			c.mu.Unlock()
++		}
++	}()
++	return c
++}
++
++func (c *ks5bClock) set(label string) { c.mu.Lock(); c.label = label; c.mu.Unlock() }
++
++func (c *ks5bClock) close() { close(c.stop); <-c.done }
++
++// report gives the median busy clock (ticks with more than 4 CPUs busy), its tick count, and the median CPUs other processes
++// kept busy, over every tick of a label.
++func (c *ks5bClock) report(label string) string {
++	c.mu.Lock()
++	defer c.mu.Unlock()
++	var ghz, oth []float64
++	for _, t := range c.ticks[label] {
++		oth = append(oth, t.others)
++		if t.busy > 4 {
++			ghz = append(ghz, t.ghz)
++		}
++	}
++	med := func(v []float64) float64 {
++		if len(v) == 0 {
++			return 0
++		}
++		s := slices.Clone(v)
++		slices.Sort(s)
++		return s[len(s)/2]
++	}
++	mx := 0.0
++	if len(oth) > 0 {
++		mx = slices.Max(oth)
++	}
++	return fmt.Sprintf("busy GHz median %.2f over %d busy ticks; others' CPUs busy median %.2f max %.2f", med(ghz), len(ghz), med(oth), mx)
++}
++
++func ks5bBox() (load1 float64, availMiB int) {
++	la, _ := os.ReadFile("/proc/loadavg")
++	load1, _ = strconv.ParseFloat(strings.Fields(string(la))[0], 64)
++	mi, _ := os.ReadFile("/proc/meminfo")
++	for ln := range strings.SplitSeq(string(mi), "\n") {
++		if f := strings.Fields(ln); len(f) > 1 && f[0] == "MemAvailable:" {
++			v, _ := strconv.Atoi(f[1])
++			availMiB = v / 1024
++		}
++	}
++	return
++}
++
++func TestKS5b_shipRule(t *testing.T) {
++	testgate.RequireMeasure(t)
++	cells := map[string]struct{ env, def, quant string }{
++		"0.5B":      {"GOINFER_CPU_MODEL_05B", "$HOME/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf", "int4"},
++		"1.5B":      {"GOINFER_CPU_MODEL", "$HOME/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf", "int4"},
++		"phi3-mini": {"GOINFER_CPU_MODEL_PHI3", "$HOME/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf", "q4k"},
++	}
++	name := os.Getenv("KS5B_CELL")
++	c, ok := cells[name]
++	if !ok {
++		t.Fatalf("KS5B_CELL=%q: want 0.5B, 1.5B or phi3-mini", name)
++	}
++	const pairs = 5
++	start := time.Now()
++	say := func(f string, a ...any) {
++		fmt.Printf("KS5B %7.1fs "+f+"\n", append([]any{time.Since(start).Seconds()}, a...)...)
++	}
++	h := newCPUDecodeABWith(t, c.env, c.def, 3900, Options{Quant: c.quant})
++	if len(h.ids) != 3900 {
++		t.Fatalf("prompt is %d tokens, want 3900", len(h.ids))
++	}
++	clk := newKS5bClock()
++	defer clk.close()
++	t.Cleanup(func() { linalg.SetParallelWidth(0) })
++	width := func(on bool) int {
++		if on {
++			return 12
++		}
++		return 0
++	}
++	armName := func(on bool) string {
++		if on {
++			return "W12"
++		}
++		return "W32"
++	}
++	cellStart := func(cell string, on bool) {
++		l, av := ks5bBox()
++		say("CELL-START %s %s load1 %.2f MemAvailable %d MiB", cell, armName(on), l, av)
++	}
++	say("%s loaded %s quant %s; prompt %d tokens; GOMAXPROCS-width %d", name, c.def, c.quant, len(h.ids), linalg.ParallelWidth())
++
++	// Prefill K = 512: time to the first token, three passes an arm, the median kept.
++	prompt512 := h.ids[:512]
++	ttft := func(cell string, on bool) (float64, int) {
++		linalg.SetParallelWidth(width(on))
++		defer linalg.SetParallelWidth(0)
++		clk.set(cell + " " + armName(on))
++		defer clk.set("")
++		cellStart(cell, on)
++		var ms []float64
++		first := -1
++		for r := range 3 {
++			t0 := time.Now()
++			out, g := h.m.Generate(context.Background(), prompt512, 1, SamplingParams{Temperature: 0})
++			var tok = -1
++			for id := range out {
++				if tok < 0 {
++					tok = id
++				}
++			}
++			w := float64(time.Since(t0).Microseconds()) / 1000
++			if g.err != nil {
++				t.Fatalf("%s: %v", cell, g.err)
++			}
++			if r == 0 {
++				first = tok
++			} else if tok != first {
++				t.Fatalf("%s %s: first token %d then %d", cell, armName(on), first, tok)
++			}
++			ms = append(ms, w)
++		}
++		slices.Sort(ms)
++		say("%s %s ttft ms %.1f %.1f %.1f (median %.1f) first token %d", cell, armName(on), ms[0], ms[1], ms[2], ms[1], first)
++		return ms[1], first
++	}
++	{
++		cell := name + " prefill@512"
++		ttft(cell+" warm-up", false)
++		var ratios []float64
++		ref := -1
++		for p := range pairs {
++			order := []bool{true, false}
++			if p%2 == 1 {
++				order = []bool{false, true}
++			}
++			got := map[bool]float64{}
++			for _, on := range order {
++				v, tok := ttft(cell, on)
++				if ref < 0 {
++					ref = tok
++				} else if tok != ref {
++					t.Fatalf("%s pair %d: first token %d, want %d", cell, p, tok, ref)
++				}
++				got[on] = v
++			}
++			ratios = append(ratios, got[false]/got[true])
++			say("PAIR %s %d: W12 %.1f | W32 %.1f ms | W12 is %.3fx faster", cell, p, got[true], got[false], got[false]/got[true])
++		}
++		s := slices.Clone(ratios)
++		slices.Sort(s)
++		say("RESULT %s: paired median %.3fx (min %.3f max %.3f, n=%d) ratios %v", cell, s[len(s)/2], s[0], s[len(s)-1], pairs, ratios)
++		say("CLOCK %s W12: %s", cell, clk.report(cell+" W12"))
++		say("CLOCK %s W32: %s", cell, clk.report(cell+" W32"))
++	}
++
++	// Decode at 128 and 3,900: cpuDecodeAB's ABBA, forward ms a token.
++	for _, d := range []int{128, 3900} {
++		cell := fmt.Sprintf("%s decode@%d", name, d)
++		hd := &cpuDecodeAB{t: t, m: h.m, ids: h.ids[:d]}
++		m := hd.run(cell, pairs, func(on bool) {
++			linalg.SetParallelWidth(width(on))
++			clk.set(cell + " " + armName(on))
++			cellStart(cell, on)
++		})
++		clk.set("")
++		say("RESULT %s: paired median %.3fx", cell, m)
++		say("CLOCK %s W12: %s", cell, clk.report(cell+" W12"))
++		say("CLOCK %s W32: %s", cell, clk.report(cell+" W32"))
++	}
++	say("DONE %s", name)
++}

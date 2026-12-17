@@ -41,7 +41,7 @@ func TestTranslations_realFrenchClip(t *testing.T) {
 	if tl.Text == "" || tl.Text == tc.Text {
 		t.Errorf("the translation %q is empty or the transcription %q", tl.Text, tc.Text)
 	}
-	if !strings.Contains(strings.ToLower(tc.Text), "moine") || strings.Contains(strings.ToLower(tl.Text), "moine") {
-		t.Errorf("the transcription should be French (moine) and the translation not: %q / %q", tc.Text, tl.Text)
+	if !strings.Contains(tc.Text, "fois par jour") || !strings.Contains(tl.Text, "twice a day") {
+		t.Errorf("the transcription should say \"fois par jour\" and the translation \"twice a day\": %q / %q", tc.Text, tl.Text)
 	}
 }

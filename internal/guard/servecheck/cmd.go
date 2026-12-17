@@ -31,6 +31,7 @@ func Run(args []string, self string) int {
 	apiKey := fs.String("api-key", os.Getenv("GOINFER_API_KEY"), "bearer token, if the server was started with -api-key")
 	model := fs.String("model", "", "served model id to exercise (default: the first one /v1/models reports)")
 	longPrompt := fs.Int("long-prompt", 2000, "word count for the long-prompt TTFT row (0 skips it)")
+	agentBudget := fs.Duration("agent-budget", time.Minute, "skip the agent-request tools row, with its estimated time, when its prompt would take longer than this to read; 0 always runs it")
 	timeout := fs.Duration("timeout", 10*time.Minute, "overall deadline")
 	hardware := fs.Bool("hardware", false, "print the hardware report (CPU, kernels, memory, GPUs, self-tests) and exit; starts and contacts no server, and sends nothing anywhere")
 	fit := fs.String("fit", "", "with --hardware: add the fit decisions for this model (a path or reference)")
@@ -73,6 +74,7 @@ func Run(args []string, self string) int {
 			c.Tools(ctx, target),
 			c.ToolsHarness(ctx, target),
 			c.ToolsHarnessMessages(ctx, target),
+			c.ToolsAgent(ctx, target, *agentBudget),
 			c.Structured(ctx, target),
 			c.Stop(ctx, target),
 			c.CountTokens(ctx, target),
