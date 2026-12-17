@@ -295,8 +295,8 @@ func TranscodeDir(ops Ops, ctx context.Context, dir, lora, out, quant string, em
 // target, so a CPU-built cache is never reused by a Metal load) AND the same embedInt4 setting (a
 // plain-head sidecar and an embed-int4 one are different bundles, never interchangeable; folding
 // embedInt4 into the filename, not just the TranscodeGIW call, is what stops a stale plain-head cache
-// being silently served). The one-time transcode is logged to stderr (it can take minutes and write
-// tens of GB) so a slow first start isn't mistaken for a hang. Returns the .giw path to load.
+// being silently served). The one-time transcode is logged to stderr (a large model's takes minutes and
+// writes tens of GB) so a slow first start isn't mistaken for a hang. Returns the .giw path to load.
 func EnsureCached(ops Ops, ctx context.Context, ggufPath, quant, backend string, embedInt4 bool) (string, error) {
 	target := ops.TargetForBackend(backend)
 	cache := StreamCachePath(ops, ggufPath, quant, embedInt4, target)
@@ -332,7 +332,7 @@ func EnsureCached(ops Ops, ctx context.Context, ggufPath, quant, backend string,
 			return "", &Refusal{Err: err}
 		}
 	}
-	logs.Infof("sidecar: transcoding %s → %s (%s, one-time — minutes + %s on disk)…",
+	logs.Infof("sidecar: transcoding %s → %s (%s, one-time, %s on disk)…",
 		filepath.Base(ggufPath), filepath.Base(cache), sidecarQuantLabel(quant), onDisk)
 	t0 := time.Now()
 	ph, err := TranscodeTimed(ops, ctx, ggufPath, cache, quant, embedInt4, target)

@@ -2,6 +2,8 @@ package mem
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -214,8 +216,7 @@ func (c HostCheck) Remedy() string {
 			"or cached on the device instead."
 	}
 	if c.GGUF {
-		return "Re-run goinfer-serve with -stream-weights: it caches the model as a sidecar .giw once, " +
-			"then pages weights out of it on demand instead of holding them all resident."
+		return streamRemedy(runningBinary())
 	}
 	return "This is a safetensors checkpoint — -stream-weights only helps a .gguf source. Build a .giw " +
 		"from it once with cmd/prequant (-quant <q> -o <name>.giw <dir>), which streams one layer at a time " +
@@ -231,6 +232,24 @@ func (c HostCheck) smallerLoad() string {
 		return "Or run a smaller model, or --quant int4, which is smaller on this machine"
 	}
 	return "Or run a smaller model"
+}
+
+// streamRemedy is the -stream-weights way out, addressed to bin: a goinfer binary is named, so the advice is to re-run the
+// command the user started; any other caller is a program using the library, which sets Options.StreamWeights.
+func streamRemedy(bin string) string {
+	how := "Re-run with -stream-weights (decoder.Options.StreamWeights)"
+	if strings.HasPrefix(bin, "goinfer") {
+		how = "Re-run " + bin + " with -stream-weights"
+	}
+	return how + ": it caches the model as a sidecar .giw once, then pages weights out of it on demand instead of holding them all resident."
+}
+
+// runningBinary is the base name of the program this process runs.
+func runningBinary() string {
+	if len(os.Args) == 0 {
+		return ""
+	}
+	return filepath.Base(os.Args[0])
 }
 
 // Decline is a refusal: its message, and whether an automatic -stream-weights retry is sound.

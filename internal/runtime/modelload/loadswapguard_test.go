@@ -76,8 +76,9 @@ func TestLoadGuarded_saysWhenTheLoadIsNotGuarded(t *testing.T) {
 	loadNoticeOut = &buf
 	loadGuarded(gguf, decoder.Options{Quant: "int4", StreamWeights: true}, "x") //nolint:errcheck // only the notice is under test
 	got := buf.String()
-	if !strings.Contains(got, "not armed for "+gguf) || !strings.Contains(got, "only a direct .gguf or a .giw build is watched") {
-		t.Errorf("an unguarded (streamed) load printed %q, want the not-armed notice naming %s", got, gguf)
+	if !strings.Contains(got, "not armed for "+gguf) || !strings.Contains(got, "watches a .giw load and a direct .gguf build") ||
+		strings.Contains(got, "the serving watch arms once the server is up") {
+		t.Errorf("an unguarded (streamed .gguf) load printed %q, want the not-armed notice naming %s, promising no serving watch", got, gguf)
 	}
 
 	buf.Reset()
@@ -87,8 +88,9 @@ func TestLoadGuarded_saysWhenTheLoadIsNotGuarded(t *testing.T) {
 	}
 }
 
-// A .giw load arms the load-time watch (B33): the .giw loader and the resident build observe Options.LoadAbort, so there is something to stop. A
-// streamed load, which neither polls, still arms nothing. The seam is stubbed to record who asked.
+// A .giw load arms the load-time watch (B33), streamed or not: the .giw loader's CRC pass and layer walk and the resident build observe
+// Options.LoadAbort either way, so there is something to stop. A streamed .gguf and an HF directory arm nothing. The seam is stubbed to
+// record who asked.
 func TestLoadGuarded_armsForAGiw(t *testing.T) {
 	orig := startLoadGuard
 	t.Cleanup(func() { startLoadGuard = orig })
@@ -98,10 +100,12 @@ func TestLoadGuarded_armsForAGiw(t *testing.T) {
 		return nil, func(err error) error { return err }, func() {}
 	}
 	missing := filepath.Join(t.TempDir(), "m.int4.cuda.v17.giw")
+	gguf := filepath.Join(t.TempDir(), "m.gguf")
 	loadGuarded(missing, decoder.Options{}, "x")                    //nolint:errcheck // the load fails (no file); only the arming is under test
-	loadGuarded(missing, decoder.Options{StreamWeights: true}, "x") //nolint:errcheck // streamed: not armed
+	loadGuarded(missing, decoder.Options{StreamWeights: true}, "x") //nolint:errcheck // a streamed .giw: armed
+	loadGuarded(gguf, decoder.Options{StreamWeights: true}, "x")    //nolint:errcheck // a streamed .gguf: not armed
 	loadGuarded("dir-without-suffix", decoder.Options{}, "x")       //nolint:errcheck // an HF directory: not armed
-	if len(armed) != 1 || armed[0] != missing {
-		t.Errorf("armed for %v, want exactly the unstreamed .giw %s", armed, missing)
+	if len(armed) != 2 || armed[0] != missing || armed[1] != missing {
+		t.Errorf("armed for %v, want the .giw %s twice, unstreamed and streamed", armed, missing)
 	}
 }

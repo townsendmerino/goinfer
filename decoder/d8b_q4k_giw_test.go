@@ -278,7 +278,7 @@ func TestFitRefusal_streamableOnlyWhereItPages(t *testing.T) {
 		if fde.DenseStreamable != streamable {
 			t.Errorf("%s: DenseStreamable = %v, want %v", quant, fde.DenseStreamable, streamable)
 		}
-		if got := strings.Contains(err.Error(), "Re-run goinfer-serve with -stream-weights"); got != streamable {
+		if got := strings.Contains(err.Error(), "with -stream-weights"); got != streamable {
 			t.Errorf("%s: recommends -stream-weights = %v, want %v:\n%v", quant, got, streamable, err)
 		}
 	}

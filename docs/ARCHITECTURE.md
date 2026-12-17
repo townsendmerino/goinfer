@@ -425,8 +425,8 @@ references. `modelload.Load` runs these steps:
    during the build. The build then runs under the swap guard (`swapguard.StartBuild`), and a trip
    cancels it.
 3. It loads the tokenizer, from the `.giw`'s metadata half, the GGUF itself, or `tokenizer.json`.
-4. It calls `decoder.Load`. A direct `.gguf` build and a `.giw` load run under the swap guard
-   (`internal/guard/swapguard`); a streamed load and a safetensors directory loaded directly do not. If swap
+4. It calls `decoder.Load`. A direct `.gguf` build and a `.giw` load, streamed or not, run under the swap guard
+   (`internal/guard/swapguard`); a streamed `.gguf` and a safetensors directory loaded directly do not. If swap
    grows past `GOINFER_SWAP_GUARD` (512 MB by default), the load aborts (between layers, during a
    `.giw`'s CRC pass, or inside the CUDA resident build) with an error that names the priced memory
    terms.

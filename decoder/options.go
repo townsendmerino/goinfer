@@ -254,8 +254,8 @@ type Options struct {
 	// bundle maps it, every weight payload (mmapAliasedBytes). A load from a .giw ignores it. Per model: Model.SidecarFor.
 	SidecarFor string
 
-	// planResidency is set only by FitQuery's open of a .giw and by PlanResidentLoad: withResidency builds nothing, so the caller
-	// can ask the backend what its build would decide (ResidencyPricer).
+	// planResidency is set only by loads that run no request (FitQuery's .giw open, PlanResidentLoad, selfCheck): withResidency builds
+	// nothing, so the caller can ask the backend what its build would decide (ResidencyPricer); Load prints no fit line or MoE prediction.
 	planResidency bool
 
 	// seams are the weight build's test seams (loadSeams), nil in every production load.
