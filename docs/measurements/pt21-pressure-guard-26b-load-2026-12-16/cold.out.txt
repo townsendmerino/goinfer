@@ -1,0 +1,23 @@
+    0.35 backend: cuda (auto: a CUDA device answered; -backend cpu to use the CPU)
+    0.35 loading + quantizing…
+    1.41 decoder: gemma-4-26B_q4_0-it.int4.cuda.v19.giw is not in memory: reading its 14.6 GB once before the load
+  201.42 decoder: predicted mapped-MoE decode rate ~1527.29 tok/s (a prior, not a measurement — see moeHitRatePrior's own doc comment)
+  201.57 swap guard (load): armed for /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw: PSI some>=25% or full>=10%, server swap +512 MiB over baseline, system swap +4096 MiB as a backstop (poll 500ms)
+  201.57 swap guard (load): baseline pressure=normal, system swap 4543.9 MiB (zram_only=false)
+  201.91 cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+  201.91 cuda: prefill width 2048 rows (30 MiB of scratch; 6832 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+  202.37 cuda: prefill width 2048 rows (9 MiB of scratch; 6836 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+  202.65 cuda: prefill width 2048 rows (7 MiB of scratch; 6836 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+  203.07 cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+  203.07 cuda: prefill width 2048 rows (10 MiB of scratch; 6704 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+  203.33 cuda: prefill width 2048 rows (9 MiB of scratch; 6836 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows
+  203.76 cuda: windowed KV: sliding-window layers hold 1536 positions (window 1024 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 4096
+  203.76 cuda: expert cache on: every expert resident does not fit; --moe-cache-experts=false declines to the CPU instead
+  221.35 cuda: windowed KV: sliding-window layers hold 1536 positions (window 1024 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 4096
+  221.36 cuda: decode activations: f32 into every int4 projection (gemv_w4f32)
+  221.38 cuda: windowed KV: 576 more positions from free VRAM (225 MB of 4341 MB free); a follow-up may now diverge 1024 before the newest
+  221.38 [cuda] C′ cache: 64 slots/layer would need 6.09 GiB VRAM but only 4.04 GiB free — capping to 38 (3.63 GiB)
+  221.40 loaded 30-layer model (hidden 2816, vocab 262144) in 19.83s [backend=cuda [int4 layout: canonical (down, gate/up, qkv)] decode=cuda-resident (int4)]
+  221.42 chat template: gemma4
+  222.46 To reverse a string in Go, you must convert the string to a slice of
+  222.46 [16 tok, first token 0.67s, 39.8 tok/s decode]
