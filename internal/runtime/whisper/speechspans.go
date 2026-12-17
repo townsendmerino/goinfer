@@ -45,7 +45,7 @@ func (m *speechMap) at(t float64, end bool) float64 {
 	return (float64(m.spans[i].Start) + s - float64(from)) / SampleRate
 }
 
-// mapped puts segs' times back on the clip's time; a nil map leaves them.
+// mapped puts segs' times, and their words', back on the clip's time; a nil map leaves them.
 func (m *speechMap) mapped(segs []Segment) []Segment {
 	if m == nil {
 		return segs
@@ -53,6 +53,10 @@ func (m *speechMap) mapped(segs []Segment) []Segment {
 	for i := range segs {
 		s := &segs[i]
 		s.Start, s.End = m.at(s.Start, false), m.at(s.End, true)
+		for j := range s.Words {
+			w := &s.Words[j]
+			w.Start, w.End = m.at(w.Start, false), m.at(w.End, true)
+		}
 	}
 	return segs
 }
