@@ -63,6 +63,12 @@ func (s sessionMedia) GenerateAudio(ctx context.Context, ids []int, pos, n int, 
 	return s.m.GenerateAudio(ctx, ids, pos, n, features, max, sp)
 }
 
+// GenerateMedia starts req, whose Media is set, on m without a session or speculation: the generator Local.Start
+// takes for a Media request, for a caller that holds a *decoder.Model and no Local.
+func GenerateMedia(ctx context.Context, m *decoder.Model, req Request) (<-chan int, *decoder.Generation) {
+	return generateMedia(ctx, m, req)
+}
+
 // generateMedia starts req, whose Media is set, on the generator its Kind names: the model's, or a CPU session's
 // (sessionMedia).
 func generateMedia(ctx context.Context, m mediaModel, req Request) (<-chan int, *decoder.Generation) {
