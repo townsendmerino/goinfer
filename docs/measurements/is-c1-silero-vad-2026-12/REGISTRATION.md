@@ -9,7 +9,8 @@ speech probabilities and, from them, the official speech segments?
 on the CPU through the project's own streaming wrapper semantics (`OnnxWrapper`: 512-sample frames, a 64-sample context
 carried from the previous frame, the LSTM state carried, the last partial frame zero-padded) and the project's
 `get_speech_timestamps` at its defaults (threshold 0.5, negative threshold 0.35, 250 ms minimum speech, 100 ms minimum
-silence, 30 ms padding), `silero_ref.py` here. goinfer: `vad.Model.Probs` and `vad.Segments` with the same parameters,
+silence, 30 ms padding), both copied into `silero_ref.py` here from the project's `utils_vad.py` at v5.1.2 (numpy in
+place of torch; the project's file itself is not run). goinfer: `vad.Model.Probs` and `vad.Segments` with the same parameters,
 in float32 on the CPU.
 
 **Inputs.** The 73 LibriSpeech clips of G-S14c4 (asset `GOINFER_WHISPER_CLIPS`), and one clip built in the test (and
