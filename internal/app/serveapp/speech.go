@@ -240,6 +240,13 @@ type transcriptionSegment struct {
 	NoSpeechProb     float64 `json:"no_speech_prob"`
 }
 
+// transcriptionWord is one entry of verbose_json's words: OpenAI's TranscriptionWord.
+type transcriptionWord struct {
+	Word  string  `json:"word"`
+	Start float64 `json:"start"`
+	End   float64 `json:"end"`
+}
+
 // srtTime and vttTime format seconds as HH:MM:SS,mmm and HH:MM:SS.mmm (hours always present).
 func clock(sec float64, sep string) string {
 	ms := int64(sec*1000 + 0.5)
@@ -294,9 +301,15 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 		writeErr(w, http.StatusBadRequest, "stream is not supported on /v1/audio/translations (OpenAI documents it only for transcriptions)")
 		return
 	}
+	words, segmentsAsked := false, false
 	for _, g := range append(form.Value["timestamp_granularities[]"], form.Value["timestamp_granularities"]...) {
-		if g != "segment" {
-			writeErr(w, http.StatusBadRequest, fmt.Sprintf("timestamp_granularities %q is not supported: only \"segment\"", g))
+		switch g {
+		case "segment":
+			segmentsAsked = true
+		case "word":
+			words = true
+		default:
+			writeErr(w, http.StatusBadRequest, fmt.Sprintf("timestamp_granularities %q is not supported: \"segment\" or \"word\"", g))
 			return
 		}
 	}
@@ -308,6 +321,10 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 	case "json", "text", "srt", "vtt", "verbose_json":
 	default:
 		writeErr(w, http.StatusBadRequest, fmt.Sprintf("response_format %q is not supported: json, text, srt, vtt or verbose_json", format))
+		return
+	}
+	if words && format != "verbose_json" {
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf("timestamp_granularities word needs response_format verbose_json, as OpenAI's does, not %q", format))
 		return
 	}
 	if stream && format != "json" && format != "text" {
@@ -384,7 +401,7 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 	}
 	samples := wav.Decode()
 	opts := transcriptionPolicy(temperature)
-	opts.Language, opts.Task, opts.Seed, opts.Prompt = language, task, uint64(time.Now().UnixNano()), prompt
+	opts.Language, opts.Task, opts.Seed, opts.Prompt, opts.Words = language, task, uint64(time.Now().UnixNano()), prompt, words
 	ctx := r.Context()
 	var ts *transcriptStream
 	if stream {
@@ -412,6 +429,9 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 	}
 	switch {
 	case err == nil:
+	case errors.Is(err, whisper.ErrNoAlignmentHeads):
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf("speech model %q cannot time words: its generation_config.json has no alignment_heads", sm.name))
+		return
 	case errors.Is(err, errSpeechClosed):
 		writeErr(w, http.StatusServiceUnavailable, "transcription: "+err.Error())
 		return
@@ -456,7 +476,20 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 		}
 		io.WriteString(w, b.String())
 	case "verbose_json":
-		writeJSON(w, http.StatusOK, map[string]any{"task": task, "language": whisper.LanguageName(res.Language), "duration": float64(len(samples)) / audio.WhisperSampleRate, "text": text, "segments": segs})
+		out := map[string]any{"task": task, "language": whisper.LanguageName(res.Language), "duration": float64(len(samples)) / audio.WhisperSampleRate, "text": text}
+		if !words || segmentsAsked {
+			out["segments"] = segs
+		}
+		if words {
+			ws := []transcriptionWord{}
+			for _, sg := range res.Segments {
+				for _, wd := range sg.Words {
+					ws = append(ws, transcriptionWord{Word: strings.TrimSpace(wd.Text), Start: wd.Start, End: wd.End})
+				}
+			}
+			out["words"] = ws
+		}
+		writeJSON(w, http.StatusOK, out)
 	default:
 		writeJSON(w, http.StatusOK, map[string]string{"text": text})
 	}
