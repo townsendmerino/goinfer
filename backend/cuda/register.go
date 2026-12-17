@@ -8,6 +8,7 @@ import (
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/backend/cuda/internal/towers"
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/embeddinggemma2"
 	"github.com/townsendmerino/goinfer/internal/audio"
 	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
 	"github.com/townsendmerino/goinfer/internal/vision"
@@ -51,6 +52,9 @@ func init() {
 	})
 	multimodal.RegisterGemma4Tower("cuda", func(enc *vision.Gemma4Encoder) (multimodal.Gemma4TowerAccelerator, error) {
 		return newG4Tower(enc)
+	})
+	embeddinggemma2.RegisterAudioAccelerator("cuda", func(enc *audio.Gemma4AudioEncoder) (embeddinggemma2.AudioAccelerator, error) {
+		return newG4ATower(enc)
 	})
 	multimodal.RegisterQwen3Tower("cuda", func(enc *vision.Qwen3VisionEncoder) (multimodal.GridTowerAccelerator, error) {
 		return newQwen3Tower(enc)

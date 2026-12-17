@@ -113,6 +113,20 @@
         "sha256": "d05256cc58fa46b855afb3300a4bffdc5ac1a62aaa9ad0dfcc23925703ea7864"
       },
       {
+        "family": "gemma4-audio",
+        "input": "T=37",
+        "device": true,
+        "values": 400,
+        "sha256": "9b2bf948cb0416eeb8a534e94ea022d49268b143cb5c5f22c13c30002e1adf1c"
+      },
+      {
+        "family": "gemma4-audio",
+        "input": "T=64",
+        "device": true,
+        "values": 640,
+        "sha256": "c1e88d9389c1e44a2945f456f13ec5aa8f73829361588434d889f438f6f4216f"
+      },
+      {
         "family": "whisper",
         "input": "normal-80",
         "device": true,

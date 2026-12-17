@@ -19,6 +19,7 @@ func towerPTX() towers.PTX {
 		AttnFusedVit:   attnFusedVitPTX,
 		AttnImgPrefill: attnImgPrefillPTX,
 		AudioEncoder:   audioEncoderPTX,
+		Gemma4Audio:    gemma4AudioPTX,
 		WhisperDecoder: whisperDecoderPTX,
 		GeluQuant:      geluQuantPTX,
 		GemmF16TC80:    gemmF16TC80PTX,
@@ -43,6 +44,10 @@ func newAudioTowerMode(enc *audio.WhisperEncoder, streamed bool) (*towers.AudioT
 
 func newG4Tower(enc *vision.Gemma4Encoder) (*towers.G4Tower, error) {
 	return towers.NewG4Tower(enc, towerPTX())
+}
+
+func newG4ATower(enc *audio.Gemma4AudioEncoder) (*towers.G4ATower, error) {
+	return towers.NewG4ATower(enc, towerPTX())
 }
 
 func newQwen3Tower(enc *vision.Qwen3VisionEncoder) (*towers.GridTower, error) {
