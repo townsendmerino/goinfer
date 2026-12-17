@@ -268,3 +268,100 @@ func TestStartPressure_failedPollsAreNotCalmTime(t *testing.T) {
 		t.Fatal("never reopened")
 	}
 }
+
+// The load guard judges PSI by the stall the kernel counted after it armed, over the window avg10 averages (psiWindow), at
+// avg10's critical thresholds; the serving guard still reads avg10.
+func TestLoadPressure_PSIJudgedSinceArming(t *testing.T) {
+	t.Setenv("GOINFER_SWAP_GUARD", "")
+	t0 := time.Date(2026, 12, 16, 17, 0, 0, 0, time.UTC)
+	const s = uint64(time.Second / time.Microsecond)
+	at := func(sec float64) time.Time { return t0.Add(time.Duration(sec * float64(time.Second))) }
+	// psi is a sample whose avg10 the kernel carried in from before arming (57% full, as on the 26B load whose own pre-read
+	// left it there), with stall totals that have grown by someUS/fullUS since t0.
+	psi := func(someUS, fullUS uint64) probe.PressureSample {
+		return probe.PressureSample{Level: probe.PressureCritical, PSIKnown: true, PSISomeAvg10: 57.1, PSIFullAvg10: 56.8,
+			PSISomeTotalUS: 900*s + someUS, PSIFullTotalUS: 800*s + fullUS, SwapKnown: true, SwapUsedBytes: 4 << 30}
+	}
+	load := func() *PressureEvaluator { return NewPressureEvaluator(loadPressureConfig("linux", true)) }
+
+	t.Run("a critical avg10 at arming with no stall after it does not trip", func(t *testing.T) {
+		ev := load()
+		for i := range 40 {
+			if e, why := ev.Observe(at(float64(i)*0.5), psi(0, 0)); e != EventNone {
+				t.Fatalf("poll %d: tripped on pressure from before arming: %q", i, why)
+			}
+		}
+	})
+	t.Run("full stall of a tenth of the window after arming trips", func(t *testing.T) {
+		ev := load()
+		ev.Observe(at(0), psi(0, 0))
+		if e, why := ev.Observe(at(5), psi(s*9/10, s*9/10)); e != EventNone {
+			t.Fatalf("0.9 s of full stall in the window tripped: %q", why)
+		}
+		e, why := ev.Observe(at(6), psi(s+s/10, s+s/10))
+		if e != EventTrip || !strings.Contains(why, "PSI") || !strings.Contains(why, "since the guard armed") {
+			t.Fatalf("1.1 s of full stall in 10 s: got (%v, %q), want a PSI trip judged since arming", e, why)
+		}
+	})
+	t.Run("some stall of a quarter of the window after arming trips", func(t *testing.T) {
+		ev := load()
+		ev.Observe(at(0), psi(0, 0))
+		if e, why := ev.Observe(at(10), psi(s*26/10, 0)); e != EventTrip || !strings.Contains(why, "some") {
+			t.Fatalf("2.6 s of some stall in 10 s: got (%v, %q), want a trip", e, why)
+		}
+	})
+	t.Run("stall older than the window has aged out", func(t *testing.T) {
+		ev := load()
+		ev.Observe(at(0), psi(0, 0))
+		ev.Observe(at(2), psi(s*9/10, s*9/10))
+		for i := 5; i <= 30; i++ {
+			if e, why := ev.Observe(at(float64(i)), psi(s*9/10+uint64(i-4)*s/20, s*9/10+uint64(i-4)*s/20)); e != EventNone {
+				t.Fatalf("t=%ds: 0.9 s of old stall plus 5%% a second tripped: %q", i, why)
+			}
+		}
+	})
+	t.Run("the cgroup's own stall counts", func(t *testing.T) {
+		ev := load()
+		cg := func(fullUS uint64) probe.PressureSample {
+			p := psi(0, 0)
+			p.CgroupPSIKnown, p.CgroupPSIFullTotalUS, p.CgroupPSISomeTotalUS = true, 50*s+fullUS, 60*s+fullUS
+			return p
+		}
+		ev.Observe(at(0), cg(0))
+		if e, why := ev.Observe(at(4), cg(2*s)); e != EventTrip {
+			t.Fatalf("2 s of cgroup full stall: got (%v, %q), want a trip", e, why)
+		}
+	})
+	t.Run("swap still trips with PSI quiet", func(t *testing.T) {
+		ev := load()
+		q := psi(0, 0)
+		q.Level, q.PSISomeAvg10, q.PSIFullAvg10 = probe.PressureNormal, 0, 0
+		q.SelfSwapKnown, q.SelfSwapBytes = true, 0
+		ev.Observe(at(0), q)
+		q.SelfSwapBytes = 513 << 20
+		if e, why := ev.Observe(at(1), q); e != EventTrip || !strings.Contains(why, "VmSwap") {
+			t.Fatalf("VmSwap +513 MiB: got (%v, %q), want the per-process swap trip", e, why)
+		}
+		ev = load()
+		q.SelfSwapBytes = 0
+		ev.Observe(at(0), q)
+		q.SwapUsedBytes += 4097 << 20
+		if e, why := ev.Observe(at(1), q); e != EventTrip || !strings.Contains(why, "system disk swap grew") {
+			t.Fatalf("system swap +4097 MiB: got (%v, %q), want the backstop", e, why)
+		}
+	})
+	t.Run("the serving guard still trips on avg10", func(t *testing.T) {
+		ev := NewPressureEvaluator(DefaultServingPressureConfig())
+		if e, _ := ev.Observe(at(0), psi(0, 0)); e != EventTrip {
+			t.Fatalf("serving: got %v on critical avg10, want EventTrip", e)
+		}
+	})
+	t.Run("without totals the load guard falls back to avg10", func(t *testing.T) {
+		ev := load()
+		p := psi(0, 0)
+		p.PSISomeTotalUS, p.PSIFullTotalUS = 0, 0
+		if e, _ := ev.Observe(at(0), p); e != EventTrip {
+			t.Fatalf("no totals: got %v on critical avg10, want EventTrip", e)
+		}
+	})
+}

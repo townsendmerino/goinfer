@@ -55,10 +55,10 @@ type PressureSample struct {
 	PSISomeAvg10, PSIFullAvg10     float64
 	PSISomeTotalUS, PSIFullTotalUS uint64
 	PSIKnown                       bool
-	// CgroupPSIFullTotalUS is the full-stall total of this process's own cgroup. It is separate from PSIFullTotalUS because
-	// a stall confined to one cgroup need not move the system-wide counter.
-	CgroupPSIFullTotalUS uint64
-	CgroupPSIKnown       bool
+	// CgroupPSISomeTotalUS and CgroupPSIFullTotalUS are the stall totals of this process's own cgroup. They are separate
+	// from the system-wide totals because a stall confined to one cgroup need not move the system-wide counters.
+	CgroupPSISomeTotalUS, CgroupPSIFullTotalUS uint64
+	CgroupPSIKnown                             bool
 }
 
 // ReadPressure samples active memory pressure and swap I/O counters. ok is false where the platform
@@ -131,8 +131,8 @@ func parseLinuxPSI(text string) (someAvg10, fullAvg10 float64, someTotalUS, full
 
 // mergeCgroupPSI folds cgroup v2 memory.pressure into s and reports whether it read any. It reads the process's cgroup and
 // every ancestor up to the root of the mounted hierarchy (inside a cgroup namespace that root is the container's own
-// cgroup), raising s's averages to the highest it finds. The nearest cgroup's full-stall total goes to
-// CgroupPSIFullTotalUS; the system-wide totals are left alone.
+// cgroup), raising s's averages to the highest it finds. The nearest cgroup's stall totals go to
+// CgroupPSISomeTotalUS and CgroupPSIFullTotalUS; the system-wide totals are left alone.
 func mergeCgroupPSI(s *PressureSample, cgroupText string, readFile func(relPath string) (string, error)) bool {
 	cur, ok := parseCgroupPath(cgroupText)
 	if !ok {
@@ -141,11 +141,11 @@ func mergeCgroupPSI(s *PressureSample, cgroupText string, readFile func(relPath 
 	found := false
 	for {
 		if raw, err := readFile(path.Join(strings.TrimPrefix(cur, "/"), "memory.pressure")); err == nil {
-			if sa, fa, _, ft, ok := parseLinuxPSI(raw); ok {
+			if sa, fa, st, ft, ok := parseLinuxPSI(raw); ok {
 				s.PSISomeAvg10, s.PSIFullAvg10 = max(s.PSISomeAvg10, sa), max(s.PSIFullAvg10, fa)
 				s.PSIKnown = true
 				if !s.CgroupPSIKnown {
-					s.CgroupPSIFullTotalUS, s.CgroupPSIKnown = ft, true
+					s.CgroupPSISomeTotalUS, s.CgroupPSIFullTotalUS, s.CgroupPSIKnown = st, ft, true
 				}
 				found = true
 			}
