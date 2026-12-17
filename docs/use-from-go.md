@@ -37,13 +37,14 @@ generates and prints. `decoder.Load` takes the path to the model file itself:
 ```go
 	// Load takes the PATH TO THE .gguf FILE (or a directory of safetensors) — not a directory
 	// containing one, which is the guess a cold reader makes from the parameter name.
-	m, err := decoder.Load(path, decoder.Options{})
+	m, err := decoder.Load(path, decoder.DefaultOptions())
 	check(err, "load")
 	defer m.Close()
 ```
 
-The zero `decoder.Options` loads the weights at f32. `Options{Quant: "int4"}` is what the
-command-line tools default to, and uses about a quarter of the memory.
+`decoder.DefaultOptions()` is what the command-line tools load with: int4 weights, which take
+about a quarter of the memory of f32, and the rest of the table below. The zero `decoder.Options`
+loads the weights at f32 with an f32 KV cache.
 
 On macOS and Linux, the first `Load` of a `.gguf` (or a safetensors directory) writes a `.giw`
 file beside it, at that quant and backend, and every later `Load` maps that file instead of
@@ -57,8 +58,9 @@ otherwise, so a test suite does not write files beside its fixtures.
 
 ### Answering as the server does
 
-`goinfer-serve` and `goinfer-chat` do not load with a zero `decoder.Options`, so the same model
-and prompt can give a different answer at temperature 0 from your program and from the server.
+`goinfer-serve` and `goinfer-chat` load with `decoder.DefaultOptions()`, not a zero
+`decoder.Options`, so a program that starts from a zero value can give a different answer at
+temperature 0 from the server's for the same model and prompt.
 The KV cache alone is enough: the binaries' `KVQuant: "auto"` keeps an f16 cache on the CPU for
 most families, where the zero value keeps f32, and on the Qwen2.5-Coder 1.5B the two caches name
 the function in "Write a Go function that reverses a string" differently. These are the fields
@@ -85,8 +87,11 @@ the binaries set when no flag is given (`internal/app/loadflags`), and what each
 
 `MoEPager` is left at the platform default either way. `goinfer-serve` also sets the fields that
 run several conversations at once (`ResidentKVSlots`, `CPUBatchDecode`, the KV-sharing fields);
-they are its `-kv-sessions`, `-cpu-batch` and `-kv-*` flags. On a CPU-only machine, a program
-that loads with `Backend: "cpu"` and the rest of the table loads the model as the server does.
+they are its `-kv-sessions`, `-cpu-batch` and `-kv-*` flags. `decoder.DefaultOptions()` returns
+the table, and on a CPU-only machine it loads the model as the server does. Two values follow
+the backend in the binaries and not in `DefaultOptions`, which leaves `"auto"` for `Load` to
+resolve: they set `GOINFER_AMD64_ROW4` only on the CPU (delete it from `Knobs` when you name a GPU
+backend), and turn `EmbedInt4` off on Metal.
 Two more things can differ outside `Options`: the server encodes a chat with `EncodeSegments`, as
 this example does, and a request that sends no sampling fields is sampled with the model's
 recommended settings, or at temperature 1.0 when it has none, where a zero

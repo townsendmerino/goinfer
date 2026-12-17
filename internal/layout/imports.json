@@ -1928,6 +1928,11 @@
     ]
   },
   "test_arrows": {
+    ".": [
+      "chat",
+      "decoder",
+      "tokenizer"
+    ],
     "apps/examples/embed": [
       "chat",
       "tokenizer"
