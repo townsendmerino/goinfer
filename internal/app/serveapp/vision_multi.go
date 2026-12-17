@@ -42,6 +42,11 @@ func (lm *loadedModel) visionPromptN(tm *chat.Template, system string, turns []c
 			return visionInput{}, fmt.Errorf("an audio clip must be the only media in a request (got %d media parts); send several images, or one clip", len(imgs))
 		}
 	}
+	for _, img := range imgs {
+		if img.Video != nil && (lm.glmOcr() != nil || lm.tmpl == nil) {
+			return visionInput{}, fmt.Errorf("this model does not take video (it needs a chat template and a family that reads video, such as Qwen2.5-VL)")
+		}
+	}
 	if len(imgs) == 1 && (imgs[0].Audio || lm.glmOcr() != nil || lm.tmpl == nil) {
 		return lm.visionPrompt(tm, system, turns, imgs[0])
 	}
@@ -86,7 +91,7 @@ func contentHasMedia(raw json.RawMessage) bool {
 		return false
 	}
 	for _, p := range parts {
-		if (p.Type == "image_url" && p.ImageURL != nil) || p.Type == "input_audio" {
+		if (p.Type == "image_url" && p.ImageURL != nil) || p.Type == "input_audio" || p.Type == "video" || p.Type == "video_url" {
 			return true
 		}
 	}

@@ -629,6 +629,19 @@ decoder's embed-by-vector seam; image tokens count in `usage`. `demo/agent`'s we
 dropped/pasted image too, for Gemma 3 only. Qwen3-VL is its text decoder only (no tower), and a
 `mistral3` checkpoint's tower is ignored: an image on either is a 400 "this model has no vision tower".
 
+**Video (Qwen2.5-VL, Qwen3-VL, Qwen3.5+), as frames.** A clip is sent as its frames, in the shape Alibaba Model Studio's OpenAI-compatible
+API documents for Qwen-VL: `{"type": "video", "video": ["data:image/jpeg;base64,...", ...], "fps": 2}` on
+`/v1/chat/completions`. Every frame is a base64 `data:` URI and all share one size; at most 64 frames; `fps` (default 2,
+above 0 and at most 60) is the rate they were taken at, and sets the video's time positions (Qwen2.5-VL) or the
+timestamps written before each frame pair (Qwen3-VL, Qwen3.5+). Every frame sent is used, as transformers' video
+processors do by default, so sample the clip before sending it; on Qwen3-VL and Qwen3.5+ the frames share the
+processor's pixel budget, so a longer clip is seen at a lower resolution, and take at least 2 frames. An animated GIF in an
+`image_url` part is taken as a video on the same models: its frames composited as a viewer shows them, sampled to 2 fps
+by their delays (at least 4, at most 64). goinfer decodes no video file: a `video_url` part, or a `"video"` holding one
+data URI, is a 400 that names the frames shape (vLLM's and SGLang's `video_url` carry an encoded file). A model whose
+tower takes no video refuses the part with a 400, and keeps a GIF's first frame. A video counts as one of the 8 media
+parts, and earlier messages' videos are replaced by a note as images are.
+
 **GGUF `mmproj` (Qwen3.5+).** `--vision` also takes a llama.cpp vision projector file beside a Qwen3.5 or 3.6 GGUF
 model: one of unsloth's mmproj files (F32, F16 or BF16), or the `projector` layer Ollama ships with every `qwen3.5` and `qwen3.6`
 tag (a blob under `~/.ollama/models/blobs/`). For example, `go run ./cmd/serve --model Qwen3.5-0.8B-Q8_0.gguf --vision

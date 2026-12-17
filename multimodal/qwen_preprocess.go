@@ -11,6 +11,7 @@ import (
 	"slices"
 
 	"github.com/townsendmerino/goinfer/internal/vision/imgdecode"
+	"github.com/townsendmerino/goinfer/internal/vision/imgproc"
 )
 
 // Qwen2.5-VL image preprocessing: image bytes -> pre-flattened pixel_values [n_patches, channels*temporal*patch*patch] + grid_thw
@@ -32,6 +33,9 @@ type QwenPreprocessConfig struct {
 	// (x/255 - mean)/std. The two differ in the last bit for many byte values at mean = std = 0.5, so a "bit-exact vs HF" claim needs
 	// the fused form. Set by LoadQwen3PreprocessConfig; the Qwen2.5-VL loader leaves it false, so that path's pixel_values are unchanged.
 	FusedNormalize bool
+	// FramesInBudget marks a Qwen3-VL video config (LoadQwen3VideoPreprocessConfig): MinPixels and MaxPixels bound a
+	// clip's frames x height x width, not one frame's area.
+	FramesInBudget bool
 }
 
 // QwenDefaultPreprocess returns the standard Qwen2.5-VL processor config (patch 14,
@@ -142,6 +146,10 @@ func Qwen35FamilyPreprocessConfig() QwenPreprocessConfig {
 
 // ParseQwen3PreprocessConfig is LoadQwen3PreprocessConfig on the file's bytes.
 func ParseQwen3PreprocessConfig(raw []byte) (QwenPreprocessConfig, error) {
+	return parseQwen3Preprocess(raw, false)
+}
+
+func parseQwen3Preprocess(raw []byte, framesInBudget bool) (QwenPreprocessConfig, error) {
 	var pc struct {
 		Size struct {
 			Shortest int `json:"shortest_edge"`
@@ -170,6 +178,7 @@ func ParseQwen3PreprocessConfig(raw []byte) (QwenPreprocessConfig, error) {
 		Mean:           [3]float32{pc.ImageMean[0], pc.ImageMean[1], pc.ImageMean[2]},
 		Std:            [3]float32{pc.ImageStd[0], pc.ImageStd[1], pc.ImageStd[2]},
 		FusedNormalize: true,
+		FramesInBudget: framesInBudget,
 	}
 	if err := cfg.checkLimits(); err != nil {
 		return QwenPreprocessConfig{}, fmt.Errorf("multimodal(qwen3): %w", err)
@@ -205,11 +214,19 @@ func (c QwenPreprocessConfig) checkLimits() error {
 	case c.PatchSize > qwenMaxPatchFactor || c.MergeSize > qwenMaxPatchFactor || c.PatchSize*c.MergeSize > qwenMaxPatchFactor || c.TemporalPatchSize > qwenMaxTemporalPatch:
 		return fmt.Errorf("preprocessor_config patch_size %d, merge_size %d, temporal_patch_size %d: patch_size*merge_size may be at most %d and temporal_patch_size at most %d",
 			c.PatchSize, c.MergeSize, c.TemporalPatchSize, qwenMaxPatchFactor, qwenMaxTemporalPatch)
-	case c.MaxPixels > qwenMaxPixelBudget || c.MinPixels > c.MaxPixels:
+	case c.MaxPixels > c.maxBudget() || c.MinPixels > c.MaxPixels:
 		return fmt.Errorf("preprocessor_config pixel budget %d to %d: want the minimum at most the maximum, and the maximum at most %d",
-			c.MinPixels, c.MaxPixels, qwenMaxPixelBudget)
+			c.MinPixels, c.MaxPixels, c.maxBudget())
 	}
 	return nil
+}
+
+// maxBudget is the largest MaxPixels c may declare: one image's limit, or a clip's for a video config.
+func (c QwenPreprocessConfig) maxBudget() int {
+	if c.FramesInBudget {
+		return MaxVideoPixels
+	}
+	return qwenMaxPixelBudget
 }
 
 // qwenMaxAspect is the aspect ratio past which HF's smart_resize raises instead of returning a size.
@@ -338,7 +355,26 @@ func qwenResizeNormalize(img image.Image, h, w, hb, wb int, cfg QwenPreprocessCo
 	if hb != h || wb != w {
 		resized = qwenBicubicU8(src, h, w, hb, wb)
 	}
-	out := make([]float32, hb*wb*3)
+	return qwenNormalize(resized, cfg)
+}
+
+// qwenVideoResizeNormalize is qwenResizeNormalize for a video frame: transformers' video processors resize with
+// torchvision's antialiased bicubic (imgproc.ResizeBicubicAA, bit-identical to it), not PIL's.
+func qwenVideoResizeNormalize(img image.Image, h, w, hb, wb int, cfg QwenPreprocessConfig) []float32 {
+	src := extractRGB[uint8](img, h, w)
+	if hb != h || wb != w {
+		src = imgproc.ResizeBicubicAA(src, h, w, hb, wb)
+	}
+	resized := make([]float32, len(src))
+	for i, v := range src {
+		resized[i] = float32(v)
+	}
+	return qwenNormalize(resized, cfg)
+}
+
+// qwenNormalize rescales a 0..255 HWC buffer and normalises it with cfg's mean and std.
+func qwenNormalize(resized []float32, cfg QwenPreprocessConfig) []float32 {
+	out := make([]float32, len(resized))
 	if cfg.FusedNormalize {
 		// HF torchvision backend: mean/std are pre-multiplied by 255 in f32, then (x - m)/s.
 		var m, sd [3]float32
