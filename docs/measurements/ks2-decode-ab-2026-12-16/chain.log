@@ -1,0 +1,36 @@
+START ks2-0.5B 2026-12-16T21:22:21-08:00 load 0.16 2.11 4.41 MemAvailable 59294 MiB boost 1
+END ks2-0.5B rc 0 2026-12-16T21:34:45-08:00, 12 min in
+KS2     0.3s 0.5B loaded $HOME/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf; kv [{Cache:cpu Requested:auto Delivered:f16 Reason:auto is f16 on the CPU for this family}]; decode path cpu (int4) [int4 layout: can
+KS2    69.9s PAIR 0.5B 0: A 19.576 B 17.517 ms/tok, K·Q share 1-B/A = 0.1052
+KS2   200.5s PAIR 0.5B 1: A 19.149 B 17.528 ms/tok, K·Q share 1-B/A = 0.0846
+KS2   330.5s PAIR 0.5B 2: A 18.917 B 17.431 ms/tok, K·Q share 1-B/A = 0.0785
+KS2   469.4s PAIR 0.5B 3: A 19.220 B 17.414 ms/tok, K·Q share 1-B/A = 0.0940
+KS2   611.1s PAIR 0.5B 4: A 19.250 B 17.642 ms/tok, K·Q share 1-B/A = 0.0835
+KS2   744.5s PAIR 0.5B 5: A 18.982 B 17.490 ms/tok, K·Q share 1-B/A = 0.0786
+KS2   744.5s DONE 0.5B pairs 6 ratios [0.8948183156805304 0.9153718828121274 0.921465378940062 0.9060148079781205 0.9164869168482986 0.9214279169911586]
+--- PASS: TestKS2_kqShareAB (744.50s)
+START ks2-1.5B 2026-12-16T21:35:29-08:00 load 7.60 10.11 8.38 MemAvailable 59296 MiB boost 1
+END ks2-1.5B rc 0 2026-12-16T22:06:59-08:00, 44 min in
+KS2     0.7s 1.5B loaded $HOME/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf; kv [{Cache:cpu Requested:auto Delivered:f16 Reason:auto is f16 on the CPU for this family}]; decode path cpu (int4) [int4 layout: can
+KS2   253.1s PAIR 1.5B 0: A 49.224 B 45.835 ms/tok, K·Q share 1-B/A = 0.0688
+KS2   578.9s PAIR 1.5B 1: A 49.186 B 45.674 ms/tok, K·Q share 1-B/A = 0.0714
+KS2   912.5s PAIR 1.5B 2: A 48.798 B 45.910 ms/tok, K·Q share 1-B/A = 0.0592
+KS2  1235.2s PAIR 1.5B 3: A 48.707 B 45.723 ms/tok, K·Q share 1-B/A = 0.0613
+KS2  1563.9s PAIR 1.5B 4: A 49.006 B 45.698 ms/tok, K·Q share 1-B/A = 0.0675
+KS2  1889.7s PAIR 1.5B 5: A 48.799 B 45.800 ms/tok, K·Q share 1-B/A = 0.0615
+KS2  1889.7s DONE 1.5B pairs 6 ratios [0.9311505875536147 0.9285976315303297 0.940834539143079 0.9387175067461356 0.9324964667242164 0.9385359134481314]
+--- PASS: TestKS2_kqShareAB (1889.71s)
+START ks5a-1.5B-3900 2026-12-16T22:08:11-08:00 load 7.57 15.28 15.79 MemAvailable 59166 MiB boost 1
+END ks5a-1.5B-3900 rc 0 2026-12-16T22:27:12-08:00, 64 min in
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@3900): mean ON 51.98 OFF 54.89 ms/tok | paired median 1.058x (min 1.019 max 1.072, n=5)
+--- PASS: TestCPURoofline_decodeAttnHeadsAB (1140.82s)
+    --- PASS: TestCPURoofline_decodeAttnHeadsAB/1.5B@3900 (1140.82s)
+START ks5b-1.5B-128 2026-12-16T22:28:36-08:00 load 7.93 23.81 24.80 MemAvailable 59179 MiB boost 1
+END ks5b-1.5B-128 rc 0 2026-12-16T22:29:15-08:00, 66 min in
+    ks2_kq_ab_test.go:145: matmul width 12 vs default (1.5B@128): mean ON 38.26 OFF 40.34 ms/tok | paired median 1.056x (min 1.045 max 1.060, n=5)
+--- PASS: TestKS5b_widthAB (39.16s)
+START ks5b-phi3-128 2026-12-16T22:30:01-08:00 load 7.56 20.67 23.66 MemAvailable 59187 MiB boost 1
+END ks5b-phi3-128 rc 0 2026-12-16T22:31:41-08:00, 69 min in
+    ks2_kq_ab_test.go:145: matmul width 12 vs default (phi3-mini@128): mean ON 92.04 OFF 95.17 ms/tok | paired median 1.035x (min 1.031 max 1.036, n=5)
+--- PASS: TestKS5b_widthAB (99.73s)
+CHAIN END 2026-12-16T22:31:41-08:00 69 min

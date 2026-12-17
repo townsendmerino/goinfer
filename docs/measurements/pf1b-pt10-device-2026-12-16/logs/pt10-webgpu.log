@@ -1,0 +1,15 @@
+=== RUN   TestAttnOutputGateResidentParityWebGPU
+=== RUN   TestAttnOutputGateResidentParityWebGPU/minicpm5_moe/int8int8
+    attn_fidelity_test.go:572: NIGHT5 argmax differs at pos 9: cpu=100 webgpu=73 cos=0.956035
+    attn_fidelity_test.go:572: NIGHT5 argmax agree 23/24
+    attn_fidelity_test.go:574: minicpm5_moe/int8int8: path=webgpu:vulkan-resident (int8int8) worst cos=0.999977 relL2=0.007568 (bars 0.9999, 0.02)
+    attn_fidelity_test.go:579: minicpm5_moe/int8int8: near-tie position 9 cos=0.956035 relL2=0.2949 (floor 0.95)
+=== RUN   TestAttnOutputGateResidentParityWebGPU/minicpm5_moe/int4
+    attn_fidelity_test.go:572: NIGHT5 argmax agree 24/24
+    attn_fidelity_test.go:574: minicpm5_moe/int4: path=webgpu:vulkan-resident (int4) worst cos=0.999968 relL2=0.008039 (bars 0.9999, 0.02)
+--- PASS: TestAttnOutputGateResidentParityWebGPU (5.46s)
+    --- PASS: TestAttnOutputGateResidentParityWebGPU/minicpm5_moe/int8int8 (3.45s)
+    --- PASS: TestAttnOutputGateResidentParityWebGPU/minicpm5_moe/int4 (1.73s)
+PASS
+ledger: 13 Context(s) closed in this run
+ok  	github.com/townsendmerino/goinfer/backend/webgpu	5.542s

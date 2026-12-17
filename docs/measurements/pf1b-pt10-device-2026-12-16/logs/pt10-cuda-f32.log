@@ -1,0 +1,17 @@
+=== RUN   TestQwen35ResidentParityCUDA
+=== RUN   TestQwen35ResidentParityCUDA/env
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 6836 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6838 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 6838 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+[resident] BuildResident declined (ok=false err=resident path declined: cuda: layer 0: MoE experts are "int8"/"int8" — the resident MoE GEMVs are int4-only (load with Quant: "int4")) — continuing on the CPU/staged path
+cuda: prefill width 2048 rows (9 MiB of scratch; 6838 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows
+[resident] BuildResident declined (ok=false err=resident path declined: cuda: MoE int4 needs moeInter(24) and hidden(32) both multiples of 32) — continuing on the CPU/staged path
+    qwen35_resident_parity_test.go:103: qwen3.5 did not go resident (BuildResident refused) — decode path "cpu (native) — requested cuda → running on cpu: cuda: MoE int4 needs moeInter(24) and hidden(32) both multiples of 32, and cuda has no staged decode path"; decline: cuda: MoE int4 needs moeInter(24) and hidden(32) both multiples of 32
+--- FAIL: TestQwen35ResidentParityCUDA (1.51s)
+    --- FAIL: TestQwen35ResidentParityCUDA/env (1.48s)
+FAIL
+ledger: 6 device(s) released in this run
+FAIL	github.com/townsendmerino/goinfer/backend/cuda	1.569s
+FAIL
+exit status 1

@@ -46,6 +46,28 @@ func StreamLayers(w *darch.Weights, arch *darch.Architecture, sink *StreamWriter
 	return nil
 }
 
+// storedLayers is w.Layers cut to the layers a streaming build writes: a looped decoder's physical layers (darch.Loop),
+// whose later visits share their weights, else all of them. The bundle head counts the same (StoredLayers).
+func storedLayers(w *darch.Weights, arch *darch.Architecture) []darch.LayerWeights {
+	if arch.Loop != nil {
+		return w.Layers[:arch.Loop.PhysLayers]
+	}
+	return w.Layers
+}
+
+// loadResidentLayers runs load for the stored layers in parallel (storedLayers), then points every later visit of a looped
+// decoder at its physical layer's weights (darch.Architecture.WeightLayerOf), so the visits share one copy.
+func loadResidentLayers(w *darch.Weights, arch *darch.Architecture, abort <-chan struct{}, load func(i int) error) error {
+	n := len(storedLayers(w, arch))
+	if err := ParallelLayers(n, abort, load); err != nil {
+		return err
+	}
+	for i := n; i < len(w.Layers); i++ {
+		w.Layers[i] = w.Layers[arch.WeightLayerOf(i)]
+	}
+	return nil
+}
+
 // ForExperts runs one(e) for each of a MoE layer's n experts. Building for a sink it fans them out across cores:
 // streamLayers builds a MoE one layer at a time, and the experts are most of that layer. With no sink it runs them in
 // order, because a resident build already runs one layer per core and nesting the two would multiply the transients.

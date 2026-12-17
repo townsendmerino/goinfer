@@ -381,6 +381,9 @@ var museGlimmerTensorSchema = archparts.TensorSchema{
 	DownProj:     "mlp.down_proj.weight",
 	PreMLPNorm:   "pre_feedforward_layernorm.weight",
 	PostMLPNorm:  "post_feedforward_layernorm.weight",
+
+	WeightlessQKNorm:   true,
+	CenteredLayerNorms: true,
 }
 
 // qwen2MoeTensorSchema: qwen2 attention (q/k/v bias) with the FFN replaced by a sparse MoE (router mlp.gate + per-expert
@@ -446,6 +449,13 @@ var Glm4MoETensorSchema = archparts.TensorSchema{
 	SharedDown: "mlp.shared_experts.down_proj.weight",
 	// SharedExpertGate empty: GLM adds the shared expert ungated.
 }
+
+// MiniCPM5MoeTensorSchema is Glm4MoETensorSchema with MiniCPM5-MoE's per-head interleaved [query ‖ gate] q_proj.
+var MiniCPM5MoeTensorSchema = func() archparts.TensorSchema {
+	s := Glm4MoETensorSchema
+	s.QGateInterleaved = true
+	return s
+}()
 
 // DeepseekTensorSchema — DeepseekTensorSchema: DeepseekTensorSchema: DeepSeek-V2/V3 (MLA). The attention tensors are the MLA set
 // (q_a/q_b/kv_a/kv_b + the two latent layernorms), loaded by loadDeepseekAttn rather

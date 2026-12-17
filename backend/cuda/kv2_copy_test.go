@@ -511,3 +511,61 @@ func kv2WideFixture(t *testing.T, dir string, ctx int) string {
 	}
 	return out
 }
+
+// scopedGen generates up to n tokens for prompt under sc, greedy, and returns them with the generation's counters.
+func (g *kv2Rig) scopedGen(sc decoder.KVScope, prompt []int, n int) ([]int, *decoder.Generation) {
+	g.t.Helper()
+	ch, gen := g.m.Generate(decoder.WithKVScope(g.ctx, sc), prompt, n, decoder.SamplingParams{})
+	var out []int
+	for id := range ch {
+		out = append(out, id)
+	}
+	if err := gen.Err(); err != nil {
+		g.t.Fatalf("generate: %v", err)
+	}
+	return out, gen
+}
+
+// TestSideCall_cudaReadOnlyKeepsMainSlot is PF1b on the CUDA resident's own slot pool (the fast alias, the
+// X-Goinfer-KV-Read-Only header and jobs all reach the engine as KVScope.ReadOnly, which
+// internal/app/serveapp's TestSideCall_fastAliasAndHeaderSetReadOnlyScope pins): with two slots, read-only side calls
+// share one ephemeral slot and never evict the active conversation, whose next turn reuses its whole history and
+// replies as a cold run does.
+func TestSideCall_cudaReadOnlyKeepsMainSlot(t *testing.T) {
+	path := modelPath("qwen2.5-coder-0.5b-instruct-q4_k_m.gguf")
+	requireDeviceAndFile(t, path)
+	opts := decoder.Options{ResidentKVSlots: 2, ResidentContext: 2048}
+
+	t.Run("side calls leave the active conversation", func(t *testing.T) {
+		g := kv2Load(t, path, opts)
+		main1 := g.toks(320, 11)
+		r1, _ := g.scopedGen(decoder.KVScope{}, main1, 8)
+		g.scopedGen(decoder.KVScope{ReadOnly: true}, g.toks(96, 21), 6)
+		g.scopedGen(decoder.KVScope{ReadOnly: true}, g.toks(112, 22), 6)
+
+		main2 := append(append(slices.Clone(main1), r1...), g.toks(48, 12)...)
+		got, g2 := g.scopedGen(decoder.KVScope{}, main2, 8)
+		if want := len(main1) + len(r1); g2.PrefillReused != want {
+			t.Fatalf("main turn 2 reused %d tokens after two read-only side calls, want %d", g2.PrefillReused, want)
+		}
+		cold := kv2Load(t, path, decoder.Options{ResidentKVSlots: 1, ResidentContext: 2048})
+		want, _ := cold.scopedGen(decoder.KVScope{}, main2, 8)
+		if !slices.Equal(got, want) {
+			t.Fatalf("main turn 2 reply %v differs from cold %v", got, want)
+		}
+	})
+
+	t.Run("cascading side calls on a full pool displace one conversation at most", func(t *testing.T) {
+		g := kv2Load(t, path, opts)
+		g.scopedGen(decoder.KVScope{}, g.toks(320, 61), 8)
+		convB1 := g.toks(320, 71)
+		rB1, _ := g.scopedGen(decoder.KVScope{}, convB1, 8)
+		for i := range 3 {
+			g.scopedGen(decoder.KVScope{ReadOnly: true}, g.toks(80+i*16, uint32(80+i)), 6)
+		}
+		convB2 := append(append(slices.Clone(convB1), rB1...), g.toks(32, 72)...)
+		if _, gB2 := g.scopedGen(decoder.KVScope{}, convB2, 6); gB2.PrefillReused != len(convB1)+len(rB1) {
+			t.Fatalf("conv B turn 2 reused %d after three side calls, want %d", gB2.PrefillReused, len(convB1)+len(rB1))
+		}
+	})
+}

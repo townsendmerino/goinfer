@@ -9,12 +9,13 @@
     "internal/runtime/families/arch_flint.go",
     "decoder/flint_parity_test.go",
     "decoder/config/config_flint.go",
-    "decoder/config/config_laguna.go"
+    "decoder/config/config_laguna.go",
+    "decoder/config/mlp_layer_types.go"
   ],
   "programs": [
     "testdata/flint-tiny"
   ],
-  "deps_hash": "sha256:23bb8c155ce50c09a4ff355dd91ddc1701b2e635453da2810d0dab11d18025ff",
+  "deps_hash": "sha256:717f6f52088ced13608e1285bf8a33c1b86d8fd316c3ac0b7be14aa0e8b55f4f",
   "status": "experimental",
   "validated_at": "9982a0e8b",
   "date": "2026-12-15",

@@ -1,0 +1,29 @@
+=== RUN   TestQwen35ResidentParityCUDA
+=== RUN   TestQwen35ResidentParityCUDA/env
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 6836 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6838 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 6838 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6704 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6838 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows
+cuda: prefill width 2048 rows (69 MiB of scratch; 6704 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    qwen35_resident_parity_test.go:105: resident decode path: cuda-resident (int4)
+    qwen35_resident_parity_test.go:153:   tok    1: cosine=1.000000 maxAbs=0.0004855 argmax_match=true
+    qwen35_resident_parity_test.go:153:   tok    2: cosine=1.000000 maxAbs=4.256e-05 argmax_match=true
+    qwen35_resident_parity_test.go:153:   tok    4: cosine=0.999995 maxAbs=0.006054 argmax_match=true
+    qwen35_resident_parity_test.go:153:   tok    8: cosine=1.000000 maxAbs=0.0001562 argmax_match=true
+    qwen35_resident_parity_test.go:153:   tok   16: cosine=0.999998 maxAbs=0.003558 argmax_match=true
+    qwen35_resident_parity_test.go:153:   tok   64: cosine=0.999996 maxAbs=0.005105 argmax_match=true
+    qwen35_resident_parity_test.go:153:   tok  128: cosine=0.999996 maxAbs=0.007482 argmax_match=true
+    qwen35_resident_parity_test.go:156:   worst cosine over 128 tokens: 0.592714 (tok1 1.000000, drift 0.4073); argmax agree 127/128
+    qwen35_resident_parity_test.go:164: cosine DRIFTS over the run: tok1 1.000000 → worst 0.592714 (Δ0.4073). The recurrent state compounds; a decaying cosine is a wiring error, not quantization noise
+    qwen35_resident_parity_test.go:168: worst cosine 0.592714 < 0.95 — below the resident-path floor the other families hold
+    qwen35_resident_parity_test.go:196:   replay of the first 16 tokens after Reset: worst self-cosine 1.000000000
+--- FAIL: TestQwen35ResidentParityCUDA (2.30s)
+    --- FAIL: TestQwen35ResidentParityCUDA/env (2.21s)
+FAIL
+ledger: 8 device(s) released in this run
+FAIL	github.com/townsendmerino/goinfer/backend/cuda	2.350s
+FAIL
+exit status 1

@@ -42,6 +42,8 @@ func ggufMiniCPM5MoeConfig(g *gguf.GGUFFile) (*Config, error) {
 		NSharedExperts:      u("expert_shared_count"),
 		FirstKDenseReplace:  u("leading_dense_block_count"),
 		RoutedScalingFactor: scale,
+		NGroup:              u("expert_group_count"),      // absent ⇒ 0 (no group limiting)
+		TopkGroup:           u("expert_group_used_count"), // absent ⇒ 0
 		NormTopKProb:        &normTopK,
 		HiddenAct:           "silu",
 		VocabSize:           ggufVocabSize(g),

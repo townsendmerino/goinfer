@@ -19,6 +19,9 @@ type TensorSchema struct {
 	QProj, KProj, VProj, OProj string
 	// GProj is Laguna's attention output gate (g_proj). "" = the family has none.
 	GProj string
+	// QGateInterleaved: QProj holds each head's query rows followed by its gate rows ([q_h ‖ gate_h] per head, 2*qDim rows,
+	// MiniCPM5-MoE's q_proj, or self_attn.q_gate_proj), which the loader splits into QProj and GProj.
+	QGateInterleaved bool
 	// AttnSinks is Flint's per-query-head attention sink logit (self_attn.softmax_offset,
 	// with AttnSinksAlt = self_attn.sinks for older checkpoints). "" = none.
 	AttnSinks, AttnSinksAlt    string
@@ -27,6 +30,11 @@ type TensorSchema struct {
 	PreAttnNorm, PostAttnNorm  string
 	GateProj, UpProj, DownProj string
 	PreMLPNorm, PostMLPNorm    string
+	// WeightlessQKNorm gives a family with QKNorm and no QNorm/KNorm tensors unit QK-norm weights (Muse Glimmer).
+	WeightlessQKNorm bool
+	// CenteredLayerNorms marks the four per-layer norms as stored w and applied as (1+w); the loader folds the +1 in.
+	// FinalNorm is unaffected.
+	CenteredLayerNorms bool
 	// PreAttnNormLinear, PostAttnNormLinear, PreMLPNormLinear and PostMLPNormLinear override the corresponding suffix above
 	// on layers where isLinearLayer(i) is true, as a group, not per field. buildWeightsFromSafetensors ORs the four into one
 	// hasLinearNormOverride flag; if any is non-empty, all four replace the generic suffixes on linear layers, and a field

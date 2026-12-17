@@ -567,7 +567,7 @@ func TestResidentFeatures_derivation(t *testing.T) {
 		{"attn-softcap", func(a *darch.Architecture) { a.AttnLogitSoftcap = 30 }, darch.FeatAttnLogitSoftcap},
 		{"sandwich", func(a *darch.Architecture) { a.NormPlacement = darch.NormSandwich4 }, darch.FeatSandwichNorm},
 		{"post-norm-eps", func(a *darch.Architecture) { a.NormEps = 1e-5; a.PostNormEps = 1e-8 }, darch.FeatPostNormEps},
-		{"looped-layers", func(a *darch.Architecture) { a.LoopLayers = 2 }, darch.FeatLoopedLayers},
+		{"looped-layers", func(a *darch.Architecture) { a.Loop = &darch.Loop{PhysLayers: 2} }, darch.FeatLoopedLayers},
 		{"layer-norm", func(a *darch.Architecture) { a.Norm = darch.NormLayer }, darch.FeatLayerNorm},
 		{"parallel-block", func(a *darch.Architecture) { a.NormPlacement = darch.NormParallel }, darch.FeatParallelBlock},
 		{"nope", func(a *darch.Architecture) { a.LayerNoPE = func(int) bool { return true } }, darch.FeatNoPE},

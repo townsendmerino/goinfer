@@ -65,6 +65,9 @@ func TestMiniCPM5MoeTiny_textParity(t *testing.T) {
 	if cos < 0.99999 {
 		t.Fatalf("cosine=%.8f < 0.99999", cos)
 	}
+	if maxAbs > 1e-5 {
+		t.Fatalf("maxAbs=%.3e > 1e-5", maxAbs)
+	}
 
 	cont := []int{gotArgmax}
 	cur := gotArgmax
