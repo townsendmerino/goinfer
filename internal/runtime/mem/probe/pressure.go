@@ -55,10 +55,10 @@ type PressureSample struct {
 	PSISomeAvg10, PSIFullAvg10     float64
 	PSISomeTotalUS, PSIFullTotalUS uint64
 	PSIKnown                       bool
-	// CgroupPSIFullTotalUS is the full-stall total of this process's own cgroup. It is separate from PSIFullTotalUS because
-	// a stall confined to one cgroup need not move the system-wide counter.
-	CgroupPSIFullTotalUS uint64
-	CgroupPSIKnown       bool
+	// CgroupPSISomeTotalUS and CgroupPSIFullTotalUS are the stall totals of this process's own cgroup. They are separate
+	// from the system-wide totals because a stall confined to one cgroup need not move the system-wide counters.
+	CgroupPSISomeTotalUS, CgroupPSIFullTotalUS uint64
+	CgroupPSIKnown                             bool
 }
 
 // ReadPressure samples active memory pressure and swap I/O counters. ok is false where the platform
@@ -131,8 +131,8 @@ func parseLinuxPSI(text string) (someAvg10, fullAvg10 float64, someTotalUS, full
 
 // mergeCgroupPSI folds cgroup v2 memory.pressure into s and reports whether it read any. It reads the process's cgroup and
 // every ancestor up to the root of the mounted hierarchy (inside a cgroup namespace that root is the container's own
-// cgroup), raising s's averages to the highest it finds. The nearest cgroup's full-stall total goes to
-// CgroupPSIFullTotalUS; the system-wide totals are left alone.
+// cgroup), raising s's averages to the highest it finds. The nearest cgroup's stall totals go to
+// CgroupPSISomeTotalUS and CgroupPSIFullTotalUS; the system-wide totals are left alone.
 func mergeCgroupPSI(s *PressureSample, cgroupText string, readFile func(relPath string) (string, error)) bool {
 	cur, ok := parseCgroupPath(cgroupText)
 	if !ok {
@@ -141,11 +141,11 @@ func mergeCgroupPSI(s *PressureSample, cgroupText string, readFile func(relPath 
 	found := false
 	for {
 		if raw, err := readFile(path.Join(strings.TrimPrefix(cur, "/"), "memory.pressure")); err == nil {
-			if sa, fa, _, ft, ok := parseLinuxPSI(raw); ok {
+			if sa, fa, st, ft, ok := parseLinuxPSI(raw); ok {
 				s.PSISomeAvg10, s.PSIFullAvg10 = max(s.PSISomeAvg10, sa), max(s.PSIFullAvg10, fa)
 				s.PSIKnown = true
 				if !s.CgroupPSIKnown {
-					s.CgroupPSIFullTotalUS, s.CgroupPSIKnown = ft, true
+					s.CgroupPSISomeTotalUS, s.CgroupPSIFullTotalUS, s.CgroupPSIKnown = st, ft, true
 				}
 				found = true
 			}
@@ -209,6 +209,14 @@ func parseLinuxSwapsZramOnly(text string) (zramOnly, hasSwap bool) {
 	return n > 0 && allZram, n > 0
 }
 
+// PSICriticalFullPct and PSICriticalSomePct are the shares of time stalled on memory (full: every runnable task; some: at
+// least one) at which Linux pressure is critical: classifyLinuxPressure applies them to avg10, the load guard to the stall
+// counted since it armed.
+const (
+	PSICriticalFullPct = 10.0
+	PSICriticalSomePct = 25.0
+)
+
 // classifyLinuxPressure derives a PressureLevel from Linux PSI avg10 percentages; the thresholds sit well below
 // systemd-oomd's 80% PSI kill line. How full swap is does not enter: a full device can be idle. swapOK with no PSI reads as
 // normal, so a kernel without PSI still has a level.
@@ -216,7 +224,7 @@ func classifyLinuxPressure(someAvg10, fullAvg10 float64, psiOK, swapOK bool) Pre
 	switch {
 	case !psiOK && !swapOK:
 		return PressureUnknown
-	case psiOK && (fullAvg10 >= 10.0 || someAvg10 >= 25.0):
+	case psiOK && (fullAvg10 >= PSICriticalFullPct || someAvg10 >= PSICriticalSomePct):
 		return PressureCritical
 	case psiOK && (fullAvg10 >= 2.0 || someAvg10 >= 10.0):
 		return PressureWarn

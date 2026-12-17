@@ -44,9 +44,15 @@ Loading (the load itself and the sidecar build before it), polled every 500 ms, 
 - **macOS:** the same pressure and I/O-rate trips, and the same system disk swap limit. There is no per-process disk-swap
   figure on macOS, and `task_vm_info.compressed` is not a substitute.
 - **Linux with disk swap:** the process's own `VmSwap` (with descendants) up 512 MB, or `GOINFER_SWAP_GUARD` MB; critical
-  PSI; system swap up 4,096 MB as a backstop. No system-wide I/O-rate trip: other processes drive those counters. Where
+  PSI, judged from the stall totals counted since the guard armed; system swap up 4,096 MB as a backstop. No system-wide I/O-rate trip: other processes drive those counters. Where
   `VmSwap` cannot be read, system swap at the 512 MB threshold.
-- **Linux with zram only:** critical PSI, and the full-and-filling trip.
+- **Linux with zram only:** critical PSI (judged as above), and the full-and-filling trip.
+
+On Linux the load guard does not read the kernel's avg10. It differences the PSI `total` counters (system-wide and the
+process's cgroup) over the last 10 s, never reaching back past the reading taken when it armed, and applies avg10's
+critical thresholds (some 25%, full 10%) to that share. Stall from before the guard armed, such as the load's own page-cache
+pre-read, cannot trip it (`docs/measurements/pt21-pressure-guard-26b-load-2026-12-16/README.md`). Without totals it falls
+back to avg10. The serving guard reads avg10.
 
 ## What has not been shown
 

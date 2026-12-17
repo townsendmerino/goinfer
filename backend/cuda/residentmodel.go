@@ -38,6 +38,7 @@ type residentModel interface {
 	MoECacheSlotsRequest() int
 	MoEExpertsUnpinned() bool
 	MmapByteOffset(b []byte) (int64, bool)
+	GiwPath() string
 	OpenKQuant() (*decoder.KQuantReader, error)
 	Plan(backend string, freeBytes int64, req fit.PlanRequest) fit.Plan
 	PlanSlack(backend string) int64

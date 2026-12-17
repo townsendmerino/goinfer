@@ -2,6 +2,8 @@
 
 A read-only diagnosis, asked for by the maintainer on 2026-12-16 ("Yes, diagnose it"). No threshold, guard code or flag was
 changed, and the guard was never bypassed. This record proposes options and implements none of them.
+The maintainer then chose options 1 and 4; their implementation and measurements are the last section, "Follow-up, same
+day".
 
 ## Question
 
@@ -158,3 +160,68 @@ Each option changes a guard rule or threshold, which is the maintainer's call.
 **Recommendation:** 1 with 2. Measure stall from the arming sample, and require it to be sustained, while leaving the
 VmSwap and backstop trips as they are. Together these remove both modes seen here, and the guard keeps catching swap,
 which it is there to prevent. 4 is worth doing separately for load time.
+
+## Follow-up, same day: options 1 and 4, implemented and measured
+
+The maintainer chose options 1 and 4 together on 2026-12-16. Option 1: the load guard judges PSI by stall accumulated
+since it armed, over the 10 s that avg10 covers, and never by avg10 carried in from before arming. The thresholds and
+every other trip are unchanged. Option 4: the CUDA expert cache's pinned fill reads each member from the `.giw` with
+`pread` instead of through the mapping. Both are in the branch `pt21-guard-load-fix`. Its PR names the commits.
+
+Setup is as above: RTX 2070 SUPER 8 GB, driver 620.70.06, `gemma-4-26B_q4_0-it.gguf` loaded through its
+`int4.cuda.v19.giw` sidecar from `~/models` (NVMe), greedy, 16 tokens, the photo server paused, and the timing lock held.
+Each load started at a 1-minute load average between 0.8 and 3.0 (16 cores), with at least 59 GB of `MemAvailable`. Binaries:
+- B0 is `origin/main` d74b2ebf8, the base of the branch.
+- B1 is the branch with both changes (6b471b4d2).
+- B2 is B1 plus a candidate that skipped the pre-read; it was dropped, see below.
+
+`run2.sh` drives the loads ("cold" drops the sidecar and the gguf from the page cache, "warm" reads the sidecar once first).
+`summ2.py` prints the table below from `fix/*.out.txt` and the 0.5 s samples beside them. Its "since-arming" column is the
+fixed guard's reading over the sample: the worst 10 s window after arming as a percentage of the critical line, where
+100% or more trips.
+
+| loads | pre-read | load (guard armed) | tripped | since-arming worst | VmSwap peak | swap pages in/out over the load |
+|---|---|---|---|---|---|---|
+| PT21 warm (B0's parent 933df4e9e, above) | 127.3 s | aborted | **yes** | **183%** | 0 MB | 0/128 |
+| PT21 cold (same) | 200.0 s | 19.83 s | no | 1% | 0 MB | 0/640 |
+| B0 cold, then warm ×2 (`series-01`, `-02`, `-12`) | 164.8 s; none | 12.71; 12.61, 12.64 s | 0 of 3 | 0% | 0 MB | 0/0 |
+| B1 cold (`series-03`, `abba-01`, `abba-07`) | 164.8, 173.5, 166.8 s | 12.74, 16.79, 12.90 s | 0 of 3 | 0–5% | 0 MB | 0/0 |
+| **B1 warm series** (`series-04` to `-11`) | none | 12.655–12.698 s, mean 12.681 | **0 of 8** | 0% | 0 MB | at most 1/0 |
+| B1 warm (`abba-02`, `-08`) | none | 12.82, 12.65 s | 0 of 2 | 0–3% | 0 MB | 0/0 |
+| B2 cold (`abba-03`, `-05`) | 158.7, 167.5 s | 21.81, 12.92 s | 0 of 2 | 2–6% | 0 MB | 0/0, 33/0 |
+| B2 warm (`abba-04`, `-06`) | none | 12.71, 12.62 s | 0 of 2 | 0% | 0 MB | 0/0, 1/0 |
+
+**The guard change removes the at-arming trips (kind A) and not the mid-build ones (kind B).** Replayed through the fixed
+rule, PT21's tripped warm load still trips. Its stall arrived after arming: 1.8 s of full stall between 140.7 s and
+144.2 s, during the pinned allocation, while kswapd evicted the sidecar's pages and the load refaulted them. The fixed
+rule crosses full 10% at 143.2 s, 0.7 s before the old rule tripped. Of the 7 trips listed under "What happened", 2 were
+kind A, which the fix removes, and 5 were kind B, which it does not. Option 2 (require the stall to be sustained), or a
+threshold change, is what would decide kind B. Both need the maintainer's word and are not part of this change.
+
+**Today's 20 loads cannot show kind B either way, because the box was not in PT21's state.** A warm read stayed
+resident: `fincore` showed all 13.6 GB of the sidecar cached, against 2.8 GB in PT21. kswapd stole nothing in 15 of the
+20 loads, and B0 did not trip either (0 of 3). The first loads of the run (`abba-01` to `-03`) did see reclaim,
+0.3–2.2 M kswapd steals and up to 190 k refaults, and reached at most 5% of the line. The 0-of-8 warm series shows that
+the new binary loads cleanly and the fixed rule does not trip spuriously. It is not evidence that the PT21 condition is
+fixed.
+
+**The pread fill made no measured difference to load time.** Warm loads read 12.681 s mean on B1 (8 loads, range 0.043 s)
+against 12.61 and 12.64 s on B0, and cold-after-pre-read loads read 12.74 s on B1 against 12.71 s on B0. Both are within
+0.6%. It changes where a refault happens, in `read` rather than in a fault on the mapping. It does not stop kswapd
+evicting the file, and the kernel counts a read refault of a workingset page as memory stall just as it counts a fault.
+
+**The pre-read stays.** It is not part of the CUDA load. It is the sidecar's freshness self-check: it calls
+`decoder.selfCheck`, which loads the `.giw` on the CPU backend before the CUDA load starts, so the guard has not armed
+yet. A stack taken at the read shows the path:
+`modelload.Load → EnsureSidecarForLoad → sidecar.CacheFresh → selfCheck → Load(Backend "cpu") → prepareColdLoad`.
+
+The pre-read costs what the disk costs. 14.6 GB at the 87 MB/s measured above is 168 s, and the cold pre-reads read
+158.7–173.5 s.
+
+B2's "skip the read-first when the backend builds its own copy" never fired, because the backend at that point is the
+self-check's CPU backend: B2's cold loads still pre-read (158.7 and 167.5 s). Making the skip fire would move the same disk
+read into the guarded build. B1's one cold build that refaulted (`abba-01`) took 16.8 s, against 12.7 s once cached. That
+puts the read inside the guard's window, which is the opposite of what this change is for.
+
+The pinned cache cannot be allocated before a read that happens in an earlier, separate load. Whether the freshness
+check needs a whole CPU load of a 14.6 GB bundle is a separate question, and is not taken up here.

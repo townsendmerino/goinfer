@@ -152,6 +152,48 @@ func (w *swapWindow) add(p swapPoint, window time.Duration) (da, db int64) {
 	return max(p.a-pts[0].a, 0), max(p.b-pts[0].b, 0)
 }
 
+// psiWindow is the span the load guard judges PSI stall over: the horizon of the kernel's avg10, whose thresholds it applies.
+const psiWindow = 10 * time.Second
+
+// psiPoint is one reading of the PSI stall totals, in microseconds: the system's, and the process's cgroup's when cg.
+type psiPoint struct {
+	t              time.Time
+	some, full     uint64
+	cgSome, cgFull uint64
+	cg             bool
+}
+
+// psiSinceArming records s's stall totals and returns the share of the last psiWindow spent stalled, counting only stall
+// after the first reading (the guard's arming): the larger of the system's and the cgroup's, in percent. A window shorter
+// than psiWindow, because the guard armed less than psiWindow ago, is still divided by psiWindow. ok is false where s
+// carries no totals.
+func (e *PressureEvaluator) psiSinceArming(now time.Time, s probe.PressureSample) (somePct, fullPct float64, ok bool) {
+	if !s.PSIKnown || (s.PSISomeTotalUS == 0 && s.PSIFullTotalUS == 0) {
+		return 0, 0, false
+	}
+	pts := append(e.psi, psiPoint{t: now, some: s.PSISomeTotalUS, full: s.PSIFullTotalUS,
+		cgSome: s.CgroupPSISomeTotalUS, cgFull: s.CgroupPSIFullTotalUS, cg: s.CgroupPSIKnown})
+	// Keep the newest reading at or before the window's start as its base, and everything after it.
+	cutoff, keep := now.Add(-psiWindow), 0
+	for keep+1 < len(pts) && !pts[keep+1].t.After(cutoff) {
+		keep++
+	}
+	e.psi = append(pts[:0], pts[keep:]...)
+	base, cur := e.psi[0], e.psi[len(e.psi)-1]
+	span := max(cur.t.Sub(base.t), psiWindow).Seconds() * 1e6
+	pct := func(a, b uint64) float64 {
+		if b < a {
+			return 0
+		}
+		return 100 * float64(b-a) / span
+	}
+	somePct, fullPct = pct(base.some, cur.some), pct(base.full, cur.full)
+	if base.cg && cur.cg {
+		somePct, fullPct = max(somePct, pct(base.cgSome, cur.cgSome)), max(fullPct, pct(base.cgFull, cur.cgFull))
+	}
+	return somePct, fullPct, true
+}
+
 // PressureEvaluator is the pure, deterministic state machine behind StartPressure. Conditions on how much swap is in use
 // (the backstop, a full swap device) trip on growth and never hold a trip: clearing is decided only by what is happening
 // now. The rules and their reasons: docs/code-notes/guards.md.
@@ -174,6 +216,11 @@ type PressureEvaluator struct {
 	hasCalmSince bool
 	calmSince    time.Time
 	last         time.Time
+
+	// psi is the load guard's PSI readings since it armed (psiSinceArming), and psiSome/psiFull/psiJudged its latest verdict.
+	psi              []psiPoint
+	psiSome, psiFull float64
+	psiJudged        bool
 }
 
 // NewPressureEvaluator constructs a PressureEvaluator with cfg's defaults applied.
@@ -216,6 +263,10 @@ func (e *PressureEvaluator) Observe(now time.Time, s probe.PressureSample) (Pres
 	}
 	if s.SelfSwapKnown && !e.hasSelf {
 		e.selfBase, e.hasSelf = s.SelfSwapBytes, true
+	}
+	e.psiJudged = false
+	if e.cfg.Mode == PressureModeLoad {
+		e.psiSome, e.psiFull, e.psiJudged = e.psiSinceArming(now, s)
 	}
 	if s.Level == probe.PressureWarn || swapFullness(s) >= swapFullWarn {
 		e.warnStreak++
@@ -264,7 +315,11 @@ func swapFullness(s probe.PressureSample) float64 {
 
 // checkTrip says why s trips an untripped guard, or "".
 func (e *PressureEvaluator) checkTrip(s probe.PressureSample, deltaIn, deltaOut int64) string {
-	if s.Level == probe.PressureCritical {
+	if e.psiJudged {
+		if e.psiFull >= probe.PSICriticalFullPct || e.psiSome >= probe.PSICriticalSomePct {
+			return fmt.Sprintf("kernel memory pressure critical since the guard armed (PSI stall some %.1f%%, full %.1f%% of the last %s)", e.psiSome, e.psiFull, psiWindow)
+		}
+	} else if s.Level == probe.PressureCritical {
 		if s.PSIKnown {
 			return fmt.Sprintf("kernel memory pressure critical (PSI some avg10=%.1f%%, full avg10=%.1f%%)", s.PSISomeAvg10, s.PSIFullAvg10)
 		}
@@ -324,7 +379,10 @@ func (e *PressureEvaluator) isCalm(s probe.PressureSample, deltaIn, deltaOut, de
 func PressureBanner(cfg PressureConfig, first probe.PressureSample) string {
 	trips := "kernel pressure critical"
 	if first.PSIKnown {
-		trips = "PSI some>=25% or full>=10%"
+		trips = fmt.Sprintf("PSI some>=%g%% or full>=%g%%", probe.PSICriticalSomePct, probe.PSICriticalFullPct)
+		if cfg.Mode == PressureModeLoad {
+			trips += fmt.Sprintf(" of the last %s, counted from arming", psiWindow)
+		}
 	}
 	switch {
 	case first.ZramOnly:

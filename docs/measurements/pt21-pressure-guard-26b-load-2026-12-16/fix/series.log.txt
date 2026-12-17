@@ -1,0 +1,120 @@
+== 01-B0-cold 17:13:09
+ 0B     0 13.6G /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+settled: some avg10=0.00 after 0 s
+start: load 0.83 1.11 1.06 MemAvailable 59573 MB
+exit 0; /home/francis/goinfer-logs/pt21/series/01-B0-cold.csv
+    1.38 decoder: gemma-4-26B_q4_0-it.int4.cuda.v19.giw is not in memory: reading its 14.6 GB once before the load
+  166.23 decoder: predicted mapped-MoE decode rate ~1527.29 tok/s (a prior, not a measurement — see moeHitRatePrior's own doc comment)
+  168.42 cuda: expert cache on: every expert resident does not fit; --moe-cache-experts=false declines to the CPU instead
+  179.06 loaded 30-layer model (hidden 2816, vocab 262144) in 12.708s [backend=cuda [int4 layout: canonical (down, gate/up, qkv)] decode=cuda-resident (int4)]
+  180.13 [16 tok, first token 0.67s, 39.8 tok/s decode]
+== 02-B0-warm 17:16:27
+warm read 1 s
+13.6G 3557970 13.6G /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+settled: some avg10=0.00 after 0 s
+start: load 1.33 1.14 1.08 MemAvailable 59412 MB
+exit 0; /home/francis/goinfer-logs/pt21/series/02-B0-warm.csv
+    0.87 decoder: predicted mapped-MoE decode rate ~1527.29 tok/s (a prior, not a measurement — see moeHitRatePrior's own doc comment)
+    2.98 cuda: expert cache on: every expert resident does not fit; --moe-cache-experts=false declines to the CPU instead
+   13.61 loaded 30-layer model (hidden 2816, vocab 262144) in 12.612s [backend=cuda [int4 layout: canonical (down, gate/up, qkv)] decode=cuda-resident (int4)]
+   14.66 [16 tok, first token 0.66s, 39.9 tok/s decode]
+== 03-B1-cold 17:17:00
+ 0B     0 13.6G /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+settled: some avg10=0.00 after 0 s
+start: load 0.99 1.08 1.06 MemAvailable 59400 MB
+exit 0; /home/francis/goinfer-logs/pt21/series/03-B1-cold.csv
+    1.39 decoder: gemma-4-26B_q4_0-it.int4.cuda.v19.giw is not in memory: reading its 14.6 GB once before the load
+  166.19 decoder: predicted mapped-MoE decode rate ~1527.29 tok/s (a prior, not a measurement — see moeHitRatePrior's own doc comment)
+  168.34 cuda: expert cache on: every expert resident does not fit; --moe-cache-experts=false declines to the CPU instead
+  179.05 loaded 30-layer model (hidden 2816, vocab 262144) in 12.737s [backend=cuda [int4 layout: canonical (down, gate/up, qkv)] decode=cuda-resident (int4)]
+  180.11 [16 tok, first token 0.67s, 39.9 tok/s decode]
+== 04-B1-warm 17:20:17
+warm read 1 s
+13.6G 3557970 13.6G /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+settled: some avg10=0.00 after 0 s
+start: load 1.22 1.10 1.06 MemAvailable 59398 MB
+exit 0; /home/francis/goinfer-logs/pt21/series/04-B1-warm.csv
+    0.89 decoder: predicted mapped-MoE decode rate ~1527.29 tok/s (a prior, not a measurement — see moeHitRatePrior's own doc comment)
+    2.97 cuda: expert cache on: every expert resident does not fit; --moe-cache-experts=false declines to the CPU instead
+   13.70 loaded 30-layer model (hidden 2816, vocab 262144) in 12.698s [backend=cuda [int4 layout: canonical (down, gate/up, qkv)] decode=cuda-resident (int4)]
+   14.76 [16 tok, first token 0.66s, 39.8 tok/s decode]
+== 05-B1-warm 17:20:50
+warm read 1 s
+13.6G 3557970 13.6G /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+settled: some avg10=0.00 after 0 s
+start: load 0.93 1.04 1.04 MemAvailable 59410 MB
+exit 0; /home/francis/goinfer-logs/pt21/series/05-B1-warm.csv
+    0.88 decoder: predicted mapped-MoE decode rate ~1527.29 tok/s (a prior, not a measurement — see moeHitRatePrior's own doc comment)
+    2.97 cuda: expert cache on: every expert resident does not fit; --moe-cache-experts=false declines to the CPU instead
+   13.68 loaded 30-layer model (hidden 2816, vocab 262144) in 12.682s [backend=cuda [int4 layout: canonical (down, gate/up, qkv)] decode=cuda-resident (int4)]
+   14.74 [16 tok, first token 0.67s, 39.7 tok/s decode]
+== 06-B1-warm 17:21:23
+warm read 0 s
+13.6G 3557970 13.6G /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+settled: some avg10=0.00 after 0 s
+start: load 1.16 1.09 1.06 MemAvailable 59404 MB
+exit 0; /home/francis/goinfer-logs/pt21/series/06-B1-warm.csv
+    0.89 decoder: predicted mapped-MoE decode rate ~1527.29 tok/s (a prior, not a measurement — see moeHitRatePrior's own doc comment)
+    2.95 cuda: expert cache on: every expert resident does not fit; --moe-cache-experts=false declines to the CPU instead
+   13.67 loaded 30-layer model (hidden 2816, vocab 262144) in 12.655s [backend=cuda [int4 layout: canonical (down, gate/up, qkv)] decode=cuda-resident (int4)]
+   14.73 [16 tok, first token 0.67s, 39.7 tok/s decode]
+== 07-B1-warm 17:21:56
+warm read 0 s
+13.6G 3557970 13.6G /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+settled: some avg10=0.00 after 0 s
+start: load 1.51 1.20 1.10 MemAvailable 59375 MB
+exit 0; /home/francis/goinfer-logs/pt21/series/07-B1-warm.csv
+    0.88 decoder: predicted mapped-MoE decode rate ~1527.29 tok/s (a prior, not a measurement — see moeHitRatePrior's own doc comment)
+    2.96 cuda: expert cache on: every expert resident does not fit; --moe-cache-experts=false declines to the CPU instead
+   13.68 loaded 30-layer model (hidden 2816, vocab 262144) in 12.678s [backend=cuda [int4 layout: canonical (down, gate/up, qkv)] decode=cuda-resident (int4)]
+   14.74 [16 tok, first token 0.67s, 39.7 tok/s decode]
+== 08-B1-warm 17:22:28
+warm read 1 s
+13.6G 3557970 13.6G /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+settled: some avg10=0.00 after 0 s
+start: load 1.50 1.25 1.12 MemAvailable 59326 MB
+exit 0; /home/francis/goinfer-logs/pt21/series/08-B1-warm.csv
+    0.90 decoder: predicted mapped-MoE decode rate ~1527.29 tok/s (a prior, not a measurement — see moeHitRatePrior's own doc comment)
+    2.99 cuda: expert cache on: every expert resident does not fit; --moe-cache-experts=false declines to the CPU instead
+   13.69 loaded 30-layer model (hidden 2816, vocab 262144) in 12.67s [backend=cuda [int4 layout: canonical (down, gate/up, qkv)] decode=cuda-resident (int4)]
+   14.75 [16 tok, first token 0.67s, 39.6 tok/s decode]
+== 09-B1-warm 17:23:01
+warm read 1 s
+13.6G 3557970 13.6G /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+settled: some avg10=0.00 after 0 s
+start: load 1.06 1.17 1.09 MemAvailable 59422 MB
+exit 0; /home/francis/goinfer-logs/pt21/series/09-B1-warm.csv
+    0.89 decoder: predicted mapped-MoE decode rate ~1527.29 tok/s (a prior, not a measurement — see moeHitRatePrior's own doc comment)
+    2.96 cuda: expert cache on: every expert resident does not fit; --moe-cache-experts=false declines to the CPU instead
+   13.69 loaded 30-layer model (hidden 2816, vocab 262144) in 12.691s [backend=cuda [int4 layout: canonical (down, gate/up, qkv)] decode=cuda-resident (int4)]
+   14.75 [16 tok, first token 0.66s, 39.7 tok/s decode]
+== 10-B1-warm 17:23:34
+warm read 1 s
+13.6G 3557970 13.6G /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+settled: some avg10=0.00 after 0 s
+start: load 1.37 1.24 1.12 MemAvailable 59319 MB
+exit 0; /home/francis/goinfer-logs/pt21/series/10-B1-warm.csv
+    0.90 decoder: predicted mapped-MoE decode rate ~1527.29 tok/s (a prior, not a measurement — see moeHitRatePrior's own doc comment)
+    2.96 cuda: expert cache on: every expert resident does not fit; --moe-cache-experts=false declines to the CPU instead
+   13.69 loaded 30-layer model (hidden 2816, vocab 262144) in 12.686s [backend=cuda [int4 layout: canonical (down, gate/up, qkv)] decode=cuda-resident (int4)]
+   14.75 [16 tok, first token 0.67s, 39.8 tok/s decode]
+== 11-B1-warm 17:24:07
+warm read 1 s
+13.6G 3557970 13.6G /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+settled: some avg10=0.00 after 0 s
+start: load 1.40 1.28 1.14 MemAvailable 59390 MB
+exit 0; /home/francis/goinfer-logs/pt21/series/11-B1-warm.csv
+    0.88 decoder: predicted mapped-MoE decode rate ~1527.29 tok/s (a prior, not a measurement — see moeHitRatePrior's own doc comment)
+    2.96 cuda: expert cache on: every expert resident does not fit; --moe-cache-experts=false declines to the CPU instead
+   13.68 loaded 30-layer model (hidden 2816, vocab 262144) in 12.686s [backend=cuda [int4 layout: canonical (down, gate/up, qkv)] decode=cuda-resident (int4)]
+   14.74 [16 tok, first token 0.67s, 39.9 tok/s decode]
+== 12-B0-warm 17:24:40
+warm read 1 s
+13.6G 3557970 13.6G /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+settled: some avg10=0.00 after 0 s
+start: load 1.51 1.31 1.15 MemAvailable 59367 MB
+exit 0; /home/francis/goinfer-logs/pt21/series/12-B0-warm.csv
+    0.86 decoder: predicted mapped-MoE decode rate ~1527.29 tok/s (a prior, not a measurement — see moeHitRatePrior's own doc comment)
+    3.00 cuda: expert cache on: every expert resident does not fit; --moe-cache-experts=false declines to the CPU instead
+   13.64 loaded 30-layer model (hidden 2816, vocab 262144) in 12.642s [backend=cuda [int4 layout: canonical (down, gate/up, qkv)] decode=cuda-resident (int4)]
+   14.70 [16 tok, first token 0.67s, 39.9 tok/s decode]

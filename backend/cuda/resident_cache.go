@@ -411,9 +411,11 @@ type expertStream struct {
 	// is w4_nibble_permute, which each such fill runs on the slot (permuteSlot).
 	giwExperts bool
 	giwOffset  func([]byte) (int64, bool)
-	giwStacks  int
-	fPermute   Pipeline
-	permJobs   []permJob
+	// giw is where packStackPinned reads a stack's members from during the build (giwReads).
+	giw       giwReads
+	giwStacks int
+	fPermute  Pipeline
+	permJobs  []permJob
 	// overlap (GOINFER_MOE_DMA_OVERLAP, default on with C′; off under graphs): the C′ round trip no longer drains the
 	// stream. The host waits on evRoute (recorded right after the router), the misses are copied on dmaQ, a second
 	// stream, while the kernels issued after the router keep running, and segC's rank loop waits device-side only
