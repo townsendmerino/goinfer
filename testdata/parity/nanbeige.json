@@ -12,9 +12,9 @@
   ],
   "deps_hash": "sha256:7f59fc2b9d03c95ad0a7dd0026efe3a16f05ef38e410acbb5eb2e626b653c083",
   "status": "validated",
-  "validated_at": "HEAD",
-  "date": "2026-12-14",
-  "reference": "refforward v0.28.0 f64 (NanbeigeForCausalLM, tiny random, num_loops=2), anchored to Nanbeige/Nanbeige4.3-3B modeling_nanbeige.py (float64 eager); real-weight CPU Q4_K_M coherence on Nanbeige/Nanbeige4.3-3B-GGUF",
+  "validated_at": "f874d4af2",
+  "date": "2026-12-16",
+  "reference": "refforward v0.28.0 f64 (NanbeigeForCausalLM, tiny random, num_loops=2), anchored to Nanbeige/Nanbeige4.3-3B modeling_nanbeige.py (float64 eager); real-weight CPU check: Nanbeige/Nanbeige4.3-3B-GGUF Q8_0 (dequantized to f32, linux-amd64) against the Nanbeige/Nanbeige4.3-3B safetensors at bf16, teacher-forced over 326 tokens: top-1 95.7%, mean cosine 0.99981 (TestNanbeigeReal_GGUFMatchesSafetensors)",
   "machine": "darwin-arm64",
   "method": "full-forward-oracle",
   "metrics": {
