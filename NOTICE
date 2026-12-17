@@ -48,6 +48,10 @@ Third-party Go dependencies
     Required by all four modules (root, gpu, cuda, metal); imported directly by
     the Metal backend (metal/gemma4_moe.go).
 
+    golang.org/x/image   (the WebP decoder)
+    Copyright (c) The Go Authors.
+    Licensed under the BSD 3-Clause License.
+
     github.com/townsendmerino/aikit   (embedding + tensor primitives)
     Copyright (c) 2026 Francis Townsend-Merino
     Licensed under the MIT License.

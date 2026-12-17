@@ -398,6 +398,7 @@
           "internal/vision"
         ],
         "internal/vision": [
+          "internal/vision/imgdecode",
           "internal/vision/imgproc"
         ]
       },
@@ -407,7 +408,7 @@
         "github.com/townsendmerino/aikit/v2/safetensors",
         "github.com/townsendmerino/aikit/v2/tokenizer"
       ],
-      "why": "The towers moved from aikit (AX) as model semantics over aikit's kernels: no goinfer package, and from outside the standard library only aikit's linalg and embed. One exception: internal/audio may import internal/vision, whose tower program type the audio towers walk (Francis, 2026-10-29). A second: internal/vision may import internal/vision/imgproc, its own standard-library-only image math leaf, which this rule also covers (maintainer decision, 2026-11-27: the resize, normalization and patch math split out of the tower package without opening it to any other goinfer import)."
+      "why": "The towers moved from aikit (AX) as model semantics over aikit's kernels: no goinfer package, and from outside the standard library only aikit's linalg and embed. One exception: internal/audio may import internal/vision, whose tower program type the audio towers walk (Francis, 2026-10-29). A second: internal/vision may import internal/vision/imgproc, its own standard-library-only image math leaf, which this rule also covers (maintainer decision, 2026-11-27: the resize, normalization and patch math split out of the tower package without opening it to any other goinfer import). A third: internal/vision may import internal/vision/imgdecode, the image-format leaf every image entry point decodes through (maintainer decision, 2026-12-17: WebP and GIF input), so the tower package itself still imports nothing outside the standard library and aikit."
     },
     {
       "name": "gpudev-standalone",
@@ -660,6 +661,29 @@
         ]
       },
       "why": "internal/app/serveapp/towers holds per-family vision and audio tower implementations, device placement fallbacks, and multi-image block splicing and span assembly below serveapp (SA6). It never imports serveapp or decoder."
+    },
+    {
+      "name": "serveapp-towerload-leaf",
+      "from": [
+        "internal/app/serveapp/towerload"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/app/serveapp/towerload": [
+          "decoder",
+          "embeddinggemma2",
+          "engine",
+          "internal/app/serveapp/towerfit",
+          "internal/app/serveapp/towers",
+          "internal/vision",
+          "multimodal",
+          "tokenizer"
+        ]
+      },
+      "why": "internal/app/serveapp/towerload attaches a checkpoint's vision or audio tower to the models that take its input, for goinfer-serve and goinfer-chat alike (IS-A6). It never imports serveapp or chatapp, so both binaries load towers through one loader."
     },
     {
       "name": "serveapp-wirecore-leaf",
@@ -1020,6 +1044,20 @@
         "*"
       ],
       "why": "internal/vision/imgproc holds the pure image math under internal/vision: bilinear resize with normalization, torchvision's antialiased bicubic and bilinear resizes, aspect-ratio-preserving target sizes, and patch unfolding. It imports no goinfer package and nothing outside the standard library."
+    },
+    {
+      "name": "vision-imgdecode-leaf",
+      "from": [
+        "internal/vision/imgdecode"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_external": [
+        "golang.org/x/image/webp"
+      ],
+      "why": "internal/vision/imgdecode is the one place an uploaded image is decoded: it registers PNG, JPEG, GIF and WebP and checks a decoded image against its header. It imports no goinfer package, and from outside the standard library only the WebP decoder (maintainer decision, 2026-12-17: the root module may take golang.org/x/image for WebP input)."
     },
     {
       "name": "giwkv-leaf",
@@ -1426,11 +1464,16 @@
       "chat",
       "constrain",
       "decoder",
+      "engine",
       "internal/app/cliutil",
       "internal/app/decidecmd",
       "internal/app/fitcmd",
       "internal/app/loadflags",
       "internal/app/pullcmd",
+      "internal/app/serveapp/media",
+      "internal/app/serveapp/towerfit",
+      "internal/app/serveapp/towerload",
+      "internal/app/serveapp/towers",
       "internal/batchio",
       "internal/codec",
       "internal/diag/hwreport",
@@ -1497,6 +1540,7 @@
       "internal/app/serveapp/streamframe",
       "internal/app/serveapp/systemone",
       "internal/app/serveapp/towerfit",
+      "internal/app/serveapp/towerload",
       "internal/app/serveapp/towers",
       "internal/app/serveapp/wirecore",
       "internal/audio",
@@ -1512,7 +1556,6 @@
       "internal/runtime/sampling",
       "internal/runtime/scheduler",
       "internal/runtime/whisper",
-      "internal/vision",
       "multimodal",
       "pull",
       "tokenizer"
@@ -1585,6 +1628,16 @@
       "internal/runtime/mem",
       "internal/vision",
       "multimodal"
+    ],
+    "internal/app/serveapp/towerload": [
+      "decoder",
+      "embeddinggemma2",
+      "engine",
+      "internal/app/serveapp/towerfit",
+      "internal/app/serveapp/towers",
+      "internal/vision",
+      "multimodal",
+      "tokenizer"
     ],
     "internal/app/serveapp/towers": [
       "chat",
@@ -1849,6 +1902,7 @@
       "tokenizer"
     ],
     "internal/vision": [
+      "internal/vision/imgdecode",
       "internal/vision/imgproc"
     ],
     "internal/wrappedupload": [
@@ -1857,6 +1911,7 @@
     "multimodal": [
       "internal/audio",
       "internal/vision",
+      "internal/vision/imgdecode",
       "internal/vision/imgproc",
       "tokenizer"
     ],
@@ -2119,6 +2174,7 @@
       "internal/runtime/prequant",
       "internal/runtime/sidecar",
       "internal/testassets",
+      "internal/testgate",
       "internal/vision",
       "multimodal",
       "pull",
@@ -2160,6 +2216,7 @@
       "internal/app/serveapp/stores",
       "internal/app/serveapp/streamframe",
       "internal/app/serveapp/towerfit",
+      "internal/app/serveapp/towerload",
       "internal/app/serveapp/towers",
       "internal/audio",
       "internal/clef",
@@ -2213,6 +2270,10 @@
     ],
     "internal/app/serveapp/towerfit": [
       "multimodal"
+    ],
+    "internal/app/serveapp/towerload": [
+      "engine",
+      "internal/app/serveapp/towers"
     ],
     "internal/app/serveapp/towers": [
       "internal/app/serveapp/media",
