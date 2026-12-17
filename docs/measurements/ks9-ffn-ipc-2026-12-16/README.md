@@ -41,3 +41,51 @@ CPU boost is left as found and recorded; the clock is reported from cycles ÷ CP
 is not.
 
 **Budget.** About 15 minutes: the width-1 cells are the long ones (about 15 s a pass).
+
+## Result (cells 21:09–21:16 PST, read 21:21)
+
+**Answer.** At 32 workers the row stays open: the workers are running, not idle (95% busy), but each runs the int4 tile at
+**0.16× the instruction rate one worker reaches alone** (IPC 0.66 against 4.12), with user cycles at about 0.74 GHz a running thread
+against 4.7 GHz alone. They run the same instructions as one worker (619 G against 616 G in the kernels): nothing spins, the work
+just takes 6× the cycles at a sixth of the clock. At 12 workers they run at 0.875× the one-worker IPC and 89% busy: by the
+2026-12-02 rule's thresholds that would close, and by the stricter rule written first it is ambiguous (both figures between 0.80
+and 0.90).
+
+| matmul width | first token, plain (median of 3) | prefill FFN, ms a token (counter) | busy fraction B(w) | W4A8 IPC (÷ one worker) | user GHz a running thread |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 10,778 ms | 18.3 | 1.00 | 4.121 (1.000) | 4.74 |
+| 12 | 1,500 ms | 2.34 | 0.887 | 3.604 (0.875) | 3.98 |
+| 32 (the default) | 14,120 ms | 24.1 | 0.953 | 0.659 (0.160) | 0.74 |
+
+- **By the primary rule (2026-12-02):** width 32 has B ≥ 0.75 but IPC far under 0.80 × one worker's: **the row stays open**; the gap
+  is not the kernel's.
+- **By the rule written first:** width 32 is **stalled** (IPC under 0.80×) and not idle; width 12 is **ambiguous, parked**.
+- **Per thread:** the stall is uniform. At width 32 the 34 threads holding the W4A8 kernels' cycles read IPC 0.652 to 0.670; at width
+  12, 3.54 to 3.75; at width 1, 4.10 to 4.13 (threads, not workers: goroutines move between them). One tile,
+  `dotW4A8Tile8RowW16AVX2`, is 81–89% of the window's user cycles at every width.
+- **The clock.** User cycles ÷ the matrix products' CPU time read 0.74 GHz a running thread at width 32: the boost-on clock collapse
+  recorded on this machine on 2026-12-03 (`docs/measurements/ks9-x86-default-width-2026-12-03`, "Boost on"; the bare tile fell to
+  0.76 GHz on 32 threads there). This counts user-mode cycles only (`perf_event_paranoid` 2), so time a thread spent in the kernel is
+  not in it. **What the IPC adds:** a slower clock alone should raise IPC, since memory costs fewer cycles. It fell 6×, so whatever
+  holds the clock down also stalls the core per cycle. Which limit does that (current, power, firmware) is still not known.
+
+To the first token, width 32 takes 1.31× the time of a single worker, and width 12 is 9.4× faster than width 32 and 7.2× faster than one worker.
+
+## Validity
+
+- Every cell started at a 1-minute load of 7.9 or less with 59 GB available, and no process swapped (`window.log`). No cell was void.
+- Instrument cost: traced ÷ plain first-token medians 1.010, 0.996, 0.998 (widths 32, 12, 1); perf ÷ plain 1.004, 1.024, 1.032.
+  All are inside the registered 10%.
+- The trace's CPU and the profile's samples agree (sample scale 1.001 to 1.052, `analysis.txt`). The matrix products are 88–97% of
+  the window's wall at every width.
+- CPU boost was **on** (1) at both ends of every process. Governor `powersave`, EPP `balance_performance`, `amd-pstate-epp`, power
+  profile `balanced`. Someone was logged in to the desktop; the photo server's containers were running. Nothing was changed.
+- KV is the test's library default (f32), as on 2026-12-03; the prefill FFN does not read it.
+
+## Setup and files
+
+- AMD Ryzen 9 5900XT (16 cores, 32 threads), 64 GB, Linux 7.3.4; Qwen2.5-Coder-1.5B-Instruct Q4_K_M at `int4` from local NVMe.
+  goinfer `origin/main` `1a29efdd6`, aikit v2.2.4, Go 1.27.2, `GOMAXPROCS` 32. Exclusive timing lock for the cells.
+- `window.sh` ran the cells through `cell.py`. `analysis.txt` is KS11's `analyse.py`
+  (`docs/measurements/ks11-x86-prefill-idle-2026-12-03`, unchanged) over the traced cells, and `ipc.txt` is `ipc.py` over the perf cells.
+  `raw.tar.gz` has every cell's stamped output and the per-cell JSON. The traces and perf data (about 200 MB) stay on the machine.
