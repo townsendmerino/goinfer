@@ -95,7 +95,7 @@ SMETAL=$BIN/serve-metal-$HEAD_SHA
 [ -x "$SMETAL" ] || (cd "$SRC_TREE/backend/metal" && CGO_ENABLED=0 go build -o "$SMETAL" ./cmd/serve) || setup_err "serve-metal build error at $HEAD_SHA"
 
 HAS_CHAT_TEMPLATE_FLAG=0
-if "$SMETAL" --help 2>&1 | grep -q -- 'chat-template'; then
+if ( "$SMETAL" --help 2>&1 || true ) | grep -q -- 'chat-template'; then
   HAS_CHAT_TEMPLATE_FLAG=1
 fi
 
