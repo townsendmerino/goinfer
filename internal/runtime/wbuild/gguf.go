@@ -93,11 +93,11 @@ func ggufRowFiltered(h *Hooks, name string, into func(start int, dst []float32) 
 // when native56 is set (q4kNative56). ok is false, with a nil error, for any other tensor; the
 // caller then loads it at int8 W8A8.
 //
-// With aliased non-nil (Hooks.AliasGGUF, on a heap build) and the rows contiguous and in file
-// order, the WeightMat is a read-only slice of g's mapping and aliased is set: the mapping must
-// then stay open while the weights live. Otherwise the super-blocks are copied. Layer workers
+// When alias allows it and the rows are contiguous and in file order, the WeightMat is a
+// read-only slice of the file's mapping; otherwise the super-blocks are copied. Layer workers
 // call it concurrently.
-func q4kMat(aliased *atomic.Bool, g *gguf.GGUFFile, name string, out, in int, rowSrc func(r int) int, native56 bool) (wm linalg.WeightMat, ok bool, err error) {
+func q4kMat(alias *ggufAlias, name string, out, in int, rowSrc func(r int) int, native56 bool) (wm linalg.WeightMat, ok bool, err error) {
+	g := alias.g
 	wrap, rowBytes := linalg.WrapQ4K, linalg.Q4KRowBytes
 	dims, raw, ok, err := g.Q4KRaw(name)
 	if err == nil && !ok && native56 {
@@ -128,9 +128,9 @@ func q4kMat(aliased *atomic.Bool, g *gguf.GGUFFile, name string, out, in int, ro
 		}
 		inOrder = inOrder && src[r] == first+r
 	}
-	if aliased != nil && inOrder {
+	if alias.allowed && inOrder {
 		if wm, err = wrap(raw[first*rb:(first+out)*rb:(first+out)*rb], out, in); err == nil {
-			aliased.Store(true)
+			alias.used.Store(true)
 		}
 		return wm, err == nil, err
 	}
@@ -175,10 +175,7 @@ func q4kNative56(h *Hooks, needCanonical bool, sink *StreamWriter) bool {
 func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.GGUFFile, quant QuantMode, embedInt4, needCanonical, skipRow4, native bool, sink *StreamWriter, id string, abort <-chan struct{}, h Hooks) (*darch.Weights, error) {
 	hidden, hd := arch.HiddenDim, arch.HeadDim
 	w := &darch.Weights{Cfg: *cfg, Arch: arch, Layers: make([]darch.LayerWeights, arch.NumLayers)}
-	var aliased *atomic.Bool // set once a weight is a slice of g's mapping; nil when this build may not alias it
-	if h.AliasGGUF && sink == nil {
-		aliased = new(atomic.Bool)
-	}
+	alias := &ggufAlias{g: g, allowed: h.AliasGGUF && sink == nil}
 	skipRow4 = skipRow4 || !RepackForDecode(sink) // every closure and family branch below takes it from here
 	sc := newGGUFScales(g)
 	native56 := q4kNative56(&h, needCanonical, sink)
@@ -189,7 +186,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 	// a destination row index to its source element offset in the tensor (identity
 	// for a plain load; a permutation for the RoPE-permuted q/k projections).
 	streamMat := func(name string, out, in int, mode QuantMode, rowSrc func(r int) int) (linalg.WeightMat, error) {
-		defer releaseUnaliased(aliased, g, name)
+		defer releaseUnaliased(alias, name)
 		dims, into, err := scaledRowDequantizer(sc, name)
 		if err != nil {
 			return linalg.WeightMat{}, err
@@ -199,7 +196,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 		}
 		q4k := mode == QuantQ4K && !sc.has(name)
 		if q4k {
-			if wm, ok, err := q4kMat(aliased, g, name, out, in, rowSrc, native56); ok || err != nil {
+			if wm, ok, err := q4kMat(alias, name, out, in, rowSrc, native56); ok || err != nil {
 				return wm, err
 			}
 			mode = QuantInt8I8
@@ -217,7 +214,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 	// streamQuantizedBatchedProj instead of streamQuantized, so it may build repacked-only int4 when this load's backend
 	// allows it. See quantizeBatchedProjWM for the safety argument.
 	streamMatBatched := func(name string, out, in int, mode QuantMode, rowSrc func(r int) int) (linalg.WeightMat, error) {
-		defer releaseUnaliased(aliased, g, name)
+		defer releaseUnaliased(alias, name)
 		dims, into, err := scaledRowDequantizer(sc, name)
 		if err != nil {
 			return linalg.WeightMat{}, err
@@ -227,7 +224,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 		}
 		q4k := mode == QuantQ4K && !sc.has(name)
 		if q4k {
-			if wm, ok, err := q4kMat(aliased, g, name, out, in, rowSrc, native56); ok || err != nil {
+			if wm, ok, err := q4kMat(alias, name, out, in, rowSrc, native56); ok || err != nil {
 				return wm, err
 			}
 			mode = QuantInt8I8
@@ -385,7 +382,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 	// [outTotal, in] tensor into its own quantized linalg.WeightMat — Phi-3's fused
 	// attn_qkv (q‖k‖v) and ffn_up (gate‖up), split without a whole-tensor f32 buffer.
 	fusedSplit := func(name string, outTotal, in, rowStart, rows int) (linalg.WeightMat, error) {
-		defer releaseUnaliased(aliased, g, name)
+		defer releaseUnaliased(alias, name)
 		dims, into, err := scaledRowDequantizer(sc, name)
 		if err != nil {
 			return linalg.WeightMat{}, err
@@ -397,7 +394,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 		rowSrc := func(r int) int { return (rowStart + r) * in }
 		q4k := mode == QuantQ4K && !sc.has(name)
 		if q4k {
-			if wm, ok, err := q4kMat(aliased, g, name, rows, in, rowSrc, native56); ok || err != nil {
+			if wm, ok, err := q4kMat(alias, name, rows, in, rowSrc, native56); ok || err != nil {
 				return wm, err
 			}
 			mode = QuantInt8I8
@@ -455,12 +452,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 
 	b := &ggufBuild{arch: arch, g: g, w: w, quant: quant, needCanonical: needCanonical, skipRow4: skipRow4, native: native, sink: sink, abort: abort, h: h,
 		hidden: hidden, streamMat: streamMat, mat: mat, vec: vec, vnorm: vnorm, stackedExperts: stackedExperts, hd: hd, permMat: permMat, cfg: cfg, embInto: embInto, id: id, fusedSplit: fusedSplit, scales: sc}
-
-	w, err = b.load()
-	if err == nil && aliased != nil && aliased.Load() {
-		w.GGUF = g // keeps the mapping open while the weights live (Model.Close closes it)
-	}
-	return w, err
+	return alias.keep(b.load())
 }
 
 func loadFinalNormGGUF(g *gguf.GGUFFile, arch *darch.Architecture, hidden int, w *darch.Weights, vnorm, vec func(string, int) ([]float32, error)) error {
@@ -501,11 +493,27 @@ func releaseTensor(g *gguf.GGUFFile, name string) {
 	}
 }
 
-// releaseUnaliased is releaseTensor unless weights alias g's mapping (q4kMat's aliased): their pages are the weights,
-// and releasing them would evict them from the page cache.
-func releaseUnaliased(aliased *atomic.Bool, g *gguf.GGUFFile, name string) {
-	if aliased == nil || !aliased.Load() {
-		releaseTensor(g, name)
+// ggufAlias is one build's record of whether its weights are slices of g's mapping (q4kMat).
+type ggufAlias struct {
+	g       *gguf.GGUFFile
+	allowed bool        // Hooks.AliasGGUF, on a heap build
+	used    atomic.Bool // a weight aliases the mapping; layer workers set it concurrently
+}
+
+// keep passes a finished build through, setting Weights.GGUF when a weight aliases the mapping: that keeps it open while
+// the weights live (Model.Close closes it).
+func (a *ggufAlias) keep(w *darch.Weights, err error) (*darch.Weights, error) {
+	if err == nil && a.used.Load() {
+		w.GGUF = a.g
+	}
+	return w, err
+}
+
+// releaseUnaliased is releaseTensor unless weights alias the mapping: their pages are the weights, and releasing them
+// would evict them from the page cache.
+func releaseUnaliased(alias *ggufAlias, name string) {
+	if !alias.used.Load() {
+		releaseTensor(alias.g, name)
 	}
 }
 
