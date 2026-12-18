@@ -39,9 +39,10 @@ func lowBitRows(g *gguf.GGUFFile, name string) (kind linalg.Kind, dims []int, ra
 
 // storedMats builds the projections a load keeps as the file's blocks.
 type storedMats struct {
-	alias       *ggufAlias
-	scales      *ggufScales
-	dense, kq56 bool // Options.NativeDense; q4kNative56
+	alias  *ggufAlias
+	scales *ggufScales
+	dense  bool // Options.NativeDense
+	keep   q4kKeeps
 }
 
 // storedMat is tensor name's output rows [0, out) as stored, with ok set, or ok false when the caller is to quantize them at mode.
@@ -53,7 +54,7 @@ func (s *storedMats) storedMat(name string, out, in int, m QuantMode, rowSrc fun
 	if wm, ok, err = nativeDenseMat(s.dense, s.alias, name, out, in, rowSrc); ok || err != nil || m != QuantQ4K {
 		return wm, m, false, ok, err
 	}
-	wm, ok, err = q4kMat(s.alias, name, out, in, rowSrc, s.kq56)
+	wm, ok, err = q4kMat(s.alias, name, out, in, rowSrc, s.keep)
 	return wm, QuantInt8I8, true, ok, err
 }
 

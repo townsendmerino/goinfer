@@ -85,7 +85,7 @@ func q4kGGUFSeed(t *testing.T, dir string, layers int, seed uint64) string {
 	return p
 }
 
-// llamaGGUF writes q4kGGUF's model to p with each projection stored as typeOf names it: Q4_K, Q5_K, Q6_K or Q8_0.
+// llamaGGUF writes q4kGGUF's model to p with each projection stored as typeOf names it: Q4_K, Q5_K, Q6_K, Q8_0 or Q4_0.
 func llamaGGUF(t *testing.T, p string, layers int, seed uint64, typeOf func(layer int, name string) string) {
 	t.Helper()
 	const arch, hidden, heads, kvHeads, hd, inter, vocab = "llama", 256, 4, 2, 64, 512, 64
@@ -128,7 +128,7 @@ func llamaGGUF(t *testing.T, p string, layers int, seed uint64, typeOf func(laye
 			elems, bytes int
 			scales       []int
 			exp          int
-		}{"Q5_K": {13, 256, 176, []int{0, 2}, 1}, "Q6_K": {14, 256, 210, []int{208}, 1}, "Q8_0": {8, 32, 34, []int{0}, 6}}[typ]
+		}{"Q5_K": {13, 256, 176, []int{0, 2}, 1}, "Q6_K": {14, 256, 210, []int{208}, 1}, "Q8_0": {8, 32, 34, []int{0}, 6}, "Q4_0": {2, 32, 18, []int{0}, 10}}[typ]
 		raw := make([]byte, out*in/f.elems*f.bytes)
 		for i := range raw {
 			raw[i] = byte(r.IntN(256))
