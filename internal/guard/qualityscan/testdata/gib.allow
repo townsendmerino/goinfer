@@ -4,7 +4,7 @@ internal/guard/gateidentity/identity_giw.go 1 -- a checkpoint's size on disk
 decoder/coldload.go 1 -- a checkpoint's size on disk, read once before the load
 decoder/arch/loadprofile.go 2 -- bytes read from disk and the read rate
 internal/runtime/sidecar/sidecar.go 3 -- a sidecar's size against free disk, and its projected size on the transcode line
-backend/cuda/pack_stream.go 1 -- a packed-experts file against free disk
+backend/cuda/pageable_linux.go 1 -- a packed-experts file against free disk
 internal/app/pullcmd/pull.go 1 -- download sizes
 pull/registry.go 1 -- download sizes
 # Memory sizes still formatted by hand: the swap guard's lines.

@@ -986,6 +986,14 @@ jobs:
       - name: vet -tags cuda realckpt
         run: CGO_ENABLED=0 go vet -tags 'cuda goinfer_testhooks realckpt' ./backend/cuda/...
 
+      # The backend must keep cross-compiling for Windows with no cgo: a Linux-only syscall in a file with no _linux
+      # counterpart passes every step above. This proves it compiles and links; nothing here runs it.
+      - name: build and vet -tags cuda for windows/amd64
+        env: { GOOS: windows, GOARCH: amd64, CGO_ENABLED: '0' }
+        run: |
+          go build -tags cuda -o "$RUNNER_TEMP/" ./backend/cuda/cmd/serve ./backend/cuda/cmd/chat
+          go vet -tags 'cuda goinfer_testhooks realckpt' ./backend/cuda/...
+
       # Compile + skip cleanly on the GPU-less runner (tests t.Skip without a device).
       - name: test -tags cuda
         run: CGO_ENABLED=0 go test -short -tags 'cuda goinfer_testhooks' ./backend/cuda/...

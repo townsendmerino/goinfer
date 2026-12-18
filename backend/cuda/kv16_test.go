@@ -10,10 +10,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 
 	"github.com/townsendmerino/aikit/v2/linalg"
@@ -1724,11 +1724,13 @@ func TestKV8_prefillTakesTheTileOnTheTinyFixture(t *testing.T) {
 // TestMoEExpertsUnpinned_refusesMemoryBackedOrMissingDirs: the packed-experts file is refused on tmpfs (its pages would still be RAM) and with no
 // model path (never the working directory), and a load with the flag whose model lives on tmpfs declines by name rather than holding the copy.
 func TestMoEExpertsUnpinned_refusesMemoryBackedOrMissingDirs(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the packed-experts file is made on Linux only")
+	}
 	if _, _, err := pageableStackSources("", 4096, 4096); err == nil || !strings.Contains(err.Error(), "no file path") {
 		t.Errorf("no model path: %v", err)
 	}
-	var fs syscall.Statfs_t
-	if err := syscall.Statfs("/dev/shm", &fs); err != nil || fs.Type != tmpfsMagic {
+	if mounts, err := os.ReadFile("/proc/mounts"); err != nil || !strings.Contains(string(mounts), " /dev/shm tmpfs ") {
 		t.Skipf("/dev/shm is not tmpfs here (%v)", err)
 	}
 	if _, _, err := pageableStackSources("/dev/shm", 4096, 4096); err == nil || !strings.Contains(err.Error(), "tmpfs") {
