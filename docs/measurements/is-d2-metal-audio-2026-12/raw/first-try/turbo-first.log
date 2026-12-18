@@ -1,0 +1,32 @@
+== turbo-first before 2026-12-18 15:34:20 pressure=1 total = 2048.00M  used = 1213.50M  free = 834.50M  (encrypted) swapouts=4092454. load={ 3.51 3.45 4.41 }
+=== RUN   TestWhisperTurbo_tokensOnMetal
+=== RUN   TestWhisperTurbo_tokensOnMetal/first
+[turbo cpu     9s, ~38s left] 1/5 1272-128104-0000: <|en|> " Mr. Quilter is the apostle of the middle classes, and we are glad to welcome his gospel."
+[turbo cpu    18s, ~27s left] 2/5 1272-128104-0001: <|en|> " Nor is Mr. Quilter's manner less interesting than his matter."
+[turbo cpu    28s, ~18s left] 3/5 1272-128104-0002: <|en|> " He tells us that at this festive season of the year, with Christmas and roast beef looming before us, similes drawn from eating and its results occur most readily to the mind."
+[turbo cpu    37s, ~9s left] 4/5 1272-128104-0003: <|en|> " He has grave doubts whether Sir Frederick Layton's work is really Greek after all, and can discover in it but little of rocky Ithaca."
+[turbo cpu    48s, ~0s left] 5/5 1272-128104-0004: <|en|> " Linnell's pictures are a sort of Up Guards and Adam paintings, and Mason's exquisite idles are as national as a jingo poem. Mr. Birkett Foster's landscapes smile at one much in the same way that Mr. Carker used to flash his teeth, and Mr. John Collier gives his sitter a cheerful slap on the back before he says, like a shampooer in a Turkish bath, Next man!"
+    towers_real_test.go:310: the decoder is not on Metal: registered false, it needs 0.74 GiB of device memory, over this machine's budget of 0.02 GiB
+--- FAIL: TestWhisperTurbo_tokensOnMetal (54.13s)
+    --- FAIL: TestWhisperTurbo_tokensOnMetal/first (54.13s)
+FAIL
+ledger: 3 device(s) released in this run
+       54.39 real       253.54 user         3.60 sys
+          9499377664  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              626709  page reclaims
+               98769  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                4539  signals received
+                2358  voluntary context switches
+              238272  involuntary context switches
+       3176960177702  instructions retired
+        738085783218  cycles elapsed
+          9237733824  peak memory footprint
+== turbo-first after rc=1 2026-12-18 15:35:14 pressure=1 total = 2048.00M  used = 1213.50M  free = 834.50M  (encrypted) swapouts=4092454. load={ 5.27 3.97 4.54 }

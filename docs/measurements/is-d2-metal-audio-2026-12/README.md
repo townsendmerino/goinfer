@@ -1,7 +1,8 @@
 # Voxtral's real encoder and whisper-large-v3-turbo on Metal
 
-**Status, 2026-12-18: not read yet.** The first try, by day beside the desktop's applications, was stopped by memory
-pressure before it compared anything. The runs are left for the night.
+**Read 2026-12-18: every check passes.** Voxtral's real encoder matches the CPU's at worst cosine 0.999999594, and turbo with
+both halves on Metal gives the CPU's tokens on ten clips and on about 100 s of speech. The weights stayed on the device. Two earlier
+tries did not fit and are below, with one thing they showed about the memory guard.
 
 Correctness checks, not timings. Machine: an Apple M1 Pro, 16 GB. #1877 and #1879 put the Whisper-style encoder and
 Whisper's decoder on Metal and checked whisper-small; Voxtral's real encoder and any larger Whisper were named there as not
@@ -31,13 +32,48 @@ declines, and the check stays unread.
   sha256 of the whole shards, and were not. The projector is not used by the check: it runs on the CPU.
 - The 73 LibriSpeech clips (`GOINFER_WHISPER_CLIPS` in `testdata/assets.json`).
 
-## The day run, 2026-12-18 15:13 PST
+## Results, 15:33 to 15:40 PST
 
-`TestVoxtral_encoderOnMetal` at `10c377f22`, with swap already at 1,900 MB of 3,072 and the pressure level at 1 (normal).
-The level went to 2 (warning) 5 s in, while the CPU copy was still loading, and the run was stopped there. Its peak footprint was
-2,849,295,864 bytes. Swap-outs did not move (3,951,412 before and after), and the level was back at 1 at once. The tower's
-memory guard was never asked: it runs after the CPU copy is loaded. No turbo run was started, because turbo needs more.
+The desktop was idle, 9.8 to 11.8 GB reclaimable (`cmd/hostmem -reclaimable`) and 1.2 GB of swap already in use. Each test is its own process under the timing lock.
+Voxtral's and whisper-small's ran at `10c377f22`'s tests, turbo's at `9b959de3e`. Logs: `raw/`.
 
-Computed from the tensor sizes, not measured: both copies of a checkpoint sit in the same memory, as float32. Voxtral's
-tower is 2.55 GB on the CPU side and 2.68 GB on the device with its activations, about 5.5 GB in all. Turbo is 3.24 GB and
-about 3.5 GB, about 7 GB in all. The machine had 6.6 GB reclaimable (`cmd/hostmem -reclaimable`) after the run was stopped.
+| check | result |
+|---|---|
+| Voxtral's tower, worst position cosine on the 2, 6 and 29 s clips (bar 0.99999) | 0.999999594, 0.999999903, 0.999999993 |
+| turbo, ten clips | the CPU's tokens and language on 10 of 10 |
+| turbo, long form, 4 windows | the same 379 tokens and 24 segments' times |
+| whisper-small, long form, 4 windows | the same 373 tokens and 22 segments' times |
+
+**Memory.** "On the device" is the weights, and in brackets with the activations, caches and registers.
+
+| | on the device | peak footprint of the test process |
+|---|---|---|
+| Voxtral's encoder | 2,540,195,840 (2,676,899,840) bytes | 7,927,733,424 bytes |
+| turbo's encoder | 2,540,195,840 (2,676,899,840) bytes | 6,897,099,848 to 6,986,163,248 bytes, both halves |
+| turbo's decoder | (791,370,344) bytes | |
+
+The footprint includes the float32 CPU copy. **The weights stayed resident:** a Metal tower uploads all its weights once and has no
+streamed mode; the pressure level read 1 (normal) before and after each passing run, with a one-second watch that never saw 2, and system swap-outs did not move (4,092,454
+throughout).
+
+Exploratory, one run each: a Voxtral window took 1.2 s on Metal and 8.5 s on the CPU; turbo's long-form clip 7.5 s and 43 s.
+
+**Not checked:** Voxtral's transcribed text on Metal (the language model was not fetched), and `whisper-large-v3` and
+`distil-large-v3` on Metal.
+
+## The tries that did not fit
+
+1. **15:13 PST, beside the desktop's applications.** Voxtral's check at `10c377f22`, with swap at 1,900 MB of 3,072. The
+   pressure level went to 2 (warning) 5 s in, while the CPU copy was loading, and the run was stopped there at a peak footprint of
+   2,849,295,864 bytes. Swap-outs did not move and the level was back at 1 at once.
+2. **15:34 PST, turbo, desktop idle** (`raw/first-try/`). The encoder went to Metal and the memory guard declined the decoder: it needs
+   0.74 GiB, over a budget of 0.02 and 0.23 GiB on the two halves of the clips. The long-form run was declined the same way
+   at -0.05 GiB and reached pressure level 2. The process was at a 9.2 GB peak footprint, partly the CPU pass's garbage.
+   The tests now return that to the system before attaching Metal (`attachMetal`), which is what the passing runs did. No guard
+   or threshold changed.
+
+**What the second try showed about the guard, not changed here.** `backend/metal/register.go:towerBudget` is the memory
+ceiling less what the process already holds on the GPU. When the ceiling is the live available memory
+(`metalMemoryCeiling`), that reading has already fallen by the same bytes, so a first tower is counted twice. From the code: with the encoder's
+2.49 GiB held, a budget of 0.02 GiB means about 2.5 GiB was available, and the decoder needed 0.74. The error is in the safe direction, but a Mac
+with a few GB free can keep turbo's decoder on the CPU when it would fit.

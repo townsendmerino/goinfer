@@ -1,0 +1,31 @@
+== voxtral-encoder before 2026-12-18 15:33:39 pressure=1 total = 2048.00M  used = 1213.50M  free = 834.50M  (encrypted) swapouts=4092454. load={ 2.79 3.34 4.42 }
+=== RUN   TestVoxtral_encoderOnMetal
+    towers_real_test.go:182: Voxtral Mini, 1272-128104-0014.wav: CPU 8.726s (exploratory)
+    towers_real_test.go:182: Voxtral Mini, 1272-128104-0000.wav: CPU 8.43s (exploratory)
+    towers_real_test.go:182: Voxtral Mini, 1272-128104-0004.wav: CPU 8.271s (exploratory)
+    towers_real_test.go:190: Voxtral Mini encoder on Metal: weights 2540195840 bytes, 2676899840 with the activations
+    towers_real_test.go:205: Voxtral Mini, 1272-128104-0014.wav: worst position cosine 0.999999594 over 1500 positions; one window 1.195s (exploratory)
+    towers_real_test.go:205: Voxtral Mini, 1272-128104-0000.wav: worst position cosine 0.999999903 over 1500 positions; one window 1.181s (exploratory)
+    towers_real_test.go:205: Voxtral Mini, 1272-128104-0004.wav: worst position cosine 0.999999993 over 1500 positions; one window 1.183s (exploratory)
+--- PASS: TestVoxtral_encoderOnMetal (35.06s)
+PASS
+ledger: 2 device(s) released in this run
+       35.29 real       142.36 user         3.02 sys
+          8451620864  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              520555  page reclaims
+               78013  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                2956  signals received
+                1405  voluntary context switches
+              157565  involuntary context switches
+       1830066672466  instructions retired
+        417435937332  cycles elapsed
+          7927733424  peak memory footprint
+== voxtral-encoder after rc=0 2026-12-18 15:34:15 pressure=1 total = 2048.00M  used = 1213.50M  free = 834.50M  (encrypted) swapouts=4092454. load={ 3.38 3.43 4.41 }
