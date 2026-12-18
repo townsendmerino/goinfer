@@ -249,6 +249,30 @@ being authoritative the moment the Release is published**. Edit the Release, not
 is out — otherwise the only copy anyone can read and the only copy anyone is updating are different
 documents, and the divergence is invisible to everyone but the person holding the draft.
 
+## The container image
+
+The root tag also starts `.github/workflows/release-containers.yml`. It builds the `Dockerfile` for linux/amd64 and linux/arm64,
+runs each image, and publishes `ghcr.io/townsendmerino/goinfer:vX.Y.Z`; `latest` moves only when the tag is the newest release.
+- **The first time only:** GitHub creates a container package private. Set it public in the package's settings, then check
+  `docker pull` while logged out.
+- **After a failed run:** start the workflow by hand with the tag and `publish` ticked. Without `publish` it builds and tests only,
+  and with no tag it does that for the ref it is started on.
+
+## Homebrew and winget (after the assets are attached)
+
+`repotool packaging` renders the package files from the tag and the release's own `checksums.txt`. It downloads nothing and
+publishes nothing, and it refuses a list that lacks a binary a package needs:
+```
+gh release download v0.10.1 --repo townsendmerino/goinfer -p checksums.txt -D /tmp/pkg
+go run ./cmd/repotool packaging --tag v0.10.1 --checksums /tmp/pkg/checksums.txt --out /tmp/pkg
+```
+The list carries no version, so take it from the tag you name. Then, by hand:
+- **Homebrew:** copy `homebrew/Formula/goinfer.rb` to `Formula/` in `townsendmerino/homebrew-tap` and run
+  `brew install townsendmerino/tap/goinfer && brew test goinfer` before pushing it. It installs `goinfer-serve` and
+  `goinfer-chat`, with Metal on macOS and CUDA on Linux.
+- **winget:** copy `winget/manifests/` into a fork of `microsoft/winget-pkgs`, run `winget validate` on the version's directory
+  on a Windows machine, and open the pull request. It installs `goinfer-serve` only: a portable package is one executable.
+
 ## Release assets embed somebody else's weights — check the pins (M-33)
 
 `.github/workflows/release-assets.yml` attaches 12 `goinfer-chat-{0.5b,1.5b}-*` binaries with a

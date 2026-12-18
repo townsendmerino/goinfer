@@ -1,0 +1,88 @@
+PT19 start 2026-12-18 09:56:06 PST smoke=0 log=~/goinfer-logs/pt19-linux-pressure/20261218-095606
+tree HEAD 778b2b68df39274ae35e06cc3d1b31dbec11fe7b; serve sha256 0bcfa52cee1053d5969d9877c0b3aed0e0927906261ffc2a458a6a473cd23742; GOINFER_SWAP_GUARD unset
+box: AMD Ryzen 9 5900XT 16-Core Processor, 62.7 GiB, kernel 7.3.4, cgroup cgroup2fs, swappiness 10, zswap Y
+Filename				Type		Size		Used		Priority
+/dev/zram0                              partition	8388604		4201308		100
+/dev/nvme0n1p4                          partition	72368060	70964		-1
+start: MemAvailable 58 GiB, free disk 151 GiB, load 1.32 1.99 3.25, system PSI some avg10=0.00 avg60=0.00 avg300=0.00 total=333102002
+swap guard (load): armed for ~/models/qwen2.5-coder-1.5b-instruct-q4_k_m.int4.cpu-amd64.v19.giw: PSI some>=25% or full>=10% of the last 30s, counted from arming, server swap +512 MiB over baseline, system swap +4096 MiB as a backstop (poll 500ms)
+swap guard (load): baseline pressure=normal, system swap 4172.1 MiB (zram_only=false)
+  decode path: cpu (int4) [int4 layout: canonical (down, gate/up, qkv)]
+  fit: 4096-token cap needs 0.11 GiB KV (weights 1.12 GiB, budget 3.47 GiB, 3.36 GiB left for a request's own prefill)
+swap guard: baseline pressure=normal, system swap 4172.1 MiB (zram_only=false)
+swap guard: armed — PSI some>=25% or full>=10%, active disk swap I/O, or system disk swap +4096 MiB (auto-recovers after 30s calm)
+limits: high 5368709120 max 6442450944 swap.max 3221225472 zswap.max 0
+STEP control 09:56:10 for 120s (no hog)
+HB 09:56:40 step control | requests 3, slice 1181 MiB + 0 MiB swap, PSI avg10=0.00 / avg10=0.00, job 34s
+HB 09:57:10 step control | requests 8, slice 1210 MiB + 0 MiB swap, PSI avg10=0.00 / avg10=0.00, job 64s
+HB 09:57:40 step control | requests 11, slice 1229 MiB + 0 MiB swap, PSI avg10=0.00 / avg10=0.00, job 94s
+HB 09:58:10 step control | requests 15, slice 1212 MiB + 0 MiB swap, PSI avg10=0.00 / avg10=0.00, job 124s
+server: anon 183 MiB, file 1003 MiB, slice 1212 MiB
+STEP fit 09:58:10: hog '1024 --slice 256' for at most 60s, scope MemoryHigh infinity
+limits: high 5368709120 max 6442450944 swap.max 3221225472 zswap.max 0
+HB 09:58:41 step fit | requests 20, slice 2309 MiB + 0 MiB swap, PSI avg10=0.00 / avg10=0.00, job 155s
+fit: hog killed 09:59:10
+fit: 09:59:15 done: no trip in this step
+HB 09:59:45 step fit | requests 29, slice 1250 MiB + 0 MiB swap, PSI avg10=0.00 / avg10=0.00, job 219s
+STEP swapout 09:59:45: hog '900 1800 24 0' for at most 90s, scope MemoryHigh 1024M
+limits: high 5368709120 max 6442450944 swap.max 3221225472 zswap.max 0
+HB 10:00:17 step swapout | requests 34, slice 2269 MiB + 1899 MiB swap, PSI avg10=1.61 / avg10=1.61, job 251s
+swapout: tripped by 10:00:18; the hog goes on 15s
+HB 10:00:33 step swapout | requests 50, slice 2266 MiB + 1766 MiB swap, PSI avg10=2.33 / avg10=2.33, job 267s
+swapout: hog killed 10:00:33
+HB 10:00:58 step swapout | requests 75, slice 1243 MiB + 0 MiB swap, PSI avg10=0.23 / avg10=0.23, job 292s
+  wait: tripped, 125 s left to clear
+swapout: 10:01:24 done: cleared, and a later request got 200
+HB 10:01:54 step swapout | requests 96, slice 1265 MiB + 0 MiB swap, PSI avg10=0.00 / avg10=0.00, job 348s
+STEP swapin 10:01:54: hog '900 400 10 5' for at most 90s, scope MemoryHigh 1024M
+limits: high 5368709120 max 6442450944 swap.max 3221225472 zswap.max 0
+HB 10:02:25 step swapin | requests 100, slice 2257 MiB + 385 MiB swap, PSI avg10=0.69 / avg10=0.69, job 379s
+HB 10:02:57 step swapin | requests 104, slice 2279 MiB + 367 MiB swap, PSI avg10=0.45 / avg10=0.45, job 411s
+swapin: tripped by 10:03:04; the hog goes on 15s
+HB 10:03:19 step swapin | requests 120, slice 2276 MiB + 368 MiB swap, PSI avg10=0.74 / avg10=0.74, job 433s
+swapin: hog killed 10:03:19
+HB 10:03:44 step swapin | requests 145, slice 1236 MiB + 0 MiB swap, PSI avg10=0.06 / avg10=0.06, job 458s
+  wait: tripped, 125 s left to clear
+swapin: 10:04:10 done: cleared, and a later request got 200
+HB 10:04:40 step swapin | requests 163, slice 1226 MiB + 0 MiB swap, PSI avg10=0.00 / avg10=0.00, job 514s
+STEP psi 10:04:40: hog '4586 --slice 256' for at most 90s, scope MemoryHigh infinity
+limits: high 5368709120 max 6442450944 swap.max 0 zswap.max 0
+HB 10:05:11 step psi | requests 164, slice 5120 MiB + 0 MiB swap, PSI avg10=5.82 / avg10=5.82, job 545s
+HB 10:05:41 step psi | requests 164, slice 5115 MiB + 0 MiB swap, PSI avg10=6.59 / avg10=6.59, job 575s
+psi: hog killed 10:06:10
+psi: 10:06:15 done: no trip in this step
+HB 10:06:46 step psi | requests 192, slice 1160 MiB + 0 MiB swap, PSI avg10=0.02 / avg10=0.02, job 640s
+STEP thrash 10:06:46: hog '5961 --slice 1024' for at most 90s, scope MemoryHigh infinity
+limits: high 5368709120 max 6442450944 swap.max 3221225472 zswap.max max
+HB 10:07:17 step thrash | requests 196, slice 5120 MiB + 2179 MiB swap, PSI avg10=2.65 / avg10=2.62, job 671s
+HB 10:07:49 step thrash | requests 201, slice 5120 MiB + 2146 MiB swap, PSI avg10=1.30 / avg10=1.30, job 703s
+thrash: hog killed 10:08:16
+thrash: 10:08:22 done: no trip in this step
+HB 10:08:52 step thrash | requests 209, slice 1115 MiB + 19 MiB swap, PSI avg10=0.29 / avg10=0.29, job 766s
+swap guard: TRIPPED — active disk swap-in thrashing (+63.2 MiB in 10s); refusing new requests until pressure clears
+swap guard: recovered — memory pressure cleared (active disk swap-in thrashing (+63.2 MiB in 10s)); admitting new requests again
+swap guard: TRIPPED — active disk swap-in thrashing (+38.3 MiB in 10s); refusing new requests until pressure clears
+swap guard: recovered — memory pressure cleared (active disk swap-in thrashing (+38.3 MiB in 10s)); admitting new requests again
+09:56:08 WATCHDOG armed: kill the hog at MemAvailable < 20 GB, free disk < 20 GB, or after 10:26:06
+Filename				Type		Size		Used		Priority
+/dev/zram0                              partition	8388604		3897216		100
+/dev/nvme0n1p4                          partition	72368060	70964		-1
+slice memory.events: low 0 high 122803 max 0 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 120 
+control: 120 samples, requests 15 (200: 15, 503: 0, no answer: 0); highest PSI avg10 some/full: judged 0.0/0.0, slice 0.0/0.0, server's own 0.0/0.0, system 0.0/0.0; highest 10 s swap-in 0.0 MiB, swap-out 0.0 MiB; server VmSwap 0 MiB
+  ok
+fit: 95 samples, requests 14 (200: 14, 503: 0, no answer: 0); highest PSI avg10 some/full: judged 0.0/0.0, slice 0.0/0.0, server's own 0.0/0.0, system 0.0/0.0; highest 10 s swap-in 0.0 MiB, swap-out 0.0 MiB; server VmSwap 0 MiB
+  ok
+swapout: 129 samples, requests 67 (200: 12, 503: 55, no answer: 0); highest PSI avg10 some/full: judged 2.8/2.8, slice 2.8/2.8, server's own 0.0/0.0, system 1.9/1.8; highest 10 s swap-in 130.1 MiB, swap-out 211.4 MiB; server VmSwap 0 MiB
+  trip 10:00:18, cleared 10:01:13 by itself, 40 s after the trip and the kill, after 30 s of calm; 200 after clear: True: swap guard tripped: active disk swap-in thrashing (+63.2 MiB in 10s); refusing new requests until it recovers
+  first trip by 'in', aimed at 'out'; readers past a threshold within 10 s of it: ['in', 'out', 'warn']
+  pass-other-reader
+swapin: 166 samples, requests 67 (200: 15, 503: 52, no answer: 0); highest PSI avg10 some/full: judged 1.1/1.1, slice 0.9/0.9, server's own 0.0/0.0, system 1.1/1.1; highest 10 s swap-in 51.0 MiB, swap-out 109.6 MiB; server VmSwap 0 MiB
+  trip 10:03:03, cleared 10:03:57 by itself, 38 s after the trip and the kill, after 28 s of calm; 200 after clear: True: swap guard tripped: active disk swap-in thrashing (+38.3 MiB in 10s); refusing new requests until it recovers
+  first trip by 'in', aimed at 'in'; readers past a threshold within 10 s of it: ['in']
+  pass
+psi: 126 samples, requests 29 (200: 6, 503: 0, no answer: 0); highest PSI avg10 some/full: judged 6.9/6.9, slice 6.7/6.7, server's own 6.9/6.9, system 6.9/6.9; highest 10 s swap-in 0.3 MiB, swap-out 0.0 MiB; server VmSwap 0 MiB
+  no trip: not-reached
+thrash: 126 samples, requests 17 (200: 17, 503: 0, no answer: 0); highest PSI avg10 some/full: judged 8.8/8.8, slice 8.8/8.8, server's own 6.6/6.6, system 6.9/6.8; highest 10 s swap-in 0.3 MiB, swap-out 9.4 MiB; server VmSwap 80 MiB
+  no trip: not-reached
+PT19 GRADE: PARTIAL ok, ok, pass-other-reader, pass, not-reached, not-reached
+PT19 end 2026-12-18 10:08:55 PST log=~/goinfer-logs/pt19-linux-pressure/20261218-095606

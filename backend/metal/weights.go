@@ -90,6 +90,34 @@ func q4kLaneProjOn(line string, d *Device, a *weightAlias, kq *decoder.KQuantRea
 				continue
 			}
 		}
+		if kind == "q5k" && a != nil && kq != nil {
+			if buf, ok := a.concatQ5KOn(line, d, kq, group); ok {
+				rows := 0
+				for _, w := range group {
+					rows += w.Rows()
+				}
+				segs = append(segs, q4kSeg{kind: kind, w: buf, rows: rows, off: off})
+				off += rows
+				i = j
+				continue
+			}
+			allAlias := true
+			for _, w := range group {
+				if !a.canAliasQ5K(kq, w) {
+					allAlias = false
+					break
+				}
+			}
+			if allAlias {
+				for _, w := range group {
+					buf, _ := a.q5kSingleOn(line, d, kq, w)
+					segs = append(segs, q4kSeg{kind: kind, w: buf, rows: w.Rows(), off: off})
+					off += w.Rows()
+				}
+				i = j
+				continue
+			}
+		}
 		if kind == "int8" && a != nil {
 			if codes, ok := a.concatInt8CodesOn(line, d, group); ok {
 				rows := 0
