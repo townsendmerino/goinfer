@@ -98,8 +98,8 @@ func TestNativeExperts_tinyInkling2(t *testing.T) {
 		}
 	}
 
-	// The paths the option grid marks n/a for NativeExperts: Inkling 2, the one family whose loader builds native experts,
-	// takes no batched prefill, no batched CPU decode and no speculative verify.
+	// Inkling 2 takes no batched prefill, no batched CPU decode and no speculative verify; TestNativeExperts_batchedPaths runs
+	// them on a family that does.
 	if native.canBatchN(4) || native.cpuBatchModelEligible() == nil || native.specRollbackSafe() {
 		t.Fatalf("native Inkling 2: canBatchN %v, batched CPU decode eligible %v, spec rollback safe %v; the option grid's n/a cells for NativeExperts need tests",
 			native.canBatchN(4), native.cpuBatchModelEligible() == nil, native.specRollbackSafe())
@@ -164,7 +164,7 @@ func TestNativeExperts_fitPricesStoredBytes(t *testing.T) {
 	defer g.Close()
 	var stored int64
 	var quantPriced float64
-	price := wbuild.NativeExpertPricer(g, "inkling2_loop", &stored)
+	price := wbuild.NativeExpertPricer(g, &stored)
 	for _, name := range g.Names() {
 		dims, _ := g.Dims(name)
 		if _, ok := price(name, dims); ok {

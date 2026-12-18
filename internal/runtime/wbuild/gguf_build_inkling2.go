@@ -68,7 +68,7 @@ func (b *ggufBuild) inkling2Layer(l *darch.LayerWeights, i int) error {
 		return err
 	}
 	gate, up, ge := b.splitGateUpExperts(pf+"ffn_gate_up_exps.weight", moe.IntermediateDim, hidden, moe.NumExperts)
-	down, de := b.inkling2Down(pf+"ffn_down_exps.weight", hidden, moe.IntermediateDim, moe.NumExperts)
+	down, de := b.stackedExperts(pf+"ffn_down_exps.weight", hidden, moe.IntermediateDim, moe.NumExperts)
 	if ge != nil || de != nil {
 		return fmt.Errorf("decoder(gguf-inkling2): experts of layer %d: %w", i, errors.Join(ge, de))
 	}
@@ -120,25 +120,6 @@ func (b *ggufBuild) splitGateUpExperts(name string, inter, in, nExpert int) (gat
 		return nil
 	}
 	return gate, up, ForExperts(nExpert, b.sink, one)
-}
-
-// inkling2Down loads the stacked down-projection experts: as native experts (openNativeExperts) when the build takes them and
-// the file stores them so, else through stackedExperts.
-func (b *ggufBuild) inkling2Down(name string, out, in, nExpert int) ([]linalg.WeightMat, error) {
-	n, err := b.openNativeExperts(name, in, out, nExpert)
-	if n == nil || err != nil {
-		if err != nil {
-			return nil, err
-		}
-		return b.stackedExperts(name, out, in, nExpert)
-	}
-	res := make([]linalg.WeightMat, nExpert)
-	for e := range res {
-		if res[e], err = n.mat(e, 0, out); err != nil {
-			return nil, err
-		}
-	}
-	return res, nil
 }
 
 // paddedVocabRows reports whether a table of stored rows is an Inkling 2 embedding or head padded past the vocabulary of out

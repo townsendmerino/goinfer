@@ -22,6 +22,36 @@ var NativeTinyKinds = []struct {
 // layers, a per-expert weight scale; ffn_down_exps stays F32, its 16-wide rows fitting no native block. The bytes are fixed by a
 // seed, so every test that writes it loads the same weights. Written, not committed: random weights are no family's fixture.
 func WriteNativeTinyInkling2GGUF(src, dst string) error {
+	layer := 0
+	return writeNativeGGUF(src, dst, func(name string, _ []uint64) (kind int, scaled bool) {
+		if !strings.HasSuffix(name, ".ffn_gate_up_exps.weight") {
+			return -1, false
+		}
+		layer++
+		return (layer - 1) % len(NativeTinyKinds), (layer-1)%2 == 0
+	})
+}
+
+// WriteNativeTinyMoEGGUF writes, to dst, the all-F32 MoE fixture src with every routed-expert weight stack re-encoded as random
+// blocks of a NativeTinyKinds kind its row width fits, the gate stacks with a per-expert weight scale.
+func WriteNativeTinyMoEGGUF(src, dst string) error {
+	n := 0
+	return writeNativeGGUF(src, dst, func(name string, dims []uint64) (kind int, scaled bool) {
+		if !strings.HasSuffix(name, "_exps.weight") {
+			return -1, false
+		}
+		n++
+		kind = n % len(NativeTinyKinds)
+		for dims[0]%uint64(NativeTinyKinds[kind].BlockElems) != 0 {
+			kind = (kind + 1) % len(NativeTinyKinds)
+		}
+		return kind, strings.HasSuffix(name, ".ffn_gate_exps.weight")
+	})
+}
+
+// writeNativeGGUF rewrites the all-F32 GGUF src to dst. pick names the NativeTinyKinds index a tensor is re-encoded in, or -1 to
+// copy it, and whether it gets a per-expert weight scale.
+func writeNativeGGUF(src, dst string, pick func(name string, dims []uint64) (kind int, scaled bool)) error {
 	raw, err := os.ReadFile(src)
 	if err != nil {
 		return err
@@ -88,13 +118,14 @@ func WriteNativeTinyInkling2GGUF(src, dst string) error {
 
 	r := rand.New(rand.NewPCG(3, 9))
 	var out []tensor
-	layer := 0
+	rewritten := 0
 	for _, tn := range ts {
-		if !strings.HasSuffix(tn.name, ".ffn_gate_up_exps.weight") {
+		kind, scaled := pick(tn.name, tn.dims)
+		if kind < 0 {
 			out = append(out, tn)
 			continue
 		}
-		k := NativeTinyKinds[layer%len(NativeTinyKinds)]
+		k := NativeTinyKinds[kind]
 		n := 1
 		for _, d := range tn.dims {
 			n *= int(d)
@@ -116,7 +147,7 @@ func WriteNativeTinyInkling2GGUF(src, dst string) error {
 			}
 		}
 		out = append(out, tensor{tn.name, tn.dims, k.Type, blk})
-		if layer%2 == 0 {
+		if scaled {
 			nExp := int(tn.dims[2])
 			sb := make([]byte, 4*nExp)
 			for e := range nExp {
@@ -124,10 +155,10 @@ func WriteNativeTinyInkling2GGUF(src, dst string) error {
 			}
 			out = append(out, tensor{strings.TrimSuffix(tn.name, ".weight") + ".scale", []uint64{uint64(nExp)}, 0, sb})
 		}
-		layer++
+		rewritten++
 	}
-	if layer == 0 {
-		return fmt.Errorf("no ffn_gate_up_exps tensor in the tiny fixture")
+	if rewritten == 0 {
+		return fmt.Errorf("no expert tensor to re-encode in %s", src)
 	}
 
 	var hdr, body bytes.Buffer

@@ -73,7 +73,7 @@ func loadGGUFWeights(path string, quant quantMode, embedInt4, needCanonical, ski
 	w.Prof = prof
 	if native {
 		if wbuild.CountNativeGGML(w) == 0 {
-			return nil, fmt.Errorf("decoder: NativeExperts: %s has no expert tensor in a native GGUF kind (Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_XXS/XS/S) that its family's loader keeps as stored; load it without NativeExperts", path)
+			return nil, fmt.Errorf("decoder: NativeExperts: %s has no expert tensor in a native GGUF kind (Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_XXS/XS/S); load it without NativeExperts", path)
 		}
 		w.GGUF, keep = g, true
 	}
