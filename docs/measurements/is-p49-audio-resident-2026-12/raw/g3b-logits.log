@@ -1,0 +1,27 @@
+=== RUN   TestAudioTurn_realLogits
+=== RUN   TestAudioTurn_realLogits/qwen3-asr-0.6b
+[P49] qwen3-asr-0.6b: cpu (int4) [int4 layout: row4-only (down, gate/up, qkv)], head int8
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 6978 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6980 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 6980 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6846 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6980 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows
+cuda: prefill width 2048 rows (118 MiB of scratch; 5586 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[P49] qwen3-asr-0.6b: cuda-resident (int4), head int8
+[P49] qwen3-asr-0.6b 1272-128104-0000.wav: 92-row prompt, last-row cosine 0.994025, argmax cpu 6364 cuda 6364; over 24 steps the worst cosine 0.973078, the same argmax at 24
+[P49] qwen3-asr-0.6b 1272-128104-0001.wav: 79-row prompt, last-row cosine 0.993332, argmax cpu 6364 cuda 6364; over 15 steps the worst cosine 0.984575, the same argmax at 15
+[P49] qwen3-asr-0.6b 1272-128104-0002.wav: 178-row prompt, last-row cosine 0.989256, argmax cpu 6364 cuda 6364; over 24 steps the worst cosine 0.964534, the same argmax at 24
+    audio_tower_close_test.go:644: 1272-128104-0002.wav: last-row cosine 0.989256, argmax 6364 against the CPU's 6364; want 0.99 and the same
+[P49] qwen3-asr-0.6b 1272-128104-0003.wav: 145-row prompt, last-row cosine 0.991280, argmax cpu 6364 cuda 6364; over 24 steps the worst cosine 0.961829, the same argmax at 24
+[P49] qwen3-asr-0.6b 1272-128104-0004.wav: 398-row prompt, last-row cosine 0.993869, argmax cpu 6364 cuda 6364; over 24 steps the worst cosine 0.975942, the same argmax at 23
+[P49] qwen3-asr-0.6b 1272-128104-0005.wav: 134-row prompt, last-row cosine 0.990685, argmax cpu 6364 cuda 6364; over 23 steps the worst cosine 0.981214, the same argmax at 23
+[P49] qwen3-asr-0.6b 1272-128104-0006.wav: 89-row prompt, last-row cosine 0.993003, argmax cpu 6364 cuda 6364; over 18 steps the worst cosine 0.949426, the same argmax at 18
+[P49] qwen3-asr-0.6b 1272-128104-0007.wav: 136-row prompt, last-row cosine 0.992760, argmax cpu 6364 cuda 6364; over 24 steps the worst cosine 0.952596, the same argmax at 24
+[P49] qwen3-asr-0.6b 1272-128104-0008.wav: 83-row prompt, last-row cosine 0.991884, argmax cpu 6364 cuda 6364; over 18 steps the worst cosine 0.982234, the same argmax at 18
+[P49] qwen3-asr-0.6b 1272-128104-0009.wav: 254-row prompt, last-row cosine 0.992683, argmax cpu 6364 cuda 6364; over 24 steps the worst cosine 0.973438, the same argmax at 24
+--- FAIL: TestAudioTurn_realLogits (45.86s)
+    --- FAIL: TestAudioTurn_realLogits/qwen3-asr-0.6b (45.86s)
+FAIL
+ledger: 7 device(s) released in this run
