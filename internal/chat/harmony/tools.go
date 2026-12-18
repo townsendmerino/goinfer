@@ -172,6 +172,23 @@ func Namespace(tools []chatcore.Tool) string {
 	return b.String()
 }
 
+// The two headers a call is written under, each up to the function's name: the recipient after the channel, as the model
+// writes it, and after the role, as the template replays it.
+const (
+	CallOpen     = hmChannel + "commentary to=functions."
+	RoleCallOpen = hmStart + "assistant to=functions."
+)
+
+// CallWrap is the text before a call's JSON arguments, for name. The arguments end the message: <|call|> stops the reply.
+func CallWrap(name string) (prefix, suffix string) {
+	return CallOpen + name + " " + hmConstrain + "json" + hmMessage, ""
+}
+
+// RoleCallWrap is CallWrap under the template's own replay of a call.
+func RoleCallWrap(name string) (prefix, suffix string) {
+	return RoleCallOpen + name + hmChannel + "commentary json" + hmMessage, ""
+}
+
 // Segments renders system + turns (+ optional tool declarations) in Harmony format, ending with the generation prompt.
 func Segments(now time.Time, effort, system string, turns []chatcore.Turn, tools []chatcore.Tool) []chatcore.Segment {
 	var b chatcore.SegBuf

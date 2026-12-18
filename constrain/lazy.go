@@ -32,20 +32,26 @@ type LazyMasker struct {
 	// begins as a named call object. head holds the output until that is decided; decided stops the
 	// scan for good (armed once, or ruled out).
 	anchored bool
-	skip     []byte
+	skip     [][]byte
 	head     []byte
 	decided  bool
 }
 
 // NewCallKeyLazyMasker is the lazy masker for a family whose call has NO opener (llama3: the call is a
-// bare JSON object). It arms only when the output begins, after whitespace and an
-// optional skip marker (llama3's "<|python_tag|>"), with `{` + `"name"` + `:` + `"` (JSON whitespace
+// bare JSON object). It arms only when the output begins, after whitespace and any of
+// the skip markers (llama3's "<|python_tag|>"), with `{` + `"name"` + `:` + `"` (JSON whitespace
 // allowed between them): by then the model has written the name key of a call object, the same
 // commitment an opener signals. The grammar is fed from the `{`, so build it with an EMPTY prefix.
 // An output that begins any other way is never masked at all, so there is nothing to back out of.
 // It arms at most once per generation.
-func NewCallKeyLazyMasker(m *Masker, skip string) *LazyMasker {
-	return &LazyMasker{m: m, anchored: true, skip: []byte(skip)}
+func NewCallKeyLazyMasker(m *Masker, skip ...string) *LazyMasker {
+	l := &LazyMasker{m: m, anchored: true}
+	for _, s := range skip {
+		if s != "" {
+			l.skip = append(l.skip, []byte(s))
+		}
+	}
+	return l
 }
 
 type anchor int
@@ -56,23 +62,28 @@ const (
 	anchorNever               // this output is not a named call object; never arm
 )
 
-// matchCallKey decides whether out begins as `{"name": "` after whitespace and an optional skip marker.
-func matchCallKey(out, skip []byte) (int, anchor) {
+// matchCallKey decides whether out begins as `{"name": "` after whitespace and any of the skip markers.
+func matchCallKey(out []byte, skip [][]byte) (int, anchor) {
 	isWS := func(c byte) bool { return c == ' ' || c == '\t' || c == '\n' || c == '\r' }
 	i := 0
-	for i < len(out) && isWS(out[i]) {
-		i++
+	space := func() {
+		for i < len(out) && isWS(out[i]) {
+			i++
+		}
 	}
-	if len(skip) > 0 {
+	space()
+	for again := true; again; {
+		again = false
 		rest := out[i:]
-		switch {
-		case bytes.HasPrefix(rest, skip):
-			i += len(skip)
-			for i < len(out) && isWS(out[i]) {
-				i++
+		for _, m := range skip {
+			if bytes.HasPrefix(rest, m) {
+				i, again = i+len(m), true
+				space()
+				break
 			}
-		case len(rest) < len(skip) && bytes.HasPrefix(skip, rest):
-			return 0, anchorMore
+			if bytes.HasPrefix(m, rest) {
+				return 0, anchorMore
+			}
 		}
 	}
 	start := i

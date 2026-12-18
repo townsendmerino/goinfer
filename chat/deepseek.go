@@ -27,16 +27,16 @@ func (deepseekEncoding) ParseTools(out string, _ []Tool) ([]ToolCall, string) {
 
 func (deepseekEncoding) ToolCallOpener() (string, bool) { return deepseek.CallsBegin, true }
 
-func (deepseekEncoding) CallsGrammar(tools []constrain.ToolSpec, fromStart bool) (constrain.Grammar, string, error) {
+func (deepseekEncoding) CallsGrammar(tools []constrain.ToolSpec, fromStart bool) (constrain.Grammar, []string, error) {
 	if fromStart {
 		g, err := constrain.NamedToolCallsGrammar(tools, func(name string) (string, string) {
 			prefix, suffix := deepseek.CallWrap(name)
 			return deepseek.CallsBegin + prefix, suffix + deepseek.CallsEnd
 		})
-		return g, "", err
+		return g, nil, err
 	}
 	g, err := constrain.NamedToolCallsGrammar(tools, deepseek.CallWrap)
-	return g, deepseek.CallBegin, err
+	return g, []string{deepseek.CallBegin}, err
 }
 
 // isDeepSeekV3Meta recognizes DeepSeek-V3's template: its tool-call and role markers, and no think block, which

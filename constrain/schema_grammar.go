@@ -144,6 +144,18 @@ func (g *schemaGrammar) InPlainString() bool {
 	return !g.done && len(g.stack) > 0 && g.stack[len(g.stack)-1].state == fsStr
 }
 
+// awaitsKey reports that an object key, or the brace closing an object that may still be empty, comes next.
+func (g *schemaGrammar) awaitsKey() bool {
+	if len(g.stack) == 0 {
+		return false
+	}
+	switch g.stack[len(g.stack)-1].state {
+	case fsObjKeyOrClose, fsObjKey, fsVarKeyOrClose, fsVarKey:
+		return true
+	}
+	return false
+}
+
 func (g *schemaGrammar) TryBytes(bs []byte) bool {
 	g.snapshot()
 	ok := true

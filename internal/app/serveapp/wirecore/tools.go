@@ -47,7 +47,14 @@ func WarnToolUnionOff(err error) {
 }
 
 // BuildToolMasker constructs the token-1 Masker, lazy auto-union LazyMasker, or post-check flag for a tool-enabled request.
+// On a family with its own call markup (chat.Template.CallsGrammar), a lone tool under "auto" keeps the choice to answer in
+// prose, and a must-call turn whose tools do not compile is post-checked.
 func BuildToolMasker(tm *chat.Template, forced *chat.Tool, namedForce bool, union string, tools []chat.Tool, unionEnabled, unionAuto bool, tokenBytes func() [][]byte, eos []int) (masker *constrain.Masker, lazy *constrain.LazyMasker, postCheck bool, err error) {
+	if forced != nil && !namedForce && union == "auto" {
+		if _, own, _ := tm.CallsGrammar(nil); own {
+			forced = nil
+		}
+	}
 	if forced == nil && !namedForce && len(tools) >= 1 {
 		if !unionEnabled || (union != "auto" && union != "required") || (union == "auto" && !unionAuto) {
 			return nil, nil, false, nil
@@ -71,7 +78,7 @@ func BuildToolMasker(tm *chat.Template, forced *chat.Tool, namedForce bool, unio
 			}
 			if gerr != nil {
 				WarnToolUnionOff(gerr)
-				return nil, nil, false, nil
+				return nil, nil, own, nil
 			}
 			return constrain.NewMasker(g, tokenBytes(), eos).StopWhenComplete(), nil, false, nil
 		}
@@ -111,7 +118,8 @@ func BuildToolMasker(tm *chat.Template, forced *chat.Tool, namedForce bool, unio
 		if namedForce {
 			return nil, nil, false, fmt.Errorf("tool_choice forces function %q but its schema cannot be constrained: %w", forced.Name, gerr)
 		}
-		return nil, nil, false, nil
+		WarnToolUnionOff(gerr)
+		return nil, nil, own && union == "required", nil
 	}
 	return constrain.NewMasker(g, tokenBytes(), eos).StopWhenComplete(), nil, false, nil
 }

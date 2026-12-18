@@ -1,7 +1,6 @@
 package glm4
 
 import (
-	"encoding/json"
 	"strings"
 	"unicode"
 
@@ -43,7 +42,7 @@ func Segments(hasToken func(string) bool, thinkOff bool, system string, turns []
 	if len(tools) > 0 {
 		b.Lit(toolsHead)
 		for _, t := range tools {
-			b.Txt(toolJSON(t) + "\n")
+			b.Txt(chatcore.OpenAIToolJSON(t) + "\n")
 		}
 		b.Lit(toolsTail)
 	}
@@ -132,34 +131,6 @@ func assistant(b *chatcore.ToolBuf, m chatcore.Turn, kept bool) {
 		}
 		b.Lit("</tool_call>")
 	}
-}
-
-// toolJSON is a tool as the template's tojson(ensure_ascii=False) writes the OpenAI tool object: the client's own
-// function object when it sent one, else its name, description and parameters.
-func toolJSON(t chatcore.Tool) string {
-	fn := string(t.Definition)
-	if strings.TrimSpace(fn) == "" {
-		var sb strings.Builder
-		sb.WriteString(`{"name":` + quote(t.Name))
-		if t.Description != "" {
-			sb.WriteString(`,"description":` + quote(t.Description))
-		}
-		if p := strings.TrimSpace(string(t.Parameters)); p != "" {
-			sb.WriteString(`,"parameters":` + p)
-		}
-		sb.WriteString("}")
-		fn = sb.String()
-	}
-	v, err := chatcore.ParseJV([]byte(`{"type":"function","function":` + fn + `}`))
-	if err != nil {
-		return `{"type": "function", "function": {"name": ` + chatcore.PyQuote(t.Name) + `}}`
-	}
-	return chatcore.PyLoadsDumps(v)
-}
-
-func quote(s string) string {
-	b, _ := json.Marshal(s)
-	return string(b)
 }
 
 // pyStrip is Python's str.strip(), which also trims U+001C..U+001F.
