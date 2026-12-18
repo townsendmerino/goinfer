@@ -157,13 +157,13 @@ func TestKeepAlive_sessionsSurvive(t *testing.T) {
 			code, body := postBody(t, h, "/v1/chat/completions", `{"model":"tiny","max_tokens":2,"temperature":0,"messages":[{"role":"user","content":"tell me a story"}]}`)
 			var r struct {
 				Usage struct {
-					Reuse struct{ Reused float64 } `json:"prefill_reuse"`
+					Reused float64 `json:"prefill_reused_tokens"`
 				}
 			}
 			if err := json.Unmarshal([]byte(body), &r); code != http.StatusOK || err != nil {
 				t.Fatalf("chat: %d %s (%v)", code, body, err)
 			}
-			return r.Usage.Reuse.Reused
+			return r.Usage.Reused
 		}
 		reused()
 		expireIdle(s, s.modelByName("tiny"))
