@@ -283,7 +283,7 @@ func TestWhisperCheckpoints_clipsOnDevice(t *testing.T) {
 var (
 	heldoutModel    = flag.String("vadheldout.model", "", "TestVAD_heldoutArms: the Whisper checkpoint directory")
 	heldoutManifest = flag.String("vadheldout.manifest", "", "TestVAD_heldoutArms: the inputs, one JSON object a line (build_sets.py)")
-	heldoutArms     = flag.String("vadheldout.arms", "off,on", "TestVAD_heldoutArms: the arms, each of off, on, joined (on, every span in one part) and nocond (on, without the earlier text)")
+	heldoutArms     = flag.String("vadheldout.arms", "off,on", "TestVAD_heldoutArms: the arms, each of off, on, joined (on, every span in one part), stop (on, never going on after an early stop) and nocond (on, without the earlier text)")
 	heldoutOut      = flag.String("vadheldout.out", "", "TestVAD_heldoutArms: the transcripts, one JSON object a line")
 )
 
@@ -357,7 +357,7 @@ func (it heldoutItem) gap() []float32 {
 	return g
 }
 
-// TestVAD_heldoutArms runs the arms of a held-out VAD check (docs/measurements/is-c1-vad-window-2026-12/REGISTRATION.md) over a manifest's
+// TestVAD_heldoutArms runs the arms of a held-out VAD check (docs/measurements/is-c1-vad-resume-2026-12/REGISTRATION.md) over a manifest's
 // inputs, with Whisper's encoder and decoder both on the device, and writes every transcript for grade.py there. It grades
 // nothing. A device that declines fails the test: no input is ever transcribed on the CPU. run.sh there is the caller.
 func TestVAD_heldoutArms(t *testing.T) {
@@ -402,7 +402,7 @@ func TestVAD_heldoutArms(t *testing.T) {
 	one := func(v float64) *float64 { return &v }
 	arms := strings.Split(*heldoutArms, ",")
 	for _, a := range arms {
-		if !slices.Contains([]string{"off", "on", "joined", "nocond"}, a) {
+		if !slices.Contains([]string{"off", "on", "joined", "stop", "nocond"}, a) {
 			t.Fatalf("-vadheldout.arms: no arm %q", a)
 		}
 	}
@@ -419,9 +419,12 @@ func TestVAD_heldoutArms(t *testing.T) {
 				CompressionRatioThreshold: one(2.4), LogprobThreshold: one(-1), NoSpeechThreshold: one(0.6)}
 			row := heldoutRow{Name: it.Name, Arm: arm, Segments: []heldoutSeg{}}
 			if arm != "off" {
-				o.Speech, o.SpeechGap, o.SpeechSplit = []whisper.Span{}, whisper.SampleRate, whisper.SpeechSplitPause
-				if arm == "joined" {
+				o.Speech, o.SpeechGap, o.SpeechSplit, o.SpeechResume = []whisper.Span{}, whisper.SampleRate, whisper.SpeechSplitPause, whisper.SpeechResumeLeft
+				switch arm {
+				case "joined":
 					o.SpeechSplit = 0
+				case "stop":
+					o.SpeechResume = 0
 				}
 				o.ConditionOnPrev = arm != "nocond"
 				row.Spans = vad.Segments(m.Probs(x), len(x), vad.Params{SpeechPadMs: 300})
