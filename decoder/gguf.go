@@ -22,9 +22,9 @@ import (
 // the architecture config (metadata) and the weights (dequantized from the mmap, then optionally re-quantized to resident
 // int8/int4 per the quant mode), so no separate config.json or safetensors is needed. Layout quirks against the HF
 // safetensors path are normalized at load: tensors use llama.cpp's blk.N.* names; the q/k projections of NORM-rope archs
-// (llama, granite) are in llama.cpp's interleaved-RoPE permutation, inverted here to rotate_half order (NEOX-rope archs,
-// qwen, gemma and mellum, are left as is; see ggufQKPermuted); and Gemma's (1+w) norm offset, baked into the stored weights by
-// llama.cpp, is subtracted back out.
+// (llama, granite) are in llama.cpp's interleaved-RoPE permutation, inverted here to rotate_half order unless
+// Architecture.QKPairs (NEOX-rope archs, qwen, gemma and mellum, are left as is; see ggufQKPermuted); and Gemma's (1+w) norm
+// offset, baked into the stored weights by llama.cpp, is subtracted back out.
 //
 // Architectures: whatever registry.go's `registry` map carries, not restated here (a short list reads as a limit rather
 // than an example). Quant types: F32/F16, Q8_0/Q4_0/Q5_0, the K-quants Q2_K/Q3_K/Q4_K/Q5_K/Q6_K, and IQ4_NL/IQ4_XS.

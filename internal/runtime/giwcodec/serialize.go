@@ -207,6 +207,10 @@ func (wr *Writer) WriteBundle(w *darch.Weights, id string) error {
 			return &SerializeError{"a .giw has no " + k.String() + " matmul weight kind: serialize a load at int4, int8, int8int8 or f32"}
 		}
 	}
+	w, err := w.HalfSplitQK() // the format records no row order: every bundle is half-split
+	if err != nil {
+		return err
+	}
 	wr.Arch = w.Arch // gates the gemma4 and inkling2 model-level and per-layer sections
 	if err := wr.WriteHeadGlobals(w, id); err != nil {
 		return err

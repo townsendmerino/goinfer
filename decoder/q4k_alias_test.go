@@ -8,7 +8,7 @@ import (
 )
 
 // TestQ4KDirectLoad_aliasesGGUFMapping: a q4k load of a .gguf from its path keeps each projection stored as Q4_K in
-// file order as a slice of the file's mapping, not a heap copy, and copies the RoPE-permuted q/k. The model computes
+// file order as a slice of the file's mapping, not a heap copy, the RoPE-permuted q/k included. The model computes
 // what a copying load (from bytes) computes, the mapping stays open while the weights live, and Close unmaps it.
 func TestQ4KDirectLoad_aliasesGGUFMapping(t *testing.T) {
 	p := q4kGGUF(t, t.TempDir(), 2)
@@ -37,7 +37,7 @@ func TestQ4KDirectLoad_aliasesGGUFMapping(t *testing.T) {
 		}{
 			{"attn_v", true, lw.VProj.Q4K}, {"attn_output", true, lw.OProj.Q4K}, {"ffn_gate", true, lw.GateProj.Q4K},
 			{"ffn_up", true, lw.UpProj.Q4K}, {"ffn_down", true, lw.DownProj.Q4K},
-			{"attn_q", false, lw.QProj.Q4K}, {"attn_k", false, lw.KProj.Q4K},
+			{"attn_q", true, lw.QProj.Q4K}, {"attn_k", true, lw.KProj.Q4K},
 		} {
 			blocks, ok := c.raw()
 			if !ok {
