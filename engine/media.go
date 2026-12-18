@@ -14,7 +14,7 @@ const (
 	MediaImageCausal                  // causal image tokens, one span per run: GenerateVLCausalSpans
 	MediaGemma4                       // Gemma 4's image tokens: GenerateGemma4VLSpans
 	MediaQwen                         // Qwen-VL's m-RoPE images: GenerateQwenVLDeepstackSpans
-	MediaAudio                        // an audio clip's encoder rows: GenerateAudio, on the first span
+	MediaAudio                        // an audio clip's encoder rows, causal, on the first span: GenerateVLCausalSpans
 )
 
 // Media is a request's image or audio input: the placeholder runs of the prompt the features replace, in prompt order,
@@ -37,7 +37,6 @@ type Media struct {
 // mediaModel is the part of *decoder.Model a Media request calls, so a test can fake the dispatch.
 type mediaModel interface {
 	Config() *decoder.Config
-	GenerateAudio(context.Context, []int, int, int, func() ([]float32, error), int, decoder.SamplingParams) (<-chan int, *decoder.Generation)
 	GenerateGemma4VLSpans(context.Context, []int, []decoder.ImageSpan, func() ([]float32, error), int, decoder.SamplingParams) (<-chan int, *decoder.Generation)
 	GenerateQwenVLDeepstackSpans(context.Context, []int, []decoder.ImageSpan, func() ([]float32, [][]float32, error), [][3]int, int, int, int, decoder.SamplingParams) (<-chan int, *decoder.Generation)
 	GenerateVLCausalSpans(context.Context, []int, []decoder.ImageSpan, func() ([]float32, error), int, decoder.SamplingParams) (<-chan int, *decoder.Generation)
@@ -46,18 +45,13 @@ type mediaModel interface {
 
 var _ mediaModel = (*decoder.Model)(nil)
 
-// sessionMedia is a CPU session as a mediaModel: its image generators reuse the session's prefix; audio and the config are the
-// model's.
+// sessionMedia is a CPU session as a mediaModel: its generators reuse the session's prefix; the config is the model's.
 type sessionMedia struct {
 	*decoder.Session
 	m *decoder.Model
 }
 
 func (s sessionMedia) Config() *decoder.Config { return s.m.Config() }
-
-func (s sessionMedia) GenerateAudio(ctx context.Context, ids []int, pos, n int, features func() ([]float32, error), max int, sp decoder.SamplingParams) (<-chan int, *decoder.Generation) {
-	return s.m.GenerateAudio(ctx, ids, pos, n, features, max, sp)
-}
 
 // GenerateMedia starts req, whose Media is set, on m without a session or speculation: the generator Local.Start
 // takes for a Media request, for a caller that holds a *decoder.Model and no Local.
@@ -71,7 +65,7 @@ func generateMedia(ctx context.Context, m mediaModel, req Request) (<-chan int, 
 	md := req.Media
 	switch md.Kind {
 	case MediaAudio:
-		return m.GenerateAudio(ctx, req.PromptIDs, md.Spans[0].Pos, md.Spans[0].Len, md.Features, req.MaxTokens, req.Sampling)
+		return m.GenerateVLCausalSpans(ctx, req.PromptIDs, md.Spans[:1], md.Features, req.MaxTokens, req.Sampling)
 	case MediaQwen:
 		features := qwenFeatures(md, m.Config().HiddenDim)
 		return m.GenerateQwenVLDeepstackSpans(ctx, req.PromptIDs, md.Spans, features, md.Grids, md.Merge, md.ImageToken, req.MaxTokens, req.Sampling)

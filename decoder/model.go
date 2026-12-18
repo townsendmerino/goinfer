@@ -1173,9 +1173,8 @@ type Generation struct {
 	// prompt passed the resident's context (ResidentContextCap), another generation held the resident, or an adapter failed
 	// to bind. "" when it ran on the resident, or the model has no resident.
 	ResidentDeclined string
-	// DecodeResident reports whether a multimodal turn's decode ran on the resident after its CPU prefill was uploaded
-	// (GenerateGemma4VL's bridge). Diagnostic, as ImgPrefillResident: a gate must show the image turn decoded resident, not on
-	// the CPU.
+	// DecodeResident reports whether a multimodal turn's decode ran on the resident, whichever side its prefill ran on.
+	// Diagnostic, as ImgPrefillResident: a gate must show the turn decoded resident, not on the CPU.
 	DecodeResident bool
 	Spec           *SpecStats
 	OptFwd         *OptFwdStats // non-nil when optFwdEligible held for this run; see spec_optfwd.go

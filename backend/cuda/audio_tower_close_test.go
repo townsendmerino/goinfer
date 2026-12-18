@@ -17,8 +17,10 @@ import (
 	"testing"
 	"time"
 
+	gc "github.com/eitamring/gocudrv/cuda"
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/audio"
+	"github.com/townsendmerino/goinfer/internal/audioturntest"
 	"github.com/townsendmerino/goinfer/internal/runtime/vad"
 	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
 	"github.com/townsendmerino/goinfer/internal/runtime/whisper/whisperclips"
@@ -456,4 +458,193 @@ func TestVAD_heldoutArms(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("%d inputs, %.0f s of audio, every arm, in %.0f s", n, audio, time.Since(t0).Seconds())
+}
+
+// TestAudioTurn_resident: the tiny speech decoders' audio turns run on this backend's resident (audioturntest.Run), at the bar
+// the Gemma 4 image rows meet.
+func TestAudioTurn_resident(t *testing.T) {
+	if err := gc.Init(); err != nil {
+		t.Skipf("cuInit: %v", err)
+	}
+	if _, err := gc.GetDevice(0); err != nil {
+		t.Skipf("no CUDA device: %v", err)
+	}
+	audioturntest.Run(t, "cuda", "int4", eModelImageMinCos)
+}
+
+// audioPrompt is one clip's prompt for a real checkpoint: the ids, the clip's rows at [pos, pos+n), and their embeddings.
+type audioPrompt struct {
+	name   string
+	ids    []int
+	pos, n int
+	emb    []float32
+	encode func(string) ([]int, error) // the checkpoint's tokenizer, for a text control
+}
+
+// realAudioModel is a speech checkpoint under ~/models, how many clips its logits gate takes, and its prompts from the CPU encoder.
+type realAudioModel struct {
+	dir   string
+	clips int
+	build func(t *testing.T, dir string, paths []string) []audioPrompt
+}
+
+// realAudioModels are the two speech decoders that answer in a chat turn.
+func realAudioModels(t *testing.T) []realAudioModel {
+	samples := func(path string) []float32 {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := multimodal.DecodeWAV(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	return []realAudioModel{
+		{"qwen3-asr-0.6b", 10, func(t *testing.T, dir string, paths []string) (out []audioPrompt) {
+			enc, err := audio.LoadQwenASREncoder(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer enc.Close()
+			tk, err := tokenizer.Load(filepath.Join(dir, "tokenizer.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, p := range paths {
+				f, err := audio.QwenASRFeatures(samples(p))
+				if err != nil {
+					t.Fatal(err)
+				}
+				emb, n, err := enc.Forward(f.Data, f.T, f.Valid)
+				if err != nil {
+					t.Fatal(err)
+				}
+				ids, pos, err := multimodal.QwenASRPromptOpenLanguage(tk, "", n)
+				if err != nil {
+					t.Fatal(err)
+				}
+				out = append(out, audioPrompt{filepath.Base(p), ids, pos, n, emb, func(s string) ([]int, error) { return tk.Encode(s, false) }})
+			}
+			return out
+		}},
+		{"voxtral-mini-3b-2507", 3, func(t *testing.T, dir string, paths []string) (out []audioPrompt) {
+			enc, err := audio.LoadVoxtralAudio(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer enc.Close()
+			raw, err := os.ReadFile(filepath.Join(dir, "tekken.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			tk, err := tokenizer.LoadTekken(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, p := range paths {
+				wins, err := audio.WhisperFeaturesWindows(samples(p), 128)
+				if err != nil {
+					t.Fatal(err)
+				}
+				emb, err := enc.Embed(wins)
+				if err != nil {
+					t.Fatal(err)
+				}
+				n := len(wins) * multimodal.VoxtralTokensPerChunk
+				ids, pos, err := multimodal.VoxtralPrompt(tk, n, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				out = append(out, audioPrompt{filepath.Base(p), ids, pos, n, emb, func(s string) ([]int, error) { return tk.Encode(s, false) }})
+			}
+			return out
+		}},
+	}
+}
+
+// TestAudioTurn_realLogits holds Qwen3-ASR-0.6B's and Voxtral Mini's audio turns on CUDA to the CPU's at serve's defaults
+// (decoder.DefaultOptions), from the same CPU-encoded rows and through GenerateAudio: on each LibriSpeech clip the prompt's last
+// row meets the bar the resident image spans meet (TestGemma3ImgPrefillResidentReal_gate,
+// TestQwen25VLMRoPEPrefillResidentReal_gate: cosine 0.99 and the same argmax). The steps after it, steered by the CPU's own
+// greedy tokens, are logged. Heavy (testgate.RequireHeavy); clips from GOINFER_WHISPER_CLIPS.
+func TestAudioTurn_realLogits(t *testing.T) {
+	testgate.RequireHeavy(t)
+	home, _ := os.UserHomeDir()
+	data, err := testassets.Lookup("GOINFER_WHISPER_CLIPS")
+	if err != nil {
+		t.Skipf("%s the clips: %v: nothing was compared (a skip, not a pass)", testgate.SkipAsset, err)
+	}
+	wavs, _ := filepath.Glob(filepath.Join(data, "*.wav"))
+	for _, c := range realAudioModels(t) {
+		t.Run(c.dir, func(t *testing.T) {
+			dir := filepath.Join(home, "models", c.dir)
+			if _, err := os.Stat(filepath.Join(dir, "config.json")); err != nil || len(wavs) < c.clips {
+				t.Skipf("%s %s (%v) or its clips (%d): nothing was compared (a skip, not a pass)", testgate.SkipAsset, dir, err, len(wavs))
+			}
+			prompts := c.build(t, dir, wavs[:c.clips])
+			const steps = 24
+			arm := func(backend string, force [][]int) (rows [][][]float32, toks [][]int) {
+				opts := decoder.DefaultOptions()
+				opts.Backend, opts.ResidentContext = backend, 4096
+				if backend == "cuda" {
+					delete(*opts.Knobs, "GOINFER_AMD64_ROW4") // the binaries set it on the CPU only
+				}
+				m, err := decoder.Load(dir, opts)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer m.Close()
+				fmt.Fprintf(os.Stderr, "[P49] %s: %s, head %s\n", c.dir, m.DecodePath(), m.HeadTable())
+				if backend == "cuda" && !m.ResidentActive() {
+					t.Fatalf("not resident: %s", m.DecodePath())
+				}
+				for i, p := range prompts {
+					var r [][]float32
+					sp := decoder.SamplingParams{LogitProcessor: func(generated []int, logits []float32) {
+						r = append(r, slices.Clone(logits))
+						if force != nil && len(generated) < len(force[i]) {
+							logits[force[i][len(generated)]] = 1e30
+						}
+					}}
+					max := steps
+					if force != nil {
+						max = len(force[i])
+					}
+					ch, g := m.GenerateAudio(context.Background(), p.ids, p.pos, p.n, func() ([]float32, error) { return p.emb, nil }, max, sp)
+					var out []int
+					for id := range ch {
+						out = append(out, id)
+					}
+					if err := g.Err(); err != nil {
+						t.Fatal(err)
+					}
+					if on := backend == "cuda"; g.ImgPrefillResident != on || g.DecodeResident != on {
+						t.Fatalf("%s %s: prefill resident %v (%s), decode resident %v", backend, p.name, g.ImgPrefillResident, g.ImgPrefillDecline, g.DecodeResident)
+					}
+					rows, toks = append(rows, r), append(toks, out)
+				}
+				return rows, toks
+			}
+			want, toks := arm("cpu", nil)
+			got, _ := arm("cuda", toks)
+			for i, p := range prompts {
+				cos, wantArg, gotArg := cosine(want[i][0], got[i][0]), argmaxF(want[i][0]), argmaxF(got[i][0])
+				worst, same := 1.0, 0
+				steps := min(len(want[i]), len(got[i]))
+				for s := range steps {
+					worst = min(worst, cosine(want[i][s], got[i][s]))
+					if argmaxF(want[i][s]) == argmaxF(got[i][s]) {
+						same++
+					}
+				}
+				fmt.Fprintf(os.Stderr, "[P49] %s %s: %d-row prompt, last-row cosine %.6f, argmax cpu %d cuda %d; over %d steps the worst cosine %.6f, the same argmax at %d\n",
+					c.dir, p.name, len(p.ids), cos, wantArg, gotArg, steps, worst, same)
+				if cos < 0.99 || gotArg != wantArg {
+					t.Errorf("%s: last-row cosine %.6f, argmax %d against the CPU's %d; want 0.99 and the same", p.name, cos, gotArg, wantArg)
+				}
+			}
+		})
+	}
 }

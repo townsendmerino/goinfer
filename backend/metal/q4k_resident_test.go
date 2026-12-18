@@ -527,9 +527,11 @@ func TestWeightAlias_directQ4KGGUF(t *testing.T) {
 		name       string
 		writeGGUF  func(string) error
 		minTensors int
+		wantQ5K    int
 	}{
-		{"phi3_fused", decoder.WritePhi3Q4KTinyGGUFForTest, 14},
-		{"llama_split", decoder.WriteLlamaQ4KTinyGGUFForTest, 10},
+		{"phi3_fused", decoder.WritePhi3Q4KTinyGGUFForTest, 14, 0},
+		{"phi3_kmix", decoder.WritePhi3KMixTinyGGUFForTest, 6, 6},
+		{"llama_split", decoder.WriteLlamaQ4KTinyGGUFForTest, 8, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), tc.name+".gguf")
@@ -542,13 +544,15 @@ func TestWeightAlias_directQ4KGGUF(t *testing.T) {
 				logits     [][]float32
 				q4kTensors int
 				q4kBytes   int64
+				q5kTensors int
+				q5kBytes   int64
 				summary    string
 			}
 			runOne := func(alias string) run {
 				t.Helper()
 				t.Setenv("GOINFER_METAL_ALIAS", alias)
 				m, err := decoder.Load(path, decoder.Options{
-					Backend:         "cpu",
+					Backend:         "metal",
 					Quant:           "q4k",
 					DirectLoad:      true,
 					ResidentContext: 64,
@@ -557,18 +561,18 @@ func TestWeightAlias_directQ4KGGUF(t *testing.T) {
 				if err != nil {
 					t.Fatalf("Load: %v", err)
 				}
-				b := &metalBackend{}
-				rf, ok, err := b.BuildResident(m)
-				if err != nil || !ok {
-					b.Close()
+				mr, ok := m.ResidentForwardForTest().(*metalResident)
+				if !ok || mr == nil {
 					m.Close()
-					t.Fatalf("BuildResident: ok=%v err=%v", ok, err)
+					t.Fatalf("expected metalResident, got %T (decode path %q)", m.ResidentForwardForTest(), m.DecodePath())
 				}
-				r := rf.(*metalResident).r
+				r := mr.r
 				var out run
 				if r.alias != nil {
 					out.q4kTensors = r.alias.q4kTensors
 					out.q4kBytes = r.alias.q4kBytes
+					out.q5kTensors = r.alias.q5kTensors
+					out.q5kBytes = r.alias.q5kBytes
 					out.summary = r.alias.summary()
 				}
 				embAt := func(step int) []float32 {
@@ -589,18 +593,20 @@ func TestWeightAlias_directQ4KGGUF(t *testing.T) {
 					l := r.ForwardEmb(embAt(prefillLen+s), prefillLen+s)
 					out.logits = append(out.logits, slices.Clone(l))
 				}
-				b.Close()
 				m.Close()
 				return out
 			}
 
 			copied := runOne("0")
 			aliased := runOne("1")
-			if copied.q4kTensors != 0 || copied.q4kBytes != 0 {
-				t.Fatalf("alias=0 arm aliased %d tensors (%d bytes), want 0", copied.q4kTensors, copied.q4kBytes)
+			if copied.q4kTensors != 0 || copied.q4kBytes != 0 || copied.q5kTensors != 0 || copied.q5kBytes != 0 {
+				t.Fatalf("alias=0 arm aliased q4k=%d (%d B) q5k=%d (%d B), want 0", copied.q4kTensors, copied.q4kBytes, copied.q5kTensors, copied.q5kBytes)
 			}
 			if aliased.q4kTensors < tc.minTensors || aliased.q4kBytes <= 0 {
-				t.Fatalf("alias=1 arm aliased %d tensors (%d bytes), want >= %d tensors", aliased.q4kTensors, aliased.q4kBytes, tc.minTensors)
+				t.Fatalf("alias=1 arm aliased %d q4k tensors (%d bytes), want >= %d tensors", aliased.q4kTensors, aliased.q4kBytes, tc.minTensors)
+			}
+			if tc.wantQ5K > 0 && (aliased.q5kTensors < tc.wantQ5K || aliased.q5kBytes <= 0) {
+				t.Fatalf("alias=1 arm aliased %d q5k tensors (%d bytes), want >= %d tensors", aliased.q5kTensors, aliased.q5kBytes, tc.wantQ5K)
 			}
 			if !strings.Contains(aliased.summary, filepath.Base(path)) {
 				t.Errorf("summary %q does not name %s", aliased.summary, filepath.Base(path))
