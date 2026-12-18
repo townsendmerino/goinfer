@@ -1,0 +1,36 @@
+n	start_epoch	end_epoch	step	status	prompt_tokens	completion_tokens	ms	error
+1	1797576218.969	1797576248.809	control	200	3696	256	29840	
+2	1797576248.809	1797576278.497	control	200	3696	256	29688	
+3	1797576278.497	1797576309.411	control	200	3696	256	30913	
+4	1797576309.411	1797576340.316	control	200	3696	256	30905	
+5	1797576340.316	1797576371.395	control	200	3696	256	31079	
+6	1797576371.395	1797576402.337	control	200	3696	256	30942	
+7	1797576402.337	1797576433.368	control	200	3696	256	31031	
+8	1797576433.368	1797576464.296	control	200	3696	256	30928	
+9	1797576464.296	1797576495.142	control	200	3696	256	30846	
+10	1797576495.143	1797576525.976	control	200	3697	256	30833	
+11	1797576525.976	1797576556.823	control	200	3697	256	30847	
+12	1797576556.823	1797576587.723	hog1	200	3697	256	30900	
+13	1797576587.723	1797576618.574	hog1	200	3697	256	30851	
+14	1797576618.575	1797576649.491	hog1	200	3697	256	30916	
+15	1797576649.491	1797576680.370	hog1	200	3697	256	30879	
+16	1797576680.370	1797576711.329	hog1	200	3697	256	30959	
+17	1797576711.329	1797576742.153	hog1	200	3697	256	30824	
+18	1797576742.153	1797576773.086	hog1	200	3697	256	30933	
+19	1797576773.086	1797576804.011	hog1	200	3697	256	30924	
+20	1797576804.011	1797576835.088	hog1	200	3697	256	31078	
+21	1797576835.089	1797576866.161	hog1	200	3697	256	31072	
+22	1797576866.161	1797576896.993	hog1	200	3697	256	30832	
+23	1797576896.993	1797576927.942	hog1	200	3697	256	30949	
+24	1797576927.942	1797576927.943	hog1	503			1	{"error":"halted","reason":"swap guard tripped: swap grew past the guard threshold; refusing new requests until it recovers"} 
+25	1797576928.947	1797576928.951	hog1	503			4	{"error":"halted","reason":"swap guard tripped: swap grew past the guard threshold; refusing new requests until it recovers"} 
+26	1797576929.972	1797576929.976	hog1	503			4	{"error":"halted","reason":"swap guard tripped: swap grew past the guard threshold; refusing new requests until it recovers"} 
+27	1797576931.015	1797576931.020	hog1	503			6	{"error":"halted","reason":"swap guard tripped: swap grew past the guard threshold; refusing new requests until it recovers"} 
+28	1797576932.030	1797576932.032	hog1	503			2	{"error":"halted","reason":"swap guard tripped: swap grew past the guard threshold; refusing new requests until it recovers"} 
+29	1797576933.183	1797576933.185	hog1	503			2	{"error":"halted","reason":"swap guard tripped: swap grew past the guard threshold; refusing new requests until it recovers"} 
+30	1797576934.297	1797576934.301	hog1	503			4	{"error":"halted","reason":"swap guard tripped: swap grew past the guard threshold; refusing new requests until it recovers"} 
+31	1797576935.306	1797576935.309	hog1	503			3	{"error":"halted","reason":"swap guard tripped: swap grew past the guard threshold; refusing new requests until it recovers"} 
+32	1797576936.346	1797576936.350	hog1	503			4	{"error":"halted","reason":"swap guard tripped: swap grew past the guard threshold; refusing new requests until it recovers"} 
+33	1797576937.377	1797576937.380	hog1	503			3	{"error":"halted","reason":"swap guard tripped: swap grew past the guard threshold; refusing new requests until it recovers"} 
+34	1797576938.398	1797576938.402	hog1	503			4	{"error":"halted","reason":"swap guard tripped: swap grew past the guard threshold; refusing new requests until it recovers"} 
+35	1797576939.413	1797576939.417	hog1	503			5	{"error":"halted","reason":"swap guard tripped: swap grew past the guard threshold; refusing new requests until it recovers"} 

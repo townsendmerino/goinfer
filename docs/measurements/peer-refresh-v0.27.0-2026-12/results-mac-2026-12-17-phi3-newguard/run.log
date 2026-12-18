@@ -1,0 +1,55 @@
+=== night job pt17-mac-phi3-newguard
+=== cmd      env PHI3_NEWGUARD=1 bash docs/measurements/peer-refresh-v0.27.0-2026-12/run-mac-suite.sh
+=== cwd      ~/goinfer-work/mac-night-1217-q
+=== rev      queued at 795d46dff, now 795d46dff
+=== host     macbookpro.lan
+=== est      30 min, timeout 90 min
+=== doc      tasks/task-after-v0.27.0-2026-12.md
+=== START    2026-12-17 22:29:03 PST  loadavg 1.52  available 13098 MB
+=== READINGS start {"t": "2026-12-17 22:29:03", "t_epoch": 1797575343.746521, "load1": 1.52197265625, "ncores": 8, "available_mb": 13098, "reclaimable_mb": 9915, "swap_mb": 328.25, "swapin_mb": 31460.890625, "swapout_mb": 48670.625}
+started   2026-12-17 22:29:04 PST
+tree      ~/goinfer-work/mac-night-1217-q HEAD 795d46dff43643bd17a542cde34211338df4808d (clean)
+mode      PHI3_NEWGUARD=1 (step dense-phi3-newguard)
+repotool  ~/goinfer-work/pt17-mac-suite-night/bin/repotool-795d46dff436 sha256 6b5950757a99b50d4a1b6fab14cf72dada76da23de6f1e045398312fb6fa1655 (go1.27.2)
+serve     ~/goinfer-work/pt17-mac-suite-night/bin/serve-metal-795d46dff4 sha256 df4ea5a8f247a7de6a7b46540e414bab83c521903c5de71c900973d75bded073 (serve-metal-795d46dff4 v0.27.1-0.20261217150631-795d46dff436)
+host      macbookpro macOS 26.7.3 (25G342); Apple M1 Pro; 16 GiB; power 'AC Power'
+aikit     v2.2.4
+ollama    Warning: client version is 0.40.22 sha256 b832300874dd6fa293feffe4c876266e7a3b01e403368bc2b1c4c7d58c0717e9 store ~/goinfer-bench/peers/ollama-0.40.22-models
+ollama_old Warning: client version is 0.32.5 store ~/.ollama/models
+llama     version: 1.1.1-dev (build 1, commit 1579b02) sha256 9c2c81eb12125e2001ab90a431cc9b7ca16dbaa45bcda3e398cd342759f74834
+mlx       mlx-lm 0.32.2 mlx 0.32.5 server sha256 7c9271ecb655772dee91efbb8cdc8b43fbb0029bf355c8be4cb176b2e8ea531e
+apps      corespotlightd 468 MiB; mediaanalysisd 235 MiB; AppleSpell 103 MiB; Spotlight 85 MiB; SafariLaunchAgent 80 MiB; photolibraryd 77 MiB; 
+state     load 1.48 1.49 1.81 reclaimable 9941 MiB swap 328.25M
+== fit checks 2026-12-17 22:29:07 PST
+fit phi3-mini: metal-resident (q4k) | fit: 2 KV slots at a 4096-token cap hold 3.02 GiB KV (weights 2.62 GiB, budget 6.44 GiB, 3.42 GiB left for a request's own prefill) | KV plan: 2 conversations x 4096 positions (4 asked for; --ctx 4096)
+== busiest processes 2026-12-17 22:29:10 PST (before dense)
+ %CPU %MEM COMM
+  1.2  0.1 /usr/libexec/locationd
+  0.4  0.1 /usr/libexec/runningboardd
+  0.2  0.1 /System/Library/PrivateFrameworks/FileProvider.framework/Support/fileproviderd
+  0.2  0.3 /System/Library/PrivateFrameworks/CoreSuggestions.framework/Versions/A/Support/suggestd
+  0.1  0.2 /usr/libexec/searchpartyd
+  0.1  0.4 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  0.1  0.2 /usr/libexec/PerfPowerServices
+  0.1  0.0 /usr/libexec/corebrightnessd
+  0.0  0.0 sleep
+  0.0  0.1 /System/Library/PrivateFrameworks/AOSKit.framework/Versions/A/XPCServices/com.apple.iCloudHelper.xpc/Contents/MacOS/com.apple.iCloudHelper
+  0.0  0.1 /System/Library/PrivateFrameworks/CloudSubscriptionFeatures.framework/FeatureAccessAgent
+  0.0  0.1 /System/Library/PrivateFrameworks/CoreParsec.framework/parsec-fbf
+  0.0  0.3 /System/Library/ExtensionKit/Extensions/Computer Name.appex/Contents/MacOS/Computer Name
+  0.0  0.0 /System/Library/PrivateFrameworks/StreamingZip.framework/Versions/A/XPCServices/com.apple.StreamingUnzipService.xpc/Contents/MacOS/com.apple.StreamingUnzipService
+== 2026-12-17 22:29:10 PST START dense
+# preflight OK: gate instant · loadavg [1.48 1.49 1.81] · gpu map[] · compute apps []
+# suite session phi3-mini/goinfer done in 296.1s (phases=map[decode_s:76.37 multi_turn_s:2.03 prefill_s:167.04 sampled_s:42.15 start_to_listening_s:0.51 teardown_s:3.09 warmup_s:1.24])
+# session phi3-mini/ollama void or failed: swap grew +3041.4 MB during the cell (> 0 MB): void
+# suite session phi3-mini/ollama done in 194.4s (phases=map[decode_s:56.66 multi_turn_s:1.5 prefill_s:82.99 sampled_s:36.66 start_to_listening_s:0.59 teardown_s:3.27 warmup_s:9.04])
+# session phi3-mini/llamacpp void or failed: swap grew +2693.8 MB during the cell (> 0 MB): void
+# suite session phi3-mini/llamacpp done in 192.2s (phases=map[decode_s:57.18 multi_turn_s:1.49 prefill_s:84.72 sampled_s:36.45 start_to_listening_s:5.15 teardown_s:3.29 warmup_s:0.45])
+# suite session phi3-mini/mlx done in 110.5s (phases=map[decode_s:24.29 multi_turn_s:1.28 prefill_s:52.76 sampled_s:23.15 start_to_listening_s:1.54 teardown_s:3.02 warmup_s:0.96])
+
+wrote ~/goinfer-work/pt17-mac-suite-night/results/dense-phi3-newguard/decode.json, ~/goinfer-work/pt17-mac-suite-night/results/dense-phi3-newguard/prefill.json, ~/goinfer-work/pt17-mac-suite-night/results/dense-phi3-newguard/suite-summary.json (793.2s, 4 server starts vs ~20 legacy)
+== 2026-12-17 22:42:28 PST END dense rc=0
+finished  2026-12-17 22:42:28 PST dense-phi3-newguard rc=0 (no bridge step in this mode)
+
+=== READINGS end {"t": "2026-12-17 22:42:28", "t_epoch": 1797576148.566829, "load1": 0.87353515625, "ncores": 8, "available_mb": 13917, "reclaimable_mb": 13441, "swap_mb": 1234.38, "swapin_mb": 33373.09375, "swapout_mb": 55508.296875}
+=== END      2026-12-17 22:42:29 PST  rc=0

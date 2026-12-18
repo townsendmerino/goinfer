@@ -181,3 +181,41 @@ first cell the 20-minute first-cell wait governs as before (exit 75, the queue r
 **Outcomes, as registered 2026-12-12, with one added:** no valid cell again: **the window was not valid, nothing is concluded, and the
 decode-after-long-prompt gap is closed as not measurable on this machine by day or night**; "Not explained" stays as written and says so.
 The question, arms, blocks, metric and the stopping rule otherwise are unchanged.
+
+## Result, 2026-12-17: the second PT7 window answered nothing (one valid pair of six)
+
+**Not answered: one valid pair of the six registered, so nothing is concluded about A against B, and nothing about T.** The grade line
+(`grade-pt7.py --window2`, `logs-pt7-2026-12-17/grade.txt`) reads `PT7 GRADE NOT ANSWERED for A against B: 1 valid pairs of the 6
+registered`. The amendment of 2026-12-13 allows this window and no third, so the question closes here as not answered. The added outcome
+("no valid cell again", which would close the gap as not measurable) does not apply as written: two cells were valid. One pair is not a
+result, and no B / A is quoted as one. "Not explained" stays as written.
+
+**Provenance.** Apple M1 Pro, 16 GB, AC power, no thermal warning recorded at the end. The night queue's runner started
+`run-pt7-window2.sh` at 22:01:29 PST on 2026-12-17 from a clean tree at `795d46dff`; it ended at 22:27:59 PST with exit 0. The three test
+binaries and `hostmem` passed the script's sha256 check, so the arms are the registered ones. The verdict selftest passed 11 of 11. At the
+start, reclaimable memory read 10,256 MiB, swap used 328 MiB, and the only application open was Tailscale. All three arms' 128-token plans
+passed with no capped context (arm A: `fit is tight`, 7.91 GiB needed).
+
+**The two cells, both valid under the amended clause.** Each test process's own `compressed` and `compressed_peak` read 0 in every sample,
+with no failed read, and host swap-outs did not rise.
+
+| cell | block | arm | start (PST) | verdict | decode `fwd` ms/tok | first token s | samples / life s | page-outs | swap-ins | swap-outs | reclaimable MiB at start | load, 1 min |
+|---:|---:|---|---|---|---:|---:|---|---:|---:|---:|---:|---:|
+| 1 | 1 | A | 22:01:48 | valid | 181.40 | 213.5 | 221 / 221.2 | +418 | +8 | +0 | 10,260 | 2.55 |
+| 2 | 1 | B | 22:06:46 | valid | 179.58 | 57.2 | 65 / 65.2 | +278 | +0 | +0 | 10,203 | 3.40 |
+
+The pair reads B − A = −1.82 ms a token (B / A 0.990). Host page-outs rose in both cells, as in all 32 cells of the two earlier runs;
+under the amendment they are context. Peak footprint was 6,036 and 6,033 MiB.
+
+**Why the window ended after two cells.** Cell 3, the T cell of block 1, never started. From 22:07:55 its start was held on every check
+that reached the load and memory terms: reclaimable memory read 9,806 to 10,146 MiB at the 60 such checks, under the registered 10,150 MiB
+at each (the load average was also above 4.0 at the first two, 5.68 and 4.48). At 22:27:59, 20 minutes after the first check under the
+term with no check at or above it, the amendment's give-up ended the window. The five largest processes recorded at the give-up were
+system ones (WindowServer 410 MB, an on-device inference service 161 MB, Spotlight 140 MB); what held the rest is not recorded.
+
+**What is not shown.** Anything about A against B: one valid pair of six. Anything about T: no T cell ran. Any cause for the 257 ms reading
+of 2026-12-04, or whether it recurs in arm B.
+
+**Files.** `logs-pt7-2026-12-17/`: `window.log` (the script's whole output), `counters.tsv`, `grade.txt`, `verdict-selftest.txt`, each cell's
+output and once-a-second process samples (`cell-<n>-<arm>.raw`, `cell-<n>-<arm>.task.tsv`) and each arm's plan output (`plan-<arm>.raw`). The
+home-directory prefix is shortened to `~` in them; nothing else is changed.
