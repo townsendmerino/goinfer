@@ -45,7 +45,7 @@ cat /proc/swaps
 
 # --- start checks (README.md, "Void") ----------------------------------------------------------------------------------
 # Another server here would read our stalls through a shared ancestor cgroup, and its own work would move the counters.
-others=$(ps -eo pid=,comm= | awk '$2 ~ /^(serve.*|goinfer.*|llama-server|.*\.test)$/')
+others=$(ps -eo pid=,comm= | awk '$2 ~ /^(serve|serve[-_.].*|goinfer.*|llama-server|.*\.test)$/')
 [ -z "$others" ] || refuse "another server or test is running: $(echo "$others" | tr '\n' ';')"
 avail=$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo); disk=$(df -BG --output=avail "$HOME" | tail -1 | tr -dc 0-9)
 echo "start: MemAvailable $avail GiB, free disk $disk GiB, load $(cut -d' ' -f1-3 /proc/loadavg), system PSI $(head -1 /proc/pressure/memory)"
