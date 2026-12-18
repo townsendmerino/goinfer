@@ -6,10 +6,10 @@ import (
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
 
-// SwapKeyOrder rewrites every stored key in the other rotary order (darch.SwapQKOrder): half-split to adjacent pairs when
+// swapKeyOrder rewrites every stored key in the other rotary order (darch.SwapQKOrder): half-split to adjacent pairs when
 // toPairs, and back otherwise. Values have no such order. It moves elements inside a head only, so an int8 head's scale
 // still holds.
-func (c *Cache) SwapKeyOrder(toPairs bool) {
+func (c *Cache) swapKeyOrder(toPairs bool) {
 	for l := range c.NumLayers {
 		if r := c.Rings[l]; r != nil {
 			swapKeyRows(r.K, r.Stride, r.Stride, c.HeadDim, toPairs)
@@ -28,8 +28,12 @@ func (c *Cache) SwapKeyOrder(toPairs bool) {
 	}
 }
 
-// CloneKeys is a copy of c whose stored keys are its own, for SwapKeyOrder; everything else is shared.
-func (c *Cache) CloneKeys() *Cache {
+// WithKeyOrder is c, whose stored keys are in adjacent-pair order when from and half-split otherwise, with them in order
+// to: c itself when the two agree, else a copy with keys of its own that shares everything else.
+func (c *Cache) WithKeyOrder(from, to bool) *Cache {
+	if from == to {
+		return c
+	}
 	out := *c
 	out.KeysBuf, out.KeysH, out.KeysQ = cloneRows(c.KeysBuf), cloneRows(c.KeysH), cloneRows(c.KeysQ)
 	out.Rings = slices.Clone(c.Rings)
@@ -40,6 +44,7 @@ func (c *Cache) CloneKeys() *Cache {
 			out.Rings[i] = &own
 		}
 	}
+	out.swapKeyOrder(to)
 	return &out
 }
 
