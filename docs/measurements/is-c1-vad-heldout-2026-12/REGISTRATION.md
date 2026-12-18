@@ -5,7 +5,7 @@ Registered before any run on this data. The maintainer asked for it on 2026-12-1
 seen before. The verdict is a recommendation. The default stays off until the maintainer decides, whatever it says.
 
 **Slice.** whisper-small, greedy, with the encoder and the decoder on CUDA: an RTX 2070 SUPER, 8 GB, driver 620.70.06, Linux. One
-binary, `backend/cuda/audio_tower_close_test.go:TestVAD_heldoutArms`, built at BUILDSHA and pinned by sha256.
+binary, `backend/cuda/audio_tower_close_test.go:TestVAD_heldoutArms`, built at dfe1ee527 and pinned by sha256 `7afbf348…1e78`.
 It fails if the device declines; nothing is transcribed on the CPU. Not timed. These are whisper-small results.
 
 **Arms,** run one after the other on each input. Both use the serve route's policy, language detected.
