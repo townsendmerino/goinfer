@@ -134,7 +134,7 @@
    "name": "native-experts",
    "group": "Memory and swap safety",
    "type": "bool",
-   "summary": "Keep a GGUF's low-bit MoE expert tensors (`Q2_0`, `MXFP4`, `NVFP4`, `IQ1_S`, `IQ2_XXS`, `IQ2_XS`, `IQ2_S`) as the file's own blocks on CPU, CUDA and Metal instead of re-quantizing them to `--quant`. On by default for GGUFs carrying supported native low-bit experts (skipped quietly for other sources); pass `--native-experts=false` to force re-quantization."
+   "summary": "Keep a GGUF's low-bit MoE expert tensors (`Q2_0`, `MXFP4`, `NVFP4`, `IQ1_S`, `IQ2_*`) as the file's own blocks instead of re-quantizing them to `--quant`. On by default for Inkling 2 (CPU, CUDA, Metal). Another MoE family needs an explicit `--native-experts=true` and runs on the CPU."
   },
   {
    "name": "moe-cache-slots",
@@ -418,6 +418,11 @@
    "name": "unload-drain-wait",
    "group": "Admin and halt",
    "summary": "How long `POST /admin/models/unload` waits for in-flight requests to drain before returning 202."
+  },
+  {
+   "name": "keep-alive",
+   "group": "Admin and halt",
+   "summary": "Unload a model once no request has used it for this long, and load it again when the next request names it. 0 keeps every model loaded. See [`docs/server.md`](server.md)."
   },
   {
    "name": "version",

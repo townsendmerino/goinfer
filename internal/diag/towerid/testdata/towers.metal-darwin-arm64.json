@@ -125,6 +125,27 @@
         "device": true,
         "values": 640,
         "sha256": "6b6cd791ab6130e71d37db305a0595c58c7b96704cdb58340bc65905d269ced4"
+      },
+      {
+        "family": "whisper",
+        "input": "normal-80",
+        "device": true,
+        "values": 48000,
+        "sha256": "23c0b31c2b063c98ef23d2323f48465d8e724b2d962a984b9e74d4c5c9805dfa"
+      },
+      {
+        "family": "voxtral",
+        "input": "normal-81",
+        "device": true,
+        "values": 48000,
+        "sha256": "28232a9495e62f8d67b7aabf1b4f2b59d73ab6c5c4cf5106e6761f59896d67e5"
+      },
+      {
+        "family": "qwen3-asr",
+        "input": "T=200 valid=150 n=20",
+        "device": true,
+        "values": 480,
+        "sha256": "374f1e24d2e5c4da029eba1480bd6df402abc5ab955f381051d442c2da7c0ca5"
       }
     ]
   }

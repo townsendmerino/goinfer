@@ -96,6 +96,7 @@ func (c *handlerCloser) Close() error {
 	}
 	c.srv.closeTokenLog()
 	c.srv.checkpointSessions(c.cfg)
+	c.srv.stopKeepAlive(c.cfg.unloadDrainWait)
 	var busy []string
 	for _, lm := range c.srv.modelList() {
 		if status, _, ok := c.srv.unloadByName(lm.name, c.cfg.unloadDrainWait); ok && status != http.StatusOK {

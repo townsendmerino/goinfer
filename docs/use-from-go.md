@@ -5,7 +5,7 @@ daemon, no Python, and it cross-compiles like any other Go program. This page is
 that use. The HTTP server is covered separately in [server.md](server.md).
 
 Package documentation is on [pkg.go.dev](https://pkg.go.dev/github.com/townsendmerino/goinfer).
-The packages this page uses are `decoder` (load and generate), `tokenizer`, `chat` (prompt
+The short path is the `infer` package; the packages under it are `decoder` (load and generate), `tokenizer`, `chat` (prompt
 templates) and `constrain` (structured output).
 
 Every code block below is copied from a program under
@@ -24,12 +24,55 @@ go get github.com/townsendmerino/goinfer/decoder@latest github.com/townsendmerin
 Name the packages you import, as above. A `go get` of the bare module path, with no package,
 records the requirement but does not fetch enough to build against, and the next build fails
 with `missing go.sum entry for module providing package …`. One command like the one above is
-enough for every other package in the module (`chat`, `constrain`, …).
+enough for every other package in the module (`infer`, `chat`, `constrain`, …).
 
 You also need a model file. Any GGUF of a [supported family](https://goinfer.dev/models/)
 works; `goinfer-chat pull qwen2.5-coder-0.5b` fetches a small one.
 
-## The smallest program
+## The short path: `infer`
+
+[`apps/examples/chat/main.go`](../apps/examples/chat/main.go) streams an answer and then fills in a Go struct.
+`infer.Open` loads the weights with `decoder.DefaultOptions()`, the tokenizer and the chat template together, from a
+`.gguf`, a `.giw`, a safetensors directory or an `hf:` reference:
+
+```go
+	ctx := context.Background()
+	m, err := infer.Open(ctx, os.Args[1]) // a .gguf, a .giw, a safetensors directory, or an hf: reference
+	check(err)
+	defer m.Close()
+
+	turns := infer.User(os.Args[2])
+	answer := ""
+	for piece, err := range m.StreamChat(ctx, "Answer briefly.", turns, infer.Options{MaxTokens: 200}) {
+		check(err)
+		fmt.Print(piece)
+		answer += piece
+	}
+	fmt.Println()
+```
+
+`Model.Chat` returns the whole reply instead, with a thinking model's reasoning apart from the answer, the token count and
+whether the reply was cut off. Breaking out of a `StreamChat` loop stops the generation. The zero `infer.Options` is
+greedy and at most 1,024 tokens; set `Sampling` for anything else.
+
+`infer.GenerateStruct` returns a value of the type you name, with generation constrained to that type's JSON Schema:
+
+```go
+	list, err := infer.GenerateStruct[Algorithms](ctx, m, "", turns, infer.Options{MaxTokens: 200})
+	check(err)
+	for _, a := range list.Items {
+		fmt.Printf("%s: %s\n", a.Name, a.Cost)
+	}
+```
+
+The shape is guaranteed and the values are not ([below](#output-shaped-like-a-go-struct)). The schema is not added to the
+prompt, so ask for the fields in words. A document the token limit cut short is an error wrapping `infer.ErrTruncated`.
+
+`infer.WithBackend`, `WithQuant`, `WithTemplate` and `WithOptions` change how `Open` loads. `Model.Decoder`, `Tokenizer`
+and `Template` hand out the parts, for tools, images, sessions or logprobs. `infer` is new and
+[Experimental](api-tiers.md); the rest of this page is the same work done with the packages it is built on.
+
+## The smallest program on `decoder` itself
 
 [`apps/examples/embed/main.go`](../apps/examples/embed/main.go) loads a GGUF, renders a chat prompt,
 generates and prints. `decoder.Load` takes the path to the model file itself:
@@ -242,7 +285,10 @@ The supported subset:
 - arrays, with `items`, `minItems` and `maxItems`;
 - `string`, `number`, `integer`, `boolean` and `null`;
 - an integer's `minimum`, `maximum`, `exclusiveMinimum` and `exclusiveMaximum` (each within
-  ±10^18); a `number` takes `minimum: 0` only;
+  ±10^18), and the same four on a `number`, which is then written as a plain decimal of at most 15
+  digits with no exponent (`minimum: 0` alone leaves it free);
+- `allOf`, merged into one schema when it is compiled, and `not` around a type, an `enum` or a
+  `const`;
 - a string's `minLength` and `maxLength`, counted in characters, and `pattern`, a regular expression
   in the RE2 syntax that matches anywhere in the string unless anchored with `^` and `$`. A
   string held to one of these is written as valid UTF-8 with the short escapes only (`\n`, `\"`,
@@ -262,7 +308,7 @@ The supported subset:
 An object may have up to 256 properties, an enum up to 1,024 values and a union up to 64
 alternatives (whose objects declare up to 64 properties between them). A keyword or shape outside
 the subset is an error from `JSONSchema`, so a constraint that could not be enforced is never
-silently dropped: `allOf`, `not`, `multipleOf` and a `number`'s `maximum` are refused, as are a union whose alternatives the grammar cannot tell
+silently dropped: `multipleOf`, `if` and an `allOf` whose branches no value fits are refused, as are a union whose alternatives the grammar cannot tell
 apart (two arrays with different `items`) and a `oneOf` whose alternatives are not shown to
 exclude each other. [`docs/server.md`](server.md), under "What a `json_schema` may contain", has
 the whole list. A property-based test in `constrain` checks that every constrained generation
@@ -367,6 +413,7 @@ api-tiers.md places them, treat them as not yet promised. Two smaller ones are u
 ## Run the examples
 
 ```bash
+go run ./apps/examples/chat       ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf "Name two sorting algorithms and their cost"
 go run ./apps/examples/embed      ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf "Reverse a string in Go"
 go run ./apps/examples/structured ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf "Ann Lee, 34, writes Go and Rust"
 go run ./apps/examples/confidence ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf "I was charged twice for order #123. - Ann"

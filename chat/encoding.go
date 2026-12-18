@@ -80,6 +80,8 @@ var customEncodings = []encodingDetector{
 	{match: isQwen4Meta, build: func() chatEncoding { return qwen4Encoding{} }},
 	{match: isDeepSeekV3Meta, build: func() chatEncoding { return deepseekEncoding{} }},
 	{match: isGLM45Meta, build: func() chatEncoding { return glm45Encoding{} }},
+	{match: isPhi4Meta, build: func() chatEncoding { return phi4Encoding{} }},
+	{match: isPhi4MiniMeta, build: func() chatEncoding { return phi4MiniEncoding{} }},
 }
 
 func detectCustomEncoding(meta Meta) *Template {

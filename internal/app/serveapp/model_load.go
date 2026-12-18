@@ -266,6 +266,8 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 			return nil, err
 		}
 	}
+	spec.name = name
+	lm.residence.reload = func(ctx context.Context) (*loadedModel, error) { return loadDecoder(ctx, spec, cfg) }
 	loaded = true
 	return lm, nil
 }

@@ -36,6 +36,7 @@ const (
 	gvkGlmOcr               // RMSNorm, per-head q/k RMSNorm, SiLU-gated MLP, 2-D RoPE, one segment per frame
 	gvkQwen25               // RMSNorm, SiLU-gated MLP, no patch bias, 2-D RoPE, windows except the full-attention blocks
 	gvkSiglip               // LayerNorm, GELU-tanh MLP, a fixed position table, no RoPE, one segment
+	gvkAudio                // LayerNorm, exact-GELU MLP, no RoPE: the Whisper-style and Qwen3-ASR encoders (audio_encoder.go, qwenasr_encoder.go)
 )
 
 func (k gvKind) gated() bool { return k == gvkGlmOcr || k == gvkQwen25 }
@@ -121,6 +122,7 @@ type gvDefect struct {
 	noScale, swapRope, transposePos, noQKNorm, noPatchBias bool
 	noWindows, noWindowOrder, noPosEmbed                   bool // Qwen2.5-VL's window and position-embedding defects
 	tapShift                                               int  // DeepStack taps read this many blocks late
+	tanhGELU                                               bool // the audio encoders' exact GELU as the tanh form
 }
 
 func (a *gridVAccel) Name() string { return "metal" }
@@ -462,11 +464,40 @@ func (a *gridVAccel) segSlots(T int) int {
 }
 
 // run is the patch embed over the rows staged in a.pt (plus the position rows in a.pos, when the tower has them, and the
-// RoPE tables, when it uses them) and every block; segs(bi) is block bi's attention segments as cumulative row offsets.
-// prog is the block's program (vision.TowerBlock), walked by walkBlock for every block; an empty one is an error.
+// RoPE tables, when it uses them) and every block. segs and prog are runBlocks'.
+func (a *gridVAccel) run(np int, segs func(bi int) []int, prog vision.TowerBlock) ([]float32, error) {
+	out, err := a.runBlocks(np, segs, prog, gvEnds{front: func(e func() *Encoder, mark func(string)) {
+		mark("gemm")
+		pb := a.patchB
+		if a.planted.noPatchBias { // planted defect: no patch bias
+			pb = Buffer{}
+		}
+		a.linear(e(), a.pt, &gvProj{w: a.patchW, b: pb, out: a.hidden, in: a.patchDim}, a.x, np)
+		if a.posEmbeds != nil && !a.planted.noPosEmbed { // the noPosEmbed defect drops it
+			mark("elementwise")
+			e().Dispatch(a.p.add, np*a.hidden, 256, a.x, a.pos, a.u32(uint32(np*a.hidden)))
+		}
+	}})
+	if err != nil {
+		return nil, err
+	}
+	a.armRelease()
+	return out, nil
+}
+
+// gvEnds is what runBlocks queues around the blocks: front leaves the first block's input in a.x (nil when the caller
+// staged it there), and back reads a.x after the last block and returns the buffer holding the result (nil: a.x). Both
+// take the current command buffer from e, since a mark may end one.
+type gvEnds struct {
+	front func(e func() *Encoder, mark func(string))
+	back  func(e func() *Encoder, mark func(string)) Buffer
+}
+
+// runBlocks runs ends.front, every block and ends.back, and returns the result's np rows of the hidden width. segs(bi) is
+// block bi's attention segments as cumulative row offsets. prog is the block's program (vision.TowerBlock), walked by walkBlock for every block; an empty one is an error.
 // A command buffer per block, so the scalar arena is reused from block to block; a block whose segments would overflow
 // it (Qwen2.5-VL's windows) is split across command buffers between segments. The caller holds a.mu.
-func (a *gridVAccel) run(np int, segs func(bi int) []int, prog vision.TowerBlock) ([]float32, error) {
+func (a *gridVAccel) runBlocks(np int, segs func(bi int) []int, prog vision.TowerBlock, ends gvEnds) ([]float32, error) {
 	if len(prog) == 0 {
 		return nil, fmt.Errorf("metal: grid tower kind %d run with no block program", a.kind)
 	}
@@ -509,17 +540,10 @@ func (a *gridVAccel) run(np int, segs func(bi int) []int, prog vision.TowerBlock
 		}
 		a.prof.cur = class
 	}
-	mark("gemm")
-	pb := a.patchB
-	if a.planted.noPatchBias { // planted defect: no patch bias
-		pb = Buffer{}
-	}
-	a.linear(e, a.pt, &gvProj{w: a.patchW, b: pb, out: H, in: a.patchDim}, a.x, np)
-	if a.posEmbeds != nil && !a.planted.noPosEmbed { // the noPosEmbed defect drops it
-		mark("elementwise")
-		e.Dispatch(a.p.add, np*H, 256, a.x, a.pos, a.u32(uint32(np*H)))
-	}
 	cur := func() *Encoder { return e }
+	if ends.front != nil {
+		ends.front(cur, mark)
+	}
 	for bi := range a.blocks {
 		if err := a.walkBlock(prog, &a.blocks[bi], np, segs(bi), cur, mark, flush); err != nil {
 			return nil, fmt.Errorf("block %d: %w", bi, err)
@@ -532,6 +556,10 @@ func (a *gridVAccel) run(np int, segs func(bi int) []int, prog vision.TowerBlock
 				a.tap(bi, np*H)
 			}
 		}
+	}
+	res := a.x
+	if ends.back != nil {
+		res = ends.back(cur, mark)
 	}
 	eOpen = false
 	e.End()
@@ -546,9 +574,7 @@ func (a *gridVAccel) run(np int, segs func(bi int) []int, prog vision.TowerBlock
 		a.tap(len(a.blocks)-1, np*H)
 	}
 	a.slot = 0
-	out := slices.Clone(a.x.Floats()[:np*H])
-	a.armRelease()
-	return out, nil
+	return slices.Clone(res.Floats()[:np*H]), nil
 }
 
 // attendSegments queues the attention of q, k and v into ctx over each segment of sg (cumulative row offsets), flushing

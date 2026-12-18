@@ -94,6 +94,7 @@ func serverBanner(s *server, cfg config) []string {
 		AllowAdmin:  cfg.allowAdmin,
 		LogRequests: cfg.logRequests,
 		LoadSummary: loadSum,
+		KeepAlive:   cfg.keepAlive,
 	})
 }
 

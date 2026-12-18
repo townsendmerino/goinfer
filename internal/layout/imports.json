@@ -1147,6 +1147,7 @@
           "internal/audio",
           "internal/runtime/f16",
           "internal/runtime/mem",
+          "internal/runtime/whisper",
           "internal/testgate",
           "internal/vision",
           "multimodal"
@@ -1175,6 +1176,10 @@
     }
   ],
   "arrows": {
+    "apps/examples/chat": [
+      "chat",
+      "infer"
+    ],
     "apps/examples/confidence": [
       "chat",
       "constrain",
@@ -1279,6 +1284,7 @@
       "internal/runtime/qwen4",
       "internal/runtime/residency",
       "internal/runtime/specdecode",
+      "internal/runtime/whisper",
       "internal/vision",
       "multimodal"
     ],
@@ -1297,6 +1303,7 @@
       "internal/audio",
       "internal/runtime/f16",
       "internal/runtime/mem",
+      "internal/runtime/whisper",
       "internal/vision"
     ],
     "backend/metal/kernels": [
@@ -1349,6 +1356,8 @@
       "internal/chat/harmony",
       "internal/chat/inkling2",
       "internal/chat/jinja",
+      "internal/chat/ministral3",
+      "internal/chat/phi4",
       "internal/chat/qwen4",
       "internal/chat/reasoning",
       "internal/chat/toolwire",
@@ -1464,6 +1473,13 @@
     ],
     "engine/enginetest": [
       "engine"
+    ],
+    "infer": [
+      "chat",
+      "constrain",
+      "decoder",
+      "internal/runtime/modelload",
+      "tokenizer"
     ],
     "internal/app/chatapp": [
       "chat",
@@ -1689,6 +1705,12 @@
       "internal/chat/chatcore"
     ],
     "internal/chat/inkling2": [
+      "internal/chat/chatcore"
+    ],
+    "internal/chat/ministral3": [
+      "internal/chat/chatcore"
+    ],
+    "internal/chat/phi4": [
       "internal/chat/chatcore"
     ],
     "internal/chat/qwen4": [
@@ -1945,6 +1967,9 @@
       "decoder",
       "tokenizer"
     ],
+    "apps/examples/chat": [
+      "infer"
+    ],
     "apps/examples/embed": [
       "chat",
       "tokenizer"
@@ -2016,6 +2041,7 @@
     ],
     "backend/metal": [
       "backend/metal/internal/gpudev",
+      "backend/metal/internal/towers",
       "backend/metal/kernels",
       "chat",
       "constrain",
@@ -2024,6 +2050,7 @@
       "decoder/fit",
       "embeddinggemma2",
       "internal/app/loadflags",
+      "internal/audio",
       "internal/confidence",
       "internal/cost",
       "internal/diag/sb2census",
@@ -2042,6 +2069,7 @@
       "internal/runtime/prequant",
       "internal/runtime/program",
       "internal/runtime/whisper",
+      "internal/runtime/whisper/whisperclips",
       "internal/testassets",
       "internal/testgate",
       "internal/vision",
@@ -2055,6 +2083,7 @@
       "embeddinggemma2",
       "internal/audio",
       "internal/runtime/mem",
+      "internal/runtime/whisper",
       "internal/testgate",
       "internal/vision",
       "multimodal"
@@ -2194,6 +2223,10 @@
     "engine/enginetest": [
       "engine"
     ],
+    "infer": [
+      "chat",
+      "decoder"
+    ],
     "internal/app/chatapp": [
       "chat",
       "constrain",
@@ -2247,6 +2280,7 @@
       "internal/app/serveapp/towerfit",
       "internal/app/serveapp/towerload",
       "internal/app/serveapp/towers",
+      "internal/app/serveapp/wirecore",
       "internal/audio",
       "internal/clef",
       "internal/codec",
@@ -2440,6 +2474,7 @@
       "internal/runtime/sidecar",
       "internal/testassets",
       "internal/testpath",
+      "pull",
       "tokenizer"
     ],
     "internal/runtime/qwen4": [

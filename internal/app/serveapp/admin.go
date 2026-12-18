@@ -143,7 +143,7 @@ func (s *server) handleAdminLoad(w http.ResponseWriter, r *http.Request) {
 		name = strings.TrimSuffix(filepath.Base(req.Path), ".gguf")
 	}
 	s.regMu.RLock()
-	_, dup := s.models[name]
+	dup := s.servedLocked(name)
 	s.regMu.RUnlock()
 	if dup {
 		writeErr(w, http.StatusConflict, fmt.Sprintf("model %q already loaded", name))
@@ -186,12 +186,23 @@ func (s *server) adminLoadConfig(req adminLoadReq) config {
 // and reports false. Shared by the admin load and the web UI's load (webui.go) so the close-on-race and the session
 // restore live in one place.
 func (s *server) publishLoaded(lm *loadedModel) bool {
+	lm.residence.late = true
+	if !s.publish(lm, nil) {
+		return false
+	}
+	s.armIdle(lm, s.keepAliveFor(lm, nil))
+	return true
+}
+
+// publish is publishLoaded for a fresh load (waking nil) and for the reload of the dormant entry waking, whose place lm takes.
+// A reload whose entry is gone, or that finishes after the server began to close, is closed.
+func (s *server) publish(lm *loadedModel, waking *dormantModel) bool {
 	s.rebaselineSwapGuard(lm.name)                    // the load has finished; see there
 	if line := lm.setConcurrency(s.cfg); line != "" { // before the model is routable
 		fmt.Fprintf(os.Stderr, "%q %s\n", lm.name, line)
 	}
 	s.regMu.Lock()
-	if _, dup := s.models[lm.name]; dup { // raced another load of the same name
+	if s.models[lm.name] != nil || s.dormant[lm.name] != waking || waking != nil && s.lifeContext().Err() != nil { // raced another load of the same name
 		s.regMu.Unlock()
 		// The LOSER of the race holds a fully loaded model (resident device memory, the .giw mmap, an uploaded block
 		// drafter), and purego installs no finalizers, so nothing reclaims those unless they are closed here. Close
@@ -199,13 +210,14 @@ func (s *server) publishLoaded(lm *loadedModel) bool {
 		//
 		// Safe to Close unconditionally: loadDecoder always builds a fresh decoder.Load, so this entry shares its
 		// weights with no other registry entry, and retainLocked has not run for it.
-		if lm.model != nil {
-			_ = lm.model.Close()
+		if c := lm.livenessKey(); c != nil {
+			_ = c.Close()
 		}
 		lm.closeEntryNatives()
 		return false
 	}
 	s.models[lm.name] = lm
+	delete(s.dormant, lm.name)
 	s.retainLocked(lm.livenessKey()) // one more registry entry backed by this *decoder.Model (liveness refs)
 	s.regMu.Unlock()
 	restoreModelSessions(lm, s.cfg)
@@ -250,8 +262,14 @@ func (s *server) unloadByName(name string, wait time.Duration) (status int, body
 	s.regMu.Lock()
 	lm, found := s.models[name]
 	if !found {
+		d := s.dormant[name]
+		delete(s.dormant, name)
 		s.regMu.Unlock()
-		return 0, nil, false
+		if d == nil {
+			return 0, nil, false
+		}
+		status, body = unloadResult(name, d.drained, true, wait) // unloaded while idle: its memory is free, or being freed
+		return status, body, true
 	}
 	delete(s.models, name)                        // unpublish: no new request can resolve it
 	ml, last := s.releaseLocked(lm.livenessKey()) // decrement refs + last-owner decision (delete-before-decide)
@@ -261,14 +279,20 @@ func (s *server) unloadByName(name string, wait time.Duration) (status int, body
 	// It owns the free and runs to completion regardless of this request (a disconnected caller
 	// must not orphan the model) and regardless of shutdown (bare goroutine, never joined).
 	done := s.startDrain(lm, ml, last)
+	status, body = unloadResult(name, done, last, wait)
+	return status, body, true
+}
 
+// unloadResult is an unload's answer: 200 once done closes, 202 when it has not within wait. last says whether the memory was
+// this entry's to free.
+func unloadResult(name string, done <-chan struct{}, last bool, wait time.Duration) (status int, body map[string]any) {
 	select {
 	case <-done:
-		return http.StatusOK, map[string]any{"id": name, "status": "unloaded", "freed": last}, true
+		return http.StatusOK, map[string]any{"id": name, "status": "unloaded", "freed": last}
 	case <-time.After(wait):
 		return http.StatusAccepted, map[string]any{
 			"id": name, "status": "unloading", "freed": false,
 			"note": "native memory is released as in-flight requests finish; poll GET /health (draining) until this model no longer appears",
-		}, true
+		}
 	}
 }

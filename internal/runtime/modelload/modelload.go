@@ -150,8 +150,17 @@ func Load(ctx context.Context, req Request) (*Result, error) {
 			startGuard = req.startBuildGuard
 		}
 		wrapErr, stop := func(err error) error { return err }, func() {}
-		p, err := decoder.EnsureSidecarForLoad(buildCtx, src, opts.Backend, opts, func() { wrapErr, stop = startGuard(src, cancel) })
+		built := false
+		p, err := decoder.EnsureSidecarForLoad(buildCtx, src, opts.Backend, opts, func() {
+			built = true
+			wrapErr, stop = startGuard(src, cancel)
+		})
 		stop()
+		if built && err == nil {
+			if n := staleNotice(p); n != "" {
+				logs.Infof("%s", n)
+			}
+		}
 		return p, wrapErr(err)
 	}
 

@@ -28,7 +28,11 @@ func runBatchChatLine(s *server, batch *stores.BatchRecord, i int, req chatReq) 
 		return
 	}
 
-	lm, release := s.resolveAndLock(req.Model)
+	lm, release, err := s.resolveModel(req.Model, nil)
+	if err != nil {
+		batch.SetResult(i, stores.LineError(customID, http.StatusServiceUnavailable, "server_error", err.Error()))
+		return
+	}
 	if lm == nil {
 		batch.SetResult(i, stores.LineError(customID, 404, "invalid_request_error",
 			fmt.Sprintf("model %q not found", req.Model)))
@@ -109,7 +113,11 @@ func runBatchMessageLine(s *server, batch *stores.BatchRecord, i int, req anthro
 		return
 	}
 
-	lm, release := s.resolveAndLock(req.Model)
+	lm, release, err := s.resolveModel(req.Model, nil)
+	if err != nil {
+		batch.SetResult(i, stores.LineError(customID, http.StatusServiceUnavailable, "api_error", err.Error()))
+		return
+	}
 	if lm == nil {
 		batch.SetResult(i, stores.LineError(customID, 404, "not_found_error",
 			fmt.Sprintf("model %q not found", req.Model)))

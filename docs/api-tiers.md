@@ -103,8 +103,8 @@ patch. Pin a version if you depend on them. Each graduates when it settles.
   `ErrBackendDeclined` with the `Options.RequireBackend` that asks for it (a named backend's decline becomes Load's error).
 - **Jinja chat templates.** `chat.CompileJinja` and `JinjaConfig`: a `Template` interpreted from a checkpoint's own Jinja
   chat template, for one no named constructor matches.
-- **DeepSeek-V3 and GLM-4.5 templates.** `chat.DeepSeekV3` and `chat.Glm45`, the native renderers `Detect` picks for
-  those checkpoints' released templates.
+- **DeepSeek-V3, GLM-4.5 and Phi-4 templates.** `chat.DeepSeekV3`, `chat.Glm45`, `chat.Phi4` and `chat.Phi4Mini`, the
+  native renderers `Detect` picks for those checkpoints' released templates.
 - **Per-field confidence.** `constrain.Masker`'s `CaptureConfidence` and `FieldConfidence`, with `ConfidenceOptions` and
   `FieldConfidence`.
 - **Tool-call wiring.** `chat.Template`'s `ToolGrammar` (the masker for a turn that may call a tool), `ToolCallWrapper`,
@@ -113,6 +113,11 @@ patch. Pin a version if you depend on them. Each graduates when it settles.
   caller assembles a constrained tool call from (`ParseToolCalls` itself is Hard, above).
 - **Fit and placement reports.** `decoder.FitDeclineError`, `ErrWontFitResident` and `ResidentDeclineError`, and
   `Model.EffectiveBackend`, `BackendReport` and `CPUConcurrentSafe`: what a load or a backend decided, and why.
+- **The short library path.** The `infer` package: `Open` with its `Option`s (`WithOptions`, `WithQuant`, `WithBackend`,
+  `WithTemplate`), `Model` (`Chat`, `StreamChat`, `Decoder`, `Tokenizer`, `Template`, `Close`), `GenerateStruct`, `Options`,
+  `DefaultMaxTokens`, `Reply`, `User` and `ErrTruncated`. What it composes (`decoder`, `tokenizer`, `chat`, `constrain`) is Hard where listed
+  above.
+- **Reranking over HTTP.** `POST /v1/rerank`: the prompt behind the scores, and so the scores, may change.
 - **Embeddings.** The `embeddinggemma2` package (EmbeddingGemma 2's text, image and audio encoders).
 - **Template resolution.** `chat.ResolveTemplate`, `ValidTemplateMode`, `TemplateModes`, `TemplateFamilies` and
   `ErrRawMode`: choosing between the native renderers and the Jinja engine, as `--chat-template` does.

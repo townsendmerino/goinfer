@@ -115,7 +115,7 @@ func (h *Hooks) StreamQuantized(rows, cols int, mode QuantMode, rowInto func(r i
 
 // StreamQuantizedSkipRow4 is streamQuantized with the arm64 row4 side-copy skipped, for a tensor reached only through
 // streamQuantized's non-batched callers (o_proj/down_proj/router via streamMat, MoE experts via stackedExperts, gpt-oss's
-// expert gate/up/down, fused-tensor splits via fusedSplit). It is the GGUF/streaming twin of quantizeWMSkipRow4, with the
+// expert gate/up/down). It is the GGUF/streaming twin of quantizeWMSkipRow4, with the
 // same scope: canonical alone, no needCanonical branch.
 func (h *Hooks) StreamQuantizedSkipRow4(rows, cols int, mode QuantMode, rowInto func(r int, dst []float32) error) (linalg.WeightMat, error) {
 	return h.streamQuantizedRow4(rows, cols, mode, false, rowInto)

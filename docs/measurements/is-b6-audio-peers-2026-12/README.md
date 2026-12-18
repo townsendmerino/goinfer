@@ -1,8 +1,8 @@
 # IS-B6 harness: goinfer's speech recognition against whisper.cpp and llama.cpp, served
 
 The rules are [`REGISTRATION.md`](REGISTRATION.md), committed before this harness and unchanged by it. This page says how the
-harness carries them out, what it pins, and what was found while building it. **No result is on this page yet**: the run is queued
-for the night of 2026-12-17, and grading it and writing the record is the next reader's job (`grade.py`).
+harness carries them out, what it pins, and what was found while building it. **The run is done and graded:
+[`RESULTS.md`](RESULTS.md).**
 
 ## Files
 

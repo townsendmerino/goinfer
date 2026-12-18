@@ -47,13 +47,23 @@ var unionSeedSchemas = []string{
 	`{"anyOf":[{"type":"object","properties":{"k":{"const":1},"d":{"type":"object","properties":{"x":{"type":"number"}},"required":["x"]}},"required":["d"]},{"type":"object","properties":{"k":{"const":2},"d":{"type":"object","properties":{"y":{"type":"boolean"}}}},"required":["k"]}]}`,
 }
 
+// combSeedSchemas plant bounded decimals, allOf over references (a recursive one too) and not.
+var combSeedSchemas = []string{
+	`{"type":"number","exclusiveMinimum":-0.25,"maximum":12.5}`,
+	`{"type":"number","exclusiveMinimum":0}`,
+	`{"$defs":{"B":{"type":"object","properties":{"id":{"type":"integer","minimum":1}},"required":["id"]}},"allOf":[{"$ref":"#/$defs/B"},{"type":"object","properties":{"id":{"type":"integer","maximum":40},"s":{"type":"string","maxLength":3}},"required":["s"]}]}`,
+	`{"$defs":{"N":{"allOf":[{"type":"object","properties":{"v":{"type":"number","minimum":0.5,"maximum":0.75}},"required":["v"]},{"properties":{"next":{"$ref":"#/$defs/N"}}}]}},"$ref":"#/$defs/N"}`,
+	`{"type":["string","null","integer"],"not":{"enum":[null,""]}}`,
+	`{"enum":["a","b",3],"not":{"const":"b"}}`,
+}
+
 // FuzzJSONSchema fuzzes the full response_format path: compile an arbitrary
 // schema, and if it compiles, drive the resulting Masker to a complete document
 // and check the output actually conforms. `choices` steers which allowed token
 // is taken at each step, so the mutator can explore distinct generation paths
 // deterministically.
 func FuzzJSONSchema(f *testing.F) {
-	for _, s := range slices.Concat(seedSchemas, unionSeedSchemas) {
+	for _, s := range slices.Concat(seedSchemas, unionSeedSchemas, combSeedSchemas) {
 		f.Add([]byte(s), []byte{0, 1, 2, 3, 7, 11})
 	}
 	f.Fuzz(func(t *testing.T, schema, choices []byte) {
@@ -208,7 +218,7 @@ func FuzzSchemaGrammarBytes(f *testing.F) {
 	f.Add([]byte(`{"t":"b","y":"s"}`))
 	f.Add([]byte(`{"d":{"y":true},"k":2}`))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		for _, s := range slices.Concat(seedSchemas, unionSeedSchemas) {
+		for _, s := range slices.Concat(seedSchemas, unionSeedSchemas, combSeedSchemas) {
 			g, err := JSONSchema([]byte(s))
 			if err != nil {
 				continue

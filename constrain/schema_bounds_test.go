@@ -39,8 +39,6 @@ func TestSchema_integerBounds(t *testing.T) {
 		`{"type":"integer","minimum":5,"maximum":4}`,
 		`{"type":"integer","exclusiveMinimum":4,"exclusiveMaximum":5}`,
 		`{"type":"integer","maximum":1e19}`,
-		`{"type":"number","maximum":5}`,
-		`{"type":"number","minimum":1}`,
 		`{"type":"integer","minimum":"3"}`,
 	} {
 		if _, err := JSONSchema([]byte(bad)); err == nil {

@@ -13,6 +13,7 @@ import (
 	gpu "github.com/townsendmerino/goinfer/backend/metal/internal/gpudev"
 	"github.com/townsendmerino/goinfer/embeddinggemma2"
 	"github.com/townsendmerino/goinfer/internal/audio"
+	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
 	"github.com/townsendmerino/goinfer/internal/vision"
 )
 
@@ -92,6 +93,60 @@ func mem2Towers(t *testing.T) []mem2Tower {
 		return mem2Inst{d: a.d, fwd: func(i int) ([]float32, error) {
 			last, _, err := a.Forward(eg2In[i], false)
 			return last, err
+		}, close: a.Close}
+	}})
+
+	wsp, err := audio.LoadWhisperEncoder("../../../../testdata/whisper-tiny-rand")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// One window length, so the inputs are one size: the check is that repeated forwards add nothing.
+	wspIn := [][]float32{audioRandFeats(wsp.Cfg.MelBins, 1), audioRandFeats(wsp.Cfg.MelBins, 2), audioRandFeats(wsp.Cfg.MelBins, 3)}
+	towers = append(towers, mem2Tower{"whisper", 3, func(t *testing.T) mem2Inst {
+		a, err := NewAudioTower(wsp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return mem2Inst{d: a.g.d, fwd: func(i int) ([]float32, error) { return a.Forward(wspIn[i]) }, close: a.Close}
+	}})
+
+	wdec, err := whisper.Load(tinyWhisperDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	towers = append(towers, mem2Tower{"whisper-decoder", 3, func(t *testing.T) mem2Inst {
+		a, err := NewWhisperDecoder(wdec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		D := wdec.Cfg.D
+		return mem2Inst{d: a.g.d, fwd: func(i int) ([]float32, error) {
+			if err := a.Begin(randEnc((10+i)*D, 1)); err != nil {
+				return nil, err
+			}
+			return a.Forward(randEnc((i+1)*D, int64(i)), 0, true)
+		}, close: a.Close}
+	}})
+
+	asr, err := audio.LoadQwenASREncoder("../../../../testdata/qwen3asr-tiny")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var asrIn [][]float32
+	for _, n := range []int{9, 40, 120} {
+		h := make([]float32, n*asr.Cfg.DModel)
+		for i := range h {
+			h[i] = float32(rng.NormFloat64())
+		}
+		asrIn = append(asrIn, h)
+	}
+	towers = append(towers, mem2Tower{"qwen3-asr", 3, func(t *testing.T) mem2Inst {
+		a, err := NewQwenASRTower(asr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return mem2Inst{d: a.g.d, fwd: func(i int) ([]float32, error) {
+			return a.Layers(asrIn[i], len(asrIn[i])/asr.Cfg.DModel, 26)
 		}, close: a.Close}
 	}})
 

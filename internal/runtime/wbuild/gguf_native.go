@@ -21,13 +21,13 @@ type nativeExperts struct {
 	scale   []float32 // the tensor's per-expert weight scale, applied to the matmul output; nil when it has none
 }
 
-// NativeExpertPricer is the fit guard's price for the expert tensors a native build of arch keeps as stored (openNativeExperts):
-// it reports such a tensor's stored bytes, adding them to *sum, and false for any other tensor. It is nil when arch's loader
-// keeps none. LowBitRaw only slices the mapping.
-func NativeExpertPricer(g *gguf.GGUFFile, arch string, sum *int64) func(name string, dims []int) (float64, bool) {
-	if arch != "inkling2_loop" { // the families whose builders call openNativeExperts
-		return nil
-	}
+// nativeByDefault reports whether a defaulted NativeExperts keeps arch's low-bit experts as stored. Every other family needs an
+// explicit request: native experts change a load's output, and no GPU resident reads theirs.
+func nativeByDefault(arch string) bool { return arch == "inkling2_loop" }
+
+// NativeExpertPricer is the fit guard's price for the expert tensors a native build keeps as stored (openNativeExperts): it
+// reports such a tensor's stored bytes, adding them to *sum, and false for any other tensor. LowBitRaw only slices the mapping.
+func NativeExpertPricer(g *gguf.GGUFFile, sum *int64) func(name string, dims []int) (float64, bool) {
 	return func(name string, dims []int) (float64, bool) {
 		if len(dims) != 3 || !strings.Contains(name, "_exps") {
 			return 0, false
@@ -45,8 +45,8 @@ func NativeExpertPricer(g *gguf.GGUFFile, arch string, sum *int64) func(name str
 }
 
 // NativeExpertsFor resolves whether NativeExperts stays enabled for src: an explicit choice (!isDefault) stays as given,
-// while the caller's default stays on only for a .gguf on cpu/cuda (not Quant q4k) that carries supported native low-bit
-// expert tensors.
+// while the caller's default stays on only for a .gguf on a supported backend (not Quant q4k), of a family nativeByDefault
+// names, that carries supported native low-bit expert tensors.
 func NativeExpertsFor(src, backend, quant string, on, isDefault bool, open func(string) (*gguf.GGUFFile, error)) bool {
 	if !on {
 		return false
@@ -65,12 +65,11 @@ func NativeExpertsFor(src, backend, quant string, on, isDefault bool, open func(
 		return false
 	}
 	defer g.Close()
-	arch, _ := g.Str("general.architecture")
-	var native int64
-	k := NativeExpertPricer(g, arch, &native)
-	if k == nil {
+	if arch, _ := g.Str("general.architecture"); !nativeByDefault(arch) {
 		return false
 	}
+	var native int64
+	k := NativeExpertPricer(g, &native)
 	for _, name := range g.Names() {
 		if dims, ok := g.Dims(name); ok {
 			if _, kept := k(name, dims); kept {
@@ -99,7 +98,8 @@ func CheckNativeExpertsLoad(src, backend, quant string, on bool) error {
 
 // openNativeExperts returns name as native experts when the build takes them (ggufBuild.native) and the file stores the
 // tensor in a native kind, or nil when it does not, and the caller then reads it as before. Taking the tensor consumes its
-// weight scale (ggufScales.mark): it is applied to each expert's output, as llama.cpp applies it, not to the weights.
+// weight scale (ggufScales.mark): it is applied to each expert's output, as llama.cpp applies it, not to the weights. A scale
+// the family claimed stays with the family's forward.
 func (b *ggufBuild) openNativeExperts(name string, in, out, nExpert int) (*nativeExperts, error) {
 	if !b.native {
 		return nil, nil
@@ -121,7 +121,7 @@ func (b *ggufBuild) openNativeExperts(name string, in, out, nExpert int) (*nativ
 		return nil, fmt.Errorf("decoder(gguf): %q is %s with %d bytes, not %d rows of %d columns", name, typ, len(raw), nExpert*out, in)
 	}
 	n := &nativeExperts{name: name, kind: kind, raw: raw, rb: rb, out: out, in: in}
-	if s, has := b.scales.byWeight[name]; has {
+	if s, has := b.scales.byWeight[name]; has && !familyClaimsScale(b.scales.arch, name) {
 		if err := b.scales.mark(s, "applied"); err != nil {
 			return nil, err
 		}
@@ -150,15 +150,45 @@ func (n *nativeExperts) mat(e, r0, rows int) (linalg.WeightMat, error) {
 	return m, nil
 }
 
+// nativeOr is stackedExperts for a build that keeps native experts: a tensor stored in a native kind becomes one aliasing
+// WeightMat per expert, and any other goes to quantized.
+func (b *ggufBuild) nativeOr(quantized func(name string, out, in, nExpert int) ([]linalg.WeightMat, error)) func(name string, out, in, nExpert int) ([]linalg.WeightMat, error) {
+	return func(name string, out, in, nExpert int) ([]linalg.WeightMat, error) {
+		n, err := b.openNativeExperts(name, in, out, nExpert)
+		if err != nil {
+			return nil, err
+		}
+		if n == nil {
+			return quantized(name, out, in, nExpert)
+		}
+		res := make([]linalg.WeightMat, nExpert)
+		for e := range res {
+			if res[e], err = n.mat(e, 0, out); err != nil {
+				return nil, err
+			}
+		}
+		return res, nil
+	}
+}
+
 // CountNativeGGML counts w's expert matrices held in a native GGUF kind (openNativeExperts).
 func CountNativeGGML(w *darch.Weights) int {
 	n := 0
+	count := func(ms ...*linalg.WeightMat) {
+		for _, m := range ms {
+			if linalg.IsGGMLKind(m.Kind()) {
+				n++
+			}
+		}
+	}
 	for i := range w.Layers {
-		for _, ex := range w.Layers[i].Experts {
-			for _, m := range []*linalg.WeightMat{&ex.Gate, &ex.Up, &ex.Down} {
-				if linalg.IsGGMLKind(m.Kind()) {
-					n++
-				}
+		for e := range w.Layers[i].Experts {
+			ex := &w.Layers[i].Experts[e]
+			count(&ex.Gate, &ex.Up, &ex.Down)
+		}
+		if gm := w.Layers[i].Gemma4MoE; gm != nil {
+			for e := range gm.ExpertsGateUp {
+				count(&gm.ExpertsGateUp[e], &gm.ExpertsDown[e])
 			}
 		}
 	}

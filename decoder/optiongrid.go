@@ -158,14 +158,17 @@ var ogGrid = map[string]map[ogPath]ogCell{
 	}, ogUntestedCell()),
 	"NativeExperts": ogFill(map[ogPath]ogCell{
 		pathCPUDecode:        ogTestedBy("TestNativeExperts_tinyInkling2"),
+		pathCPUBatchPrefill:  ogTestedBy("TestNativeExperts_batchedPaths"),
+		pathSpecVerify:       ogTestedBy("TestNativeExperts_batchedPaths"),
 		pathSessionLifecycle: ogNACell("a weight format; the session's cache does not depend on it"),
-		// WebGPU refuses it at load; Metal and CUDA hold the native blocks (an Inkling 2 visit is one token at a time
-		// on both, so prefill is the same per-token path).
+		// WebGPU refuses it at load; Metal and CUDA hold Inkling 2's native blocks and decline any other
+		// family's (ggmlExpertsDecline, TestNativeExperts_gpuDeclines). An Inkling 2 visit is one token at a time
+		// on both, so prefill is the same per-token path.
 		pathResidentDecode: ogWithCUDA(ogTestedBy("TestInkling2_metalNativeExperts"),
 			ogValueCell{"true", ogTestedBy("TestInkling2_cudaNativeExperts")}),
 		pathResidentPrefill: ogWithCUDA(ogTestedBy("TestInkling2_metalNativeExperts"),
 			ogValueCell{"true", ogTestedBy("TestInkling2_cudaNativeExperts")}),
-	}, ogNACell("Inkling 2, the one family whose loader builds native experts, does not take this path (TestNativeExperts_tinyInkling2 asserts it)")),
+	}, ogNACell("it applies to MoE models, which this path does not take (TestNativeExperts_batchedPaths asserts it)")),
 	"ActQuantGroup": ogFill(map[ogPath]ogCell{
 		pathCPUDecode: ogTestedBy("TestActQuantGroup_perModel"),
 		// Tested on CUDA and WebGPU, the residents with per-group activation scales (WebGPU's twin:

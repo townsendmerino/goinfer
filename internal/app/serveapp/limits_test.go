@@ -254,12 +254,12 @@ func TestAnthropic_decodeUsesTheSharedShaping(t *testing.T) {
 }
 
 // Two concurrent loads of the same name must not leak the loser's model. loadDecoder runs outside the registry
-// lock, so both load and the post-check in publishLoaded (admin.go, shared with the web UI load in webui.go)
+// lock, so both load and the post-check in publish (admin.go, shared with the web UI load and the idle reload)
 // refuses the second; the refused *loadedModel holds resident device memory, the .giw mmap and an uploaded
 // block drafter, and purego installs no finalizers, so it must be closed explicitly.
 //
 // Asserted on the SOURCE because the leak has no observable behaviour: a test watching RSS would measure
-// Darwin's UBC, not the defect. It checks that the refusal branch in publishLoaded closes what it refuses, and
+// Darwin's UBC, not the defect. It checks that the refusal branch in publish closes what it refuses, and
 // that neither handler publishes into s.models around that branch. Audit M-24.
 func TestAdminLoad_racedDuplicateIsClosed(t *testing.T) {
 	fset := token.NewFileSet()
@@ -269,12 +269,12 @@ func TestAdminLoad_racedDuplicateIsClosed(t *testing.T) {
 	}
 	var publish *ast.FuncDecl
 	for _, d := range af.Decls {
-		if fd, ok := d.(*ast.FuncDecl); ok && fd.Name.Name == "publishLoaded" {
+		if fd, ok := d.(*ast.FuncDecl); ok && fd.Name.Name == "publish" {
 			publish = fd
 		}
 	}
 	if publish == nil {
-		t.Fatal("publishLoaded not found in admin.go — this guard is watching nothing")
+		t.Fatal("publish not found in admin.go — this guard is watching nothing")
 	}
 	// The refusal branch: a block that unlocks regMu and returns false, as DIRECT statements.
 	// Matching nested text would make the enclosing function body match as well, since it
@@ -306,9 +306,9 @@ func TestAdminLoad_racedDuplicateIsClosed(t *testing.T) {
 		checked++
 		var body strings.Builder
 		_ = printer.Fprint(&body, fset, blk)
-		for _, want := range []string{"model.Close()", "closeEntryNatives()"} {
+		for _, want := range []string{"c.Close()", "closeEntryNatives()"} {
 			if !strings.Contains(body.String(), want) {
-				t.Errorf("publishLoaded's raced-duplicate branch does not call %s: the loser's fully "+
+				t.Errorf("publish's raced-duplicate branch does not call %s: the loser's fully "+
 					"loaded model is dropped without releasing device memory, the .giw mmap or "+
 					"the block drafter, and purego has no finalizers to collect them (M-24)", want)
 			}
@@ -316,10 +316,10 @@ func TestAdminLoad_racedDuplicateIsClosed(t *testing.T) {
 		return true
 	})
 	if checked != 1 {
-		t.Errorf("found %d refusal branches in publishLoaded, want 1 — the guard is watching the wrong code", checked)
+		t.Errorf("found %d refusal branches in publish, want 1 — the guard is watching the wrong code", checked)
 	}
 
-	// Only publishLoaded may write the registry, in both files a load can come from.
+	// Only publish may write the registry, in both files a load can come from.
 	for _, file := range []string{"admin.go", "webui.go"} {
 		f, err := parser.ParseFile(fset, file, nil, 0)
 		if err != nil {
@@ -327,7 +327,7 @@ func TestAdminLoad_racedDuplicateIsClosed(t *testing.T) {
 		}
 		for _, d := range f.Decls {
 			fd, ok := d.(*ast.FuncDecl)
-			if !ok || fd.Body == nil || fd.Name.Name == "publishLoaded" {
+			if !ok || fd.Body == nil || fd.Name.Name == "publish" {
 				continue
 			}
 			ast.Inspect(fd.Body, func(n ast.Node) bool {
@@ -341,7 +341,7 @@ func TestAdminLoad_racedDuplicateIsClosed(t *testing.T) {
 						continue
 					}
 					if sel, ok := ix.X.(*ast.SelectorExpr); ok && sel.Sel.Name == "models" {
-						t.Errorf("%s: %s writes s.models directly — publish through publishLoaded, or a raced "+
+						t.Errorf("%s: %s writes s.models directly — publish through publish, or a raced "+
 							"duplicate load leaks its model (M-24)", file, fd.Name.Name)
 					}
 				}

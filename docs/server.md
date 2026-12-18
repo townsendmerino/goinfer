@@ -28,13 +28,10 @@ go run ./cmd/serve --model ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
 > there was int8int8 with per-32 scales, which Metal declines, so it ran on the CPU. An explicit `--quant` is kept, and WebGPU
 > loads int8int8 with per-32 scales, on the CPU.
 >
-> **`int4` is not the smallest option everywhere.** On Apple Silicon and non-VNNI amd64 hosts, the
-> loader keeps a second, repacked copy of the int4 nibbles beside the canonical ones (the layout
-> the fast NEON/AVX2 kernels need), so `int4` measures ~1.25 bytes/element resident against
-> `int8int8`'s ~1.02 — **more** RAM, not less, on exactly those platforms (`decoder/fitguard.go`).
-> `int4` is still the default there, for speed, not for RAM: if RAM is the constraint on Apple
-> Silicon, `int8int8` is the smaller choice, not the fallback for "more accuracy, more RAM" its
-> name suggests.
+> **`int4` is the smallest of the usual quants on `--backend cpu`.** The loader keeps one copy of each int4 matrix, in the layout
+> the CPU's kernel reads: about 0.56 bytes per element, against `int8int8`'s ~1.02. A load for another backend on an arm64 host
+> can keep the original nibbles beside that layout, for a CPU fallback, and then holds about 1.1 bytes per element, more than
+> `int8int8`. The memory check prices whichever the load will keep (`decoder/fitguard.go:quantBytesPerElemFor`).
 >
 > **On `--backend cpu` on Apple Silicon, `int4` is now the right default for speed, not the wrong
 > one.** A 2026-08-22 measurement (below, kept for the record) found `int8int8` ~60% faster than
@@ -44,8 +41,8 @@ go run ./cmd/serve --model ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
 > shipped (`docs/completed/task-w4a8-neon-bandwidth.md`) and the ranking flipped: measured on the same M1 Pro,
 > goinfer commit `a11c56b` (2026-08-24), `int4` now decodes **at or above `int8int8`'s speed** (1.5B:
 > 39.1-40.7 vs 37.56 tok/s; 0.5B: 81.9-83.75 vs 85.25 tok/s) — see `docs/benchmarks.md` for the full
-> table. `int8int8` is still the higher-accuracy AND (on this platform) lower-RAM choice if either
-> matters more than speed.
+> table. `int8int8` is still the higher-accuracy choice; on `--backend cpu` it is no longer the
+> smaller one (above).
 
 **Where a model comes from.** `--model` takes a `.gguf` or `.giw` file, a checkpoint directory
 (`config.json`, the tokenizer and safetensors weights), or a HuggingFace reference. `hf:<owner>/<repo>:<quant>`
@@ -66,7 +63,8 @@ finished, and loads any complete one; `goinfer-chat cache` prints the same list.
 
 Each load of a `.gguf` (and of a safetensors directory, by default) writes a `.giw` sidecar beside the model, named with
 the format version (`<model>.<quant>.<target>.v<N>.giw`). A build that reads a newer format writes a new one and never
-opens the old, which stays on disk. `goinfer-chat cache prune-sidecars` lists those older versions under the pull cache
+opens the old, which stays on disk; a load that has just written a sidecar in the pull cache logs how much the old ones
+there take, when that is over 1 GiB. `goinfer-chat cache prune-sidecars` lists those older versions under the pull cache
 and the space they hold; `-apply` deletes them with their companion files (`.verified`, `.lora.json`, `.wscales`, a
 moved-aside `.replaced-*` copy), and those companions too where their old sidecar is already gone; `-dir <dir>` looks
 under another models directory instead. It never touches this build's version or a newer one, a legacy name without a
@@ -122,12 +120,24 @@ the subset is a 400 that names it, never a constraint dropped in silence:
 - **Values:** objects (`properties` and `required`, held to the keys they declare, up to 256 of them), arrays (`items`,
   `minItems`, `maxItems`), `string`, `number`, `integer`, `boolean`, `null`, `enum` and `const` (up to 1,024 values),
   and a string's `format` for `date`, `time`, `date-time`, `uuid`, `ipv4` and `email`.
-- **Bounds:** an integer's `minimum`, `maximum`, `exclusiveMinimum` and `exclusiveMaximum` (each within ±10^18; a
-  `number` takes `minimum: 0` only), and a string's `minLength` and `maxLength`, counted in characters, and `pattern`: a
+- **Bounds:** an integer's `minimum`, `maximum`, `exclusiveMinimum` and `exclusiveMaximum` (each within ±10^18), the same
+  four on a `number` (below), and a string's `minLength` and `maxLength`, counted in characters, and `pattern`: a
   regular expression in the RE2 syntax, matching anywhere in the string unless anchored with `^` and `$`. A string held
   to one of these is written as valid UTF-8 with the short escapes only (`\n`, `\"`, …, never `\u`). A `pattern` is
   refused when RE2 cannot parse it (lookaround, a backreference), when it uses `\b` or a multi-line anchor, when its
   automaton passes 1,024 states, and beside a `format`.
+- **A `number`'s bounds:** a number with a bound other than `minimum: 0` alone is written as a plain decimal, with no
+  exponent and at most 15 digits counting those of the larger bound's integer part, so what is under an exclusive bound
+  stays under it when read as a 64-bit float: between 0 and 1 it has up to 14 decimals. Bounds that need more than those
+  15 digits together are refused.
+- **`allOf`:** the branches, and the assertions beside them, are merged into one schema when the request is compiled:
+  objects take every branch's `properties` and `required`, a property two branches declare has to fit both, types and
+  enums are intersected, and the tighter of two bounds or lengths holds. A branch may be a `$ref`, a recursive one
+  included, which is how an OpenAPI document extends a base schema. Branches no value can fit are a 400 that says which
+  assertions clash.
+- **`not`** with a `type`, an `enum` or a `const` inside: it takes those values out of the `enum`, or those types out of
+  the `type` list, of the schema it stands in or of an `allOf` around it. Out of a type, it can take `null`, the empty
+  string and one of the two booleans.
 - **References:** `$defs` or `definitions` with a `$ref` into the same document (`#/$defs/Name`), which is how Pydantic
   writes a nested model. A reference may be recursive (a tree, a linked list): the grammar follows it down to its nesting
   limit, 64 levels, so a reply nests no deeper than that. Only the recursion is cut there: a schema whose own nesting
@@ -141,8 +151,11 @@ the subset is a 400 that names it, never a constraint dropped in silence:
 
 Still refused:
 
-- `allOf`, `not`, `if`/`then`/`else`, `multipleOf`, a `number`'s bounds other than `minimum: 0`, and
-  `additionalProperties` as anything but `false`;
+- `if`/`then`/`else`, `multipleOf`, and `additionalProperties` as anything but `false`;
+- in an `allOf`: an `anyOf` or `oneOf` beside another assertion, two different `pattern`s or enforced `format`s, and a
+  branch with `additionalProperties: false` beside one that declares a property it does not (no object with that property
+  could fit both);
+- a `not` around anything but a type or literals, and one that takes a single string or number out of a whole type;
 - a `$ref` out of the document or to an anchor, and an assertion written beside a `$ref`, `anyOf` or `oneOf` instead of
   inside it;
 - a union whose alternatives neither a first character nor an object's keys tell apart: two arrays with different `items`
@@ -308,6 +321,23 @@ it ahead of them. No line waits past its batch's completion window, counted from
 message batch. A line still waiting then ends expired: on `/v1/batches` it goes to the error file with code
 `batch_expired` and the batch ends `"expired"`; on `/v1/messages/batches` its result is `{"type": "expired"}` and
 `request_counts.expired` counts it. A line already admitted runs to its end.
+
+**Unload an idle model: `--keep-alive`.** With `--keep-alive 10m`, a model no request has used for ten minutes is drained and
+its memory freed, as an unload does. Its name stays served: `/v1/models` and `/health` still list it, with
+`"dormant": true` and `resident_bytes` 0, and the next request that names it loads it again with the settings it first had.
+That request waits for the load, and so do any others that arrive meanwhile; there is one load, not one each. The default,
+`0`, keeps every model loaded.
+
+- A chat request (`/v1/chat/completions`, `/v1/jobs`) may carry `"keep_alive"`, a duration string (`"5m"`) or a number of
+  seconds. It sets how long the model stays after that request: `0` unloads it as soon as it is idle, a negative value keeps it
+  until a later request says otherwise. It is honored when `--keep-alive` is set, and for a model loaded through
+  `/admin/models/load` or the web UI; otherwise it is ignored.
+- Conversations kept in memory go with the model, so the first turn after a reload prefills from the start. With
+  `--session-dir` they are saved and restored.
+- A reload runs the same memory check as any load. If it is refused, the request gets a `503`, the server's log says why, and a
+  later request tries again. Nothing else is unloaded to make room.
+- A base model with an `--adapter` on it stays loaded, as do the embedding and speech models.
+- `POST /admin/models/unload` on a dormant model stops serving it.
 
 **Admin: would this load fit?** `POST /admin/models/fit` takes the load's body (`path`, and `quant` / `lora` when the load
 would name them) and answers what `POST /admin/models/load` would do with it, without loading anything. It resolves the
@@ -851,6 +881,36 @@ recognised by its tokens, not by who sent it. The design is a private task doc.
   - An explicit `--ctx` is never shrunk: it keeps that context and the slots that fit beside it.
 - **One slot:** a recurrent family on a backend that keeps its state once per layer rather than once per slot (`RecurrentSlots` in
   `internal/runtime/program/support.go`), and a CUDA load with expert streaming on.
+
+**Reranking (`POST /v1/rerank`).** Orders documents by how well each answers a query, in the request and reply shape Cohere,
+Jina and vLLM share. It runs on the generative model being served; there is no separate reranking model to load. The numbers below only show the shape.
+
+```json
+{"model": "local", "query": "What is the capital of France?", "top_n": 2, "return_documents": true,
+ "documents": ["Bread needs flour.", {"text": "Paris is the capital of France."}, "It rained."]}
+```
+
+```json
+{"id": "rerank-…", "model": "local",
+ "results": [{"index": 1, "relevance_score": 0.93, "document": {"text": "Paris is the capital of France."}},
+             {"index": 2, "relevance_score": 0.08, "document": {"text": "It rained."}}],
+ "usage": {"prompt_tokens": 251, "total_tokens": 251},
+ "goinfer": {"route": "label", "template": "rerank-v1", "labels": ["yes", "no"], "calibrated": false}}
+```
+
+- **How a score is made.** Each document is put to the model with the query and the question whether it answers it. The score is
+  the model's probability of `yes` against `no` as the next token: one prefill per document and no decode, as `/v1/systemone`
+  does. Results are in descending order, `index` is the document's place in the request, and `top_n` keeps the first N.
+- **What it is not: a trained reranker's score.** A general chat model's scores order the documents; they are not calibrated
+  probabilities, and how good the order is depends on the model. No retrieval benchmark has been run on this route. The prompt is
+  the wording published for Qwen3-Reranker, which is trained to answer it; that model has not been tested here either.
+- **Cost.** Everything before the document (the instructions and the query) is prefilled once where the model can keep it, and
+  each document is prefilled in full. `usage.prompt_tokens` counts every prompt whole.
+- **Conversations.** On the CPU the conversations kept prefilled are untouched. On a GPU-resident model the prompts pass through
+  its KV slots, so they can displace a conversation's, which then prefills again on its next turn.
+- **Refused with a `400`:** more than 1,000 documents; a document that does not fit the context with the query (nothing is cut);
+  a model with no recognized chat template, or whose tokenizer has neither `yes`/`no` nor `true`/`false` as single tokens; and an
+  `--adapter` entry.
 
 **Decisions (`POST /v1/systemone`).** This is TypeSafe's decisions wire shape: a state and named questions with a
 closed answer set, returning a probability distribution per question. goinfer answers it by **label scoring on the

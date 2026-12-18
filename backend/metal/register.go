@@ -8,6 +8,7 @@ import (
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/embeddinggemma2"
 	"github.com/townsendmerino/goinfer/internal/audio"
+	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
 	"github.com/townsendmerino/goinfer/internal/vision"
 	"github.com/townsendmerino/goinfer/multimodal"
 )
@@ -37,6 +38,39 @@ func init() {
 	embeddinggemma2.RegisterAudioAccelerator("metal", func(enc *audio.Gemma4AudioEncoder) (embeddinggemma2.AudioAccelerator, error) {
 		return towers.NewG4AAccel(enc)
 	})
+	multimodal.RegisterWhisperDevice("metal", func(enc *audio.WhisperEncoder) (audio.WhisperDevice, error) {
+		budget, ok := towerBudget()
+		if err := towers.CheckBudget(towers.AudioTowerBytes(enc), budget, ok); err != nil {
+			return nil, err
+		}
+		t, err := towers.NewAudioTower(enc)
+		if err != nil {
+			return nil, err // not a typed nil
+		}
+		return t, nil
+	})
+	whisper.RegisterDevice("metal", func(dec *whisper.Decoder) (whisper.DecoderDevice, error) {
+		budget, ok := towerBudget()
+		if err := towers.CheckBudget(towers.WhisperDecoderBytes(dec), budget, ok); err != nil {
+			return nil, err
+		}
+		t, err := towers.NewWhisperDecoder(dec)
+		if err != nil {
+			return nil, err // not a typed nil
+		}
+		return t, nil
+	})
+	multimodal.RegisterQwenASRDevice("metal", func(enc *audio.QwenASREncoder) (audio.QwenASRDevice, error) {
+		budget, ok := towerBudget()
+		if err := towers.CheckBudget(towers.QwenASRTowerBytes(enc), budget, ok); err != nil {
+			return nil, err
+		}
+		t, err := towers.NewQwenASRTower(enc)
+		if err != nil {
+			return nil, err // not a typed nil
+		}
+		return t, nil
+	})
 	multimodal.RegisterGemma4Tower("metal", func(enc *vision.Gemma4Encoder) (multimodal.Gemma4TowerAccelerator, error) {
 		return towers.NewG4VAccel(enc)
 	})
@@ -54,4 +88,19 @@ func init() {
 	})
 	multimodal.MarkResidentTower(multimodal.TowerSigLIP, "metal")
 	multimodal.MarkResidentTower(multimodal.TowerQwen25VL, "metal")
+}
+
+// towerBudget is the part of residentBudget this process has not allocated on the GPU yet, so a tower is counted beside the
+// models and towers already loaded; false when RAM is unreadable.
+func towerBudget() (int64, bool) {
+	budget, ok := residentBudget()
+	if !ok {
+		return 0, false
+	}
+	d, err := gpu.CreateSystemDefaultDevice()
+	if err != nil {
+		return 0, false // the tower's own constructor reports the missing device
+	}
+	defer d.ReleaseObjects()
+	return budget - int64(d.CurrentAllocatedSize()), true
 }

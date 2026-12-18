@@ -314,7 +314,7 @@ func (u *unionState) id(n *node) int {
 	case kNumber:
 		fmt.Fprintf(&k, "N%t%t", n.intOnly, n.nonNeg)
 		if n.bounds != nil {
-			fmt.Fprintf(&k, "%d:%d", n.bounds.lo, n.bounds.hi)
+			fmt.Fprintf(&k, "%d:%d:%d", n.bounds.lo, n.bounds.hi, n.scale)
 		}
 	case kEnum:
 		k.WriteByte('E')
@@ -370,7 +370,7 @@ func (u *unionState) covers(a, b *node) bool {
 		return a.format == fmtNone && a.str == nil
 	case kNumber:
 		return (!a.intOnly || b.intOnly) && (!a.nonNeg || b.nonNeg) &&
-			(a.bounds == nil || (b.bounds != nil && a.bounds.lo <= b.bounds.lo && b.bounds.hi <= a.bounds.hi))
+			(a.bounds == nil || (b.bounds != nil && a.intOnly == b.intOnly && a.scale == b.scale && a.bounds.lo <= b.bounds.lo && b.bounds.hi <= a.bounds.hi))
 	}
 	return false
 }
@@ -474,7 +474,7 @@ func literalsDiffer(a, b []byte) bool {
 }
 
 // literalOutside reports that a typed node n and the literal lit share no value: they are of different types, or lit
-// is a negative number and n takes none, or lit has a fractional part and n takes integers.
+// is a negative number and n takes none, or lit has a fractional part and n takes integers, or lit is out of n's bounds.
 func literalOutside(n *node, lit []byte) bool {
 	if classOfByte(lit[0]) != classOf(n) {
 		return true
@@ -484,5 +484,5 @@ func literalOutside(n *node, lit []byte) bool {
 	}
 	f, err := strconv.ParseFloat(string(lit), 64)
 	return err == nil && ((n.nonNeg && f < 0) || (n.intOnly && f != math.Trunc(f)) ||
-		(n.bounds != nil && (f < float64(n.bounds.lo) || f > float64(n.bounds.hi))))
+		(n.bounds != nil && n.outOfBounds(f)))
 }

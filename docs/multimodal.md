@@ -23,7 +23,7 @@ Each cell: where the image or audio **tower** runs / where the **decoder** runs 
 | GLM-OCR (`glm_ocr`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU | One image per request (2026-10-09). WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU). |
 | LFM2.5-VL (`lfm2_vl`) | CPU / CPU | CPU / GPU | CPU / CPU | CPU / CPU | SigLIP2 NaFlex tower, CPU float32; the lfm2 decoder runs on the CPU only (no backend implements its short convolution) (S10, 2026-10-09). |
 | Ministral 3 (`mistral3`) | CPU / CPU | CPU / GPU | CPU / GPU | CPU / GPU | Pixtral tower, CPU float32. Served CPU and Metal agree (G-S10m-d, 2026-10-09); on Metal the image turn's prefill runs on the CPU and is uploaded (the resident prefill declines for this FFN shape), then decodes on the GPU. |
-| Whisper (`whisper`) | CPU / CPU | GPU / GPU | CPU / CPU | CPU / CPU | Speech to text, not chat: `/v1/audio/transcriptions` (with `stream`) and `/v1/audio/translations`. CUDA: encoder and decoder on the GPU, in float16 where that is exact (2026-12-16); `--vision-device cpu` keeps both on the CPU. `--speech-concurrent N` runs N requests at once on the CPU (default 1); a Whisper on a GPU runs one (2026-12-17). |
+| Whisper (`whisper`) | CPU / CPU | GPU / GPU | GPU / GPU | CPU / CPU | Speech to text, not chat: `/v1/audio/transcriptions` (with `stream`) and `/v1/audio/translations`. CUDA: encoder and decoder on the GPU, in float16 where that is exact (2026-12-16); Metal: both on the GPU in float32 (2026-12-17). `--vision-device cpu` keeps both on the CPU. `--speech-concurrent N` runs N requests at once on the CPU (default 1); a Whisper with either half on a GPU runs one (2026-12-17). |
 
 <!-- END images-and-audio support table -->
 
@@ -36,7 +36,9 @@ activity detection, off unless asked, and `timestamp_granularities[]=word` times
 In the terminal, `goinfer-chat --image` takes every image family in the table and `--audio` a clip for the chat audio
 families. Under `--backend cuda` the audio encoders run on the GPU as well: Gemma 4's conformer, Qwen3-ASR's layer
 stack, and the Whisper encoder (Whisper's and Voxtral's), each kept on the CPU when the card cannot hold it or
-`--vision-device cpu` asks. Fields and limits are in `docs/server.md`.
+`--vision-device cpu` asks. Under `--backend metal` Gemma 4's conformer, Qwen3-ASR's layer stack, the Whisper encoder and
+Whisper's decoder do too; all but the conformer stay on the CPU when the Mac's memory budget does not hold them. Fields and
+limits are in `docs/server.md`.
 
 **Video, today (IS-C2, 2026-12-17):** Qwen2.5-VL, Qwen3-VL, Qwen3.5+ and Gemma 4 take video, as a client-sent frame list (a `video` content part:
 frame data URIs and an fps, the shape of Alibaba's OpenAI-compatible Qwen-VL API) or as an animated GIF in an image

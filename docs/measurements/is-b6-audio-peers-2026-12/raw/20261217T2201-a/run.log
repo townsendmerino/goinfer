@@ -1,0 +1,55 @@
+IS-B6 part a start 2026-12-17 22:01:08 PST loadavg 0.08 0.11 0.07 2/1232 2515935 cells cuda:whisper-small,cuda:whisper-large-v3-turbo,cuda:qwen3-asr-0.6b,cuda:voxtral-mini-3b,cpu:whisper-small,cpu:qwen3-asr-0.6b out /home/francis/goinfer-logs/is-b6-audio-peers-2026-12/20261217T2201-a
+immich_server
+immich_machine_learning
+immich_redis Up 4 days (healthy)
+immich_postgres Up 4 days
+IS-B6 preflight start 2026-12-17 22:01:09 PST goinfer 1e7eb2e20 peers {'whisper.cpp': 'v1.9.6 96ec4d9823e9d0211944172da35f9f29134af990', 'llama.cpp': 'v1.2.0 7b923e60af99239b876f33c192b736623ab573cf'} load 0.08 0.11 0.07 1/1239 2516016
+gpu compute apps at start: [(2110, 117, '/usr/bin/kwin_wayland')]
+SMOKE PASS pre-whisper-small-cuda-G 22:01:09-22:01:12 load 0.08 memavail 59690 MiB outside -0.24 cores | rtf 15.701 wall 0.373 s | hwm 1282 MiB gpu 1532 MiB | ok
+SMOKE PASS pre-whisper-large-v3-turbo-cuda-G 22:01:12-22:01:26 load 0.22 memavail 55974 MiB outside -0.02 cores | rtf 6.131 wall 0.955 s | hwm 5569 MiB gpu 3794 MiB | ok
+SMOKE PASS pre-qwen3-asr-0.6b-cuda-G 22:01:26-22:01:37 load 1.62 memavail 58658 MiB outside -0.43 cores | rtf 2.178 wall 2.688 s | hwm 2172 MiB gpu 4142 MiB | ok
+SMOKE PASS pre-voxtral-mini-3b-cuda-G 22:01:37-22:02:31 load 9.79 memavail 56821 MiB outside 0.76 cores | rtf 0.296 wall 19.749 s | hwm 6746 MiB gpu 6458 MiB | VOID not quiet after 1.0 s: load 9.79, idle 99.8%; load average 9.79 over 8.0
+SMOKE PASS pre-whisper-small-cpu-G 22:02:31-22:02:44 load 14.81 memavail 59634 MiB outside -1.39 cores | rtf 1.891 wall 3.097 s | hwm 1199 MiB gpu None MiB | VOID not quiet after 1.0 s: load 14.81, idle 100.0%; load average 14.81 over 8.0
+SMOKE PASS pre-qwen3-asr-0.6b-cpu-G 22:02:44-22:02:51 load 12.76 memavail 58865 MiB outside -0.53 cores | rtf 2.241 wall 2.613 s | hwm 1823 MiB gpu None MiB | VOID not quiet after 1.0 s: load 12.76, idle 99.9%; load average 12.76 over 8.0
+PREFLIGHT END 1.7 min errors 0
+IS-B6 run start 2026-12-17 22:02:51 PST goinfer 1e7eb2e20 peers {'whisper.cpp': 'v1.9.6 96ec4d9823e9d0211944172da35f9f29134af990', 'llama.cpp': 'v1.2.0 7b923e60af99239b876f33c192b736623ab573cf'} load 12.76 4.28 1.54 1/1240 2516693
+gpu compute apps at start: [(2110, 117, '/usr/bin/kwin_wayland')]
+CELL whisper-small cuda: G P P G, 0.0 min
+PASS whisper-small-cuda-G1 22:02:51-22:03:46 load 7.79 memavail 59673 MiB outside -0.15 cores | rtf 17.842 wall 26.961 s | hwm 1282 MiB gpu 1622 MiB | ok
+PASS whisper-small-cuda-P2 22:03:46-22:03:56 load 5.4 memavail 59522 MiB outside 0.01 cores | rtf 72.335 wall 6.65 s | hwm 640 MiB gpu 892 MiB | ok
+PASS whisper-small-cuda-P3 22:03:56-22:04:05 load 4.72 memavail 59518 MiB outside 0.02 cores | rtf 72.424 wall 6.642 s | hwm 641 MiB gpu 892 MiB | ok
+PASS whisper-small-cuda-G4 22:04:05-22:04:36 load 4.07 memavail 59646 MiB outside -0.17 cores | rtf 17.898 wall 26.877 s | hwm 1277 MiB gpu 1622 MiB | ok
+CELL whisper-large-v3-turbo cuda: G P P G, 1.8 min
+PASS whisper-large-v3-turbo-cuda-G1 22:04:36-22:05:52 load 2.68 memavail 56419 MiB outside -0.02 cores | rtf 7.104 wall 67.716 s | hwm 5980 MiB gpu 3794 MiB | ok
+PASS whisper-large-v3-turbo-cuda-P2 22:05:52-22:06:07 load 1.62 memavail 59535 MiB outside 0.02 cores | rtf 41.037 wall 11.722 s | hwm 643 MiB gpu 1968 MiB | ok
+PASS whisper-large-v3-turbo-cuda-P3 22:06:07-22:06:22 load 1.48 memavail 59559 MiB outside 0.03 cores | rtf 41.136 wall 11.694 s | hwm 645 MiB gpu 1968 MiB | ok
+PASS whisper-large-v3-turbo-cuda-G4 22:06:22-22:07:38 load 1.26 memavail 56378 MiB outside -0.02 cores | rtf 7.087 wall 67.872 s | hwm 6000 MiB gpu 3794 MiB | ok
+CELL qwen3-asr-0.6b cuda: G P P G, 4.8 min
+PASS qwen3-asr-0.6b-cuda-G1 22:07:38-22:11:02 load 1.54 memavail 58609 MiB outside -0.68 cores | rtf 2.44 wall 197.173 s | hwm 2731 MiB gpu 4142 MiB | ok
+PASS qwen3-asr-0.6b-cuda-P2 22:11:02-22:11:36 load 7.46 memavail 59400 MiB outside 0.0 cores | rtf 31.905 wall 15.077 s | hwm 2100 MiB gpu 2722 MiB | ok
+PASS qwen3-asr-0.6b-cuda-P3 22:11:36-22:11:54 load 5.62 memavail 59401 MiB outside 0.0 cores | rtf 31.865 wall 15.096 s | hwm 2100 MiB gpu 2722 MiB | ok
+PASS qwen3-asr-0.6b-cuda-G4 22:11:54-22:15:21 load 4.39 memavail 58544 MiB outside -0.65 cores | rtf 2.422 wall 198.599 s | hwm 2683 MiB gpu 4142 MiB | ok
+CELL voxtral-mini-3b cuda: G P P G, 12.5 min
+PASS voxtral-mini-3b-cuda-G1 22:15:21-22:40:32 load 7.57 memavail 56816 MiB outside 0.81 cores | rtf 0.33 wall 1456.613 s | hwm 8346 MiB gpu 6458 MiB | ok
+PASS voxtral-mini-3b-cuda-P2 22:40:32-22:40:41 load None memavail None MiB outside None cores | rtf None wall None s | hwm None MiB gpu 5998 MiB | PEER CANNOT RUN THE MODEL (recorded, as registered) [expected]: RuntimeError: HTTP 400: b'{"error":{"code":400,"message":"number of media markers in the prompt (0) does not match number of media files (1)","type":"invalid_request_error"}}'
+PASS voxtral-mini-3b-cuda-P3 22:40:41-22:40:44 load None memavail None MiB outside None cores | rtf None wall None s | hwm None MiB gpu 6050 MiB | PEER CANNOT RUN THE MODEL (recorded, as registered) [expected]: RuntimeError: HTTP 400: b'{"error":{"code":400,"message":"number of media markers in the prompt (0) does not match number of media files (1)","type":"invalid_request_error"}}'
+PASS voxtral-mini-3b-cuda-G4 22:40:44-23:06:34 load 7.42 memavail 56851 MiB outside 0.81 cores | rtf 0.332 wall 1449.704 s | hwm 8432 MiB gpu 6458 MiB | ok
+CELL whisper-small cpu: G P P G, 63.7 min
+PASS whisper-small-cpu-G1 23:06:34-23:11:43 load 7.76 memavail 59685 MiB outside -1.47 cores | rtf 2.074 wall 231.903 s | hwm 1233 MiB gpu None MiB | ok
+PASS whisper-small-cpu-P2 23:11:43-23:14:46 load 7.4 memavail 59276 MiB outside 0.04 cores | rtf 3.347 wall 143.731 s | hwm 841 MiB gpu None MiB | ok
+PASS whisper-small-cpu-P3 23:14:46-23:17:14 load 4.13 memavail 59275 MiB outside 0.04 cores | rtf 3.32 wall 144.872 s | hwm 812 MiB gpu None MiB | ok
+PASS whisper-small-cpu-G4 23:17:14-23:21:23 load 7.47 memavail 59683 MiB outside -1.45 cores | rtf 2.067 wall 232.743 s | hwm 1245 MiB gpu None MiB | ok
+CELL qwen3-asr-0.6b cpu: G P P G, 78.5 min
+PASS qwen3-asr-0.6b-cpu-G1 23:21:23-23:25:22 load 7.41 memavail 58970 MiB outside -0.71 cores | rtf 2.413 wall 199.388 s | hwm 2348 MiB gpu None MiB | ok
+PASS qwen3-asr-0.6b-cpu-P2 23:25:22-23:27:57 load 7.95 memavail 58898 MiB outside 0.54 cores | rtf 3.699 wall 130.035 s | hwm 3603 MiB gpu None MiB | ok
+PASS qwen3-asr-0.6b-cpu-P3 23:27:57-23:30:43 load 7.82 memavail 58932 MiB outside 0.54 cores | rtf 3.819 wall 125.943 s | hwm 3608 MiB gpu None MiB | ok
+PASS qwen3-asr-0.6b-cpu-G4 23:30:43-23:34:41 load 7.83 memavail 58966 MiB outside -0.73 cores | rtf 2.422 wall 198.616 s | hwm 2353 MiB gpu None MiB | ok
+RUN END 91.8 min; goinfer passes with an error: 0
+IS-B6 part a end 2026-12-17 23:34:41 PST rc=0; cells: /home/francis/goinfer-logs/is-b6-audio-peers-2026-12/20261217T2201-a/cells.jsonl
+immich_server
+immich_machine_learning
+immich_machine_learning Up 4 days
+immich_redis Up 4 days (healthy)
+immich_postgres Up 4 days
+immich_server Up 4 days
+immich resumed 2026-12-17 23:34:41 PST

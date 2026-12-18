@@ -667,7 +667,7 @@ func numStartSchema(f *frame, b byte) bool {
 	return f.n.bounds == nil || boundStart(f, b)
 }
 
-// numStepSchema advances the number sub-state if b continues it, and a bounded integer only while a value inside its
+// numStepSchema advances the number sub-state if b continues it, and a bounded number only while a value inside its
 // range is still ahead. Refused, the frame is as it was.
 func numStepSchema(f *frame, b byte) bool {
 	was := f.num
