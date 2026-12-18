@@ -141,6 +141,7 @@ type ChatReq struct {
 	ReasoningEffort     string                     `json:"reasoning_effort"`
 	ReasoningFormat     string                     `json:"reasoning_format"`
 	ThinkingTokenBudget *int                       `json:"thinking_token_budget"`
+	KeepAlive           *KeepAlive                 `json:"keep_alive"` // nil: the server's -keep-alive
 	Sampling
 }
 

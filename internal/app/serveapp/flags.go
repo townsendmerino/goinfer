@@ -249,6 +249,7 @@ type config struct {
 	maxBodyBytes      int64         // -max-body-bytes: request-body cap (0 = derive from the model's context window)
 	maxFileStoreBytes int64         // -max-file-store-bytes: what uploaded files and batch results may hold in memory (0 = no limit on bytes)
 	unloadDrainWait   time.Duration // -unload-drain-wait: how long an unload waits for in-flight requests to drain before 202 (native free continues detached)
+	keepAlive         time.Duration // -keep-alive: unload a model no request has held for this long, and load it again on the next one (0 = never unload)
 	spec              string        // -spec: "" (off) | "ngram" — lossless n-gram speculative decode
 	specAdaptive      bool          // -spec-adaptive: "speculate when alone, batch under load" (needs -spec ngram and a resident that batches; off has no effect otherwise)
 	drafter           string        // -drafter: dir of a pretrained BLOCK drafter (DFlash); resident GPU backends only
@@ -409,6 +410,7 @@ func registerFlags(fs *flag.FlagSet) *serveFlags {
 	fs.Int64Var(&cfg.maxFileStoreBytes, "max-file-store-bytes", 1<<30, "cap on the bytes of uploaded files and batch results held in memory. The oldest go first, and the newest upload or batch's result files are always kept, so a dropped file's id answers 404: download a batch's results before uploading much more. 0 = no limit on bytes (the store still keeps at most 256 files)")
 	fs.Int64Var(&cfg.maxBodyBytes, "max-body-bytes", 0, "cap on request body size in bytes; a larger body is rejected 413 before it is read. 0 = derive from the model's context window (a body that could never fit is rejected up front). The vision endpoints get at least 32 MiB on top for base64 image data")
 	fs.DurationVar(&cfg.unloadDrainWait, "unload-drain-wait", 5*time.Second, "how long POST /admin/models/unload waits for in-flight requests to drain before returning 202 (native memory is freed as they finish either way; the model is unroutable immediately). ?wait=false returns 202 at once")
+	fs.DurationVar(&cfg.keepAlive, "keep-alive", 0, "unload a model once no request has used it for this long (for example 10m), and load it again when the next request names it; that request waits for the load. The model stays in /v1/models, marked dormant. A chat request's keep_alive sets its own time. Conversations kept in memory are lost with the model unless -session-dir is set. A model with an -adapter stays loaded. 0 = keep every model loaded")
 	fs.StringVar(&cfg.spec, "spec", "", "speculative decoding: \"\" (off) | ngram — lossless n-gram (prompt-lookup) drafting with adaptive depth. Wins on copy-heavy traffic (code edits / RAG / agent loops) on the CPU and Metal backends; output is identical (greedy bit-exact, sampled in-distribution incl. temperature/top-k/p/min-p + repetition penalties + logit bias). On greedy constrained/tool requests (response_format / tool grammar) it switches to grammar-fused drafting — the grammar's forced bytes are drafted for free, fused with the n-gram source. Auto-falls back to plain decode per-request when the sampler isn't yet supported on the spec path (e.g. constrained + temperature>0) goinfer-chat has the same --spec ngram, and additionally --draft (a separate small draft model).")
 	fs.BoolVar(&cfg.specAdaptive, "spec-adaptive", false, "Experimental, opt-in: with -spec ngram on a resident whose decode can batch, keep concurrent generations instead of forcing one at a time — a generation speculates only while it is alone, joins the batched decode at a round boundary when others arrive, and resumes speculating after 8 consecutive rounds alone. Measured cost under load (CUDA, 4 clients, docs/measurements/mc4-candidate-cuda-2026-10-01.md): 0.858x batching alone on chat traffic, and 0.80x plain -spec ngram on copy traffic; alone it is faster than batching (copy 2.13x, chat 1.26x). No effect without -spec ngram, or on a resident that cannot batch.")
 	fs.StringVar(&cfg.embedPath, "embed-model", "", "embedding model for /v1/embeddings: a CodeRankEmbed/NomicBert HF dir (config.json + model.safetensors + tokenizer.json), a decoder-as-embedder .gguf, or a HuggingFace reference: hf:<owner>/<repo>:safetensors fetches a NomicBert encoder checkpoint (anything else is refused before the weights), hf:<owner>/<repo>:<quant> a GGUF")
@@ -428,6 +430,9 @@ func (cfg *config) validate() error {
 	}
 	if cfg.kvShare != "" && cfg.kvShare != "on" && cfg.kvShare != "off" {
 		return fmt.Errorf("-kv-share must be on or off (got %q)", cfg.kvShare)
+	}
+	if cfg.keepAlive < 0 {
+		return fmt.Errorf("-keep-alive %s: want 0 (keep every model loaded) or a positive duration", cfg.keepAlive)
 	}
 	if _, _, err := parseKVHostBytes(cfg.kvHostBytesFlag); err != nil {
 		return err

@@ -324,6 +324,23 @@ message batch. A line still waiting then ends expired: on `/v1/batches` it goes 
 `batch_expired` and the batch ends `"expired"`; on `/v1/messages/batches` its result is `{"type": "expired"}` and
 `request_counts.expired` counts it. A line already admitted runs to its end.
 
+**Unload an idle model: `--keep-alive`.** With `--keep-alive 10m`, a model no request has used for ten minutes is drained and
+its memory freed, as an unload does. Its name stays served: `/v1/models` and `/health` still list it, with
+`"dormant": true` and `resident_bytes` 0, and the next request that names it loads it again with the settings it first had.
+That request waits for the load, and so do any others that arrive meanwhile; there is one load, not one each. The default,
+`0`, keeps every model loaded.
+
+- A chat request (`/v1/chat/completions`, `/v1/jobs`) may carry `"keep_alive"`, a duration string (`"5m"`) or a number of
+  seconds. It sets how long the model stays after that request: `0` unloads it as soon as it is idle, a negative value keeps it
+  until a later request says otherwise. It is honored when `--keep-alive` is set, and for a model loaded through
+  `/admin/models/load` or the web UI; otherwise it is ignored.
+- Conversations kept in memory go with the model, so the first turn after a reload prefills from the start. With
+  `--session-dir` they are saved and restored.
+- A reload runs the same memory check as any load. If it is refused, the request gets a `503`, the server's log says why, and a
+  later request tries again. Nothing else is unloaded to make room.
+- A base model with an `--adapter` on it stays loaded, as do the embedding and speech models.
+- `POST /admin/models/unload` on a dormant model stops serving it.
+
 **Admin: would this load fit?** `POST /admin/models/fit` takes the load's body (`path`, and `quant` / `lora` when the load
 would name them) and answers what `POST /admin/models/load` would do with it, without loading anything. It resolves the
 path as the load does: the same choice of the `.gguf` itself or its sidecar `.giw`, and the same quant (a family that per-vector

@@ -1,6 +1,7 @@
 package serveapp
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/townsendmerino/goinfer/decoder"
@@ -76,7 +77,34 @@ func (s *server) loadVisionTower(cfg config) error {
 	if len(cfg.models) != 1 {
 		return fmt.Errorf("-vision needs exactly one --model (got %d)", len(cfg.models))
 	}
-	return towerload.Attach(dir, towerload.Options{Tower: cfg.towerConfig(), Require: cfg.requireBE}, s.towerTargets())
+	opts := towerload.Options{Tower: cfg.towerConfig(), Require: cfg.requireBE}
+	if err := towerload.Attach(dir, opts, s.towerTargets()); err != nil {
+		return err
+	}
+	for _, lm := range s.models {
+		lm.reloadWithTower(dir, opts)
+	}
+	return nil
+}
+
+// reloadWithTower makes lm's reload attach the tower in dir again, as startup did.
+func (lm *loadedModel) reloadWithTower(dir string, opts towerload.Options) {
+	load := lm.residence.reload
+	if load == nil {
+		return
+	}
+	lm.residence.reload = func(ctx context.Context) (*loadedModel, error) {
+		lm, err := load(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := towerload.Attach(dir, opts, []towerload.Target{lm}); err != nil {
+			lm.closeEntryNatives()
+			_ = lm.model.Close()
+			return nil, err
+		}
+		return lm, nil
+	}
 }
 
 // towerTargets is every startup model, the targets a tower loaded at startup attaches to.
