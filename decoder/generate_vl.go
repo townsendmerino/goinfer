@@ -66,6 +66,7 @@ func residentVLDecode(ctx context.Context, m *Model, out chan<- int, g *Generati
 		}
 		atomic.StoreInt32(&m.resBusy, 0)
 	}()
+	g.DecodeResident = true
 	gpuPos := len(ids)
 	if c, clamped := m.clampToResidentCap(gpuPos, maxTokens); clamped {
 		maxTokens, g.BudgetClamped = c, true
@@ -118,10 +119,10 @@ func (m *Model) GenerateVLSpans(ctx context.Context, ids []int, spans []ImageSpa
 	return m.generateVLSpans(ctx, ids, spans, features, maxTokens, sp, false)
 }
 
-// GenerateVLCausalSpans is GenerateVLSpans for a family whose image tokens attend causally, with plain 1-D positions
-// (Ministral 3's Pixtral): features fill only the [IMG] positions, one span per merged row, the [IMG_BREAK]/[IMG_END]
-// between them ordinary text. No bidirectional block and no window check; the resident prefill is the backend's plain
-// batched pass (Prefiller) over the spliced rows.
+// GenerateVLCausalSpans is GenerateVLSpans for rows that attend causally at plain 1-D positions: an audio clip's, one span
+// (GenerateAudio), or the image tokens of a family such as Ministral 3's Pixtral, where features fill only the [IMG]
+// positions, one span per merged row, the [IMG_BREAK]/[IMG_END] between them ordinary text. No bidirectional block and no
+// window check; the resident prefill is the backend's plain batched pass (Prefiller) over the spliced rows.
 func (m *Model) GenerateVLCausalSpans(ctx context.Context, ids []int, spans []ImageSpan, features func() ([]float32, error), maxTokens int, sp SamplingParams) (<-chan int, *Generation) {
 	return m.generateVLSpans(ctx, ids, spans, features, maxTokens, sp, true)
 }
@@ -237,7 +238,7 @@ func (m *Model) generateVLSpans(ctx context.Context, ids []int, spans []ImageSpa
 				atomic.StoreInt32(&m.resBusy, 0)
 			}()
 			if uerr := m.residentUploadPrefill(cache); uerr == nil {
-				useGPU = true
+				useGPU, g.DecodeResident = true, true
 				gpuPos = len(ids)
 				if c, clamped := m.clampToResidentCap(gpuPos, maxTokens); clamped {
 					maxTokens, g.BudgetClamped = c, true
@@ -445,7 +446,7 @@ func (m *Model) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, spa
 				atomic.StoreInt32(&m.resBusy, 0)
 			}()
 			if uerr := m.residentUploadPrefill(cache); uerr == nil {
-				useGPU = true
+				useGPU, g.DecodeResident = true, true
 				gpuPos = len(ids)
 				if c, clamped := m.clampToResidentCap(gpuPos, maxTokens); clamped {
 					maxTokens, g.BudgetClamped = c, true

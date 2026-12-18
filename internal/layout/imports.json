@@ -1689,6 +1689,10 @@
     "internal/audio": [
       "internal/vision"
     ],
+    "internal/audioturntest": [
+      "decoder",
+      "engine"
+    ],
     "internal/chat/chatcore": [
       "tokenizer"
     ],
@@ -1995,6 +1999,7 @@
       "internal/app/serveapp/media",
       "internal/app/serveapp/towers",
       "internal/audio",
+      "internal/audioturntest",
       "internal/clef",
       "internal/cost",
       "internal/diag/sb2census",
@@ -2051,6 +2056,7 @@
       "embeddinggemma2",
       "internal/app/loadflags",
       "internal/audio",
+      "internal/audioturntest",
       "internal/confidence",
       "internal/cost",
       "internal/diag/sb2census",
@@ -2102,6 +2108,7 @@
       "chat",
       "decoder",
       "decoder/fit",
+      "internal/audioturntest",
       "internal/cost",
       "internal/diag/sb2census",
       "internal/diag/towerid",

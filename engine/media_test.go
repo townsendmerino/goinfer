@@ -18,7 +18,6 @@ type mediaCall struct {
 	name       string
 	ids        []int
 	spans      []decoder.ImageSpan
-	pos, n     int
 	grids      [][3]int
 	merge, tok int
 	max        int
@@ -44,10 +43,6 @@ func (f *fakeMedia) record(c mediaCall, features func() ([]float32, error)) (<-c
 	ch := make(chan int)
 	close(ch)
 	return ch, &decoder.Generation{}
-}
-
-func (f *fakeMedia) GenerateAudio(_ context.Context, ids []int, pos, n int, feat func() ([]float32, error), max int, sp decoder.SamplingParams) (<-chan int, *decoder.Generation) {
-	return f.record(mediaCall{name: "audio", ids: ids, pos: pos, n: n, max: max, temp: sp.Temperature}, feat)
 }
 
 func (f *fakeMedia) GenerateGemma4VLSpans(ctx context.Context, ids []int, spans []decoder.ImageSpan, feat func() ([]float32, error), max int, sp decoder.SamplingParams) (<-chan int, *decoder.Generation) {
@@ -84,7 +79,7 @@ func TestMedia_eachKindTakesItsGenerator(t *testing.T) {
 		{Media{Kind: MediaImage, Spans: spans, Features: feat}, mediaCall{name: "vl", spans: spans}},
 		{Media{Kind: MediaImageCausal, Spans: spans, Features: feat}, mediaCall{name: "causal", spans: spans}},
 		{Media{Kind: MediaGemma4, Spans: spans, Features: feat}, mediaCall{name: "gemma4", spans: spans}},
-		{Media{Kind: MediaAudio, Spans: spans[:1], Features: feat}, mediaCall{name: "audio", pos: 1, n: 2}},
+		{Media{Kind: MediaAudio, Spans: spans[:1], Features: feat}, mediaCall{name: "causal", spans: spans[:1]}},
 		{Media{Kind: MediaQwen, Spans: spans, Features: feat, Grids: grids, Merge: 2, ImageToken: 77}, mediaCall{name: "qwen", spans: spans, grids: grids, merge: 2, tok: 77}},
 	} {
 		f := &fakeMedia{hidden: 2}
