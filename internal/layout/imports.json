@@ -2467,6 +2467,7 @@
       "internal/runtime/sidecar",
       "internal/testassets",
       "internal/testpath",
+      "pull",
       "tokenizer"
     ],
     "internal/runtime/qwen4": [

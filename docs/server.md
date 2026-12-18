@@ -66,7 +66,8 @@ finished, and loads any complete one; `goinfer-chat cache` prints the same list.
 
 Each load of a `.gguf` (and of a safetensors directory, by default) writes a `.giw` sidecar beside the model, named with
 the format version (`<model>.<quant>.<target>.v<N>.giw`). A build that reads a newer format writes a new one and never
-opens the old, which stays on disk. `goinfer-chat cache prune-sidecars` lists those older versions under the pull cache
+opens the old, which stays on disk; a load that has just written a sidecar in the pull cache logs how much the old ones
+there take, when that is over 1 GiB. `goinfer-chat cache prune-sidecars` lists those older versions under the pull cache
 and the space they hold; `-apply` deletes them with their companion files (`.verified`, `.lora.json`, `.wscales`, a
 moved-aside `.replaced-*` copy), and those companions too where their old sidecar is already gone; `-dir <dir>` looks
 under another models directory instead. It never touches this build's version or a newer one, a legacy name without a
