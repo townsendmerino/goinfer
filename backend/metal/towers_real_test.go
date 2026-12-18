@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/townsendmerino/goinfer/backend/metal/internal/towers"
 	"github.com/townsendmerino/goinfer/embeddinggemma2"
 	"github.com/townsendmerino/goinfer/internal/audio"
 	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
@@ -192,8 +194,7 @@ func TestWhisperSmall_encoderOnMetal(t *testing.T) {
 	}
 }
 
-// TestWhisperSmall_clipsOnMetal is G-S14t5's 73-clip gate with whisper-small's encoder on Metal and its decoder where this
-// build puts it, against the committed transformers float32 arm at G-S14f3's bars (whisperclips.Grade.Pass).
+// TestWhisperSmall_clipsOnMetal is G-S14t5's 73-clip gate with whisper-small's encoder and its decoder on Metal, against the committed transformers float32 arm at G-S14f3's bars (whisperclips.Grade.Pass).
 //
 //	GOINFER_HEAVY_TESTS=1 go test . -run TestWhisperSmall_clipsOnMetal -v -timeout 60m
 func TestWhisperSmall_clipsOnMetal(t *testing.T) {
@@ -218,11 +219,9 @@ func TestWhisperSmall_clipsOnMetal(t *testing.T) {
 		t.Fatalf("the Metal encoder declined: %v", err)
 	}
 	defer dev.Close() // a device attached to the encoder stays the caller's to close (Transcriber.Close)
-	onDevice, err := tr.Dec.UseDevice("metal")
-	if err != nil {
-		t.Fatalf("the Metal decoder declined: %v", err)
+	if on, err := tr.Dec.UseDevice("metal"); err != nil || !on {
+		t.Fatalf("the decoder is not on Metal: registered %v, %v", on, err)
 	}
-	t.Logf("encoder on Metal; decoder on Metal: %v", onDevice)
 	got, err := whisperclips.Transcribe(tr, data, refs, name+" metal", os.Stderr)
 	if err != nil {
 		t.Fatal(err)
@@ -231,5 +230,68 @@ func TestWhisperSmall_clipsOnMetal(t *testing.T) {
 	t.Logf("%s on Metal: %s", name, g)
 	if !g.Pass() {
 		t.Errorf("%s on Metal fails G-S14f3's bars", name)
+	}
+}
+
+// TestWhisperSmall_longFormOnMetal joins LibriSpeech clips into about 100 s of speech and transcribes it whole with timestamps,
+// the encoder on Metal, the decoder on the CPU and then on Metal: the tokens and the segment times must be equal. Its prompts
+// and its timestamp rules are the ones the 73 short clips do not reach.
+func TestWhisperSmall_longFormOnMetal(t *testing.T) {
+	testgate.RequireHeavy(t)
+	dir, data := audioAsset(t, "GOINFER_WHISPER_SMALL"), audioAsset(t, "GOINFER_WHISPER_CLIPS")
+	refs, err := whisperclips.Refs(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var samples []float32
+	for _, id := range slices.Sorted(maps.Keys(refs)) {
+		raw, err := os.ReadFile(filepath.Join(data, id+".wav"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		x, err := multimodal.DecodeWAVAnyRate(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if samples = append(samples, x...); len(samples) > 100*16000 {
+			break
+		}
+	}
+	tr, err := whisper.LoadTranscriber(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tr.Close()
+	enc, err := multimodal.UseWhisperDevice("metal", tr.Enc)
+	if err != nil {
+		t.Fatalf("the Metal encoder declined: %v", err)
+	}
+	defer enc.Close()
+	run := func(where string) *whisper.LongResult {
+		t0 := time.Now()
+		r, err := tr.TranscribeWith(samples, whisper.TranscribeOptions{Language: "en"})
+		if err != nil {
+			t.Fatalf("decoder on %s: %v", where, err)
+		}
+		t.Logf("decoder on %s: %d tokens, %d segments, %d windows in %v (exploratory, one run)", where, len(r.Tokens), len(r.Segments), len(r.Windows),
+			time.Since(t0).Round(time.Millisecond))
+		return r
+	}
+	want := run("the CPU")
+	if on, err := tr.Dec.UseDevice("metal"); err != nil || !on {
+		t.Fatalf("the decoder is not on Metal: registered %v, %v", on, err)
+	}
+	t.Logf("the decoder holds %d bytes", towers.WhisperDecoderBytes(tr.Dec))
+	got := run("Metal")
+	if len(want.Windows) < 3 {
+		t.Fatalf("%d windows: not a long-form run", len(want.Windows))
+	}
+	if !slices.Equal(got.Tokens, want.Tokens) {
+		t.Fatalf("the tokens differ:\nCPU   %s\nMetal %s", tr.TimestampText(want), tr.TimestampText(got))
+	}
+	for i := range got.Segments {
+		if got.Segments[i].Start != want.Segments[i].Start || got.Segments[i].End != want.Segments[i].End {
+			t.Errorf("segment %d: %v-%v on Metal, %v-%v on the CPU", i, got.Segments[i].Start, got.Segments[i].End, want.Segments[i].Start, want.Segments[i].End)
+		}
 	}
 }

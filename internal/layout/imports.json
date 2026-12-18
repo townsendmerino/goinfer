@@ -1147,6 +1147,7 @@
           "internal/audio",
           "internal/runtime/f16",
           "internal/runtime/mem",
+          "internal/runtime/whisper",
           "internal/testgate",
           "internal/vision",
           "multimodal"
@@ -1283,6 +1284,7 @@
       "internal/runtime/qwen4",
       "internal/runtime/residency",
       "internal/runtime/specdecode",
+      "internal/runtime/whisper",
       "internal/vision",
       "multimodal"
     ],
@@ -1301,6 +1303,7 @@
       "internal/audio",
       "internal/runtime/f16",
       "internal/runtime/mem",
+      "internal/runtime/whisper",
       "internal/vision"
     ],
     "backend/metal/kernels": [
@@ -2038,6 +2041,7 @@
     ],
     "backend/metal": [
       "backend/metal/internal/gpudev",
+      "backend/metal/internal/towers",
       "backend/metal/kernels",
       "chat",
       "constrain",
@@ -2079,6 +2083,7 @@
       "embeddinggemma2",
       "internal/audio",
       "internal/runtime/mem",
+      "internal/runtime/whisper",
       "internal/testgate",
       "internal/vision",
       "multimodal"

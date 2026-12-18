@@ -13,6 +13,7 @@ import (
 	gpu "github.com/townsendmerino/goinfer/backend/metal/internal/gpudev"
 	"github.com/townsendmerino/goinfer/embeddinggemma2"
 	"github.com/townsendmerino/goinfer/internal/audio"
+	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
 	"github.com/townsendmerino/goinfer/internal/vision"
 )
 
@@ -107,6 +108,24 @@ func mem2Towers(t *testing.T) []mem2Tower {
 			t.Fatal(err)
 		}
 		return mem2Inst{d: a.g.d, fwd: func(i int) ([]float32, error) { return a.Forward(wspIn[i]) }, close: a.Close}
+	}})
+
+	wdec, err := whisper.Load(tinyWhisperDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	towers = append(towers, mem2Tower{"whisper-decoder", 3, func(t *testing.T) mem2Inst {
+		a, err := NewWhisperDecoder(wdec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		D := wdec.Cfg.D
+		return mem2Inst{d: a.g.d, fwd: func(i int) ([]float32, error) {
+			if err := a.Begin(randEnc((10+i)*D, 1)); err != nil {
+				return nil, err
+			}
+			return a.Forward(randEnc((i+1)*D, int64(i)), 0, true)
+		}, close: a.Close}
 	}})
 
 	asr, err := audio.LoadQwenASREncoder("../../../../testdata/qwen3asr-tiny")

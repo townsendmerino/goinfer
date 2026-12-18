@@ -8,6 +8,7 @@ import (
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/embeddinggemma2"
 	"github.com/townsendmerino/goinfer/internal/audio"
+	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
 	"github.com/townsendmerino/goinfer/internal/vision"
 	"github.com/townsendmerino/goinfer/multimodal"
 )
@@ -43,6 +44,17 @@ func init() {
 			return nil, err
 		}
 		t, err := towers.NewAudioTower(enc)
+		if err != nil {
+			return nil, err // not a typed nil
+		}
+		return t, nil
+	})
+	whisper.RegisterDevice("metal", func(dec *whisper.Decoder) (whisper.DecoderDevice, error) {
+		budget, ok := towerBudget()
+		if err := towers.CheckBudget(towers.WhisperDecoderBytes(dec), budget, ok); err != nil {
+			return nil, err
+		}
+		t, err := towers.NewWhisperDecoder(dec)
 		if err != nil {
 			return nil, err // not a typed nil
 		}
