@@ -441,7 +441,7 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 			writeErr(w, http.StatusInternalServerError, "chunking_strategy: "+err.Error())
 			return
 		}
-		opts.SpeechSplit = whisper.SpeechSplitPause
+		opts.SpeechSplit, opts.SpeechResume = whisper.SpeechSplitPause, whisper.SpeechResumeLeft
 	}
 	opts.Language, opts.Task, opts.Seed, opts.Prompt, opts.Words = language, task, uint64(time.Now().UnixNano()), prompt, words
 	ctx := r.Context()

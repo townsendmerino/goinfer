@@ -14,6 +14,11 @@ on public domain audio books", ICASSP 2015 (https://www.openslr.org/12).
 MIGHT RETURN TO ENGLAND AT ANY MOMENT" and "DISTRUSTING HIS OWN JUDGMENT HIS APPEALS TO THE OPINION OF CHINGACHGOOK WERE
 FREQUENT AND EARNEST".
 
+## One utterance Whisper stops early in
+
+`librispeech-422-122949-0009.flac`: LibriSpeech, dev-clean, the corpus's own FLAC, under the same license, 24.5 s. `TestTranscriptions_realEarlyStop`
+transcribes it. Transcript: "OR HE WILL EVEN SAY FOR MANY REASONS I CAN DELIGHT IN THE GOOD OPINION OF OTHERS [...] ALL THIS HOWEVER IS NOT VANITY".
+
 ## Derived clips for G-S5e (resampling)
 
 Made from `librispeech-1272-128104-0000.wav` by `scripts/make_resample_clips.py`. The tools and versions are in

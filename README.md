@@ -375,7 +375,9 @@ Every row is a dated record on one machine, not a promise for yours.
 | Greedy decode, Apple Metal (M1 Pro), 0.5B / 1.5B / 7B, depth 128 / 2,048 / 3,900 | ahead of Ollama in all 12 cells, 1.05–1.40× | 2026-10-04 | [benchmarks, Apple Silicon Metal decode](docs/benchmarks.md) (the 2026-10-05 peer refresh) |
 | Greedy decode, Apple Metal (M1 Pro), depth 128, like for like | 1.37× / 1.10× / 1.20× Ollama on the 0.5B / 1.5B / 7B | 2026-10-17 | [benchmarks §B11](docs/benchmarks.md#b11--peer-decode-like-for-like-2026-10-1718) |
 
-Where it is behind: Phi-3 mini decode on CUDA (0.79–0.91× Ollama, 0.88× llama.cpp at depth 128), the 7B against llama.cpp on CUDA from
+Where it is behind: Phi-3 mini decode on CUDA (0.79–0.91× Ollama, 0.88× llama.cpp at depth 128), Phi-3 mini on Apple Metal (decode
+0.86–0.89× Ollama and 0.87–0.89× llama.cpp, first token after 512 tokens 0.70× / 0.71×; 2026-12-18, a build after v0.27.0,
+[benchmarks §B13](docs/benchmarks.md#b13--phi-3-mini-on-metal-against-ollama-and-llamacpp-2026-12-18)), the 7B against llama.cpp on CUDA from
 3,900 tokens (0.97× / 0.91×), and most of the CPU path on both machines.
 On x86 (Ryzen 9 5900XT, clock boost off, so a 3.3 GHz ceiling; goinfer on 32 threads, the peers on 16; [2026-12-03](docs/measurements/ks10-x86-peers-2026-12-03/README.md)) decode at depth 128 is 0.89× Ollama on the 0.5B, 0.82× on the 1.5B, 0.92× on the 7B,
 0.73× on phi3-mini and 0.90× on gpt-oss 20B, and 0.70–0.90× llama.cpp. Reading a prompt is further behind: at 512 tokens the first token comes at 0.64–0.73× Ollama's speed on the three Qwens and 0.23× on phi3-mini, and at 3,900 tokens at 0.27–0.43×.
@@ -478,7 +480,7 @@ Each cell: where the image or audio **tower** runs / where the **decoder** runs 
 <!-- END images-and-audio support table -->
 
 Video comes as a list of frames or an animated GIF on Qwen2.5-VL, Qwen3-VL, Qwen3.5+ and Gemma 4; no video file is decoded (docs/multimodal.md). Under `--backend webgpu` the Gemma 3, Gemma 4, Qwen2.5-VL, Qwen3.5+, Qwen3-VL and GLM-OCR towers run on the GPU by default on a unified-memory Mac (the table's WebGPU column; `--vision-device cpu` keeps them on the CPU). A discrete GPU keeps the CPU tower until `--vision-device gpu` asks, since WebGPU cannot price a card's memory, and a Qwen3.5+ `.gguf` mmproj tower likewise; the other families' towers have no WebGPU form.
-Qwen3-VL MoE (a 30B model, too large for a 16 GB Mac or an 8 GB card) has been checked against HuggingFace on the CPU; its served check on a GPU has not passed, because a two-image request on CUDA's paged path read as a fail and is still open.
+Qwen3-VL MoE (a 30B model, too large for a 16 GB Mac or an 8 GB card) has been checked against HuggingFace on the CPU and on CUDA's paged path: on an RTX 2070 SUPER (8 GB), int4 picks the same next token as HuggingFace's float32 model at 91.5% of 200 positions, against 92.5% for int4 on the CPU (2026-11-08). That comparison used one image per prompt; a two-image reply on that path has differed in wording from the CPU's, and has not itself been graded against HuggingFace.
 
 ## Docs
 
