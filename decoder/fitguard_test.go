@@ -480,6 +480,33 @@ func TestFitCheckFor_cpuLoadAgreesWithResidentWeightBytes(t *testing.T) {
 	}
 }
 
+// TestFitCheckFor_ggufEmbeddingAtItsOwnPrecision: the int4 price of a GGUF follows the precision the load gives its embedding and head,
+// int8 by default and int4 under EmbedInt4, by about the bytes the load's own tables change by. The default head choice is resolved by
+// the model's size, as Load resolves it.
+func TestFitCheckFor_ggufEmbeddingAtItsOwnPrecision(t *testing.T) {
+	const path = "testdata/gptoss_tiny.gguf"
+	opts := Options{Backend: "cpu", Quant: "int4", Knobs: &Knobs{"GOINFER_AMD64_ROW4": "1"}}
+	int4Head, defaultHead := opts, opts
+	int4Head.EmbedInt4 = true
+	defaultHead.EmbedInt4, defaultHead.EmbedInt4Default = true, true
+	price := func(o Options) int64 { return fitCheckFor(path, "int4", quantInt4, o).weightBytes }
+	held := func(o Options) int64 {
+		m, err := Load(path, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer m.Close()
+		return m.ResidentWeightBytes()
+	}
+	priced, kept := price(opts)-price(int4Head), held(opts)-held(int4Head)
+	if kept <= 0 || float64(priced) < 0.85*float64(kept) || float64(priced) > 1.15*float64(kept) {
+		t.Errorf("an int8 head over an int4 one is priced at %d bytes and costs %d", priced, kept)
+	}
+	if got, want := price(defaultHead), price(int4Head); got != want {
+		t.Errorf("the default head of a small model is priced at %d, want the int4 head's %d", got, want)
+	}
+}
+
 // TestMeasureBytesPerElem_int4Copies: on a core that builds row4, an int4 element costs two copies where canonical bytes are kept and
 // one where they are not; a mode with no repack costs the same either way.
 func TestMeasureBytesPerElem_int4Copies(t *testing.T) {

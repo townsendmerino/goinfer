@@ -605,3 +605,53 @@ GGUF for the first-token cell. The photo server was stopped for the whole run.
 
 Under the decision rule, the two new BEHIND first-token rows (phi3-mini against llama.cpp, the 26B against Ollama) become
 ranked rows in the speed work's ledger.
+
+### Apple M1 Pro (16 GB), Metal: Phi-3 mini on the memory guard of 2026-12-15, 2026-12-17 22:29–22:42 PST
+
+Run under the amendment of 2026-12-17, as the night queue's job under the exclusive timing lock, on AC power with no desktop
+application open, under the 20% idle-gate cap (every session started at 1.0 to 3.6% busy). goinfer's Metal server was built at
+`795d46dff` (`serve-metal`, sha256 `df4ea5a8…`, go1.27.2), not v0.27.0: these goinfer rows are that build's, beside the v0.27.0
+refusal of 2026-12-15, which stays the v0.27.0 result. The peers' pins are the Mac amendment's. Phi-3 mini's `q4` GGUF from
+`~/models` on the internal SSD for goinfer (`q4k`), Ollama and llama.cpp; mlx-community's 4-bit checkpoint for mlx-lm. The fit check
+before the first session: `metal-resident (q4k)`, 2 KV slots x 4,096 (3.02 GiB KV, weights 2.62 GiB, budget 6.44 GiB). The void rule is
+the suite's macOS default, system-wide swap growth above 0. Raw records, grader output, the job's log and the servers' own logs are in
+[`results-mac-2026-12-17-phi3-newguard/`](results-mac-2026-12-17-phi3-newguard/); the outcome is the grader's (`repotool
+bench-peer-grade`).
+
+**goinfer served every request: the guard did not trip, and system swap did not grow during its session** (328 MiB before and after,
+swap-in and swap-out deltas 0). Its server log has no guard line beyond the arming and baseline lines.
+
+| goinfer, built at `795d46dff` | reading | runs |
+|---|---:|---|
+| first token, 512 tokens (520 sent), ms, median | 1,891.2 | six, 1,890.3 to 1,903.3 |
+| first token, 3,900 tokens (3,937 sent), ms, median | 24,391 | six, 24,127.6 to 24,607.5 |
+| decode at 128, greedy, tok/s | 39.4 | 39.4, 39.6, 39.2 |
+| decode at 3,900, greedy, tok/s | 27.8 | 27.9, 27.8, 27.7 |
+| decode at 128, sampled (temperature 0.8, top-k 40, top-p 0.9), tok/s; not a registered cell | 38.5 | 38.6, 38.5, 38.5 |
+| peak host footprint, MiB | 7,571.9 | |
+
+**Ollama and llama.cpp: every cell is VOID** on the swap rule. System swap grew 3,041.4 MB during Ollama's session and 2,693.8 MB
+during llama.cpp's (swap-outs 3,763.9 and 3,073.7 MB). Their readings are in the raw records; no ratio is quoted from them.
+
+**mlx-lm: its session did not complete; Metal ran out of memory.** Its server log holds 21 tracebacks ending
+`[METAL] Command buffer execution failed: Insufficient Memory`, while its prompt cache reached 8.26 GB in 10 sequences and its peak
+footprint reached 12,772 MiB. System swap did not grow in its session. What the grader made of each cell:
+
+| mlx-lm cell | what was recorded | grader's outcome |
+|---|---|---|
+| decode at 3,900, greedy | no completions | VOID (no runs recorded) |
+| first token, 3,900 tokens | 2 of 6 requests gave no first token | VOID (token gate) |
+| decode at 128, greedy | 2 runs of the registered 3, 7 completions, the shortest 57 of 64 tokens (gate `short`) | BEHIND, 0.601 and 0.603 |
+| first token, 512 tokens | six requests; mlx-lm's spread 6.4%, over the 5% cap | AMBIGUOUS-LOW (capped), 0.585 to 0.627 |
+| decode at 128, sampled (not a registered cell) | 22 completions, gate `ok` | BEHIND, 0.614 to 0.616 |
+
+The decode-at-128 BEHIND rests on two runs where three are registered, from a session that later failed on memory. It is recorded
+here as the grader printed it and is not carried to `docs/benchmarks.md` from this record without that caveat. Memory against mlx-lm
+reads LOWER (goinfer 7,571.9 MiB, mlx-lm 12,772).
+
+**What is not shown.** No ratio against Ollama or llama.cpp on this build. Nothing about why the peers' sessions grew swap by about
+3 GB while goinfer's and mlx-lm's grew none; the record holds each session's swap readings and nothing on whose pages moved.
+
+**Files.** `decode.json`, `prefill.json` and `suite-summary.json` (the suite's records), `grade.txt` (`bench-peer-grade` over them),
+`run.log` (the job's output; the night runner's two header lines naming who queued the job are left out) and `serve-logs.tar.gz`
+(the four servers' logs). The home-directory prefix is shortened to `~` in them; nothing else is changed.

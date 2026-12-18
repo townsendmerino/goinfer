@@ -70,13 +70,13 @@ func leaksProse(body string) bool {
 	return strings.Contains(body, postCheckProse) || strings.Contains(body, `"I"`)
 }
 
-// TestForcedCall_postCheckRefusesProse: on a family with no JSON call form (Gemma 4), a must-call tool_choice cannot be
+// TestForcedCall_postCheckRefusesProse: on a family whose call form no grammar holds (GLM-4.5), a must-call tool_choice cannot be
 // constrained, so the reply is checked once parsed. A prose reply is an error on every route, streamed or not, and none of
 // its prose reaches the client. Controls: the same reply under auto is the answer, and a reply that calls the tool is the
 // call.
 func TestForcedCall_postCheckRefusesProse(t *testing.T) {
-	call := `<|tool_call>call:exec_command{cmd:<|"|>cat calc.go<|"|>}<tool_call|>`
-	prose, called := postCheckServer(t, chat.Gemma4(), postCheckProse), postCheckServer(t, chat.Gemma4(), call)
+	call := "<tool_call>exec_command\n<arg_key>cmd</arg_key>\n<arg_value>cat calc.go</arg_value>\n</tool_call>"
+	prose, called := postCheckServer(t, chat.Glm45(), postCheckProse), postCheckServer(t, chat.Glm45(), call)
 	for _, route := range []string{"/v1/chat/completions", "/v1/responses", "/v1/messages"} {
 		for _, stream := range []bool{false, true} {
 			code, body := postRaw(t, prose.URL+route, mustCallRequest(route, stream, true))
@@ -109,7 +109,10 @@ func TestForcedCall_enforcementPerModel(t *testing.T) {
 	}{
 		"chatml (Mellum2.1)":    {mellum21Template(t), "grammar"},
 		"llama3":                {chat.Llama3(), "grammar"},
-		"gemma4":                {chat.Gemma4(), "post-check"},
+		"llama4":                {chat.Llama4(), "grammar"},
+		"gemma4":                {chat.Gemma4(), "grammar"},
+		"harmony (gpt-oss)":     {chat.Harmony(), "grammar"},
+		"glm45":                 {chat.Glm45(), "post-check"},
 		"qwen3.5, native calls": {native, "post-check"},
 		"no tool template":      {nil, ""},
 	} {
@@ -119,7 +122,7 @@ func TestForcedCall_enforcementPerModel(t *testing.T) {
 	}
 	defer func(on bool) { toolUnionEnabled = on }(toolUnionEnabled)
 	toolUnionEnabled = false
-	if got := forcedCallEnforcement(chat.Gemma4()); got != "off" {
+	if got := forcedCallEnforcement(chat.Glm45()); got != "off" {
 		t.Errorf("GOINFER_TOOL_UNION=0: %q, want off", got)
 	}
 }
@@ -128,7 +131,7 @@ func TestForcedCall_enforcementPerModel(t *testing.T) {
 // on every route, streamed or not, instead of reporting that the model answered without one. Script tokens are one per
 // character, so a limit of 5 stops postCheckProse after 5 tokens.
 func TestForcedCall_postCheckCutOffNamesTheCause(t *testing.T) {
-	prose := postCheckServer(t, chat.Gemma4(), postCheckProse)
+	prose := postCheckServer(t, chat.Glm45(), postCheckProse)
 	for _, route := range []string{"/v1/chat/completions", "/v1/responses", "/v1/messages"} {
 		for _, stream := range []bool{false, true} {
 			body := mustCallRequest(route, stream, true)

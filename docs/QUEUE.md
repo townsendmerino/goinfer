@@ -58,7 +58,8 @@ cold. Where something is believed done but unconfirmed, it says so — **verify 
 
 **Known gap: a post-checked must-call tool turn does not check the call's arguments against the tool's schema** (filed
 2026-10-30 by nobara-mm01. Francis, via the coordinator, chose to make no contract change now and record the gap.) On a family
-whose call form cannot be constrained (gpt-oss's harmony, Gemma 4: `forcedCallEnforcement` "post-check"), `tool_choice:
+whose call form cannot be constrained (GLM-4.5 and Qwen3.5's XML form; gpt-oss and Gemma 4 until 2026-12-18:
+`forcedCallEnforcement` "post-check"), `tool_choice:
 required` only checks that a call to a supplied tool was parsed. Its arguments reach the client unchecked.
 - **The example:** `docs/measurements/gptoss-forced-call-2026-10-30/README.md`, run F. gpt-oss-20b answered a forced call
   with `run_command {"cmd":["bash","-lc","-lc",…]}`, where the tool's schema has `command`, a string. It passed as a call.

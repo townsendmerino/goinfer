@@ -146,11 +146,11 @@ func TestServe_healthStatusFollowsTheHaltGate(t *testing.T) {
 	}
 	check("after the resume", "ok", false, false, "")
 
-	srv.swapGuardTripped.Store(true)
-	check("with the swap guard tripped", "halted", false, true, "swap guard tripped")
-	if r := read("/health").HaltReason; r != nil {
-		t.Errorf("with the swap guard tripped: halt_reason is %q, want null (no admin halt is set)", *r)
+	srv.tripSwapGuard("drill")
+	check("with the swap guard tripped", "halted", true, true, "swap guard tripped: drill")
+	if r := read("/health").HaltReason; r == nil || !strings.Contains(*r, "drill") {
+		t.Errorf("with the swap guard tripped: halt_reason is %v, want the guard's reason", r)
 	}
-	srv.swapGuardTripped.Store(false)
+	srv.clearSwapGuard()
 	check("after the swap guard recovers", "ok", false, false, "")
 }

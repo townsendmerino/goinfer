@@ -46,5 +46,17 @@
   "bos_token": "<s>",
   "eos_token": "</s>",
   "revision": "d2ff65a33fc5f72d77a65a2bc366feefd44ca320"
+ },
+ "llama4": {
+  "repo": "unsloth/Llama-4-Scout-17B-16E-Instruct",
+  "bos_token": "<|begin_of_text|>",
+  "eos_token": "<|eot|>",
+  "revision": "2ba6e9e4f111e0f0e01506ce7ee00acee1d0b0ee"
+ },
+ "llama4_pythonic": {
+  "repo": "unsloth/Llama-4-Scout-17B-16E-Instruct",
+  "bos_token": "<|begin_of_text|>",
+  "eos_token": "<|eot|>",
+  "revision": "88f4013349992612e167fd2b67f0ab2e40c40cc1"
  }
 }

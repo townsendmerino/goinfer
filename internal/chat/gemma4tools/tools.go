@@ -288,6 +288,32 @@ func RenderNativeTools(has func(string) bool, system string, turns []chatcore.Tu
 	return b.Out()
 }
 
+// CallOpen is the marker a Gemma 4 tool call begins with, and callClose the one it ends with.
+const (
+	CallOpen  = "<|tool_call>"
+	callClose = "<tool_call|>"
+)
+
+// CallWrap is the text around one call's `{key:value,…}` arguments, for name.
+func CallWrap(name string) (prefix, suffix string) { return CallOpen + "call:" + name, callClose }
+
+// cutCall splits a call's text after its opening brace at the brace and marker that close it. Inside a string the same
+// characters are content, unless no other close follows (a reply that left a string open).
+func cutCall(s string) (body, next string, ok bool) {
+	const end = "}" + callClose
+	for from := 0; ; {
+		i := strings.Index(s[from:], end)
+		if i < 0 {
+			return strings.Cut(s, end)
+		}
+		i += from
+		if strings.Count(s[:i], Quote)%2 == 0 {
+			return s[:i], s[i+len(end):], true
+		}
+		from = i + len(end)
+	}
+}
+
 // ParseTools extracts Gemma 4 tool calls and leading text from a model reply.
 func ParseTools(out string) ([]chatcore.ToolCall, string) {
 	lead := out
@@ -305,7 +331,7 @@ func ParseTools(out string) ([]chatcore.ToolCall, string) {
 			break
 		}
 		name := strings.TrimSpace(namePart)
-		body, next, hasEnd := strings.Cut(bodyRest, "}<tool_call|>")
+		body, next, hasEnd := cutCall(bodyRest)
 		rest = next
 		calls = append(calls, chatcore.ToolCall{Name: name, Arguments: BodyToJSON(body)})
 		if !hasEnd {
