@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "anchor": "webgpu vulkan Intel(R) Iris(R) Plus Graphics 645 (CFL GT3) (Mesa 26.0.8-1ubuntu0.3)",
+  "anchor": "webgpu vulkan Intel(R) Iris(R) Plus Graphics 645 (CFL GT3) (Mesa 26.2.4-1ubuntu1~26.04.1)",
   "record": {
     "schema": 1,
     "backend": "webgpu",
