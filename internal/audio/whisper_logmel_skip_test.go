@@ -3,6 +3,7 @@ package audio
 import (
 	"math"
 	"math/rand/v2"
+	"runtime"
 	"testing"
 )
 
@@ -30,9 +31,10 @@ func denseLogMel(x []float64, mels, defect int) ([]float32, int) {
 }
 
 // TestWhisperLogMel_skipsKeepTheBits: whisperLogMel has denseLogMel's bits on sound, on silence, and on frames that hold a single nonzero sample at
-// either end or in the middle, which only a check of the whole frame tells from silence.
+// either end or in the middle, which only a check of the whole frame tells from silence; on one worker and on several.
 func TestWhisperLogMel_skipsKeepTheBits(t *testing.T) {
-	const frames = 40
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(0))
+	const frames = 137 // several blocks, the last one short
 	n := whisperNFFT + (frames-1)*whisperHop + 13
 	rng := rand.New(rand.NewPCG(1, 2))
 	noise := func(from, to int) []float64 {
@@ -58,17 +60,28 @@ func TestWhisperLogMel_skipsKeepTheBits(t *testing.T) {
 	} {
 		for _, mels := range []int{80, 128} {
 			for _, bank := range []int{whisperDefectNone, whisperDefectHTK} {
-				got, gf := whisperLogMel(x, mels, bank)
 				want, wf := denseLogMel(x, mels, bank)
-				if gf != wf || gf != frames || len(got) != len(want) {
-					t.Fatalf("%s, %d mels: %d frames, want %d", name, mels, gf, wf)
-				}
-				for i := range want {
-					if math.Float32bits(got[i]) != math.Float32bits(want[i]) {
-						t.Fatalf("%s, %d mels, bank %d: mel %d frame %d is %v, the dense sum gives %v", name, mels, bank, i/frames, i%frames, got[i], want[i])
+				for _, procs := range []int{1, 16} {
+					runtime.GOMAXPROCS(procs)
+					got, gf := whisperLogMel(x, mels, bank)
+					if gf != wf || gf != frames || len(got) != len(want) {
+						t.Fatalf("%s, %d mels: %d frames, want %d", name, mels, gf, wf)
+					}
+					for i := range want {
+						if math.Float32bits(got[i]) != math.Float32bits(want[i]) {
+							t.Fatalf("%s, %d mels, bank %d, %d procs: mel %d frame %d is %v, the dense sum gives %v", name, mels, bank, procs, i/frames, i%frames, got[i], want[i])
+						}
 					}
 				}
 			}
+		}
+	}
+}
+
+func TestWhisperMelWorkers(t *testing.T) {
+	for procs, want := range map[int]int{1: 1, 2: 1, 4: 2, 8: 4, 16: 8, 64: 8} {
+		if got := whisperMelWorkers(procs); got != want {
+			t.Errorf("%d processors: %d workers, want %d", procs, got, want)
 		}
 	}
 }
