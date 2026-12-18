@@ -31,3 +31,7 @@ joining every span: 30 readings of about 3 minutes of continuous speech took the
 and the 192 quiet clips 290 windows for 198 and 116 s for 89 (567 windows and 192 s with no VAD). Lost words on those quiet clips fell from
 507 to 28 of 5,425, against 31 with no VAD. Leaving the earlier text out after a pause made no difference that counts (29). The worst case, a short sound after every 2 s of cut pause, is about 13 times the windows
 of the same clip with no VAD (600 s: about 260 against 20), bounded by `speechMaxSeconds`.
+
+**What it does not cover.** The early stop can also come in unbroken speech, where there is no pause to split at: one clip of 2,536 in
+`docs/measurements/is-c1-vad-window-2026-12/RESULTS.md` lost 22 of its 24 s that way with the VAD on. That check failed its clean-speech bar, so
+the VAD stays off unless a request asks for it.
