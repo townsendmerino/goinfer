@@ -1,0 +1,1 @@
+- **Metal binds contiguous `Q5_K` `.gguf` projections in place from the page cache.** On Apple Silicon, direct `q4k` `.gguf` loads that carry un-permuted `Q5_K` tensors (such as Phi-3's fused `attn_qkv` and `Q5_K_M` checkpoints) now wrap their super-blocks in no-copy Metal buffers (`newBufferWithBytesNoCopy`) alongside `Q4_K`.
