@@ -1,5 +1,9 @@
 # PT19 on Linux: the serving pressure guard under real memory pressure
 
+**Result, 2026-12-18: run 1 PARTIAL, run 2 PASS.** In run 2 the swap-out, swap-in and PSI readers each tripped the serving guard. Every trip
+cleared by itself after about 30 s of calm, and the next request got a 200. There was no trip without a hog or with one that fitted. All of the
+swap went to zram, which is compressed RAM: **no page reached the disk partition**. § "Result" has the limits of this and two findings.
+
 Registered 2026-12-18, before any run. It answers `docs/code-notes/guards.md` § "What has not been shown": "None of the Linux
 readers has been exercised under load on Linux hardware". Tier 1, one small model, no speed published. The scripts are adapted
 from the macOS run's (`docs/measurements/pt19-mac-thrash-2026-12-17/`). No guard threshold, bypass flag or product code changes.
@@ -91,3 +95,47 @@ the grader, the slice's limits and the void rules are unchanged.
    The hog's anonymous size is by the same rule as before, and MemorySwapMax is still 0.
 3. The control is 60 s, and the run's cap is 17 minutes, so that both runs together stay inside 30.
 4. The sampler also records the zero-page counters and the server cgroup's io PSI and file refaults.
+
+## Result
+
+**Provenance.** A Ryzen 9 5900XT, 64 GB, Linux 7.3.4; Qwen2.5-Coder 1.5B int4 from `~/models` on the CPU; exclusive timing lock; load average 1.3
+(run 1) and 5.3 (run 2) at the start, 58 GiB available. Run 1: 09:56:06 to 10:08:55 PST, `serve` built at `778b2b68d`. Run 2: 10:47:49 to
+10:59:58 PST, built at `3269b8e12`. Both commits are this folder on top of `main` at `acaabe24e`, with no product code changed. The watchdog never
+fired, MemAvailable never fell under 51 GiB, the cgroup recorded no OOM kill, and the server survived both runs.
+
+**What the server armed:** "PSI some>=25% or full>=10%, active disk swap I/O, or system disk swap +4096 MiB (auto-recovers after 30s calm)",
+`zram_only=false`. The load guard armed too, with the server's `VmSwap` at +512 MiB, and did not trip.
+
+| step, run 2 | tripped by | highest PSI some, 10 s swap-in, swap-out | cleared after the kill | calm before the clear | grade |
+|---|---|---|---|---|---|
+| control | no trip | 0%, 0.3 MiB, 0 | | | ok |
+| fit | no trip | 0%, 0.1 MiB, 0 | | | ok |
+| swapout | swap-out, +131.1 MiB in 10 s | 4.4%, 4.7 MiB, 295.8 MiB | 49 s | 32 s | pass |
+| swapin | swap-in, +32.8 MiB in 10 s | 0.9%, 51.2 MiB, 113.3 MiB | 40 s | 31 s | pass |
+| psi | PSI, some and full 16.8% | 58.3%, 1.3 MiB, 0 | 74 s | 31 s | pass |
+| thrash | swap-out, +177.2 MiB in 10 s | 50.0%, 989 MiB, 1,524 MiB | 72 s | 32 s | pass |
+
+- **The cgroup readers.** In the `psi` step the guard tripped on 16.8%. That was the slice's figure, the server's parent cgroup; the server's own
+  cgroup read 10.3% and the system 13.7% in the same second. So the reading the guard acted on was an ancestor's.
+- **Run 1** showed the swap-in reader twice (+63.2 and +38.3 MiB in 10 s, cleared 40 s and 38 s after the kill, then a 200). Its `swapout` was tripped
+  by swap-in, and its `psi` and `thrash` steps passed no threshold. The amendment says why its hog was not the one registered.
+
+**Which device took the swap: zram, all of it.** The NVMe partition held 69.3 MiB in every sample of both runs, while zram use went up to 6.7 GiB, about 2.4 GiB over
+its start. In `thrash`, with zswap left on, zswap also held up to 1.2 GiB, which `pswpout` does not count until it is written back.
+
+**Not reached, so still not shown on Linux:** swap to a real disk; system swap 4,096 MiB over the baseline (2,470 MiB at most in run 2, 2,755 in run 1);
+a swap device 85% full and filling; the zram-only path; WARN with 64 MiB of swap I/O as the first trip; any trip of the load guard; any other
+model, or a GPU backend.
+
+### Two findings, recorded and not acted on
+
+Neither breaks a rule in guards.md, so neither is graded a defect.
+
+1. **A neighbour's swapping to RAM closes a healthy server.** In `swapout` and `swapin` only the hog was over its limit. The server swapped nothing, its
+   own cgroup's PSI stayed at 0.0%, and its requests took their usual 6 to 9 s until the trip. The guard then refused every request for 65 s and 56 s,
+   naming "active disk swap-out" and "swap-in", for pages that went to zram. The I/O-rate rule is system-wide, and it is skipped only when every
+   swap device is zram: one idle disk partition beside zram turns it on for zram traffic too.
+2. **A server can be badly slowed with PSI under its threshold.** In run 1's `psi` step the server was left with about 0.4 GiB of its 1.1 GiB resident
+   and one request took 64.0 s, against 6 to 9 s normally. PSI peaked at 6.9% and nothing tripped. A likely cause, not tested: PSI is averaged over the
+   busy CPUs, so one thread waiting for a page while 15 others run reads about 6%. The server's per-request memory check did act, answering
+   413 to the next 23 requests.
