@@ -1,0 +1,117 @@
+//go:build cuda && goinfer_testhooks
+
+package cuda
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/testgate"
+)
+
+// TestP49Diagnose: REGISTRATION.md, "Amendment 1". A measurement, not a gate: it prints and never fails on a number.
+func TestP49Diagnose(t *testing.T) {
+	testgate.RequireHeavy(t)
+	home, _ := os.UserHomeDir()
+	clips := os.Getenv("GOINFER_WHISPER_CLIPS")
+	wavs, _ := filepath.Glob(filepath.Join(clips, "*.wav"))
+	raw, err := os.ReadFile(filepath.Join(clips, "refs.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var refs map[string]string
+	if err := json.Unmarshal(raw, &refs); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for id := range refs {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	for _, c := range realAudioModels(t) {
+		t.Run(c.dir, func(t *testing.T) {
+			dir := filepath.Join(home, "models", c.dir)
+			prompts := c.build(t, dir, wavs[:c.clips])
+			// The text control: the same prompt with the clip's rows replaced by as many tokens of other clips' transcripts.
+			text := make([][]int, len(prompts))
+			for i, p := range prompts {
+				var fill []int
+				for j := 10 + 5*i; len(fill) < p.n; j++ {
+					e, err := p.encode(refs[ids[j%len(ids)]] + " ")
+					if err != nil {
+						t.Fatal(err)
+					}
+					fill = append(fill, e...)
+				}
+				text[i] = slices.Concat(p.ids[:p.pos], fill[:p.n], p.ids[p.pos+p.n:])
+			}
+			rows := map[string][]([]float32){}
+			arms := []string{"f32 cpu", "default cpu", "default cuda", "plain cpu", "plain cuda"}
+			for _, arm := range arms {
+				var opts decoder.Options
+				switch arm {
+				case "f32 cpu":
+					opts = decoder.Options{Backend: "cpu"}
+				case "default cpu", "default cuda":
+					opts = decoder.DefaultOptions()
+					opts.Backend = arm[len("default "):]
+					if opts.Backend == "cuda" {
+						delete(*opts.Knobs, "GOINFER_AMD64_ROW4")
+					}
+				default: // as TestQwen25VLMRoPEPrefillResidentReal_gate loads
+					opts = decoder.Options{Backend: arm[len("plain "):], Quant: "int4"}
+				}
+				opts.ResidentContext = 4096
+				m, err := decoder.Load(dir, opts)
+				if err != nil {
+					t.Fatalf("%s: %v", arm, err)
+				}
+				fmt.Fprintf(os.Stderr, "[P49-D] %s %s: %s, head %s\n", c.dir, arm, m.DecodePath(), m.HeadTable())
+				last := func(gen func(sp decoder.SamplingParams) (<-chan int, *decoder.Generation)) []float32 {
+					var r []float32
+					ch, g := gen(decoder.SamplingParams{LogitProcessor: func(_ []int, l []float32) {
+						if r == nil {
+							r = slices.Clone(l)
+						}
+					}})
+					for range ch {
+					}
+					if err := g.Err(); err != nil {
+						t.Fatalf("%s: %v", arm, err)
+					}
+					return r
+				}
+				for i, p := range prompts {
+					rows[arm+" audio"] = append(rows[arm+" audio"], last(func(sp decoder.SamplingParams) (<-chan int, *decoder.Generation) {
+						return m.GenerateAudio(context.Background(), p.ids, p.pos, p.n, func() ([]float32, error) { return p.emb, nil }, 1, sp)
+					}))
+					rows[arm+" text"] = append(rows[arm+" text"], last(func(sp decoder.SamplingParams) (<-chan int, *decoder.Generation) {
+						return m.Generate(context.Background(), text[i], 1, sp)
+					}))
+				}
+				m.Close()
+			}
+			for _, pair := range [][2]string{{"default cpu", "default cuda"}, {"plain cpu", "plain cuda"}, {"f32 cpu", "default cpu"}, {"f32 cpu", "default cuda"}, {"f32 cpu", "plain cpu"}, {"f32 cpu", "plain cuda"}} {
+				for _, kind := range []string{" audio", " text"} {
+					a, b := rows[pair[0]+kind], rows[pair[1]+kind]
+					var cs []float64
+					same, sum := 0, 0.0
+					for i := range a {
+						v := cosine(a[i], b[i])
+						cs, sum = append(cs, v), sum+v
+						if argmaxF(a[i]) == argmaxF(b[i]) {
+							same++
+						}
+					}
+					fmt.Fprintf(os.Stderr, "[P49-D] %s %s vs %s,%s: min %.6f mean %.6f, argmax %d/%d, each %.4f\n", c.dir, pair[0], pair[1], kind, slices.Min(cs), sum/float64(len(cs)), same, len(cs), cs)
+				}
+			}
+		})
+	}
+}

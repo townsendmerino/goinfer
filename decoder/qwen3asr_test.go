@@ -153,7 +153,7 @@ func qwen3ASRCompose(t *testing.T, m *Model, enc *audio.QwenASREncoder, files ma
 	if defect == 4 { // the wrong prefill reused for audio: Gemma 3's, whose image block is bidirectional
 		logits, err = m.prefillLogitsVL(ctx, ids, emb, pos, n, cache)
 	} else {
-		logits, err = m.prefillLogitsAudio(ctx, ids, emb, pos, n, cache)
+		logits, err = prefillAudioRows(ctx, m, ids, emb, pos, n, cache)
 	}
 	if err != nil {
 		t.Fatalf("clip %s defect %d: %v", clip, defect, err)

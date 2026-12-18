@@ -1,0 +1,10 @@
+encoder cuda, decoder cpu (before the change): 148.0 s, RTF 3.25; encoder on cuda: True
+encoder cuda, decoder cuda (after): 58.8 s, RTF 8.19; encoder on cuda: True
+encoder cpu, decoder cpu (IS-B6): 58 errors of 1150 = 5.04%
+encoder cpu, decoder cuda (G3): 58 errors of 1150 = 5.04%
+encoder cuda, decoder cpu (before the change): 54 errors of 1150 = 4.70%
+encoder cuda, decoder cuda (after): 63 errors of 1150 = 5.48%
+encoder cpu, decoder cpu (IS-B6) per-clip change from cpu/cpu: {}
+encoder cpu, decoder cuda (G3) per-clip change from cpu/cpu: {'1272-128104-0003': 1, '1272-128104-0004': -1, '1272-135031-0024': -2, '1272-141231-0012': 2, '1272-141231-0016': -1, '1272-141231-0022': 1}
+encoder cuda, decoder cpu (before the change) per-clip change from cpu/cpu: {'1272-128104-0004': -1, '1272-135031-0024': -2, '1272-141231-0016': -1}
+encoder cuda, decoder cuda (after) per-clip change from cpu/cpu: {'1272-128104-0003': 1, '1272-128104-0004': -1, '1272-128104-0010': 1, '1272-128104-0013': 1, '1272-141231-0008': 1, '1272-141231-0014': 1, '1272-141231-0016': -1, '1272-141231-0022': 1, '1272-141231-0030': 1}

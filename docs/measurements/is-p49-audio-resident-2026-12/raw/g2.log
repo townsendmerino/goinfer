@@ -1,0 +1,61 @@
+=== RUN   TestQwenASR_cudaLayersMatchTheCPU
+[IS-B5] qwen3-asr-0.6b: layer weights on the device 694478848 bytes
+[IS-B5] qwen3-asr-0.6b embeddinggemma2-audio/short.wav              7 audio tokens: worst cosine 1.000000000; encoder with CUDA layers 92ms, CPU 126ms (exploratory)
+[IS-B5] qwen3-asr-0.6b embeddinggemma2-audio/mid.wav               31 audio tokens: worst cosine 0.999999999; encoder with CUDA layers 272ms, CPU 382ms (exploratory)
+[IS-B5] qwen3-asr-0.6b embeddinggemma2-audio/long.wav             102 audio tokens: worst cosine 1.000000000; encoder with CUDA layers 766ms, CPU 1.567s (exploratory)
+[IS-B5] qwen3-asr-0.6b speech/librispeech-1272-128104-0000.wav     76 audio tokens: worst cosine 1.000000000; encoder with CUDA layers 615ms, CPU 1.302s (exploratory)
+[IS-B5] qwen3-asr-0.6b long + librispeech + mid, spliced          209 audio tokens: worst cosine 0.999999984; encoder with CUDA layers 1.668s, CPU 3.295s (exploratory)
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 6186 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6186 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 6186 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+[resident] BuildResident declined (ok=false err=resident path declined: cuda: layer 0: MoE experts are "int8"/"int8" — the resident MoE GEMVs are int4-only (load with Quant: "int4")) — continuing on the CPU/staged path
+cuda: prefill width 2048 rows (9 MiB of scratch; 6186 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows
+cuda: prefill width 2048 rows (118 MiB of scratch; 1916 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[IS-B5] qwen3-asr-0.6b transcription, CPU encoder  (26 tokens): "language English<asr_text>Mister. Quilter is the apostle of the middle classes, and we are glad to welcome his gospel."
+[IS-B5] qwen3-asr-0.6b transcription, CUDA layers (26 tokens): "language English<asr_text>Mister. Quilter is the apostle of the middle classes, and we are glad to welcome his gospel."
+--- PASS: TestQwenASR_cudaLayersMatchTheCPU (13.78s)
+=== RUN   TestAudioTurn_realLogits
+=== RUN   TestAudioTurn_realLogits/qwen3-asr-0.6b
+[P49] qwen3-asr-0.6b: cpu (int4) [int4 layout: row4-only (down, embed, gate/up, lm_head, qkv)], head int4
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 6978 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6980 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 6980 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6846 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6980 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows
+cuda: prefill width 2048 rows (118 MiB of scratch; 5652 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[P49] qwen3-asr-0.6b: cuda-resident (int4), head int4
+[P49] qwen3-asr-0.6b 1272-128104-0000.wav: 92-row prompt, last-row cosine 0.987240, argmax cpu 6364 cuda 6364; over 24 steps the worst cosine 0.970101, the same argmax at 24
+    audio_tower_close_test.go:604: 1272-128104-0000.wav: last-row cosine 0.987240, argmax 6364 against the CPU's 6364; want 0.99 and the same
+[P49] qwen3-asr-0.6b 1272-128104-0001.wav: 79-row prompt, last-row cosine 0.983197, argmax cpu 6364 cuda 6364; over 15 steps the worst cosine 0.974943, the same argmax at 15
+    audio_tower_close_test.go:604: 1272-128104-0001.wav: last-row cosine 0.983197, argmax 6364 against the CPU's 6364; want 0.99 and the same
+[P49] qwen3-asr-0.6b 1272-128104-0002.wav: 178-row prompt, last-row cosine 0.984365, argmax cpu 6364 cuda 6364; over 24 steps the worst cosine 0.978970, the same argmax at 24
+    audio_tower_close_test.go:604: 1272-128104-0002.wav: last-row cosine 0.984365, argmax 6364 against the CPU's 6364; want 0.99 and the same
+[P49] qwen3-asr-0.6b 1272-128104-0003.wav: 145-row prompt, last-row cosine 0.986291, argmax cpu 6364 cuda 6364; over 24 steps the worst cosine 0.979109, the same argmax at 24
+    audio_tower_close_test.go:604: 1272-128104-0003.wav: last-row cosine 0.986291, argmax 6364 against the CPU's 6364; want 0.99 and the same
+[P49] qwen3-asr-0.6b 1272-128104-0004.wav: 398-row prompt, last-row cosine 0.990319, argmax cpu 6364 cuda 6364; over 24 steps the worst cosine 0.973303, the same argmax at 23
+[P49] qwen3-asr-0.6b 1272-128104-0005.wav: 134-row prompt, last-row cosine 0.984003, argmax cpu 6364 cuda 6364; over 23 steps the worst cosine 0.962158, the same argmax at 23
+    audio_tower_close_test.go:604: 1272-128104-0005.wav: last-row cosine 0.984003, argmax 6364 against the CPU's 6364; want 0.99 and the same
+[P49] qwen3-asr-0.6b 1272-128104-0006.wav: 89-row prompt, last-row cosine 0.980024, argmax cpu 6364 cuda 6364; over 18 steps the worst cosine 0.901422, the same argmax at 18
+    audio_tower_close_test.go:604: 1272-128104-0006.wav: last-row cosine 0.980024, argmax 6364 against the CPU's 6364; want 0.99 and the same
+[P49] qwen3-asr-0.6b 1272-128104-0007.wav: 136-row prompt, last-row cosine 0.989631, argmax cpu 6364 cuda 6364; over 24 steps the worst cosine 0.965596, the same argmax at 23
+    audio_tower_close_test.go:604: 1272-128104-0007.wav: last-row cosine 0.989631, argmax 6364 against the CPU's 6364; want 0.99 and the same
+[P49] qwen3-asr-0.6b 1272-128104-0008.wav: 83-row prompt, last-row cosine 0.984716, argmax cpu 6364 cuda 6364; over 18 steps the worst cosine 0.972501, the same argmax at 18
+    audio_tower_close_test.go:604: 1272-128104-0008.wav: last-row cosine 0.984716, argmax 6364 against the CPU's 6364; want 0.99 and the same
+[P49] qwen3-asr-0.6b 1272-128104-0009.wav: 254-row prompt, last-row cosine 0.991084, argmax cpu 6364 cuda 6364; over 24 steps the worst cosine 0.970911, the same argmax at 24
+=== RUN   TestAudioTurn_realLogits/voxtral-mini-3b-2507
+[P49] voxtral-mini-3b-2507: cpu (int4) [int4 layout: row4-only (down, gate/up, qkv)], head int8
+cuda: prefill width 2048 rows (268 MiB of scratch; 3792 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[P49] voxtral-mini-3b-2507: cuda-resident (int4), head int8
+[P49] voxtral-mini-3b-2507 1272-128104-0000.wav: 380-row prompt, last-row cosine 0.983229, argmax cpu 27118 cuda 27118; over 22 steps the worst cosine 0.969204, the same argmax at 22
+    audio_tower_close_test.go:604: 1272-128104-0000.wav: last-row cosine 0.983229, argmax 27118 against the CPU's 27118; want 0.99 and the same
+[P49] voxtral-mini-3b-2507 1272-128104-0001.wav: 380-row prompt, last-row cosine 0.995317, argmax cpu 39259 cuda 39259; over 14 steps the worst cosine 0.963209, the same argmax at 14
+[P49] voxtral-mini-3b-2507 1272-128104-0002.wav: 380-row prompt, last-row cosine 0.987487, argmax cpu 3452 cuda 3452; over 24 steps the worst cosine 0.931400, the same argmax at 24
+    audio_tower_close_test.go:604: 1272-128104-0002.wav: last-row cosine 0.987487, argmax 3452 against the CPU's 3452; want 0.99 and the same
+--- FAIL: TestAudioTurn_realLogits (163.17s)
+    --- FAIL: TestAudioTurn_realLogits/qwen3-asr-0.6b (44.20s)
+    --- FAIL: TestAudioTurn_realLogits/voxtral-mini-3b-2507 (118.96s)
+FAIL
+ledger: 16 device(s) released in this run

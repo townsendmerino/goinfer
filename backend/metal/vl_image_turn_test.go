@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/audioturntest"
 )
 
 // TestVLImageTurn_metalResident is S3's tiny-fixture check: a Gemma 3 and a
@@ -97,3 +98,7 @@ func TestVLImageTurn_metalResident(t *testing.T) {
 		})
 	}
 }
+
+// TestAudioTurn_metalResident: the tiny speech decoders' audio turns run on this backend's resident (audioturntest.Run). No
+// real speech checkpoint's audio turn has been graded here.
+func TestAudioTurn_metalResident(t *testing.T) { audioturntest.Run(t, "metal", "int4", 0.999) }
