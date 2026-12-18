@@ -35,7 +35,7 @@ quiet `f076992c…c2af`. It is the harder half of LibriSpeech, so both arms will
 - **FAIL** (`KEEP OFF`): the clean difference or the clean edge words bar is missed.
 - **AMBIGUOUS → parked:** anything else.
 
-Whatever it says, this is the last check of this arm: no LibriSpeech test or dev set is left unused.
+Whatever it says, no further check of this arm is proposed without a new cause. Of LibriSpeech's dev and test sets only dev-other is left unused.
 
 Reported, not graded: how often a window resumed and what it added, from the saved tokens and windows; windows and time per arm (exploratory).
 
