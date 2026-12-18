@@ -190,3 +190,52 @@ at 1 GiB, and nothing larger ran.
 **Files.** `results-2026-12-17/`: `samples.tsv` (one row a second), `requests.tsv`, `steps.tsv`, `run.log`, `serve.log`, `hog.log`,
 `watchdog.log` and `grade.txt`, copied from the run's log folder. The home-directory prefix is shortened to `~` in them; nothing else is
 changed.
+
+## Result, 2026-12-18 07:55–08:13 PST: PASS
+
+**The script's grade, as printed: `PT19 GRADE: PASS (trip, _pressure counters past the threshold, recovery, and a clean control)`**
+(`results-2026-12-18/grade.txt`). Checked against `samples.tsv` and `requests.tsv`: the control and the 1 GiB step were clean, and at
+3 GiB the guard tripped on real disk swap-out 2.9 s into the step, cleared by itself and served again. It did that three times with the
+hog still running, and did not trip after the hog was killed.
+
+**Provenance.** Apple M1 Pro, 16 GB, by day at the maintainer's word, through the night queue's runner under its exclusive timing lock,
+under the amendment above. `serve-metal` built at `eea78d101` (sha256 `9fe9bc38…`), which has #1884 and #1888; Phi-3 mini q4k from
+`~/models`, `-backend metal -ctx 4096`, `GOINFER_SWAP_GUARD` unset. Start checks: AC power; no application open besides Tailscale and a
+terminal; both `_pressure` sysctls read; 40 GB free disk; swap used 955 MiB; 12,992 MiB reclaimable. The server's plan:
+`metal-resident (q4k)`, 2 KV slots x 4,096. 1,081 samples, none with a failed read. The watchdog did not fire.
+
+| step | pressure level | largest 10 s swap-in / swap-out, MiB | swap used, MiB | trips | requests |
+|---|---|---|---|---:|---|
+| control, no hog | 1 (normal) in all 360 samples | 14.3 / 0 | 939 to 955 | 0 | 11, all 200 |
+| 1 GiB | 1 in all 361 | 13.7 / 0 | 907 to 939 | 0 | 12, all 200 |
+| 3 GiB | 1 in 311, 2 (warn) in 49, never 4 | 1,072.3 / 1,390.0 | 907 to 2,449 | 3 | 8 of 200, 79 of 503 |
+
+**The three trips, all in the 3 GiB step** (hog started 08:07:06, killed 08:11:06; its pages do not compress):
+
+| trip | the server's reason | cleared | calm before the clear | hog |
+|---|---|---|---|---|
+| 08:07:09 | swap-out burst, +200.9 MiB in 10 s | 08:08:09 | 32 s | running |
+| 08:08:33 | swap-in thrashing, +239.7 MiB in 10 s | 08:09:19 | 31 s | running |
+| 08:09:53 | swap-in thrashing, +83.6 MiB in 10 s | 08:10:41 | 31 s | running, killed 25 s later |
+
+- **Every clear was the guard's own:** nothing restarted the server or touched the guard. The client's next request after each clear was
+  answered 200 (requests 60, 94 and 107). Each started a fraction of a second before the once-a-second sampler read the clear, so
+  `grade.py` credits the request after it instead; both are 200 each time.
+- **After the kill: no trip.** From 10 s after it to the end, the largest 10 s swap-in was 7.5 MiB and swap-out was 0.
+- **A detail the samples do not explain.** Swap-in trips serving only beside swap-out or at WARN. At the second trip the samples show
+  no swap-out for 65 s before it and the level at 1, reading 2 only from 5 s after. The guard polls at other moments than the
+  sampler, so a short WARN between samples would account for it; the records do not show one.
+
+**What this pass does not show.**
+- It is one model on one machine in one run.
+- The pressure level reached WARN, never critical, so the trip on critical pressure was not exercised. Neither was the trip on system
+  swap 4,096 MiB over its baseline: swap used rose by about 1,500 MiB.
+- The 5 GiB step did not run, because the ladder stops at the first step that trips and recovers.
+- **The guard did not keep the server shut while the cause was still there.** It admitted work with the hog running and tripped again,
+  twice. That is the accepted trade of the recovery rule (`docs/code-notes/guards.md`, "What trips": "serving can resume while memory is
+  still tight, and then trip again").
+
+This is the registration's "pass on every point", so the macOS bullet of `docs/code-notes/guards.md` § "What has not been shown" is closed.
+
+**Files.** `results-2026-12-18/`: the same files as `results-2026-12-17/`, with the home-directory prefix shortened to `~` and the runner's
+own lines not included in `run.log`.

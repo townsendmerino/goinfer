@@ -1,0 +1,1406 @@
+{
+  "cache_check": [
+    {
+      "depth": 512,
+      "engine": "goinfer",
+      "model": "phi3-mini",
+      "repeat_over_new": 0.05868365423517805
+    },
+    {
+      "depth": 3900,
+      "engine": "goinfer",
+      "model": "phi3-mini",
+      "repeat_over_new": 0.05868365423517805
+    },
+    {
+      "depth": 512,
+      "engine": "ollama",
+      "model": "phi3-mini",
+      "repeat_over_new": 0.02214051037091362
+    },
+    {
+      "depth": 3900,
+      "engine": "ollama",
+      "model": "phi3-mini",
+      "repeat_over_new": 0.02214051037091362
+    },
+    {
+      "depth": 512,
+      "engine": "llamacpp",
+      "model": "phi3-mini",
+      "repeat_over_new": 0.019527855798507392
+    },
+    {
+      "depth": 3900,
+      "engine": "llamacpp",
+      "model": "phi3-mini",
+      "repeat_over_new": 0.019527855798507392
+    },
+    {
+      "depth": 512,
+      "engine": "mlx",
+      "model": "phi3-mini",
+      "repeat_over_new": 0.0335645953030045
+    },
+    {
+      "depth": 3900,
+      "engine": "mlx",
+      "model": "phi3-mini",
+      "repeat_over_new": 0.0335645953030045
+    }
+  ],
+  "cells": [
+    {
+      "calibrated_tokens": 513,
+      "depth": 512,
+      "goinfer": {
+        "cache_repeat_over_new": 0.05868365423517805,
+        "cache_speedup": 17.05,
+        "checkpoint": "~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf",
+        "checkpoint_bytes": 2393231072,
+        "cold_start_ms": 1625.3,
+        "ctx": 4096,
+        "decode_path": "metal-resident (q4k)",
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 10857,
+          "end": {
+            "available_mb": 12363,
+            "loadavg": [
+              2,
+              1.54,
+              2.17
+            ],
+            "reclaimable_mb": 12863,
+            "swap_mb": 962.75,
+            "swapin_mb": 34997.640625,
+            "swapout_mb": 57544.4375
+          },
+          "fit_need_lower_bound": true,
+          "fit_need_mb": 2282,
+          "fit_need_source": "file size",
+          "gate": {
+            "busy_pct": 3.4,
+            "kind": "instant",
+            "wait_s": 3.4
+          },
+          "gpu": null,
+          "loadavg": [
+            1.33,
+            1.52,
+            2.48
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 11357,
+          "swap_mb": 970.75,
+          "swapin_mb": 34985.171875,
+          "swapout_mb": 57544.4375,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 7574.5,
+          "host_peak_mib_runs": [
+            3188.6,
+            3190.6,
+            3190.6,
+            3190.6,
+            3190.6,
+            3190.6,
+            4612.1,
+            6146.6,
+            7384.9,
+            7384.9,
+            7384.9,
+            7384.9,
+            7384.9,
+            7384.9,
+            7384.9,
+            7384.9,
+            7384.9,
+            7384.9,
+            7384.9,
+            7384.9,
+            7574.5
+          ],
+          "host_procs": [
+            {
+              "name": "serve-metal-eea78d101b",
+              "peak_mib": 7574.5,
+              "pid": 48915
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 1857.8,
+          "speedup": 17.05,
+          "warm_ms": 109
+        },
+        "ngen": 1,
+        "prompt_tokens": 520,
+        "prompt_tokens_all": [
+          520,
+          520,
+          520,
+          520,
+          520,
+          520
+        ],
+        "quant": "q4k",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 299.4,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 0.3,
+        "swap": {
+          "swap_base_mb": 970.75,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 970.75,
+          "swap_void": null,
+          "swapin_mb": 12.5,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 520,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens",
+          "threshold": 256,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          1866.7,
+          1863.9,
+          1865.8,
+          1868.6,
+          1866.3,
+          1863.5
+        ],
+        "ttft_ms_median": 1866.1,
+        "ttft_tok_s": 278.7
+      },
+      "llamacpp": {
+        "cache_repeat_over_new": 0.019527855798507392,
+        "cache_speedup": 15.64,
+        "checkpoint": "~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf",
+        "checkpoint_bytes": 2393231072,
+        "cold_start_ms": 5508.9,
+        "ctx": 4096,
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 11737,
+          "end": {
+            "available_mb": 11704,
+            "loadavg": [
+              1.6,
+              2.65,
+              2.71
+            ],
+            "reclaimable_mb": 12204,
+            "swap_mb": 954.75,
+            "swapin_mb": 35008.625,
+            "swapout_mb": 57544.4375
+          },
+          "fit_need_lower_bound": true,
+          "fit_need_mb": 2282,
+          "fit_need_source": "file size",
+          "gate": {
+            "busy_pct": 16.1,
+            "kind": "instant",
+            "wait_s": 106.2
+          },
+          "gpu": null,
+          "loadavg": [
+            3.68,
+            3.73,
+            3.04
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 12237,
+          "swap_mb": 954.75,
+          "swapin_mb": 35008.5625,
+          "swapout_mb": 57544.4375,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 4721.3,
+          "host_peak_mib_runs": [
+            2650.2,
+            2845.4,
+            3040.5,
+            3235.6,
+            3235.6,
+            3235.6,
+            3243.6,
+            4721.2,
+            4721.2,
+            4721.2,
+            4721.3,
+            4721.3,
+            4721.3,
+            4721.3,
+            4721.3,
+            4721.3,
+            4721.3,
+            4721.3,
+            4721.3,
+            4721.3,
+            4721.3
+          ],
+          "host_procs": [
+            {
+              "name": "llama-server",
+              "peak_mib": 4721.3,
+              "pid": 49682
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 1392.6,
+          "speedup": 15.64,
+          "warm_ms": 89
+        },
+        "ngen": 1,
+        "prompt_tokens": 520,
+        "prompt_tokens_all": [
+          520,
+          520,
+          520,
+          520,
+          520,
+          520
+        ],
+        "quant": "Q4_K_M",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 330.7,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 0.9,
+        "swap": {
+          "swap_base_mb": 954.75,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 954.75,
+          "swap_void": null,
+          "swapin_mb": 0.1,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 520,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens",
+          "threshold": 256,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          1332.9,
+          1329.5,
+          1330.9,
+          1331.4,
+          1320.9,
+          1321.4
+        ],
+        "ttft_ms_median": 1330.2,
+        "ttft_tok_s": 390.9,
+        "void_starts": [
+          {
+            "available_mb": 11819,
+            "gpu": null,
+            "loadavg": [
+              5.66,
+              4.02,
+              3.1
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 12319,
+            "swap_mb": 954.75,
+            "swapin_mb": 35007.9375,
+            "swapout_mb": 57544.4375,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 5.66 above half of 8 cores"
+          },
+          {
+            "available_mb": 11772,
+            "gpu": null,
+            "loadavg": [
+              4.73,
+              3.92,
+              3.09
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 12272,
+            "swap_mb": 954.75,
+            "swapin_mb": 35007.9375,
+            "swapout_mb": 57544.4375,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 4.73 above half of 8 cores"
+          }
+        ]
+      },
+      "mlx": {
+        "cache_repeat_over_new": 0.0335645953030045,
+        "cache_speedup": 12.96,
+        "checkpoint": "~/models/mlx-community/Phi-3-mini-4k-instruct-4bit",
+        "checkpoint_bytes": 2151671266,
+        "cold_start_ms": 2902.8,
+        "ctx": null,
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 11702,
+          "end": {
+            "available_mb": 12613,
+            "loadavg": [
+              1.38,
+              2.3,
+              2.56
+            ],
+            "reclaimable_mb": 13113,
+            "swap_mb": 954.75,
+            "swapin_mb": 35008.6875,
+            "swapout_mb": 57544.4375
+          },
+          "fit_need_lower_bound": true,
+          "fit_need_mb": 2282,
+          "fit_need_source": "file size",
+          "gate": {
+            "busy_pct": 3.1,
+            "kind": "instant",
+            "wait_s": 3.3
+          },
+          "gpu": null,
+          "loadavg": [
+            1.6,
+            2.65,
+            2.71
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 12202,
+          "swap_mb": 954.75,
+          "swapin_mb": 35008.625,
+          "swapout_mb": 57544.4375,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 12529,
+          "host_peak_mib_runs": [
+            4921,
+            5205.2,
+            5494.3,
+            5783.3,
+            6072.5,
+            6072.5,
+            8015.1,
+            8790.3,
+            10039.3,
+            11288.3,
+            12529,
+            12529,
+            12529,
+            12529,
+            12529
+          ],
+          "host_procs": [
+            {
+              "name": "python3.13",
+              "peak_mib": 12529,
+              "pid": 49974
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 1190.2,
+          "speedup": 12.96,
+          "warm_ms": 91.9
+        },
+        "ngen": 1,
+        "prompt_tokens": 519,
+        "prompt_tokens_all": [
+          519,
+          519,
+          519,
+          519,
+          519,
+          519
+        ],
+        "quant": "mlx 4-bit",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 110.6,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 6.4,
+        "swap": {
+          "swap_base_mb": 954.75,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 954.75,
+          "swap_void": null,
+          "swapin_mb": 0.1,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 519,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens",
+          "threshold": 256,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          1189.7,
+          1117.7,
+          1118.2,
+          1118,
+          1118.9,
+          1119.2
+        ],
+        "ttft_ms_median": 1118.6,
+        "ttft_tok_s": 464
+      },
+      "model": "phi3-mini",
+      "ollama": {
+        "cache_repeat_over_new": 0.02214051037091362,
+        "cache_speedup": 14.28,
+        "checkpoint": "~/goinfer-bench/peers/ollama-0.40.22-models/blobs/sha256-01ec9e677f563f59d5bd37c53e67d2ec0ce6d0860cd8e01e28176ac8eeacc29b",
+        "checkpoint_bytes": 2393231072,
+        "cold_start_ms": 8068.4,
+        "ctx": 4096,
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 12304,
+          "end": {
+            "available_mb": 12003,
+            "loadavg": [
+              5.94,
+              3.31,
+              2.76
+            ],
+            "reclaimable_mb": 12503,
+            "swap_mb": 954.75,
+            "swapin_mb": 35007.625,
+            "swapout_mb": 57544.4375
+          },
+          "fit_need_lower_bound": true,
+          "fit_need_mb": 2282,
+          "fit_need_source": "file size",
+          "gate": {
+            "busy_pct": 16,
+            "kind": "instant",
+            "wait_s": 3.4
+          },
+          "gpu": null,
+          "loadavg": [
+            1.92,
+            1.53,
+            2.16
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 12804,
+          "swap_mb": 962.75,
+          "swapin_mb": 34997.640625,
+          "swapout_mb": 57544.4375,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_gone": [
+            {
+              "during_runs": false,
+              "name": "llama-server",
+              "peak_mib": 53.6,
+              "pid": 49331
+            }
+          ],
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 5463.5,
+          "host_peak_mib_runs": [
+            2656.7,
+            2851.9,
+            3047.1,
+            3242.2,
+            3242.2,
+            3242.2,
+            3249.3,
+            4727.3,
+            4727.3,
+            4727.3,
+            4727.3,
+            4727.3,
+            4727.4,
+            4727.8,
+            4727.9,
+            4800,
+            4800,
+            4800,
+            5463.5,
+            5463.5,
+            5463.5
+          ],
+          "host_procs": [
+            {
+              "name": "ollama",
+              "peak_mib": 14.6,
+              "pid": 49329
+            },
+            {
+              "name": "llama-server",
+              "peak_mib": 5448.9,
+              "pid": 49340
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 1323.1,
+          "speedup": 14.28,
+          "warm_ms": 92.7
+        },
+        "ngen": 1,
+        "prompt_tokens": 520,
+        "prompt_tokens_all": [
+          520,
+          520,
+          520,
+          520,
+          520,
+          520
+        ],
+        "quant": "Q4_K_M",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 187.7,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 2.1,
+        "swap": {
+          "swap_base_mb": 962.75,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 962.75,
+          "swap_void": null,
+          "swapin_mb": 10,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 520,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens",
+          "threshold": 256,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          1324.4,
+          1307.5,
+          1308.3,
+          1306.9,
+          1297.5,
+          1297.4
+        ],
+        "ttft_ms_median": 1307.2,
+        "ttft_tok_s": 397.8
+      }
+    },
+    {
+      "calibrated_tokens": 3930,
+      "depth": 3900,
+      "goinfer": {
+        "cache_speedup": 17.05,
+        "checkpoint": "~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf",
+        "checkpoint_bytes": 2393231072,
+        "cold_start_ms": 1625.3,
+        "ctx": 4096,
+        "decode_path": "metal-resident (q4k)",
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 10857,
+          "end": {
+            "available_mb": 12363,
+            "loadavg": [
+              2,
+              1.54,
+              2.17
+            ],
+            "reclaimable_mb": 12863,
+            "swap_mb": 962.75,
+            "swapin_mb": 34997.640625,
+            "swapout_mb": 57544.4375
+          },
+          "fit_need_lower_bound": true,
+          "fit_need_mb": 2282,
+          "fit_need_source": "file size",
+          "gate": {
+            "busy_pct": 3.4,
+            "kind": "instant",
+            "wait_s": 3.4
+          },
+          "gpu": null,
+          "loadavg": [
+            1.33,
+            1.52,
+            2.48
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 11357,
+          "swap_mb": 970.75,
+          "swapin_mb": 34985.171875,
+          "swapout_mb": 57544.4375,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 7574.5,
+          "host_peak_mib_runs": [
+            3188.6,
+            3190.6,
+            3190.6,
+            3190.6,
+            3190.6,
+            3190.6,
+            4612.1,
+            6146.6,
+            7384.9,
+            7384.9,
+            7384.9,
+            7384.9,
+            7384.9,
+            7384.9,
+            7384.9,
+            7384.9,
+            7384.9,
+            7384.9,
+            7384.9,
+            7384.9,
+            7574.5
+          ],
+          "host_procs": [
+            {
+              "name": "serve-metal-eea78d101b",
+              "peak_mib": 7574.5,
+              "pid": 48915
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 1857.8,
+          "speedup": 17.05,
+          "warm_ms": 109
+        },
+        "ngen": 1,
+        "prompt_tokens": 3937,
+        "prompt_tokens_all": [
+          3937,
+          3937,
+          3937,
+          3937,
+          3937,
+          3937
+        ],
+        "quant": "q4k",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 299.4,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 6.9,
+        "swap": {
+          "swap_base_mb": 970.75,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 970.75,
+          "swap_void": null,
+          "swapin_mb": 12.5,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 3937,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 1965 of the 3930 calibrated prompt tokens",
+          "threshold": 1965,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          23368.1,
+          24709.5,
+          25074.5,
+          24773.2,
+          24742.7,
+          24505.8
+        ],
+        "ttft_ms_median": 24726.1,
+        "ttft_tok_s": 159.2
+      },
+      "llamacpp": {
+        "cache_speedup": 15.64,
+        "checkpoint": "~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf",
+        "checkpoint_bytes": 2393231072,
+        "cold_start_ms": 5508.9,
+        "ctx": 4096,
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 11737,
+          "end": {
+            "available_mb": 11704,
+            "loadavg": [
+              1.6,
+              2.65,
+              2.71
+            ],
+            "reclaimable_mb": 12204,
+            "swap_mb": 954.75,
+            "swapin_mb": 35008.625,
+            "swapout_mb": 57544.4375
+          },
+          "fit_need_lower_bound": true,
+          "fit_need_mb": 2282,
+          "fit_need_source": "file size",
+          "gate": {
+            "busy_pct": 16.1,
+            "kind": "instant",
+            "wait_s": 106.2
+          },
+          "gpu": null,
+          "loadavg": [
+            3.68,
+            3.73,
+            3.04
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 12237,
+          "swap_mb": 954.75,
+          "swapin_mb": 35008.5625,
+          "swapout_mb": 57544.4375,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 4721.3,
+          "host_peak_mib_runs": [
+            2650.2,
+            2845.4,
+            3040.5,
+            3235.6,
+            3235.6,
+            3235.6,
+            3243.6,
+            4721.2,
+            4721.2,
+            4721.2,
+            4721.3,
+            4721.3,
+            4721.3,
+            4721.3,
+            4721.3,
+            4721.3,
+            4721.3,
+            4721.3,
+            4721.3,
+            4721.3,
+            4721.3
+          ],
+          "host_procs": [
+            {
+              "name": "llama-server",
+              "peak_mib": 4721.3,
+              "pid": 49682
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 1392.6,
+          "speedup": 15.64,
+          "warm_ms": 89
+        },
+        "ngen": 1,
+        "prompt_tokens": 3937,
+        "prompt_tokens_all": [
+          3937,
+          3937,
+          3937,
+          3937,
+          3937,
+          3937
+        ],
+        "quant": "Q4_K_M",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 330.7,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 1.2,
+        "swap": {
+          "swap_base_mb": 954.75,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 954.75,
+          "swap_void": null,
+          "swapin_mb": 0.1,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 3937,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 1965 of the 3930 calibrated prompt tokens",
+          "threshold": 1965,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          11622.3,
+          11757.9,
+          11701.4,
+          11658,
+          11662.1,
+          11672.2
+        ],
+        "ttft_ms_median": 11667.1,
+        "ttft_tok_s": 337.4,
+        "void_starts": [
+          {
+            "available_mb": 11819,
+            "gpu": null,
+            "loadavg": [
+              5.66,
+              4.02,
+              3.1
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 12319,
+            "swap_mb": 954.75,
+            "swapin_mb": 35007.9375,
+            "swapout_mb": 57544.4375,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 5.66 above half of 8 cores"
+          },
+          {
+            "available_mb": 11772,
+            "gpu": null,
+            "loadavg": [
+              4.73,
+              3.92,
+              3.09
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 12272,
+            "swap_mb": 954.75,
+            "swapin_mb": 35007.9375,
+            "swapout_mb": 57544.4375,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 4.73 above half of 8 cores"
+          }
+        ]
+      },
+      "mlx": {
+        "cache_speedup": 12.96,
+        "checkpoint": "~/models/mlx-community/Phi-3-mini-4k-instruct-4bit",
+        "checkpoint_bytes": 2151671266,
+        "cold_start_ms": 2902.8,
+        "ctx": null,
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 11702,
+          "end": {
+            "available_mb": 12613,
+            "loadavg": [
+              1.38,
+              2.3,
+              2.56
+            ],
+            "reclaimable_mb": 13113,
+            "swap_mb": 954.75,
+            "swapin_mb": 35008.6875,
+            "swapout_mb": 57544.4375
+          },
+          "fit_need_lower_bound": true,
+          "fit_need_mb": 2282,
+          "fit_need_source": "file size",
+          "gate": {
+            "busy_pct": 3.1,
+            "kind": "instant",
+            "wait_s": 3.3
+          },
+          "gpu": null,
+          "loadavg": [
+            1.6,
+            2.65,
+            2.71
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 12202,
+          "swap_mb": 954.75,
+          "swapin_mb": 35008.625,
+          "swapout_mb": 57544.4375,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 12529,
+          "host_peak_mib_runs": [
+            4921,
+            5205.2,
+            5494.3,
+            5783.3,
+            6072.5,
+            6072.5,
+            8015.1,
+            8790.3,
+            10039.3,
+            11288.3,
+            12529,
+            12529,
+            12529,
+            12529,
+            12529
+          ],
+          "host_procs": [
+            {
+              "name": "python3.13",
+              "peak_mib": 12529,
+              "pid": 49974
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 1190.2,
+          "speedup": 12.96,
+          "warm_ms": 91.9
+        },
+        "ngen": 1,
+        "prompt_tokens": 3936,
+        "prompt_tokens_all": [
+          3936,
+          3936,
+          3936,
+          3936,
+          null,
+          null
+        ],
+        "quant": "mlx 4-bit",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 110.6,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 0.4,
+        "swap": {
+          "swap_base_mb": 954.75,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 954.75,
+          "swap_void": null,
+          "swapin_mb": 0.1,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "reason": "2 of 6 requests gave no first token",
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 1965 of the 3930 calibrated prompt tokens",
+          "threshold": 1965,
+          "verdict": "void"
+        },
+        "ttft_ms_all": [
+          9116.6,
+          9097.2,
+          9113.1,
+          9129.3
+        ],
+        "ttft_ms_median": 9114.8,
+        "ttft_tok_s": 431.8
+      },
+      "model": "phi3-mini",
+      "ollama": {
+        "cache_speedup": 14.28,
+        "checkpoint": "~/goinfer-bench/peers/ollama-0.40.22-models/blobs/sha256-01ec9e677f563f59d5bd37c53e67d2ec0ce6d0860cd8e01e28176ac8eeacc29b",
+        "checkpoint_bytes": 2393231072,
+        "cold_start_ms": 8068.4,
+        "ctx": 4096,
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 12304,
+          "end": {
+            "available_mb": 12003,
+            "loadavg": [
+              5.94,
+              3.31,
+              2.76
+            ],
+            "reclaimable_mb": 12503,
+            "swap_mb": 954.75,
+            "swapin_mb": 35007.625,
+            "swapout_mb": 57544.4375
+          },
+          "fit_need_lower_bound": true,
+          "fit_need_mb": 2282,
+          "fit_need_source": "file size",
+          "gate": {
+            "busy_pct": 16,
+            "kind": "instant",
+            "wait_s": 3.4
+          },
+          "gpu": null,
+          "loadavg": [
+            1.92,
+            1.53,
+            2.16
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 12804,
+          "swap_mb": 962.75,
+          "swapin_mb": 34997.640625,
+          "swapout_mb": 57544.4375,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_gone": [
+            {
+              "during_runs": false,
+              "name": "llama-server",
+              "peak_mib": 53.6,
+              "pid": 49331
+            }
+          ],
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 5463.5,
+          "host_peak_mib_runs": [
+            2656.7,
+            2851.9,
+            3047.1,
+            3242.2,
+            3242.2,
+            3242.2,
+            3249.3,
+            4727.3,
+            4727.3,
+            4727.3,
+            4727.3,
+            4727.3,
+            4727.4,
+            4727.8,
+            4727.9,
+            4800,
+            4800,
+            4800,
+            5463.5,
+            5463.5,
+            5463.5
+          ],
+          "host_procs": [
+            {
+              "name": "ollama",
+              "peak_mib": 14.6,
+              "pid": 49329
+            },
+            {
+              "name": "llama-server",
+              "peak_mib": 5448.9,
+              "pid": 49340
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 1323.1,
+          "speedup": 14.28,
+          "warm_ms": 92.7
+        },
+        "ngen": 1,
+        "prompt_tokens": 3937,
+        "prompt_tokens_all": [
+          3937,
+          3937,
+          3937,
+          3937,
+          3937,
+          3937
+        ],
+        "quant": "Q4_K_M",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 187.7,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 1.2,
+        "swap": {
+          "swap_base_mb": 962.75,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 962.75,
+          "swap_void": null,
+          "swapin_mb": 10,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 3937,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 1965 of the 3930 calibrated prompt tokens",
+          "threshold": 1965,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          11283.6,
+          11416.5,
+          11361.8,
+          11321.1,
+          11351.2,
+          11330.6
+        ],
+        "ttft_ms_median": 11340.9,
+        "ttft_tok_s": 347.2
+      }
+    }
+  ],
+  "header": {
+    "backend": "metal",
+    "cpu_count": 8,
+    "ctx_pin": 4096,
+    "deep_ctx": 0,
+    "distro": "",
+    "engines": [
+      "goinfer",
+      "ollama",
+      "llamacpp",
+      "mlx"
+    ],
+    "fit_need": "goinfer's fit: banner when one has been read, else BENCH_FIT_NEED_GB, else the checkpoint's file size, which is a lower bound (no KV or scratch) and is flagged per cell (machine.fit_need_lower_bound); the start check has no margin",
+    "free_mem_override": false,
+    "goinfer_commit": "eea78d101",
+    "goinfer_tree_dirty": false,
+    "gpu": null,
+    "gpu_compute_apps_at_start": null,
+    "host": "macbookpro.lan",
+    "kind": "provenance",
+    "loadavg_at_start": [
+      1.19,
+      1.49,
+      2.48
+    ],
+    "mode": "first-token",
+    "n": 6,
+    "ngen": 1,
+    "peer": {
+      "libs_sha256": null,
+      "ollama_bin": "~/goinfer-bench/peers/ollama-0.40.22/ollama",
+      "sha256": "b832300874dd6fa293feffe4c876266e7a3b01e403368bc2b1c4c7d58c0717e9",
+      "version": "0.40.22"
+    },
+    "peer_llamacpp": {
+      "bin": "~/goinfer-bench/peers/llama.cpp-v1.1.1/build/bin/llama-server",
+      "build_flags": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "GGML_ACCELERATE": "ON",
+        "GGML_BLAS": "ON",
+        "GGML_BLAS_VENDOR": "Apple",
+        "GGML_CCACHE": "ON",
+        "GGML_CPU": "ON",
+        "GGML_CPU_REPACK": "ON",
+        "GGML_CUDA_COMPRESSION_MODE": "size",
+        "GGML_CUDA_FA": "ON",
+        "GGML_CUDA_FA_QUANTS": "q4_0-q4_0;q8_0-q8_0;f16-f16;bf16-bf16;f8_e4m3-f8_e4m3",
+        "GGML_CUDA_GRAPHS": "ON",
+        "GGML_CUDA_NCCL": "ON",
+        "GGML_HIP_GRAPHS": "ON",
+        "GGML_HIP_MMQ_MFMA": "ON",
+        "GGML_HIP_NO_VMM": "ON",
+        "GGML_LASX": "ON",
+        "GGML_LLAMAFILE": "ON",
+        "GGML_LSX": "ON",
+        "GGML_METAL": "ON",
+        "GGML_METAL_EMBED_LIBRARY": "ON",
+        "GGML_METAL_TARGET_OS": "macos",
+        "GGML_NATIVE": "ON",
+        "GGML_OPENCL_ADRENO_BIN_KERNELS_FETCH": "ON",
+        "GGML_OPENCL_EMBED_KERNELS": "ON",
+        "GGML_OPENCL_TARGET_VERSION": "300",
+        "GGML_OPENCL_USE_ADRENO_BIN_KERNELS": "ON",
+        "GGML_OPENCL_USE_ADRENO_KERNELS": "ON",
+        "GGML_OPENMP": "ON",
+        "GGML_RVV": "ON",
+        "GGML_RV_ZFH": "ON",
+        "GGML_RV_ZICBOP": "ON",
+        "GGML_RV_ZIHINTPAUSE": "ON",
+        "GGML_RV_ZVFH": "ON",
+        "GGML_SCHED_MAX_COPIES": "4",
+        "GGML_SYCL_DNN": "ON",
+        "GGML_SYCL_GRAPH": "ON",
+        "GGML_SYCL_HOST_MEM_FALLBACK": "ON",
+        "GGML_SYCL_SUPPORT_LEVEL_ZERO_API": "ON",
+        "GGML_SYCL_SUPPORT_XMX": "ON",
+        "GGML_SYCL_TARGET": "INTEL",
+        "GGML_VXE": "ON",
+        "GGML_WEBGPU_JSPI": "ON",
+        "LLAMA_ALL_WARNINGS": "ON",
+        "LLAMA_BUILD_APP": "ON",
+        "LLAMA_BUILD_COMMON": "ON",
+        "LLAMA_BUILD_EXAMPLES": "ON",
+        "LLAMA_BUILD_IS_DEV": "ON",
+        "LLAMA_BUILD_SERVER": "ON",
+        "LLAMA_BUILD_TESTS": "ON",
+        "LLAMA_BUILD_TOOLS": "ON",
+        "LLAMA_OPENSSL": "ON",
+        "LLAMA_SUBPROCESS": "ON",
+        "LLAMA_TESTS_INSTALL": "ON",
+        "LLAMA_TOOLS_INSTALL": "ON",
+        "LLAMA_UI_GZIP": "ON",
+        "LLAMA_UI_HF_BUCKET": "ggml-org/llama-ui",
+        "LLAMA_USE_PREBUILT_UI": "ON",
+        "LLAMA_WASM_MEM64": "ON"
+      },
+      "cmake_cache": "~/goinfer-bench/peers/llama.cpp-v1.1.1/build/CMakeCache.txt",
+      "libs_sha256": {
+        "libggml-base.1.2.0.dylib": "32e36e92590105056d0309cf5e3aedc1f05d73aa8241393bd139d65980347e91",
+        "libggml-base.1.dylib": "32e36e92590105056d0309cf5e3aedc1f05d73aa8241393bd139d65980347e91",
+        "libggml-base.dylib": "32e36e92590105056d0309cf5e3aedc1f05d73aa8241393bd139d65980347e91",
+        "libggml-blas.1.2.0.dylib": "ae8764b38e5f2f06b0faa859137a36eb50cc3b2c712c3030ea4dfdf9601e5774",
+        "libggml-blas.1.dylib": "ae8764b38e5f2f06b0faa859137a36eb50cc3b2c712c3030ea4dfdf9601e5774",
+        "libggml-blas.dylib": "ae8764b38e5f2f06b0faa859137a36eb50cc3b2c712c3030ea4dfdf9601e5774",
+        "libggml-cpu.1.2.0.dylib": "eee1a77196f44c8ad0040f3bb09add9ffaccc9f0caf2506e2dee375d5d6190ac",
+        "libggml-cpu.1.dylib": "eee1a77196f44c8ad0040f3bb09add9ffaccc9f0caf2506e2dee375d5d6190ac",
+        "libggml-cpu.dylib": "eee1a77196f44c8ad0040f3bb09add9ffaccc9f0caf2506e2dee375d5d6190ac",
+        "libggml-metal.1.2.0.dylib": "e897492f3ce73d49ac94d74f103a6cb44d0b7fb21a7ce4bf1d011da1339c8a9b",
+        "libggml-metal.1.dylib": "e897492f3ce73d49ac94d74f103a6cb44d0b7fb21a7ce4bf1d011da1339c8a9b",
+        "libggml-metal.dylib": "e897492f3ce73d49ac94d74f103a6cb44d0b7fb21a7ce4bf1d011da1339c8a9b",
+        "libggml.1.2.0.dylib": "97771a0749a99ea307fef2294a5bb3b9355f93208e9f5eaf2c610e1e293ff6ac",
+        "libggml.1.dylib": "97771a0749a99ea307fef2294a5bb3b9355f93208e9f5eaf2c610e1e293ff6ac",
+        "libggml.dylib": "97771a0749a99ea307fef2294a5bb3b9355f93208e9f5eaf2c610e1e293ff6ac",
+        "libllama-common.1.1.1.dylib": "b9ad1a1991ddf9e3c998ca54dd773b67df327cee8312a0f30f520c02f0d2801b",
+        "libllama-common.1.dylib": "b9ad1a1991ddf9e3c998ca54dd773b67df327cee8312a0f30f520c02f0d2801b",
+        "libllama-common.dylib": "b9ad1a1991ddf9e3c998ca54dd773b67df327cee8312a0f30f520c02f0d2801b",
+        "libllama-server-impl.dylib": "a0f839c4014b9d6ad55a23bc66657b76e68258b6ef9a48b1670389137684163e",
+        "libllama.1.1.1.dylib": "773bcc5b0c076add9a44a7b43ce7eaef593efa968af1a66a93d4b51af14bb9fe",
+        "libllama.1.dylib": "773bcc5b0c076add9a44a7b43ce7eaef593efa968af1a66a93d4b51af14bb9fe",
+        "libllama.dylib": "773bcc5b0c076add9a44a7b43ce7eaef593efa968af1a66a93d4b51af14bb9fe",
+        "libmtmd.1.1.1.dylib": "1e37fe5d95e5bbc00158da95e991baff28630b5463d687fc320f7838759a1c2c",
+        "libmtmd.1.dylib": "1e37fe5d95e5bbc00158da95e991baff28630b5463d687fc320f7838759a1c2c",
+        "libmtmd.dylib": "1e37fe5d95e5bbc00158da95e991baff28630b5463d687fc320f7838759a1c2c"
+      },
+      "sha256": "9c2c81eb12125e2001ab90a431cc9b7ca16dbaa45bcda3e398cd342759f74834",
+      "version": "1.1.1-dev (build 1, commit 1579b02)",
+      "version_text": "version: 1.1.1-dev (build 1, commit 1579b02)\nbuilt with AppleClang 21.0.0.21000401 for Darwin arm64"
+    },
+    "peer_mlx": {
+      "bin": "~/goinfer-work/pt17-mac-suite-night/bin/mlx_lm.server-cache-3174MiB",
+      "sha256": "f06b76376de1d8e334c3a6d1a69013a8b08cddde9928e86575a37c3cb78ef733",
+      "version": "mlx-lm 0.32.2 mlx 0.32.5"
+    },
+    "peer_old": null,
+    "sampling": "sent explicitly per cell; see each record's `sent`",
+    "serve_binaries": {
+      "cpu": {
+        "mtime": null,
+        "path": "/home/francis/bench-v0.15.0/serve-cpu",
+        "sha256": null,
+        "version": null
+      },
+      "cuda": {
+        "mtime": null,
+        "path": "/home/francis/bench-v0.15.0/serve-cuda",
+        "sha256": null,
+        "version": null
+      },
+      "metal": {
+        "mtime": "2026-12-18T15:01:39Z",
+        "path": "~/goinfer-work/pt17-mac-suite-night/bin/serve-metal-eea78d101b",
+        "sha256": "9fe9bc38ddf4c8f4cad574bcb553f3effacb0824c22f19c4dca923d31433c22d",
+        "version": "serve-metal-eea78d101b v0.27.1-0.20261218150059-eea78d101b7b\nbackends: cpu metal\ngo: go1.27.2 darwin/arm64"
+      },
+      "webgpu": {
+        "mtime": null,
+        "path": "/home/francis/bench-v0.15.0/serve-webgpu",
+        "sha256": null,
+        "version": null
+      }
+    },
+    "serve_binaries_old": {},
+    "uname": "Darwin 25.6.0 arm64",
+    "utc": "2026-12-18T15:38:23Z"
+  },
+  "marginal": {},
+  "scaling_check": {
+    "goinfer:phi3-mini": {
+      "depth_growth": 7.62,
+      "depths": [
+        512,
+        3900
+      ],
+      "ttft_growth": 13.25,
+      "ttft_ms": [
+        1866.1,
+        24726.1
+      ]
+    },
+    "llamacpp:phi3-mini": {
+      "depth_growth": 7.62,
+      "depths": [
+        512,
+        3900
+      ],
+      "ttft_growth": 8.77,
+      "ttft_ms": [
+        1330.2,
+        11667.1
+      ]
+    },
+    "mlx:phi3-mini": {
+      "depth_growth": 7.62,
+      "depths": [
+        512,
+        3900
+      ],
+      "ttft_growth": 8.15,
+      "ttft_ms": [
+        1118.6,
+        9114.8
+      ]
+    },
+    "ollama:phi3-mini": {
+      "depth_growth": 7.62,
+      "depths": [
+        512,
+        3900
+      ],
+      "ttft_growth": 8.68,
+      "ttft_ms": [
+        1307.2,
+        11340.9
+      ]
+    }
+  }
+}

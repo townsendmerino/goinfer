@@ -103,13 +103,17 @@ var supportRows = []supportRow{
 	{"Qwen3-VL", "qwen3_vl", multimodal.TowerQwen3, rep("qwen3_vl", nil),
 		"DeepStack. Several images in one message take the CPU prefill and upload (2026-10-09). WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU).", nil},
 	{"Qwen3-VL MoE", "qwen3_vl_moe", multimodal.TowerQwen3, rep("qwen3_vl_moe", nil),
-		"Qwen3-VL-30B-A3B: too large for a 16 GB Mac or an 8 GB card at once. Decoder, tower and the full model (CPU, int8int8 and int4) checked against HF (G-S10q-a, b, c); the served check is pending (S10, 2026-10-10).", nil},
+		"Qwen3-VL-30B-A3B: too large for a 16 GB Mac or an 8 GB card at once. Decoder, tower and the full model (CPU, int8int8 and int4) checked against HF (G-S10q-a, b, c); on CUDA's paged path it is as near HF float32 as the CPU's int4 (91.5% against 92.5% argmax agreement over 200 positions, RTX 2070 SUPER, 2026-11-08, G-S10q-e). A served reply may differ in wording from the CPU's.", nil},
 	{"GLM-OCR", "glm_ocr", multimodal.TowerGlmOcr, rep("glm_ocr", nil),
 		"One image per request (2026-10-09). WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU).", nil},
 	{"LFM2.5-VL", "lfm2_vl", multimodal.TowerSiglip2NaFlex, rep("lfm2_vl", nil),
 		"SigLIP2 NaFlex tower, CPU float32; the lfm2 decoder runs on the CPU only (no backend implements its short convolution) (S10, 2026-10-09).", nil},
 	{"Ministral 3", "mistral3", multimodal.TowerPixtral, rep("mistral3", nil),
 		"Pixtral tower, CPU float32. Served CPU and Metal agree (G-S10m-d, 2026-10-09); on Metal the image turn's prefill runs on the CPU and is uploaded (the resident prefill declines for this FFN shape), then decodes on the GPU.", nil},
+	{"Qwen3-ASR", "qwen3_asr", multimodal.TowerQwenASR, rep("qwen3_asr", nil),
+		"Speech to text in a chat message, one clip per request. CUDA: the encoder's layers and the decoder on the GPU; on an 8 GB card at the default context the KV pool leaves the encoder no room and it runs on the CPU, and `--ctx 4096` leaves room. Metal and WebGPU: the decoder after a clip is checked on tiny fixtures only, not on a real checkpoint (2026-12-18).", nil},
+	{"Voxtral Mini", "voxtral", multimodal.TowerWhisper, rep("voxtral", nil),
+		"Speech to text in a chat message, one clip per request. CUDA: the encoder and the decoder on the GPU; on an 8 GB card the encoder's layers stream from host memory. Metal and WebGPU: the decoder after a clip is checked on tiny fixtures only, not on a real checkpoint (2026-12-18).", nil},
 	{label: "Whisper", modelType: "whisper", tower: multimodal.TowerWhisper, speech: whisperPlacement,
 		notes: "Speech to text, not chat: `/v1/audio/transcriptions` (with `stream`) and `/v1/audio/translations`. CUDA: encoder and decoder on the GPU, in float16 where that is exact (2026-12-16); Metal: both on the GPU in float32 (2026-12-17). `--vision-device cpu` keeps both on the CPU. `--speech-concurrent N` runs N requests at once on the CPU (default 1); a Whisper with either half on a GPU runs one (2026-12-17)."},
 }
@@ -149,7 +153,7 @@ func supportCell(t *testing.T, row supportRow, backend string) string {
 func generateSupportTable(t *testing.T, withNotes bool) string {
 	var b strings.Builder
 	b.WriteString(supportBegin + "\n\n")
-	b.WriteString("Each cell: where the image or audio **tower** runs / where the **decoder** runs after the image.\n\n")
+	b.WriteString("Each cell: where the image or audio **tower** runs / where the **decoder** runs after the image or clip.\n\n")
 	head, sep := "| family (`model_type`) |", "|---|"
 	for _, be := range supportBackends {
 		head += " " + be.label + " |"

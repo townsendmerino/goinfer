@@ -145,7 +145,7 @@ func voxtralCompose(t *testing.T, m *Model, va *audio.VoxtralAudio, files map[st
 		pos = slices.Index(ids, 25)
 	}
 	cache := m.NewCache(len(ids) + 9)
-	logits, err := m.prefillLogitsAudio(context.Background(), ids, sent, pos, n, cache)
+	logits, err := prefillAudioRows(context.Background(), m, ids, sent, pos, n, cache)
 	if err != nil {
 		t.Fatalf("clip %s splice defect %d: %v", clip, spliceDefect, err)
 	}

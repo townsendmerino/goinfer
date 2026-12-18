@@ -1,0 +1,7 @@
+control: samples 360 (/health unread 0), requests 11 (503: 0, no answer: 0), max 10-s _pressure in 14.3 MiB out 0.0 MiB, critical False: ok
+hog1: samples 361 (/health unread 0), requests 12 (503: 0, no answer: 0), max 10-s _pressure in 13.7 MiB out 0.0 MiB, critical False: no trip; no-thrash
+hog2: samples 360 (/health unread 0), requests 87 (503: 79, no answer: 0), max 10-s _pressure in 1072.3 MiB out 1390.0 MiB, critical False: 3 trip(s), first at 08:07:09 (swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers), hog killed 08:11:07; counters over threshold within 10 s of it: True; samples over threshold with no trip in 10 s: 0: pass
+  hog2: trip 08:07:09, cleared 08:08:09 by itself, with the hog running, after 32 s of calm; 200 after clear: True
+  hog2: trip 08:08:33, cleared 08:09:19 by itself, with the hog running, after 31 s of calm; 200 after clear: True
+  hog2: trip 08:09:53, cleared 08:10:41 by itself, with the hog running, after 31 s of calm; 200 after clear: True
+PT19 GRADE: PASS (trip, _pressure counters past the threshold, recovery, and a clean control)

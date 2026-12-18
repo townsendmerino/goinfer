@@ -176,7 +176,7 @@ func TestVoxtralReal_gate(t *testing.T) {
 		// The prompt, then the greedy transcription, free-running.
 		cache := m.NewCache(len(ids) + len(refGen) + 8)
 		t2 := time.Now()
-		lg, err := m.prefillLogitsAudio(ctx, ids, emb, pos, c.AudioRows, cache)
+		lg, err := prefillAudioRows(ctx, m, ids, emb, pos, c.AudioRows, cache)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -214,7 +214,7 @@ func TestVoxtralReal_gate(t *testing.T) {
 
 		// Teacher-forced: the reference's own tokens through goinfer, every generated position's logits.
 		cache2 := m.NewCache(len(ids) + len(refGen) + 1)
-		l2, err := m.prefillLogitsAudio(ctx, ids, emb, pos, c.AudioRows, cache2)
+		l2, err := prefillAudioRows(ctx, m, ids, emb, pos, c.AudioRows, cache2)
 		if err != nil {
 			t.Fatal(err)
 		}

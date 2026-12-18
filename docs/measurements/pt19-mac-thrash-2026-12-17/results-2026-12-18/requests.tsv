@@ -1,0 +1,112 @@
+n	start_epoch	end_epoch	step	status	prompt_tokens	completion_tokens	ms	error
+1	1797609305.176	1797609335.343	control	200	3696	256	30167	
+2	1797609335.343	1797609365.530	control	200	3696	256	30187	
+3	1797609365.531	1797609396.958	control	200	3696	256	31428	
+4	1797609396.958	1797609428.191	control	200	3696	256	31233	
+5	1797609428.191	1797609459.567	control	200	3696	256	31375	
+6	1797609459.567	1797609490.869	control	200	3696	256	31302	
+7	1797609490.869	1797609522.120	control	200	3696	256	31251	
+8	1797609522.120	1797609553.238	control	200	3696	256	31118	
+9	1797609553.238	1797609584.336	control	200	3696	256	31097	
+10	1797609584.336	1797609615.310	control	200	3697	256	30975	
+11	1797609615.311	1797609646.135	control	200	3697	256	30824	
+12	1797609646.135	1797609677.088	hog1	200	3697	256	30953	
+13	1797609677.088	1797609708.044	hog1	200	3697	256	30956	
+14	1797609708.044	1797609738.882	hog1	200	3697	256	30838	
+15	1797609738.883	1797609769.698	hog1	200	3697	256	30816	
+16	1797609769.699	1797609800.681	hog1	200	3697	256	30983	
+17	1797609800.681	1797609831.583	hog1	200	3697	256	30902	
+18	1797609831.584	1797609862.789	hog1	200	3697	256	31205	
+19	1797609862.789	1797609893.915	hog1	200	3697	256	31126	
+20	1797609893.916	1797609924.886	hog1	200	3697	256	30971	
+21	1797609924.886	1797609955.993	hog1	200	3697	256	31107	
+22	1797609955.993	1797609986.800	hog1	200	3697	256	30806	
+23	1797609986.800	1797610017.632	hog1	200	3697	256	30832	
+24	1797610017.632	1797610049.542	hog2	200	3697	256	31910	
+25	1797610049.543	1797610049.549	hog2	503			5	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+26	1797610050.623	1797610050.626	hog2	503			3	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+27	1797610051.772	1797610051.776	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+28	1797610052.881	1797610052.885	hog2	503			3	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+29	1797610054.016	1797610054.019	hog2	503			3	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+30	1797610055.157	1797610055.162	hog2	503			5	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+31	1797610056.312	1797610056.316	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+32	1797610057.397	1797610057.399	hog2	503			2	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+33	1797610058.549	1797610058.551	hog2	503			2	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+34	1797610059.701	1797610059.705	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+35	1797610060.805	1797610060.809	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+36	1797610061.930	1797610061.934	hog2	503			5	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+37	1797610063.042	1797610063.046	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+38	1797610064.071	1797610064.075	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+39	1797610065.211	1797610065.213	hog2	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+40	1797610066.363	1797610066.367	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+41	1797610067.419	1797610067.423	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+42	1797610068.567	1797610068.570	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+43	1797610069.711	1797610069.715	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+44	1797610070.855	1797610070.859	hog2	503			5	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+45	1797610071.916	1797610071.919	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+46	1797610073.015	1797610073.019	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+47	1797610074.160	1797610074.162	hog2	503			2	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+48	1797610075.304	1797610075.307	hog2	503			3	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+49	1797610076.366	1797610076.369	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+50	1797610077.511	1797610077.515	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+51	1797610078.627	1797610078.630	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+52	1797610079.764	1797610079.768	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+53	1797610080.902	1797610080.909	hog2	503			7	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+54	1797610082.045	1797610082.048	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+55	1797610083.178	1797610083.180	hog2	503			2	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+56	1797610084.334	1797610084.337	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+57	1797610085.458	1797610085.462	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+58	1797610086.611	1797610086.612	hog2	503			2	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+59	1797610087.763	1797610087.767	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers"} 
+60	1797610088.915	1797610122.211	hog2	200	3697	256	33297	
+61	1797610122.212	1797610122.213	hog2	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+62	1797610123.215	1797610123.216	hog2	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+63	1797610124.362	1797610124.368	hog2	503			5	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+64	1797610125.514	1797610125.518	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+65	1797610126.600	1797610126.605	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+66	1797610127.753	1797610127.757	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+67	1797610128.856	1797610128.860	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+68	1797610130.011	1797610130.014	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+69	1797610131.157	1797610131.162	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+70	1797610132.310	1797610132.314	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+71	1797610133.457	1797610133.460	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+72	1797610134.560	1797610134.564	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+73	1797610135.711	1797610135.714	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+74	1797610136.753	1797610136.754	hog2	503			2	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+75	1797610137.905	1797610137.907	hog2	503			2	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+76	1797610139.032	1797610139.037	hog2	503			5	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+77	1797610140.090	1797610140.093	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+78	1797610141.111	1797610141.115	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+79	1797610142.149	1797610142.154	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+80	1797610143.240	1797610143.242	hog2	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+81	1797610144.344	1797610144.348	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+82	1797610145.479	1797610145.482	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+83	1797610146.612	1797610146.616	hog2	503			3	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+84	1797610147.748	1797610147.752	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+85	1797610148.894	1797610148.896	hog2	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+86	1797610149.989	1797610149.993	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+87	1797610151.134	1797610151.138	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+88	1797610152.269	1797610152.272	hog2	503			3	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+89	1797610153.410	1797610153.414	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+90	1797610154.542	1797610154.545	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+91	1797610155.682	1797610155.686	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+92	1797610156.793	1797610156.795	hog2	503			2	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+93	1797610157.945	1797610157.947	hog2	503			2	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until it recovers"} 
+94	1797610158.976	1797610192.046	hog2	200	3697	256	33070	
+95	1797610192.047	1797610228.892	hog2	200	3697	256	36846	
+96	1797610228.893	1797610228.896	hog2	503			3	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+83.6 MiB in 10s); refusing new requests until it recovers"} 
+97	1797610229.918	1797610229.923	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+83.6 MiB in 10s); refusing new requests until it recovers"} 
+98	1797610231.034	1797610231.038	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+83.6 MiB in 10s); refusing new requests until it recovers"} 
+99	1797610232.147	1797610232.148	hog2	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+83.6 MiB in 10s); refusing new requests until it recovers"} 
+100	1797610233.188	1797610233.190	hog2	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+83.6 MiB in 10s); refusing new requests until it recovers"} 
+101	1797610234.195	1797610234.197	hog2	503			2	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+83.6 MiB in 10s); refusing new requests until it recovers"} 
+102	1797610235.203	1797610235.205	hog2	503			2	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+83.6 MiB in 10s); refusing new requests until it recovers"} 
+103	1797610236.206	1797610236.207	hog2	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+83.6 MiB in 10s); refusing new requests until it recovers"} 
+104	1797610237.358	1797610237.361	hog2	503			4	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+83.6 MiB in 10s); refusing new requests until it recovers"} 
+105	1797610238.510	1797610238.515	hog2	503			5	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+83.6 MiB in 10s); refusing new requests until it recovers"} 
+106	1797610239.646	1797610239.647	hog2	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+83.6 MiB in 10s); refusing new requests until it recovers"} 
+107	1797610240.731	1797610271.871	hog2	200	3698	256	31140	
+108	1797610271.871	1797610303.108	hog2	200	3698	256	31236	
+109	1797610303.108	1797610334.022	hog2	200	3698	256	30914	
+110	1797610334.022	1797610364.936	hog2	200	3698	256	30914	
+111	1797610364.936	1797610390.128	done	200	3698	93	25192	
