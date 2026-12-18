@@ -1,0 +1,114 @@
+== steel start Fri Dec 18 11:32:20 PST 2026 load { 2.72 1.79 1.64 } total = 2048.00M  used = 705.81M  free = 1342.19M  (encrypted)
+=== RUN   TestPrefillGateVsReference
+=== RUN   TestPrefillGateVsReference/P3M
+[metal] weights aliased from model.gguf (GOINFER_METAL_ALIAS=0 to copy instead): 0 MB bound in place, 0 MB copied (anonymous) — 0 MB int4 nibbles (0 single tensors + 0 fused groups = 0 MB) + 0 MB int8 codes (0 matrices) + 0 MB f16 scales + 0 MB q4k (8 tensors); copied: 1 heap-backed, 0 unaligned, 0 fused groups not adjacent, 0 scale sets converted
+[metal] weights aliased from Phi-3-mini-4k-instruct-q4.q4k.metal.v19.giw (GOINFER_METAL_ALIAS=0 to copy instead): 2584 MB bound in place, 1 MB copied (anonymous) — 0 MB int4 nibbles (0 single tensors + 0 fused groups = 0 MB) + 1342 MB int8 codes (113 matrices) + 0 MB f16 scales + 1242 MB q4k (112 tensors); copied: 0 heap-backed, 0 unaligned, 0 fused groups not adjacent, 0 scale sets converted
+--- P3M prompt set "a" (DECIDING) ---
+[ref-gate] P3M set "a" K=256 prompt  1/10 exact(agree=96.9% HF=0/64 KL=0.00054604) fast(agree=96.9% HF=0/64 KL=0.00056405) diff(agree=+0.0pt KL=+0.00001801) seedKL=0.0004 elapsed=11s
+[ref-gate] P3M set "a" K=256 prompt  2/10 exact(agree=100.0% HF=0/64 KL=0.00114606) fast(agree=100.0% HF=0/64 KL=0.00113831) diff(agree=+0.0pt KL=-0.00000774) seedKL=0.0009 elapsed=23s
+[ref-gate] P3M set "a" K=256 prompt  3/10 exact(agree=98.4% HF=0/64 KL=0.00140562) fast(agree=98.4% HF=0/64 KL=0.00143537) diff(agree=+0.0pt KL=+0.00002975) seedKL=0.0011 elapsed=34s
+[ref-gate] P3M set "a" K=256 prompt  4/10 exact(agree=98.4% HF=0/64 KL=0.00074423) fast(agree=98.4% HF=0/64 KL=0.00075283) diff(agree=+0.0pt KL=+0.00000861) seedKL=0.0007 elapsed=45s
+[ref-gate] P3M set "a" K=256 prompt  5/10 exact(agree=100.0% HF=0/64 KL=0.00096194) fast(agree=100.0% HF=0/64 KL=0.00095432) diff(agree=+0.0pt KL=-0.00000763) seedKL=0.0007 elapsed=56s
+[ref-gate] P3M set "a" K=256 prompt  6/10 exact(agree=100.0% HF=0/64 KL=0.00040025) fast(agree=100.0% HF=0/64 KL=0.00039621) diff(agree=+0.0pt KL=-0.00000404) seedKL=0.0006 elapsed=1m7s
+[ref-gate] P3M set "a" K=256 prompt  7/10 exact(agree=96.9% HF=0/64 KL=0.00074588) fast(agree=96.9% HF=0/64 KL=0.00072617) diff(agree=+0.0pt KL=-0.00001970) seedKL=0.0013 elapsed=1m18s
+[ref-gate] P3M set "a" K=256 prompt  8/10 exact(agree=100.0% HF=0/64 KL=0.00081399) fast(agree=100.0% HF=0/64 KL=0.00081721) diff(agree=+0.0pt KL=+0.00000322) seedKL=0.0004 elapsed=1m30s
+[ref-gate] P3M set "a" K=256 prompt  9/10 exact(agree=100.0% HF=0/64 KL=0.00062878) fast(agree=100.0% HF=0/64 KL=0.00063474) diff(agree=+0.0pt KL=+0.00000596) seedKL=0.0006 elapsed=1m41s
+[ref-gate] P3M set "a" K=256 prompt 10/10 exact(agree=100.0% HF=0/64 KL=0.00049101) fast(agree=100.0% HF=0/64 KL=0.00049935) diff(agree=+0.0pt KL=+0.00000833) seedKL=0.0009 elapsed=1m52s
+=== P3M set "a" K=256 cell SUMMARY (n=10 prompts, 64 positions each, 640 total): exact(agree=99.1% HF=0 meanKL=0.00078838 worstGap=0.661%) fast(agree=99.1% HF=0 meanKL=0.00079186 worstGap=0.661%) — reported, no per-cell veto
+[ref-gate] P3M set "a" K=512 prompt  1/10 exact(agree=98.4% HF=0/64 KL=0.00143591) fast(agree=98.4% HF=0/64 KL=0.00142828) diff(agree=+0.0pt KL=-0.00000763) seedKL=0.0006 elapsed=19s
+[ref-gate] P3M set "a" K=512 prompt  2/10 exact(agree=98.4% HF=0/64 KL=0.00050189) fast(agree=98.4% HF=0/64 KL=0.00050045) diff(agree=+0.0pt KL=-0.00000144) seedKL=0.0010 elapsed=39s
+[ref-gate] P3M set "a" K=512 prompt  3/10 exact(agree=100.0% HF=0/64 KL=0.00051613) fast(agree=100.0% HF=0/64 KL=0.00051234) diff(agree=+0.0pt KL=-0.00000379) seedKL=0.0006 elapsed=58s
+[ref-gate] P3M set "a" K=512 prompt  4/10 exact(agree=96.9% HF=0/64 KL=0.00013701) fast(agree=96.9% HF=0/64 KL=0.00014055) diff(agree=+0.0pt KL=+0.00000355) seedKL=0.0005 elapsed=1m17s
+[ref-gate] P3M set "a" K=512 prompt  5/10 exact(agree=100.0% HF=0/64 KL=0.00054408) fast(agree=98.4% HF=0/64 KL=0.00054878) diff(agree=-1.6pt KL=+0.00000470) seedKL=0.0000 elapsed=1m37s
+[ref-gate] P3M set "a" K=512 prompt  6/10 exact(agree=100.0% HF=0/64 KL=0.00059432) fast(agree=100.0% HF=0/64 KL=0.00059412) diff(agree=+0.0pt KL=-0.00000020) seedKL=0.0002 elapsed=1m56s
+[ref-gate] P3M set "a" K=512 prompt  7/10 exact(agree=98.4% HF=0/64 KL=0.00034497) fast(agree=98.4% HF=0/64 KL=0.00033257) diff(agree=+0.0pt KL=-0.00001240) seedKL=0.0000 elapsed=2m15s
+[ref-gate] P3M set "a" K=512 prompt  8/10 exact(agree=100.0% HF=0/64 KL=0.00026553) fast(agree=100.0% HF=0/64 KL=0.00026653) diff(agree=+0.0pt KL=+0.00000100) seedKL=0.0008 elapsed=2m34s
+[ref-gate] P3M set "a" K=512 prompt  9/10 exact(agree=100.0% HF=0/64 KL=0.00285271) fast(agree=100.0% HF=0/64 KL=0.00297664) diff(agree=+0.0pt KL=+0.00012393) seedKL=0.0000 elapsed=2m53s
+[ref-gate] P3M set "a" K=512 prompt 10/10 exact(agree=98.4% HF=0/64 KL=0.00080818) fast(agree=98.4% HF=0/64 KL=0.00082470) diff(agree=+0.0pt KL=+0.00001652) seedKL=0.0014 elapsed=3m12s
+=== P3M set "a" K=512 cell SUMMARY (n=10 prompts, 64 positions each, 640 total): exact(agree=99.1% HF=0 meanKL=0.00080007 worstGap=0.264%) fast(agree=98.9% HF=0 meanKL=0.00081250 worstGap=0.412%) — reported, no per-cell veto
+[ref-gate]   ... exact prefill K=1024 pos 724/1024
+[ref-gate] P3M set "a" K=1024 prompt  1/10 exact(agree=96.9% HF=0/64 KL=0.00097405) fast(agree=96.9% HF=0/64 KL=0.00098009) diff(agree=+0.0pt KL=+0.00000604) seedKL=0.0000 elapsed=36s
+[ref-gate]   ... exact prefill K=1024 pos 726/1024
+[ref-gate] P3M set "a" K=1024 prompt  2/10 exact(agree=98.4% HF=0/64 KL=0.00104172) fast(agree=98.4% HF=0/64 KL=0.00108239) diff(agree=+0.0pt KL=+0.00004067) seedKL=0.0002 elapsed=1m12s
+[ref-gate]   ... exact prefill K=1024 pos 727/1024
+[ref-gate] P3M set "a" K=1024 prompt  3/10 exact(agree=98.4% HF=0/64 KL=0.00069563) fast(agree=98.4% HF=0/64 KL=0.00068906) diff(agree=+0.0pt KL=-0.00000656) seedKL=0.0019 elapsed=1m48s
+[ref-gate]   ... exact prefill K=1024 pos 724/1024
+[ref-gate] P3M set "a" K=1024 prompt  4/10 exact(agree=96.9% HF=0/64 KL=0.00061757) fast(agree=98.4% HF=0/64 KL=0.00061530) diff(agree=+1.6pt KL=-0.00000226) seedKL=0.0012 elapsed=2m24s
+[ref-gate]   ... exact prefill K=1024 pos 725/1024
+[ref-gate] P3M set "a" K=1024 prompt  5/10 exact(agree=100.0% HF=0/64 KL=0.00076140) fast(agree=100.0% HF=0/64 KL=0.00076063) diff(agree=+0.0pt KL=-0.00000077) seedKL=0.0000 elapsed=3m1s
+[ref-gate]   ... exact prefill K=1024 pos 726/1024
+[ref-gate] P3M set "a" K=1024 prompt  6/10 exact(agree=100.0% HF=0/64 KL=0.00081581) fast(agree=100.0% HF=0/64 KL=0.00082062) diff(agree=+0.0pt KL=+0.00000481) seedKL=0.0005 elapsed=3m37s
+[ref-gate]   ... exact prefill K=1024 pos 726/1024
+[ref-gate] P3M set "a" K=1024 prompt  7/10 exact(agree=100.0% HF=0/64 KL=0.00061121) fast(agree=100.0% HF=0/64 KL=0.00060539) diff(agree=+0.0pt KL=-0.00000582) seedKL=0.0024 elapsed=4m13s
+[ref-gate]   ... exact prefill K=1024 pos 726/1024
+[ref-gate] P3M set "a" K=1024 prompt  8/10 exact(agree=100.0% HF=0/64 KL=0.00035412) fast(agree=100.0% HF=0/64 KL=0.00034666) diff(agree=+0.0pt KL=-0.00000746) seedKL=0.0000 elapsed=4m49s
+[ref-gate]   ... exact prefill K=1024 pos 726/1024
+[ref-gate] P3M set "a" K=1024 prompt  9/10 exact(agree=100.0% HF=0/64 KL=0.00072655) fast(agree=100.0% HF=0/64 KL=0.00071551) diff(agree=+0.0pt KL=-0.00001104) seedKL=0.0024 elapsed=5m25s
+[ref-gate]   ... exact prefill K=1024 pos 726/1024
+[ref-gate] P3M set "a" K=1024 prompt 10/10 exact(agree=100.0% HF=0/64 KL=0.00044622) fast(agree=100.0% HF=0/64 KL=0.00044849) diff(agree=+0.0pt KL=+0.00000227) seedKL=0.0005 elapsed=6m1s
+=== P3M set "a" K=1024 cell SUMMARY (n=10 prompts, 64 positions each, 640 total): exact(agree=99.1% HF=0 meanKL=0.00070443 worstGap=0.600%) fast(agree=99.2% HF=0 meanKL=0.00070641 worstGap=0.600%) — reported, no per-cell veto
+=== P3M (set "a", DECIDING) POOLED decision-set verdict (K=[256 512 1024], 3 cells, 1920 positions): critA(hardFlips fast<=exact+2*sqrt(exact))=true (exact=0 fast=0) critB(agree fast>=exact-2*sqrt(d)/N)=true (exactAgree=99.06% fastAgree=99.06% d=2 N=1920) critC(KL pooled fast<=exact & fast lower on >=half prompts & no cell >1.1x)=false (exactMeanKL=0.00076429 fastMeanKL=0.00077026 fastLowerPrompts=15/30 ceilingOK=true) — DOES NOT SHIP ===
+    prefill_gate_ref_test.go:222: P3M (set "a", DECIDING): pooled verdict = DOES NOT SHIP (critA=true critB=true critC=false)
+    prefill_gate_ref_test.go:239: §3 gate: model P3M does not ship on the "a" decision set — see log above for which criterion
+--- FAIL: TestPrefillGateVsReference (666.32s)
+    --- FAIL: TestPrefillGateVsReference/P3M (666.32s)
+FAIL
+ledger: 2 device(s) released in this run
+== steel end Fri Dec 18 11:43:27 PST 2026 rc 1 total = 2048.00M  used = 705.81M  free = 1342.19M  (encrypted)
+== fused start Fri Dec 18 11:43:27 PST 2026 load { 1.57 1.58 1.63 } total = 2048.00M  used = 705.81M  free = 1342.19M  (encrypted)
+=== RUN   TestPrefillGateVsReference
+=== RUN   TestPrefillGateVsReference/P3M
+[metal] weights aliased from model.gguf (GOINFER_METAL_ALIAS=0 to copy instead): 0 MB bound in place, 0 MB copied (anonymous) — 0 MB int4 nibbles (0 single tensors + 0 fused groups = 0 MB) + 0 MB int8 codes (0 matrices) + 0 MB f16 scales + 0 MB q4k (8 tensors); copied: 1 heap-backed, 0 unaligned, 0 fused groups not adjacent, 0 scale sets converted
+[metal] weights aliased from Phi-3-mini-4k-instruct-q4.q4k.metal.v19.giw (GOINFER_METAL_ALIAS=0 to copy instead): 2584 MB bound in place, 1 MB copied (anonymous) — 0 MB int4 nibbles (0 single tensors + 0 fused groups = 0 MB) + 1342 MB int8 codes (113 matrices) + 0 MB f16 scales + 1242 MB q4k (112 tensors); copied: 0 heap-backed, 0 unaligned, 0 fused groups not adjacent, 0 scale sets converted
+--- P3M prompt set "a" (DECIDING) ---
+[ref-gate] P3M set "a" K=256 prompt  1/10 exact(agree=96.9% HF=0/64 KL=0.00054604) fast(agree=96.9% HF=0/64 KL=0.00055453) diff(agree=+0.0pt KL=+0.00000849) seedKL=0.0004 elapsed=11s
+[ref-gate] P3M set "a" K=256 prompt  2/10 exact(agree=100.0% HF=0/64 KL=0.00114606) fast(agree=100.0% HF=0/64 KL=0.00113831) diff(agree=+0.0pt KL=-0.00000774) seedKL=0.0009 elapsed=22s
+[ref-gate] P3M set "a" K=256 prompt  3/10 exact(agree=98.4% HF=0/64 KL=0.00140562) fast(agree=98.4% HF=0/64 KL=0.00144605) diff(agree=+0.0pt KL=+0.00004042) seedKL=0.0011 elapsed=33s
+[ref-gate] P3M set "a" K=256 prompt  4/10 exact(agree=98.4% HF=0/64 KL=0.00074423) fast(agree=98.4% HF=0/64 KL=0.00074181) diff(agree=+0.0pt KL=-0.00000242) seedKL=0.0007 elapsed=44s
+[ref-gate] P3M set "a" K=256 prompt  5/10 exact(agree=100.0% HF=0/64 KL=0.00096194) fast(agree=100.0% HF=0/64 KL=0.00096419) diff(agree=+0.0pt KL=+0.00000225) seedKL=0.0007 elapsed=55s
+[ref-gate] P3M set "a" K=256 prompt  6/10 exact(agree=100.0% HF=0/64 KL=0.00040025) fast(agree=100.0% HF=0/64 KL=0.00040179) diff(agree=+0.0pt KL=+0.00000154) seedKL=0.0006 elapsed=1m7s
+[ref-gate] P3M set "a" K=256 prompt  7/10 exact(agree=96.9% HF=0/64 KL=0.00074588) fast(agree=96.9% HF=0/64 KL=0.00072977) diff(agree=+0.0pt KL=-0.00001611) seedKL=0.0013 elapsed=1m18s
+[ref-gate] P3M set "a" K=256 prompt  8/10 exact(agree=100.0% HF=0/64 KL=0.00081399) fast(agree=100.0% HF=0/64 KL=0.00081103) diff(agree=+0.0pt KL=-0.00000296) seedKL=0.0004 elapsed=1m29s
+[ref-gate] P3M set "a" K=256 prompt  9/10 exact(agree=100.0% HF=0/64 KL=0.00062878) fast(agree=100.0% HF=0/64 KL=0.00063296) diff(agree=+0.0pt KL=+0.00000418) seedKL=0.0006 elapsed=1m40s
+[ref-gate] P3M set "a" K=256 prompt 10/10 exact(agree=100.0% HF=0/64 KL=0.00049101) fast(agree=100.0% HF=0/64 KL=0.00050972) diff(agree=+0.0pt KL=+0.00001871) seedKL=0.0009 elapsed=1m51s
+=== P3M set "a" K=256 cell SUMMARY (n=10 prompts, 64 positions each, 640 total): exact(agree=99.1% HF=0 meanKL=0.00078838 worstGap=0.661%) fast(agree=99.1% HF=0 meanKL=0.00079302 worstGap=0.661%) — reported, no per-cell veto
+[ref-gate] P3M set "a" K=512 prompt  1/10 exact(agree=98.4% HF=0/64 KL=0.00143591) fast(agree=98.4% HF=0/64 KL=0.00143709) diff(agree=+0.0pt KL=+0.00000119) seedKL=0.0006 elapsed=19s
+[ref-gate] P3M set "a" K=512 prompt  2/10 exact(agree=98.4% HF=0/64 KL=0.00050189) fast(agree=98.4% HF=0/64 KL=0.00050328) diff(agree=+0.0pt KL=+0.00000140) seedKL=0.0010 elapsed=38s
+[ref-gate] P3M set "a" K=512 prompt  3/10 exact(agree=100.0% HF=0/64 KL=0.00051613) fast(agree=100.0% HF=0/64 KL=0.00051300) diff(agree=+0.0pt KL=-0.00000313) seedKL=0.0006 elapsed=58s
+[ref-gate] P3M set "a" K=512 prompt  4/10 exact(agree=96.9% HF=0/64 KL=0.00013701) fast(agree=96.9% HF=0/64 KL=0.00013713) diff(agree=+0.0pt KL=+0.00000013) seedKL=0.0005 elapsed=1m17s
+[ref-gate] P3M set "a" K=512 prompt  5/10 exact(agree=100.0% HF=0/64 KL=0.00054408) fast(agree=100.0% HF=0/64 KL=0.00055248) diff(agree=+0.0pt KL=+0.00000840) seedKL=0.0000 elapsed=1m36s
+[ref-gate] P3M set "a" K=512 prompt  6/10 exact(agree=100.0% HF=0/64 KL=0.00059432) fast(agree=100.0% HF=0/64 KL=0.00059274) diff(agree=+0.0pt KL=-0.00000158) seedKL=0.0002 elapsed=1m55s
+[ref-gate] P3M set "a" K=512 prompt  7/10 exact(agree=98.4% HF=0/64 KL=0.00034497) fast(agree=98.4% HF=0/64 KL=0.00035255) diff(agree=+0.0pt KL=+0.00000758) seedKL=0.0000 elapsed=2m15s
+[ref-gate] P3M set "a" K=512 prompt  8/10 exact(agree=100.0% HF=0/64 KL=0.00026553) fast(agree=100.0% HF=0/64 KL=0.00026461) diff(agree=+0.0pt KL=-0.00000092) seedKL=0.0008 elapsed=2m34s
+[ref-gate] P3M set "a" K=512 prompt  9/10 exact(agree=100.0% HF=0/64 KL=0.00285271) fast(agree=100.0% HF=0/64 KL=0.00307619) diff(agree=+0.0pt KL=+0.00022348) seedKL=0.0000 elapsed=2m53s
+[ref-gate] P3M set "a" K=512 prompt 10/10 exact(agree=98.4% HF=0/64 KL=0.00080818) fast(agree=98.4% HF=0/64 KL=0.00081645) diff(agree=+0.0pt KL=+0.00000828) seedKL=0.0014 elapsed=3m12s
+=== P3M set "a" K=512 cell SUMMARY (n=10 prompts, 64 positions each, 640 total): exact(agree=99.1% HF=0 meanKL=0.00080007 worstGap=0.264%) fast(agree=99.1% HF=0 meanKL=0.00082455 worstGap=0.264%) — reported, no per-cell veto
+[ref-gate]   ... exact prefill K=1024 pos 727/1024
+[ref-gate] P3M set "a" K=1024 prompt  1/10 exact(agree=96.9% HF=0/64 KL=0.00097405) fast(agree=96.9% HF=0/64 KL=0.00097165) diff(agree=+0.0pt KL=-0.00000240) seedKL=0.0000 elapsed=37s
+[ref-gate]   ... exact prefill K=1024 pos 726/1024
+[ref-gate] P3M set "a" K=1024 prompt  2/10 exact(agree=98.4% HF=0/64 KL=0.00104172) fast(agree=98.4% HF=0/64 KL=0.00106557) diff(agree=+0.0pt KL=+0.00002386) seedKL=0.0002 elapsed=1m14s
+[ref-gate]   ... exact prefill K=1024 pos 727/1024
+[ref-gate] P3M set "a" K=1024 prompt  3/10 exact(agree=98.4% HF=0/64 KL=0.00069563) fast(agree=98.4% HF=0/64 KL=0.00068693) diff(agree=+0.0pt KL=-0.00000870) seedKL=0.0019 elapsed=1m51s
+[ref-gate]   ... exact prefill K=1024 pos 728/1024
+[ref-gate] P3M set "a" K=1024 prompt  4/10 exact(agree=96.9% HF=0/64 KL=0.00061757) fast(agree=96.9% HF=0/64 KL=0.00062154) diff(agree=+0.0pt KL=+0.00000398) seedKL=0.0012 elapsed=2m27s
+[ref-gate]   ... exact prefill K=1024 pos 726/1024
+[ref-gate] P3M set "a" K=1024 prompt  5/10 exact(agree=100.0% HF=0/64 KL=0.00076140) fast(agree=100.0% HF=0/64 KL=0.00075359) diff(agree=+0.0pt KL=-0.00000781) seedKL=0.0000 elapsed=3m4s
+[ref-gate]   ... exact prefill K=1024 pos 726/1024
+[ref-gate] P3M set "a" K=1024 prompt  6/10 exact(agree=100.0% HF=0/64 KL=0.00081581) fast(agree=100.0% HF=0/64 KL=0.00081620) diff(agree=+0.0pt KL=+0.00000039) seedKL=0.0005 elapsed=3m41s
+[ref-gate]   ... exact prefill K=1024 pos 726/1024
+[ref-gate] P3M set "a" K=1024 prompt  7/10 exact(agree=100.0% HF=0/64 KL=0.00061121) fast(agree=100.0% HF=0/64 KL=0.00062422) diff(agree=+0.0pt KL=+0.00001301) seedKL=0.0024 elapsed=4m18s
+[ref-gate]   ... exact prefill K=1024 pos 727/1024
+[ref-gate] P3M set "a" K=1024 prompt  8/10 exact(agree=100.0% HF=0/64 KL=0.00035412) fast(agree=100.0% HF=0/64 KL=0.00035354) diff(agree=+0.0pt KL=-0.00000058) seedKL=0.0000 elapsed=4m55s
+[ref-gate]   ... exact prefill K=1024 pos 726/1024
+[ref-gate] P3M set "a" K=1024 prompt  9/10 exact(agree=100.0% HF=0/64 KL=0.00072655) fast(agree=100.0% HF=0/64 KL=0.00073594) diff(agree=+0.0pt KL=+0.00000940) seedKL=0.0024 elapsed=5m32s
+[ref-gate]   ... exact prefill K=1024 pos 727/1024
+[ref-gate] P3M set "a" K=1024 prompt 10/10 exact(agree=100.0% HF=0/64 KL=0.00044622) fast(agree=100.0% HF=0/64 KL=0.00044288) diff(agree=+0.0pt KL=-0.00000334) seedKL=0.0005 elapsed=6m9s
+=== P3M set "a" K=1024 cell SUMMARY (n=10 prompts, 64 positions each, 640 total): exact(agree=99.1% HF=0 meanKL=0.00070443 worstGap=0.600%) fast(agree=99.1% HF=0 meanKL=0.00070721 worstGap=0.600%) — reported, no per-cell veto
+=== P3M (set "a", DECIDING) POOLED decision-set verdict (K=[256 512 1024], 3 cells, 1920 positions): critA(hardFlips fast<=exact+2*sqrt(exact))=true (exact=0 fast=0) critB(agree fast>=exact-2*sqrt(d)/N)=true (exactAgree=99.06% fastAgree=99.06% d=0 N=1920) critC(KL pooled fast<=exact & fast lower on >=half prompts & no cell >1.1x)=false (exactMeanKL=0.00076429 fastMeanKL=0.00077493 fastLowerPrompts=12/30 ceilingOK=true) — DOES NOT SHIP ===
+    prefill_gate_ref_test.go:222: P3M (set "a", DECIDING): pooled verdict = DOES NOT SHIP (critA=true critB=true critC=false)
+    prefill_gate_ref_test.go:239: §3 gate: model P3M does not ship on the "a" decision set — see log above for which criterion
+--- FAIL: TestPrefillGateVsReference (672.15s)
+    --- FAIL: TestPrefillGateVsReference/P3M (672.15s)
+FAIL
+ledger: 2 device(s) released in this run
+== fused end Fri Dec 18 11:54:39 PST 2026 rc 1 total = 2048.00M  used = 705.81M  free = 1342.19M  (encrypted)
