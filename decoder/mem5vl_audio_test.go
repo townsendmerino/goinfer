@@ -10,6 +10,11 @@ import (
 	"testing"
 )
 
+// prefillAudioRows is an audio turn's CPU prefill: ids with the n rows from pos replaced by feats, causal; the last logits.
+func prefillAudioRows(ctx context.Context, m *Model, ids []int, feats []float32, pos, n int, cache *KVCache) ([]float32, error) {
+	return m.prefillLogitsVLSpans(ctx, ids, []ImageSpan{{Pos: pos, Len: n}}, feats, cache, true)
+}
+
 // v4Case is an n-token prompt with an audio run of length a at row 10 and its features.
 func v4Case(m *Model, n, a int) (ids []int, feats []float32) {
 	_, _, _, _, _, _, vocab := m.Dims()
@@ -42,7 +47,7 @@ func TestMEM5VL_audioChunked(t *testing.T) {
 				defer func() { cpuengine.PrefillChunkRows = prev }()
 				cache := m.NewCache(68)
 				p0 := atomic.LoadInt64(&cpuengine.PrefillPasses)
-				lg, err := m.prefillLogitsAudio(context.Background(), ids, feats, 10, 20, cache)
+				lg, err := prefillAudioRows(context.Background(), m, ids, feats, 10, 20, cache)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -90,7 +95,7 @@ func TestMEM5VL_audioBytes(t *testing.T) {
 		defer func() { cpuengine.PrefillChunkRows, cpuengine.PrefillScratchSeen = prev, prevSeen }()
 		cpuengine.PrefillChunkRows = C
 		cpuengine.PrefillScratchSeen = func(ps *prefillPassScratch) { rows, keys = v1RowBytes(ps) }
-		if _, err := m.prefillLogitsAudio(context.Background(), ids, feats, 10, 40, m.NewCache(n+8)); err != nil {
+		if _, err := prefillAudioRows(context.Background(), m, ids, feats, 10, 40, m.NewCache(n+8)); err != nil {
 			t.Fatal(err)
 		}
 		return rows, keys

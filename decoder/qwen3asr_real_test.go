@@ -118,7 +118,7 @@ func TestQwen3ASRReal_gate(t *testing.T) {
 	}
 	// teacher-forced: HF's path through goinfer, the logits at every position that predicted a generated token
 	cache2 := m.NewCache(len(ids) + len(hf) + 1)
-	lg, err := m.prefillLogitsAudio(ctx, ids, emb, pos, n, cache2)
+	lg, err := prefillAudioRows(ctx, m, ids, emb, pos, n, cache2)
 	if err != nil {
 		t.Fatal(err)
 	}

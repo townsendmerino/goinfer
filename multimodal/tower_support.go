@@ -22,12 +22,13 @@ const (
 	TowerGemma4Audio     = "gemma4-audio"    // Gemma 4's audio tower (embeddinggemma2.RegisterAudioAccelerator)
 	TowerEmbeddingGemma2 = "embeddinggemma2" // EmbeddingGemma 2's text accelerator (embeddinggemma2.RegisterAccelerator)
 	TowerWhisper         = "whisper"         // the Whisper-style audio encoder, Whisper's and Voxtral's (RegisterWhisperDevice)
+	TowerQwenASR         = "qwen3-asr"       // Qwen3-ASR's audio encoder layers (RegisterQwenASRDevice)
 )
 
 // declaredTowers is, per backend (decoder's backend names), the tower families its build registers a GPU tower for.
 var declaredTowers = map[string][]string{
-	"metal":  {TowerSigLIP, TowerQwen25VL, TowerQwen3, TowerGlmOcr, TowerGemma4, TowerGemma4Audio, TowerEmbeddingGemma2, TowerWhisper},
-	"cuda":   {TowerSigLIP, TowerQwen25VL, TowerQwen3, TowerGlmOcr, TowerGemma4, TowerGemma4Audio, TowerWhisper},
+	"metal":  {TowerSigLIP, TowerQwen25VL, TowerQwen3, TowerGlmOcr, TowerGemma4, TowerGemma4Audio, TowerEmbeddingGemma2, TowerWhisper, TowerQwenASR},
+	"cuda":   {TowerSigLIP, TowerQwen25VL, TowerQwen3, TowerGlmOcr, TowerGemma4, TowerGemma4Audio, TowerWhisper, TowerQwenASR},
 	"webgpu": {TowerSigLIP, TowerQwen25VL, TowerGemma4, TowerQwen3, TowerGlmOcr},
 }
 
@@ -84,7 +85,7 @@ func ResidentTowers(family string) []string {
 }
 
 // LiveTowers is the tower families a build has registered for device, from the live registries: the named ones
-// (Gemma4Towers, Qwen3Towers, GlmOcrTowers, WhisperDevices) and the resident marks (MarkResidentTower), plus extra (the embeddinggemma2
+// (Gemma4Towers, Qwen3Towers, GlmOcrTowers, WhisperDevices, QwenASRDevices) and the resident marks (MarkResidentTower), plus extra (the embeddinggemma2
 // accelerators, which this package cannot import, passed by the caller), sorted. Each backend module's tower-declaration test compares it
 // with DeclaredTowers.
 func LiveTowers(device string, extra ...string) []string {
@@ -100,6 +101,7 @@ func LiveTowers(device string, extra ...string) []string {
 	add(TowerGlmOcr, GlmOcrTowers())
 	add(TowerGemma4, Gemma4Towers())
 	add(TowerWhisper, WhisperDevices())
+	add(TowerQwenASR, QwenASRDevices())
 	t = append(t, extra...)
 	slices.Sort(t)
 	return t
