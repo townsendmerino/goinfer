@@ -20,7 +20,11 @@ import (
 	"github.com/townsendmerino/goinfer/multimodal"
 )
 
-var defaultOut = flag.String("vaddefault.out", "", "file TestVAD_defaultArms writes both arms' transcripts to (JSON)")
+var (
+	defaultOut = flag.String("vaddefault.out", "", "file TestVAD_defaultArms writes both arms' transcripts to (JSON)")
+	defaultPad = flag.Int("vaddefault.pad", 0, "the VAD arm's padding on each side of a span, ms (0: Silero's default)")
+	defaultGap = flag.Int("vaddefault.gap", 0, "the VAD arm's silence between two spans, ms")
+)
 
 // defaultSeg is one segment of an arm's transcript.
 type defaultSeg struct {
@@ -33,6 +37,7 @@ type defaultSeg struct {
 type defaultClip struct {
 	Text     string       `json:"text"`
 	Segments []defaultSeg `json:"segments"`
+	Spans    []vad.Span   `json:"spans,omitempty"` // the VAD's, in samples
 }
 
 // quietClip is one input of the quiet set: its samples and its reference text (its LibriSpeech transcripts, joined).
@@ -79,7 +84,8 @@ func quietSet(ids []string, refs map[string]string, read func(string) []float32)
 
 // TestVAD_defaultArms runs the two arms of docs/measurements/is-c1-vad-default-2026-12/REGISTRATION.md (the serve route's
 // policy with the language detected, VAD off and VAD on at its defaults) over the 73 clips and the quiet set, and writes
-// every transcript to -vaddefault.out for grade.py there. It grades nothing itself.
+// every transcript to -vaddefault.out for grade.py there. It grades nothing itself. -vaddefault.pad and -vaddefault.gap
+// change the VAD arm (docs/measurements/is-c1-vad-pad-2026-12/REGISTRATION.md).
 //
 //	GOINFER_HEAVY_TESTS=1 go test -tags realckpt ./internal/runtime/vad/ -run TestVAD_defaultArms -v -timeout 300m -args -vaddefault.out=<file>
 func TestVAD_defaultArms(t *testing.T) {
@@ -121,9 +127,11 @@ func TestVAD_defaultArms(t *testing.T) {
 	run := func(samples []float32, on bool) defaultClip {
 		o := whisper.TranscribeOptions{Task: "transcribe", ConditionOnPrev: true, SkipSilence: true, Temperatures: []float64{0, 0.2, 0.4, 0.6, 0.8, 1.0},
 			CompressionRatioThreshold: one(2.4), LogprobThreshold: one(-1), NoSpeechThreshold: one(0.6)}
+		var spans []vad.Span
 		if on {
-			o.Speech = []whisper.Span{}
-			for _, s := range vad.Segments(m.Probs(samples), len(samples), vad.Params{}) {
+			o.Speech, o.SpeechGap = []whisper.Span{}, *defaultGap*whisper.SampleRate/1000
+			spans = vad.Segments(m.Probs(samples), len(samples), vad.Params{SpeechPadMs: *defaultPad})
+			for _, s := range spans {
 				o.Speech = append(o.Speech, whisper.Span{Start: s.Start, End: s.End})
 			}
 		}
@@ -131,7 +139,7 @@ func TestVAD_defaultArms(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		c := defaultClip{Text: strings.TrimSpace(tr.Text(r.Tokens)), Segments: []defaultSeg{}}
+		c := defaultClip{Text: strings.TrimSpace(tr.Text(r.Tokens)), Segments: []defaultSeg{}, Spans: spans}
 		for _, s := range r.Segments {
 			c.Segments = append(c.Segments, defaultSeg{s.Start, s.End, strings.TrimSpace(tr.Text(s.Tokens))})
 		}

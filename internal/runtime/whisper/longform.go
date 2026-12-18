@@ -123,9 +123,12 @@ type TranscribeOptions struct {
 	// with no alignment_heads is refused.
 	Words bool
 	// Speech, when not nil, is the only audio transcribed: these sample spans of the clip (a VAD's speech segments, in
-	// order, not overlapping) laid end to end, every time mapped back to the clip's. An empty, non-nil Speech is a clip
+	// order, not overlapping) joined, every time mapped back to the clip's. An empty, non-nil Speech is a clip
 	// with no speech: the result has no segments.
 	Speech []Span
+	// SpeechGap is the silence (zeros) put between two of Speech's spans, in samples, but never more than the clip had
+	// between them, so spans that touch stay joined. 0 lays them end to end.
+	SpeechGap int
 	// OnSegments, when set, is called on the decoding goroutine with each window's kept segments as that window finishes,
 	// before the next one starts; a window that keeps none makes no call. The calls together carry the result's Segments, in
 	// order. segs is the caller's to keep. A run that ends in an error may already have made calls.
@@ -191,9 +194,12 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 	if o.Words && len(g.AlignmentHeads) == 0 {
 		return nil, ErrNoAlignmentHeads
 	}
+	if o.SpeechGap < 0 {
+		return nil, fmt.Errorf("whisper: SpeechGap %d is negative", o.SpeechGap)
+	}
 	var speech *speechMap
 	if o.Speech != nil {
-		if samples, speech = joinSpeech(samples, o.Speech); len(samples) == 0 {
+		if samples, speech = joinSpeech(samples, o.Speech, o.SpeechGap); len(samples) == 0 {
 			return &LongResult{}, nil
 		}
 	}
