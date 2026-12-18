@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/townsendmerino/goinfer/embeddinggemma2"
-	"github.com/townsendmerino/goinfer/internal/app/serveapp/embedders"
+	"github.com/townsendmerino/goinfer/internal/embedders"
 )
 
 // The EmbeddingGemma 2 encoder implements truncatingTaskEmbedder. That a request's truncate reaches it also needs

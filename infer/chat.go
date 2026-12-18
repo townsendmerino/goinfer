@@ -37,6 +37,7 @@ type Reply struct {
 	Text      string // the answer
 	Reasoning string // what a thinking model wrote before it, "" for any other
 	Tokens    int    // generated tokens, reasoning included
+	Reused    int    // prompt tokens whose KV an earlier turn left, so they were not run again (Session)
 	Truncated bool   // the reply stopped at its token limit or at the end of the context, not by itself
 }
 
@@ -46,8 +47,12 @@ func User(text string) []chat.Turn { return []chat.Turn{{Role: "user", Content: 
 // Chat answers the conversation and returns the whole reply. system may be "". An error can come with the part of the
 // reply generated before it.
 func (m *Model) Chat(ctx context.Context, system string, turns []chat.Turn, o Options) (Reply, error) {
+	return m.chat(ctx, m.generator(), system, turns, o)
+}
+
+func (m *Model) chat(ctx context.Context, run generateFunc, system string, turns []chat.Turn, o Options) (Reply, error) {
 	var text, reasoning strings.Builder
-	r, err := m.generate(ctx, m.template(o), system, turns, o, func(think, answer string) bool {
+	r, err := m.generate(ctx, run, m.template(o), system, turns, o, func(think, answer string) bool {
 		reasoning.WriteString(think)
 		text.WriteString(answer)
 		return true
@@ -60,14 +65,27 @@ func (m *Model) Chat(ctx context.Context, system string, turns []chat.Turn, o Op
 // character. Reasoning is left out; Chat returns it. A failure is yielded once, last, with an empty piece. Breaking out of
 // the loop stops the generation.
 func (m *Model) StreamChat(ctx context.Context, system string, turns []chat.Turn, o Options) iter.Seq2[string, error] {
+	return m.stream(ctx, m.generator(), system, turns, o, nil)
+}
+
+// stream is StreamChat on run. done, if set, is given the whole reply, reasoning included, of a turn that ended by itself.
+func (m *Model) stream(ctx context.Context, run generateFunc, system string, turns []chat.Turn, o Options, done func(Reply)) iter.Seq2[string, error] {
 	return func(yield func(string, error) bool) {
+		var text, reasoning strings.Builder
 		stopped := false
-		_, err := m.generate(ctx, m.template(o), system, turns, o, func(_, answer string) bool {
+		r, err := m.generate(ctx, run, m.template(o), system, turns, o, func(think, answer string) bool {
+			reasoning.WriteString(think)
+			text.WriteString(answer)
 			stopped = answer != "" && !yield(answer, nil)
 			return !stopped
 		})
-		if err != nil && !stopped {
+		switch {
+		case stopped:
+		case err != nil:
 			yield("", err)
+		case done != nil:
+			r.Text, r.Reasoning = text.String(), reasoning.String()
+			done(r)
 		}
 	}
 }
@@ -80,6 +98,9 @@ func (m *Model) StreamChat(ctx context.Context, system string, turns []chat.Turn
 // The schema is not added to the prompt: say in the conversation what each field should hold.
 func GenerateStruct[T any](ctx context.Context, m *Model, system string, turns []chat.Turn, o Options) (T, error) {
 	var zero, v T
+	if m.enc != nil {
+		return zero, ErrEmbeddingOnly
+	}
 	if o.Sampling.LogitProcessor != nil {
 		return zero, errors.New("infer: GenerateStruct sets Sampling.LogitProcessor, so the caller cannot")
 	}
@@ -108,7 +129,7 @@ func (m *Model) constrained(ctx context.Context, g constrain.Grammar, system str
 		tmpl = tmpl.WithThinking(chat.ThinkOff)
 	}
 	var ids []int
-	r, err := m.tokens(ctx, tmpl, system, turns, o, func(id int) (bool, error) {
+	r, err := m.tokens(ctx, m.generator(), tmpl, system, turns, o, func(id int) (bool, error) {
 		ids = append(ids, id)
 		return true, nil
 	})
@@ -136,9 +157,23 @@ func (m *Model) template(o Options) *chat.Template {
 	return m.tmpl.WithThinking(o.Think)
 }
 
-// generate runs one turn and hands emit each piece of text, split into reasoning and answer, until emit returns false.
+// generateFunc is decoder.Model.Generate or decoder.Session.Generate.
+type generateFunc func(ctx context.Context, prompt []int, maxTokens int, sp decoder.SamplingParams) (<-chan int, *decoder.Generation)
+
+// generator is the model's own Generate, nil on an embedding encoder.
+func (m *Model) generator() generateFunc {
+	if m.enc != nil {
+		return nil
+	}
+	return m.dec.Generate
+}
+
+// generate runs one turn on run and hands emit each piece of text, split into reasoning and answer, until emit returns false.
 // Reply's Text and Reasoning are left for the caller.
-func (m *Model) generate(ctx context.Context, tmpl *chat.Template, system string, turns []chat.Turn, o Options, emit func(reasoning, answer string) bool) (Reply, error) {
+func (m *Model) generate(ctx context.Context, run generateFunc, tmpl *chat.Template, system string, turns []chat.Turn, o Options, emit func(reasoning, answer string) bool) (Reply, error) {
+	if m.enc != nil {
+		return Reply{}, ErrEmbeddingOnly
+	}
 	split := tmpl.NewReplySplitter(turns) // nil for a template with no reasoning
 	stream := m.tok.NewStream()
 	push := func(piece string) bool {
@@ -148,7 +183,7 @@ func (m *Model) generate(ctx context.Context, tmpl *chat.Template, system string
 		return emit(split.Push(piece))
 	}
 	more := true
-	r, err := m.tokens(ctx, tmpl, system, turns, o, func(id int) (bool, error) {
+	r, err := m.tokens(ctx, run, tmpl, system, turns, o, func(id int) (bool, error) {
 		piece, err := stream.Write(id)
 		if err != nil {
 			return false, fmt.Errorf("infer: %w", err)
@@ -166,9 +201,9 @@ func (m *Model) generate(ctx context.Context, tmpl *chat.Template, system string
 	return r, err
 }
 
-// tokens runs one turn and calls each with every generated id until it returns false or an error, then stops the
+// tokens runs one turn on run and calls each with every generated id until it returns false or an error, then stops the
 // generation and waits for it to end.
-func (m *Model) tokens(ctx context.Context, tmpl *chat.Template, system string, turns []chat.Turn, o Options, each func(id int) (bool, error)) (Reply, error) {
+func (m *Model) tokens(ctx context.Context, run generateFunc, tmpl *chat.Template, system string, turns []chat.Turn, o Options, each func(id int) (bool, error)) (Reply, error) {
 	ids, err := m.prompt(tmpl, system, turns)
 	if err != nil {
 		return Reply{}, fmt.Errorf("infer: prompt: %w", err)
@@ -182,7 +217,7 @@ func (m *Model) tokens(ctx context.Context, tmpl *chat.Template, system string, 
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	out, gen := m.dec.Generate(ctx, ids, limit, sp)
+	out, gen := run(ctx, ids, limit, sp)
 	var r Reply
 	for id := range out {
 		r.Tokens++
@@ -194,6 +229,7 @@ func (m *Model) tokens(ctx context.Context, tmpl *chat.Template, system string, 
 			return r, err
 		}
 	}
+	r.Reused = gen.PrefillReused
 	if gen.BudgetClamped {
 		limit = gen.Budget
 	}
