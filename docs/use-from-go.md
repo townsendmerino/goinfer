@@ -68,8 +68,50 @@ greedy and at most 1,024 tokens; set `Sampling` for anything else.
 The shape is guaranteed and the values are not ([below](#output-shaped-like-a-go-struct)). The schema is not added to the
 prompt, so ask for the fields in words. A document the token limit cut short is an error wrapping `infer.ErrTruncated`.
 
+A conversation is a `Session` ([`apps/examples/session`](../apps/examples/session/main.go)). It keeps the turns and the KV they
+left, so each turn runs only the tokens that are new, and the replies are the ones `Model.Chat` gives for the same turns:
+
+```go
+	s := m.NewSession("Answer briefly.")
+	for _, message := range os.Args[2:] {
+		r, err := s.Chat(ctx, message, infer.Options{MaxTokens: 200}) // or s.StreamChat
+		check(err)
+		fmt.Printf("%s\n(%d prompt tokens reused)\n", r.Text, r.Reused)
+	}
+```
+
+A turn joins the conversation when it succeeds; after an error, or a break out of `StreamChat`, the conversation is as it was.
+`Session.Turns` returns it, and `NewSession` takes such a history to start from.
+
+`Model.Embed` returns one unit-length vector per text, the vectors `/v1/embeddings` gives for documents
+([`apps/examples/search`](../apps/examples/search/main.go)):
+
+```go
+	embedder, err := infer.Open(ctx, os.Args[1]) // an embedding GGUF, or an encoder's safetensors directory
+	check(err)
+	vecs, err := embedder.Embed(ctx, append([]string{query}, docs...)...)
+	check(err)
+	for i, v := range vecs[1:] {
+		fmt.Printf("%.3f  %s\n", dot(vecs[0], v), docs[i]) // unit vectors: the dot product is the cosine similarity
+	}
+```
+
+It takes a decoder trained as an embedder (Qwen3-Embedding) or an encoder checkpoint (`nomic_bert` or `embedding_gemma2`
+safetensors), which `Open` recognizes and which does nothing else. A model trained with an instruction for queries needs it
+written before the query's text.
+
+`Model.Rerank` orders documents by how well they answer a query, with the scoring behind [`/v1/rerank`](server.md):
+
+```go
+	ranked, err := m.Rerank(ctx, query, docs)
+	check(err)
+	for _, r := range ranked { // best first
+		fmt.Printf("%.3f  %s\n", r.Score, docs[r.Index])
+	}
+```
+
 `infer.WithBackend`, `WithQuant`, `WithTemplate` and `WithOptions` change how `Open` loads. `Model.Decoder`, `Tokenizer`
-and `Template` hand out the parts, for tools, images, sessions or logprobs. `infer` is new and
+and `Template` hand out the parts, for tools, images or logprobs. `infer` is new and
 [Experimental](api-tiers.md); the rest of this page is the same work done with the packages it is built on.
 
 ## The smallest program on `decoder` itself
@@ -414,6 +456,8 @@ api-tiers.md places them, treat them as not yet promised. Two smaller ones are u
 
 ```bash
 go run ./apps/examples/chat       ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf "Name two sorting algorithms and their cost"
+go run ./apps/examples/session    ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf "Name a sorting algorithm." "How fast is it?"
+go run ./apps/examples/search     <embedding model> <chat model> "reset a password" "first document" "second document"
 go run ./apps/examples/embed      ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf "Reverse a string in Go"
 go run ./apps/examples/structured ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf "Ann Lee, 34, writes Go and Rust"
 go run ./apps/examples/confidence ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf "I was charged twice for order #123. - Ann"

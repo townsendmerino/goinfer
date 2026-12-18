@@ -550,7 +550,7 @@ func Load(dir string, opts Options) (*Model, error) {
 		opts.ResidentContext = pinnedCtx
 	}
 
-	w, err := loadWeights(dir, weightLoadOpts{quant: quant, embedInt4: opts.EmbedInt4, nativeExperts: opts.NativeExperts, needCanonical: wantsCanonicalInt4(opts.Backend, be), skipRow4: !wbuild.WantsRow4Fallback(opts.layoutBackend()), amd64Row4: opts.Knobs.values()["GOINFER_AMD64_ROW4"] == "1", lora: lora, abort: opts.LoadAbort, seams: opts.seams})
+	w, err := loadWeights(dir, weightLoadOpts{quant: quant, embedInt4: opts.EmbedInt4, nativeExperts: opts.NativeExperts, nativeDense: opts.NativeDense, needCanonical: wantsCanonicalInt4(opts.Backend, be), skipRow4: !wbuild.WantsRow4Fallback(opts.layoutBackend()), amd64Row4: opts.Knobs.values()["GOINFER_AMD64_ROW4"] == "1", lora: lora, abort: opts.LoadAbort, seams: opts.seams})
 	if err != nil {
 		closeBackend(be)
 		return nil, err
@@ -693,9 +693,13 @@ func (m *Model) Close() error {
 		m.resident = nil
 	}
 	m.releaseKQuantFile()
-	if m.w != nil && m.w.GGUF != nil { // the native experts' mapping: unmapped only here, after every reader has ended
+	if m.w != nil && m.w.GGUF != nil { // the native experts' or direct K-quant mapping: unmapped only here, after every reader has ended
 		_ = m.w.GGUF.Close()
 		m.w.GGUF = nil
+	}
+	if m.mmap == nil && m.w.HasSharedGGUFMap() {
+		_ = unmapGIW(m.w.Backing)
+		m.w.Backing = nil
 	}
 	var err error
 	if m.be != nil {

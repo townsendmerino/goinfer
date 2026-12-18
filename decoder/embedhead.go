@@ -42,19 +42,7 @@ func PeekParamCount(src string) int64 {
 			return 0
 		}
 		defer g.Close()
-		var n int64
-		for _, name := range g.Names() {
-			d, ok := g.Dims(name)
-			if !ok {
-				continue
-			}
-			e := int64(1)
-			for _, x := range d {
-				e *= int64(x)
-			}
-			n += e
-		}
-		return n
+		return wbuild.GGUFParamCount(g)
 	}
 	if strings.HasSuffix(src, ".giw") {
 		return 0
@@ -75,11 +63,5 @@ func estimateSafetensorsParams(dir string) int64 {
 			r.MLXBits = qc.Bits
 		}
 	}
-	return fit.SafetensorsWeightBytes(st.Names(), func(name string) ([]int, bool) {
-		t, err := st.Tensor(name)
-		if err != nil {
-			return nil, false
-		}
-		return t.Shape, true
-	}, r)
+	return fit.SafetensorsWeightBytes(st.Names(), wbuild.TensorShapes(st), r)
 }

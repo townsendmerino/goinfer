@@ -3,6 +3,7 @@ package decoder
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"math"
@@ -79,6 +80,14 @@ func q4kGGUF(t *testing.T, dir string, layers int) string {
 // q4kGGUFSeed is q4kGGUF with other weights, at the same path.
 func q4kGGUFSeed(t *testing.T, dir string, layers int, seed uint64) string {
 	t.Helper()
+	p := filepath.Join(dir, fmt.Sprintf("q4k-%dlayer.gguf", layers))
+	llamaGGUF(t, p, layers, seed, func(int, string) string { return "Q4_K" })
+	return p
+}
+
+// llamaGGUF writes q4kGGUF's model to p with each projection stored as typeOf names it: Q4_K, Q5_K, Q6_K or Q8_0.
+func llamaGGUF(t *testing.T, p string, layers int, seed uint64, typeOf func(layer int, name string) string) {
+	t.Helper()
 	const arch, hidden, heads, kvHeads, hd, inter, vocab = "llama", 256, 4, 2, 64, 512, 64
 	qDim, kvDim := heads*hd, kvHeads*hd
 	toks := make([]string, vocab)
@@ -105,10 +114,31 @@ func q4kGGUFSeed(t *testing.T, dir string, layers int, seed uint64) string {
 		}
 		return ggufRawTensor{name, dims, 0, b}
 	}
-	q4k := func(name string, out, in int) ggufRawTensor {
-		wm := q4kTestMat(t, r, out, in)
-		raw, _ := wm.Q4K()
-		return ggufRawTensor{name, []uint64{uint64(in), uint64(out)}, 12, raw}
+	blocks := func(layer int, name string, out, in int) ggufRawTensor {
+		dims, full := []uint64{uint64(in), uint64(out)}, fmt.Sprintf("blk.%d.%s.weight", layer, name)
+		typ := typeOf(layer, name)
+		if typ == "Q4_K" {
+			wm := q4kTestMat(t, r, out, in)
+			raw, _ := wm.Q4K()
+			return ggufRawTensor{full, dims, 12, raw}
+		}
+		// Random codes, with f16 scale fields at the given offsets that keep the weights below about 1.
+		f := map[string]struct {
+			id           uint32
+			elems, bytes int
+			scales       []int
+			exp          int
+		}{"Q5_K": {13, 256, 176, []int{0, 2}, 1}, "Q6_K": {14, 256, 210, []int{208}, 1}, "Q8_0": {8, 32, 34, []int{0}, 6}}[typ]
+		raw := make([]byte, out*in/f.elems*f.bytes)
+		for i := range raw {
+			raw[i] = byte(r.IntN(256))
+		}
+		for b := 0; b < len(raw); b += f.bytes {
+			for _, off := range f.scales {
+				binary.LittleEndian.PutUint16(raw[b+off:], uint16(f.exp+r.IntN(3))<<10|uint16(r.IntN(1024)))
+			}
+		}
+		return ggufRawTensor{full, dims, f.id, raw}
 	}
 	ts := []ggufRawTensor{
 		f32("token_embd.weight", []uint64{hidden, vocab}, vocab*hidden, false),
@@ -119,21 +149,19 @@ func q4kGGUFSeed(t *testing.T, dir string, layers int, seed uint64) string {
 		b := fmt.Sprintf("blk.%d.", l)
 		ts = append(ts,
 			f32(b+"attn_norm.weight", []uint64{hidden}, hidden, true),
-			q4k(b+"attn_q.weight", qDim, hidden),
-			q4k(b+"attn_k.weight", kvDim, hidden),
-			q4k(b+"attn_v.weight", kvDim, hidden),
-			q4k(b+"attn_output.weight", hidden, qDim),
+			blocks(l, "attn_q", qDim, hidden),
+			blocks(l, "attn_k", kvDim, hidden),
+			blocks(l, "attn_v", kvDim, hidden),
+			blocks(l, "attn_output", hidden, qDim),
 			f32(b+"ffn_norm.weight", []uint64{hidden}, hidden, true),
-			q4k(b+"ffn_gate.weight", inter, hidden),
-			q4k(b+"ffn_up.weight", inter, hidden),
-			q4k(b+"ffn_down.weight", hidden, inter),
+			blocks(l, "ffn_gate", inter, hidden),
+			blocks(l, "ffn_up", inter, hidden),
+			blocks(l, "ffn_down", hidden, inter),
 		)
 	}
-	p := filepath.Join(dir, fmt.Sprintf("q4k-%dlayer.gguf", layers))
 	if err := os.WriteFile(p, buildGGUFRaw(kvs, ts), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return p
 }
 
 // d8bLogits is m's logits, token by token, over d8bCompare's prompt.

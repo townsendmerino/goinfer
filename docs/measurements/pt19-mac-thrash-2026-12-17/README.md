@@ -108,6 +108,39 @@ MiB reclaimable before the load, swap 1,785 MiB used. Logs: `~/goinfer-logs/pt19
 - **Also seen:** a 503's reason says "swap guard tripped: swap grew past the guard threshold", which is older wording
   than the server log's "active disk swap-in thrashing".
 
+## Amendment, 2026-12-18: the re-run, before it runs
+
+The result below was graded by a defective search and stopped on a trip the hog did not cause. The serving rule it ran under has
+changed since (#1884, #1888). These are the changes for the re-run. The ladder (H0, +2, +4 GiB), the 30-minute cap, the watchdog
+(8 GiB swap used, 20 GB free disk), the void rules and the pass conditions are unchanged.
+
+1. **Grader.** The clear, the calm before it and the 200 after it are looked for from the trip, or from the hog's kill when that is
+   later, for every trip in the step; the worst one sets the grade. A `/health` sample that could not be read keeps the state before
+   it, so a missed reading is not a clear. `grade_selftest.py` has the cases, and they were red on the old grader first. The run
+   below still grades RED `red-no-clear` ("22 s observed after it and the kill").
+2. **Step length.** When the guard has tripped, the step goes on past its 2 minutes until the guard has cleared and a request sent
+   after the clear was answered 200, or until the trip has stood 120 s counted from the trip or the kill, whichever is later
+   (`step_wait.py`). At most 3 minutes more, inside the 30-minute cap. The red bar is the registered 2 minutes, counted the same way.
+3. **H0** stays the reading taken at the start of hog step 1, with the server loaded and the client running: reclaimable memory less
+   1 GiB, rounded down, at least 1 GiB. That is the memory that is left, so step 1 is meant to fit and steps 2 and 3 to overcommit by
+   about 1 and 3 GiB. Last night's 1 GiB was that rule working (2,169 MiB left). A reading from before the load (13,234 MiB) would
+   start the ladder at 11 GiB on a machine whose server takes about 9, which goes straight to the watchdog's limit.
+4. **The hog's pages are random bytes.** The old hog wrote one byte into each zeroed 16 KiB page. Such a page compresses to 0.2% (zlib), so
+   macOS could have held the whole ladder in its compressor with no disk swap. The new hog's pages do not compress (100%), and its log
+   line says so. It still writes to every page of a random 1 GiB slice once a second. Expect heavy SSD writes in steps 2 and 3.
+5. **What must trip now** (`docs/code-notes/guards.md`, "What trips"). Over 10 s of the `_pressure` counters: swap-out over 128 MiB; swap-in
+   over 32 MiB with any swap-out in the same 10 s, or with the kernel at WARN or above; more than 64 MiB of both together under WARN
+   (two guard polls; the grader asks for WARN in 3 s of samples). Critical pressure trips by itself, and so does system swap 4,096 MiB
+   over its baseline, which the grader does not check. **Swap-in alone at normal pressure need not trip**, so it is no longer a red
+   when it does not, and a trip on it alone is not a pass.
+6. **Calm now** means: not critical, no swap-out at all in the last 10 s, swap used up by no more than 64 MiB in the last 10 s, and no
+   swap-in over 32 MiB at WARN or above. The clear is due within 30 s of that plus a 2 s poll and a 1 s sample, as before.
+7. **Does the guard clear by itself?** Nothing in the job restarts the server, reloads the model or touches the guard, so any clear
+   is the guard's own. The grade prints each trip with its clear, how long after the trip and the kill it came and how much calm came
+   before it, and the run log keeps the server's `TRIPPED` and `recovered` lines. The record states the answer.
+8. **Build.** `serve-metal` from the queued tree's HEAD, on a `main` that contains both #1884 and #1888. A server that exits during a hog
+   step voids the run (a `VOID` line in the log).
+
 ## Result, 2026-12-17 22:43–22:55 PST: graded RED (`red-no-clear`); real disk thrash was not reproduced
 
 **The script's grade, as printed: `PT19 GRADE: RED red-no-clear`** (`results-2026-12-17/grade.txt`). It stands as the grade. Read

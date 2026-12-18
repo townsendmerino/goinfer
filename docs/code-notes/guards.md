@@ -39,14 +39,16 @@ disk swap-in over 32 MiB in 10 s, but only with some swap-out in the same 10 s o
 WARN with over 64 MiB of swap I/O; a swap device at least 85% full that has grown by more than 64 MiB; system disk swap
 up 4,096 MB over its baseline, or `GOINFER_SWAP_GUARD` MB when that is set. It clears after 30 s with none of it
 happening, and the swap then in use becomes the new baseline. Calm needs no swap-out and no swap growth over 64 MiB in
-the window; swap-in breaks calm only under the same condition as its trip (with swap-out, or at WARN or above).
+the window, and no swap-in that would trip: over 32 MiB in 10 s, at WARN or above.
 
 Swap-in alone does not trip serving because it does not say whose pages are coming back: after a memory hog exits, other
 processes read their own pages back from swap at normal pressure with swap-out flat, and a guard that trips on that, or
 stays shut while it trickles on, refuses every request while nothing is short of memory (the 2026-12-17 run in
 `docs/measurements/pt19-mac-thrash-2026-12-17/`: +48.1 MiB of swap-in in 10 s, 98 s after the hog was killed). What that
 gives up: a slowdown that is purely swap-in, at normal pressure, with nothing being written to swap, no longer trips
-serving. Swap-in at WARN still holds a trip, at any rate. The load guard still trips on swap-in alone.
+serving. Nor does swap-in under the limit hold a trip, even at WARN, which on macOS can last for hours because of other
+apps. What that gives up: serving can resume while memory is still tight, and then trip again. The load guard still trips
+on swap-in alone.
 
 Loading (the load itself and the sidecar build before it), polled every 500 ms, no recovery:
 
@@ -87,3 +89,4 @@ As of 2026-12-18:
 | 2026-12-15 | pressure and I/O rates, because compressed pages and zram `VmSwap` tripped with no disk swap and never cleared | `docs/measurements/memory-guard-redesign-2026-12/README.md` |
 | 2026-12-15 | Linux loads back on per-process `VmSwap`; level-based trips made growth-based; unknown readings stop clearing a trip | this page |
 | 2026-12-18 | serving: swap-in trips, and holds a trip, only with swap-out in the same window or at WARN or above, because other processes reading their pages back tripped it at normal pressure | `docs/measurements/pt19-mac-thrash-2026-12-17/` |
+| 2026-12-18 | serving: swap-in holds a trip only over its trip limit, because a trickle at WARN could keep the server refusing for as long as other apps held WARN | this page |

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/townsendmerino/goinfer/decoder"
-	"github.com/townsendmerino/goinfer/internal/app/serveapp/embedders"
+	"github.com/townsendmerino/goinfer/internal/embedders"
 	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
 )
 

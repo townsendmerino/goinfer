@@ -7,7 +7,8 @@ func NativeExpertsFor(src string, opts Options) bool {
 	return wbuild.NativeExpertsFor(src, opts.Backend, opts.Quant, opts.NativeExperts, opts.NativeExpertsDefault, OpenGGUFMmap)
 }
 
+// resolveNativeExperts settles the options that keep a GGUF's low-bit blocks, and refuses them where they cannot run.
 func resolveNativeExperts(src string, opts *Options) error {
 	opts.NativeExperts, opts.NativeExpertsDefault = NativeExpertsFor(src, *opts), false
-	return wbuild.CheckNativeExpertsLoad(src, opts.Backend, opts.Quant, opts.NativeExperts)
+	return wbuild.CheckNativeLoad(src, opts.Backend, opts.Quant, opts.StreamWeights, opts.NativeExperts, opts.NativeDense)
 }

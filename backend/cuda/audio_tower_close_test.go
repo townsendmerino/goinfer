@@ -283,6 +283,7 @@ func TestWhisperCheckpoints_clipsOnDevice(t *testing.T) {
 var (
 	heldoutModel    = flag.String("vadheldout.model", "", "TestVAD_heldoutArms: the Whisper checkpoint directory")
 	heldoutManifest = flag.String("vadheldout.manifest", "", "TestVAD_heldoutArms: the inputs, one JSON object a line (build_sets.py)")
+	heldoutArms     = flag.String("vadheldout.arms", "off,on", "TestVAD_heldoutArms: the arms, each of off, on, joined (on, every span in one part) and nocond (on, without the earlier text)")
 	heldoutOut      = flag.String("vadheldout.out", "", "TestVAD_heldoutArms: the transcripts, one JSON object a line")
 )
 
@@ -300,6 +301,7 @@ type heldoutSeg struct {
 	Start float64 `json:"start"`
 	End   float64 `json:"end"`
 	Text  string  `json:"text"`
+	Ids   []int   `json:"ids"`
 }
 
 // heldoutRow is one arm's transcript of one input.
@@ -309,6 +311,17 @@ type heldoutRow struct {
 	Text     string       `json:"text"`
 	Segments []heldoutSeg `json:"segments"`
 	Spans    []vad.Span   `json:"spans,omitempty"`
+	Windows  []heldoutWin `json:"windows"`
+	Ms       int64        `json:"ms"` // the transcription's wall time, the VAD's left out: exploratory
+}
+
+// heldoutWin is one window of the long-form loop; Attempts 0 is one the silence guard passed over.
+type heldoutWin struct {
+	Seek     int     `json:"seek"`
+	Attempts int     `json:"attempts"`
+	Skipped  bool    `json:"skipped,omitempty"`
+	Prompt   int     `json:"prompt"`
+	Logprob  float64 `json:"logprob"`
 }
 
 // samples builds it's audio. The noise is uniform in [-Amp, Amp] from the LCG x = x*1664525 + 1013904223.
@@ -344,7 +357,7 @@ func (it heldoutItem) gap() []float32 {
 	return g
 }
 
-// TestVAD_heldoutArms runs the two arms of docs/measurements/is-c1-vad-heldout-2026-12/REGISTRATION.md over a manifest's
+// TestVAD_heldoutArms runs the arms of a held-out VAD check (docs/measurements/is-c1-vad-window-2026-12/REGISTRATION.md) over a manifest's
 // inputs, with Whisper's encoder and decoder both on the device, and writes every transcript for grade.py there. It grades
 // nothing. A device that declines fails the test: no input is ever transcribed on the CPU. run.sh there is the caller.
 func TestVAD_heldoutArms(t *testing.T) {
@@ -387,6 +400,12 @@ func TestVAD_heldoutArms(t *testing.T) {
 	defer out.Close()
 	rows := json.NewEncoder(out)
 	one := func(v float64) *float64 { return &v }
+	arms := strings.Split(*heldoutArms, ",")
+	for _, a := range arms {
+		if !slices.Contains([]string{"off", "on", "joined", "nocond"}, a) {
+			t.Fatalf("-vadheldout.arms: no arm %q", a)
+		}
+	}
 	n, audio, t0 := 0, 0.0, time.Now()
 	sc := bufio.NewScanner(in)
 	for sc.Scan() {
@@ -395,24 +414,33 @@ func TestVAD_heldoutArms(t *testing.T) {
 			t.Fatal(err)
 		}
 		x := it.samples(t)
-		for _, arm := range []string{"off", "on"} {
+		for _, arm := range arms {
 			o := whisper.TranscribeOptions{Task: "transcribe", ConditionOnPrev: true, SkipSilence: true, Temperatures: []float64{0, 0.2, 0.4, 0.6, 0.8, 1.0},
 				CompressionRatioThreshold: one(2.4), LogprobThreshold: one(-1), NoSpeechThreshold: one(0.6)}
 			row := heldoutRow{Name: it.Name, Arm: arm, Segments: []heldoutSeg{}}
-			if arm == "on" {
-				o.Speech, o.SpeechGap = []whisper.Span{}, whisper.SampleRate
+			if arm != "off" {
+				o.Speech, o.SpeechGap, o.SpeechSplit = []whisper.Span{}, whisper.SampleRate, whisper.SpeechSplitPause
+				if arm == "joined" {
+					o.SpeechSplit = 0
+				}
+				o.ConditionOnPrev = arm != "nocond"
 				row.Spans = vad.Segments(m.Probs(x), len(x), vad.Params{SpeechPadMs: 300})
 				for _, s := range row.Spans {
 					o.Speech = append(o.Speech, whisper.Span{Start: s.Start, End: s.End})
 				}
 			}
+			start := time.Now()
 			r, err := tr.TranscribeWith(x, o)
 			if err != nil {
 				t.Fatalf("%s, %s: %v", it.Name, arm, err)
 			}
+			row.Ms = time.Since(start).Milliseconds()
+			for _, w := range r.Windows {
+				row.Windows = append(row.Windows, heldoutWin{w.Seek, len(w.Attempts), w.Skipped, w.PromptLen, w.AvgLogprob})
+			}
 			row.Text = strings.TrimSpace(tr.Text(r.Tokens))
 			for _, s := range r.Segments {
-				row.Segments = append(row.Segments, heldoutSeg{s.Start, s.End, strings.TrimSpace(tr.Text(s.Tokens))})
+				row.Segments = append(row.Segments, heldoutSeg{s.Start, s.End, strings.TrimSpace(tr.Text(s.Tokens)), s.Tokens})
 			}
 			if err := rows.Encode(row); err != nil {
 				t.Fatal(err)
@@ -420,13 +448,13 @@ func TestVAD_heldoutArms(t *testing.T) {
 		}
 		n, audio = n+1, audio+float64(len(x))/whisper.SampleRate
 		if n%20 == 0 {
-			fmt.Fprintf(os.Stderr, "[%6.0fs] %d inputs, %.0f s of audio, both arms\n", time.Since(t0).Seconds(), n, audio)
+			fmt.Fprintf(os.Stderr, "[%6.0fs] %d inputs, %.0f s of audio, every arm\n", time.Since(t0).Seconds(), n, audio)
 		}
 	}
 	if err := sc.Err(); err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("%d inputs, %.0f s of audio, both arms, in %.0f s", n, audio, time.Since(t0).Seconds())
+	t.Logf("%d inputs, %.0f s of audio, every arm, in %.0f s", n, audio, time.Since(t0).Seconds())
 }
 
 // TestAudioTurn_resident: the tiny speech decoders' audio turns run on this backend's resident (audioturntest.Run), at the bar

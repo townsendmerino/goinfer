@@ -101,6 +101,7 @@ var Settings = []Setting{
 	{Name: "moe-cpu-misses", Flag: "moe-cpu-misses", Apps: Chat | Serve, Option: "MoECPUMisses", Default: "false", Doc: "docs/flags.md", Help: moeCPUMissesHelp},
 	{Name: "moe-cache-slots", Flag: "moe-cache-slots", Apps: Chat | Serve, Env: "GOINFER_MOE_CACHE_SLOTS", EnvRole: EnvKnob, Option: "MoECacheSlots", Default: "0", Doc: "docs/flags.md", Help: moeCacheSlotsHelp},
 	{Name: "native-experts", Flag: "native-experts", Apps: Chat | Serve, Option: "NativeExperts", Default: "true", Doc: "docs/flags.md", Help: nativeExpertsHelp},
+	{Name: "native-dense", Flag: "native-dense", Apps: Chat | Serve, Option: "NativeDense", Default: "false", Doc: "docs/flags.md", Help: nativeDenseHelp},
 	{Name: "moe-pager", Flag: "moe-pager", Apps: Chat | Serve, Option: "MoEPager", Default: "mmap", DefaultOn: map[string]string{"darwin": "pool"}, Doc: "docs/flags.md", Help: moePagerHelp},
 	{Name: "accept-slow", Flag: "accept-slow", Apps: Chat | Serve, Option: "AcceptSlowMoE", Default: "false", Doc: "docs/flags.md", Help: acceptSlowHelp},
 	{Name: "embed-int4", Flag: "embed-int4", Apps: Chat | Serve, Option: "EmbedInt4", Default: "true", Doc: "docs/flags.md", Help: embedInt4Help + "{per-model}", PerModel: "embed-int4"},

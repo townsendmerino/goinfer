@@ -25,6 +25,12 @@ var loadersExempt = map[string]string{
 	"internal/runtime/ggufconfig/sampling.go": "GGUF sampling-default metadata; no tensor or forward numerics",
 	"decoder/load_errors.go":                  "classifies a load failure for the caller; changes no loaded value",
 	"decoder/loadprofile.go":                  "load-time byte counters for diagnostics; changes no loaded value",
+	"decoder/ggufmap_darwin.go":               "read-only OS mmap flags (MAP_SHARED, VM_INHERIT_NONE) for Metal no-copy aliasing; changes no loaded byte",
+	"decoder/ggufmap_other.go":                "delegates to OpenGGUFMmap off darwin; changes no loaded byte",
+	"decoder/giwmap_darwin.go":                "read-only OS mmap/munmap syscalls; changes no loaded byte",
+	"decoder/giwmap_other.go":                 "read-only OS mmap/munmap wrapper; changes no loaded byte",
+	"decoder/giwmap_windows.go":               "read-only OS file-mapping wrapper; changes no loaded byte",
+	"internal/runtime/logs/logs.go":           "diagnostic warning output; changes no loaded value",
 }
 
 // TestParityManifest_loadersClosed is the loader twin of TestParityManifest_coreClosed: every function reachable by a

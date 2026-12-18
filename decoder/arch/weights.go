@@ -146,7 +146,7 @@ type Weights struct {
 	PerLayerProjNorm   []float32        // [HiddenSizePerLayerInput] (per_layer_proj_norm)
 
 	ST      *safetensors.SafetensorsFile // retained so alias-backed slices stay valid
-	Backing []byte                       // serialized-weights blob aliased by q8/q4 arrays (LoadSerializedWeights); keeps it reachable
+	Backing []byte                       // mapped file bytes aliased by weights (.giw weights blob, or darwin's MAP_SHARED .gguf when GGUFPath != "")
 
 	Schema *archparts.TensorSchema // resolved tensor-name schema (safetensors loads); used by compute-time LoRA to map projections → adapter deltas. nil for GGUF/serialized loads.
 

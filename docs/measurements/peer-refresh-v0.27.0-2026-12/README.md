@@ -442,6 +442,35 @@ pages), and the maintainer asked for the Phi-3 mini cells to be run again on it.
 - **If goinfer refuses again**, that is the result: the record quotes the guard's own message from the server log.
 - Nothing else changes: bands, void rule, idle gate, guard thresholds. Estimated wall about 30 minutes.
 
+### Amendment, 2026-12-18: the peers' saved prompt KV on the Apple M1 Pro's Phi-3 mini cells, before the re-run
+
+Written before the run. **Why Ollama and llama.cpp were VOID on 2026-12-17:** their own prompt caches. `llama-server`, which Ollama
+also runs, copies a finished prompt's KV into host memory, up to 8,192 MiB by default. Phi-3 mini's KV is large (1,536 MiB for 4,096
+positions), and the suite sends distinct 3,900-token prompts, so each one added 1,476 MiB.
+
+- Ollama's log shows the cache at up to 8,162 of 8,192 MiB. Its footprint rose from 2,658 to 11,165 MiB in steps of about 1,476.
+- llama.cpp's footprint rose the same way, to 11,355 MiB, and its log shows 1,476 MiB entries being dropped to make room.
+- It was not left over from the session before. The day run of 2026-12-15 did the same: Ollama's session started at 0 MB of swap and
+  grew 2,817 MB, llama.cpp's grew 1,751 MB, and both were VOID there too.
+- It was not parallel slots: Ollama ran one slot, and llama.cpp's four share one 4,096-position KV (1,536 MiB).
+- mlx-lm keeps ten prompts by default. Its cache stood at 8.26 GB when Metal ran out of memory.
+
+goinfer also saves prompt KV in host memory, and limits it to a tenth of RAM (1,638 MiB here; its log: "1464 of 1638 MiB held"). So:
+
+- **Every engine gets goinfer's limit for saved prompt KV, 1,638 MiB**, in `PHI3_NEWGUARD=1` mode: `LLAMA_ARG_CACHE_RAM=1638` for
+  `llama-server` and for Ollama's, and `--prompt-cache-bytes` at 3,174 MiB for mlx-lm, which counts the running request's KV (1,536 MiB)
+  in that figure. One full 3,900-token prompt still fits. The peers are otherwise at their defaults, and the provenance file records
+  the limits. Checked by day with one untimed load each: both `llama-server` logs read "prompt cache is enabled, size limit: 1638 MiB",
+  and mlx-lm's server starts with the flag. What the swap does over a whole session is not known until the run.
+- **What it can change in the peers' numbers:** the first-token cells' prompts are distinct, so none of them reads a saved prompt
+  under either limit. The decode cells repeat one prompt, which is still in the live slot, and their rate is timed after it. A
+  save still happens before a new prompt, as before; what differs is how many are kept. These peer rows are labelled "prompt cache
+  limited to 1,638 MiB".
+- **Unchanged:** the void rule (system swap growth above 0), the cells, the order (mlx-lm last), the context (4,096 for every engine),
+  the bands, the idle-gate cap and the binaries. If a peer's swap still grows, its cells are VOID again and that is the record.
+- **goinfer runs again in the same session**, built from the queued tree's HEAD, because a ratio needs both sides from one session. No
+  number from 2026-12-17 is paired with one from this run.
+
 ## Results
 
 ### RTX 2070 SUPER (8 GB), CUDA, 2026-12-13 (driver 620.70.06, Ryzen 9 5900XT, memory at 2,133 MT/s, boost on)

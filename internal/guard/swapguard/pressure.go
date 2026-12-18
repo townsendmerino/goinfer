@@ -334,7 +334,7 @@ func (e *PressureEvaluator) checkTrip(s probe.PressureSample, deltaIn, deltaOut 
 		return ""
 	}
 	if !e.cfg.NoIORateTrips && s.SwapIOKnown {
-		if deltaIn > e.cfg.SwapInRateLimit && e.swapInCounts(s, deltaOut) {
+		if e.swapInHarm(s, deltaIn, deltaOut) {
 			return fmt.Sprintf("active disk swap-in thrashing (+%.1f MiB in %s)", float64(deltaIn)/(1<<20), e.cfg.RateWindow)
 		}
 		if deltaOut > e.cfg.SwapOutRateLimit {
@@ -357,12 +357,12 @@ func (e *PressureEvaluator) checkTrip(s probe.PressureSample, deltaIn, deltaOut 
 	return ""
 }
 
-// swapInCounts reports whether disk swap-in in this window is evidence of harm. Serving counts it only beside swap-out in
-// the same window or kernel pressure at WARN or above: swap-in alone is also other processes reading their own pages back
-// after memory was freed, and a serving guard tripped or held shut on it refuses every request while nothing is short of
-// memory. The load guard counts it always. docs/code-notes/guards.md, "What trips".
-func (e *PressureEvaluator) swapInCounts(s probe.PressureSample, deltaOut int64) bool {
-	return e.cfg.Mode != PressureModeServing || deltaOut > 0 || s.Level >= probe.PressureWarn
+// swapInHarm reports whether disk swap-in in this window is evidence of harm, the one condition for it to trip and to break
+// calm: over the limit and, when serving, beside swap-out in the same window or kernel pressure at WARN or above. Swap-in
+// alone is also other processes reading their own pages back after memory was freed, and a serving guard tripped or held
+// shut on it refuses every request while nothing is short of memory. docs/code-notes/guards.md, "What trips".
+func (e *PressureEvaluator) swapInHarm(s probe.PressureSample, deltaIn, deltaOut int64) bool {
+	return deltaIn > e.cfg.SwapInRateLimit && (e.cfg.Mode != PressureModeServing || deltaOut > 0 || s.Level >= probe.PressureWarn)
 }
 
 // isCalm reports whether nothing is going wrong at this poll. WARN by itself is calm, as it does not trip by itself.
@@ -377,7 +377,7 @@ func (e *PressureEvaluator) isCalm(s probe.PressureSample, deltaIn, deltaOut, de
 		return false
 	case s.PSIKnown && (s.PSISomeAvg10 >= 5.0 || s.PSIFullAvg10 >= 1.0):
 		return false
-	case !s.ZramOnly && (deltaOut > 0 || deltaIn > 0 && e.swapInCounts(s, deltaOut)):
+	case !s.ZramOnly && (deltaOut > 0 || e.swapInHarm(s, deltaIn, deltaOut)):
 		return false
 	case deltaUsed > swapGrowthActive:
 		return false
