@@ -1,0 +1,5 @@
+cut pauses of 2 s or more in the clean set: 0
+VAD off: last segment ends over 2 s before the VAD's last span
+VAD on: last segment ends over 2 s before the VAD's last span
+  422-122949-0009: 22.2 s short, 72 words lost, ends on a single timestamp: 'Or he will even say,'
+  6345-93306-0022: 4.2 s short, 16 words lost, ends on a single timestamp: 'and cold it was. Then it was taken away.'
