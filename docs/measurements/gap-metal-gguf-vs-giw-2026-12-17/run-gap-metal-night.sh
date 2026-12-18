@@ -60,8 +60,12 @@ others=$( { ps -Ao pid=,comm= | awk '{n=split($2,a,"/"); if (a[n] ~ /^(serve.*|g
 [ -z "$others" ] || refuse "another server or test process is active: $(echo "$others" | cut -c1-160 | tr '\n' ';')"
 
 ac=$(pmset -g batt | grep -q "AC Power" && echo yes || echo no)
-if [ "$SMOKE" != 1 ] && [ "$ac" != yes ]; then
+lpm=$(pmset -g | awk '/lowpowermode/{print $2}')
+if [ "$SMOKE" != 1 ] && [ "${GAP_DAY:-0}" != 1 ] && [ "$ac" != yes ]; then
   refuse "Mac is not on AC power"
+fi
+if [ "${GAP_DAY:-0}" = 1 ] && [ "${lpm:-0}" != 0 ]; then
+  refuse "Mac is in Low Power Mode ($lpm)"
 fi
 
 # Checkout latest origin/main in an isolated build worktree so tonight's merged zero-copy / chat / constrain slices are included.
