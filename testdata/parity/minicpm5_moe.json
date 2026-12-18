@@ -12,7 +12,7 @@
     "internal/runtime/ggufconfig/minicpm5.go",
     "decoder/config/mlp_layer_types.go"
   ],
-  "deps_hash": "sha256:e4f33649a5db0a14c2f39c21714613ffdf309f2498f2ed9f06611f0fd0bc009a",
+  "deps_hash": "sha256:288f49a659975d7a1dcde2aca5c087cfbf1479d4c17a06a04abc1ad043eaa818",
   "status": "experimental",
   "validated_at": "63d9a64ad",
   "date": "2026-12-14",
