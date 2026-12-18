@@ -1,0 +1,9 @@
+whisper_print_timings:     load time =   753.98 ms
+whisper_print_timings:     fallbacks =   0 p /   0 h
+whisper_print_timings:      mel time =   422.70 ms
+whisper_print_timings:   sample time =   519.37 ms /     1 runs (   519.37 ms per run)
+whisper_print_timings:   encode time =  1929.56 ms /    73 runs (    26.43 ms per run)
+whisper_print_timings:   decode time =  3532.75 ms /  1489 runs (     2.37 ms per run)
+whisper_print_timings:   batchd time =   225.46 ms /   292 runs (     0.77 ms per run)
+whisper_print_timings:   prompt time =     0.00 ms /     1 runs (     0.00 ms per run)
+whisper_print_timings:    total time =  7436.79 ms
