@@ -18,13 +18,13 @@ here compiles.
 Requires Go 1.27 or newer. From inside your own module (`go mod init …` first):
 
 ```bash
-go get github.com/townsendmerino/goinfer/infer@latest
+go get github.com/townsendmerino/goinfer/decoder@latest github.com/townsendmerino/goinfer/tokenizer@latest
 ```
 
 Name the packages you import, as above. A `go get` of the bare module path, with no package,
 records the requirement but does not fetch enough to build against, and the next build fails
 with `missing go.sum entry for module providing package …`. One command like the one above is
-enough for every other package in the module (`decoder`, `chat`, `constrain`, …).
+enough for every other package in the module (`infer`, `chat`, `constrain`, …).
 
 You also need a model file. Any GGUF of a [supported family](https://goinfer.dev/models/)
 works; `goinfer-chat pull qwen2.5-coder-0.5b` fetches a small one.
