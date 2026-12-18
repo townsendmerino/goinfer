@@ -42,6 +42,6 @@ Reported, not graded: windows decoded and time per arm (exploratory), and where 
 **Stopping rule.** One run. No re-run to move the verdict, and no bar changed after data. A crash, or a device that declines,
 is fixed and the run repeated whole, and RESULTS.md lists it.
 
-**Known before this.** On the held-out quiet set, already used, the on arm lost 28 words and the off arm 31 (#1886). `run.sh smoke` runs 12 of those inputs.
+**Known before this.** On the held-out quiet set, already used, the on arm lost 28 words and the off arm 31 (#1886). `run.sh smoke` ran 12 of those inputs on the pinned binary, with the same texts, tokens and windows.
 
 `run.sh window`, under the timing lock held exclusively, by day: about 50 minutes.
