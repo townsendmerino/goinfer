@@ -7,7 +7,7 @@ import (
 
 // TestTemplate_ToolGrammar: the auto-mode tool masker leaves prose alone and arms once the template's call opener is written
 // (ChatML), arms on a call object's name key for a family with no opener (Llama 3), and is refused for a template with no
-// JSON call form (Gemma 4).
+// call form to hold a reply to (GLM-4.5, whose string arguments are bare text).
 func TestTemplate_ToolGrammar(t *testing.T) {
 	tokens := [][]byte{[]byte("Sure"), []byte(","), []byte(" here"), []byte("<tool_call>"), []byte("\n"), []byte(`{"name": "`), []byte("x")}
 	tools := []Tool{{Name: "lookup", Parameters: json.RawMessage(`{"type":"object","properties":{"q":{"type":"string"}}}`)}}
@@ -34,7 +34,7 @@ func TestTemplate_ToolGrammar(t *testing.T) {
 		t.Errorf("Llama 3: not armed on an output that begins with a call's name key (err %v)", err)
 	}
 
-	if _, err := Gemma4().ToolGrammar(tools, tokens, nil); err == nil {
-		t.Error("Gemma 4 has no JSON call form; ToolGrammar should refuse it")
+	if _, err := Glm45().ToolGrammar(tools, tokens, nil); err == nil {
+		t.Error("GLM-4.5's calls cannot be constrained; ToolGrammar should refuse it")
 	}
 }

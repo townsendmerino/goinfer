@@ -550,8 +550,9 @@ reports the whole prompt as `input_tokens` and no `cache_read_input_tokens`. Its
 whole-message total that replaces `message_start`'s, which is how the Anthropic SDKs accumulate it. The vision route and
 message batches report it the same way. Until 2026-10-16, `input_tokens` was the whole prompt and no reuse was reported.
 
-**What `tool_choice` actually constrains** (N-18, closed 2026-09-24): on the families with a JSON call form — chatml and mellum2
-(`<tool_call>`), mistral (`[TOOL_CALLS]`) and llama3 (bare JSON) — a tool call cannot be malformed and cannot name a tool you did not
+**What `tool_choice` actually constrains** (N-18, closed 2026-09-24): on the families whose call form a grammar holds — chatml and mellum2
+(`<tool_call>`), mistral and ministral (`[TOOL_CALLS]`), llama3 and llama4 (bare JSON), deepseek_v3, phi4_mini, gemma4 and gpt-oss
+(each its own markup) — a tool call cannot be malformed and cannot name a tool you did not
 supply, with any number of tools:
 - a NAMED tool (`{"type":"tool","name":…}`, OpenAI's `{"type":"function",…}`) is constrained to that tool from the first token, and
   naming a function that is not in `tools` is a 400;
@@ -563,13 +564,13 @@ supply, with any number of tools:
   until the call's opener and then takes the constrained path a non-speculating server takes (plain constrained decoding, which on
   a GPU-resident server does not speculate) for the rest of the turn: a prose answer keeps its drafter and comes back unchanged.
 
-**On a family with no JSON call form** (Gemma 4, gpt-oss, a ChatML model under `-tool-format template`), a call is parsed, not
+**On a family with no such form** (GLM-4.5, a ChatML model under `-tool-format template`), a call is parsed, not
 constrained. A named tool is a 400. `required` / `any` runs unconstrained and is checked once the reply is parsed: a reply with no
 call is an error (a 500, or an error event on a stream), never prose, and no prose streams before the check.
 
 **How each model enforces a forced call** is in its `/v1/models` entry (and `/health`) as `forced_tool_call`:
-- `grammar`: chatml, mellum2, mistral and llama3, as above;
-- `post-check`: a family with no JSON call form;
+- `grammar`: the families listed above;
+- `post-check`: a family whose call is only parsed;
 - `off`: `GOINFER_TOOL_UNION=0`, where `required` / `any` over several tools is neither constrained nor checked.
 The field is absent for a model whose template takes no tools.
 
@@ -592,7 +593,7 @@ So an agent's real tool list (opencode's tools use `maximum` and `exclusiveMinim
 tool list that still cannot be constrained is reported on stderr, once per reason, and those calls are parsed only.
 `response_format: json_schema` stays strict: an unsupported keyword there is a 400.
 
-Families without a JSON call form (Gemma 4's own call syntax, gpt-oss's channel message, and families with no tool template) are parsed only. This constrains the
+Families without a constrainable call form (GLM-4.5's XML, Qwen3.5's own XML form) are parsed only. This constrains the
 call's FORM, not the model's choice of tool. `GOINFER_TOOL_UNION=0` turns the multi-tool constraint off. Measured in
 `docs/measurements/tool-union-2026-09-24.md`: on the Qwen2.5-7B agent transcript that produced 14 unusable calls and 10 calls with
 invalid arguments in 111, it produced none. (This paragraph previously said that with two or more tools the output was not
@@ -1240,9 +1241,9 @@ to ignore.**
   every other family. Tools are declared in the developer message the way the model's own template writes them — a TypeScript-like
   `namespace functions { … }` — and a call and its result replay as the template renders them; both are pinned byte for byte against
   HuggingFace's rendering of the template from the GGUF, quirks included. Limits, stated plainly:
-  - **A call's form is parsed, not constrained.** gpt-oss's call is a channel message, not a JSON wrapper a grammar can govern, so a
-    named `tool_choice` is a 400 (as for Gemma 4) and `required` / `auto` run unconstrained. A `required` reply that holds no call
-    is an error (`forced_tool_call` `post-check`). An argument object that is not valid JSON is left out rather than passed on.
+  - **A forced call skips the reasoning.** A named `tool_choice` or `required` holds the reply to the call message from its first
+    token, so there is no analysis before it. Under `auto` the model reasons first, and the call is constrained from
+    `to=functions.` in its header (the name to an offered tool, the body to its schema).
   - **Prose is buffered, not streamed** on a tool-capable request; the reasoning still streams as `reasoning_content`.
   - Only `functions.NAME` recipients are calls: gpt-oss's built-in `browser` and `python` are never declared and are ignored if the
     model reaches for them. The model stops at the first call, so parallel calls in one turn do not occur; a history that carries

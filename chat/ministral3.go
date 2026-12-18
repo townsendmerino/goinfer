@@ -40,9 +40,9 @@ func (ministral3Encoding) ParseTools(out string, _ []Tool) ([]ToolCall, string) 
 
 func (ministral3Encoding) ToolCallOpener() (string, bool) { return ministral3.CallOpen, true }
 
-func (ministral3Encoding) CallsGrammar(tools []constrain.ToolSpec, _ bool) (constrain.Grammar, string, error) {
+func (ministral3Encoding) CallsGrammar(tools []constrain.ToolSpec, _ bool) (constrain.Grammar, []string, error) {
 	g, err := constrain.NamedToolCallsGrammar(tools, ministral3.CallWrap)
-	return g, ministral3.CallOpen, err
+	return g, []string{ministral3.CallOpen}, err
 }
 
 // ministralFor is Ministral for a "[SYSTEM_PROMPT]" template t ("" for a checkpoint without one). Earlier Mistral releases
