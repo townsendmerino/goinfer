@@ -125,7 +125,7 @@ type fitCheck struct {
 	// -stream-weights only has anything to do for a .gguf source.
 	isGGUF bool
 
-	// needCanonical is wantsCanonicalInt4 for this load: whether an int4 weight is priced with its canonical copy beside the repack.
+	// needCanonical is wantsCanonicalInt4 for this load, as far as the backend's name says (statesCPU): whether an int4 weight is priced with its canonical copy beside the repack.
 	needCanonical bool
 }
 
@@ -429,13 +429,21 @@ func estimateGGUFWeightBytes(path string, q quantMode) int64 {
 // estimateGGUFWeightBreakdown is estimateGGUFWeightBytes plus the share of it that is routed-expert
 // weight (GGUF names carry "_exps"; the small per-expert bias tables are left out).
 func estimateGGUFWeightBreakdown(path string, q quantMode) (total, experts int64) {
-	total, experts, _ = estimateGGUFWeightBreakdownWith(path, q, true, false, false, nil)
+	total, experts, _ = estimateGGUFWeightBreakdownWith(path, q, ggufPricing{needCanonical: true}, nil)
 	return total, experts
 }
 
-// estimateGGUFWeightBreakdownWith: under native (Options.NativeExperts) an expert tensor kept as stored is priced at its stored
-// bytes, and native is that share of experts; needCanonical is quantBytesPerElemFor's. A CUDA expert cache fills its slots from the mapping and pins no copy of it.
-func estimateGGUFWeightBreakdownWith(path string, q quantMode, needCanonical, q4kAsInt4, nativeExp bool, seams *loadSeams) (total, experts, native int64) {
+// ggufPricing is how a load keeps a GGUF's matrices, where that changes their price.
+type ggufPricing struct {
+	needCanonical bool // quantBytesPerElemFor's
+	q4kAsInt4     bool // price every matrix of a q4k load at int4
+	// native (Options.NativeExperts) prices an expert tensor kept as stored at its stored bytes. A CUDA expert cache fills its slots
+	// from the mapping and pins no copy of it.
+	native bool
+}
+
+// estimateGGUFWeightBreakdownWith is estimateGGUFWeightBreakdown under p and a load's seams; native is the share of experts kept as stored.
+func estimateGGUFWeightBreakdownWith(path string, q quantMode, p ggufPricing, seams *loadSeams) (total, experts, native int64) {
 	g, err := OpenGGUFMmap(path)
 	if err != nil {
 		return 0, 0, 0 // unknown ⇒ proceed
@@ -445,13 +453,13 @@ func estimateGGUFWeightBreakdownWith(path string, q quantMode, needCanonical, q4
 	// (q4kKeptBytes), every other matrix at int8 W8A8, which q4k makes of them (streamQuantizedRow4).
 	r := fitRates(q, seams)
 	price := q
-	if q == quantQ4K && !q4kAsInt4 {
+	if q == quantQ4K && !p.q4kAsInt4 {
 		price = quantInt8I8
 		r.Kept = func(name string, dims []int) (float64, bool) { return q4kKeptBytes(g, name, dims) }
 	}
-	r.Matrix = quantBytesPerElemFor(price, needCanonical)
+	r.Matrix = quantBytesPerElemFor(price, p.needCanonical)
 	ggufArch, _ := g.Str("general.architecture")
-	if nativeExp {
+	if p.native {
 		r.Kept = wbuild.NativeExpertPricer(g, &native)
 	}
 	total, experts = fit.GGUFWeightBytes(g.Names(), g.Dims, ggufArch, r)
@@ -568,12 +576,11 @@ func fitCheckForAt(path, quantName string, quant quantMode, opts Options, read f
 		quantName = "f32"
 	}
 	f := &fitCheck{
-		name:       filepath.Base(path),
-		quant:      quantName,
-		availBytes: read(),
-		noGuard:    loadKnob(opts, knobNoFitGuard) != "",
-		// The plain CPU backend has none of the interfaces wantsCanonicalInt4 asks of the built one.
-		needCanonical: wantsCanonicalInt4(opts.Backend, nil),
+		name:          filepath.Base(path),
+		quant:         quantName,
+		availBytes:    read(),
+		noGuard:       loadKnob(opts, knobNoFitGuard) != "",
+		needCanonical: !statesCPU(opts.Backend),
 	}
 	f.kvF16 = opts.KVPrecision == "f16"
 	f.kvI8 = opts.KVQuant == "i8"
@@ -581,7 +588,7 @@ func fitCheckForAt(path, quantName string, quant quantMode, opts Options, read f
 		f.isGGUF = true
 		opts.NativeExperts, opts.NativeExpertsDefault = NativeExpertsFor(path, opts), false
 		var expertBytes, native int64
-		f.weightBytes, expertBytes, native = estimateGGUFWeightBreakdownWith(path, quant, f.needCanonical, false, opts.NativeExperts, opts.seams)
+		f.weightBytes, expertBytes, native = estimateGGUFWeightBreakdownWith(path, quant, ggufPricing{needCanonical: f.needCanonical, native: opts.NativeExperts}, opts.seams)
 		expertBytes -= native // the cache pins a copy of the re-packed experts only
 		if peak := buildDemandFor(nil, opts, f.weightBytes, expertBytes, true).HostBuildPeak; peak > 0 {
 			f.expertBytes = expertBytes
