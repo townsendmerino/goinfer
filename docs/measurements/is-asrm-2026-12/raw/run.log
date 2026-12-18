@@ -1,0 +1,39 @@
+IS-ASRM run start 2026-12-18 11:47:28 PST loadavg 3.70 4.92 4.49 1/1567 3496278 out /home/francis/goinfer-logs/is-asrm-2026-12/20261218T1147-run
+immich_server
+immich_machine_learning
+immich_redis Up 5 days (healthy)
+immich_postgres Up 5 days
+IS-ASRM preflight start 2026-12-18 11:47:29 PST goinfer 34fdbbc0e llama.cpp v1.2.0 7b923e60af99239b876f33c192b736623ab573cf load 3.70 4.92 4.49 1/1568 3496344
+gpu compute apps at start: [(2110, 117, '/usr/bin/kwin_wayland')]
+SMOKE PASS pre-qwen 11:47:29-11:47:35 load 3.48 memavail 58409 MiB outside -0.15 cores | rtf 8.183 wall 0.716 s | hwm 2090 MiB gpu 5002 MiB | ok
+  qwen: int8 head, on the GPU True: {'encoder': ['cuda'], 'declined': False, 'decode': {'on the resident path (prefill resident)': 2}, 'encodes': 2, 'encode_s': 0.6}
+SMOKE PASS pre-qwen-otherhead 11:47:35-11:47:41 load 3.68 memavail 58420 MiB outside -0.25 cores | rtf 8.588 wall 0.682 s | hwm 1940 MiB gpu 4936 MiB | ok
+  qwen-otherhead: int4 head, on the GPU True: {'encoder': ['cuda'], 'declined': False, 'decode': {'on the resident path (prefill resident)': 2}, 'encodes': 2, 'encode_s': 0.6}
+SMOKE PASS pre-voxtral 11:47:41-11:47:56 load 3.09 memavail 56623 MiB outside -0.05 cores | rtf 3.422 wall 1.711 s | hwm 6418 MiB gpu 6458 MiB | ok
+  voxtral: int8 head, on the GPU True: {'encoder': ['cuda (layers streamed from host, one at a time)'], 'declined': False, 'decode': {'on the resident path (prefill resident)': 2}, 'encodes': 2, 'encode_s': 0.9}
+IS-ASRM run start 2026-12-18 11:47:56 PST goinfer 34fdbbc0e llama.cpp v1.2.0 7b923e60af99239b876f33c192b736623ab573cf load 3.09 4.68 4.42 1/1565 3496695
+gpu compute apps at start: [(2110, 117, '/usr/bin/kwin_wayland')]
+the default head is int8: that is the graded arm
+PASS qwen3-asr-0.6b-cuda-G1 11:47:56-11:49:00 load 2.92 memavail 58423 MiB outside -0.22 cores | rtf 8.231 wall 58.442 s | hwm 2710 MiB gpu 5012 MiB | ok
+  elapsed 1.1 min
+PASS qwen3-asr-0.6b-cuda-P2 11:49:00-11:49:18 load 6.04 memavail 59107 MiB outside -0.01 cores | rtf 32.042 wall 15.013 s | hwm 2097 MiB gpu 2722 MiB | ok
+  elapsed 1.4 min
+PASS qwen3-asr-0.6b-cuda-P3 11:49:18-11:49:35 load 4.92 memavail 59093 MiB outside -0.0 cores | rtf 31.949 wall 15.056 s | hwm 2098 MiB gpu 2722 MiB | ok
+  elapsed 1.7 min
+PASS qwen3-asr-0.6b-cuda-G4 11:49:35-11:50:39 load 3.81 memavail 58389 MiB outside -0.26 cores | rtf 8.193 wall 58.711 s | hwm 2718 MiB gpu 5010 MiB | ok
+  elapsed 2.7 min
+PASS qwen3-asr-0.6b-cuda-int4head1 11:50:39-11:51:44 load 4.28 memavail 58423 MiB outside -0.26 cores | rtf 8.165 wall 58.911 s | hwm 2639 MiB gpu 4940 MiB | ok
+  elapsed 3.8 min
+PASS qwen3-asr-0.6b-cuda-int4head2 11:51:44-11:52:48 load 2.11 memavail 58488 MiB outside -0.26 cores | rtf 8.182 wall 58.793 s | hwm 2623 MiB gpu 4964 MiB | ok
+  elapsed 4.9 min
+PASS voxtral-mini-3b-cuda-V1 11:52:48-11:55:08 load 6.65 memavail 56664 MiB outside -0.03 cores | rtf 3.796 wall 126.732 s | hwm 8405 MiB gpu 6458 MiB | ok
+  elapsed 7.2 min
+RUN END 7.2 min; passes with an error: 0
+IS-ASRM run end 2026-12-18 11:55:08 PST rc=0; cells: /home/francis/goinfer-logs/is-asrm-2026-12/20261218T1147-run/cells.jsonl
+immich_server
+immich_machine_learning
+immich_machine_learning Up 4 days
+immich_redis Up 5 days (healthy)
+immich_postgres Up 5 days
+immich_server Up 4 days
+immich resumed 2026-12-18 11:55:08 PST

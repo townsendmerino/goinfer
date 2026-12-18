@@ -1,0 +1,26 @@
+4 passes; void or failed passes are listed, never averaged
+
+qwen3-asr-0.6b on cuda
+  G1   goinfer      rtf 8.231 load 2.92 memavail 58423 MiB outside -0.22 hwm 2710 MiB gpu 5012 MiB ok
+  G4   goinfer      rtf 8.193 load 3.81 memavail 58389 MiB outside -0.26 hwm 2718 MiB gpu 5010 MiB ok
+  P2   llama.cpp    rtf 32.042 load 6.04 memavail 59107 MiB outside -0.01 hwm 2097 MiB gpu 2722 MiB ok
+  P3   llama.cpp    rtf 31.949 load 4.92 memavail 59093 MiB outside -0.0 hwm 2098 MiB gpu 2722 MiB ok
+  RTF goinfer 8.23 / 8.19, llama.cpp 32.04 / 31.95; pass spread goinfer 0.5%, peer 0.3%
+  r = 0.257 -> BEHIND
+  WER goinfer 4.43%, llama.cpp 4.17%, difference +0.26 points
+  texts identical across an engine's two passes: goinfer True, peer True
+  peak RSS MiB goinfer 2718, peer 2098; peak device MiB goinfer 5012, peer 2722
+
+Every pass, word errors of 1150:
+  qwen3-asr-0.6b-cuda-G1       RUN      rtf 8.231 wall 58.442 s, 73 clips, errors 51 (4.43%), load 2.92, outside -0.22, hwm 2710 MiB, gpu 5012 MiB, VmSwap 0 MiB, system swap 4173 -> 4173 MiB
+      int8 head, ON THE GPU: encoder ['cuda'], decode {'on the resident path (prefill resident)': 74}, encoder 49.8 s over 73 timed clips
+  qwen3-asr-0.6b-cuda-P2       RUN      rtf 32.042 wall 15.013 s, 73 clips, errors 48 (4.17%), load 6.04, outside -0.01, hwm 2097 MiB, gpu 2722 MiB, VmSwap 0 MiB, system swap 4173 -> 4173 MiB
+  qwen3-asr-0.6b-cuda-P3       RUN      rtf 31.949 wall 15.056 s, 73 clips, errors 48 (4.17%), load 4.92, outside -0.0, hwm 2098 MiB, gpu 2722 MiB, VmSwap 0 MiB, system swap 4173 -> 4173 MiB
+  qwen3-asr-0.6b-cuda-G4       RUN      rtf 8.193 wall 58.711 s, 73 clips, errors 51 (4.43%), load 3.81, outside -0.26, hwm 2718 MiB, gpu 5010 MiB, VmSwap 0 MiB, system swap 4173 -> 4173 MiB
+      int8 head, ON THE GPU: encoder ['cuda'], decode {'on the resident path (prefill resident)': 74}, encoder 50.2 s over 73 timed clips
+  qwen3-asr-0.6b-cuda-int4head1 UNGRADED rtf 8.165 wall 58.911 s, 73 clips, errors 63 (5.48%), load 4.28, outside -0.26, hwm 2639 MiB, gpu 4940 MiB, VmSwap 0 MiB, system swap 4173 -> 4173 MiB
+      int4 head, ON THE GPU: encoder ['cuda'], decode {'on the resident path (prefill resident)': 74}, encoder 50.5 s over 73 timed clips
+  qwen3-asr-0.6b-cuda-int4head2 UNGRADED rtf 8.182 wall 58.793 s, 73 clips, errors 63 (5.48%), load 2.11, outside -0.26, hwm 2623 MiB, gpu 4964 MiB, VmSwap 0 MiB, system swap 4173 -> 4173 MiB
+      int4 head, ON THE GPU: encoder ['cuda'], decode {'on the resident path (prefill resident)': 74}, encoder 50.5 s over 73 timed clips
+  voxtral-mini-3b-cuda-V1      UNGRADED rtf 3.796 wall 126.732 s, 73 clips, errors 41 (3.57%), load 6.65, outside -0.03, hwm 8405 MiB, gpu 6458 MiB, VmSwap 0 MiB, system swap 4173 -> 4173 MiB
+      int8 head, ON THE GPU: encoder ['cuda (layers streamed from host, one at a time)'], decode {'on the resident path (prefill resident)': 74}, encoder 69.6 s over 73 timed clips

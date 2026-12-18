@@ -3,6 +3,9 @@
 Run on the night of 2026-12-17/18 under [`REGISTRATION.md`](REGISTRATION.md), with the harness [`README.md`](README.md) describes. Graded
 by `grade.py`, unchanged; its output is [`raw/grade.txt`](raw/grade.txt).
 
+**Superseded in one row, 2026-12-18:** Qwen3-ASR on CUDA was measured again once it ran on the GPU, and read r = 0.257, still BEHIND:
+[`../is-asrm-2026-12/RESULTS.md`](../is-asrm-2026-12/RESULTS.md). This page stays as measured.
+
 **Answer.** goinfer build `1e7eb2e20` is **BEHIND** in all six graded cells. On CUDA it runs at 0.25 of whisper.cpp's speed on
 Whisper small, 0.17 on large-v3-turbo, and 0.08 of llama.cpp's on Qwen3-ASR 0.6B. On the CPU it runs at 0.62, 0.92 and 0.64.
 Accuracy is close: no WER difference reaches the registered 1.0 point. Voxtral Mini has no peer reading, because llama.cpp refuses

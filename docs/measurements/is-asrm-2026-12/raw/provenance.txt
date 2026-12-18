@@ -1,0 +1,16 @@
+date: 2026-12-18 11:47:29 PST
+7.3.4-202.nobara.fc44.x86_64
+driver: 620.70.06
+NVIDIA GeForce RTX 2070 SUPER, 8192 MiB, 535 MiB, 59.50, 1935 MHz
+gpu compute apps:
+2110, 117 MiB, /usr/bin/kwin_wayland
+goinfer 34fdbbc0e
+	build	vcs.revision=34fdbbc0ec07479cb850cf5b870f8a9a464e7747
+	build	vcs.time=2026-12-18T19:42:58Z
+	build	vcs.modified=false
+5a2b749a261e91c9  /home/francis/goinfer-work/is-asrm/bin/serve-cuda-34fdbbc0e
+d792d65c500dfaa9  /home/francis/goinfer-work/is-b6/peers/llama.cpp/build-cuda/bin/llama-server
+llama.cpp 7b923e60af99239b876f33c192b736623ab573cf
+-rw-r--r-- 1 francis francis  378575648 Dec 17 08:26 /home/francis/models/is-b6-peers/qwen3-asr-0.6b-gguf/mmproj-qwen3-asr-0.6b.gguf
+-rw-r--r-- 1 francis francis 1509343584 Dec 17 08:25 /home/francis/models/is-b6-peers/qwen3-asr-0.6b-gguf/qwen3-asr-0.6b.gguf
+at the end: 66.41, 1920 MHz, 535 MiB
