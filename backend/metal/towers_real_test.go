@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"testing"
@@ -265,8 +266,10 @@ func TestWhisperSmall_clipsOnMetal(t *testing.T) {
 }
 
 // attachMetal puts tr's encoder and decoder on Metal as serve does, the encoder first; the encoder's device is closed with the test.
+// It returns the CPU pass's garbage to the system before that, because the memory guard prices each half against what is free.
 func attachMetal(t *testing.T, tr *whisper.Transcriber) {
 	t.Helper()
+	debug.FreeOSMemory()
 	dev, err := multimodal.UseWhisperDevice("metal", tr.Enc)
 	if err != nil {
 		t.Fatalf("the Metal encoder declined: %v", err)
