@@ -3,7 +3,6 @@ package audio
 import (
 	"fmt"
 	"math"
-	"runtime"
 	"sync"
 )
 
@@ -158,31 +157,30 @@ func WhisperFeaturesWindows(samples []float32, mels int) ([][]float32, error) {
 
 // whisperLogMel is the STFT, power spectrum, mel projection and log10 of an already centre-padded signal x (len >= 400): [mels][frames] float32, frames = 1 + (len(x)-400)/160, the
 // last of them not yet dropped. It is the part Whisper's extractor and Qwen3-ASR's share; the padding around it differs.
-// The frames are split over GOMAXPROCS goroutines; the result does not depend on the split.
+// Work whose result is known is skipped, with the same bits: a frame of zeros (most of a short clip padded to 30 s) has every mel at the floor, and a
+// mel's zero weights add nothing to its sum.
 func whisperLogMel(x []float64, mels, defect int) ([]float32, int) {
 	window := whisperHann(defect == whisperDefectSymmetricHann)
 	bank := whisperMelBank(mels, defect == whisperDefectHTK)
-	frames := 1 + (len(x)-whisperNFFT)/whisperHop
-	logmel := make([]float32, mels*frames)
-	workers := min(runtime.GOMAXPROCS(0), frames)
-	var wg sync.WaitGroup
-	for w := range workers {
-		wg.Go(func() {
-			whisperLogMelFrames(x, window, bank, mels, frames, w*frames/workers, (w+1)*frames/workers, defect, logmel)
-		})
+	band := make([][2]int, mels) // the bins [from, to) outside which a mel's weights are zero
+	for m := range band {
+		band[m] = nonzeroSpan(bank[m*whisperBins : (m+1)*whisperBins])
 	}
-	wg.Wait()
-	return logmel, frames
-}
-
-// whisperLogMelFrames fills frames [f0, f1) of logmel ([mels][frames]). A frame reads only its own 400 samples of x and writes only its own column.
-func whisperLogMelFrames(x, window, bank []float64, mels, frames, f0, f1, defect int, logmel []float32) {
+	silent := float32(math.Log10(whisperMelFloor))
+	frames := 1 + (len(x)-whisperNFFT)/whisperHop
 	spec := make([]float64, whisperBins)
+	logmel := make([]float32, mels*frames)
 	buf := make([]complex128, whisperNFFT)
 	out := make([]complex128, whisperNFFT)
 	tmp := make([]complex128, whisperNFFT)
-	for f := f0; f < f1; f++ {
+	for f := range frames {
 		fr := x[f*whisperHop : f*whisperHop+whisperNFFT]
+		if sp := nonzeroSpan(fr); sp[0] == sp[1] {
+			for m := range mels {
+				logmel[m*frames+f] = silent
+			}
+			continue
+		}
 		for i := range buf {
 			buf[i] = complex(fr[i]*window[i], 0)
 		}
@@ -197,11 +195,11 @@ func whisperLogMelFrames(x, window, bank []float64, mels, frames, f0, f1, defect
 				spec[k] = h * h
 			}
 		}
-		for m := range mels {
-			row := bank[m*whisperBins : (m+1)*whisperBins]
+		for m, b := range band {
+			in := spec[b[0]:b[1]]
 			var s float64
-			for k, v := range row {
-				s += v * spec[k]
+			for k, v := range bank[m*whisperBins+b[0] : m*whisperBins+b[1]] {
+				s += v * in[k]
 			}
 			if s < whisperMelFloor {
 				s = whisperMelFloor
@@ -209,6 +207,22 @@ func whisperLogMelFrames(x, window, bank []float64, mels, frames, f0, f1, defect
 			logmel[m*frames+f] = float32(math.Log10(s)) // cast to float32 here, as np.asarray(spectrogram, float32) does
 		}
 	}
+	return logmel, frames
+}
+
+// nonzeroSpan is the smallest [from, to) that holds every nonzero element of v, and [0, 0) when there is none.
+func nonzeroSpan(v []float64) [2]int {
+	from, to := 0, len(v)
+	for from < to && v[from] == 0 {
+		from++
+	}
+	if from == to {
+		return [2]int{}
+	}
+	for v[to-1] == 0 {
+		to--
+	}
+	return [2]int{from, to}
 }
 
 // whisperHann is np.hanning(401)[:-1], the periodic Hann the extractor uses (window_function(400, "hann")), or the symmetric np.hanning(400) for the planted defect.
