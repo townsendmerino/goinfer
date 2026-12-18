@@ -197,6 +197,12 @@ func WeightBytesSplit(w *darch.Weights, in func([]byte) bool) (dense, mmapDense 
 	count := func(mat *linalg.WeightMat) {
 		dense += WMBytes(mat)
 		mmapDense += MmapAliasedBytes(mat, in)
+		if _, raw, _, ok := mat.GGML(); ok { // Options.NativeDense
+			dense += int64(len(raw))
+			if in != nil && in(raw) {
+				mmapDense += int64(len(raw))
+			}
+		}
 	}
 	count(&w.Embed)
 	count(&w.LMHead)

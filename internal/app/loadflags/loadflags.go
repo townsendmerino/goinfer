@@ -46,6 +46,7 @@ type Flags struct {
 	MoECacheSlots      int                 // --moe-cache-slots
 	NativeExperts      bool                // --native-experts
 	NativeExpertsSet   bool                // --native-experts was given on the command line, not left at its default
+	NativeDense        bool                // --native-dense
 	MoEPager           string              // --moe-pager
 	AcceptSlow         bool                // --accept-slow
 	EmbedInt4          bool                // --embed-int4
@@ -98,6 +99,7 @@ func register(fs *flag.FlagSet, app App, goos string, ggufDirect bool) *Flags {
 	fs.IntVar(&f.MoECacheSlots, "moe-cache-slots", intDef("moe-cache-slots"), use("moe-cache-slots"))
 	f.NativeExperts = boolDef("native-experts")
 	fs.Var(givenBool{&f.NativeExperts, &f.NativeExpertsSet}, "native-experts", use("native-experts"))
+	fs.BoolVar(&f.NativeDense, "native-dense", boolDef("native-dense"), use("native-dense"))
 	fs.StringVar(&f.MoEPager, "moe-pager", def("moe-pager"), use("moe-pager"))
 	fs.BoolVar(&f.AcceptSlow, "accept-slow", boolDef("accept-slow"), use("accept-slow"))
 	fs.Var(embedInt4Flag{f}, "embed-int4", use("embed-int4"))
@@ -192,6 +194,7 @@ func Resolve(f Flags, m Machine, ov Overrides) decoder.Options {
 		MoECacheSlots:          f.MoECacheSlots,
 		NativeExperts:          f.NativeExperts,
 		NativeExpertsDefault:   !f.NativeExpertsSet,
+		NativeDense:            f.NativeDense,
 		MoEPager:               f.MoEPager,
 		AcceptSlowMoE:          f.AcceptSlow,
 		EmbedInt4:              or(ov.EmbedInt4, f.embedInt4()),

@@ -293,6 +293,8 @@ func routeFor(src string, opts decoder.Options, directLoad bool) (sourceRoute, e
 		}
 	}
 	switch {
+	case opts.NativeDense: // Load refuses a source or an option it cannot go with, weight streaming included
+		return routeDirect, nil
 	case gguf && opts.StreamWeights && !mem.QuantPages(cmp.Or(opts.Quant, "f32")):
 		return routeDirect, fmt.Errorf("--quant %s cannot stream weights (weight paging reads only int8 and int4 weights); drop -stream-weights", cmp.Or(opts.Quant, "f32"))
 	case opts.StreamWeights:
