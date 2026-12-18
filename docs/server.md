@@ -44,6 +44,29 @@ go run ./cmd/serve --model ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
 > table. `int8int8` is still the higher-accuracy choice; on `--backend cpu` it is no longer the
 > smaller one (above).
 
+### Running in a container
+
+The [`Dockerfile`](../Dockerfile) at the repository root builds the CPU `goinfer-serve` and `goinfer-chat` as static binaries and runs
+the server as an unprivileged user. No image is published: build it from a checkout.
+
+```bash
+docker build -t goinfer --build-arg VERSION="$(git describe --tags)" .
+docker run -d --name goinfer -p 127.0.0.1:8080:8080 -e GOINFER_API_KEY=change-me -v goinfer-models:/models \
+  goinfer -model hf:Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF:q4_k_m
+docker exec goinfer goinfer-serve check -api-key change-me
+```
+
+- **The API key is required.** Inside the container the server listens on every interface, and it refuses that without a key.
+  `-p 127.0.0.1:…` keeps the port on your machine; publish it wider only behind TLS (`-tls-cert`, or a proxy).
+- **`/models` is the volume to keep.** Pulled models and the `.giw` sidecars built from them land there. A model of your own is
+  mounted: `-v ~/models:/data:ro`, then `-model /data/<file>.gguf -direct-load`, since a sidecar cannot be written to a read-only
+  mount. A host directory mounted at `/models` must be writable by uid 10001.
+- **`docker ps` reports the health of `GET /health`.** The port opens once the model has loaded, so a first run shows `starting`
+  while it downloads.
+- **`--memory` is respected:** the load check reads the container's cgroup v2 limit and refuses a model that does not fit under it.
+- **`goinfer-chat`** is in the image too: `docker run --rm -it -v goinfer-models:/models --entrypoint goinfer-chat goinfer --model demo:0.5b`.
+- **There is no GPU in this image.** For CUDA, use the release binary on the host.
+
 **Where a model comes from.** `--model` takes a `.gguf` or `.giw` file, a checkpoint directory
 (`config.json`, the tokenizer and safetensors weights), or a HuggingFace reference. `hf:<owner>/<repo>:<quant>`
 fetches one GGUF file, or every shard of a split quant (`…-00001-of-0000N.gguf`, served under the model's name
