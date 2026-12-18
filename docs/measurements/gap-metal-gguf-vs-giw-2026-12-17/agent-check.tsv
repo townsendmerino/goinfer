@@ -1,0 +1,5 @@
+model	template_mode	status	prompt_tokens	completion_tokens	schema_valid	note
+qwen2.5-coder-1.5b	auto	ok	219	52	true	{"path":"internal/chat/resolve.go","start_line":12,"mode":"read"}
+qwen2.5-coder-1.5b	jinja	err	0	0	false	HTTPError:HTTP Error 400: Bad Request
+gemma-3-4b-it	auto	ok	30	36	true	{"start_line":12,"path":"internal/chat/resolve.go","mode":"read"}
+gemma-3-4b-it	jinja	ok	30	36	true	{"start_line":12,"path":"internal/chat/resolve.go","mode":"read"}
