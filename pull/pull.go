@@ -232,6 +232,7 @@ func getRange(ctx context.Context, url string, from int64) (*http.Response, erro
 		return nil, err
 	}
 	req.Header.Set("User-Agent", userAgent)
+	setAuth(req)
 	if from > 0 {
 		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", from))
 	}
@@ -306,6 +307,7 @@ func redirectPolicy(proxy func(*http.Request) (*url.URL, error)) func(*http.Requ
 		if len(via) == 0 {
 			return nil
 		}
+		setAuth(req) // the token goes to the hub only, never to the CDN a download redirects to
 		prev := via[len(via)-1].URL
 		if strings.EqualFold(prev.Scheme, "https") && !strings.EqualFold(req.URL.Scheme, "https") {
 			return fmt.Errorf("refusing redirect from %s to %s: HTTPS downgrade", prev.Host, req.URL.Redacted())
@@ -362,7 +364,9 @@ func addrIsInternal(a netip.Addr) bool {
 	return slices.ContainsFunc(nonGlobalV4, func(p netip.Prefix) bool { return p.Contains(a) })
 }
 
-// CheckAccess reports whether the repo is reachable anonymously, naming the reason when it is not.
+// CheckAccess reports whether the repo is reachable, anonymously or with ctx's token (WithHFToken), naming the reason
+// when it is not. With a token, a gated or private repo is not refused here: whether the token was granted access
+// shows on the first download.
 // Call it BEFORE any download so a gated repo fails in a second with an actionable message instead of
 // after a multi-GB 401.
 //
@@ -380,8 +384,11 @@ func CheckAccess(ctx context.Context, repo string) error {
 	case http.StatusNotFound:
 		return fmt.Errorf("repo %q not found (check the owner/name, and that it is a GGUF repo)", repo)
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return fmt.Errorf("repo %q needs authentication; goinfer pull is anonymous-only.\n"+
-			"  Download it in a browser and use --model <path>, or pick a community GGUF re-upload (those are usually ungated)", repo)
+		if hfToken(ctx) != "" {
+			return fmt.Errorf("repo %q refused the HuggingFace token (%s): check the token has read access, and accept the repo's licence on huggingface.co", repo, resp.Status)
+		}
+		return fmt.Errorf("repo %q needs authentication: pass --hf-token or --hf-token-file (or set HF_TOKEN, or run huggingface-cli login),\n"+
+			"  or pick a community GGUF re-upload (those are usually ungated)", repo)
 	default:
 		return fmt.Errorf("repo %q: HuggingFace returned %s", repo, resp.Status)
 	}
@@ -391,11 +398,11 @@ func CheckAccess(ctx context.Context, repo string) error {
 	}
 	// gated is `false` when open and a STRING ("manual"/"auto") when not, so it cannot be
 	// decoded as a bool — doing so fails on exactly the repos this check exists to catch.
-	if g, ok := info.Gated.(string); ok && g != "" {
-		return fmt.Errorf("repo %q is gated (%s): accept its licence on huggingface.co, then download in a browser and use --model <path>.\n"+
-			"  A community GGUF re-upload of the same model is usually ungated and works with pull", repo, g)
+	if g, ok := info.Gated.(string); ok && g != "" && hfToken(ctx) == "" {
+		return fmt.Errorf("repo %q is gated (%s): accept its licence on huggingface.co, then pull with --hf-token or --hf-token-file\n"+
+			"  (or HF_TOKEN). A community GGUF re-upload of the same model is usually ungated and works without one", repo, g)
 	}
-	if info.Priv {
+	if info.Priv && hfToken(ctx) == "" {
 		return fmt.Errorf("repo %q is private", repo)
 	}
 	return nil

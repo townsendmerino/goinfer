@@ -55,7 +55,8 @@ func callName(c *ast.CallExpr) string {
 
 // TestWbuild_everyTensorReadReleases holds the fit guard's source term (ggufInFlightSourceBytes prices one tensor per layer
 // worker, not the file) to the code: in every non-test file of this package, a function that reads a GGUF tensor also
-// releases one (release, b.release, releaseTensor or ReleaseTensors), so no builder holds its source resident to the end.
+// releases one (release, b.release, releaseTensor, releaseUnaliased or ReleaseTensors), so no builder holds its source
+// resident to the end except as the weights themselves (q4kMat's slices of the mapping).
 func TestWbuild_everyTensorReadReleases(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil {
@@ -107,7 +108,7 @@ func TestWbuild_everyTensorReadReleases(t *testing.T) {
 			ast.Inspect(fn, func(m ast.Node) bool {
 				if mc, ok := m.(*ast.CallExpr); ok {
 					switch callName(mc) {
-					case "release", "releaseTensor", "ReleaseTensors":
+					case "release", "releaseTensor", "releaseUnaliased", "ReleaseTensors":
 						released = true
 					}
 				}
