@@ -1,0 +1,38 @@
+# IS-P49: Qwen3-ASR and Voxtral write their text on the GPU, registered 2026-12-18 before any real-checkpoint run
+
+**Question.** An audio turn of Qwen3-ASR or Voxtral ran its prefill and decode on the CPU whatever `--backend` said. This change runs
+both on the resident decoder, through the path causal image spans already take (`decoder/generate_vl.go:Model.GenerateVLCausalSpans`).
+Is the text as good as the CPU path's, on an RTX 2070 SUPER (8 GB)? What it decides: whether the change merges. No number here goes to
+`docs/benchmarks.md`; the peer comparison is re-measured separately.
+
+**Tier 0, run before this page** (tiny in-test checkpoints, `internal/audioturntest`): the turn reaches the resident, every step's logits
+meet the CPU's at cosine 0.999 (the bar of Gemma 4's image rows on CUDA), reuse, a later text turn and a cancel. Passed on CUDA and
+WebGPU; a splice planted one row off reads 0.88 to 0.94 on CUDA and fails. Tier 0 cannot say what int4 rounding does to a real
+transcript, so tier 1:
+
+**G2, logits.** `TestAudioTurn_realLogits` (`backend/cuda`): 10 clips on Qwen3-ASR 0.6B, 3 on Voxtral Mini 3B, the server's defaults
+on both sides, the same CPU-encoded rows. PASS when on every clip the prompt's last row has cosine ≥ 0.99 to the CPU's and the same
+argmax. That is the bar of the two resident image-span gates on real checkpoints, `TestGemma3ImgPrefillResidentReal_gate` and
+`TestQwen25VLMRoPEPrefillResidentReal_gate`. The steps after it are recorded, not graded.
+
+**G3, Qwen3-ASR text.** The 73 LibriSpeech clips, served, greedy, `p49.py wer`. PASS when WER on CUDA is at most 0.25 points above the CPU
+path's. The CPU arm is not re-measured: its 73 texts are in `../is-b6-audio-peers-2026-12/raw/` (both passes gave the same ones), at
+the same int4 weights and int4 head, and this change leaves the CPU arithmetic alone. Check on that: this build's CPU server
+repeats the first 10 clips, and if any text differs from the record the whole CPU arm is run again and used instead.
+Normaliser and edit distance are `../is-b6-audio-peers-2026-12/grade.py`'s.
+
+**G4, Voxtral text.** The same on CUDA with the same bar, over all 73 clips rather than 10, because the CPU texts are already recorded
+and one word is 0.6 points at 10 clips. The CPU check is 2 clips. The server must load at its default flags: no threshold is changed.
+
+**G5, the server** (`p49.py serve`, both models, CUDA). PASS when all hold: a stream dropped after three pieces leaves the next request
+running on the resident; two clips, then a text message, on one server give the texts three fresh servers give; a text message's answer
+is the one the build before the change (`f68c8e542`) gives; `/v1/responses` gives the chat route's text for a clip; every audio
+request's log line says it prefilled and decoded on the resident.
+
+**Stopping rule.** One run of each. A fail is fixed and only that gate is run again, and the record says so. Any text that differs from
+the CPU's is listed, whatever the verdict. A WER difference over 0.25 and up to 0.5 points is AMBIGUOUS: the change is parked for a
+decision, not merged. Over 0.5 is FAIL.
+
+**Speed** before and after (the record's CUDA passes against this run's) is reported as exploratory: different sessions, one pass.
+
+**Cost.** Tier 1, by day, under the exclusive timing lock taken per run: about 5 minutes for G2, 10 for G3 and G4, 5 for G5.
