@@ -99,8 +99,9 @@ the grader, the slice's limits and the void rules are unchanged.
 ## Result
 
 **Provenance.** A Ryzen 9 5900XT, 64 GB, Linux 7.3.4; Qwen2.5-Coder 1.5B int4 from `~/models` on the CPU; exclusive timing lock; load average 1.3
-(run 1) and 5.3 (run 2) at the start, 58 GiB available. Run 1: 09:56:06 to 10:08:55 PST, `serve` built at `778b2b68d`. Run 2: 10:47:49 to
-10:59:58 PST, built at `3269b8e12`. Both commits are this folder on top of `main` at `acaabe24e`, with no product code changed. The watchdog never
+(run 1) and 5.3 (run 2) at the start, 58 GiB available. Run 1: 09:56:06 to 10:08:55 PST, `serve` built at `04a6867d3`. Run 2: 10:47:49 to
+10:59:58 PST, built at `9f1a6293f`. The run logs show
+different hashes for these two, because a line was removed from the commit messages before the push; the trees are identical. Both commits are this folder on top of `main` at `acaabe24e`, with no product code changed. The watchdog never
 fired, MemAvailable never fell under 51 GiB, the cgroup recorded no OOM kill, and the server survived both runs.
 
 **What the server armed:** "PSI some>=25% or full>=10%, active disk swap I/O, or system disk swap +4096 MiB (auto-recovers after 30s calm)",
