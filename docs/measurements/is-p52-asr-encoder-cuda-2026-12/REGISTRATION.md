@@ -23,3 +23,20 @@ box that point to a large gain, so the speed's direction is expected.
 fails, the change does not merge as it is.
 
 **Cost.** About 6 minutes: 20 passes of about 10 to 20 s, and one clip on each build at the default flags.
+
+## Amendment 1, 2026-12-18, after the run was read and before the one below
+
+**G2 read: FAIL.** 58 word errors against the bar of 51, on the pair that sends all 73 clips. G1 and G3 are met. The verdict stands, and nothing below can turn it into a pass.
+
+**The question left.** The two encoders' outputs agree to a worst cosine of 0.999999999 on five clips. Is the front end wrong on some other clip, or does the int4 decoder, whose int8
+activation rounding is a step function, change its text for any difference this small? `diagnose_test.go.txt`, in process at the server's defaults, over all 73 clips:
+
+- **Encoders:** the CPU's, the one before (layers on CUDA) and the one after (all on CUDA), each clip's embeddings compared by cosine and by the size of the difference.
+- **Check of the instrument:** the texts of the before and after arms must be the served ones.
+- **Noise:** the before arm's embeddings plus Gaussian noise as large as the after arm's difference from it, clip by clip, ten seeds. Each seed's word errors.
+
+**Reading.** A clip under cosine 0.9999 means the front end is wrong there, and it is fixed. Otherwise, if 58 is within the range of the ten noise runs, the rise is what any change this small does to this
+decoder, and the 51 is one draw from the same spread. If 58 is above all ten, the front end's difference is worse than noise of its size, and the change does not merge. Either way, whether to merge over a
+failed G2 is the maintainer's decision.
+
+**Cost.** About 5 minutes under the exclusive lock.
