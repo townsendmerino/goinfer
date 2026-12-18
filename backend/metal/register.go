@@ -49,7 +49,8 @@ func init() {
 		return t, nil
 	})
 	multimodal.RegisterQwenASRDevice("metal", func(enc *audio.QwenASREncoder) (audio.QwenASRDevice, error) {
-		if err := audioTowerFits(towers.QwenASRTowerBytes(enc)); err != nil {
+		budget, ok := residentBudget()
+		if err := towers.CheckBudget(towers.QwenASRTowerBytes(enc), budget, ok); err != nil {
 			return nil, err
 		}
 		t, err := towers.NewQwenASRTower(enc)
