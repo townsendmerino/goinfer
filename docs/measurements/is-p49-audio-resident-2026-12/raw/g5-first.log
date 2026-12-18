@@ -1,0 +1,23 @@
+qwen3-asr-0.6b: PASS  two clips then a text message on one server give the fresh servers' texts
+qwen3-asr-0.6b: PASS  a text message is answered as before the change
+qwen3-asr-0.6b: PASS  /v1/responses gives the chat route's text
+qwen3-asr-0.6b: PASS  a clip after a dropped stream gives the fresh server's text
+qwen3-asr-0.6b: PASS  every audio request ran on the resident
+  audio: decoded 24 tokens on the resident path (prefill resident)
+  audio: decoded 15 tokens on the resident path (prefill resident)
+  audio: decoded 24 tokens on the resident path (prefill resident)
+  audio: decoded 2 tokens on the resident path (prefill resident)
+  audio: decoded 24 tokens on the resident path (prefill resident)
+  the clip after the dropped stream took 0.10 s
+voxtral-mini-3b: PASS  two clips then a text message on one server give the fresh servers' texts
+voxtral-mini-3b: PASS  a text message is answered as before the change
+voxtral-mini-3b: PASS  /v1/responses gives the chat route's text
+voxtral-mini-3b: PASS  a clip after a dropped stream gives the fresh server's text
+voxtral-mini-3b: FAIL  every audio request ran on the resident
+  audio: decoded 22 tokens on the resident path (prefill resident)
+  audio: decoded 14 tokens on the resident path (prefill resident)
+  audio: decoded 22 tokens on the resident path (prefill resident)
+  audio: decoded 3 tokens on the resident path (prefill resident)
+  audio: decoded 22 tokens on the resident path (prefill cpu)
+  the clip after the dropped stream took 19.37 s
+serve: NOT PASSED
