@@ -9,6 +9,7 @@ package decoder
 
 import (
 	"bufio"
+	"bytes"
 	"compress/gzip"
 	"context"
 	"encoding/binary"
@@ -221,8 +222,15 @@ var PrefillGateProseFilesB = []string{
 	"audit-2026-08-05.md",
 }
 
+// prefillGateSetC is prompt set C: twenty documents in neither set A nor set B, each its first 20,000 bytes, gzipped. The directory's
+// pick-prompts.py holds the rule that chose them and prompts/SOURCES.txt names them.
+const (
+	prefillGateSetC  = "../docs/measurements/pf10-steel-vs-fused-gate-2026-12-18/prompts/p%02d.txt.gz"
+	prefillGateSetCN = 20
+)
+
 // PrefillGatePromptSet selects the snapshot prompt files for the prose prefill gate per GOINFER_PREFILL_GATE_PROMPTS ("" or "a" =
-// set A, "b" = set B). It returns the set's label, so set A and set B outputs never collide, and the snapshot paths
+// set A, "b" = set B, "c" = set C). It returns the set's label, so set A and set B outputs never collide, and the snapshot paths
 // testdata/prefill-gate-prose-<label>/<basename>, relative to a package directory one level under the repo root (the
 // "../testdata/..." convention).
 //
@@ -230,7 +238,7 @@ var PrefillGateProseFilesB = []string{
 // between the reference phase and a later re-run is not reproducible. Each set is snapshotted once.
 func PrefillGatePromptSet() (label string, files []string) {
 	label = strings.ToLower(strings.TrimSpace(os.Getenv("GOINFER_PREFILL_GATE_PROMPTS")))
-	if label != "b" {
+	if label != "b" && label != "c" {
 		label = "a"
 	}
 	return label, PrefillGatePromptSetFor(label)
@@ -238,8 +246,15 @@ func PrefillGatePromptSet() (label string, files []string) {
 
 // PrefillGatePromptSetFor returns the named set's snapshot files regardless of GOINFER_PREFILL_GATE_PROMPTS, for a
 // caller that needs a specific set (for example re-scoring set A's stored results beside a set-B run). A label other
-// than "b" means "a".
+// than "b" or "c" means "a".
 func PrefillGatePromptSetFor(label string) (files []string) {
+	if label == "c" {
+		files = make([]string, prefillGateSetCN)
+		for i := range files {
+			files[i] = fmt.Sprintf(prefillGateSetC, i)
+		}
+		return files
+	}
 	live := PrefillGateProseFiles
 	if label == "b" {
 		live = PrefillGateProseFilesB
@@ -272,7 +287,8 @@ func proseSeedAbove(f string) (string, bool) {
 }
 
 // PrefillGateProseIDsForTest reads f, encodes it with tk, and returns at least minTokens ids, repeating the same real
-// content if the file is too short rather than padding with filler (a repeated real paragraph stays content-dependent).
+// content if the file is too short rather than padding with filler (a repeated real paragraph stays content-dependent). A .gz file is
+// read decompressed.
 func PrefillGateProseIDsForTest(t *testing.T, tk *tokenizer.Tokenizer, f string, minTokens int) []int {
 	t.Helper()
 	raw, err := os.ReadFile(f)
@@ -283,6 +299,15 @@ func PrefillGateProseIDsForTest(t *testing.T, tk *tokenizer.Tokenizer, f string,
 	}
 	if err != nil {
 		t.Fatalf("read prose seed %s: %v", f, err)
+	}
+	if strings.HasSuffix(f, ".gz") {
+		zr, err := gzip.NewReader(bytes.NewReader(raw))
+		if err != nil {
+			t.Fatalf("gunzip prose seed %s: %v", f, err)
+		}
+		if raw, err = io.ReadAll(zr); err != nil {
+			t.Fatalf("gunzip prose seed %s: %v", f, err)
+		}
 	}
 	text := string(raw)
 	ids, err := tk.Encode(text, true)
