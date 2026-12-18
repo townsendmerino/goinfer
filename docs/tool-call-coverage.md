@@ -19,7 +19,9 @@ into one of its renderers, and the renderer decides tools:
 | harmony (gpt-oss) | yes | a Harmony message to `functions.NAME` (`chat/harmony_tools.go`) | named: 400; `required` / `any`: unconstrained, and a reply with no call is an error | parsed only |
 | deepseek_v3 (DeepSeek-V2.5, V3) | yes; the template writes no tool list, so the tools go in the system prompt | `<｜tool▁call▁begin｜>function<｜tool▁sep｜>NAME` then the arguments fenced as JSON | constrained from token 1 (name and arguments schema) | constrained from `<｜tool▁call▁begin｜>` |
 | glm45 (GLM-4.5) | yes | `<tool_call>NAME` with `<arg_key>` / `<arg_value>` pairs, string values unquoted | named: 400; `required` / `any`: unconstrained, and a reply with no call is an error | parsed only |
-| gemma3, ministral, phi3, phi3_orig | no | — | 400 on a named choice | — |
+| ministral (Ministral 3) | yes, when the template writes `[ARGS]` and no `[CALL_ID]` | `[TOOL_CALLS]NAME[ARGS]{…}` | constrained from token 1 (name and arguments schema) | constrained from `[TOOL_CALLS]` |
+| phi4_mini (Phi-4-mini) | yes; the tools go in the system turn as `<\|tool\|>[…]<\|/tool\|>`, the model card's form | `<\|tool_call\|>[{…}]<\|/tool_call\|>` | constrained from token 1 | constrained from `<\|tool_call\|>` |
+| gemma3, phi3, phi3_orig, phi4 (phi-4 14B) | no: the released template defines no tool form | — | 400 on a named choice | — |
 | none recognised | no | — | raw completion | — |
 
 On chatml/mellum2 an unwrapped call that names a supplied tool is also accepted (Qwen2.5-Coder writes calls without the wrapper).
@@ -66,8 +68,8 @@ pruned copies without their released template, the row says so instead of guessi
 | DeepSeek-V2 | deepseek-v2-lite (HF, GGUF) | none | none | template not recognised. **Since then:** DeepSeek-V3's released template (and V2.5's, the same form) resolves to `deepseek_v3`, constrained; V2-Lite's own template has no tool form and is still not recognised |
 | GLM-4.5/4.6 | GLM-4.5-Air Q2_K | none | none | template not recognised. **Since then:** GLM-4.5's released template resolves to `glm45`, parsed only |
 | Llama 4 | Llama-4-Scout GGUF | none | none | template not recognised |
-| Phi-3 / Phi-4 | Phi-3-mini-4k Q4 GGUF | none | none | template not recognised at the census. **Since then:** recognised as `phi3` / `phi3_orig`, still no tools |
-| Ministral 3 | ministral3-3b-bf16 | none | none | local copy has no template; the released one routes to `ministral` (no tools) |
+| Phi-3 / Phi-4 | Phi-3-mini-4k Q4 GGUF | none | none | template not recognised at the census. **Since then:** recognised as `phi3` / `phi3_orig`, still no tools; phi-4 as `phi4` and Phi-4-mini as `phi4_mini` (finding 6) |
+| Ministral 3 | ministral3-3b-bf16 | none | none | local copy has no template; the released one routes to `ministral` (no tools). **Since then:** the released template has tools, constrained; a copy without a template still has none |
 | Mistral | mistral-7b-instruct-v0.1 Q4_K_M | none | none | v0.1 has no tool form; v0.3 (`[TOOL_CALLS]`) would be constrained — no v0.3 checkpoint here |
 | DeepSeek-V3, Kimi K2, Ling 3.0, GPT-2, InternLM2, Qwen3-VL, Spark-X2.5, Mixtral | — | not checked | — | no local checkpoint with a loadable tokenizer.json/GGUF template |
 
@@ -98,3 +100,19 @@ and no wider.
 5. **Two census rows were wrong from pruned local copies.** SmolLM3 and Olmo 3 read as "constrained" from local checkpoints that
    carried no template; their released templates are declined by `chat.Detect`, as M-36 intends. Corrected above by fetching each
    released template at the revision the local copy was downloaded from.
+6. **Phi-4, Ministral 3 and Gemma 3, read from their released templates (2026-12-17).**
+   - `microsoft/phi-4` @ `2db69c1c3e` writes `<|im_start|>ROLE<|im_sep|>` turns and defines no tools. It had resolved to chatml, which
+     writes a newline where the template writes `<|im_sep|>` and offered Hermes tools; it now has its own renderer, without tools.
+     Any other `<|im_sep|>` template (Phi-4-reasoning's writes its own system prompt) is not recognised, so the Jinja engine renders it.
+   - `microsoft/Phi-4-mini-instruct` @ `cfbefacb99` puts the system message's `tools` text between `<|tool|>` and `<|/tool|>`; the model
+     card gives that text as a JSON list of `name`, `description` and `parameters`. Neither says how the model writes a call. The form
+     goinfer parses and constrains, `<|tool_call|>[{"name", "arguments"}]<|/tool_call|>`, is the reply recorded in Microsoft's own
+     `PhiCookBook` notebook (`Phi_4_mini_multiagent.ipynb`), in tokens the model's vocabulary holds. The `functools[…]` form other
+     servers parse is one their own prompt asks for. goinfer sends each tool's JSON Schema as `parameters`, where the card's example has
+     a flat map of properties.
+   - `mistralai/Ministral-3-8B-Instruct-2512` @ `d2ff65a33f` defines its tools and calls in full. Mistral Small 3.1 and 3.2 share its
+     turns and not its call form, so they keep the turns and have no tools.
+   - Gemma 3's released template (`gemma-3-4b-it`) reads no `tools` and writes no call, so goinfer offers none.
+
+   No checkpoint of these families was run for this: the renderers are held to the released templates under the Jinja engine, and the
+   call grammars to their own parsers (`chat/ministral3_phi4_test.go`). How often each model writes a usable call is not measured.

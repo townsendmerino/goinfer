@@ -28,5 +28,23 @@
   "bos_token": "<|startoftext|>",
   "eos_token": "<|im_end|>",
   "revision": "7141b56cd4650af95c7c7b86983443aed050c96a"
+ },
+ "phi4": {
+  "repo": "microsoft/phi-4",
+  "bos_token": "<|endoftext|>",
+  "eos_token": "<|im_end|>",
+  "revision": "2db69c1c3e91a05d2c64a3185acfbaf36f744e25"
+ },
+ "phi4_mini": {
+  "repo": "microsoft/Phi-4-mini-instruct",
+  "bos_token": "<|endoftext|>",
+  "eos_token": "<|endoftext|>",
+  "revision": "cfbefacb99257ffa30c83adab238a50856ac3083"
+ },
+ "ministral3": {
+  "repo": "mistralai/Ministral-3-8B-Instruct-2512",
+  "bos_token": "<s>",
+  "eos_token": "</s>",
+  "revision": "d2ff65a33fc5f72d77a65a2bc366feefd44ca320"
  }
 }

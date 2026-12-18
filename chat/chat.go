@@ -1,7 +1,7 @@
 // Package chat renders a conversation into the exact prompt string a model's chat template expects, with no Jinja engine, and
 // parses a reply back into reasoning, answer and tool calls. Each family (Gemma 3/4, ChatML/Qwen, Llama-3, Mistral, Ministral 3,
-// Phi-3, Harmony/gpt-oss, GLM-OCR, DeepSeek-V3, GLM-4.5) has a small native Go renderer, checked against HuggingFace's
-// apply_chat_template (testdata/chat_goldens, testdata/chat_think_goldens) or, for the last two, against the released
+// Phi-3, Harmony/gpt-oss, GLM-OCR, DeepSeek-V3, GLM-4.5, Phi-4) has a small native Go renderer, checked against HuggingFace's
+// apply_chat_template (testdata/chat_goldens, testdata/chat_think_goldens) or, for the last three, against the released
 // template under CompileJinja.
 //
 // What "byte-exact" covers, precisely:
@@ -106,7 +106,7 @@ func newTemplate(name string, stops []string, render func(system string, turns [
 }
 
 // Name is the family identifier ("chatml", "mellum2", "gemma3", "gemma4", "harmony", "llama3",
-// "mistral", "ministral", "phi3", "phi3_orig", "nemotron_h").
+// "mistral", "ministral", "phi3", "phi3_orig", "phi4", "phi4_mini", "nemotron_h").
 func (t *Template) Name() string { return t.name }
 
 // Render builds the complete prompt string, including any leading BOS marker the family's template emits (encode with
@@ -260,10 +260,13 @@ func detect(meta Meta) (*Template, error) {
 		// Details: docs/code-notes/chat.md#Detect.fingerprints.
 		case strings.Contains(t, "## Metadata"):
 			return nil, ErrUnknownTemplate
+		// A <|im_sep|> template that is not phi-4's own (isPhi4Meta), such as Phi-4-reasoning's, is not ChatML either.
+		case strings.Contains(t, "<|im_sep|>"):
+			return nil, ErrUnknownTemplate
 		case strings.Contains(t, "<function_calls>"):
 			return nil, ErrUnknownTemplate
 		case strings.Contains(t, "[SYSTEM_PROMPT]"):
-			return Ministral(), nil
+			return ministralFor(t), nil
 		// Phi-3: "<|user|>" / "<|end|>" markers. Its current template has a system branch; the
 		// first release's (still in its q4 GGUF) has none and opens with bos_token instead.
 		case strings.Contains(t, "<|user|>") && strings.Contains(t, "<|end|>") && strings.Contains(t, "<|system|>"):
@@ -300,7 +303,7 @@ func detect(meta Meta) (*Template, error) {
 		case has("[SYSTEM_PROMPT]") && has("[INST]"):
 			// Ministral 3 (and the Mistral 3 VL saves) ship no chat template; their tekken vocab carries [SYSTEM_PROMPT] as a control token,
 			// which Mistral v0.3's [INST]-only vocab does not. Without this branch an image request on one is refused.
-			return Ministral(), nil
+			return ministralFor(""), nil
 		case has("<|observation|>") && has("<|developer|>") && has("<arg_key>"):
 			return Flint(), nil
 		case has(ikModel) && has(ikText) && has(ikEnd):

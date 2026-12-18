@@ -1349,6 +1349,8 @@
       "internal/chat/harmony",
       "internal/chat/inkling2",
       "internal/chat/jinja",
+      "internal/chat/ministral3",
+      "internal/chat/phi4",
       "internal/chat/qwen4",
       "internal/chat/reasoning",
       "internal/chat/toolwire",
@@ -1689,6 +1691,12 @@
       "internal/chat/chatcore"
     ],
     "internal/chat/inkling2": [
+      "internal/chat/chatcore"
+    ],
+    "internal/chat/ministral3": [
+      "internal/chat/chatcore"
+    ],
+    "internal/chat/phi4": [
       "internal/chat/chatcore"
     ],
     "internal/chat/qwen4": [
