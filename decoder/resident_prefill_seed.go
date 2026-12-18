@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 )
@@ -324,6 +325,24 @@ func (m *Model) tryClaimResident() bool {
 		return m.batcher.ClaimExclusive(&m.resBusy)
 	}
 	return atomic.CompareAndSwapInt32(&m.resBusy, 0, 1)
+}
+
+// residentClaimWait bounds claimResidentSoon: long enough for a dropped request's last step or a short clip's turn to end, short
+// beside the CPU media prefill it avoids.
+const residentClaimWait = 2 * time.Second
+
+// claimResidentSoon is tryClaimResident for a turn whose CPU fallback takes seconds: it retries until the claim is free,
+// residentClaimWait has passed or ctx ends. The caller owns the claim on true, as with tryClaimResident.
+func (m *Model) claimResidentSoon(ctx context.Context) bool {
+	for end := time.Now().Add(residentClaimWait); ; {
+		if m.tryClaimResident() {
+			return true
+		}
+		if m.resident == nil || ctx.Err() != nil || time.Now().After(end) {
+			return false
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
 }
 
 // generateInto is the shared prefill+decode loop behind Model.Generate and Session.Generate. It assumes cache already holds

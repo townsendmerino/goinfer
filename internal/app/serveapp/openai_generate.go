@@ -715,16 +715,8 @@ func (lm *loadedModel) driveVL(parent context.Context, gr genRequest, vi visionI
 	if len(spans) > 1 && rep.ImgPrefillDecline != "" { // say why a multi-span turn prefilled on the CPU
 		fmt.Fprintf(os.Stderr, "vision: %d image(s), %d spans; the resident image prefill declined (%s), so the CPU prefill ran and was uploaded\n", max(vi.Images, 1), len(spans), rep.ImgPrefillDecline)
 	}
-	if vi.Gemma4 { // log where this image turn decoded
-		where := "cpu"
-		if rep.DecodeResident {
-			where = "resident"
-		}
-		prefill := "cpu"
-		if rep.ImgPrefillResident { // the image turn's prefill ran on the resident too
-			prefill = "resident"
-		}
-		fmt.Fprintf(os.Stderr, "vision: decoded %d tokens on the %s path (prefill %s)\n", n, where, prefill)
+	if line := mediaPathLine(vi, n, rep); line != "" {
+		fmt.Fprintln(os.Stderr, line)
 	}
 	cr := cancelledReason(g, parent, stopHit)
 	if cr != "" {
@@ -732,6 +724,32 @@ func (lm *loadedModel) driveVL(parent context.Context, gr genRequest, vi visionI
 	}
 	logKVCopy(rep)
 	return turnResult{finish: finish, nComp: n, logprobs: rep.Logprobs, stopHit: stopHit, reused: reuseOf(rep), cancelReason: cr}, genErr(rep.Err)
+}
+
+// mediaPathLine is the log line saying which side prefilled and decoded a Gemma 4 media turn or a speech model's audio turn of n
+// tokens, with the resident prefill's reason when it declined the audio; "" for the other families.
+func mediaPathLine(vi visionInput, n int, rep *genReport) string {
+	kind := "vision"
+	switch {
+	case vi.ASR:
+		kind = "audio"
+	case !vi.Gemma4:
+		return ""
+	}
+	side := func(resident bool) string {
+		if resident {
+			return "resident"
+		}
+		return "cpu"
+	}
+	prefill := side(rep.ImgPrefillResident)
+	switch {
+	case vi.ASR && rep.PrefillReused > 0:
+		prefill = fmt.Sprintf("resident, %d rows reused", rep.PrefillReused)
+	case vi.ASR && rep.ImgPrefillDecline != "":
+		prefill += "; the resident declined: " + rep.ImgPrefillDecline
+	}
+	return fmt.Sprintf("%s: decoded %d tokens on the %s path (prefill %s)", kind, n, side(rep.DecodeResident), prefill)
 }
 
 // streamTokens consumes a token-id channel, applying stop strings (holding back a trailing partial stop match) and

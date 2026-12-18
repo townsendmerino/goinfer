@@ -166,3 +166,24 @@ func TestVoxtralPrompt_refusals(t *testing.T) {
 		t.Errorf("a tokenizer with no [AUDIO]: want a named refusal, got %v", err)
 	}
 }
+
+// TestMediaPathLine: an audio turn's log line names the side its prefill and decode ran on, with a declined prefill's reason and
+// a reused clip's rows; a Gemma 4 turn keeps its "vision:" line, and other image families log none.
+func TestMediaPathLine(t *testing.T) {
+	for _, c := range []struct {
+		vi   visionInput
+		rep  genReport
+		want string
+	}{
+		{visionInput{ASR: true}, genReport{ImgPrefillResident: true, DecodeResident: true}, "audio: decoded 7 tokens on the resident path (prefill resident)"},
+		{visionInput{ASR: true}, genReport{}, "audio: decoded 7 tokens on the cpu path (prefill cpu)"},
+		{visionInput{ASR: true}, genReport{DecodeResident: true, PrefillReused: 91}, "audio: decoded 7 tokens on the resident path (prefill resident, 91 rows reused)"},
+		{visionInput{ASR: true}, genReport{ImgPrefillDecline: "past the context"}, "audio: decoded 7 tokens on the cpu path (prefill cpu; the resident declined: past the context)"},
+		{visionInput{Gemma4: true}, genReport{DecodeResident: true}, "vision: decoded 7 tokens on the resident path (prefill cpu)"},
+		{visionInput{Causal: true}, genReport{DecodeResident: true}, ""},
+	} {
+		if got := mediaPathLine(c.vi, 7, &c.rep); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.rep, got, c.want)
+		}
+	}
+}
