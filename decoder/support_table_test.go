@@ -110,6 +110,10 @@ var supportRows = []supportRow{
 		"SigLIP2 NaFlex tower, CPU float32; the lfm2 decoder runs on the CPU only (no backend implements its short convolution) (S10, 2026-10-09).", nil},
 	{"Ministral 3", "mistral3", multimodal.TowerPixtral, rep("mistral3", nil),
 		"Pixtral tower, CPU float32. Served CPU and Metal agree (G-S10m-d, 2026-10-09); on Metal the image turn's prefill runs on the CPU and is uploaded (the resident prefill declines for this FFN shape), then decodes on the GPU.", nil},
+	{"Qwen3-ASR", "qwen3_asr", multimodal.TowerQwenASR, rep("qwen3_asr", nil),
+		"Speech to text in a chat message, one clip per request. CUDA: the encoder's layers and the decoder on the GPU; on an 8 GB card at the default context the KV pool leaves the encoder no room and it runs on the CPU, and `--ctx 4096` leaves room. Metal and WebGPU: the decoder after a clip is checked on tiny fixtures only, not on a real checkpoint (2026-12-18).", nil},
+	{"Voxtral Mini", "voxtral", multimodal.TowerWhisper, rep("voxtral", nil),
+		"Speech to text in a chat message, one clip per request. CUDA: the encoder and the decoder on the GPU; on an 8 GB card the encoder's layers stream from host memory. Metal and WebGPU: the decoder after a clip is checked on tiny fixtures only, not on a real checkpoint (2026-12-18).", nil},
 	{label: "Whisper", modelType: "whisper", tower: multimodal.TowerWhisper, speech: whisperPlacement,
 		notes: "Speech to text, not chat: `/v1/audio/transcriptions` (with `stream`) and `/v1/audio/translations`. CUDA: encoder and decoder on the GPU, in float16 where that is exact (2026-12-16); Metal: both on the GPU in float32 (2026-12-17). `--vision-device cpu` keeps both on the CPU. `--speech-concurrent N` runs N requests at once on the CPU (default 1); a Whisper with either half on a GPU runs one (2026-12-17)."},
 }
@@ -149,7 +153,7 @@ func supportCell(t *testing.T, row supportRow, backend string) string {
 func generateSupportTable(t *testing.T, withNotes bool) string {
 	var b strings.Builder
 	b.WriteString(supportBegin + "\n\n")
-	b.WriteString("Each cell: where the image or audio **tower** runs / where the **decoder** runs after the image.\n\n")
+	b.WriteString("Each cell: where the image or audio **tower** runs / where the **decoder** runs after the image or clip.\n\n")
 	head, sep := "| family (`model_type`) |", "|---|"
 	for _, be := range supportBackends {
 		head += " " + be.label + " |"

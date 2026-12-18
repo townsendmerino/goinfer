@@ -333,8 +333,8 @@ var admissionGolden = map[string][]string{
 	"qwen2":      {"cuda", "metal", "webgpu"},
 	"qwen2_5_vl": {"cuda", "metal", "webgpu"},
 	"qwen3_vl":   {"cuda", "metal", "webgpu"}, // text-only (P8 Phase 0); same admission as plain qwen3
-	"voxtral":    {"cuda", "metal", "webgpu"}, // the text decoder is plain llama; the audio turn (GenerateAudio) prefills and decodes on the CPU weights, and no resident build has been run on it (S14.4b)
-	"qwen3_asr":  {"cuda", "metal", "webgpu"}, // the text decoder is plain qwen3; the audio turn (GenerateAudio) prefills and decodes on the CPU weights whatever resident is built
+	"voxtral":    {"cuda", "metal", "webgpu"}, // the text decoder is plain llama, and an audio turn runs on it (audioturntest)
+	"qwen3_asr":  {"cuda", "metal", "webgpu"}, // the text decoder is plain qwen3, and an audio turn runs on it (audioturntest)
 	"qwen2_moe":  {"cuda", "metal", "webgpu"}, // cuda joined 2026-08-20 (the gate weight, not a kernel)
 	"qwen3":      {"cuda", "metal", "webgpu"},
 	// qwen3_moe needs {FeatMoE, FeatQKNorm} — strictly WEAKER than qwen2_moe's

@@ -138,23 +138,3 @@ func PrefillLogitsQwenVLSpans(ctx context.Context, eng *cpuengine.Engine, forceP
 	cache.MRopeDelta = rope.MRoPEDelta(mropePos, len(ids))
 	return PrefillQwenVLAt(ctx, eng, false, len(ids), QwenFill(eng, ids, spans, imageFeats), cache)
 }
-
-// PrefillLogitsAudio prefills a causal soft-token audio prompt (ids[pos : pos+n] replaced by raw feats) and returns the
-// last position's logits.
-func PrefillLogitsAudio(ctx context.Context, eng *cpuengine.Engine, ids []int, feats []float32, pos, n int, cache *cpuengine.Cache) ([]float32, error) {
-	if !eng.CanBatchN(len(ids)) {
-		return nil, fmt.Errorf("decoder: audio prefill needs the batched path (canBatchN false)")
-	}
-	hidden := eng.W.Arch.HiddenDim
-	if pos < 0 || n <= 0 || pos+n > len(ids) {
-		return nil, fmt.Errorf("decoder: audio run [%d,%d) out of range for %d tokens", pos, pos+n, len(ids))
-	}
-	if len(feats) != n*hidden {
-		return nil, fmt.Errorf("decoder: audio features len %d, want %d (%d tokens x %d)", len(feats), n*hidden, n, hidden)
-	}
-	hN, err := PrefillSpliced(ctx, eng, ids, []ImageSpan{{Pos: pos, Len: n}}, feats, cache, false)
-	if err != nil {
-		return nil, err
-	}
-	return eng.LMHeadN(hN[len(hN)-hidden:], 1), nil
-}
