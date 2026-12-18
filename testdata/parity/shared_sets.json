@@ -97,6 +97,7 @@
     "internal/runtime/wbuild/gguf.go",
     "internal/runtime/wbuild/gguf_scale.go",
     "internal/runtime/wbuild/gguf_native.go",
+    "internal/runtime/wbuild/qkpairs.go",
     "internal/runtime/ggufconfig/bounds.go",
     "internal/runtime/ggufconfig/deepseek.go",
     "internal/runtime/ggufconfig/doc.go",
