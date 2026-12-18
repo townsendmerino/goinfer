@@ -114,8 +114,9 @@ patch. Pin a version if you depend on them. Each graduates when it settles.
 - **Fit and placement reports.** `decoder.FitDeclineError`, `ErrWontFitResident` and `ResidentDeclineError`, and
   `Model.EffectiveBackend`, `BackendReport` and `CPUConcurrentSafe`: what a load or a backend decided, and why.
 - **The short library path.** The `infer` package: `Open` with its `Option`s (`WithOptions`, `WithQuant`, `WithBackend`,
-  `WithTemplate`), `Model` (`Chat`, `StreamChat`, `Decoder`, `Tokenizer`, `Template`, `Close`), `GenerateStruct`, `Options`,
-  `DefaultMaxTokens`, `Reply`, `User` and `ErrTruncated`. What it composes (`decoder`, `tokenizer`, `chat`, `constrain`) is Hard where listed
+  `WithTemplate`), `Model` (`Chat`, `StreamChat`, `NewSession`, `Embed`, `Rerank`, `Decoder`, `Tokenizer`, `Template`, `Close`),
+  `Session`, `RerankScore`, `GenerateStruct`, `Options`, `DefaultMaxTokens`, `Reply`, `User`, `ErrTruncated` and
+  `ErrEmbeddingOnly`. What it composes (`decoder`, `tokenizer`, `chat`, `constrain`) is Hard where listed
   above.
 - **Reranking over HTTP.** `POST /v1/rerank`: the prompt behind the scores, and so the scores, may change.
 - **Embeddings.** The `embeddinggemma2` package (EmbeddingGemma 2's text, image and audio encoders).
