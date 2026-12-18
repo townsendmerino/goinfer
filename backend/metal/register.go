@@ -38,6 +38,9 @@ func init() {
 		return towers.NewG4AAccel(enc)
 	})
 	multimodal.RegisterWhisperDevice("metal", func(enc *audio.WhisperEncoder) (audio.WhisperDevice, error) {
+		if err := audioTowerFits(towers.AudioTowerBytes(enc)); err != nil {
+			return nil, err
+		}
 		t, err := towers.NewAudioTower(enc)
 		if err != nil {
 			return nil, err // not a typed nil
