@@ -36,8 +36,9 @@ activity detection, off unless asked, and `timestamp_granularities[]=word` times
 In the terminal, `goinfer-chat --image` takes every image family in the table and `--audio` a clip for the chat audio
 families. Under `--backend cuda` the audio encoders run on the GPU as well: Gemma 4's conformer, Qwen3-ASR's layer
 stack, and the Whisper encoder (Whisper's and Voxtral's), each kept on the CPU when the card cannot hold it or
-`--vision-device cpu` asks. Under `--backend metal` Gemma 4's conformer and the Whisper encoder (Whisper's and Voxtral's)
-do too; the Whisper encoder stays on the CPU when the Mac's memory budget does not hold it. Fields and limits are in `docs/server.md`.
+`--vision-device cpu` asks. Under `--backend metal` Gemma 4's conformer, Qwen3-ASR's layer stack and the Whisper
+encoder do too; the last two stay on the CPU when the Mac's memory budget does not hold them. Fields and limits are in
+`docs/server.md`.
 
 **Video, today (IS-C2, 2026-12-17):** Qwen2.5-VL, Qwen3-VL, Qwen3.5+ and Gemma 4 take video, as a client-sent frame list (a `video` content part:
 frame data URIs and an fps, the shape of Alibaba's OpenAI-compatible Qwen-VL API) or as an animated GIF in an image

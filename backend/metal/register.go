@@ -48,6 +48,17 @@ func init() {
 		}
 		return t, nil
 	})
+	multimodal.RegisterQwenASRDevice("metal", func(enc *audio.QwenASREncoder) (audio.QwenASRDevice, error) {
+		budget, ok := towerBudget()
+		if err := towers.CheckBudget(towers.QwenASRTowerBytes(enc), budget, ok); err != nil {
+			return nil, err
+		}
+		t, err := towers.NewQwenASRTower(enc)
+		if err != nil {
+			return nil, err // not a typed nil
+		}
+		return t, nil
+	})
 	multimodal.RegisterGemma4Tower("metal", func(enc *vision.Gemma4Encoder) (multimodal.Gemma4TowerAccelerator, error) {
 		return towers.NewG4VAccel(enc)
 	})
