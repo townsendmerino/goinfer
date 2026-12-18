@@ -1,0 +1,154 @@
+// Package infer is the short path from a model file to an answer: Open loads the weights, the tokenizer and the chat
+// template together, Chat and StreamChat run one turn, and GenerateStruct fills in a Go struct.
+//
+// It composes decoder, tokenizer, chat and constrain the way goinfer-serve and goinfer-chat do, and holds nothing they
+// do not: Decoder, Tokenizer and Template hand out the parts for anything this package does not cover (tools, images,
+// sessions that reuse a prefix, logprobs). docs/use-from-go.md shows both levels.
+package infer
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"strings"
+	"sync"
+
+	"github.com/townsendmerino/goinfer/chat"
+	"github.com/townsendmerino/goinfer/constrain"
+	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
+	"github.com/townsendmerino/goinfer/tokenizer"
+)
+
+// Model is a loaded checkpoint with its tokenizer and chat template. Its methods may be called from several goroutines
+// when decoder.Model.CPUConcurrentSafe reports true; on a GPU-resident model, one generation holds the GPU and another
+// started beside it runs on the CPU.
+type Model struct {
+	dec        *decoder.Model
+	tok        *tokenizer.Tokenizer
+	tmpl       *chat.Template // nil: the checkpoint has no usable template, and prompts are raw text
+	tokenBytes func() [][]byte
+}
+
+type config struct {
+	opts         decoder.Options
+	templateMode string
+}
+
+// Option adjusts how Open loads a model.
+type Option func(*config)
+
+// WithOptions replaces the load options, which start as decoder.DefaultOptions.
+func WithOptions(o decoder.Options) Option { return func(c *config) { c.opts = o } }
+
+// WithQuant sets the weight precision ("int4", "int8", "int8int8", "q4k", or "" for f32).
+func WithQuant(quant string) Option { return func(c *config) { c.opts.Quant = quant } }
+
+// WithBackend names the backend: "cpu", "cuda", "metal", "webgpu", or "auto", the default, which takes a GPU backend the
+// program links and a device answers for. A GPU backend is linked in by a blank import of its module.
+func WithBackend(name string) Option { return func(c *config) { c.opts.Backend = name } }
+
+// WithTemplate sets the chat template mode: "auto" (the default), "native", "jinja", "raw", a family name or "@<path>",
+// as chat.ResolveTemplate takes them.
+func WithTemplate(mode string) Option { return func(c *config) { c.templateMode = mode } }
+
+// Open loads model, which is a path to a .gguf or .giw file, a safetensors directory, or an hf: reference to fetch
+// (package pull). Like decoder.Load it keeps a .giw file beside the source for later loads, unless the options set
+// DirectLoad. The caller owns the Model and must Close it. ctx cancels a fetch and the load's steps, not the Model.
+//
+// A checkpoint whose chat template is missing or unrecognized still opens: Template is nil and a conversation is sent
+// as plain text.
+func Open(ctx context.Context, model string, options ...Option) (*Model, error) {
+	c := config{opts: decoder.DefaultOptions()}
+	for _, o := range options {
+		o(&c)
+	}
+	if err := chat.ValidTemplateMode(c.templateMode); err != nil {
+		return nil, fmt.Errorf("infer: %w", err)
+	}
+	opts := forBackend(c.opts)
+	r, err := modelload.Load(ctx, modelload.Request{
+		Spec: model, Opts: opts, DirectLoad: opts.DirectLoad, GuardAdvice: "use a smaller model or quant",
+	})
+	if err != nil {
+		return nil, fmt.Errorf("infer: %w", err)
+	}
+	tmpl, err := chat.ResolveTemplate(r.Tokenizer, c.templateMode)
+	if err != nil && !errors.Is(err, chat.ErrUnknownTemplate) {
+		r.Model.Close()
+		return nil, fmt.Errorf("infer: chat template: %w", err)
+	}
+	return newModel(r.Model, r.Tokenizer, tmpl), nil
+}
+
+// forBackend resolves an "auto" backend by name, since the sidecar a load keeps is keyed by it, and drops the defaults a GPU
+// does not take, as the binaries do: the CPU's row4 int4 layout, and on Metal the int4 embedding.
+func forBackend(o decoder.Options) decoder.Options {
+	if o.Backend == "auto" {
+		o.Backend, o.BackendAuto = decoder.AutoBackend().Backend, true
+	}
+	if o.Backend == "" || o.Backend == "cpu" {
+		return o
+	}
+	if o.Knobs != nil {
+		k := maps.Clone(*o.Knobs)
+		delete(k, "GOINFER_AMD64_ROW4")
+		o.Knobs = &k
+	}
+	if o.Backend == "metal" && o.EmbedInt4Default {
+		o.EmbedInt4, o.EmbedInt4Default = false, false
+	}
+	return o
+}
+
+func newModel(dec *decoder.Model, tok *tokenizer.Tokenizer, tmpl *chat.Template) *Model {
+	return &Model{dec: dec, tok: tok, tmpl: tmpl, tokenBytes: sync.OnceValue(func() [][]byte {
+		return constrain.TokenBytes(dec.Config().VocabSize, tok.TokenText)
+	})}
+}
+
+// Close cancels the generations in flight and releases the weights (decoder.Model.Close).
+func (m *Model) Close() error { return m.dec.Close() }
+
+// Decoder is the loaded model itself; Close closes it.
+func (m *Model) Decoder() *decoder.Model { return m.dec }
+
+// Tokenizer is the checkpoint's tokenizer, prepared for Template.
+func (m *Model) Tokenizer() *tokenizer.Tokenizer { return m.tok }
+
+// Template is the checkpoint's chat template, nil when prompts are sent as plain text.
+func (m *Model) Template() *chat.Template { return m.tmpl }
+
+// prompt encodes the conversation through tmpl, whose own markers include any BOS; without a template it is the text of
+// the messages, and the tokenizer adds the BOS.
+func (m *Model) prompt(tmpl *chat.Template, system string, turns []chat.Turn) ([]int, error) {
+	if tmpl != nil {
+		if err := tmpl.CheckTurns(turns); err != nil {
+			return nil, err
+		}
+		return m.tok.EncodeSegments(tmpl.RenderSegments(system, turns), false)
+	}
+	var b strings.Builder
+	if system != "" {
+		b.WriteString(system + "\n\n")
+	}
+	for _, t := range turns {
+		b.WriteString(t.Content + "\n")
+	}
+	return m.tok.Encode(b.String(), true)
+}
+
+// stopIDs is the token ids that end a turn of this model.
+func (m *Model) stopIDs() []int {
+	if m.tmpl != nil {
+		return m.tmpl.StopIDs(m.tok)
+	}
+	var ids []int
+	for _, id := range []int{m.tok.Special().EOS, m.tok.Special().EndOfTurn} {
+		if id >= 0 {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}

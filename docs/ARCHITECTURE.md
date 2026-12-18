@@ -1185,6 +1185,7 @@ Every import from one goinfer package to another, by repository-relative directo
 | package | imports | its tests also import |
 |---|---|---|
 | `.` |  | `chat`, `decoder`, `tokenizer` |
+| `apps/examples/chat` | `chat`, `infer` |  |
 | `apps/examples/confidence` | `chat`, `constrain`, `decoder`, `tokenizer` |  |
 | `apps/examples/embed` | `chat`, `decoder`, `tokenizer` |  |
 | `apps/examples/invoice` | `chat`, `constrain`, `decoder`, `multimodal`, `tokenizer` |  |
@@ -1227,6 +1228,7 @@ Every import from one goinfer package to another, by repository-relative directo
 | `embeddinggemma2` | `internal/audio`, `internal/vision`, `multimodal`, `tokenizer` |  |
 | `engine` | `constrain`, `decoder`, `internal/cost` |  |
 | `engine/enginetest` | `engine` |  |
+| `infer` | `chat`, `constrain`, `decoder`, `internal/runtime/modelload`, `tokenizer` |  |
 | `internal/app/chatapp` | `chat`, `constrain`, `decoder`, `engine`, `internal/app/cliutil`, `internal/app/decidecmd`, `internal/app/fitcmd`, `internal/app/loadflags`, `internal/app/pullcmd`, `internal/app/serveapp/media`, `internal/app/serveapp/towerfit`, `internal/app/serveapp/towerload`, `internal/app/serveapp/towers`, `internal/batchio`, `internal/codec`, `internal/diag/hwreport`, `internal/runtime/giw`, `internal/runtime/modelload`, `internal/runtime/prequant`, `internal/vision`, `multimodal`, `pull`, `tokenizer` | `internal/config`, `internal/runtime/sidecar`, `internal/testassets`, `internal/testgate` |
 | `internal/app/decidecmd` | `decoder`, `internal/app/loadflags`, `internal/decide`, `internal/runtime/modelload`, `internal/runtime/prequant` |  |
 | `internal/app/fitcmd` | `decoder`, `decoder/fit`, `internal/config`, `internal/runtime/mem`, `internal/runtime/modelload`, `internal/runtime/prequant`, `pull` | `internal/runtime/giw`, `internal/testassets` |

@@ -113,6 +113,10 @@ patch. Pin a version if you depend on them. Each graduates when it settles.
   caller assembles a constrained tool call from (`ParseToolCalls` itself is Hard, above).
 - **Fit and placement reports.** `decoder.FitDeclineError`, `ErrWontFitResident` and `ResidentDeclineError`, and
   `Model.EffectiveBackend`, `BackendReport` and `CPUConcurrentSafe`: what a load or a backend decided, and why.
+- **The short library path.** The `infer` package: `Open` with its `Option`s (`WithOptions`, `WithQuant`, `WithBackend`,
+  `WithTemplate`), `Model` (`Chat`, `StreamChat`, `Decoder`, `Tokenizer`, `Template`, `Close`), `GenerateStruct`, `Options`,
+  `DefaultMaxTokens`, `Reply`, `User` and `ErrTruncated`. What it composes (`decoder`, `tokenizer`, `chat`, `constrain`) is Hard where listed
+  above.
 - **Embeddings.** The `embeddinggemma2` package (EmbeddingGemma 2's text, image and audio encoders).
 - **Template resolution.** `chat.ResolveTemplate`, `ValidTemplateMode`, `TemplateModes`, `TemplateFamilies` and
   `ErrRawMode`: choosing between the native renderers and the Jinja engine, as `--chat-template` does.
