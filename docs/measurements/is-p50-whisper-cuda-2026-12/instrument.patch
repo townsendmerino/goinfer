@@ -1,0 +1,344 @@
+diff --git a/backend/cuda/internal/towers/audio_encoder.go b/backend/cuda/internal/towers/audio_encoder.go
+index 4a92e16a7..b24c431de 100644
+--- a/backend/cuda/internal/towers/audio_encoder.go
++++ b/backend/cuda/internal/towers/audio_encoder.go
+@@ -231,6 +231,7 @@ func (t *AudioTower) gelu(x Buffer, n int) {
+ 		t.g.ops.geluTanh(x, n)
+ 		return
+ 	}
++	t.g.ops.cls(clsElem)
+ 	t.g.ops.launch(t.geluErf, gpu.Grid1D(n, 256), Arg(x), i64(int64(n)))
+ }
+ 
+@@ -238,6 +239,7 @@ func (t *AudioTower) gelu(x Buffer, n int) {
+ func (t *AudioTower) conv(src, col, out Buffer, p *gridProj, Tin, Tout, stride, chStride, tStride int) {
+ 	C := p.in / 3
+ 	n := Tout * C * 3
++	t.g.ops.cls(clsElem)
+ 	t.g.ops.launch(t.im2col, gpu.Grid1D(n, 256), Arg(src), Arg(col), i32(int32(Tin)), i32(int32(stride)), i32(int32(C)), i64(int64(chStride)), i64(int64(tStride)), i64(int64(n)))
+ 	t.g.linear(col, p, out, Tout)
+ }
+@@ -259,10 +261,13 @@ func (t *AudioTower) Forward(feats []float32) ([]float32, error) {
+ 	err := t.g.ops.do(func() error {
+ 		defer t.g.ops.releaseScratch()
+ 		o, a := t.g.ops, t.g
++		p50.start()
+ 		fb, col1, x1 := o.af(c.MelBins*T), o.af(T*c.MelBins*3), o.af(T*D)
++		p50.mark("enc.alloc")
+ 		if e := gpu.Upload(fb, feats); e != nil {
+ 			return e
+ 		}
++		p50.mark("enc.upload")
+ 		t.conv(fb, col1, x1, &t.conv1, T, T, 1, T, 1)
+ 		t.gelu(x1, T*D)
+ 		col2, x, xn := o.af(N*D*3), o.af(N*D), o.af(N*D)
+@@ -310,11 +315,15 @@ func (t *AudioTower) Forward(feats []float32) ([]float32, error) {
+ 			o.layerNorm(x, t.lnW, t.lnB, xn, N, D, a.eps)
+ 			res = xn
+ 		}
++		p50.mark("enc.launch")
+ 		if e := o.finish(); e != nil {
+ 			return e
+ 		}
++		p50.mark("enc.wait")
+ 		out = make([]float32, N*D)
+-		return gpu.Download(res, out)
++		e := gpu.Download(res, out)
++		p50.mark("enc.download")
++		return e
+ 	})
+ 	if err != nil {
+ 		return nil, fmt.Errorf("cuda: Whisper encoder: %w", err)
+diff --git a/backend/cuda/internal/towers/p50_points.go b/backend/cuda/internal/towers/p50_points.go
+new file mode 100644
+index 000000000..18db8bb2b
+--- /dev/null
++++ b/backend/cuda/internal/towers/p50_points.go
+@@ -0,0 +1,28 @@
++//go:build cuda
++
++package towers
++
++import "time"
++
++// p50 is the profile's phase clock: each mark charges the time since the last one to a phase. Not for commit.
++type p50Clock struct {
++	on   bool
++	last time.Time
++	acc  map[string]time.Duration
++}
++
++var p50 p50Clock
++
++func (c *p50Clock) start() {
++	if c.on {
++		c.last = time.Now()
++	}
++}
++
++func (c *p50Clock) mark(phase string) {
++	if c.on {
++		now := time.Now()
++		c.acc[phase] += now.Sub(c.last)
++		c.last = now
++	}
++}
+diff --git a/backend/cuda/internal/towers/p50_profile_test.go b/backend/cuda/internal/towers/p50_profile_test.go
+new file mode 100644
+index 000000000..973cf2444
+--- /dev/null
++++ b/backend/cuda/internal/towers/p50_profile_test.go
+@@ -0,0 +1,177 @@
++//go:build cuda && realckpt
++
++package towers
++
++import (
++	"encoding/json"
++	"fmt"
++	"os"
++	"path/filepath"
++	"slices"
++	"testing"
++	"time"
++
++	"github.com/townsendmerino/goinfer/internal/audio"
++	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
++	"github.com/townsendmerino/goinfer/internal/testgate"
++	"github.com/townsendmerino/goinfer/multimodal"
++)
++
++type p50Enc struct {
++	d     audio.WhisperDevice
++	t     time.Duration
++	calls int
++	first time.Time
++	end   time.Time
++}
++
++func (e *p50Enc) Forward(f []float32) ([]float32, error) {
++	t0 := time.Now()
++	if e.first.IsZero() {
++		e.first = t0
++	}
++	r, err := e.d.Forward(f)
++	e.end = time.Now()
++	e.t += e.end.Sub(t0)
++	e.calls++
++	return r, err
++}
++func (e *p50Enc) Close() error { return nil }
++
++type p50Dec struct {
++	d                        whisper.DecoderDevice
++	begin, prefill, steps    time.Duration
++	nBegin, nPrefill, nSteps int
++	gap                      time.Duration // host time between a forward's return and the next forward of the same request
++	last                     time.Time
++	rowsPrefill              int
++}
++
++func (p *p50Dec) Begin(enc []float32) error {
++	t0 := time.Now()
++	err := p.d.Begin(enc)
++	p.begin += time.Since(t0)
++	p.nBegin++
++	p.last = time.Time{}
++	return err
++}
++func (p *p50Dec) Forward(x []float32, pos int, all bool) ([]float32, error) {
++	t0 := time.Now()
++	if !p.last.IsZero() {
++		p.gap += t0.Sub(p.last)
++	}
++	r, err := p.d.Forward(x, pos, all)
++	p.last = time.Now()
++	d := p.last.Sub(t0)
++	if pos < 4 { // the prompt is 3 or 4 tokens, sent in two parts
++		p.prefill += d
++		p.nPrefill++
++	} else {
++		p.steps += d
++		p.nSteps++
++	}
++	return r, err
++}
++func (p *p50Dec) Close() error { return nil }
++
++func TestP50Profile(t *testing.T) {
++	testgate.RequireHeavy(t)
++	dir, clips, out := os.Getenv("P50_DIR"), os.Getenv("P50_CLIPS"), os.Getenv("P50_OUT")
++	classes := os.Getenv("P50_CLASSES") == "1"
++	files, _ := filepath.Glob(filepath.Join(clips, "*.wav"))
++	slices.Sort(files)
++	if len(files) != 73 {
++		t.Fatalf("%d clips", len(files))
++	}
++	tr, err := whisper.LoadTranscriber(dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer tr.Close()
++	et, err := newAudioTower(tr.Enc)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer et.Close()
++	dt, err := NewWhisperDecoder(tr.Dec, testPTX())
++	if err != nil {
++		t.Fatal(err)
++	}
++	t.Logf("encoder %s; decoder %s", et.Placement(), dt.Placement())
++	f, err := os.Create(out)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer f.Close()
++	one := func(v float64) *float64 { return &v }
++	p50 = p50Clock{on: true}
++	for i := -1; i < len(files); i++ { // -1: a warm-up on the first clip
++		raw, err := os.ReadFile(files[max(i, 0)])
++		if err != nil {
++			t.Fatal(err)
++		}
++		t0 := time.Now()
++		wav, err := multimodal.ParseAudio(raw)
++		if err != nil {
++			t.Fatal(err)
++		}
++		samples := wav.Decode()
++		parse := time.Since(t0)
++		t0 = time.Now()
++		if _, _, err := audio.WhisperFeatures(samples, tr.Mels); err != nil {
++			t.Fatal(err)
++		}
++		mel := time.Since(t0)
++		pe, pd := &p50Enc{d: et}, &p50Dec{d: dt}
++		tr.Enc.SetDevice(pe)
++		if err := tr.Dec.SetDevice(pd); err != nil {
++			t.Fatal(err)
++		}
++		p50.acc = map[string]time.Duration{}
++		if classes {
++			et.g.ops.startProf()
++			dt.g.ops.startProf()
++		}
++		el0, ew0 := et.g.ops.dev.Activity()
++		dl0, dw0 := dt.g.ops.dev.Activity()
++		t0 = time.Now()
++		res, err := tr.TranscribeWith(samples, whisper.TranscribeOptions{Language: "en", Task: "transcribe", ConditionOnPrev: true, SkipSilence: true,
++			CompressionRatioThreshold: one(2.4), LogprobThreshold: one(-1), NoSpeechThreshold: one(0.6), Temperatures: []float64{0, .2, .4, .6, .8, 1}, Seed: 1})
++		total := time.Since(t0)
++		if err != nil {
++			t.Fatal(err)
++		}
++		el1, ew1 := et.g.ops.dev.Activity()
++		dl1, dw1 := dt.g.ops.dev.Activity()
++		ms := func(d time.Duration) float64 { return float64(d.Microseconds()) / 1000 }
++		att, skipped := 0, 0
++		for _, w := range res.Windows {
++			att += len(w.Attempts)
++			if w.Skipped {
++				skipped++
++			}
++		}
++		rec := map[string]any{"clip": filepath.Base(files[max(i, 0)]), "warm": i < 0, "sec": float64(len(samples)) / 16000, "total": ms(total), "parse": ms(parse), "mel_alone": ms(mel),
++			"before_enc": ms(pe.first.Sub(t0)), "enc": ms(pe.t), "n_enc": pe.calls, "begin": ms(pd.begin), "n_begin": pd.nBegin, "prefill": ms(pd.prefill), "n_prefill": pd.nPrefill,
++			"steps": ms(pd.steps), "n_steps": pd.nSteps, "gap": ms(pd.gap), "windows": len(res.Windows), "skipped": skipped, "attempts": att, "tokens": res.Tokens,
++			"enc_launches": el1 - el0, "enc_waits": ew1 - ew0, "dec_launches": dl1 - dl0, "dec_waits": dw1 - dw0}
++		ph := map[string]float64{}
++		for k, v := range p50.acc {
++			ph[k] = ms(v)
++		}
++		rec["phases"] = ph
++		if classes {
++			a, b := et.g.ops.stopProf(), dt.g.ops.stopProf()
++			c := map[string]float64{}
++			for k := range nTowerClass {
++				c["enc."+towerClassNames[k]], c["dec."+towerClassNames[k]] = ms(a.acc[k]), ms(b.acc[k])
++			}
++			rec["classes"] = c
++		}
++		j, _ := json.Marshal(rec)
++		fmt.Fprintln(f, string(j))
++	}
++	tr.Enc.SetDevice(nil)
++	_ = tr.Dec.SetDevice(nil)
++	_ = dt.Close()
++}
+diff --git a/backend/cuda/internal/towers/whisper_decoder.go b/backend/cuda/internal/towers/whisper_decoder.go
+index 9fd752411..1556aa975 100644
+--- a/backend/cuda/internal/towers/whisper_decoder.go
++++ b/backend/cuda/internal/towers/whisper_decoder.go
+@@ -153,6 +153,7 @@ func (t *WhisperDecoder) rowsLinear(a Buffer, w, b, out Buffer, m, N, K int) {
+ 	if b.Len() > 0 {
+ 		bias = Arg(b)
+ 	}
++	t.g.ops.cls(clsGEMM)
+ 	k := t.linear
+ 	if t.half {
+ 		k = t.g.ops.rowsHalf
+@@ -171,6 +172,7 @@ func (t *WhisperDecoder) proj(a Buffer, p *gridProj, out Buffer, m int) {
+ 
+ // attend is the attention kernel over m query rows and n keys; base is the first row's position for causal self-attention, -1 for no mask.
+ func (t *WhisperDecoder) attend(q, k, v, out Buffer, m, n, base int) {
++	t.g.ops.cls(clsAttn)
+ 	H := t.cfg.Heads
+ 	hd := t.cfg.D / H
+ 	t.g.ops.launch(t.attn, LaunchConfig{GridX: uint32(H), GridY: uint32(m), GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
+@@ -188,10 +190,14 @@ func (t *WhisperDecoder) Begin(enc []float32) error {
+ 	}
+ 	if err := t.g.ops.do(func() error {
+ 		defer t.g.ops.releaseScratch()
++		p50.start()
+ 		src := t.g.ops.af(len(enc))
++		p50.mark("begin.alloc")
+ 		if e := gpu.Upload(src, enc); e != nil {
+ 			return e
+ 		}
++		p50.mark("begin.upload")
++		defer p50.mark("begin.launch+wait")
+ 		for i := range t.layers {
+ 			l := &t.layers[i]
+ 			t.proj(src, &l.ck, l.crossK, n)
+@@ -219,9 +225,15 @@ func (t *WhisperDecoder) Forward(x []float32, pos int, all bool) ([]float32, err
+ 	if err := t.g.ops.do(func() error {
+ 		defer t.g.ops.releaseScratch()
+ 		o, eps := t.g.ops, t.g.eps
++		p50.start()
+ 		if e := gpu.Upload(t.x, x); e != nil {
+ 			return e
+ 		}
++		ph := "step."
++		if pos < 4 {
++			ph = "prefill."
++		}
++		p50.mark(ph + "upload")
+ 		at := pos * D * 4
+ 		for i := range t.layers {
+ 			l := &t.layers[i]
+@@ -242,6 +254,7 @@ func (t *WhisperDecoder) Forward(x []float32, pos int, all bool) ([]float32, err
+ 			o.layerNorm(t.x, l.fLnW, l.fLnB, t.h, m, D, eps)
+ 			t.proj(t.h, &l.fc1, t.f, m)
+ 			n := m * t.cfg.FFN
++			o.cls(clsElem)
+ 			o.launch(t.geluErf, gpu.Grid1D(n, 256), Arg(t.f), i64(int64(n)))
+ 			t.proj(t.f, &l.fc2, t.h, m)
+ 			o.addVec(t.x, t.h, m*D)
+@@ -252,11 +265,15 @@ func (t *WhisperDecoder) Forward(x []float32, pos int, all bool) ([]float32, err
+ 			rows, res, nOut = t.h, o.af(m*V), m
+ 		}
+ 		t.rowsLinear(rows, t.head, Buffer{}, res, nOut, V, D)
++		p50.mark(ph + "launch")
+ 		if e := o.finish(); e != nil {
+ 			return e
+ 		}
++		p50.mark(ph + "wait")
+ 		out = make([]float32, nOut*V)
+-		return gpu.Download(res, out)
++		e := gpu.Download(res, out)
++		p50.mark(ph + "download")
++		return e
+ 	}); err != nil {
+ 		return nil, fmt.Errorf("cuda: Whisper decoder: %w", err)
+ 	}
