@@ -117,6 +117,7 @@ patch. Pin a version if you depend on them. Each graduates when it settles.
   `WithTemplate`), `Model` (`Chat`, `StreamChat`, `Decoder`, `Tokenizer`, `Template`, `Close`), `GenerateStruct`, `Options`,
   `DefaultMaxTokens`, `Reply`, `User` and `ErrTruncated`. What it composes (`decoder`, `tokenizer`, `chat`, `constrain`) is Hard where listed
   above.
+- **Reranking over HTTP.** `POST /v1/rerank`: the prompt behind the scores, and so the scores, may change.
 - **Embeddings.** The `embeddinggemma2` package (EmbeddingGemma 2's text, image and audio encoders).
 - **Template resolution.** `chat.ResolveTemplate`, `ValidTemplateMode`, `TemplateModes`, `TemplateFamilies` and
   `ErrRawMode`: choosing between the native renderers and the Jinja engine, as `--chat-template` does.
