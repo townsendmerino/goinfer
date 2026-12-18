@@ -8,7 +8,7 @@
     "internal/runtime/families/arch_gpt2.go",
     "decoder/config/config_gpt2.go"
   ],
-  "deps_hash": "sha256:517ae38f137a97c119a801e181e589ce6e3fa63fcd6d68257b7e930af1bf71f3",
+  "deps_hash": "sha256:64d43df1e3aee1b06aeca022241061d06d5235431c81924f1ef7c3cf21d1b21c",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",
