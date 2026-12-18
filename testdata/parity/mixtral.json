@@ -13,7 +13,7 @@
   "programs": [
     "testdata/mixtral-tiny"
   ],
-  "deps_hash": "sha256:bcb6a411fdbbc0b480b4b957cde76de31c84ff1861e267c8d4dc230986f87826",
+  "deps_hash": "sha256:f159ea61b7c1948dedbc8724b33a76371156c1a1001be0ac1b7625d2dad61141",
   "status": "experimental",
   "validated_at": "b9453ffa4",
   "date": "2026-12-15",
