@@ -1175,6 +1175,10 @@
     }
   ],
   "arrows": {
+    "apps/examples/chat": [
+      "chat",
+      "infer"
+    ],
     "apps/examples/confidence": [
       "chat",
       "constrain",
@@ -1466,6 +1470,13 @@
     ],
     "engine/enginetest": [
       "engine"
+    ],
+    "infer": [
+      "chat",
+      "constrain",
+      "decoder",
+      "internal/runtime/modelload",
+      "tokenizer"
     ],
     "internal/app/chatapp": [
       "chat",
@@ -1953,6 +1964,9 @@
       "decoder",
       "tokenizer"
     ],
+    "apps/examples/chat": [
+      "infer"
+    ],
     "apps/examples/embed": [
       "chat",
       "tokenizer"
@@ -2201,6 +2215,10 @@
     ],
     "engine/enginetest": [
       "engine"
+    ],
+    "infer": [
+      "chat",
+      "decoder"
     ],
     "internal/app/chatapp": [
       "chat",
