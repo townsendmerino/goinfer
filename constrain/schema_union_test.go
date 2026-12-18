@@ -251,8 +251,8 @@ func TestSchema_unionErrors(t *testing.T) {
 		{`{"oneOf":[{"const":[1]},{"const":[1.0]}]}`, "oneOf alternatives 0 and 1 can both match"},
 		{`{"oneOf":[{"type":"array","items":{"type":"integer"},"maxItems":0},{"type":"array","items":{"type":"integer"},"minItems":1}]}`, "oneOf alternatives 0 and 1 are both arrays"},
 		{`{"$defs":{"A":{"anyOf":[{"$ref":"#/$defs/A"},{"type":"null"}]}},"$ref":"#/$defs/A"}`, "refers to itself"},
-		{`{"allOf":[{"type":"string"}]}`, `"allOf"`},
-		{`{"not":{"type":"string"}}`, `"not"`},
+		{`{"anyOf":[{"type":"string"}],"allOf":[{"type":"string"}]}`, `anyOf beside other assertions`},
+		{`{"not":{"type":"string"}}`, `not excludes a type from a schema that names none`},
 	} {
 		_, err := JSONSchema([]byte(c.schema))
 		show := c.schema

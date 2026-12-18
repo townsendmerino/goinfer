@@ -38,6 +38,8 @@ type refState struct {
 	used    bool      // the document has a reference
 	rebased bool      // a schema other than the root carries $id, which re-bases the references under it
 	shape   *refShape // what the references amount to, once overDepth has asked
+	comb    combState // the merged allOf and not schemas
+	combRef bool      // a reference was merged into one of them, so it has no entry in open
 }
 
 // refSite is a target, by its canonical pointer, at a nesting level.
@@ -88,7 +90,7 @@ func sameMap(a, b map[string]any) bool {
 // cycle it is neverNode, which the enclosing object, array or union drops; anywhere else it is the nesting error.
 // Whether a document cut so also nests too deep with no cycle to account for it is refState.err's to say.
 func (c compiler) overDepth() (*node, error) {
-	if r := c.refs; len(r.open) > 0 {
+	if r := c.refs; len(r.open) > 0 || r.combRef {
 		sh, err := r.readShape()
 		if err != nil {
 			return nil, err
@@ -378,13 +380,20 @@ type refKid struct {
 }
 
 // below lists the schemas a strict compile compiles from s, as compileStrict reads s: a reference's target, a union's
-// alternatives, an object's properties and an array's items.
+// alternatives, an object's properties and an array's items. The merged form of an allOf or not counts as a reference's
+// target, since it has the references' targets merged in.
 func (r *refState) below(s map[string]any) []refKid {
 	var kids []refKid
 	add := func(v any, nested, ref bool) {
 		if m, ok := v.(map[string]any); ok {
 			kids = append(kids, refKid{m, nested, ref})
 		}
+	}
+	if combined(s) && !r.lenient {
+		if m, err := r.combine(s); err == nil {
+			add(m, false, true)
+		}
+		return kids
 	}
 	if raw, has := s["$ref"]; has {
 		if ref, ok := raw.(string); ok {
