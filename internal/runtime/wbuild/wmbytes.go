@@ -24,6 +24,9 @@ func WMBytes(w *linalg.WeightMat) int64 {
 			n += int64(len(raw))
 		}
 	}
+	if _, raw, _, ok := w.GGML(); ok {
+		n += int64(len(raw))
+	}
 	if u, _, ok := w.Half16(); ok {
 		n += 2 * int64(len(u))
 	}

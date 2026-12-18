@@ -131,6 +131,12 @@
    "summary": "With `--moe-cache-experts` on CUDA, compute the experts that miss the expert cache on the host CPU while their copies run behind, instead of waiting for them: faster decode where that wait dominates, at the cost of CPU cores. Tokens can differ from the card's own, and between two runs at temperature 0. int4 SiLU experts only. Off by default."
   },
   {
+   "name": "native-dense",
+   "group": "Memory and swap safety",
+   "type": "bool",
+   "summary": "Keep a GGUF's dense attention and MLP tensors stored as `Q2_0`, `MXFP4`, `NVFP4`, `IQ1_S` or `IQ2_*` as the file's own blocks, mapped in place, instead of re-quantizing them to `--quant`. Less memory and the file's exact weights, at slower decode and prefill than `int8` or `int4`. CPU only (`--backend cpu`), read from the `.gguf` itself; a file with no such tensor is refused."
+  },
+  {
    "name": "native-experts",
    "group": "Memory and swap safety",
    "type": "bool",
