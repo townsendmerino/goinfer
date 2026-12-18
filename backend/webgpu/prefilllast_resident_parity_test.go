@@ -12,6 +12,7 @@ import (
 
 	"github.com/townsendmerino/goinfer/backend/webgpu"
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/audioturntest"
 )
 
 // TestResidentPrefillLast_parity is the Increment-3 gate for the resident
@@ -111,4 +112,16 @@ func TestResidentPrefillLast_parity(t *testing.T) {
 	if cos < 0.99999 || maxAbs > 1e-2 {
 		t.Errorf("PrefillLast != sequential Forward at last row (cosine %.6f, maxAbsDiff %.4g)", cos, maxAbs)
 	}
+}
+
+// TestAudioTurn_resident: the tiny speech decoders' audio turns run on this backend's resident (audioturntest.Run). No real
+// speech checkpoint has run here.
+func TestAudioTurn_resident(t *testing.T) {
+	if _, err := webgpu.New(); err != nil {
+		if webgpu.GPUEverAvailable() {
+			t.Fatalf("GPU exhausted by this test binary (not a missing GPU): %v", err)
+		}
+		t.Skipf("no WebGPU adapter: %v", err)
+	}
+	audioturntest.Run(t, "webgpu", "int8int8", 0.999)
 }

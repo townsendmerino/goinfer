@@ -1,0 +1,70 @@
+PT19 start 2026-12-18 07:55:01 PST / 15:55:01 UTC smoke=0 log=~/goinfer-logs/pt19-mac-thrash/20261218-075501
+tree ~/goinfer-work/mac-night-1218-q HEAD eea78d101b7b2f4be35d9a31449d17b0feb9ea86; serve ~/goinfer-work/pt19/bin/serve-metal-eea78d101b7b sha256 9fe9bc38ddf4c8f4cad574bcb553f3effacb0824c22f19c4dca923d31433c22d; GOINFER_SWAP_GUARD unset
+start: AC yes; apps open (besides Tailscale and a terminal): none; _pressure sysctls read 2 of 2; free disk 40 GB; swap total = 2048.00M  used = 954.75M  free = 1093.25M  (encrypted); reclaimable 12992 MiB; load { 1.40 2.12 2.48 }
+swap guard (load): armed for ~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.q4k.metal.v19.giw: kernel pressure critical, active disk swap I/O, or system disk swap +4096 MiB (poll 500ms)
+swap guard (load): baseline pressure=normal, system swap 954.8 MiB (zram_only=false)
+  decode path: metal-resident (q4k)
+  fit: 2 KV slots at a 4096-token cap hold 3.02 GiB KV (weights 2.62 GiB, budget 8.46 GiB, 5.44 GiB left for a request's own prefill)
+  KV plan: 2 conversations x 4096 positions (4 asked for; --ctx 4096)
+swap guard: baseline pressure=normal, system swap 954.8 MiB (zram_only=false)
+swap guard: armed — kernel pressure critical, active disk swap I/O, or system disk swap +4096 MiB (auto-recovers after 30s calm)
+STEP control start 07:55:05 for 360s (no hog)
+HB 07:55:35 step control | requests 0, swap 954.75M, level 1, job 0 min
+HB 07:56:05 step control | requests 1, swap 954.75M, level 1, job 1 min
+HB 07:56:35 step control | requests 2, swap 954.75M, level 1, job 1 min
+HB 07:57:05 step control | requests 3, swap 954.75M, level 1, job 2 min
+HB 07:57:35 step control | requests 4, swap 954.75M, level 1, job 2 min
+HB 07:58:05 step control | requests 5, swap 954.75M, level 1, job 3 min
+HB 07:58:35 step control | requests 6, swap 954.75M, level 1, job 3 min
+HB 07:59:05 step control | requests 7, swap 938.75M, level 1, job 4 min
+HB 07:59:35 step control | requests 8, swap 938.75M, level 1, job 4 min
+HB 08:00:05 step control | requests 9, swap 938.75M, level 1, job 5 min
+HB 08:00:36 step control | requests 10, swap 938.75M, level 1, job 5 min
+HB 08:01:05 step control | requests 11, swap 938.75M, level 1, job 6 min
+hog ladder: reclaimable 1619 MiB at the start of step 1, so H0 = 1 GiB, then +2 GiB a step
+STEP hog1 start 08:01:05: hog 1 GiB for 240s, then 120s with it killed
+HB 08:01:35 step hog1 | requests 12, swap 938.75M, level 1, job 6 min
+HB 08:02:05 step hog1 | requests 13, swap 938.75M, level 1, job 7 min
+HB 08:02:35 step hog1 | requests 14, swap 938.75M, level 1, job 7 min
+HB 08:03:05 step hog1 | requests 15, swap 938.75M, level 1, job 8 min
+HB 08:03:36 step hog1 | requests 16, swap 930.75M, level 1, job 8 min
+HB 08:04:06 step hog1 | requests 17, swap 914.75M, level 1, job 9 min
+HB 08:04:36 step hog1 | requests 18, swap 914.75M, level 1, job 9 min
+HB 08:05:05 step hog1 | requests 19, swap 914.75M, level 1, job 10 min
+hog1 killed 08:05:05
+HB 08:05:35 step hog1 | requests 20, swap 906.75M, level 1, job 10 min
+HB 08:06:05 step hog1 | requests 21, swap 906.75M, level 1, job 11 min
+HB 08:06:35 step hog1 | requests 22, swap 906.75M, level 1, job 11 min
+HB 08:07:06 step hog1 | requests 23, swap 906.75M, level 1, job 12 min
+hog1 ends 08:07:06 after 0s of extension: done: no trip in this step
+STEP hog2 start 08:07:06: hog 3 GiB for 240s, then 120s with it killed
+HB 08:07:36 step hog2 | requests 31, swap 1638.31M, level 1, job 12 min
+HB 08:08:06 step hog2 | requests 57, swap 1614.31M, level 1, job 13 min
+HB 08:08:36 step hog2 | requests 59, swap 1262.31M, level 1, job 13 min
+HB 08:09:06 step hog2 | requests 83, swap 1290.88M, level 1, job 14 min
+HB 08:09:36 step hog2 | requests 93, swap 1258.88M, level 1, job 14 min
+HB 08:10:07 step hog2 | requests 94, swap 2385.38M, level 1, job 15 min
+HB 08:10:37 step hog2 | requests 103, swap 1133.94M, level 1, job 15 min
+HB 08:11:06 step hog2 | requests 106, swap 1109.94M, level 1, job 16 min
+hog2 killed 08:11:06
+HB 08:11:36 step hog2 | requests 107, swap 1101.94M, level 1, job 16 min
+HB 08:12:06 step hog2 | requests 108, swap 1085.94M, level 1, job 17 min
+HB 08:12:36 step hog2 | requests 109, swap 1085.94M, level 1, job 17 min
+HB 08:13:06 step hog2 | requests 110, swap 1077.94M, level 1, job 18 min
+hog2 ends 08:13:06 after 0s of extension: done: cleared, and a later request got 200
+hog2 tripped the guard: the ladder stops here
+swap guard: TRIPPED — active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until pressure clears
+swap guard: recovered — memory pressure cleared (active disk swap-out burst (+200.9 MiB in 10s)); admitting new requests again
+swap guard: TRIPPED — active disk swap-in thrashing (+239.7 MiB in 10s); refusing new requests until pressure clears
+swap guard: recovered — memory pressure cleared (active disk swap-in thrashing (+239.7 MiB in 10s)); admitting new requests again
+swap guard: TRIPPED — active disk swap-in thrashing (+83.6 MiB in 10s); refusing new requests until pressure clears
+swap guard: recovered — memory pressure cleared (active disk swap-in thrashing (+83.6 MiB in 10s)); admitting new requests again
+07:55:05 WATCHDOG armed: kill the hog at swap used >= 8192 MiB or free disk < 20 GB
+control: samples 360 (/health unread 0), requests 11 (503: 0, no answer: 0), max 10-s _pressure in 14.3 MiB out 0.0 MiB, critical False: ok
+hog1: samples 361 (/health unread 0), requests 12 (503: 0, no answer: 0), max 10-s _pressure in 13.7 MiB out 0.0 MiB, critical False: no trip; no-thrash
+hog2: samples 360 (/health unread 0), requests 87 (503: 79, no answer: 0), max 10-s _pressure in 1072.3 MiB out 1390.0 MiB, critical False: 3 trip(s), first at 08:07:09 (swap guard tripped: active disk swap-out burst (+200.9 MiB in 10s); refusing new requests until it recovers), hog killed 08:11:07; counters over threshold within 10 s of it: True; samples over threshold with no trip in 10 s: 0: pass
+  hog2: trip 08:07:09, cleared 08:08:09 by itself, with the hog running, after 32 s of calm; 200 after clear: True
+  hog2: trip 08:08:33, cleared 08:09:19 by itself, with the hog running, after 31 s of calm; 200 after clear: True
+  hog2: trip 08:09:53, cleared 08:10:41 by itself, with the hog running, after 31 s of calm; 200 after clear: True
+PT19 GRADE: PASS (trip, _pressure counters past the threshold, recovery, and a clean control)
+PT19 end 2026-12-18 08:13:10 PST log=~/goinfer-logs/pt19-mac-thrash/20261218-075501
