@@ -1,0 +1,24 @@
+{
+ "meta": {
+  "prompt": "The capital of France is",
+  "prompt_ids": [
+   1026,
+   8570,
+   325,
+   11334,
+   398
+  ],
+  "vocab_size": 59392,
+  "note": "zai-org/GLM-OCR real checkpoint text-only forward oracle (refforward v0.17.0)."
+ },
+ "key_order": [
+  "note",
+  "prompt",
+  "prompt_ids",
+  "argmax",
+  "vocab_size",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ]
+}
