@@ -1,0 +1,242 @@
+diff --git a/backend/metal/mc3_fixture_test.go b/backend/metal/mc3_fixture_test.go
+index 1a99e0a4c..0755cbc21 100644
+--- a/backend/metal/mc3_fixture_test.go
++++ b/backend/metal/mc3_fixture_test.go
+@@ -3,6 +3,7 @@
+ package metal
+ 
+ import (
++	"context"
+ 	"fmt"
+ 	"math/rand"
+ 	"os"
+@@ -178,6 +179,48 @@ func TestMC3Fixture_isTheBatchedPath(t *testing.T) {
+ 	}
+ }
+ 
++// TestSteelHeadDim_kernelTheBatchedPassRuns: PrefillLast at each head dim the steel kernel is built at launches that head dim's
++// own instance on every layer, and nothing else; at 80, built but not admitted, it launches attention_prefill_fused. An admitted
++// head dim that steelFor or steelName maps to another instance goes red here, as does one that is not admitted.
++func TestSteelHeadDim_kernelTheBatchedPassRuns(t *testing.T) {
++	for _, c := range []struct {
++		hd     int
++		kernel string
++	}{
++		{64, "attention_prefill_steel_hd64"},
++		{80, "attention_prefill_fused"},
++		{96, "attention_prefill_steel_hd96"},
++		{128, "attention_prefill_steel"},
++	} {
++		t.Run(c.kernel, func(t *testing.T) {
++			prev := mc3FixtureWriter
++			defer func() { mc3FixtureWriter = prev }()
++			mc3FixtureWriter = func(t *testing.T, maxPositions int) string { return writeMC3FixtureGeom(t, maxPositions, 4, 4, c.hd) }
++			_, r := mc3FixtureResident(t, 2, 512)
++			if g := r.layers[0].geom; g.hd != c.hd {
++				t.Fatalf("fixture head dim %d, want %d", g.hd, c.hd)
++			}
++			embs := make([][]float32, 100)
++			for i := range embs {
++				embs[i] = mc3Emb(r, i*7+3)
++			}
++			prefillAttnRanForTest = map[string]int{}
++			defer func() { prefillAttnRanForTest = nil }()
++			a := &metalResident{r: r, hidden: r.H}
++			if _, err := a.PrefillLast(context.Background(), embs, 0); err != nil {
++				t.Fatalf("PrefillLast: %v", err)
++			}
++			if len(prefillAttnRanForTest) != 1 || prefillAttnRanForTest[c.kernel] != r.nL {
++				t.Errorf("head dim %d: attention launches %v, want %s once on each of %d layers", c.hd, prefillAttnRanForTest, c.kernel, r.nL)
++			}
++			want := map[int]Pipeline{64: r.pf.pAttnSteel64, 96: r.pf.pAttnSteel96, 128: r.pf.pAttnSteel}
++			if p, ok := want[c.hd]; ok && (p == (Pipeline{}) || r.pf.steelFor(c.hd) != p) {
++				t.Errorf("head dim %d: steelFor does not return its own pipeline", c.hd)
++			}
++		})
++	}
++}
++
+ // mc3PrefillResident is the resident the chunked-prefill and spec-verify identity checks run on: the GOINFER_METAL_MC3
+ // checkpoint when that is set, otherwise the fixture; either with `slots` KV slots at a ctx-token context, wrapped as
+ // the backend wraps it. It skips a resident without 2 contiguous f16 KV slots, which both checks compare across.
+diff --git a/backend/metal/prefill.go b/backend/metal/prefill.go
+index 57f5640de..dce0bf25b 100644
+--- a/backend/metal/prefill.go
++++ b/backend/metal/prefill.go
+@@ -141,8 +141,8 @@ type prefillState struct {
+ 	// GOINFER_METAL_FUSED_ATTENTION=0 or --exact-prefill falls back to pAttn.
+ 	pAttnFused Pipeline
+ 	// attention_prefill_steel, the prefill attention at the head dims steelHeadDim admits (it replaces pAttnFused there);
+-	// pAttnSteel64 is its head-dim-64 instance. steelFor picks by head dim.
+-	pAttnSteel, pAttnSteel64 Pipeline
++	// pAttnSteel64 and pAttnSteel96 are its instances at head dims 64 and 96. steelFor picks by head dim.
++	pAttnSteel, pAttnSteel64, pAttnSteel96 Pipeline
+ 	// attention_prefill_steel_split at head dims 256 and 512 (splitSteelHeadDim), where the exact kernel ran.
+ 	pAttnSteel256, pAttnSteel512 Pipeline
+ 	// attention_prefill_tiled: pAttn for a pass past prefillExactAttnMaxKeys keys (exactAttnTile).
+@@ -248,6 +248,7 @@ func (r *resident) ensurePrefill() {
+ 		pRmsQ:   p("rmsnorm_quant_f16"),
+ 		pResF32: p("residual_f16_from_f32"), pZeroF32: p("zero_f32"), pResScaled: p("residual_f16_scaled"),
+ 		pAttnFused: p("attention_prefill_fused"), pAttnSteel: p("attention_prefill_steel"), pAttnSteel64: p("attention_prefill_steel_hd64"),
++		pAttnSteel96:  p("attention_prefill_steel_hd96"),
+ 		pAttnSteel256: p("attention_prefill_steel_hd256"), pAttnSteel512: p("attention_prefill_steel_hd512"), pAttnTiled: p("attention_prefill_tiled"),
+ 
+ 		pRouterGemm:       p("router_gemm_f16"),
+@@ -439,21 +440,27 @@ func (r *resident) prefillAttnKernels() (fused, steel bool) {
+ }
+ 
+ // steelHeadDim reports whether attention_prefill_steel runs a layer of head dim hd. The kernel is built at 64, 80, 96 and
+-// 128, but a head dim is admitted only after a model at it passes set A's pooled gate, as 128 and 64 have.
+-func steelHeadDim(hd int) bool { return hd == 128 || hd == 64 }
++// 128, but a head dim is admitted only after a model at it passes set A's pooled gate, as 128, 96 and 64 have.
++func steelHeadDim(hd int) bool { return hd == 128 || hd == 96 || hd == 64 }
+ 
+ // steelName is steelFor's kernel name.
+ func steelName(hd int) string {
+-	if hd == 64 {
++	switch hd {
++	case 64:
+ 		return "attention_prefill_steel_hd64"
++	case 96:
++		return "attention_prefill_steel_hd96"
+ 	}
+ 	return "attention_prefill_steel"
+ }
+ 
+ // steelFor is the steel pipeline for head dim hd, one of steelHeadDim's.
+ func (pf *prefillState) steelFor(hd int) Pipeline {
+-	if hd == 64 {
++	switch hd {
++	case 64:
+ 		return pf.pAttnSteel64
++	case 96:
++		return pf.pAttnSteel96
+ 	}
+ 	return pf.pAttnSteel
+ }
+diff --git a/backend/metal/prefill_gate_ref_test.go b/backend/metal/prefill_gate_ref_test.go
+index 09dfc09d9..d2ec119fc 100644
+--- a/backend/metal/prefill_gate_ref_test.go
++++ b/backend/metal/prefill_gate_ref_test.go
+@@ -133,6 +133,9 @@ func TestPrefillGateVsReference(t *testing.T) {
+ 		// Q05, Qwen2.5-Coder-0.5B (head dim 64): KS-D2's grade of the steel kernel at head dim 64, run only when
+ 		// GOINFER_METAL_GATE_MODELS names it; its references are TestPrefillGateReference's Q05 cell.
+ 		{"Q05", "GOINFER_METAL_MODEL_Q05", "$HOME/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf"},
++		// P3M, Phi-3 mini (head dim 96): the steel kernel's grade there, run at GOINFER_METAL_GATE_QUANT=q4k (int4 Phi-3 is not resident).
++		// Its confirmation cell is set B's K = 3900, whose references exist (docs/measurements/pf10-steel-hd96-gate-2026-12-18/README.md).
++		{"P3M", "GOINFER_METAL_MODEL_P3M", "$HOME/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf"},
+ 	}
+ 	// GOINFER_METAL_GATE_MODELS (comma-separated cell names) picks the models; unset runs S and D7, as before Q35.
+ 	gateModels := map[string]bool{"S": true, "D7": true}
+@@ -144,10 +147,11 @@ func TestPrefillGateVsReference(t *testing.T) {
+ 	}
+ 	decisionKs := metalGateDecisionKs([]int{256, 512, 1024})
+ 	confirmKsByModel := map[string][]int{"S": {3900}, "Q05": {3900}}
++	confirmSetBKs := map[string][]int{"P3M": {3900}}
+ 	// GOINFER_METAL_GATE_CONFIRM=0 drops the confirmation cells, which never gate: a run deciding a short-K floor (A-P02)
+ 	// pools several candidate sets, one invocation each, and K = 3900's cell would cost minutes in every one of them.
+ 	if os.Getenv("GOINFER_METAL_GATE_CONFIRM") == "0" {
+-		confirmKsByModel = map[string][]int{}
++		confirmKsByModel, confirmSetBKs = map[string][]int{}, map[string][]int{}
+ 	}
+ 
+ 	for _, mc := range models {
+@@ -183,6 +187,8 @@ func TestPrefillGateVsReference(t *testing.T) {
+ 				prevMix := nativeInt4Mix
+ 				nativeInt4Mix = true
+ 				t.Cleanup(func() { nativeInt4Mix = prevMix })
++			case "q4k":
++				quant = q
+ 			}
+ 			m, err := decoder.Load(path, decoder.Options{Backend: "metal", Quant: quant, ResidentContext: metalCtxCapDefault})
+ 			if err != nil {
+@@ -193,8 +199,8 @@ func TestPrefillGateVsReference(t *testing.T) {
+ 			if !ok {
+ 				t.Skipf("metal resident not built for this model")
+ 			}
+-			if (quant == "int8int8") != rf.r.w8 || (quant == "int4mix") != rf.r.w8Attn || !rf.r.prefillOK {
+-				t.Fatalf("%s: native int8 %v, prefillOK %v: not the arm asked for", quant, rf.r.w8, rf.r.prefillOK)
++			if (quant == "int8int8") != rf.r.w8 || (quant == "int4mix") != rf.r.w8Attn || (quant == "q4k") != rf.r.q4kLane || !rf.r.prefillOK {
++				t.Fatalf("%s: native int8 %v, q4k lane %v, prefillOK %v: not the arm asked for", quant, rf.r.w8, rf.r.q4kLane, rf.r.prefillOK)
+ 			}
+ 			// A .giw bundle carries no tokenizer: <pathEnv>_TOKENIZER names the .gguf it came from (default: the model path).
+ 			tokPath := os.Getenv(mc.pathEnv + "_TOKENIZER")
+@@ -225,6 +231,10 @@ func TestPrefillGateVsReference(t *testing.T) {
+ 					refDirFor(home, "a"), []int{256, 1024}, confirmKsByModel[mc.name], false)
+ 			}
+ 
++			if ks := confirmSetBKs[mc.name]; len(ks) > 0 && primaryLabel != "b" {
++				runPrefillGateSet(t, rf, m, tk, mc.name, "b", decoder.PrefillGatePromptSetFor("b"), refDirFor(home, "b"), ks, nil, false)
++			}
++
+ 			if !shipped {
+ 				t.Fatalf("§3 gate: model %s does not ship on the %q decision set — see log above for which criterion", mc.name, primaryLabel)
+ 			}
+@@ -325,7 +335,7 @@ func runPrefillGateSet(t *testing.T, rf *metalResident, m *decoder.Model, tk *to
+ 		"critA(hardFlips fast<=exact+2*sqrt(exact))=%v (exact=%d fast=%d) "+
+ 		"critB(agree fast>=exact-2*sqrt(d)/N)=%v (exactAgree=%.2f%% fastAgree=%.2f%% d=%d N=%d) "+
+ 		"critC(KL pooled fast<=exact & fast lower on >=half prompts & no cell >1.1x)=%v "+
+-		"(exactMeanKL=%.4f fastMeanKL=%.4f fastLowerPrompts=%d/%d ceilingOK=%v) — %s ===\n",
++		"(exactMeanKL=%.8f fastMeanKL=%.8f fastLowerPrompts=%d/%d ceilingOK=%v) — %s ===\n",
+ 		modelName, setLabel, role, decisionKs, len(decisionCells), pooled.n,
+ 		pooled.critA, pooled.exactHF, pooled.fastHF,
+ 		pooled.critB, pooled.exactAgreeRate*100, pooled.fastAgreeRate*100, pooled.d, pooled.n,
+@@ -429,8 +439,8 @@ func runPrefillRefGateCellK(t *testing.T, rf *metalResident, m *decoder.Model, m
+ 				mismatch += " (" + refWhy + ")"
+ 			}
+ 		}
+-		fmt.Printf("[ref-gate] %s set %q K=%d prompt %2d/%2d exact(agree=%.1f%% HF=%d/%d KL=%.4f) "+
+-			"fast(agree=%.1f%% HF=%d/%d KL=%.4f) diff(agree=%+.1fpt KL=%+.4f) seedKL=%.4f%s elapsed=%s\n",
++		fmt.Printf("[ref-gate] %s set %q K=%d prompt %2d/%2d exact(agree=%.1f%% HF=%d/%d KL=%.8f) "+
++			"fast(agree=%.1f%% HF=%d/%d KL=%.8f) diff(agree=%+.1fpt KL=%+.8f) seedKL=%.4f%s elapsed=%s\n",
+ 			modelName, setLabel, K, pi+1, len(prompts),
+ 			res.exactMatchRate()*100, res.exactHF, res.contN, res.exactMeanKL,
+ 			res.fastMatchRate()*100, res.fastHF, res.contN, res.fastMeanKL,
+@@ -444,8 +454,8 @@ func runPrefillRefGateCellK(t *testing.T, rf *metalResident, m *decoder.Model, m
+ 	cs.fastAgreeRate = float64(cs.fastMatch) / total
+ 
+ 	fmt.Printf("=== %s set %q K=%d cell SUMMARY (n=%d prompts, %d positions each, %d total): "+
+-		"exact(agree=%.1f%% HF=%d meanKL=%.4f worstGap=%.3f%%) "+
+-		"fast(agree=%.1f%% HF=%d meanKL=%.4f worstGap=%.3f%%) — reported, no per-cell veto\n",
++		"exact(agree=%.1f%% HF=%d meanKL=%.8f worstGap=%.3f%%) "+
++		"fast(agree=%.1f%% HF=%d meanKL=%.8f worstGap=%.3f%%) — reported, no per-cell veto\n",
+ 		modelName, setLabel, K, cs.n, cs.contN, int(total),
+ 		cs.exactAgreeRate*100, cs.exactHF, cs.exactMeanKL, cs.worstExactGap*100,
+ 		cs.fastAgreeRate*100, cs.fastHF, cs.fastMeanKL, cs.worstFastGap*100)
+@@ -507,6 +517,21 @@ func poolCells(cells []*cellSummary) pooledStats {
+ 	return p
+ }
+ 
++// checkFastArmKernel fails a q4k cell whose batched pass ran any attention kernel but the arm's on any layer.
++func checkFastArmKernel(t *testing.T, r *resident, ran map[string]int) {
++	t.Helper()
++	if !r.q4kLane {
++		return
++	}
++	want := "attention_prefill_fused"
++	if !prefillSteelAttnOff {
++		want = steelName(r.prefillGeom().hd)
++	}
++	if len(ran) != 1 || ran[want] < r.nL || ran[want]%r.nL != 0 {
++		t.Fatalf("VOID: the fast arm's attention launches are %v, want only %s, a multiple of %d layers", ran, want, r.nL)
++	}
++}
++
+ type prefillRefCellResult struct {
+ 	seedKL                      float64 // KL(reference row 0 || prefill seed): the decode gate's prompt-identity check
+ 	contN                       int
+@@ -563,10 +588,14 @@ func runPrefillRefCell(t *testing.T, rf *metalResident, m *decoder.Model, ids []
+ 	}
+ 	exactCont := teacherForceOnRef(t, rf, m, exactSeed, refTokens, K)
+ 
++	prefillAttnRanForTest = map[string]int{}
+ 	fastSeed, err := rf.PrefillLast(ctx, embs, 0)
++	ran := prefillAttnRanForTest
++	prefillAttnRanForTest = nil
+ 	if err != nil {
+ 		t.Fatalf("fast PrefillLast: %v", err)
+ 	}
++	checkFastArmKernel(t, rf.r, ran)
+ 	fastSeed = cloneF32(fastSeed)
+ 	fastCont := teacherForceOnRef(t, rf, m, fastSeed, refTokens, K)
+ 

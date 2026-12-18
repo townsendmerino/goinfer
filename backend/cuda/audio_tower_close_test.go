@@ -587,7 +587,9 @@ func TestAudioTurn_realLogits(t *testing.T) {
 			const steps = 24
 			arm := func(backend string, force [][]int) (rows [][][]float32, toks [][]int) {
 				opts := decoder.DefaultOptions()
-				opts.Backend, opts.ResidentContext = backend, 4096
+				opts.Backend, opts.ResidentContext = "cuda", 4096
+				opts.EmbedInt4, opts.EmbedInt4Default = decoder.EmbedInt4For(dir, opts), false // CUDA's default head on both sides
+				opts.Backend = backend
 				if backend == "cuda" {
 					delete(*opts.Knobs, "GOINFER_AMD64_ROW4") // the binaries set it on the CPU only
 				}

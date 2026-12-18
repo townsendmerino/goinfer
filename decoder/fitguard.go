@@ -462,6 +462,15 @@ func estimateGGUFWeightBreakdownWith(path string, q quantMode, p ggufPricing, se
 	r.Matrix = quantBytesPerElemFor(price, p.needCanonical)
 	// Never below Matrix: where int4 is priced at two copies (arm64, canonical bytes kept), int8 is the lower rate.
 	r.Embedding = max(r.Matrix, quantBytesPerElemFor(q.EmbeddingWith(p.embedInt4), p.needCanonical))
+	if q == quantInt4Mix {
+		int4, int8 := r.Matrix, max(r.Matrix, quantBytesPerElemFor(quantInt8, p.needCanonical))
+		r.Layer = func(name string) float64 {
+			if wbuild.MatmulQuant(q, name) == quantInt4 {
+				return int4
+			}
+			return int8
+		}
+	}
 	ggufArch, _ := g.Str("general.architecture")
 	if p.native {
 		r.Kept = wbuild.NativeExpertPricer(g, &native)
