@@ -9,6 +9,17 @@ type QwenASRDevice interface {
 	Close() error
 }
 
+// QwenASRClipDevice is a QwenASRDevice that can also run the front end and the projector. Forward hands it the whole clip while WholeClip
+// holds; Tower, whose result ends before the projector, keeps the front end on the host.
+type QwenASRClipDevice interface {
+	QwenASRDevice
+	// WholeClip reports whether Encode can run. It does not change once the device is built.
+	WholeClip() bool
+	// Encode runs feats [MelBins][T], T a multiple of the chunk and checked by the caller, to the embeddings of the first n packed positions
+	// [n][OutputDim], attention within windows of window positions. feats is not modified.
+	Encode(feats []float32, T, n, window int) ([]float32, error)
+}
+
 // QwenASRLayerWeights is one encoder layer's tensors, row-major as the checkpoint stores them ([out][in] for the projections).
 // Every projection has a bias.
 type QwenASRLayerWeights struct {
@@ -17,18 +28,30 @@ type QwenASRLayerWeights struct {
 	FC1W, FC1B, FC2W, FC2B         []float32
 }
 
-// QwenASRWeights is a read-only view of the loaded encoder's layer stack and ln_post for a device to upload. The slices alias the
+// QwenASRWeights is a read-only view of the loaded encoder for a device to upload. The slices alias the
 // encoder's own and must not be written; they are readable until the encoder's Close.
 type QwenASRWeights struct {
 	Cfg              QwenASRConfig
 	Layers           []QwenASRLayerWeights
 	LNPostW, LNPostB []float32
 	LayerNormEps     float32
+
+	Conv                           [3]QwenASRConvWeights
+	ConvOutW                       []float32 // [DModel][Downsample*MelRows]
+	MelRows                        int       // the frequency rows left after the three convolutions
+	Proj1W, Proj1B, Proj2W, Proj2B []float32
 }
 
-// Weights exports the layer stack's tensors.
+// QwenASRConvWeights is one k=3, stride 2, pad 1 Conv2d: W [Downsample][Cin][3][3], B [Downsample].
+type QwenASRConvWeights struct{ W, B []float32 }
+
+// Weights exports the encoder's tensors.
 func (e *QwenASREncoder) Weights() QwenASRWeights {
-	w := QwenASRWeights{Cfg: e.Cfg, LNPostW: e.lnPostW, LNPostB: e.lnPostB, LayerNormEps: 1e-5}
+	w := QwenASRWeights{Cfg: e.Cfg, LNPostW: e.lnPostW, LNPostB: e.lnPostB, LayerNormEps: 1e-5,
+		ConvOutW: e.convOutW, MelRows: e.hf, Proj1W: e.proj1W, Proj1B: e.proj1B, Proj2W: e.proj2W, Proj2B: e.proj2B}
+	for i, c := range e.conv {
+		w.Conv[i] = QwenASRConvWeights{W: c.w, B: c.b}
+	}
 	for i := range e.layers {
 		l := &e.layers[i]
 		w.Layers = append(w.Layers, QwenASRLayerWeights{LN1W: l.ln1W, LN1B: l.ln1B, LN2W: l.ln2W, LN2B: l.ln2B,
@@ -38,7 +61,16 @@ func (e *QwenASREncoder) Weights() QwenASRWeights {
 	return w
 }
 
-// SetDevice routes the layer stack through d (nil returns to the CPU). A planted defect (SetDefectForTest) always runs on the
+// QwenASRPositions is the sinusoid table one chunk's positions add, [steps][DModel]: it restarts at every chunk.
+func QwenASRPositions(steps, dModel int) []float32 {
+	out := make([]float32, 0, steps*dModel)
+	for p := range steps {
+		out = append(out, sinusoid(p, dModel)...)
+	}
+	return out
+}
+
+// SetDevice routes the layer stack, or the whole clip for a QwenASRClipDevice, through d (nil returns to the CPU). A planted defect (SetDefectForTest) always runs on the
 // CPU: the defects are the CPU computation's. The caller owns d and closes it.
 func (e *QwenASREncoder) SetDevice(d QwenASRDevice) { e.device = d }
 

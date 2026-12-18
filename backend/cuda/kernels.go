@@ -139,6 +139,12 @@ var gemma4AudioPTX []byte
 //go:embed testdata/whisper_decoder.ptx
 var whisperDecoderPTX []byte
 
+// qwenASRFrontPTX: qwenasr_im2col_k3s2 and qwenasr_flatten, the data movement of Qwen3-ASR's three Conv2d as GEMMs. See
+// cuda/qwenasr_front.cu.
+//
+//go:embed testdata/qwenasr_front.ptx
+var qwenASRFrontPTX []byte
+
 // topkPTX: topk_compact / topk_finish / topk_z, the device-side bounded top-K the sampled-decode fast path reads instead of the full logits row.
 // Built at the ambient NVRTC (12.9.86). See cuda/topk.cu.
 //

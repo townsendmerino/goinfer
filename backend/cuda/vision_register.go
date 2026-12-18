@@ -27,6 +27,7 @@ func towerPTX() towers.PTX {
 		GemvW8Batched:  gemvW8BatchedPTX,
 		LayernormQuant: layernormQuantPTX,
 		PrefillBatched: prefillBatchedPTX,
+		QwenASRFront:   qwenASRFrontPTX,
 	}
 }
 

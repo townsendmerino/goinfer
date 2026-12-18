@@ -41,6 +41,7 @@ type PTX struct {
 	GemvW8Batched  []byte
 	LayernormQuant []byte
 	PrefillBatched []byte
+	QwenASRFront   []byte
 }
 
 // visWQ is a device int8 projection weight for VisionEncoder.
