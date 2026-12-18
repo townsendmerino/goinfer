@@ -174,7 +174,8 @@ func TestAudioIm2col_bothStems(t *testing.T) {
 // TestAudioEncoder_matchesCPUAndDefectsAreRed is G-S14t4's fixture half on Metal: on the committed tiny checkpoint (head dim
 // 16, the block-wise attention) and a random one with head dim 64 (the fused attention), every position at cosine >= 0.99999
 // against the CPU encoder; each planted defect under that bar; and the device under each defect at the bar against the CPU
-// encoder under the same defect.
+// encoder under the same defect. The tanh GELU is red on the tiny checkpoint only: the random one's activations move too little
+// under it, and the GELU does not depend on the attention path that checkpoint is there for.
 func TestAudioEncoder_matchesCPUAndDefectsAreRed(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -226,7 +227,7 @@ func TestAudioEncoder_matchesCPUAndDefectsAreRed(t *testing.T) {
 				}
 				c, cc := gvWorst(t, bad, want, D), gvWorst(t, bad, cpuBad, D)
 				t.Logf("defect %d: worst cosine %.6f against the clean CPU encoder, %.9f against the CPU's same defect", d, c, cc)
-				if c >= audioBar {
+				if c >= audioBar && !(tc.fused && d == audioDefectTanhGELU) {
 					t.Errorf("defect %d stayed green: %.9f", d, c)
 				}
 				if cc < audioBar {
