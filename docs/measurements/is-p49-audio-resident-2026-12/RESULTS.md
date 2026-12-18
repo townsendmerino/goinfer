@@ -14,6 +14,10 @@ G5's first run, `c5b0b0651` for the diagnosis, `2128d03d2` for G5's second and t
 
 This build's CPU server repeated the recorded texts it was checked on (10 of 10, 2 of 2), so the record's CPU arm stood for both models.
 
+**Decision, 2026-12-18: merged with G2 failed.** The maintainer took the change as it is, for its speed: G2's verdict stays FAIL, and the word error
+rates of G3 and G4 are within their bars. The defaults are unchanged, so the int4 head's word errors below, where Qwen3-ASR's encoder fits on the GPU, are
+a known and unsettled risk.
+
 ## G2's diagnosis
 
 CPU against CUDA, last prompt row, lowest and mean cosine (`raw/diag.log`):
