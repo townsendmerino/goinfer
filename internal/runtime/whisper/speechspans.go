@@ -36,6 +36,13 @@ func joinSpeech(samples []float32, spans []Span, gap int) ([]float32, *speechMap
 // shorter, so a sentence keeps its window (docs/code-notes/whisper.md, "A new window after a long cut pause").
 const SpeechSplitPause = 2 * SampleRate
 
+// SpeechResumeLeft is the TranscribeOptions.SpeechResume for a VAD's spans, 3 s: a complete text's last timestamp can be a second
+// or two early (docs/code-notes/whisper.md, "Going on after an early stop").
+const SpeechResumeLeft = 3 * SampleRate
+
+// resumeMin is the least a resumed window advances, in feature frames: it bounds the windows a clip can take.
+const resumeMin = 100
+
 // speechPart is audio the long-form loop decodes in windows of its own: a whole clip (speech nil), or some of its spans joined.
 // sound is nil unless the silence guard is on.
 type speechPart struct {
@@ -67,6 +74,22 @@ func (m *speechMap) frame(seek int) int {
 		return seek
 	}
 	return int(m.at(float64(seek)*timePrecisionFeatures, false)/timePrecisionFeatures + 0.5)
+}
+
+// resume is how far the window of num feature frames at seek advances when its text ends end frames in: to there when the
+// window holds more than left samples of speech after it, else all of it. A nil map holds none.
+func (m *speechMap) resume(seek, num, end, left int) int {
+	if m == nil || end < resumeMin {
+		return num
+	}
+	from, to, speech := (seek+end)*hop, (seek+num)*hop, 0
+	for i := range m.starts {
+		speech += max(0, min(m.ends[i], to)-max(m.starts[i], from))
+	}
+	if speech <= left {
+		return num
+	}
+	return end
 }
 
 // at is the clip's time of t, a time in the joined audio in seconds. A time between two spans, or on their boundary, is the

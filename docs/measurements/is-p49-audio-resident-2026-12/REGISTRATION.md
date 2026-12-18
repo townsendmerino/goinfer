@@ -62,3 +62,23 @@ CPU (19.37 s, the right text). The dropped request was still on its last step wh
 found the resident held went straight to the CPU. The fix: the resident media prefill waits up to two seconds for the claim
 (`decoder/resident_prefill_seed.go:Model.claimResidentSoon`), and the log line names the reason when it gives up. Only G5 is run again, with the
 same checks. G2 to G4 send one request at a time, so the wait cannot change what they measured.
+
+## Amendment 3, 2026-12-18, after the change merged and before any run below
+
+The change merged as it was, with G2 failed and the defaults unchanged (`RESULTS.md`, "Decision"). **The maintainer then approved a second step** (2026-12-18):
+Qwen3-ASR, on CUDA only, takes the int8 head by default if this passes. No other model or backend moves.
+
+**G3b, the condition** (`p49.py head`, no head flag given). The 73 clips at `--ctx 4096`, with the encoder on the GPU: at most 0.25 points more word errors than
+the CPU path. The CPU path is the decoder on the CPU with the same encoder and an int8 head, 54 errors of 1,150 (`raw/head-int8.log`), which is stricter than the
+58 with everything on the CPU; so at most 56. The log must say `head table: int8`, `layers on cuda`, and every request on the resident. If the encoder
+ran on the CPU the cell does not count. The same settings with the flag given by hand read 51 earlier, and greedy decoding should
+repeat it: this run shows that the default picks the head, and is not new evidence on its quality.
+
+**Stop and report, with nothing merged,** if any of these holds: the condition is missed; the int8 head takes over 150 MiB more GPU memory than the int4 one (read at
+`--ctx 4096` after one clip); or at the default flags the server does not load, or keeps fewer than its 4 KV slots.
+
+**Reported, not conditions:** the word errors at the default flags, where the encoder runs on the CPU; the KV pool there under each head; and
+`TestAudioTurn_realLogits/qwen3-asr-0.6b` with CUDA's default head on both sides, its bar unchanged at cosine 0.99. Voxtral already loads an int8 head, so its
+part of that test is untouched and stays red at 0.99.
+
+**Cost:** about 8 minutes under the exclusive timing lock.

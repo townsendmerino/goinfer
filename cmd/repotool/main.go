@@ -68,6 +68,8 @@ func main() {
 		code = runMigrateCitations(args)
 	case "night":
 		code = runNight(args)
+	case "packaging":
+		code = runPackaging(args)
 	case "power":
 		code = runPower(args)
 	case "shard-checkpoint":
@@ -95,5 +97,5 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: repotool <asset-registry|bench-peer|bench-peer-grade|bench-peer-prefill|bench-peer-suite|bench-prompts-calibrate|book-link-lint|book-pager|build-search-index|changelog|ci-checks|ci-flakes|ci-pr-covered|ci-test-summary|citation-lint|comment-census|comment-diet|cuda-device-suite|cuda-device-suite-issue|device-suite-heartbeat|doc-id-collisions|doc-review-staleness|gguf-same-weights|mem-darwin|migrate-citations|night|power|shard-checkpoint|site-release-data|slice-checkpoint-layers|slice-gguf-layers|task-docs|timing-lock|touched|void-rule> [args...]")
+	fmt.Fprintln(os.Stderr, "usage: repotool <asset-registry|bench-peer|bench-peer-grade|bench-peer-prefill|bench-peer-suite|bench-prompts-calibrate|book-link-lint|book-pager|build-search-index|changelog|ci-checks|ci-flakes|ci-pr-covered|ci-test-summary|citation-lint|comment-census|comment-diet|cuda-device-suite|cuda-device-suite-issue|device-suite-heartbeat|doc-id-collisions|doc-review-staleness|gguf-same-weights|mem-darwin|migrate-citations|night|packaging|power|shard-checkpoint|site-release-data|slice-checkpoint-layers|slice-gguf-layers|task-docs|timing-lock|touched|void-rule> [args...]")
 }
