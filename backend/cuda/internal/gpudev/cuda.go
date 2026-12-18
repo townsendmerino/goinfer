@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || windows
 
 // cuda.go is the CUDA half of aikit's cgo-free GPU device substrate — the Linux
 // mirror of metal.go (docs/task-native-gpu.md, Phase 1b). It presents the SAME
@@ -6,9 +6,9 @@
 // CreateSystemDefaultDevice, NewBuffer*, Run1D, Begin/Dispatch/End, and the
 // allocation ledger (ReleaseAll / ReleaseBuf / ReleaseObjects / LedgerLen) — so a
 // consumer reads the same on both platforms. The two files are build-tag mutually
-// exclusive (darwin vs linux), so the shared type names never collide.
+// exclusive (darwin vs linux and windows), so the shared type names never collide.
 //
-// It is a thin wrapper over github.com/eitamring/gocudrv, which dlopens libcuda
+// It is a thin wrapper over github.com/eitamring/gocudrv, which loads libcuda (nvcuda.dll on windows) at run time
 // and is cgo-free by construction (CGO_ENABLED=0 throughout). No aikit imports —
 // the device layer stays ann-free, exactly like metal.go.
 //
