@@ -1,0 +1,48 @@
+== whisper-small: main (A) vs the skips (B)
+11:16:14 0 A ready: peak 1242 rss 1242 anon 119 thr 30 | first: peak 1252 rss 1252 anon 129 thr 30 | after15: peak 1280 rss 1211 anon 87 thr 35 |
+11:16:22 0 B ready: peak 1241 rss 1241 anon 119 thr 34 | first: peak 1254 rss 1254 anon 131 thr 34 | after15: peak 1280 rss 1214 anon 90 thr 37 |
+11:16:28 1 B ready: peak 1239 rss 1239 anon 117 thr 31 | first: peak 1252 rss 1252 anon 129 thr 31 | after15: peak 1277 rss 1204 anon 80 thr 36 |
+11:16:35 1 A ready: peak 1235 rss 1235 anon 114 thr 29 | first: peak 1244 rss 1244 anon 123 thr 29 | after15: peak 1260 rss 1201 anon 79 thr 34 |
+11:16:43 2 A ready: peak 1243 rss 1243 anon 120 thr 30 | first: peak 1252 rss 1252 anon 129 thr 30 | after15: peak 1274 rss 1214 anon 90 thr 39 |
+11:16:50 2 B ready: peak 1241 rss 1241 anon 118 thr 30 | first: peak 1252 rss 1252 anon 129 thr 30 | after15: peak 1270 rss 1204 anon 80 thr 38 |
+11:16:57 3 B ready: peak 1238 rss 1238 anon 116 thr 33 | first: peak 1252 rss 1252 anon 129 thr 33 | after15: peak 1275 rss 1209 anon 86 thr 37 |
+11:17:04 3 A ready: peak 1243 rss 1243 anon 120 thr 33 | first: peak 1252 rss 1252 anon 129 thr 33 | after15: peak 1274 rss 1210 anon 86 thr 36 |
+11:17:11 4 A ready: peak 1245 rss 1245 anon 122 thr 32 | first: peak 1251 rss 1251 anon 128 thr 32 | after15: peak 1274 rss 1211 anon 87 thr 35 |
+11:17:19 4 B ready: peak 1243 rss 1243 anon 121 thr 34 | first: peak 1254 rss 1254 anon 131 thr 34 | after15: peak 1277 rss 1210 anon 87 thr 35 |
+11:17:26 5 B ready: peak 1235 rss 1235 anon 113 thr 34 | first: peak 1251 rss 1251 anon 129 thr 34 | after15: peak 1274 rss 1210 anon 86 thr 36 |
+11:17:32 5 A ready: peak 1235 rss 1235 anon 112 thr 32 | first: peak 1250 rss 1250 anon 127 thr 32 | after15: peak 1276 rss 1214 anon 90 thr 37 |
+11:17:40 6 A ready: peak 1239 rss 1239 anon 116 thr 29 | first: peak 1250 rss 1250 anon 127 thr 29 | after15: peak 1279 rss 1216 anon 93 thr 35 |
+11:17:48 6 B ready: peak 1245 rss 1245 anon 123 thr 30 | first: peak 1252 rss 1252 anon 129 thr 30 | after15: peak 1277 rss 1204 anon 80 thr 36 |
+11:17:55 7 B ready: peak 1238 rss 1238 anon 115 thr 30 | first: peak 1251 rss 1251 anon 128 thr 30 | after15: peak 1267 rss 1209 anon 85 thr 36 |
+11:18:01 7 A ready: peak 1244 rss 1244 anon 121 thr 31 | first: peak 1251 rss 1251 anon 128 thr 31 | after15: peak 1273 rss 1207 anon 83 thr 36 |
+11:18:09 8 A ready: peak 1241 rss 1241 anon 118 thr 31 | first: peak 1252 rss 1252 anon 129 thr 31 | after15: peak 1273 rss 1210 anon 86 thr 36 |
+11:18:17 8 B ready: peak 1240 rss 1240 anon 118 thr 33 | first: peak 1252 rss 1252 anon 129 thr 33 | after15: peak 1273 rss 1210 anon 87 thr 37 |
+11:18:23 9 B ready: peak 1241 rss 1241 anon 119 thr 33 | first: peak 1252 rss 1252 anon 129 thr 33 | after15: peak 1280 rss 1212 anon 88 thr 35 |
+11:18:30 9 A ready: peak 1246 rss 1246 anon 123 thr 34 | first: peak 1254 rss 1254 anon 131 thr 34 | after15: peak 1280 rss 1215 anon 91 thr 37 |
+ready B - A peak MiB [-0.6, 4.4, -2.0, -4.3, -1.6, -0.3, 6.6, -6.4, -1.0, -4.8] median -1.3
+first B - A peak MiB [1.6, 7.6, 0.1, -0.4, 3.1, 0.7, 2.0, -0.2, -0.8, -2.5] median 0.4
+after15 B - A peak MiB [0.2, 17.1, -3.2, 0.2, 3.0, -1.9, -1.7, -6.4, 0.3, -0.6] median -0.2
+== whisper-large-v3-turbo: main (A) vs the skips (B)
+11:18:41 0 A ready: peak 5059 rss 5059 anon 3315 thr 25 | first: peak 5080 rss 5080 anon 3336 thr 25 | after15: peak 5462 rss 5462 anon 3717 thr 25 |
+11:18:58 0 B ready: peak 5059 rss 5059 anon 3315 thr 24 | first: peak 5083 rss 5083 anon 3339 thr 26 | after15: peak 5461 rss 5461 anon 3716 thr 26 |
+11:19:13 1 B ready: peak 5061 rss 5061 anon 3317 thr 25 | first: peak 5085 rss 5085 anon 3341 thr 26 | after15: peak 5471 rss 5471 anon 3726 thr 26 |
+11:19:28 1 A ready: peak 5061 rss 5061 anon 3317 thr 25 | first: peak 5083 rss 5083 anon 3339 thr 25 | after15: peak 5467 rss 5467 anon 3722 thr 25 |
+11:19:44 2 A ready: peak 5061 rss 5061 anon 3317 thr 25 | first: peak 5086 rss 5086 anon 3341 thr 25 | after15: peak 5475 rss 5475 anon 3730 thr 25 |
+11:20:01 2 B ready: peak 5059 rss 5059 anon 3315 thr 25 | first: peak 5081 rss 5081 anon 3337 thr 26 | after15: peak 5471 rss 5471 anon 3726 thr 26 |
+11:20:16 3 B ready: peak 5063 rss 5063 anon 3319 thr 25 | first: peak 5087 rss 5087 anon 3343 thr 26 | after15: peak 5475 rss 5475 anon 3730 thr 26 |
+11:20:31 3 A ready: peak 5059 rss 5059 anon 3315 thr 24 | first: peak 5082 rss 5082 anon 3337 thr 24 | after15: peak 5469 rss 5469 anon 3724 thr 25 |
+11:20:47 4 A ready: peak 5059 rss 5059 anon 3315 thr 25 | first: peak 5082 rss 5082 anon 3337 thr 25 | after15: peak 5467 rss 5467 anon 3722 thr 25 |
+11:21:04 4 B ready: peak 5057 rss 5057 anon 3313 thr 24 | first: peak 5079 rss 5079 anon 3335 thr 26 | after15: peak 5474 rss 5474 anon 3730 thr 26 |
+11:21:19 5 B ready: peak 5061 rss 5061 anon 3317 thr 25 | first: peak 5085 rss 5085 anon 3341 thr 26 | after15: peak 5471 rss 5471 anon 3726 thr 26 |
+11:21:34 5 A ready: peak 5059 rss 5059 anon 3315 thr 25 | first: peak 5082 rss 5082 anon 3337 thr 25 | after15: peak 5467 rss 5467 anon 3722 thr 25 |
+11:21:50 6 A ready: peak 5062 rss 5062 anon 3317 thr 24 | first: peak 5084 rss 5084 anon 3339 thr 24 | after15: peak 5463 rss 5463 anon 3718 thr 25 |
+11:22:07 6 B ready: peak 5061 rss 5061 anon 3317 thr 24 | first: peak 5085 rss 5085 anon 3341 thr 26 | after15: peak 5470 rss 5470 anon 3726 thr 26 |
+11:22:22 7 B ready: peak 5061 rss 5061 anon 3317 thr 24 | first: peak 5084 rss 5084 anon 3339 thr 26 | after15: peak 5473 rss 5473 anon 3729 thr 26 |
+11:22:37 7 A ready: peak 5064 rss 5064 anon 3319 thr 24 | first: peak 5084 rss 5084 anon 3339 thr 24 | after15: peak 5475 rss 5475 anon 3730 thr 25 |
+11:22:53 8 A ready: peak 5060 rss 5060 anon 3315 thr 25 | first: peak 5082 rss 5082 anon 3337 thr 25 | after15: peak 5473 rss 5473 anon 3728 thr 25 |
+11:23:10 8 B ready: peak 5057 rss 5057 anon 3313 thr 25 | first: peak 5081 rss 5081 anon 3337 thr 26 | after15: peak 5461 rss 5461 anon 3716 thr 26 |
+11:23:25 9 B ready: peak 5061 rss 5061 anon 3317 thr 25 | first: peak 5084 rss 5084 anon 3339 thr 26 | after15: peak 5471 rss 5471 anon 3726 thr 26 |
+11:23:40 9 A ready: peak 5059 rss 5059 anon 3315 thr 26 | first: peak 5082 rss 5082 anon 3337 thr 26 | after15: peak 5469 rss 5469 anon 3724 thr 26 |
+ready B - A peak MiB [-0.3, -0.1, -2.1, 4.1, -2.5, 1.7, -0.6, -2.2, -2.5, 1.9] median -0.5
+first B - A peak MiB [2.9, 2.0, -4.2, 5.9, -2.4, 3.7, 1.4, -0.2, -0.4, 1.8] median 1.6
+after15 B - A peak MiB [-1.4, 4.0, -4.2, 5.9, 7.6, 3.6, 7.4, -2.2, -12.5, 1.8] median 2.7
