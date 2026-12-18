@@ -98,7 +98,7 @@ func (b *ggufBuild) loadLayers() (*darch.Weights, error) {
 	// llama.cpp permutes the q/k weights (and their per-row biases / head-dim
 	// norms) only for the NORM rope type (ggufQKPermuted); the NEOX rope type
 	// leaves q/k in HF order, so no un-permutation is needed there.
-	permuteQK := GGUFQKPermuted(arch.Name)
+	permuteQK := GGUFQKPermuted(arch.Name) && !b.keepQKPairs()
 	loadQK := func(name string, out, nHead int) (linalg.WeightMat, error) {
 		if permuteQK {
 			return permMat(name, out, hidden, nHead)

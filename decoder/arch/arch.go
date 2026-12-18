@@ -98,6 +98,10 @@ type Architecture struct {
 	// ropeInterleave selects GPT-J pairwise rotation (dims 2d,2d+1) over the NeoX split-half layout (dims d,d+half) in the
 	// generic scalar RoPE path. (DeepSeek's MLA carries its own ropeInterleave on mlaParams.)
 	RoPEInterleave bool
+	// QKPairs reports that this load kept the q/k projections in llama.cpp's order, rotary pairs in adjacent rows, and set
+	// RoPEInterleave to match, on a family whose weights are otherwise half-split. Keys cached by such a model have that
+	// order too. Weights.HalfSplitQK undoes it.
+	QKPairs bool
 	// RoPEZeroTail selects zero-tail partial RoPE (lfm3): the first RotaryDim/2 frequencies follow the full HeadDim
 	// progression and the remaining HeadDim/2 - RotaryDim/2 entries are zero, leaving pairs (i, i+HeadDim/2) unrotated.
 	RoPEZeroTail bool

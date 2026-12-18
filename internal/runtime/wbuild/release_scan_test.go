@@ -20,6 +20,7 @@ var tensorReads = map[string]bool{
 var releaseFree = map[string]string{
 	"scaledRowDequantizer": "a reader over RowDequantizer and the .scale companion; its callers release both (releaseTensor)",
 	"q4kMat":               "the K-quant fast path of streamMat, streamMatBatched and fusedSplit, which release",
+	"storedKQuant":         "takes a tensor's slice of the mapping to learn its type, and reads none of it",
 	"claim":                "a family's read of a weight's scale; the weight's releaseTensor releases it (scaleNames)",
 }
 
