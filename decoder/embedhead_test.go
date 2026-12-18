@@ -73,6 +73,28 @@ func TestEmbedInt4For_defaultBySize(t *testing.T) {
 	}
 }
 
+// TestEmbedInt4For_speechOnCUDA: on CUDA Qwen3-ASR's default is the int8 head at any size; every other backend keeps the size rule, and
+// an explicit choice wins.
+func TestEmbedInt4For_speechOnCUDA(t *testing.T) {
+	const asr, other = "../testdata/qwen3asr-tiny", "../testdata/voxtral-tiny"
+	for _, c := range []struct {
+		src, backend string
+		isDefault    bool
+		want         bool
+	}{
+		{asr, "cuda", true, false},
+		{asr, "webgpu", true, true},
+		{asr, "cpu", true, true},
+		{asr, "", true, true},
+		{asr, "cuda", false, true},
+		{other, "cuda", true, true}, // under 1B here, and not the family the rule names
+	} {
+		if got := EmbedInt4For(c.src, Options{Backend: c.backend, EmbedInt4: true, EmbedInt4Default: c.isDefault}); got != c.want {
+			t.Errorf("%s on %q, default %v: EmbedInt4For %v, want %v", c.src, c.backend, c.isDefault, got, c.want)
+		}
+	}
+}
+
 // TestLoad_resolvesEmbedInt4Default: Load itself applies EmbedInt4For, so a library caller that sets the default gets the
 // size rule, and the Model reports the head it was built with.
 func TestLoad_resolvesEmbedInt4Default(t *testing.T) {

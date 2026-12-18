@@ -163,6 +163,10 @@ Stated so nobody reads absence as endorsement:
     about size, not family; a size it cannot read (a prebuilt `.giw`) keeps the int4 default. An explicit
     `--embed-int4` or `--embed-int4=false`, or serve's per-model `embed-int4=` key, wins at any size. A load of a 1B+
     `.gguf` now opens the plain-head sidecar, which it builds once if only the `e4h` one exists.
+  - **On CUDA, Qwen3-ASR's default is the int8 head too,** though it is under 1B parameters. On 73
+    LibriSpeech clips with its encoder on the GPU, the CUDA decoder made 63 word errors of 1,150 with the int4 head and 51 with the int8
+    one, against the CPU decoder's 54 with either (`docs/measurements/is-p49-audio-resident-2026-12/RESULTS.md`). Every other backend keeps the size rule,
+    and the other families under 1B parameters have not been measured this way.
 - The recommendation is for the families and shapes in `parity_manifest.json`. A family outside
   the gated set inherits no promise from this page.
 
