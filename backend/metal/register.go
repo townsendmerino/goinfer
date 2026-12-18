@@ -38,7 +38,7 @@ func init() {
 		return towers.NewG4AAccel(enc)
 	})
 	multimodal.RegisterWhisperDevice("metal", func(enc *audio.WhisperEncoder) (audio.WhisperDevice, error) {
-		budget, ok := residentBudget()
+		budget, ok := towerBudget()
 		if err := towers.CheckBudget(towers.AudioTowerBytes(enc), budget, ok); err != nil {
 			return nil, err
 		}
@@ -65,4 +65,19 @@ func init() {
 	})
 	multimodal.MarkResidentTower(multimodal.TowerSigLIP, "metal")
 	multimodal.MarkResidentTower(multimodal.TowerQwen25VL, "metal")
+}
+
+// towerBudget is the part of residentBudget this process has not allocated on the GPU yet, so a tower is counted beside the
+// models and towers already loaded; false when RAM is unreadable.
+func towerBudget() (int64, bool) {
+	budget, ok := residentBudget()
+	if !ok {
+		return 0, false
+	}
+	d, err := gpu.CreateSystemDefaultDevice()
+	if err != nil {
+		return 0, false // the tower's own constructor reports the missing device
+	}
+	defer d.ReleaseObjects()
+	return budget - int64(d.CurrentAllocatedSize()), true
 }
