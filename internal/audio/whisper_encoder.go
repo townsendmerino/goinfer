@@ -349,7 +349,7 @@ func (e *WhisperEncoder) Forward(feats []float32) ([]float32, error) {
 
 // attend is the encoder's attention over q, k and v [n][D] at scale, within consecutive windows of window positions: one
 // GEMM per head and window, scores = Q_h K_h^T, a row softmax, then scores x V_h (V transposed, so both products are the
-// blocked A x B^T matmul).
+// blocked A x B^T matmul). Splitting the heads out and putting them back is spread over the cores, like the rest.
 func (e *WhisperEncoder) attend(q, k, v []float32, n, window int, scale float32) []float32 {
 	c := e.Cfg
 	D := c.DModel
@@ -359,13 +359,15 @@ func (e *WhisperEncoder) attend(q, k, v []float32, n, window int, scale float32)
 	scBuf := make([]float32, min(window, n)*min(window, n)) // one score block, reused by every head and window
 	for hh := range c.Heads {
 		off := hh * hd
-		for i := range n {
-			copy(qh[i*hd:(i+1)*hd], q[i*D+off:i*D+off+hd])
-			copy(kh[i*hd:(i+1)*hd], k[i*D+off:i*D+off+hd])
-			for d := range hd {
-				vt[d*n+i] = v[i*D+off+d]
+		parallelRows(n, func(r0, r1 int) {
+			for i := r0; i < r1; i++ {
+				copy(qh[i*hd:(i+1)*hd], q[i*D+off:i*D+off+hd])
+				copy(kh[i*hd:(i+1)*hd], k[i*D+off:i*D+off+hd])
+				for d := range hd {
+					vt[d*n+i] = v[i*D+off+d]
+				}
 			}
-		}
+		})
 		for lo := 0; lo < n; lo += window {
 			hi := min(lo+window, n)
 			m := hi - lo
@@ -385,9 +387,11 @@ func (e *WhisperEncoder) attend(q, k, v []float32, n, window int, scale float32)
 			}
 			ctx := make([]float32, m*hd)
 			linalg.MatmulBT(sc, vtw, ctx, m, m, hd)
-			for i := range m {
-				copy(att[(lo+i)*D+off:(lo+i)*D+off+hd], ctx[i*hd:(i+1)*hd])
-			}
+			parallelRows(m, func(r0, r1 int) {
+				for i := r0; i < r1; i++ {
+					copy(att[(lo+i)*D+off:(lo+i)*D+off+hd], ctx[i*hd:(i+1)*hd])
+				}
+			})
 		}
 	}
 	return att

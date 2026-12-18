@@ -99,9 +99,11 @@ func (e *WhisperEncoder) walkBlock(prog vision.TowerBlock, ly *whisperLayer, h [
 				continue
 			}
 			dst := reg(op.Out)
-			for j := range dst {
-				dst[j] += y[j]
-			}
+			parallelRows(n, func(r0, r1 int) {
+				for j := r0 * len(dst) / n; j < r1*len(dst)/n; j++ {
+					dst[j] += y[j]
+				}
+			})
 		case vision.TowerAttention:
 			scale := float32(op.Scale)
 			if e.defect == whisperEncDefectNoScale {
