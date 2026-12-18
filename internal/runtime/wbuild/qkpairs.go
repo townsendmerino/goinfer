@@ -10,23 +10,30 @@ import (
 // float64, where the order of the terms shows only below what float32 keeps.
 //
 // Only a CPU load qualifies. The GPU backends sum in float32 and bind their fused kernels to the half-split order; they
-// load with needCanonical set. It is all layers or none, since the rotation is the architecture's.
+// load with needCanonical set. It is all layers or none, since the rotation is the architecture's: a q or k tensor of another
+// type (a Q8_0 one among K-quants) is then quantized to int8 in the file's order, and a file that stores none of them as
+// K-quants, which has no copy to save, keeps the half-split order.
 func (b *ggufBuild) keepQKPairs() bool {
 	a := b.arch
 	if b.quant != QuantQ4K || !b.h.AliasGGUF || b.sink != nil || b.needCanonical || !GGUFQKPermuted(a.Name) ||
 		a.RoPEInterleave || a.MLA != nil || a.QKNorm || len(a.MRopeSection) > 0 {
 		return false
 	}
-	native56 := q4kNative56(&b.h, b.needCanonical, b.sink)
+	native56, stored := q4kNative56(&b.h, b.needCanonical, b.sink), false
 	for l := range a.NumLayers {
 		if n := len(a.RoPEInvFreq(l)); n != 0 && 2*n != b.hd {
 			return false // part of the head is not rotated, and the two orders place that part differently
 		}
 		for _, t := range []string{"attn_q", "attn_k"} {
-			if !b.storedKQuant(fmt.Sprintf("blk.%d.%s.weight", l, t), native56) {
+			name := fmt.Sprintf("blk.%d.%s.weight", l, t)
+			if !b.g.Has(name) {
 				return false
 			}
+			stored = stored || b.storedKQuant(name, native56)
 		}
+	}
+	if !stored {
+		return false
 	}
 	a.RoPEInterleave, a.QKPairs = true, true
 	return true
