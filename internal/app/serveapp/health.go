@@ -40,14 +40,13 @@ func (s *server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 
 	// The halt fields and swap_guard_tripped are always present so a client's shape does not change between states;
 	// reason and at are null when not halted, not omitted, for the same reason.
-	hi, tripped := s.haltState(), s.swapGuardTripped.Load()
-	haltedFields := map[string]any{"halted": false, "halt_reason": nil, "halt_at": nil, "swap_guard_tripped": tripped}
+	// They follow the halt gate: halted, with the gate's reason and since when, while the generation routes answer 503,
+	// for an admin halt or a tripped swap guard; swap_guard_tripped says which.
+	hi, guardTripped := s.refusal()
+	haltedFields := map[string]any{"halted": false, "halt_reason": nil, "halt_at": nil, "swap_guard_tripped": guardTripped}
+	status := "ok"
 	if hi != nil {
 		haltedFields["halted"], haltedFields["halt_reason"], haltedFields["halt_at"] = true, hi.reason, hi.at
-	}
-	// status follows the halt gate: "halted" while the generation routes answer 503, for either cause.
-	status := "ok"
-	if _, refusing := haltRefusal(hi, tripped); refusing {
 		status = "halted"
 	}
 	resp := map[string]any{

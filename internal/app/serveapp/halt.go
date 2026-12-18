@@ -60,26 +60,24 @@ func (s *server) resume(trigger string) {
 // this: an operator must always be able to resume a halted server and check its status.
 func (s *server) haltGate(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if reason, refusing := haltRefusal(s.haltState(), s.swapGuardTripped.Load()); refusing {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "halted", "reason": reason})
+		if hi, _ := s.refusal(); hi != nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "halted", "reason": hi.reason})
 			return
 		}
 		h(w, r)
 	}
 }
 
-// haltRefusal says why the generation routes refuse new work, given the halt state and whether the swap guard is tripped
-// (swapguard.go); refusing is false when they accept it. A halt's reason comes first. haltGate answers 503 with it and
-// /health's status follows it, so the two cannot disagree. A tripped guard refuses new admissions only: unlike a halt
-// it cancels nothing that is running.
-func haltRefusal(hi *haltInfo, swapGuardTripped bool) (reason string, refusing bool) {
-	if hi != nil {
-		return hi.reason, true
+// refusal says why the generation routes refuse new work: the admin halt, else the swap guard's trip (swapguard.go), else
+// nil when they accept it. haltGate's 503 and the halt fields of /health and /admin/status all read it, so they cannot
+// disagree. A tripped guard refuses new admissions only: unlike a halt it cancels nothing that is running, and an admin
+// resume does not clear it. guardTripped is whether the guard is tripped, under an admin halt too, from the same reading.
+func (s *server) refusal() (hi *haltInfo, guardTripped bool) {
+	trip := s.swapTrip.Load()
+	if hi = s.haltState(); hi == nil {
+		hi = trip
 	}
-	if swapGuardTripped {
-		return "swap guard tripped: swap grew past the guard threshold; refusing new requests until it recovers", true
-	}
-	return "", false
+	return hi, trip != nil
 }
 
 type adminHaltReq struct {
