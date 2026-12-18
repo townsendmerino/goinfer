@@ -36,6 +36,7 @@ func testPTX() PTX {
 			WhisperDecoder: must("whisper_decoder.ptx"),
 			GeluQuant:      must("gelu_quant.ptx"),
 			GemmF16TC80:    must("gemm_f16_tc80.ptx"),
+			GemmF16SM75:    must("gemm_f16_tc80_sm75.ptx"),
 			GemmF32Wide:    must("gemm_f32_wide.ptx"),
 			GemvW8Batched:  must("gemv_w8a8_batched.ptx"),
 			LayernormQuant: must("layernorm_quant.ptx"),

@@ -15,7 +15,8 @@ import (
 )
 
 // The f16 projections of the Whisper encoder: the kernel against a host product at every edge of its tiles, and the whole tower on weights f16 holds against
-// the f32 tower on the same weights. Needs a CUDA device with tensor cores for f16 (sm_80); skips without one.
+// the f32 tower on the same weights. Needs a CUDA device; a compute 7.5 one runs the _sm75 build, a newer one the
+// compute_80 build.
 
 func halfRounded(x []float32) []float32 {
 	out := make([]float32, len(x))
@@ -56,11 +57,11 @@ func halfTestOps(t *testing.T) *towerOps {
 	t.Helper()
 	ops := newTestTower(t, 16)
 	ok := false
-	if err := ops.do(func() error { ok = ops.loadHalf(testPTX().GemmF16TC80); return nil }); err != nil {
+	if err := ops.do(func() error { ok = ops.loadHalf(testPTX()); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if !ok {
-		t.Skip("gemm_f16f32_tc80 targets compute_80; this device is older")
+		t.Fatal("this device runs neither build of gemm_f16_tc80.cu, and it ran tower_base.ptx, which targets compute_75 too")
 	}
 	return ops
 }
@@ -210,7 +211,7 @@ func TestAudioEncoder_halfMatchesF32(t *testing.T) {
 		return out
 	}
 	f32only := testPTX()
-	f32only.GemmF16TC80 = nil
+	f32only.GemmF16TC80, f32only.GemmF16SM75 = nil, nil
 	want, got := run(false, f32only, false, feats), run(false, testPTX(), true, feats)
 	// Attention makes a few positions of any Whisper encoder move far on a small change, so no fixed limit on the worst one holds. What f16 may cost is
 	// what the f32 tower's own output moves when its input is changed by f16's rounding step, at the 100th worst position and in the middle.

@@ -59,16 +59,16 @@ type AudioTower struct {
 	mu              sync.Mutex
 }
 
-// Placement says where the weights live, for the one line serve prints about the encoder.
+// Placement says where the weights live and which precision the layers compute in, for the one line serve prints about the encoder.
 func (t *AudioTower) Placement() string {
 	where := "weights resident"
 	if t.streamed {
 		where = "layers streamed from host, one at a time"
 	}
 	if t.half {
-		where += ", f16"
+		return where + ", f16"
 	}
-	return where
+	return where + ", f32"
 }
 
 // NewAudioTower holds every layer's weights on the device.
@@ -111,7 +111,7 @@ func audioTowerFrom(w audio.WhisperWeights, streamed bool, ptx PTX) (*AudioTower
 		}
 		t.conv1, t.conv2 = p(w.Conv1W, w.Conv1B, D, c.MelBins*3), p(w.Conv2W, w.Conv2B, D, D*3)
 		t.posB = o.up(w.Pos)
-		t.half = halfHolds(w.Layers) && o.loadHalf(ptx.GemmF16TC80)
+		t.half = halfHolds(w.Layers) && o.loadHalf(ptx)
 		if streamed {
 			t.layers = []audioLayer{t.emptyLayer()}
 		} else {

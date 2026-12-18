@@ -30,7 +30,7 @@ type towerOps struct {
 
 	gemmWide Pipeline // gemm_f32_wide.cu's: the f32 projections in tiles of gemmWideTile, where gemmWideTakes says so
 	sms      int      // the device's multiprocessors, 0 when it does not say
-	gemmHalf Pipeline // gemm_f16_tc80.cu's, when loadHalf found the device runs it: the projections whose weights are f16
+	gemmHalf Pipeline // gemm_f16_tc80.cu's, when loadHalf found a build the device runs: the projections whose weights are f16
 	attnHalf Pipeline // the same module's attention at head dim 64, taken once half is set
 	rowsHalf Pipeline // the same module's one-row projection over f16 weights, for the Whisper decoder
 	half     bool
@@ -257,24 +257,31 @@ func (t *towerOps) gemmBiasAdd(a, w, bias, resid, tmp Buffer, M, N, K int) {
 	t.addVec(resid, tmp, M*N)
 }
 
-// loadHalf binds the f16 module's kernels and reports whether this device runs it (its PTX targets compute_80, which an older device's JIT refuses).
-func (t *towerOps) loadHalf(ptx []byte) bool {
-	if len(ptx) == 0 {
-		return false
+// loadHalf binds the f16 kernels from the first of the two builds this device runs and reports whether it runs either. The compute_80 one comes first: an
+// older device's JIT refuses it.
+func (t *towerOps) loadHalf(ptx PTX) bool {
+	for _, mod := range [][]byte{ptx.GemmF16TC80, ptx.GemmF16SM75} {
+		if len(mod) > 0 && t.bindHalf(mod) == nil {
+			t.half = true
+			return true
+		}
 	}
-	lib, err := t.dev.CompileLibrary(ptx)
+	return false
+}
+
+func (t *towerOps) bindHalf(mod []byte) error {
+	lib, err := t.dev.CompileLibrary(mod)
 	if err != nil {
-		return false
+		return err
 	}
 	if t.gemmHalf, err = t.dev.NewComputePipeline(lib, "gemm_f16f32_tc80"); err != nil {
-		return false
+		return err
 	}
 	if t.rowsHalf, err = t.dev.NewComputePipeline(lib, "linear_f16_rows"); err != nil {
-		return false
+		return err
 	}
 	t.attnHalf, err = t.dev.NewComputePipeline(lib, "attn_f16_hd64_tc80")
-	t.half = err == nil
-	return t.half
+	return err
 }
 
 // gemmHalfTo is out[M,N] = a[M,K] · w[N,K]ᵀ + bias[N] over f16 weights, each activation rounded to f16 and every product accumulated in f32; with add set it

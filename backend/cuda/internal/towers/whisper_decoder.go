@@ -70,12 +70,12 @@ func NewWhisperDecoder(dec *whisper.Decoder, ptx PTX) (*WhisperDecoder, error) {
 	return t, nil
 }
 
-// Placement says how the weights are held, for the line serve prints.
+// Placement says how the weights are held and in which precision, for the line serve prints.
 func (t *WhisperDecoder) Placement() string {
 	if t.half {
 		return "weights resident, f16"
 	}
-	return "weights resident"
+	return "weights resident, f32"
 }
 
 func whisperDecHalfHolds(w whisper.DecoderWeights) bool {
@@ -120,7 +120,7 @@ func whisperDecoderFrom(w whisper.DecoderWeights, ptx PTX) (*WhisperDecoder, err
 		}
 		D := c.D
 		buf := func(n int) Buffer { return gpu.NewBufferLenOfOn[float32](o.dev, mem.LineCompanion, n) }
-		t.half = whisperDecHalfHolds(w) && o.loadHalf(ptx.GemmF16TC80)
+		t.half = whisperDecHalfHolds(w) && o.loadHalf(ptx)
 		up := o.up
 		if t.half {
 			up = func(x []float32) Buffer { return gpu.NewBufferOfOn(o.dev, mem.LineCompanion, toHalf(x)) }
