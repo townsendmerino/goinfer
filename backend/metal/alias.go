@@ -72,17 +72,44 @@ func int4ConcatBytes(wms []*linalg.WeightMat) int64 {
 	return b
 }
 
-// newWeightAlias returns an aliaser for any model backed by a .giw mapping unless GOINFER_METAL_ALIAS=0; any other value (unset,
-// "1", "force") leaves it on. A .gguf or safetensors load has no .giw mapping and never aliases.
+// newWeightAlias returns an aliaser for any model backed by a MAP_SHARED .giw or direct .gguf mapping unless GOINFER_METAL_ALIAS=0;
+// any other value (unset, "1", "force") leaves it on.
 //
 // There is deliberately no size limit. A size guard once existed because an aliased 26B run paged the whole server out, but the
-// cause was fork() copying a MAP_PRIVATE mapping, not aliasing's memory. decoder.Load now marks the mapping VM_INHERIT_NONE and
+// cause was fork() copying a MAP_PRIVATE mapping, not aliasing's memory. decoder.Load marks both mappings VM_INHERIT_NONE and
 // the swap guard reads swap with a bare sysctl (docs/measurements/m26-alias-fork-collapse-2026-09-24.md).
 func newWeightAlias(m residentModel) *weightAlias {
-	if m == nil || m.GiwPath() == "" || modelKnob(m, "GOINFER_METAL_ALIAS") == "0" {
+	if m == nil || modelKnob(m, "GOINFER_METAL_ALIAS") == "0" {
 		return nil
 	}
-	return &weightAlias{m: m, page: os.Getpagesize()}
+	if m.GiwPath() != "" || m.Weights().HasSharedGGUFMap() {
+		return &weightAlias{m: m, page: os.Getpagesize()}
+	}
+	return nil
+}
+
+func (a *weightAlias) sourcePath() string {
+	if gp := a.m.GiwPath(); gp != "" {
+		return gp
+	}
+	if w := a.m.Weights(); w != nil {
+		return w.GGUFPath
+	}
+	return ""
+}
+
+func (a *weightAlias) byteOffset(b []byte) (int64, bool) {
+	if a.m.GiwPath() != "" {
+		return a.m.MmapByteOffset(b)
+	}
+	return a.m.Weights().GGUFByteOffset(b)
+}
+
+func (a *weightAlias) aliasWindow(b []byte, pageSize int) (unsafe.Pointer, int, int, bool) {
+	if a.m.GiwPath() != "" {
+		return a.m.MmapAliasWindow(b, pageSize)
+	}
+	return a.m.Weights().GGUFAliasWindow(b, pageSize)
 }
 
 // nibbles returns w's canonical packed int4 array as a Metal buffer bound at its offset in the mapping,
@@ -122,7 +149,7 @@ func (a *weightAlias) int8CodesOn(line string, d *Device, w *linalg.WeightMat) (
 // window binds b in place: ONE no-copy buffer over b's page-aligned window of the mapping, bound at b's
 // offset in it. ok=false (and the caller copies) when b is not in the mapping or not 16-byte aligned.
 func (a *weightAlias) windowOn(line string, d *Device, b []byte) (Buffer, bool) {
-	base, n, off, ok := a.m.MmapAliasWindow(b, a.page)
+	base, n, off, ok := a.aliasWindow(b, a.page)
 	if !ok {
 		a.copied++
 		a.copiedB += int64(len(b))
@@ -147,7 +174,7 @@ func (a *weightAlias) q4kSingleOn(line string, d *Device, w *linalg.WeightMat) (
 	if !ok || len(raw) == 0 {
 		return Buffer{}, false
 	}
-	base, n, off, in := a.m.MmapAliasWindow(raw, a.page)
+	base, n, off, in := a.aliasWindow(raw, a.page)
 	if !in {
 		a.copied++
 		a.copiedB += int64(len(raw))
@@ -171,7 +198,7 @@ func (a *weightAlias) canAliasQ4K(w *linalg.WeightMat) bool {
 	if !ok || len(raw) == 0 {
 		return false
 	}
-	_, _, off, in := a.m.MmapAliasWindow(raw, a.page)
+	_, _, off, in := a.aliasWindow(raw, a.page)
 	return in && off%16 == 0
 }
 
@@ -184,7 +211,7 @@ func (a *weightAlias) canAliasInt8(w *linalg.WeightMat) bool {
 	if !ok || len(q8) == 0 {
 		return false
 	}
-	_, _, off, in := a.m.MmapAliasWindow(unsafe.Slice((*byte)(unsafe.Pointer(&q8[0])), len(q8)), a.page)
+	_, _, off, in := a.aliasWindow(unsafe.Slice((*byte)(unsafe.Pointer(&q8[0])), len(q8)), a.page)
 	return in && off%16 == 0
 }
 
@@ -204,7 +231,7 @@ func (a *weightAlias) concatQ4KOn(line string, d *Device, wms []*linalg.WeightMa
 		if !ok || len(raw) == 0 {
 			return Buffer{}, false
 		}
-		if _, in := a.m.MmapByteOffset(raw); !in {
+		if _, in := a.byteOffset(raw); !in {
 			return Buffer{}, false
 		}
 		if i > 0 {
@@ -217,7 +244,7 @@ func (a *weightAlias) concatQ4KOn(line string, d *Device, wms []*linalg.WeightMa
 		total += len(raw)
 	}
 	run := unsafe.Slice(&parts[0][0], total)
-	base, n, off, ok := a.m.MmapAliasWindow(run, a.page)
+	base, n, off, ok := a.aliasWindow(run, a.page)
 	if !ok || off%16 != 0 {
 		return Buffer{}, false
 	}
@@ -243,7 +270,7 @@ func (a *weightAlias) concatInt8CodesOn(line string, d *Device, wms []*linalg.We
 			return Buffer{}, false
 		}
 		raw := unsafe.Slice((*byte)(unsafe.Pointer(&q8[0])), len(q8))
-		if _, in := a.m.MmapByteOffset(raw); !in {
+		if _, in := a.byteOffset(raw); !in {
 			return Buffer{}, false
 		}
 		if i > 0 {
@@ -256,7 +283,7 @@ func (a *weightAlias) concatInt8CodesOn(line string, d *Device, wms []*linalg.We
 		total += len(raw)
 	}
 	run := unsafe.Slice(&parts[0][0], total)
-	base, n, off, ok := a.m.MmapAliasWindow(run, a.page)
+	base, n, off, ok := a.aliasWindow(run, a.page)
 	if !ok || off%16 != 0 {
 		return Buffer{}, false
 	}
@@ -321,7 +348,7 @@ func (a *weightAlias) concatNibblesOn(line string, d *Device, wms []*linalg.Weig
 		total += len(q4)
 	}
 	for i := range first {
-		if _, ok := a.m.MmapByteOffset(first[i]); !ok {
+		if _, ok := a.byteOffset(first[i]); !ok {
 			a.copied++
 			a.copiedB += int64(total)
 			return Buffer{}, false
@@ -335,7 +362,7 @@ func (a *weightAlias) concatNibblesOn(line string, d *Device, wms []*linalg.Weig
 		}
 	}
 	run := unsafe.Slice(&first[0][0], total) // one slice over the whole contiguous run
-	base, n, off, ok := a.m.MmapAliasWindow(run, a.page)
+	base, n, off, ok := a.aliasWindow(run, a.page)
 	if !ok {
 		a.copied++
 		a.copiedB += int64(total)
@@ -376,7 +403,7 @@ func (a *weightAlias) scales16On(line string, d *Device, wms []*linalg.WeightMat
 		total += len(f)
 	}
 	run := unsafe.Slice((*byte)(unsafe.Pointer(&parts[0][0])), 2*total)
-	base, n, off, ok := a.m.MmapAliasWindow(run, a.page)
+	base, n, off, ok := a.aliasWindow(run, a.page)
 	if !ok || off%16 != 0 {
 		return Buffer{}, false
 	}
@@ -432,13 +459,13 @@ func (a *weightAlias) summary() string {
 	line := fmt.Sprintf("[metal] weights aliased from %s (GOINFER_METAL_ALIAS=0 to copy instead): %.0f MB bound in place, %.0f MB copied (anonymous) — "+
 		"%.0f MB int4 nibbles (%d single tensors + %d fused groups = %.0f MB) + %.0f MB int8 codes (%d matrices) + %.0f MB f16 scales%s; "+
 		"copied: %d heap-backed, %d unaligned, %d fused groups not adjacent, %d scale sets converted\n",
-		filepath.Base(a.m.GiwPath()), float64(a.aliased+a.int8Bytes+a.scaleBytes+a.q4kBytes)/(1<<20), float64(a.copyB)/(1<<20),
+		filepath.Base(a.sourcePath()), float64(a.aliased+a.int8Bytes+a.scaleBytes+a.q4kBytes)/(1<<20), float64(a.copyB)/(1<<20),
 		float64(a.aliased)/(1<<20), a.tensors, a.groups, float64(a.groupBytes)/(1<<20), float64(a.int8Bytes)/(1<<20), a.int8Tensors,
 		float64(a.scaleBytes)/(1<<20), q4kPart, a.copied, a.declined, a.nonAdjacent, a.f16Converted)
 	if a.groups == 0 && a.nonAdjacent > 0 {
 		line += fmt.Sprintf("[metal] note: %s's fused weight groups are not in the layout Metal binds (a file not written with "+
 			"-target metal), so they were copied at load — rebuild it with prequant -target metal to alias them too\n",
-			filepath.Base(a.m.GiwPath()))
+			filepath.Base(a.sourcePath()))
 	}
 	return line
 }

@@ -293,17 +293,21 @@ func TestResidentHostCopyBytes_exemptsMmapAliasedGIWWeights(t *testing.T) {
 
 // TestResidentHostCopyBytes_exemptsMappedQ4KBlocks: a q4k .giw keeps every Q4_K projection's blocks in the mapping (kind 8), so the
 // host-copy term counts none of them: they are pages of the file, which the process does not hold as heap (fit.Plan.HostCopyBytes is
-// 0 for what aliases a .giw). The direct load of the same .gguf decodes them onto the heap, and there the term is the whole weights.
+// 0 for what aliases a .giw). A load from in-memory bytes decodes them onto the heap, and there the term is the whole weights.
 func TestResidentHostCopyBytes_exemptsMappedQ4KBlocks(t *testing.T) {
 	dir := t.TempDir()
 	src := q4kGGUF(t, dir, 2)
-	heap, err := Load(src, Options{Backend: "cpu", Quant: "q4k", DirectLoad: true})
+	srcBytes, err := os.ReadFile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	heap, err := LoadGGUFBytes(srcBytes, Options{Backend: "cpu", Quant: "q4k"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer heap.Close()
 	if host, all := heap.ResidentHostCopyBytes(0), heap.ResidentWeightBytesPaged(0); host != all {
-		t.Fatalf("the direct q4k load: host copy %d B, want the whole weights %d B (control)", host, all)
+		t.Fatalf("the heap q4k load: host copy %d B, want the whole weights %d B (control)", host, all)
 	}
 	out := filepath.Join(dir, "q4k.metal.giw")
 	if err := TranscodeGIW(context.Background(), src, out, "q4k", false, GIWTargetForBackend("metal")); err != nil {
