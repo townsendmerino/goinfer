@@ -1,0 +1,519 @@
+diff --git a/backend/metal/kernels/prefill_gemm_kq.metal b/backend/metal/kernels/prefill_gemm_kq.metal
+index 1078a8e24..67b6bf4d4 100644
+--- a/backend/metal/kernels/prefill_gemm_kq.metal
++++ b/backend/metal/kernels/prefill_gemm_kq.metal
+@@ -13,7 +13,7 @@ inline void kq_scale_min(uint j, device const uchar* q, thread float& sc, thread
+ }
+ 
+ // kq_stage8 writes the 8 weights k0+8kb .. k0+8kb+7 of row ncol to p[0], p[8], ..., p[56].
+-template <uint KIND>
++template <uint KIND, ushort ST = 8>
+ inline void kq_stage8(device const uchar* W, device const float* WS, uint ncol, uint N, uint K, uint k0, ushort kb,
+     threadgroup half* p) {
+ #pragma clang fp contract(off)
+@@ -33,7 +33,7 @@ inline void kq_stage8(device const uchar* W, device const float* WS, uint ncol,
+             const uint by = (kl < 4 ? q.x : q.y) >> (8u*(kl & 3u));
+             uint v = (by >> sh) & 15u;
+             if constexpr (KIND == 1u) v |= ((((kl < 4 ? h.x : h.y) >> (8u*(kl & 3u))) >> j) & 1u) << 4u;
+-            p[kl*8] = half(dsc*float(v) - dmm);
++            p[kl*ST] = half(dsc*float(v) - dmm);
+         }
+     } else if constexpr (KIND == 2u) {
+         const uint T = N*NB, g = ncol*NB + sb;
+@@ -47,13 +47,13 @@ inline void kq_stage8(device const uchar* W, device const float* WS, uint ncol,
+         for (ushort kl = 0; kl < 8; kl++) {
+             const uint s8 = 8u*(kl & 3u);
+             const uint v = (((kl < 4 ? ql.x : ql.y) >> s8 >> shl) & 15u) | ((((kl < 4 ? qh.x : qh.y) >> s8 >> shh) & 3u) << 4u);
+-            p[kl*8] = half(dsc*float(int(v) - 32));
++            p[kl*ST] = half(dsc*float(int(v) - 32));
+         }
+     } else {
+         const float sc = WS[ncol];
+         const uint2 wd = *(device const uint2*)(W + (ulong)ncol*K + k0 + uint(kb)*8u);
+         const char4 c0 = as_type<char4>(wd.x), c1 = as_type<char4>(wd.y);
+-        for (ushort kl = 0; kl < 8; kl++) p[kl*8] = half(float(kl < 4 ? c0[kl] : c1[kl - 4]) * sc);
++        for (ushort kl = 0; kl < 8; kl++) p[kl*ST] = half(float(kl < 4 ? c0[kl] : c1[kl - 4]) * sc);
+     }
+ }
+ 
+@@ -135,3 +135,74 @@ KQ_TILES(1u, "q5k")
+ KQ_TILES(2u, "q6k")
+ KQ_TILES(3u, "int8")
+ 
++
++// PF10 instrument, not for merge: gemm_kq_tile<64, 64> with both operands staged row-major, as gemm_w4f16_store_rm stages the int4 GEMM.
++template <uint KIND>
++kernel void gemm_kq_rm(device const half* A[[buffer(0)]], device const uchar* W[[buffer(1)]],
++    device const float* WS[[buffer(2)]], device half* C[[buffer(3)]],
++    constant uint& M[[buffer(4)]], constant uint& N[[buffer(5)]], constant uint& K[[buffer(6)]],
++    device const float* bias[[buffer(7)]], constant uint& mode[[buffer(8)]],
++    constant uint& ldc[[buffer(9)]], constant uint& coff[[buffer(10)]],
++    uint2 tgp[[threadgroup_position_in_grid]], ushort tid[[thread_index_in_threadgroup]],
++    ushort sg[[simdgroup_index_in_threadgroup]], ushort lane[[thread_index_in_simdgroup]]) {
++    threadgroup half sa[64*GEMM_RM_LD];
++    threadgroup half sb[64*GEMM_RM_LD];
++    const uint n0 = tgp.x*64u, m0 = tgp.y*64u;
++    const ushort fh = sg & 1, th = sg >> 1;
++    simdgroup_float8x8 acc[16];
++    for (ushort i = 0; i < 16; i++) acc[i] = make_filled_simdgroup_matrix<float,8,8>(0.0f);
++    const ushort fr = tid >> 1, kh = tid & 1;
++    const uint ncol = n0 + fr, mrow = m0 + fr;
++    const bool wok = ncol < N, aok = mrow < M;
++    threadgroup half* wp = sa + fr*GEMM_RM_LD + kh*16;
++    threadgroup half4* ap = (threadgroup half4*)(sb + fr*GEMM_RM_LD + kh*16);
++    for (uint k0 = 0; k0 < K; k0 += 32u) {
++        if (k0 > 0u) threadgroup_barrier(mem_flags::mem_threadgroup);
++        if (wok) {
++            kq_stage8<KIND, 1>(W, WS, ncol, N, K, k0, kh*2, wp);
++            kq_stage8<KIND, 1>(W, WS, ncol, N, K, k0, kh*2 + 1, wp + 8);
++        } else {
++            for (ushort i = 0; i < 16; i++) wp[i] = 0.0h;
++        }
++        if (aok) {
++            device const half4* s4 = (device const half4*)(A + mrow*K + k0 + kh*16u);
++            ap[0] = s4[0]; ap[1] = s4[1]; ap[2] = s4[2]; ap[3] = s4[3];
++        } else {
++            ap[0] = half4(0.0h); ap[1] = half4(0.0h); ap[2] = half4(0.0h); ap[3] = half4(0.0h);
++        }
++        threadgroup_barrier(mem_flags::mem_threadgroup);
++        #pragma clang loop unroll(full)
++        for (ushort ik = 0; ik < 4; ik++) {
++            simdgroup_half8x8 a[4], b[4];
++            simdgroup_barrier(mem_flags::mem_none);
++            for (ushort t = 0; t < 4; t++) simdgroup_load(a[t], sb + (th*32 + t*8)*GEMM_RM_LD + ik*8, GEMM_RM_LD);
++            simdgroup_barrier(mem_flags::mem_none);
++            for (ushort f = 0; f < 4; f++) simdgroup_load(b[f], sa + (fh*32 + f*8)*GEMM_RM_LD + ik*8, GEMM_RM_LD, ulong2(0, 0), true);
++            simdgroup_barrier(mem_flags::mem_none);
++            for (ushort t = 0; t < 4; t++)
++                for (ushort f = 0; f < 4; f++)
++                    simdgroup_multiply_accumulate(acc[t*4 + f], a[t], b[f], acc[t*4 + f]);
++        }
++    }
++    const ushort qid = lane >> 2;
++    const ushort fm = (qid & 4) + ((lane >> 1) & 3);
++    const ushort fn = (qid & 2) * 2 + (lane & 1) * 2;
++    for (ushort t = 0; t < 4; t++)
++        for (ushort f = 0; f < 4; f++) {
++            const uint m = m0 + (th*4 + t)*8u + fm, nb = n0 + (fh*4 + f)*8u + fn;
++            if (m >= M) continue;
++            for (ushort c = 0; c < 2; c++) {
++                const uint n = nb + c;
++                if (n >= N) continue;
++                const uint o = m*ldc + coff + n;
++                float v = acc[t*4 + f].thread_elements()[c];
++                if (mode == 1u) v += bias[coff + n];
++                if (mode == 2u) v += float(C[o]);
++                C[o] = half(v);
++            }
++        }
++}
++template [[host_name("gemm_kq_q4k_rm")]] kernel decltype(gemm_kq_rm<0u>) gemm_kq_rm<0u>;
++template [[host_name("gemm_kq_q5k_rm")]] kernel decltype(gemm_kq_rm<1u>) gemm_kq_rm<1u>;
++template [[host_name("gemm_kq_q6k_rm")]] kernel decltype(gemm_kq_rm<2u>) gemm_kq_rm<2u>;
++template [[host_name("gemm_kq_int8_rm")]] kernel decltype(gemm_kq_rm<3u>) gemm_kq_rm<3u>;
+diff --git a/backend/metal/pf10_probe_test.go b/backend/metal/pf10_probe_test.go
+new file mode 100644
+index 000000000..4ca456fe0
+--- /dev/null
++++ b/backend/metal/pf10_probe_test.go
+@@ -0,0 +1,219 @@
++//go:build darwin && goinfer_testhooks
++
++package metal
++
++import (
++	"context"
++	"fmt"
++	"maps"
++	"math"
++	"os"
++	"os/exec"
++	"slices"
++	"strconv"
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/townsendmerino/goinfer/decoder"
++	"github.com/townsendmerino/goinfer/internal/runtime/mem/probe"
++	"github.com/townsendmerino/goinfer/tokenizer"
++)
++
++// TestPF10 (diagnosis instrument, not for merge): PF10_GGUF at PF10_QUANT, its Metal sidecar, PF10_K depths, PF10_PAIRS pairs.
++// Arms: base (production), steel96 (head dim 96 on attention_prefill_steel_hd96), old (attention_prefill_fused, for a head dim whose
++// production kernel is steel), skip (no attention dispatch).
++func TestPF10(t *testing.T) {
++	gguf := os.Getenv("PF10_GGUF")
++	if gguf == "" {
++		t.Skip("PF10_GGUF")
++	}
++	if os.Getenv("GOINFER_TIMING_LOCK") == "" {
++		t.Fatal("must hold timing lock")
++	}
++	t0 := time.Now()
++	say := func(f string, a ...any) {
++		fmt.Fprintf(os.Stderr, "[PF10 %s %6.1fs] %s\n", time.Now().Format("15:04:05"), time.Since(t0).Seconds(), fmt.Sprintf(f, a...))
++	}
++	quant := os.Getenv("PF10_QUANT")
++	m, err := decoder.Load(decoder.SidecarPath(gguf, quant, "metal", false), decoder.Options{Backend: "metal", Quant: quant, ResidentContext: 4096, ResidentKVSlots: 2, ResidentKVSlotsDefault: true})
++	if err != nil {
++		t.Fatalf("load: %v", err)
++	}
++	defer m.Close()
++	a, ok := m.ResidentForwardForTest().(*metalResident)
++	if !ok {
++		t.Fatalf("not resident: %s", m.ResidentDecline())
++	}
++	_, path := a.PrefillPath()
++	g := a.r.prefillGeom()
++	fu, st := a.r.prefillAttnKernels()
++	say("q4kLane=%v H=%d I=%d nL=%d nH=%d nKV=%d hd=%d kvF32=%v kvI8=%v; PrefillPath=%q; fused=%v steel=%v exactAttn=%v; PrefillBlockRows=%d; swigluFused(3904)=%v",
++		a.r.q4kLane, a.r.H, a.r.I, a.r.nL, a.r.nH, g.nKV, g.hd, a.r.kvF32, a.r.kvI8, path, fu, st, a.r.prefillExactAttn(), a.PrefillBlockRows(), a.r.swigluFused(3904))
++	if a.r.q4kLane {
++		for _, l := range []int{0, 15} {
++			L := &a.r.layers[l]
++			for n, segs := range map[string][]q4kSeg{"qkv": L.qkvSegs, "o": L.oSegs, "gu": L.guSegs, "down": L.dSegs} {
++				for _, s := range segs {
++					say("layer %d %s segment %s rows %d", l, n, s.kind, s.rows)
++				}
++			}
++		}
++		kinds := map[string]int{}
++		for l := range a.r.layers {
++			for _, s := range a.r.layers[l].dSegs {
++				kinds[s.kind]++
++			}
++		}
++		say("down kinds over layers: %v", kinds)
++	}
++	tk, err := tokenizer.LoadGGUF(gguf)
++	if err != nil {
++		t.Fatal(err)
++	}
++	text, err := os.ReadFile("../../docs/benchmarks.md")
++	if err != nil {
++		t.Fatal(err)
++	}
++	ids, err := tk.Encode(string(text[:60000]), false)
++	if err != nil {
++		t.Fatal(err)
++	}
++	foot := func() float64 {
++		v, _ := probe.ReadTask(os.Getpid())
++		return float64(v.PhysFootprint) / (1 << 20)
++	}
++	load := func() string {
++		b, _ := exec.Command("sysctl", "-n", "vm.loadavg").Output()
++		return strings.TrimSpace(string(b))
++	}
++	say("loaded; footprint %.0f MiB, load %s, %s", foot(), load(), thermalNote())
++	type res struct {
++		wall, gpu, enc float64
++		lg             []float32
++	}
++	run := func(arm string, K int, cuts map[string]float64) res {
++		pf10Steel96, prefillSteelAttnOff, prefillAttnSkipForTest = arm == "steel96" || arm == "both", arm == "old", arm == "skip"
++		pf10KqRM = arm == "kqrm" || arm == "both"
++		defer func() {
++			pf10KqRM, pf10Steel96, prefillSteelAttnOff, prefillAttnSkipForTest = false, false, false, false
++		}()
++		embs := make([][]float32, K)
++		for i := range embs {
++			embs[i] = m.EmbedResidentForTest(ids[i])
++		}
++		var gpuS, first, last float64
++		n, prev := 0, 0.0
++		gap := 0.0
++		db02Trace = func(ev db02Event) { gpuS += ev.gpuEnd - ev.gpuStart; last = ev.gpuEnd; n++ }
++		if cuts != nil {
++			pf10Cut = func(cat string, s, e float64) {
++				cuts[cat] += (e - s) * 1e3
++				gpuS += e - s
++				if prev > 0 {
++					gap += s - prev
++				} else {
++					first = s
++				}
++				prev = e
++				n++
++			}
++		}
++		defer func() { db02Trace, pf10Cut = nil, nil }()
++		prefillAttnRanForTest = map[string]int{}
++		a.Reset()
++		s0 := prefillScratchSeen.Load()
++		pi, si := vmPageCounts()
++		f0 := foot()
++		w := time.Now()
++		lg, err := a.PrefillLast(context.Background(), embs, 0)
++		wall := ms(time.Since(w))
++		if err != nil {
++			t.Fatalf("%s K=%d declined: %v", arm, K, err)
++		}
++		pi2, si2 := vmPageCounts()
++		ran := maps.Clone(prefillAttnRanForTest)
++		prefillAttnRanForTest = nil
++		extra := ""
++		if cuts != nil {
++			cuts["head"] += gpuS*1e3 - sumVals(cuts)
++			extra = fmt.Sprintf(" CUT: gaps between command buffers %.1f ms, first-to-last %.1f ms", gap*1e3, (last-first)*1e3)
++		}
++		say("arm=%-7s K=%d wall=%.1f gpu=%.1f host+wait=%.1f ms, command buffers=%d attn=%v scratch=%.0f MiB pageins+%d swapins+%d footprint %.0f->%.0f MiB load %s%s",
++			arm, K, wall, gpuS*1e3, wall-gpuS*1e3, n, ran, float64(prefillScratchSeen.Load()-s0)/(1<<20), pi2-pi, si2-si, f0, foot(), load(), extra)
++		return res{wall: wall, gpu: gpuS * 1e3, lg: slices.Clone(lg)}
++	}
++	arms := strings.Split(os.Getenv("PF10_ARMS"), ",")
++	pairs, _ := strconv.Atoi(os.Getenv("PF10_PAIRS"))
++	for _, arm := range arms { // pipelines and caches warm, untimed
++		run(arm, 512, nil)
++	}
++	for f := range strings.SplitSeq(os.Getenv("PF10_K"), ",") {
++		K, _ := strconv.Atoi(f)
++		first := map[string][]float32{}
++		walls, gpus := map[string][]float64{}, map[string][]float64{}
++		note := func(arm string, r res, what string) {
++			if first[arm] == nil {
++				first[arm] = r.lg
++			} else if !slices.Equal(first[arm], r.lg) {
++				t.Errorf("%s K=%d: %s logits differ from the arm's first pass", arm, K, what)
++			}
++		}
++		for i := range pairs {
++			order := slices.Clone(arms)
++			if i%2 == 1 {
++				slices.Reverse(order)
++			}
++			for _, arm := range order {
++				r := run(arm, K, nil)
++				walls[arm], gpus[arm] = append(walls[arm], r.wall), append(gpus[arm], r.gpu)
++				note(arm, r, "a repeat's")
++			}
++		}
++		for _, arm := range arms {
++			say("SUMMARY K=%d arm=%s wall median %.1f [%s] gpu median %.1f", K, arm, median(walls[arm]), fmtMs(walls[arm]), median(gpus[arm]))
++		}
++		for _, arm := range arms {
++			if arm == "skip" {
++				continue
++			}
++			cuts := map[string]float64{}
++			r := run(arm, K, cuts)
++			note(arm, r, "the cut pass's")
++			tot := sumVals(cuts)
++			for _, c := range slices.Sorted(maps.Keys(cuts)) {
++				tf := ""
++				H, I, q := float64(a.r.H), float64(a.r.I), float64(a.r.nH*g.hd)
++				fl := map[string]float64{"GEMM qkv": H * (q + 2*float64(g.kvDim)), "GEMM o": H * q, "GEMM gate/up": 2 * I * H, "GEMM down": I * H,
++					"attention": float64(a.r.nH*g.hd) * float64(K+1)}[c] * 2 * float64(K) * float64(a.r.nL)
++				if fl > 0 {
++					tf = fmt.Sprintf(" %.2f TFLOPS (%.2f TFLOP)", fl/cuts[c]/1e9, fl/1e12)
++				}
++				say("CUT K=%d arm=%s %-14s %9.1f ms %5.1f%%%s", K, arm, c, cuts[c], 100*cuts[c]/tot, tf)
++			}
++			say("CUT K=%d arm=%s total GPU %.1f ms against the uncut median %.1f", K, arm, tot, median(gpus[arm]))
++		}
++		for _, p := range [][2]string{{"base", "kqrm"}, {"steel96", "both"}} {
++			if b, s := first[p[0]], first[p[1]]; b != nil && s != nil {
++				say("LOGITS K=%d %s vs %s: bit-identical=%v", K, p[1], p[0], slices.Equal(b, s))
++			}
++		}
++		if b, s := first["base"], first["steel96"]; b != nil && s != nil {
++			var mx, d2, n2 float64
++			for i := range b {
++				d := float64(b[i]) - float64(s[i])
++				mx = math.Max(mx, math.Abs(d))
++				d2, n2 = d2+d*d, n2+float64(b[i])*float64(b[i])
++			}
++			say("LOGITS K=%d steel96 vs base: bit-identical=%v max-abs %.4g rel-L2 %.3g argmax %d/%d KL %.3g", K, slices.Equal(b, s), mx, math.Sqrt(d2/n2), argmaxF(b), argmaxF(s), ksd1KL(b, s))
++		}
++	}
++	say("done")
++}
++
++func sumVals(m map[string]float64) (s float64) {
++	for _, v := range m {
++		s += v
++	}
++	return s
++}
+diff --git a/backend/metal/prefill.go b/backend/metal/prefill.go
+index 57f5640de..d30332ac4 100644
+--- a/backend/metal/prefill.go
++++ b/backend/metal/prefill.go
+@@ -4,6 +4,7 @@ package metal
+ 
+ import (
+ 	"fmt"
++	"os"
+ 	"runtime"
+ 	"sync"
+ 	"sync/atomic"
+@@ -142,7 +143,7 @@ type prefillState struct {
+ 	pAttnFused Pipeline
+ 	// attention_prefill_steel, the prefill attention at the head dims steelHeadDim admits (it replaces pAttnFused there);
+ 	// pAttnSteel64 is its head-dim-64 instance. steelFor picks by head dim.
+-	pAttnSteel, pAttnSteel64 Pipeline
++	pAttnSteel, pAttnSteel64, pAttnSteel96 Pipeline
+ 	// attention_prefill_steel_split at head dims 256 and 512 (splitSteelHeadDim), where the exact kernel ran.
+ 	pAttnSteel256, pAttnSteel512 Pipeline
+ 	// attention_prefill_tiled: pAttn for a pass past prefillExactAttnMaxKeys keys (exactAttnTile).
+@@ -175,6 +176,9 @@ type kqTile struct {
+ // same bits), on the segment kind's gemm_kq_tile.
+ func (pf *prefillState) gemmKQ(rows int, s q4kSeg) (Pipeline, int, int) {
+ 	tm, tn := gemmTileSize(rows, s.rows)
++	if pf10KqRM && tm == 64 && tn == 64 {
++		return pf.pKQ[kqTile{s.kind, 0, 0}], tm, tn
++	}
+ 	return pf.pKQ[kqTile{s.kind, tm, tn}], tm, tn
+ }
+ 
+@@ -247,7 +251,7 @@ func (r *resident) ensurePrefill() {
+ 		pKv: p("kv_store_f16"), pKvI8: p("kv_store_i8_prefill"), pDeqI8: p("kv_dequant_i8_f16"), pAttn: p("attention_prefill"), pAttnImg: p("attention_prefill_img"), pQK: p("qk_norm_f16"),
+ 		pRmsQ:   p("rmsnorm_quant_f16"),
+ 		pResF32: p("residual_f16_from_f32"), pZeroF32: p("zero_f32"), pResScaled: p("residual_f16_scaled"),
+-		pAttnFused: p("attention_prefill_fused"), pAttnSteel: p("attention_prefill_steel"), pAttnSteel64: p("attention_prefill_steel_hd64"),
++		pAttnFused: p("attention_prefill_fused"), pAttnSteel: p("attention_prefill_steel"), pAttnSteel64: p("attention_prefill_steel_hd64"), pAttnSteel96: p("attention_prefill_steel_hd96"),
+ 		pAttnSteel256: p("attention_prefill_steel_hd256"), pAttnSteel512: p("attention_prefill_steel_hd512"), pAttnTiled: p("attention_prefill_tiled"),
+ 
+ 		pRouterGemm:       p("router_gemm_f16"),
+@@ -271,6 +275,7 @@ func (r *resident) ensurePrefill() {
+ 	if r.q4kLane {
+ 		r.pf.pKQ, r.pf.pRmsF32Out = map[kqTile]Pipeline{}, p("rmsnorm_f16_f32out")
+ 		for _, kind := range []string{"q4k", "q5k", "q6k", "int8"} {
++			r.pf.pKQ[kqTile{kind, 0, 0}] = p("gemm_kq_" + kind + "_rm")
+ 			for _, t := range [][2]int{{64, 64}, {32, 64}, {64, 32}, {32, 32}, {16, 32}} {
+ 				r.pf.pKQ[kqTile{kind, t[0], t[1]}] = p(fmt.Sprintf("gemm_kq_%s_m%dn%d", kind, t[0], t[1]))
+ 			}
+@@ -440,13 +445,22 @@ func (r *resident) prefillAttnKernels() (fused, steel bool) {
+ 
+ // steelHeadDim reports whether attention_prefill_steel runs a layer of head dim hd. The kernel is built at 64, 80, 96 and
+ // 128, but a head dim is admitted only after a model at it passes set A's pooled gate, as 128 and 64 have.
+-func steelHeadDim(hd int) bool { return hd == 128 || hd == 64 }
++func steelHeadDim(hd int) bool { return hd == 128 || hd == 64 || (hd == 96 && pf10Steel96) }
++
++// pf10Steel96 (PF10 instrument, not for merge) admits head dim 96 to attention_prefill_steel_hd96.
++var pf10Steel96 = os.Getenv("PF10_STEEL96") == "1"
++
++// pf10KqRM (PF10 instrument, not for merge) runs the q4k lane's 64 x 64 GEMMs on gemm_kq_rm.
++var pf10KqRM = os.Getenv("PF10_KQRM") == "1"
+ 
+ // steelName is steelFor's kernel name.
+ func steelName(hd int) string {
+ 	if hd == 64 {
+ 		return "attention_prefill_steel_hd64"
+ 	}
++	if hd == 96 {
++		return "attention_prefill_steel_hd96"
++	}
+ 	return "attention_prefill_steel"
+ }
+ 
+@@ -455,6 +469,9 @@ func (pf *prefillState) steelFor(hd int) Pipeline {
+ 	if hd == 64 {
+ 		return pf.pAttnSteel64
+ 	}
++	if hd == 96 {
++		return pf.pAttnSteel96
++	}
+ 	return pf.pAttnSteel
+ }
+ 
+diff --git a/backend/metal/prefill_pass.go b/backend/metal/prefill_pass.go
+index 8859920ed..549da4cc8 100644
+--- a/backend/metal/prefill_pass.go
++++ b/backend/metal/prefill_pass.go
+@@ -482,6 +482,7 @@ func (ps *prefillPass) attnBlock(l int, L *residLayer) {
+ 	} else {
+ 		e.Dispatch(ps.normPipe, ps.M*tgReduceNorm, tgReduceNorm, ps.xF, L.preNorm, ps.normF, ps.uH, ps.uEpsX, r.uAddOne)
+ 	}
++	ps.cut("norms")
+ 	// fused QKV (+bias)
+ 	if aw.Gated {
+ 		// Qwen3.5's gated softmax layer (decode's encodeAttention qGate branch): q_proj is [query ‖ gate]
+@@ -496,6 +497,7 @@ func (ps *prefillPass) attnBlock(l int, L *residLayer) {
+ 	} else {
+ 		ps.gemmAttn(e, ps.Mpad, lu.qkvDim, inAttn, L.qkvW, L.qkvS, ps.qkvF, ps.uM, lu.uQkv, ps.uH, L.qkvBias, ps.m1)
+ 	}
++	ps.cut("GEMM qkv")
+ 	if aw.QKNorm { // Qwen3 / Olmo 3: per-head or whole-vector Q/K RMSNorm before RoPE
+ 		qkNH, qkNKV, qkHD, qkNHhd := r.uNH, lu.g.uNKV, lu.g.uHd, lu.g.uNHhd
+ 		tgCount := r.nH + lu.g.nKV
+@@ -550,6 +552,7 @@ func (ps *prefillPass) attnBlock(l int, L *residLayer) {
+ 	}
+ 	// causal attention → ctx (per-layer window: 0 = full causal on a global layer)
+ 	ran := ""
++	ps.cut("rope+kv store")
+ 	if prefillAttnSkipForTest {
+ 		// no attention: ctxF keeps what it held (the attention-share measurement)
+ 	} else if ps.imgB != (Buffer{}) {
+@@ -578,6 +581,7 @@ func (ps *prefillPass) attnBlock(l int, L *residLayer) {
+ 	if prefillAttnRanForTest != nil && ran != "" {
+ 		prefillAttnRanForTest[ran]++
+ 	}
++	ps.cut("attention")
+ 	if aw.Gated { // ctx *= sigmoid(gate), before o-proj, as decode does
+ 		e.Dispatch(pf.pAttnGate, ps.M*ps.nHhd, 256, ps.ctxF, ps.gateF, ps.uGateN)
+ 	}
+@@ -599,6 +603,7 @@ func (ps *prefillPass) attnBlock(l int, L *residLayer) {
+ 	} else {
+ 		ps.gemmAttn(e, ps.Mpad, ps.H, ps.ctxF, L.oW, L.oS, ps.xF, ps.uM, ps.uH, lu.uQDim, ps.dummyBias, ps.m2)
+ 	}
++	ps.cut("GEMM o")
+ }
+ 
+ // moeBlock is the MoE step. It commits ps.e to read the routing on the host and begins the next, and reports false when an
+@@ -774,6 +779,7 @@ func (ps *prefillPass) ffnBlock(L *residLayer) {
+ 		normW, _ := r.ffnNormWeights(L, fw.InputNorm.Slot)
+ 		e.Dispatch(ps.normPipe, ps.M*tgReduceNorm, tgReduceNorm, ps.xF, normW, ps.normF, ps.uH, ps.uEpsX, r.uAddOne)
+ 	}
++	ps.cut("norms")
+ 	if fw.FFN.Form == program.FfnNonGated {
+ 		// The non-gated MLP (Nemotron-H's relu²; a down projection with a bias never reaches the pass): up with its
+ 		// bias, the activation in place, down accumulated into the residual.
+@@ -799,6 +805,7 @@ func (ps *prefillPass) ffnBlock(L *residLayer) {
+ 	// takes it (swigluFused), else the GEMM into guF and swiglu_f16.
+ 	if r.q4kLane {
+ 		ps.gemmSegs(e, ps.Mpad, L.guSegs, inFFN, ps.guF, ps.uM, ps.uH, u2FI, ps.dummyBias, ps.m0)
++		ps.cut("GEMM gate/up")
+ 		e.Dispatch(pf.pSw, ps.M*fI, 256, ps.guF, ps.dqF, uFI, r.uAct)
+ 	} else if ps.fusedSw {
+ 		e.Dispatch2D(pf.pGemmSwiglu, (fI+31)/32, (ps.Mpad+63)/64, 128, 1, inFFN, L.guW, L.guS, ps.dqF, ps.uM, uFI, ps.uH, r.uAct)
+@@ -806,6 +813,11 @@ func (ps *prefillPass) ffnBlock(L *residLayer) {
+ 		ps.gemm(e, ps.Mpad, 2*fI, inFFN, L.guW, L.guS, ps.guF, ps.uM, u2FI, ps.uH, ps.dummyBias, ps.m0)
+ 		e.Dispatch(pf.pSw, ps.M*fI, 256, ps.guF, ps.dqF, uFI, r.uAct)
+ 	}
++	if r.q4kLane {
++		ps.cut("swiglu")
++	} else {
++		ps.cut("GEMM gate/up")
++	}
+ 	// down-proj, same plain-vs-sandwich split as o-proj above.
+ 	if fw.OutMode == program.OutPostNormResidual {
+ 		ps.gemm(e, ps.Mpad, ps.H, ps.dqF, L.dW, L.dS, ps.normF, ps.uM, ps.uH, uFI, ps.dummyBias, ps.m0)
+@@ -820,6 +832,7 @@ func (ps *prefillPass) ffnBlock(L *residLayer) {
+ 	} else {
+ 		ps.gemm(e, ps.Mpad, ps.H, ps.dqF, L.dW, L.dS, ps.xF, ps.uM, ps.uH, uFI, ps.dummyBias, ps.m2)
+ 	}
++	ps.cut("GEMM down")
+ }
+ 
+ // pleBlock is a Gemma 4 E-model's per-layer-embedding step.
+@@ -949,3 +962,18 @@ func (ps *prefillPass) lastRowLogits() []float32 {
+ 	}
+ 	return out
+ }
++
++// pf10Cut (PF10 instrument, not for merge) receives each category's command buffer's GPU span.
++var pf10Cut func(cat string, gpuStart, gpuEnd float64)
++
++// cut ends the open command buffer, reports it under cat, and opens the next in place.
++func (ps *prefillPass) cut(cat string) {
++	if pf10Cut == nil {
++		return
++	}
++	e := ps.e
++	e.End()
++	pf10Cut(cat, e.GPUStart(), e.GPUEnd())
++	ps.r.recordExecErr(e.Err())
++	*e = *ps.r.q.Begin()
++}
