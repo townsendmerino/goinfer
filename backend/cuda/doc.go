@@ -1,7 +1,7 @@
 // Package cuda is an opt-in, cgo-free native-CUDA backend for goinfer's resident decode path.
 //
 // The design splits in two:
-//   - Layer A (driver plumbing): a 1:1 shim over github.com/eitamring/gocudrv that dlopens libcuda.so.1 at runtime, so
+//   - Layer A (driver plumbing): a 1:1 shim over github.com/eitamring/gocudrv that loads libcuda.so.1 (nvcuda.dll on windows) at runtime, so
 //     CGO_ENABLED=0 and the single-static-binary property hold. All context, alloc, memcpy, module-from-PTX, launch, stream and
 //     event calls are here; gocudrv covers this except cooperative launch.
 //   - Layer B (the compute): the kernel set in cuda/*.cu, each compiled to PTX by `go generate` (build_ptx.sh: NVRTC, not nvcc;
