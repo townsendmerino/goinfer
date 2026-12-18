@@ -131,6 +131,7 @@ type loadedModel struct {
 	modelScriptedSeam
 	decisions decisionState
 	caches    modelCaches
+	residence modelResidence
 }
 
 // cachedTokenBytes returns the constraint masker's token-to-bytes table, built once per model and reused across

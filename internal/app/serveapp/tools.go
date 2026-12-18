@@ -26,7 +26,7 @@ var (
 )
 
 func (s *server) handleChatTools(w http.ResponseWriter, r *http.Request, req chatReq) {
-	s.withModel(w, req.Model, func(lm *loadedModel) { s.serveChatToolsWith(w, r, req, lm) })
+	s.withModelFor(w, req.Model, req.KeepAlive, func(lm *loadedModel) { s.serveChatToolsWith(w, r, req, lm) })
 }
 
 func (s *server) serveChatToolsWith(w http.ResponseWriter, r *http.Request, req chatReq, lm *loadedModel) {

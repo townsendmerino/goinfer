@@ -162,6 +162,7 @@ var Settings = []Setting{
 	{Name: "halt-file", Flag: "halt-file", Apps: Serve, Doc: "docs/flags.md"},
 	{Name: "halt-exit-code", Flag: "halt-exit-code", Apps: Serve, Default: "0", Doc: "docs/flags.md"},
 	{Name: "unload-drain-wait", Flag: "unload-drain-wait", Apps: Serve, Default: "5s", Doc: "docs/flags.md"},
+	{Name: "keep-alive", Flag: "keep-alive", Apps: Serve, Default: "0s", Doc: "docs/flags.md"},
 	{Name: "version", Flag: "version", Apps: Serve, Default: "false", Doc: "docs/flags.md"},
 	{Name: "decisions-template", Flag: "decisions-template", Apps: Serve, Default: "chat-v1", Doc: "docs/flags.md"},
 	{Name: "decisions-calibration", Flag: "decisions-calibration", Apps: Serve, Doc: "docs/flags.md"},

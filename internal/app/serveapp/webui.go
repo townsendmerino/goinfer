@@ -590,7 +590,7 @@ func (s *server) handleWebLoad(w http.ResponseWriter, r *http.Request) {
 	}
 	name := webServedName(file)
 	s.regMu.RLock()
-	_, dup := s.models[name]
+	dup := s.servedLocked(name)
 	s.regMu.RUnlock()
 	if dup {
 		writeErr(w, http.StatusConflict, fmt.Sprintf("model %q already loaded", name))
@@ -698,6 +698,11 @@ func (s *server) handleWebCache(w http.ResponseWriter, r *http.Request) {
 	for name, lm := range s.models {
 		if lm.source != "" {
 			loaded[real(lm.source)] = name
+		}
+	}
+	for name, d := range s.dormant {
+		if d.source != "" {
+			loaded[real(d.source)] = name
 		}
 	}
 	s.regMu.RUnlock()
