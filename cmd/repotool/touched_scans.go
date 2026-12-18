@@ -231,6 +231,8 @@ func tsBuildScans() []tsScan {
 		// internal/app/serveapp
 		tsScan{"internal/app/serveapp", "TestBanner_contextIsTheEnforcedWindow", tsF("internal/app/serveapp/banner.go", "internal/app/serveapp/model_load.go")},
 		tsScan{"internal/app/serveapp", "TestServeVisionChat_appliesExtractionRuleBeforeThePromptIsBuilt", tsF("internal/app/serveapp/vision_serve.go")},
+		tsScan{"internal/app/serveapp", "TestDockerfile_matchesTheServer", tsF("Dockerfile", "go.mod", "internal/app/serveapp/main.go", "internal/app/serveapp/flags.go")},
+		tsScan{"internal/app/serveapp", "TestDockerignore_keepsWhatTheBinariesNeed", tsF(".dockerignore", "Dockerfile")},
 		tsScan{"internal/app/serveapp", "TestServe_everyTokenizingRouteGuardsItsInputSize", tsNT("internal/app/serveapp")},
 		tsScan{"engine", "TestSurface_exportsOnlyItsContract", tsNT("engine", "engine/enginetest")},
 		tsScan{"internal/app/serveapp", "TestBlockDrafter_assignedThroughDrafterOf", tsNT("internal/app/serveapp")},
