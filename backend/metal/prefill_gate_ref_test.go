@@ -335,7 +335,7 @@ func runPrefillGateSet(t *testing.T, rf *metalResident, m *decoder.Model, tk *to
 		"critA(hardFlips fast<=exact+2*sqrt(exact))=%v (exact=%d fast=%d) "+
 		"critB(agree fast>=exact-2*sqrt(d)/N)=%v (exactAgree=%.2f%% fastAgree=%.2f%% d=%d N=%d) "+
 		"critC(KL pooled fast<=exact & fast lower on >=half prompts & no cell >1.1x)=%v "+
-		"(exactMeanKL=%.4f fastMeanKL=%.4f fastLowerPrompts=%d/%d ceilingOK=%v) — %s ===\n",
+		"(exactMeanKL=%.8f fastMeanKL=%.8f fastLowerPrompts=%d/%d ceilingOK=%v) — %s ===\n",
 		modelName, setLabel, role, decisionKs, len(decisionCells), pooled.n,
 		pooled.critA, pooled.exactHF, pooled.fastHF,
 		pooled.critB, pooled.exactAgreeRate*100, pooled.fastAgreeRate*100, pooled.d, pooled.n,
@@ -439,8 +439,8 @@ func runPrefillRefGateCellK(t *testing.T, rf *metalResident, m *decoder.Model, m
 				mismatch += " (" + refWhy + ")"
 			}
 		}
-		fmt.Printf("[ref-gate] %s set %q K=%d prompt %2d/%2d exact(agree=%.1f%% HF=%d/%d KL=%.4f) "+
-			"fast(agree=%.1f%% HF=%d/%d KL=%.4f) diff(agree=%+.1fpt KL=%+.4f) seedKL=%.4f%s elapsed=%s\n",
+		fmt.Printf("[ref-gate] %s set %q K=%d prompt %2d/%2d exact(agree=%.1f%% HF=%d/%d KL=%.8f) "+
+			"fast(agree=%.1f%% HF=%d/%d KL=%.8f) diff(agree=%+.1fpt KL=%+.8f) seedKL=%.4f%s elapsed=%s\n",
 			modelName, setLabel, K, pi+1, len(prompts),
 			res.exactMatchRate()*100, res.exactHF, res.contN, res.exactMeanKL,
 			res.fastMatchRate()*100, res.fastHF, res.contN, res.fastMeanKL,
@@ -454,8 +454,8 @@ func runPrefillRefGateCellK(t *testing.T, rf *metalResident, m *decoder.Model, m
 	cs.fastAgreeRate = float64(cs.fastMatch) / total
 
 	fmt.Printf("=== %s set %q K=%d cell SUMMARY (n=%d prompts, %d positions each, %d total): "+
-		"exact(agree=%.1f%% HF=%d meanKL=%.4f worstGap=%.3f%%) "+
-		"fast(agree=%.1f%% HF=%d meanKL=%.4f worstGap=%.3f%%) — reported, no per-cell veto\n",
+		"exact(agree=%.1f%% HF=%d meanKL=%.8f worstGap=%.3f%%) "+
+		"fast(agree=%.1f%% HF=%d meanKL=%.8f worstGap=%.3f%%) — reported, no per-cell veto\n",
 		modelName, setLabel, K, cs.n, cs.contN, int(total),
 		cs.exactAgreeRate*100, cs.exactHF, cs.exactMeanKL, cs.worstExactGap*100,
 		cs.fastAgreeRate*100, cs.fastHF, cs.fastMeanKL, cs.worstFastGap*100)
