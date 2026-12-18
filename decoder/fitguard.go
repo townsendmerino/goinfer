@@ -436,7 +436,8 @@ func estimateGGUFWeightBreakdown(path string, q quantMode) (total, experts int64
 // ggufPricing is how a load keeps a GGUF's matrices, where that changes their price.
 type ggufPricing struct {
 	needCanonical bool // quantBytesPerElemFor's
-	q4kAsInt4     bool // price every matrix of a q4k load at int4
+	q4kAsInt4     bool // price every layer matrix of a q4k load at int4
+	embedInt4     bool // EmbedInt4For's: the embedding and head at int4 under int4, not int8
 	// native (Options.NativeExperts) prices an expert tensor kept as stored at its stored bytes. A CUDA expert cache fills its slots
 	// from the mapping and pins no copy of it.
 	native bool
@@ -458,6 +459,8 @@ func estimateGGUFWeightBreakdownWith(path string, q quantMode, p ggufPricing, se
 		r.Kept = func(name string, dims []int) (float64, bool) { return q4kKeptBytes(g, name, dims) }
 	}
 	r.Matrix = quantBytesPerElemFor(price, p.needCanonical)
+	// Never below Matrix: where int4 is priced at two copies (arm64, canonical bytes kept), int8 is the lower rate.
+	r.Embedding = max(r.Matrix, quantBytesPerElemFor(q.EmbeddingWith(p.embedInt4), p.needCanonical))
 	ggufArch, _ := g.Str("general.architecture")
 	if p.native {
 		r.Kept = wbuild.NativeExpertPricer(g, &native)
@@ -588,7 +591,8 @@ func fitCheckForAt(path, quantName string, quant quantMode, opts Options, read f
 		f.isGGUF = true
 		opts.NativeExperts, opts.NativeExpertsDefault = NativeExpertsFor(path, opts), false
 		var expertBytes, native int64
-		f.weightBytes, expertBytes, native = estimateGGUFWeightBreakdownWith(path, quant, ggufPricing{needCanonical: f.needCanonical, native: opts.NativeExperts}, opts.seams)
+		f.weightBytes, expertBytes, native = estimateGGUFWeightBreakdownWith(path, quant, ggufPricing{needCanonical: f.needCanonical,
+			embedInt4: EmbedInt4For(path, opts), native: opts.NativeExperts}, opts.seams)
 		expertBytes -= native // the cache pins a copy of the re-packed experts only
 		if peak := buildDemandFor(nil, opts, f.weightBytes, expertBytes, true).HostBuildPeak; peak > 0 {
 			f.expertBytes = expertBytes
