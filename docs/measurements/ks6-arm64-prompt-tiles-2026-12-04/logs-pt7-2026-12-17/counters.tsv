@@ -1,0 +1,3 @@
+cell	block	arm	start	loadavg1	reclaimable_mib	swap_used_mib_before	swap_used_mib_after	d_pageouts	d_swapins	d_swapouts	d_compressions	d_decompressions	fwd_ms	decode_wall_ms	ttft_ms	peak_footprint_mib	max_rss_mib	samples	life_s	read_fails	max_compressed_bytes	max_compressed_peak_bytes	verdict
+1	1	A	22:01:48	2.55	10260	328.25	328.25	418	8	0	350	806	181.40	189.33	213547.9	6036	6052	221	221.2	0	0	0	valid
+2	1	B	22:06:46	3.40	10203	328.25	328.25	278	0	0	0	79	179.58	187.42	57206.7	6033	6053	65	65.2	0	0	0	valid

@@ -1,0 +1,225 @@
+PT7 window2 start 2026-12-17 22:01:29 PST / 06:01:29 UTC smoke=0 log=~/goinfer-logs/pt7-phi3-decode-window2/2026-12-17-220129
+ks6-decoder-A.test: OK
+ks6-decoder-B.test: OK
+a932c0499-decoder-T.test: OK
+hostmem: OK
+fit: reclaimable 10256 MiB (needs 10150); swap total = 2048.00M  used = 328.25M  free = 1719.75M  (encrypted); apps open: 1 (Tailscale x1)
+fit: arm A plan ok: decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.79 GiB of memory available (budget 8.95 GiB = 70% of that) (88% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 w
+fit: arm B plan ok: decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.79 GiB of memory available (budget 8.95 GiB = 70% of that) (88% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 w
+fit: arm T plan ok: decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.79 GiB of memory available (budget 8.95 GiB = 70% of that) (88% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 w
+GATE cell1-A 22:01:48 PASS busy=10.0% waited=3s ac=True thermwarn=False loadavg={ 2.55 1.65 1.70 }
+READY cell1-A 22:01:48 loadavg1=2.55 reclaimable_mib=10260
+first cell start 22:01:48; no cell starts after 00:31:48 (150 min)
+CELL 1 block=1 arm=A start 22:01:48
+HB 22:02:18 cell 1 arm A running for 30s | cells run 1, valid pairs 0 of 6, block 1 of at most 12, job elapsed 0 min, no cell starts after 00:31
+HB 22:02:48 cell 1 arm A running for 60s | cells run 1, valid pairs 0 of 6, block 1 of at most 12, job elapsed 1 min, no cell starts after 00:31
+HB 22:03:19 cell 1 arm A running for 91s | cells run 1, valid pairs 0 of 6, block 1 of at most 12, job elapsed 1 min, no cell starts after 00:31
+HB 22:03:49 cell 1 arm A running for 121s | cells run 1, valid pairs 0 of 6, block 1 of at most 12, job elapsed 2 min, no cell starts after 00:31
+HB 22:04:19 cell 1 arm A running for 151s | cells run 1, valid pairs 0 of 6, block 1 of at most 12, job elapsed 2 min, no cell starts after 00:31
+HB 22:04:49 cell 1 arm A running for 181s | cells run 1, valid pairs 0 of 6, block 1 of at most 12, job elapsed 3 min, no cell starts after 00:31
+HB 22:05:19 cell 1 arm A running for 211s | cells run 1, valid pairs 0 of 6, block 1 of at most 12, job elapsed 3 min, no cell starts after 00:31
+SAMPLE pid=70153 samples=221 life_s=221.2 read_fails=0 max_compressed=0 max_compressed_peak=0
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.79 GiB of memory available (budget 8.95 GiB = 70% of that) (88% of budget). -stream-weights will not help at --quant q4k: weight paging reads 
+KS0   220.5s phi3-mini q4k depth=3900 rep=0: ttft 213547.9 ms, decode wall 189.33 ms/tok over 24 tokens
+KS0   220.5s phi3-mini depth=3900 rep=0 SPLIT fwd 181.40 | qkv 12.74 core 117.00 o 7.58 | gate+up 28.91 act 0.70 down 12.74 | head 1.13 ms/tok
+--- PASS: TestKS0_attribution (220.50s)
+          6346588160  maximum resident set size
+          6330110968  peak memory footprint
+RESULT cell 1 arm A valid fwd=181.40 wall=189.33 ttft=213547.9 peak_mib=6036 took=222s reclaimable_at_start=10260 loadavg1=2.55 samples=221 life_s=221.2 read_fails=0 max_compressed=0 max_compressed_peak=0 d_swapouts=0 (context: d_pageouts=418 d_swapins=8 d_compressions=350 d_decompressions=806)
+GATE cell2-B 22:05:33 PASS busy=1.4% waited=3s ac=True thermwarn=False loadavg={ 7.59 4.91 3.12 }
+HELD-LOADMEM cell2-B 22:05:33 loadavg1=7.59 reclaimable_mib=10255 need_mib=10150 memory_held_for_s=0
+TOP5 held cell2-B 22:05:33: [413 WindowServer mem 412M cmprs 162M] [54689 TGOnDeviceInfere mem 161M cmprs 160M] [820 Spotlight mem 140M cmprs 77M] [69656 Computer Name mem 123M cmprs 0B] [420 loginwindow mem 116M cmprs 89M]
+HB 22:06:00 holding the start of cell2-B for 30s | cells run 2, valid pairs 0 of 6, block 1 of at most 12, job elapsed 4 min, no cell starts after 00:31
+GATE cell2-B 22:06:00 PASS busy=5.1% waited=12s ac=True thermwarn=False loadavg={ 5.40 4.63 3.08 }
+HELD-LOADMEM cell2-B 22:06:00 loadavg1=5.40 reclaimable_mib=10184 need_mib=10150 memory_held_for_s=0
+GATE cell2-B 22:06:19 PASS busy=3.5% waited=3s ac=True thermwarn=False loadavg={ 4.51 4.47 3.05 }
+HELD-LOADMEM cell2-B 22:06:19 loadavg1=4.51 reclaimable_mib=10199 need_mib=10150 memory_held_for_s=0
+HB 22:06:30 holding the start of cell2-B for 60s | cells run 2, valid pairs 0 of 6, block 1 of at most 12, job elapsed 5 min, no cell starts after 00:31
+GATE cell2-B 22:06:46 PASS busy=1.5% waited=12s ac=True thermwarn=False loadavg={ 3.40 4.20 3.00 }
+READY cell2-B 22:06:46 loadavg1=3.40 reclaimable_mib=10203
+CELL 2 block=1 arm=B start 22:06:46
+HB 22:07:16 cell 2 arm B running for 30s | cells run 2, valid pairs 0 of 6, block 1 of at most 12, job elapsed 5 min, no cell starts after 00:31
+HB 22:07:46 cell 2 arm B running for 60s | cells run 2, valid pairs 0 of 6, block 1 of at most 12, job elapsed 6 min, no cell starts after 00:31
+SAMPLE pid=70620 samples=65 life_s=65.2 read_fails=0 max_compressed=0 max_compressed_peak=0
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.79 GiB of memory available (budget 8.95 GiB = 70% of that) (88% of budget). -stream-weights will not help at --quant q4k: weight paging reads 
+KS0    64.4s phi3-mini q4k depth=3900 rep=0: ttft 57206.7 ms, decode wall 187.42 ms/tok over 24 tokens
+KS0    64.4s phi3-mini depth=3900 rep=0 SPLIT fwd 179.58 | qkv 12.10 core 116.90 o 7.67 | gate+up 28.36 act 0.69 down 12.19 | head 1.09 ms/tok
+--- PASS: TestKS0_attribution (64.43s)
+          6347440128  maximum resident set size
+          6326981624  peak memory footprint
+RESULT cell 2 arm B valid fwd=179.58 wall=187.42 ttft=57206.7 peak_mib=6033 took=66s reclaimable_at_start=10203 loadavg1=3.40 samples=65 life_s=65.2 read_fails=0 max_compressed=0 max_compressed_peak=0 d_swapouts=0 (context: d_pageouts=278 d_swapins=0 d_compressions=0 d_decompressions=79)
+GATE cell3-T 22:07:55 PASS busy=1.7% waited=3s ac=True thermwarn=False loadavg={ 5.68 4.68 3.26 }
+HELD-LOADMEM cell3-T 22:07:55 loadavg1=5.68 reclaimable_mib=10003 need_mib=10150 memory_held_for_s=0
+TOP5 held cell3-T 22:07:55: [413 WindowServer mem 427M cmprs 162M] [54689 TGOnDeviceInfere mem 161M cmprs 160M] [820 Spotlight mem 140M cmprs 77M] [69656 Computer Name mem 129M cmprs 0B] [420 loginwindow mem 116M cmprs 89M]
+GATE cell3-T 22:08:14 PASS busy=1.6% waited=3s ac=True thermwarn=False loadavg={ 4.48 4.47 3.22 }
+HELD-LOADMEM cell3-T 22:08:14 loadavg1=4.48 reclaimable_mib=10086 need_mib=10150 memory_held_for_s=19
+HB 22:08:22 holding the start of cell3-T for 30s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 6 min, no cell starts after 00:31
+GATE cell3-T 22:08:33 PASS busy=1.5% waited=3s ac=True thermwarn=False loadavg={ 3.49 4.25 3.17 }
+HELD-LOADMEM cell3-T 22:08:33 loadavg1=3.49 reclaimable_mib=10146 need_mib=10150 memory_held_for_s=38
+GATE cell3-T 22:08:51 PASS busy=1.3% waited=3s ac=True thermwarn=False loadavg={ 2.78 4.03 3.12 }
+HELD-LOADMEM cell3-T 22:08:51 loadavg1=2.78 reclaimable_mib=10145 need_mib=10150 memory_held_for_s=56
+HB 22:08:52 holding the start of cell3-T for 60s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 7 min, no cell starts after 00:31
+GATE cell3-T 22:09:10 PASS busy=1.4% waited=3s ac=True thermwarn=False loadavg={ 2.46 3.90 3.08 }
+HELD-LOADMEM cell3-T 22:09:10 loadavg1=2.46 reclaimable_mib=10137 need_mib=10150 memory_held_for_s=75
+HB 22:09:22 holding the start of cell3-T for 90s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 7 min, no cell starts after 00:31
+GATE cell3-T 22:09:28 PASS busy=1.3% waited=3s ac=True thermwarn=False loadavg={ 2.04 3.71 3.04 }
+HELD-LOADMEM cell3-T 22:09:28 loadavg1=2.04 reclaimable_mib=10140 need_mib=10150 memory_held_for_s=93
+GATE cell3-T 22:09:47 PASS busy=4.7% waited=3s ac=True thermwarn=False loadavg={ 1.97 3.58 3.00 }
+HELD-LOADMEM cell3-T 22:09:47 loadavg1=1.97 reclaimable_mib=10138 need_mib=10150 memory_held_for_s=112
+HB 22:09:52 holding the start of cell3-T for 120s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 8 min, no cell starts after 00:31
+GATE cell3-T 22:10:06 PASS busy=8.9% waited=3s ac=True thermwarn=False loadavg={ 1.76 3.46 2.97 }
+HELD-LOADMEM cell3-T 22:10:06 loadavg1=1.76 reclaimable_mib=10074 need_mib=10150 memory_held_for_s=131
+HB 22:10:23 holding the start of cell3-T for 151s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 8 min, no cell starts after 00:31
+GATE cell3-T 22:10:33 PASS busy=1.2% waited=12s ac=True thermwarn=False loadavg={ 1.52 3.24 2.90 }
+HELD-LOADMEM cell3-T 22:10:33 loadavg1=1.52 reclaimable_mib=10115 need_mib=10150 memory_held_for_s=158
+GATE cell3-T 22:10:52 PASS busy=1.1% waited=3s ac=True thermwarn=False loadavg={ 1.40 3.13 2.87 }
+HELD-LOADMEM cell3-T 22:10:52 loadavg1=1.40 reclaimable_mib=10109 need_mib=10150 memory_held_for_s=177
+HB 22:10:53 holding the start of cell3-T for 181s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 9 min, no cell starts after 00:31
+GATE cell3-T 22:11:10 PASS busy=2.0% waited=3s ac=True thermwarn=False loadavg={ 1.36 3.00 2.83 }
+HELD-LOADMEM cell3-T 22:11:10 loadavg1=1.36 reclaimable_mib=10100 need_mib=10150 memory_held_for_s=195
+HB 22:11:23 holding the start of cell3-T for 211s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 9 min, no cell starts after 00:31
+GATE cell3-T 22:11:29 PASS busy=1.0% waited=3s ac=True thermwarn=False loadavg={ 1.19 2.86 2.78 }
+HELD-LOADMEM cell3-T 22:11:29 loadavg1=1.19 reclaimable_mib=10107 need_mib=10150 memory_held_for_s=214
+GATE cell3-T 22:11:48 PASS busy=3.8% waited=3s ac=True thermwarn=False loadavg={ 1.07 2.75 2.74 }
+HELD-LOADMEM cell3-T 22:11:48 loadavg1=1.07 reclaimable_mib=10105 need_mib=10150 memory_held_for_s=233
+HB 22:11:53 holding the start of cell3-T for 241s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 10 min, no cell starts after 00:31
+GATE cell3-T 22:12:06 PASS busy=1.6% waited=3s ac=True thermwarn=False loadavg={ 1.05 2.63 2.70 }
+HELD-LOADMEM cell3-T 22:12:06 loadavg1=1.05 reclaimable_mib=10091 need_mib=10150 memory_held_for_s=251
+HB 22:12:23 holding the start of cell3-T for 271s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 10 min, no cell starts after 00:31
+GATE cell3-T 22:12:25 PASS busy=6.7% waited=3s ac=True thermwarn=False loadavg={ 0.96 2.51 2.66 }
+HELD-LOADMEM cell3-T 22:12:25 loadavg1=0.96 reclaimable_mib=9963 need_mib=10150 memory_held_for_s=270
+GATE cell3-T 22:12:44 PASS busy=1.4% waited=3s ac=True thermwarn=False loadavg={ 1.05 2.45 2.63 }
+HELD-LOADMEM cell3-T 22:12:44 loadavg1=1.05 reclaimable_mib=9983 need_mib=10150 memory_held_for_s=289
+HB 22:12:54 holding the start of cell3-T for 302s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 11 min, no cell starts after 00:31
+GATE cell3-T 22:13:02 PASS busy=5.7% waited=3s ac=True thermwarn=False loadavg={ 1.51 2.47 2.64 }
+HELD-LOADMEM cell3-T 22:13:02 loadavg1=1.51 reclaimable_mib=9958 need_mib=10150 memory_held_for_s=307
+TOP5 held cell3-T 22:13:02: [413 WindowServer mem 410M cmprs 162M] [54689 TGOnDeviceInfere mem 161M cmprs 160M] [820 Spotlight mem 140M cmprs 77M] [420 loginwindow mem 137M cmprs 89M] [69656 Computer Name mem 123M cmprs 0B]
+GATE cell3-T 22:13:21 PASS busy=1.3% waited=3s ac=True thermwarn=False loadavg={ 1.36 2.37 2.60 }
+HELD-LOADMEM cell3-T 22:13:21 loadavg1=1.36 reclaimable_mib=10030 need_mib=10150 memory_held_for_s=326
+HB 22:13:24 holding the start of cell3-T for 332s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 11 min, no cell starts after 00:31
+GATE cell3-T 22:13:40 PASS busy=1.3% waited=3s ac=True thermwarn=False loadavg={ 1.32 2.30 2.56 }
+HELD-LOADMEM cell3-T 22:13:40 loadavg1=1.32 reclaimable_mib=10093 need_mib=10150 memory_held_for_s=345
+HB 22:13:54 holding the start of cell3-T for 362s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 12 min, no cell starts after 00:31
+GATE cell3-T 22:13:58 PASS busy=1.2% waited=3s ac=True thermwarn=False loadavg={ 1.47 2.28 2.55 }
+HELD-LOADMEM cell3-T 22:13:58 loadavg1=1.47 reclaimable_mib=10095 need_mib=10150 memory_held_for_s=363
+GATE cell3-T 22:14:17 PASS busy=3.9% waited=3s ac=True thermwarn=False loadavg={ 1.40 2.22 2.52 }
+HELD-LOADMEM cell3-T 22:14:17 loadavg1=1.40 reclaimable_mib=10088 need_mib=10150 memory_held_for_s=382
+HB 22:14:24 holding the start of cell3-T for 392s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 12 min, no cell starts after 00:31
+GATE cell3-T 22:14:36 PASS busy=1.5% waited=3s ac=True thermwarn=False loadavg={ 1.93 2.30 2.54 }
+HELD-LOADMEM cell3-T 22:14:36 loadavg1=1.93 reclaimable_mib=10062 need_mib=10150 memory_held_for_s=401
+HB 22:14:54 holding the start of cell3-T for 422s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 13 min, no cell starts after 00:31
+GATE cell3-T 22:14:54 PASS busy=1.5% waited=3s ac=True thermwarn=False loadavg={ 1.64 2.21 2.51 }
+HELD-LOADMEM cell3-T 22:14:54 loadavg1=1.64 reclaimable_mib=10086 need_mib=10150 memory_held_for_s=419
+GATE cell3-T 22:15:13 PASS busy=1.5% waited=3s ac=True thermwarn=False loadavg={ 1.60 2.17 2.49 }
+HELD-LOADMEM cell3-T 22:15:13 loadavg1=1.60 reclaimable_mib=10071 need_mib=10150 memory_held_for_s=438
+HB 22:15:24 holding the start of cell3-T for 452s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 13 min, no cell starts after 00:31
+GATE cell3-T 22:15:40 PASS busy=3.5% waited=12s ac=True thermwarn=False loadavg={ 1.40 2.07 2.44 }
+HELD-LOADMEM cell3-T 22:15:40 loadavg1=1.40 reclaimable_mib=10077 need_mib=10150 memory_held_for_s=465
+HB 22:15:55 holding the start of cell3-T for 483s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 14 min, no cell starts after 00:31
+GATE cell3-T 22:15:59 PASS busy=1.7% waited=3s ac=True thermwarn=False loadavg={ 1.49 2.05 2.42 }
+HELD-LOADMEM cell3-T 22:15:59 loadavg1=1.49 reclaimable_mib=10079 need_mib=10150 memory_held_for_s=484
+GATE cell3-T 22:16:18 PASS busy=3.5% waited=3s ac=True thermwarn=False loadavg={ 1.65 2.05 2.41 }
+HELD-LOADMEM cell3-T 22:16:18 loadavg1=1.65 reclaimable_mib=10071 need_mib=10150 memory_held_for_s=503
+HB 22:16:25 holding the start of cell3-T for 513s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 14 min, no cell starts after 00:31
+GATE cell3-T 22:16:36 PASS busy=1.4% waited=3s ac=True thermwarn=False loadavg={ 1.51 2.00 2.39 }
+HELD-LOADMEM cell3-T 22:16:36 loadavg1=1.51 reclaimable_mib=10077 need_mib=10150 memory_held_for_s=521
+GATE cell3-T 22:16:55 PASS busy=1.3% waited=3s ac=True thermwarn=False loadavg={ 1.43 1.95 2.36 }
+HELD-LOADMEM cell3-T 22:16:55 loadavg1=1.43 reclaimable_mib=10075 need_mib=10150 memory_held_for_s=540
+HB 22:16:55 holding the start of cell3-T for 543s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 15 min, no cell starts after 00:31
+GATE cell3-T 22:17:13 PASS busy=1.4% waited=3s ac=True thermwarn=False loadavg={ 1.31 1.88 2.33 }
+HELD-LOADMEM cell3-T 22:17:13 loadavg1=1.31 reclaimable_mib=10065 need_mib=10150 memory_held_for_s=558
+HB 22:17:25 holding the start of cell3-T for 573s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 15 min, no cell starts after 00:31
+GATE cell3-T 22:17:32 PASS busy=7.5% waited=3s ac=True thermwarn=False loadavg={ 1.24 1.84 2.31 }
+HELD-LOADMEM cell3-T 22:17:32 loadavg1=1.24 reclaimable_mib=10010 need_mib=10150 memory_held_for_s=577
+HB 22:17:55 holding the start of cell3-T for 603s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 16 min, no cell starts after 00:31
+GATE cell3-T 22:17:59 PASS busy=1.7% waited=12s ac=True thermwarn=False loadavg={ 1.75 1.89 2.31 }
+HELD-LOADMEM cell3-T 22:17:59 loadavg1=1.75 reclaimable_mib=9953 need_mib=10150 memory_held_for_s=604
+GATE cell3-T 22:18:18 PASS busy=4.0% waited=3s ac=True thermwarn=False loadavg={ 1.50 1.83 2.28 }
+HELD-LOADMEM cell3-T 22:18:18 loadavg1=1.50 reclaimable_mib=9947 need_mib=10150 memory_held_for_s=623
+TOP5 held cell3-T 22:18:18: [413 WindowServer mem 410M cmprs 162M] [54689 TGOnDeviceInfere mem 161M cmprs 160M] [820 Spotlight mem 140M cmprs 77M] [69656 Computer Name mem 123M cmprs 0B] [420 loginwindow mem 116M cmprs 89M]
+HB 22:18:25 holding the start of cell3-T for 633s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 16 min, no cell starts after 00:31
+GATE cell3-T 22:18:37 PASS busy=2.1% waited=3s ac=True thermwarn=False loadavg={ 1.49 1.80 2.26 }
+HELD-LOADMEM cell3-T 22:18:37 loadavg1=1.49 reclaimable_mib=10066 need_mib=10150 memory_held_for_s=642
+HB 22:18:55 holding the start of cell3-T for 663s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 17 min, no cell starts after 00:31
+GATE cell3-T 22:18:56 PASS busy=1.8% waited=3s ac=True thermwarn=False loadavg={ 1.42 1.77 2.23 }
+HELD-LOADMEM cell3-T 22:18:56 loadavg1=1.42 reclaimable_mib=10045 need_mib=10150 memory_held_for_s=661
+GATE cell3-T 22:19:14 PASS busy=1.4% waited=3s ac=True thermwarn=False loadavg={ 1.30 1.72 2.20 }
+HELD-LOADMEM cell3-T 22:19:14 loadavg1=1.30 reclaimable_mib=10054 need_mib=10150 memory_held_for_s=679
+HB 22:19:25 holding the start of cell3-T for 694s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 17 min, no cell starts after 00:31
+GATE cell3-T 22:19:33 PASS busy=1.1% waited=3s ac=True thermwarn=False loadavg={ 1.23 1.68 2.18 }
+HELD-LOADMEM cell3-T 22:19:33 loadavg1=1.23 reclaimable_mib=10067 need_mib=10150 memory_held_for_s=698
+GATE cell3-T 22:19:52 PASS busy=1.5% waited=3s ac=True thermwarn=False loadavg={ 1.31 1.67 2.16 }
+HELD-LOADMEM cell3-T 22:19:52 loadavg1=1.31 reclaimable_mib=10064 need_mib=10150 memory_held_for_s=717
+HB 22:19:56 holding the start of cell3-T for 724s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 18 min, no cell starts after 00:31
+GATE cell3-T 22:20:10 PASS busy=1.4% waited=3s ac=True thermwarn=False loadavg={ 1.22 1.62 2.14 }
+HELD-LOADMEM cell3-T 22:20:10 loadavg1=1.22 reclaimable_mib=10051 need_mib=10150 memory_held_for_s=735
+HB 22:20:26 holding the start of cell3-T for 754s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 18 min, no cell starts after 00:31
+GATE cell3-T 22:20:29 PASS busy=1.7% waited=3s ac=True thermwarn=False loadavg={ 1.17 1.59 2.12 }
+HELD-LOADMEM cell3-T 22:20:29 loadavg1=1.17 reclaimable_mib=10068 need_mib=10150 memory_held_for_s=754
+HB 22:20:56 holding the start of cell3-T for 784s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 19 min, no cell starts after 00:31
+GATE cell3-T 22:20:56 PASS busy=1.5% waited=12s ac=True thermwarn=False loadavg={ 1.05 1.52 2.07 }
+HELD-LOADMEM cell3-T 22:20:56 loadavg1=1.05 reclaimable_mib=10044 need_mib=10150 memory_held_for_s=781
+GATE cell3-T 22:21:15 PASS busy=1.5% waited=3s ac=True thermwarn=False loadavg={ 1.32 1.56 2.07 }
+HELD-LOADMEM cell3-T 22:21:15 loadavg1=1.32 reclaimable_mib=10049 need_mib=10150 memory_held_for_s=800
+HB 22:21:26 holding the start of cell3-T for 814s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 19 min, no cell starts after 00:31
+GATE cell3-T 22:21:33 PASS busy=1.2% waited=3s ac=True thermwarn=False loadavg={ 1.23 1.52 2.05 }
+HELD-LOADMEM cell3-T 22:21:33 loadavg1=1.23 reclaimable_mib=10067 need_mib=10150 memory_held_for_s=818
+GATE cell3-T 22:21:52 PASS busy=1.5% waited=3s ac=True thermwarn=False loadavg={ 1.22 1.50 2.03 }
+HELD-LOADMEM cell3-T 22:21:52 loadavg1=1.22 reclaimable_mib=10064 need_mib=10150 memory_held_for_s=837
+HB 22:21:56 holding the start of cell3-T for 844s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 20 min, no cell starts after 00:31
+GATE cell3-T 22:22:11 PASS busy=1.4% waited=3s ac=True thermwarn=False loadavg={ 1.39 1.53 2.03 }
+HELD-LOADMEM cell3-T 22:22:11 loadavg1=1.39 reclaimable_mib=10056 need_mib=10150 memory_held_for_s=856
+HB 22:22:27 holding the start of cell3-T for 875s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 20 min, no cell starts after 00:31
+HB 22:22:57 holding the start of cell3-T for 905s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 21 min, no cell starts after 00:31
+HB 22:23:27 holding the start of cell3-T for 935s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 21 min, no cell starts after 00:31
+GATE cell3-T 22:23:29 PASS busy=1.7% waited=63s ac=True thermwarn=False loadavg={ 1.87 1.66 2.03 }
+HELD-LOADMEM cell3-T 22:23:29 loadavg1=1.87 reclaimable_mib=9810 need_mib=10150 memory_held_for_s=934
+TOP5 held cell3-T 22:23:29: [413 WindowServer mem 410M cmprs 162M] [54689 TGOnDeviceInfere mem 161M cmprs 160M] [820 Spotlight mem 140M cmprs 76M] [69656 Computer Name mem 123M cmprs 0B] [420 loginwindow mem 116M cmprs 89M]
+GATE cell3-T 22:23:48 PASS busy=4.3% waited=3s ac=True thermwarn=False loadavg={ 1.69 1.63 2.01 }
+HELD-LOADMEM cell3-T 22:23:48 loadavg1=1.69 reclaimable_mib=9913 need_mib=10150 memory_held_for_s=953
+HB 22:23:57 holding the start of cell3-T for 965s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 22 min, no cell starts after 00:31
+GATE cell3-T 22:24:07 PASS busy=1.6% waited=3s ac=True thermwarn=False loadavg={ 1.53 1.60 1.99 }
+HELD-LOADMEM cell3-T 22:24:07 loadavg1=1.53 reclaimable_mib=9914 need_mib=10150 memory_held_for_s=972
+GATE cell3-T 22:24:25 PASS busy=1.6% waited=3s ac=True thermwarn=False loadavg={ 1.45 1.58 1.98 }
+HELD-LOADMEM cell3-T 22:24:25 loadavg1=1.45 reclaimable_mib=9902 need_mib=10150 memory_held_for_s=990
+HB 22:24:27 holding the start of cell3-T for 995s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 22 min, no cell starts after 00:31
+GATE cell3-T 22:24:44 PASS busy=1.0% waited=3s ac=True thermwarn=False loadavg={ 1.39 1.55 1.96 }
+HELD-LOADMEM cell3-T 22:24:44 loadavg1=1.39 reclaimable_mib=9933 need_mib=10150 memory_held_for_s=1009
+HB 22:24:58 holding the start of cell3-T for 1026s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 23 min, no cell starts after 00:31
+GATE cell3-T 22:25:03 PASS busy=6.6% waited=3s ac=True thermwarn=False loadavg={ 1.44 1.56 1.95 }
+HELD-LOADMEM cell3-T 22:25:03 loadavg1=1.44 reclaimable_mib=9911 need_mib=10150 memory_held_for_s=1028
+GATE cell3-T 22:25:21 PASS busy=1.0% waited=3s ac=True thermwarn=False loadavg={ 1.32 1.52 1.93 }
+HELD-LOADMEM cell3-T 22:25:21 loadavg1=1.32 reclaimable_mib=9926 need_mib=10150 memory_held_for_s=1046
+HB 22:25:28 holding the start of cell3-T for 1056s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 23 min, no cell starts after 00:31
+GATE cell3-T 22:25:40 PASS busy=1.1% waited=3s ac=True thermwarn=False loadavg={ 1.23 1.49 1.91 }
+HELD-LOADMEM cell3-T 22:25:40 loadavg1=1.23 reclaimable_mib=9932 need_mib=10150 memory_held_for_s=1065
+HB 22:25:58 holding the start of cell3-T for 1086s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 24 min, no cell starts after 00:31
+GATE cell3-T 22:25:59 PASS busy=1.4% waited=3s ac=True thermwarn=False loadavg={ 1.17 1.46 1.89 }
+HELD-LOADMEM cell3-T 22:25:59 loadavg1=1.17 reclaimable_mib=9939 need_mib=10150 memory_held_for_s=1084
+GATE cell3-T 22:26:17 PASS busy=3.8% waited=3s ac=True thermwarn=False loadavg={ 1.60 1.54 1.91 }
+HELD-LOADMEM cell3-T 22:26:17 loadavg1=1.60 reclaimable_mib=9930 need_mib=10150 memory_held_for_s=1102
+HB 22:26:28 holding the start of cell3-T for 1116s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 24 min, no cell starts after 00:31
+GATE cell3-T 22:26:36 PASS busy=1.3% waited=3s ac=True thermwarn=False loadavg={ 1.35 1.49 1.88 }
+HELD-LOADMEM cell3-T 22:26:36 loadavg1=1.35 reclaimable_mib=9913 need_mib=10150 memory_held_for_s=1121
+GATE cell3-T 22:26:55 PASS busy=1.1% waited=3s ac=True thermwarn=False loadavg={ 1.34 1.48 1.87 }
+HELD-LOADMEM cell3-T 22:26:55 loadavg1=1.34 reclaimable_mib=9931 need_mib=10150 memory_held_for_s=1140
+HB 22:26:58 holding the start of cell3-T for 1146s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 25 min, no cell starts after 00:31
+GATE cell3-T 22:27:13 PASS busy=1.6% waited=3s ac=True thermwarn=False loadavg={ 1.38 1.48 1.86 }
+HELD-LOADMEM cell3-T 22:27:13 loadavg1=1.38 reclaimable_mib=9922 need_mib=10150 memory_held_for_s=1158
+HB 22:27:28 holding the start of cell3-T for 1177s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 26 min, no cell starts after 00:31
+GATE cell3-T 22:27:32 PASS busy=0.3% waited=3s ac=True thermwarn=False loadavg={ 1.27 1.45 1.84 }
+HELD-LOADMEM cell3-T 22:27:32 loadavg1=1.27 reclaimable_mib=9935 need_mib=10150 memory_held_for_s=1177
+HB 22:27:59 holding the start of cell3-T for 1207s | cells run 3, valid pairs 0 of 6, block 1 of at most 12, job elapsed 26 min, no cell starts after 00:31
+GATE cell3-T 22:27:59 PASS busy=1.4% waited=12s ac=True thermwarn=False loadavg={ 1.81 1.55 1.86 }
+HELD-LOADMEM cell3-T 22:27:59 loadavg1=1.81 reclaimable_mib=9806 need_mib=10150 memory_held_for_s=1204
+TOP5 give-up cell3-T 22:27:59: [413 WindowServer mem 410M cmprs 162M] [54689 TGOnDeviceInfere mem 161M cmprs 160M] [820 Spotlight mem 140M cmprs 76M] [69656 Computer Name mem 122M cmprs 0B] [420 loginwindow mem 116M cmprs 89M]
+GIVE-UP before cell3-T 22:27:59: the start was held on the memory term for 20 min without a break (since 22:07:55); the window ends
+cells done 22:27:59: cells=2 valid_pairs=0 blocks=1 holds=63 memory_give_up=1
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+Note: No CPU power status has been recorded
+cell  1 block  1 A 22:01:48 valid          fwd  181.40 ms/tok  ttft  213547.9 ms  page-outs +418 swap-outs +0 reclaimable 10260 MiB load 2.55  process compressed max 0 peak 0 B over 221 samples
+cell  2 block  1 B 22:06:46 valid          fwd  179.58 ms/tok  ttft   57206.7 ms  page-outs +278 swap-outs +0 reclaimable 10203 MiB load 3.40  process compressed max 0 peak 0 B over 65 samples
+pair block 1: A 181.40 B 179.58  B-A -1.82 ms/tok  B/A 0.990
+PT7 GRADE NOT ANSWERED for A against B: 1 valid pairs of the 6 registered; the valid values are quoted | valid cells: A n=1 median 181.40 (181.40-181.40) ms/tok; B n=1 median 179.58 (179.58-179.58) ms/tok; T n=0 | matched B-A ms/tok over 1 valid pairs: -1.82, median -1.82 | T (the 225 ms rule of 2026-12-11): fewer than six valid cells, not answered | cells not valid, listed and not averaged (0 of 2): none
+PT7 window2 end 2026-12-17 22:27:59 PST log=~/goinfer-logs/pt7-phi3-decode-window2/2026-12-17-220129

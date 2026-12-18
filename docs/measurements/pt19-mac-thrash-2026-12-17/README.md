@@ -107,3 +107,53 @@ MiB reclaimable before the load, swap 1,785 MiB used. Logs: `~/goinfer-logs/pt19
   show whether the trip happens with them closed. A trip there grades red-false-trip.
 - **Also seen:** a 503's reason says "swap guard tripped: swap grew past the guard threshold", which is older wording
   than the server log's "active disk swap-in thrashing".
+
+## Result, 2026-12-17 22:43–22:55 PST: graded RED (`red-no-clear`); real disk thrash was not reproduced
+
+**The script's grade, as printed: `PT19 GRADE: RED red-no-clear`** (`results-2026-12-17/grade.txt`). It stands as the grade. Read
+against the samples, the run shows less than the label says: the control passed, the 1 GiB hog produced no disk swap I/O near the
+guard's thresholds and no trip, and the one trip came after the hog was gone, on pages read back from swap, too close to the step's end
+for a clear to be observable. Real disk thrash was not reproduced, so `docs/code-notes/guards.md` § "What has not been shown" keeps its
+first bullet open.
+
+**Provenance.** Apple M1 Pro, 16 GB, the night queue's third job under its exclusive timing lock, started 22:43:33 PST on 2026-12-17.
+`serve-metal` built at `4b1313e47` (sha256 `f9f84890…`), Phi-3 mini q4k from `~/models`, `-backend metal -ctx 4096`, `GOINFER_SWAP_GUARD`
+unset. Start checks: AC power; no application open besides Tailscale and a terminal; both `_pressure` sysctls read; 50 GB free disk;
+swap used 1,226 MiB; 13,234 MiB reclaimable. The server's plan: `metal-resident (q4k)`, 2 KV slots x 4,096 (3.02 GiB KV, weights
+2.62 GiB, budget 8.61 GiB). The sampler read every field in every sample (723, no failed read). The pressure level read 1 (normal) in
+every sample of the run, and the `_pressure` swap-out counter (and `vm_stat`'s Swapouts) did not move from the first sample to the last.
+
+**Control, 22:43:38–22:49:39: ok.** 361 samples, 11 requests, all 200, no 503 and no trip. The largest 10 s swap-in delta was
+20.1 MiB, under the guard's 32 MiB.
+
+**Hog step 1.** Reclaimable memory read 2,169 MiB at its start (the loaded server's footprint was 6,172 MiB), so H0 = 1 GiB.
+- **While the hog ran (22:49:39–22:53:40): no trip.** The hog filled 1 GiB in 0.1 s and held a 1,030 MiB footprint. The largest 10 s
+  swap-in delta was 29.7 MiB and swap-outs did not move, so the guard's I/O thresholds were never reached; swap used fell from 1,154 to
+  1,066 MiB. Requests 12 to 23 returned 200. The hog stopped on its own 240 s limit (`HOG exit after 241s`) as the script's kill came at
+  22:53:40.
+- **After the hog was gone: a trip at 22:55:18, 98 s after the kill.** The `_pressure` swap-in counter jumped from 22:55:16, its 10 s
+  delta reading 34.6, 43.2 and 48.3 MiB at 22:55:16 to 22:55:18 (the server logged `TRIPPED — active disk swap-in thrashing (+48.1 MiB
+  in 10s)`) and peaking at 67.1 MiB at 22:55:25. Swap-outs stayed flat, the level stayed normal and swap used fell (1,066 to 978 MiB):
+  pages already on disk were being read back, not memory being pushed out. Within 10 s of the trip the counters were past the
+  threshold, so the trip matched the guard's swap-in rule. Requests 24 to 35 got 503 with `swap guard tripped`; request 23, under way
+  at the trip, returned 200.
+- **The step ended at 22:55:40, 22 s after the trip,** still tripped. The 10 s swap-in delta fell under 32 MiB from 22:55:28, so at the
+  end there had been about 12 s of calm against the 30 s the guard waits for. A clear could not have been observed: "no clear" was
+  not tested, and the `red-no-clear` label comes from the grader's rule (still tripped at the step's end), not from a guard that failed
+  to recover.
+- The ladder stops after the first step that trips, so the 3 and 5 GiB steps did not run.
+
+**A grader defect, reported and not fixed here.** `grade.py` looks for the clear and for calm from the kill onward, not from the trip. In
+this run the trip came after the kill, so it printed `cleared 22:53:41 (calm from 22:53:41)`, a clear earlier than the trip at 22:55:18,
+and `200 after clear: True` from requests that ran before the trip. The grade was set by the step-end check, which read correctly; with a
+trip after the kill that did clear before the step's end, the same search could have graded a pass without seeing the clear. The
+`(None)` after the trip time is `/health`'s `halt_reason`, which a swap-guard trip leaves empty, as the smoke found.
+
+**What the data shows, beside the grade.** The serving guard tripped once, on its swap-in rate rule, from swap read back with the
+pressure level normal. That is the same shape as the day smoke's trip without a hog. Whether a read-back burst should trip the guard is
+a question for the guard, not for this record. Disk swap-outs under a hog, the thrash this run was registered to produce, did not happen
+at 1 GiB, and nothing larger ran.
+
+**Files.** `results-2026-12-17/`: `samples.tsv` (one row a second), `requests.tsv`, `steps.tsv`, `run.log`, `serve.log`, `hog.log`,
+`watchdog.log` and `grade.txt`, copied from the run's log folder. The home-directory prefix is shortened to `~` in them; nothing else is
+changed.
