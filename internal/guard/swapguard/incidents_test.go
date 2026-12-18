@@ -106,11 +106,12 @@ func swapInAfterHog(want bool) []tick {
 	return out
 }
 
-// trickle is a poll every 2 s over [from, to] with swap-in up 1 MiB and swap-out up outStep MiB at each, from in and out.
-func trickle(from, to int, level probe.PressureLevel, in, out, outStep int64, want bool) []tick {
+// trickle is a poll every 2 s over [from, to] with swap-in up inStep MiB and swap-out up outStep MiB at each, from in and 0.
+func trickle(from, to int, level probe.PressureLevel, in, inStep, outStep int64, want bool) []tick {
 	var ts []tick
+	var out int64
 	for t := from; t <= to; t += 2 {
-		in, out = in+1, out+outStep
+		in, out = in+inStep, out+outStep
 		ts = append(ts, tick{at: sec(t), s: mac(level, in, out, 300), want: want})
 	}
 	return ts
@@ -232,19 +233,30 @@ func TestServingGuardIncidents(t *testing.T) {
 			// Constructed.
 			name: "other processes' swap-in trickles on after the trip, at normal pressure",
 			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(critical, 0, 0, 300), true),
-				trickle(4, 32, normal, 0, 0, 0, true), trickle(34, 60, normal, 15, 0, 0, false)),
+				trickle(4, 32, normal, 0, 1, 0, true), trickle(34, 60, normal, 15, 1, 0, false)),
+		},
+		{
+			// Constructed. A trickle at WARN does not trip, so it must not hold a trip; more than the limit trips again.
+			name: "swap-in trickles on at WARN, then passes the limit",
+			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(critical, 0, 0, 300), true),
+				trickle(4, 32, warn, 0, 1, 0, true), trickle(34, 60, warn, 15, 1, 0, false), one(62, mac(warn, 69, 0, 300), true)),
 		},
 
 		// Must not clear.
 		{
 			// Constructed.
 			name:  "swap-in trickles on with swap-out continuing",
-			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(critical, 0, 0, 300), true), trickle(4, 90, normal, 0, 0, 1, true)),
+			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(critical, 0, 0, 300), true), trickle(4, 90, normal, 0, 1, 1, true)),
 		},
 		{
 			// Constructed.
-			name:  "swap-in trickles on at WARN",
-			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(critical, 0, 0, 300), true), trickle(4, 90, warn, 0, 0, 0, true)),
+			name:  "swap-in trickles on at WARN with swap-out continuing",
+			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(critical, 0, 0, 300), true), trickle(4, 90, warn, 0, 1, 1, true)),
+		},
+		{
+			// Constructed: 40 MiB of swap-in in every 10 s.
+			name:  "swap-in stays over the limit at WARN with no swap-out",
+			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(critical, 0, 0, 300), true), trickle(4, 90, warn, 0, 8, 0, true)),
 		},
 		{
 			// Constructed: review of pull request 1786, finding 3.
