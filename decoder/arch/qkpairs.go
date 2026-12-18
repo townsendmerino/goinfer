@@ -25,7 +25,7 @@ func SwapQKOrder[T any](dst, src []T, width, hd int, toPairs bool) {
 // HalfSplitQK is w with its q/k projections and biases in half-split order: w itself unless Arch.QKPairs is set, else a copy
 // that shares every other tensor. Whatever leaves the process in a load-independent form is written from it.
 func (w *Weights) HalfSplitQK() (*Weights, error) {
-	if !w.Arch.QKPairs {
+	if w.Arch == nil || !w.Arch.QKPairs {
 		return w, nil
 	}
 	out, a := *w, *w.Arch
