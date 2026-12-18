@@ -69,3 +69,28 @@ func TestTranscriptions_realLongPause(t *testing.T) {
 		}
 	}
 }
+
+// TestTranscriptions_realEarlyStop: 24 s of unbroken speech that whisper-small, given the VAD's span of it, ends after its first
+// 2 s. The rest must come back too.
+//
+//	GOINFER_HEAVY_TESTS=1 go test -tags realckpt ./internal/app/serveapp/ -run TestTranscriptions_realEarlyStop -v
+func TestTranscriptions_realEarlyStop(t *testing.T) {
+	dir := whisperSmallDir(t)
+	sm, err := loadSpeech(modelSpec{name: "w", path: dir}, config{visionDevice: "cpu", load: loadflags.Flags{Backend: "cpu"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &server{modelRegistry: modelRegistry{models: map[string]*loadedModel{}, speech: map[string]*speechModel{"w": sm}}}
+	raw, err := os.ReadFile("../../../testdata/speech/librispeech-422-122949-0009.flac")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := post(t, s, map[string]string{"response_format": "text", "chunking_strategy": `{"type":"server_vad","prefix_padding_ms":300}`}, nil, raw)
+	got := strings.ToLower(rec.Body.String())
+	t.Logf("%d %q", rec.Code, got)
+	for _, want := range []string{"he will even say", "endorses and strengthens", "is not vanity"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the text lacks %q", want)
+		}
+	}
+}

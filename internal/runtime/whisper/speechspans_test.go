@@ -204,3 +204,64 @@ func TestMapSound_loudIsTheClips(t *testing.T) {
 		t.Errorf("%d parts; the quiet one is not judged against the loud one", len(parts))
 	}
 }
+
+func TestSpeechMap_resume(t *testing.T) {
+	const sec = SampleRate
+	// joined: 0-4 s of speech, 1 s of gap, 5-12 s of speech
+	_, m := joinSpeech(make([]float32, 40*sec), []Span{{0, 4 * sec}, {20 * sec, 27 * sec}}, sec)
+	for _, c := range []struct {
+		name            string
+		seek, num, end  int
+		left, wantFrame int
+	}{
+		{"8 s of speech left", 0, 3000, 300, 3 * sec, 300},
+		{"as much as may be left", 0, 3000, 900, 3 * sec, 3000},
+		{"a sample more", 0, 3000, 900, 3*sec - 1, 900},
+		{"the gap is not speech", 0, 3000, 400, 7 * sec, 3000},
+		{"speech past the window is the next one's", 0, 700, 400, 2 * sec, 700},
+		{"a later window", 500, 3000, 300, 3 * sec, 300},
+		{"too little of an advance", 0, 3000, resumeMin - 1, 3 * sec, 3000},
+	} {
+		if got := m.resume(c.seek, c.num, c.end, c.left); got != c.wantFrame {
+			t.Errorf("%s: advances %d frames, want %d", c.name, got, c.wantFrame)
+		}
+	}
+	if got := (*speechMap)(nil).resume(0, 3000, 300, sec); got != 3000 {
+		t.Errorf("no spans: advances %d, want the whole window", got)
+	}
+}
+
+// Through TranscribeWith: a text cut by MaxLength to "timestamp, word, timestamp" ends the window on a single timestamp with
+// most of its speech undecoded. Without SpeechResume the rest is passed over; with it the next window starts at the timestamp.
+func TestTranscribe_speechResume(t *testing.T) {
+	const sec = SampleRate
+	tr, _ := tinyTS(t)
+	x := noise(20*sec, -20, 1)
+	run := func(o TranscribeOptions) *LongResult {
+		t.Helper()
+		r, err := tr.TranscribeWith(x, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	o := TranscribeOptions{SkipSilence: true, Speech: []Span{{0, len(x)}}}
+	tr.Gen.MaxLength = 3 // the tokens a window may generate past its prompt
+	passed := run(o)
+	if n := len(passed.Tokens); n != 3 || len(passed.Windows) != 1 || passed.Tokens[2] <= tr.Gen.NoTimestamps || passed.Segments[0].End > 10 {
+		t.Fatalf("the window does not stop early: %+v in %d windows", passed.Segments, len(passed.Windows))
+	}
+	end := passed.Segments[0].End
+	o.SpeechResume = 3 * sec
+	got := run(o)
+	if len(got.Windows) < 2 || got.Windows[1].Seek != int(math.Round(end*100)) || !slices.Equal(got.Tokens[:3], passed.Tokens) || len(got.Segments) < 2 || got.Segments[1].Start < end {
+		t.Errorf("after a stop at %v s: segments %+v, windows %+v", end, got.Segments, got.Windows)
+	}
+	o.Speech = nil
+	if whole := run(o); len(whole.Windows) != 1 {
+		t.Errorf("without spans SpeechResume made %d windows", len(whole.Windows))
+	}
+	if _, err := tr.TranscribeWith(x, TranscribeOptions{SpeechResume: -1}); err == nil {
+		t.Error("a negative SpeechResume was accepted")
+	}
+}
