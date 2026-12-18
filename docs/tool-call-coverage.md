@@ -8,7 +8,7 @@ Which families get **constrained** tool calls (a call cannot be malformed or nam
 ## How a family gets its tool behaviour
 
 goinfer does not assign a chat template per family. It fingerprints the **checkpoint's own template** (`chat.Detect`, `chat/chat.go`)
-into one of ten renderers, and the renderer decides tools:
+into one of its renderers, and the renderer decides tools:
 
 | renderer | tools | call form | `required` / named | `auto` |
 |---|---|---|---|---|
@@ -17,6 +17,8 @@ into one of ten renderers, and the renderer decides tools:
 | llama3 | yes | bare `{…}` | constrained from token 1 | constrained when the reply begins `{"name": "`; a call after prose is parsed only |
 | gemma4 | yes | its own call syntax | named: 400; `required` / `any`: unconstrained, and a reply with no call is an error | parsed only |
 | harmony (gpt-oss) | yes | a Harmony message to `functions.NAME` (`chat/harmony_tools.go`) | named: 400; `required` / `any`: unconstrained, and a reply with no call is an error | parsed only |
+| deepseek_v3 (DeepSeek-V2.5, V3) | yes; the template writes no tool list, so the tools go in the system prompt | `<｜tool▁call▁begin｜>function<｜tool▁sep｜>NAME` then the arguments fenced as JSON | constrained from token 1 (name and arguments schema) | constrained from `<｜tool▁call▁begin｜>` |
+| glm45 (GLM-4.5) | yes | `<tool_call>NAME` with `<arg_key>` / `<arg_value>` pairs, string values unquoted | named: 400; `required` / `any`: unconstrained, and a reply with no call is an error | parsed only |
 | gemma3, ministral, phi3, phi3_orig | no | — | 400 on a named choice | — |
 | none recognised | no | — | raw completion | — |
 
@@ -61,8 +63,8 @@ pruned copies without their released template, the row says so instead of guessi
 | Granite-4.0-H | granite-hf, granite-4.0-h-tiny Q8_0 | none | none | template (in `chat_template.jinja`, read since finding 1's fix) not recognised: Hermes-style `<tools>` inside `<|start_of_role|>` turns — needs its own renderer |
 | Laguna | laguna-xs2, laguna-xs21 (HF, GGUF) | none | none | template not recognised (xs2's is in `chat_template.jinja`, read since finding 1's fix) |
 | Command-R, Command-R7B | aya-expanse-8b, command-r7b | none | none | list-form `chat_template` (named templates) is ignored by design (finding 2) |
-| DeepSeek-V2 | deepseek-v2-lite (HF, GGUF) | none | none | template not recognised |
-| GLM-4.5/4.6 | GLM-4.5-Air Q2_K | none | none | template not recognised |
+| DeepSeek-V2 | deepseek-v2-lite (HF, GGUF) | none | none | template not recognised. **Since then:** DeepSeek-V3's released template (and V2.5's, the same form) resolves to `deepseek_v3`, constrained; V2-Lite's own template has no tool form and is still not recognised |
+| GLM-4.5/4.6 | GLM-4.5-Air Q2_K | none | none | template not recognised. **Since then:** GLM-4.5's released template resolves to `glm45`, parsed only |
 | Llama 4 | Llama-4-Scout GGUF | none | none | template not recognised |
 | Phi-3 / Phi-4 | Phi-3-mini-4k Q4 GGUF | none | none | template not recognised at the census. **Since then:** recognised as `phi3` / `phi3_orig`, still no tools |
 | Ministral 3 | ministral3-3b-bf16 | none | none | local copy has no template; the released one routes to `ministral` (no tools) |

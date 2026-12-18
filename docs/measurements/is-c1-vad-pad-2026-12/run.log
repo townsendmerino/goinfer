@@ -1,0 +1,199 @@
+=== RUN   TestVAD_defaultArms
+[clean off    4s] 1/73 1272-128104-0000
+[clean off    9s] 2/73 1272-128104-0001
+[clean off   14s] 3/73 1272-128104-0002
+[clean off   19s] 4/73 1272-128104-0003
+[clean off   31s] 5/73 1272-128104-0004
+[clean off   35s] 6/73 1272-128104-0005
+[clean off   39s] 7/73 1272-128104-0006
+[clean off   44s] 8/73 1272-128104-0007
+[clean off   48s] 9/73 1272-128104-0008
+[clean off   55s] 10/73 1272-128104-0009
+[clean off   59s] 11/73 1272-128104-0010
+[clean off   65s] 12/73 1272-128104-0011
+[clean off   69s] 13/73 1272-128104-0012
+[clean off   73s] 14/73 1272-128104-0013
+[clean off   77s] 15/73 1272-128104-0014
+[clean off   83s] 16/73 1272-135031-0000
+[clean off   88s] 17/73 1272-135031-0001
+[clean off   94s] 18/73 1272-135031-0002
+[clean off   98s] 19/73 1272-135031-0003
+[clean off  103s] 20/73 1272-135031-0004
+[clean off  107s] 21/73 1272-135031-0005
+[clean off  112s] 22/73 1272-135031-0006
+[clean off  116s] 23/73 1272-135031-0007
+[clean off  120s] 24/73 1272-135031-0008
+[clean off  124s] 25/73 1272-135031-0009
+[clean off  130s] 26/73 1272-135031-0010
+[clean off  134s] 27/73 1272-135031-0011
+[clean off  138s] 28/73 1272-135031-0012
+[clean off  142s] 29/73 1272-135031-0013
+[clean off  145s] 30/73 1272-135031-0014
+[clean off  150s] 31/73 1272-135031-0015
+[clean off  154s] 32/73 1272-135031-0016
+[clean off  159s] 33/73 1272-135031-0017
+[clean off  163s] 34/73 1272-135031-0018
+[clean off  167s] 35/73 1272-135031-0019
+[clean off  172s] 36/73 1272-135031-0020
+[clean off  176s] 37/73 1272-135031-0021
+[clean off  180s] 38/73 1272-135031-0022
+[clean off  185s] 39/73 1272-135031-0023
+[clean off  191s] 40/73 1272-135031-0024
+[clean off  195s] 41/73 1272-141231-0000
+[clean off  200s] 42/73 1272-141231-0001
+[clean off  206s] 43/73 1272-141231-0002
+[clean off  210s] 44/73 1272-141231-0003
+[clean off  215s] 45/73 1272-141231-0004
+[clean off  219s] 46/73 1272-141231-0005
+[clean off  223s] 47/73 1272-141231-0006
+[clean off  228s] 48/73 1272-141231-0007
+[clean off  232s] 49/73 1272-141231-0008
+[clean off  237s] 50/73 1272-141231-0009
+[clean off  242s] 51/73 1272-141231-0010
+[clean off  246s] 52/73 1272-141231-0011
+[clean off  251s] 53/73 1272-141231-0012
+[clean off  255s] 54/73 1272-141231-0013
+[clean off  260s] 55/73 1272-141231-0014
+[clean off  264s] 56/73 1272-141231-0015
+[clean off  268s] 57/73 1272-141231-0016
+[clean off  272s] 58/73 1272-141231-0017
+[clean off  277s] 59/73 1272-141231-0018
+[clean off  281s] 60/73 1272-141231-0019
+[clean off  285s] 61/73 1272-141231-0020
+[clean off  290s] 62/73 1272-141231-0021
+[clean off  294s] 63/73 1272-141231-0022
+[clean off  299s] 64/73 1272-141231-0023
+[clean off  303s] 65/73 1272-141231-0024
+[clean off  308s] 66/73 1272-141231-0025
+[clean off  313s] 67/73 1272-141231-0026
+[clean off  317s] 68/73 1272-141231-0027
+[clean off  322s] 69/73 1272-141231-0028
+[clean off  326s] 70/73 1272-141231-0029
+[clean off  331s] 71/73 1272-141231-0030
+[clean off  336s] 72/73 1272-141231-0031
+[clean off  340s] 73/73 1272-141231-0032
+[clean on  345s] 1/73 1272-128104-0000
+[clean on  349s] 2/73 1272-128104-0001
+[clean on  355s] 3/73 1272-128104-0002
+[clean on  360s] 4/73 1272-128104-0003
+[clean on  372s] 5/73 1272-128104-0004
+[clean on  377s] 6/73 1272-128104-0005
+[clean on  381s] 7/73 1272-128104-0006
+[clean on  386s] 8/73 1272-128104-0007
+[clean on  391s] 9/73 1272-128104-0008
+[clean on  397s] 10/73 1272-128104-0009
+[clean on  401s] 11/73 1272-128104-0010
+[clean on  408s] 12/73 1272-128104-0011
+[clean on  412s] 13/73 1272-128104-0012
+[clean on  417s] 14/73 1272-128104-0013
+[clean on  421s] 15/73 1272-128104-0014
+[clean on  426s] 16/73 1272-135031-0000
+[clean on  432s] 17/73 1272-135031-0001
+[clean on  437s] 18/73 1272-135031-0002
+[clean on  442s] 19/73 1272-135031-0003
+[clean on  446s] 20/73 1272-135031-0004
+[clean on  450s] 21/73 1272-135031-0005
+[clean on  455s] 22/73 1272-135031-0006
+[clean on  459s] 23/73 1272-135031-0007
+[clean on  463s] 24/73 1272-135031-0008
+[clean on  467s] 25/73 1272-135031-0009
+[clean on  473s] 26/73 1272-135031-0010
+[clean on  477s] 27/73 1272-135031-0011
+[clean on  481s] 28/73 1272-135031-0012
+[clean on  485s] 29/73 1272-135031-0013
+[clean on  489s] 30/73 1272-135031-0014
+[clean on  493s] 31/73 1272-135031-0015
+[clean on  497s] 32/73 1272-135031-0016
+[clean on  502s] 33/73 1272-135031-0017
+[clean on  506s] 34/73 1272-135031-0018
+[clean on  510s] 35/73 1272-135031-0019
+[clean on  515s] 36/73 1272-135031-0020
+[clean on  519s] 37/73 1272-135031-0021
+[clean on  523s] 38/73 1272-135031-0022
+[clean on  528s] 39/73 1272-135031-0023
+[clean on  534s] 40/73 1272-135031-0024
+[clean on  538s] 41/73 1272-141231-0000
+[clean on  543s] 42/73 1272-141231-0001
+[clean on  549s] 43/73 1272-141231-0002
+[clean on  553s] 44/73 1272-141231-0003
+[clean on  557s] 45/73 1272-141231-0004
+[clean on  562s] 46/73 1272-141231-0005
+[clean on  566s] 47/73 1272-141231-0006
+[clean on  571s] 48/73 1272-141231-0007
+[clean on  575s] 49/73 1272-141231-0008
+[clean on  580s] 50/73 1272-141231-0009
+[clean on  585s] 51/73 1272-141231-0010
+[clean on  589s] 52/73 1272-141231-0011
+[clean on  594s] 53/73 1272-141231-0012
+[clean on  598s] 54/73 1272-141231-0013
+[clean on  603s] 55/73 1272-141231-0014
+[clean on  607s] 56/73 1272-141231-0015
+[clean on  611s] 57/73 1272-141231-0016
+[clean on  616s] 58/73 1272-141231-0017
+[clean on  620s] 59/73 1272-141231-0018
+[clean on  624s] 60/73 1272-141231-0019
+[clean on  629s] 61/73 1272-141231-0020
+[clean on  633s] 62/73 1272-141231-0021
+[clean on  638s] 63/73 1272-141231-0022
+[clean on  643s] 64/73 1272-141231-0023
+[clean on  647s] 65/73 1272-141231-0024
+[clean on  652s] 66/73 1272-141231-0025
+[clean on  656s] 67/73 1272-141231-0026
+[clean on  661s] 68/73 1272-141231-0027
+[clean on  665s] 69/73 1272-141231-0028
+[clean on  670s] 70/73 1272-141231-0029
+[clean on  675s] 71/73 1272-141231-0030
+[clean on  680s] 72/73 1272-141231-0031
+[clean on  684s] 73/73 1272-141231-0032
+[quiet off  693s] 1/24 q00-1272-128104-0000+1272-128104-0001-30s-zeros: "Mr. Quilter is the apostle of the Middle Classes, and we are glad to welcome his Gospel. Nor is Mr. Quilter's manner less interesting than his matter."
+[quiet off  703s] 2/24 q01-1272-128104-0002+1272-128104-0003-30s-noise0.003: "He tells us that at this festive season of the year, with Christmas and roast beef looming before us, symbolies drawn from eating and its results occur most readily to the mind. He has grave doubts whether Sir Frederick Layton's work is really Greek after all and can discover in it but little of rocky Ithaca."
+[quiet off  719s] 3/24 q02-1272-128104-0004+1272-128104-0005-30s-noise0.01: "Linnell's pictures are a sort of Up Guards and Adam paintings, and Mason's exquisite idles are as national as a jingle poem. Mr. Birkut Foster's landscapes smile at one much in the same way that Mr. Carker used to flash his teeth. And Mr. John Collier gives his sitter a cheerful slap on the back, before he says, like a shampoo or a Turkish bath. Next man! It is obviously unnecessary for us to point out how luminous these criticisms are, how delicate an expression."
+[quiet off  728s] 4/24 q03-1272-128104-0006+1272-128104-0007-30s-noise0.03: "Under general principles of art, Mr. Krilter writes with equal lucidity. Painting, he tells us, is of a different quality to mathematics, and finish in art is adding more factor."
+[quiet off  738s] 5/24 q04-1272-128104-0008+1272-128104-0009-60s-zeros: "As for etchings, they are of two kinds, British and foreign. He laments most bitterly the divorce that has been made between decorative art and what we usually call pictures, makes a customary appeal to the last judgment and reminds us that in the great days of art Michelangelo was the furnishing upholsterer."
+[quiet off  751s] 6/24 q05-1272-128104-0010+1272-128104-0011-60s-noise0.003: "near the fire, and the ornaments Fred brought home from India on the mental board. In fact, he is quite severe on Mr. Ruskin for not recognizing that a picture should denote the frailty of man, and remarks with pleasing courtesy and felicitous grace that, many phases of feeling,"
+[quiet off  762s] 7/24 q06-1272-128104-0012+1272-128104-0013-60s-noise0.01: "Only, unfortunately, his own work never does get good. Mr. Quilter has missed his chance, for he has failed even to make himself the tupper of painting."
+[quiet off  774s] 8/24 q07-1272-128104-0014+1272-135031-0000-60s-noise0.03: "by Harry Quilter MA. by Harry Quilter MA. Because you were sleeping instead of conquering, the lovely rose princess has become a fiddle without a bow. All poor shaggy sits there, a cooing dove."
+[quiet off  784s] 9/24 q08-1272-135031-0001+1272-135031-0002-120s-zeros: "He has gone, and gone for good,\" answered Polychrome, who had managed to squeeze into the room beside the dragon, and had witnessed the occurrences with much interest. I have remained a prisoner only because I wished to be one, and with this he stepped forward and burst the stout chains as easily as if they had been threads."
+[quiet off  803s] 10/24 q09-1272-135031-0003+1272-135031-0004-120s-noise0.003: "The little girl had been asleep, but she heard the wraps and opened the door. The king has fled the disgrace and your friends are asking for you."
+[quiet off  822s] 11/24 q10-1272-135031-0005+1272-135031-0006-120s-noise0.01: "I begged Ruggedo a long ago to send him away, but he would not do so. I also offered to help your brother to escape, but he would not go."
+[quiet off  841s] 12/24 q11-1272-135031-0007+1272-135031-0008-120s-noise0.03: "He eats and sleeps very steadily, replied the new king. I hope it doesn't work too hard, since shaggy."
+[quiet off  845s] 13/24 q12-1272-135031-0009-30s-zeros: "he doesn't work at all."
+[quiet off  853s] 14/24 q13-1272-135031-0011-30s-noise0.003: "Not exactly, we've turned calico."
+[quiet off  861s] 15/24 q14-1272-135031-0013-30s-noise0.01: "inquired Shaggy in the metal forest."
+[quiet off  870s] 16/24 q15-1272-135031-0015-30s-noise0.03: "The middle forest is in the great domed cavern, the largest in all our dominions, replied Calico."
+[quiet off  875s] 17/24 q16-1272-135031-0017-60s-zeros: "However, if we look sharp, we may be able to discover one of these secret ways."
+[quiet off  887s] 18/24 q17-1272-135031-0019-60s-noise0.003: "That's funny, remarked Betsy thoughtfully."
+[quiet off  899s] 19/24 q18-1272-135031-0021-60s-noise0.01: "I do not know, confessed Shaggy. Shaggy. Shaggy."
+[quiet off  917s] 20/24 q19-1272-135031-0023-60s-noise0.03: "Calico went to the big gong and pounded on it just as Virgo used to do, but no one answered the summons."
+[quiet off  921s] 21/24 q20-1272-141231-0000-120s-zeros: "A man said to the universe, Sir, I exist."
+[quiet off  940s] 22/24 q21-1272-141231-0002-120s-noise0.003: "The cut on his chest still dripping blood. The ache of his overstrained eyes. Even the soaring arena around him with the thousands of spectators, retrievalities not worth thinking about."
+[quiet off  962s] 23/24 q22-1272-141231-0004-120s-noise0.01: "One minute, a voice said, and a time buzzer sounded. The voice said, and a time buzzer sounded. The voice said, and a time buzzer sounded. The voice said, and a time buzzer sounded. The voice said, and a time buzzer sounded."
+[quiet off  982s] 24/24 q23-1272-141231-0006-120s-noise0.03: "The buzzers were triggered his muscles into complete relaxation. The buzzers were triggered his muscles into complete relaxation. The buzzers were triggered his muscles into complete relaxation. The buzzers were triggered his muscles into complete relaxation. The buzzers were triggered his muscles into complete relaxation."
+[quiet on  988s] 1/24 q00-1272-128104-0000+1272-128104-0001-30s-zeros: "Mr. Quilter is the apostle of the middle classes, and we are glad to welcome his gospel. Nor is Mr. Quilter's manner less interesting than his matter."
+[quiet on  995s] 2/24 q01-1272-128104-0002+1272-128104-0003-30s-noise0.003: "He tells us that at this festive season of the year, with Christmas and roast beef looming before us, similes drawn from eating and its results occur most readily to the mind. He has grave doubts whether Sir Frederick Layton's work is really Greek after all, and can discover in it but little of rocky Ithaca."
+[quiet on 1009s] 3/24 q02-1272-128104-0004+1272-128104-0005-30s-noise0.01: "Linnell's pictures are a sort of up guards and atom paintings, and Mason's exquisite idles are as national as a jingle poem. Mr. Birkut Foster's landscapes smile at one much in the same way that Mr. Karker used to flash his teeth. And Mr. John Collier gives his sitter a cheerful slap on the back. Before he says, like a shampoo or a Turkish bath, Next man! It is obviously unnecessary for us to point out how luminous these criticisms are, how delicate an expression."
+[quiet on 1014s] 4/24 q03-1272-128104-0006+1272-128104-0007-30s-noise0.03: "Under general principles of art, Mr. Quilter writes with equal lucidity. Painting, he tells us, is of a different quality to mathematics, and finish in art is adding more factor."
+[quiet on 1022s] 5/24 q04-1272-128104-0008+1272-128104-0009-60s-zeros: "as for etchings, they are of two kinds, British and foreign. He laments most bitterly the divorce that has been made between decorative art and what we usually call pictures, makes a customary appeal to the last judgment and reminds us that in the great days of art Michelangelo was the furnishing upholsterer."
+[quiet on 1029s] 6/24 q05-1272-128104-0010+1272-128104-0011-60s-noise0.003: "near the fire, and the ornaments Fred brought home from India on the mental board. In fact, he is quite severe on Mr. Ruskin for not recognizing that a picture should denote the frailty of man, and remarks with pleasing courtesy and felicitous grace that, many phases of feeling,"
+[quiet on 1034s] 7/24 q06-1272-128104-0012+1272-128104-0013-60s-noise0.01: "Only, unfortunately, his own work never does get good. Mr. Quilter has missed his chance, for he has failed even to make himself the tupper of painting."
+[quiet on 1040s] 8/24 q07-1272-128104-0014+1272-135031-0000-60s-noise0.03: "by Harry Quilter M.A. Because you were sleeping instead of conquering, the lovely rose princess has become a fiddle without a bow, while poor Shaggy sits there accuing dove."
+[quiet on 1048s] 9/24 q08-1272-135031-0001+1272-135031-0002-120s-zeros: "He has gone, and gone for good,\" answered Polychrome, who had managed to squeeze into the room beside the dragon, and had witnessed the occurrences with much interest. I have remained a prisoner only because I wished to be one. And with this he stepped forward and burst the stout chains as easily as if they had been threads."
+[quiet on 1053s] 10/24 q09-1272-135031-0003+1272-135031-0004-120s-noise0.003: "The little girl had been asleep, but she heard the wraps and opened the door. The king has fled in disgrace and your friends are asking for you."
+[quiet on 1059s] 11/24 q10-1272-135031-0005+1272-135031-0006-120s-noise0.01: "I begged Ruggedo a long ago to send him away, but he would not do so. I also offered to help your brother to escape, but he would not go."
+[quiet on 1064s] 12/24 q11-1272-135031-0007+1272-135031-0008-120s-noise0.03: "He eats and sleeps very steadily, replied the new king. I hope it doesn't work too hard, said Shaggy."
+[quiet on 1068s] 13/24 q12-1272-135031-0009-30s-zeros: "He doesn't work at all."
+[quiet on 1072s] 14/24 q13-1272-135031-0011-30s-noise0.003: "Not exactly, we've turned Calico."
+[quiet on 1076s] 15/24 q14-1272-135031-0013-30s-noise0.01: "inquired Shaggy in the metal forest."
+[quiet on 1081s] 16/24 q15-1272-135031-0015-30s-noise0.03: "The Middle Forest is in the great domed cavern, the largest in all our dominions, replied Calico."
+[quiet on 1085s] 17/24 q16-1272-135031-0017-60s-zeros: "However, if we look sharp, we may be able to discover one of these secret ways."
+[quiet on 1089s] 18/24 q17-1272-135031-0019-60s-noise0.003: "That's funny, remarked Betsy thoughtfully."
+[quiet on 1093s] 19/24 q18-1272-135031-0021-60s-noise0.01: "I do not know, confessed Shaggy."
+[quiet on 1099s] 20/24 q19-1272-135031-0023-60s-noise0.03: "Galico went to the big gong and pounded on it just as Virgato used to do, but no one answered the summons."
+[quiet on 1103s] 21/24 q20-1272-141231-0000-120s-zeros: "A man said to the universe, Sir, I exist."
+[quiet on 1109s] 22/24 q21-1272-141231-0002-120s-noise0.003: "The cut on his chest still dripping blood. The ache of his overstrained eyes. Even the soaring arena around him with the thousands of spectators were trivialities not worth thinking about."
+[quiet on 1113s] 23/24 q22-1272-141231-0004-120s-noise0.01: "One minute, a voice said, and a time buzzer sounded."
+[quiet on 1118s] 24/24 q23-1272-141231-0006-120s-noise0.03: "The buzzers were triggered his muscles into complete relaxation."
+    default_real_test.go:183: wrote ~/goinfer-work/is-c1-run/arms.json (73 clean clips, 24 quiet clips, both arms) in 1118 s
+--- PASS: TestVAD_defaultArms (1117.67s)
+PASS
+ok  	github.com/townsendmerino/goinfer/internal/runtime/vad	1117.718s

@@ -31,6 +31,9 @@ func ForcedCallEnforcement(tm *chat.Template, unionEnabled bool) string {
 	if _, _, _, _, ok := tm.ToolCallWrapper(); ok {
 		return "grammar"
 	}
+	if _, ok, _ := tm.CallsGrammar(nil); ok {
+		return "grammar"
+	}
 	return "post-check"
 }
 
@@ -50,15 +53,22 @@ func BuildToolMasker(tm *chat.Template, forced *chat.Tool, namedForce bool, unio
 			return nil, nil, false, nil
 		}
 		prefix, suffix, argsKey, array, ok := tm.ToolCallWrapper()
-		if !ok {
+		_, own, _ := tm.CallsGrammar(nil)
+		if !ok && !own {
 			return nil, nil, union == "required" && ForcedCallEnforcement(tm, unionEnabled) == "post-check", nil
 		}
 		if union == "required" {
-			specs := make([]constrain.ToolSpec, len(tools))
-			for i, t := range tools {
-				specs[i] = constrain.ToolSpec{Name: t.Name, Parameters: t.Parameters}
+			var g constrain.Grammar
+			var gerr error
+			if own {
+				g, _, gerr = tm.CallsGrammar(tools)
+			} else {
+				specs := make([]constrain.ToolSpec, len(tools))
+				for i, t := range tools {
+					specs[i] = constrain.ToolSpec{Name: t.Name, Parameters: t.Parameters}
+				}
+				g, gerr = constrain.ToolCallsGrammar(prefix, suffix, argsKey, array, specs)
 			}
-			g, gerr := constrain.ToolCallsGrammar(prefix, suffix, argsKey, array, specs)
 			if gerr != nil {
 				WarnToolUnionOff(gerr)
 				return nil, nil, false, nil
@@ -87,13 +97,16 @@ func BuildToolMasker(tm *chat.Template, forced *chat.Tool, namedForce bool, unio
 		return nil, nil, false, nil
 	}
 	prefix, suffix, argsKey, array, ok := tm.ToolCallWrapper()
-	if !ok {
+	g, own, gerr := tm.CallsGrammar([]chat.Tool{*forced})
+	if !ok && !own {
 		if namedForce {
 			return nil, nil, false, fmt.Errorf("tool_choice forces function %q but this model's chat template has no constrainable tool-call form", forced.Name)
 		}
 		return nil, nil, union == "required" && ForcedCallEnforcement(tm, unionEnabled) == "post-check", nil
 	}
-	g, gerr := constrain.ToolCallGrammar(prefix, suffix, argsKey, forced.Name, array, forced.Parameters)
+	if !own {
+		g, gerr = constrain.ToolCallGrammar(prefix, suffix, argsKey, forced.Name, array, forced.Parameters)
+	}
 	if gerr != nil {
 		if namedForce {
 			return nil, nil, false, fmt.Errorf("tool_choice forces function %q but its schema cannot be constrained: %w", forced.Name, gerr)
