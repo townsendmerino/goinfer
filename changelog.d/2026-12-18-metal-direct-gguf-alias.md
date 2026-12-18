@@ -1,0 +1,1 @@
+- **Metal binds direct `q4k` `.gguf` projections in place from the page cache.** On Apple Silicon, a direct `q4k` `.gguf` load (`-direct-load -quant q4k`) maps single-file checkpoints `MAP_SHARED` (`VM_INHERIT_NONE`) and wraps 16-byte-aligned `Q4_K` tensors in no-copy Metal buffers (`newBufferWithBytesNoCopy`) instead of copying them into anonymous device buffers.

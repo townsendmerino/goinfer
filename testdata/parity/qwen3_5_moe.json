@@ -19,7 +19,7 @@
   "programs": [
     "testdata/qwen35-tiny"
   ],
-  "deps_hash": "sha256:7a57ab78f926d6d144ab198c4cb079a591d1f0d129af3fd2536d75ca4178cafe",
+  "deps_hash": "sha256:7f9a6bffbccc63c2215f16a6ae35c3b0eca83e5b1852b306ae17d904993cd8eb",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

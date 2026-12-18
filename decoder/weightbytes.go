@@ -51,6 +51,8 @@ func (m *Model) ResidentHostCopyBytes(slots int) int64 {
 	var in func([]byte) bool
 	if len(m.mmap) > 0 {
 		in = func(b []byte) bool { _, ok := m.MmapByteOffset(b); return ok }
+	} else if m.w.HasSharedGGUFMap() {
+		in = func(b []byte) bool { _, ok := m.w.GGUFByteOffset(b); return ok }
 	} else if m.opts.SidecarFor != "" {
 		in = func([]byte) bool { return true }
 	}
