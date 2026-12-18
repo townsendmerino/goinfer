@@ -50,8 +50,8 @@ extern "C" __global__ void __launch_bounds__(256) gemm_f32_wide(const float* __r
             float a[8], w[8];
 #pragma unroll
             for (int i = 0; i < 4; ++i) {
-                const float2 x = *reinterpret_cast<const float2*>(As + k * GW_LD + ty * 8 + i * 2);
-                const float2 y = *reinterpret_cast<const float2*>(Ws + k * GW_LD + tx * 2 + i * 32);
+                const float2 x = *reinterpret_cast<const float2*>(&As[k * GW_LD + ty * 8 + i * 2]);
+                const float2 y = *reinterpret_cast<const float2*>(&Ws[k * GW_LD + tx * 2 + i * 32]);
                 a[2 * i] = x.x;
                 a[2 * i + 1] = x.y;
                 w[2 * i] = y.x;

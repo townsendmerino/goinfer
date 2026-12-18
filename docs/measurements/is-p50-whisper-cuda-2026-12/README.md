@@ -85,3 +85,7 @@ device spends idle, and how the encoder's norms (16 and 19 ms a window) divide b
 - **whisper.cpp:** v1.9.6 `96ec4d982`, its own `whisper-cli` linked against IS-B6's CUDA build, with that run's server settings
   (`-l en -nt -bs 1 -bo 2`); the figures are its `whisper_print_timings` (`raw/*.timings.txt`). Its encode timer covers the cross keys and values too.
 - [`summarize.py`](summarize.py) prints the totals from `raw/`.
+
+## Fixes
+
+- [Fix 1](fix1-wide-gemm.md): the matrix product in 128x128 tiles, 1.12 times on small and 1.39 on turbo, the same output.
