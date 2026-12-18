@@ -1,0 +1,10 @@
+--- PASS: TestGEMMWideTakes (0.00s)
+--- PASS: TestTowerGEMMWide_bitsMatchNarrow (0.99s)
+    p50_gemm_test.go:36: [1500 768 768] narrow 0.577 0.580 ms, wide 0.307 0.307 ms, x1.88; 3.06 -> 5.76 TFLOPS
+    p50_gemm_test.go:36: [1500 3072 768] narrow 2.106 2.071 ms, wide 1.129 1.128 ms, x1.85; 3.39 -> 6.27 TFLOPS
+    p50_gemm_test.go:36: [1500 768 3072] narrow 2.148 2.143 ms, wide 1.129 1.132 ms, x1.90; 3.30 -> 6.26 TFLOPS
+    p50_gemm_test.go:36: [1500 1280 1280] narrow 1.397 1.386 ms, wide 0.704 0.704 ms, x1.98; 3.53 -> 6.98 TFLOPS
+    p50_gemm_test.go:36: [1500 5120 1280] narrow 5.604 5.611 ms, wide 2.907 2.911 ms, x1.93; 3.51 -> 6.76 TFLOPS
+    p50_gemm_test.go:36: [1500 1280 5120] narrow 5.497 5.497 ms, wide 2.811 2.824 ms, x1.95; 3.58 -> 6.98 TFLOPS
+--- PASS: TestP50GEMMSpeed (1.79s)
+PASS

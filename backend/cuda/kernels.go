@@ -304,6 +304,11 @@ var w4permPTX []byte
 //go:embed testdata/gemv_w4f32.ptx
 var gemvW4F32PTX []byte
 
+// gemmF32WidePTX: gemm_f32_wide, the towers' f32 projection in 128x128 output tiles. See cuda/gemm_f32_wide.cu.
+//
+//go:embed testdata/gemm_f32_wide.ptx
+var gemmF32WidePTX []byte
+
 // gemmF16TC80PTX: gemm_f16f32_tc80 and attn_f16_hd64_tc80, the towers' projection and attention in f16, for the Whisper encoder of a checkpoint that f16 holds exactly.
 // compute_80 PTX: an older device fails to load it and the tower keeps its f32 weights and GEMM. See cuda/gemm_f16_tc80.cu.
 //
