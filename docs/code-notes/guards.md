@@ -30,6 +30,7 @@ by breaking the other. These are what those rounds had in common.
 | macOS `vm_statistics64` swapins/swapouts | all disk swap I/O, system-wide | what the void rule reads |
 | Linux `VmSwap` | a process's swapped pages | includes zram at **uncompressed** size, so on a zram-only box it is compressed RAM, not disk |
 | Linux `SwapTotal - SwapFree` | swap in use, system-wide | a level, and other processes move it. systemd-oomd kills at 90%, so a nearly full device that is still filling matters; a nearly full idle one does not |
+| Linux `pswpin`/`pswpout` | pages read from and written to any swap device, system-wide | counts zram, which is RAM, even when a disk partition is also present. Leaves out pages held in zswap and zero pages, which still take up swap space |
 | Linux PSI `memory.pressure` | share of time tasks stalled on memory | a stall confined to one cgroup need not show in `/proc/pressure/memory`; read the cgroup and its ancestors too |
 
 ## What trips
@@ -72,12 +73,20 @@ guard reads avg10.
 
 As of 2026-12-18:
 
-- None of the Linux readers has been exercised under load on Linux hardware.
+- Linux, not reached under load: swap to a real disk, the 4,096 MB system swap trip, the 85%-full-and-filling trip, the zram-only path, and
+  any trip of the load guard.
 - The Metal working-set reserve proposed in the redesign record is not implemented.
 
 Shown on 2026-12-18: under real disk thrash on macOS (an M1 Pro, 16 GB, one model, pressure at WARN) the serving guard tripped within
 seconds, with the `_pressure` counters past its limits, and cleared by itself. It also resumed and tripped again twice while the memory hog was
 still running. The critical-pressure and system-swap trips were not reached (`docs/measurements/pt19-mac-thrash-2026-12-17/README.md`).
+
+Shown on 2026-12-18 on Linux (a Ryzen 9 5900XT, 64 GB, one 1.5B model on the CPU, the server and a memory hog in one capped cgroup, zram beside
+an idle disk partition): the serving guard tripped on each of PSI, swap-out and swap-in, the PSI trip on an ancestor cgroup's reading. Each trip
+cleared by itself after about 30 s of calm and the next request got a 200; with no hog, or one that fitted, there was no trip. All of that swap went to
+zram, so the I/O-rate trips were shown on RAM-backed swap, not on disk
+(`docs/measurements/pt19-linux-pressure-2026-12-18/README.md`, which also records two findings that are not acted on: a neighbour's swapping to
+zram closed a healthy server, and a server slowed about 8x read only 6.9% PSI).
 
 ## History
 

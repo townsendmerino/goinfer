@@ -120,7 +120,7 @@ fired, MemAvailable never fell under 51 GiB, the cgroup recorded no OOM kill, an
 - **Run 1** showed the swap-in reader twice (+63.2 and +38.3 MiB in 10 s, cleared 40 s and 38 s after the kill, then a 200). Its `swapout` was tripped
   by swap-in, and its `psi` and `thrash` steps passed no threshold. The amendment says why its hog was not the one registered.
 
-**Which device took the swap: zram, all of it.** The NVMe partition held 69.3 MiB in every sample of both runs, while zram use went up to 6.7 GiB, about 2.4 GiB over
+**Which device took the swap: zram, all of it.** The NVMe partition held 69.3 MiB in every sample of both runs, while zram use went up to 6.7 GiB, 2.4 to 2.7 GiB over
 its start. In `thrash`, with zswap left on, zswap also held up to 1.2 GiB, which `pswpout` does not count until it is written back.
 
 **Not reached, so still not shown on Linux:** swap to a real disk; system swap 4,096 MiB over the baseline (2,470 MiB at most in run 2, 2,755 in run 1);
@@ -132,7 +132,7 @@ model, or a GPU backend.
 Neither breaks a rule in guards.md, so neither is graded a defect.
 
 1. **A neighbour's swapping to RAM closes a healthy server.** In `swapout` and `swapin` only the hog was over its limit. The server swapped nothing, its
-   own cgroup's PSI stayed at 0.0%, and its requests took their usual 6 to 9 s until the trip. The guard then refused every request for 65 s and 56 s,
+   own cgroup's PSI stayed at 0.0%, and its requests took their usual 6 to 9 s until the trip. The guard then refused every request for about a minute each time,
    naming "active disk swap-out" and "swap-in", for pages that went to zram. The I/O-rate rule is system-wide, and it is skipped only when every
    swap device is zram: one idle disk partition beside zram turns it on for zram traffic too.
 2. **A server can be badly slowed with PSI under its threshold.** In run 1's `psi` step the server was left with about 0.4 GiB of its 1.1 GiB resident
