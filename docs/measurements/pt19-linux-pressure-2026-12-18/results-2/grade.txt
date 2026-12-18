@@ -1,0 +1,21 @@
+control: 60 samples, requests 7 (200: 7, 503: 0, no answer: 0); highest PSI avg10 some/full: judged 0.0/0.0, slice 0.0/0.0, server's own 0.0/0.0, system 0.0/0.0; highest 10 s swap-in 0.3 MiB, swap-out 0.0 MiB; server VmSwap 0 MiB
+  ok
+fit: 96 samples, requests 13 (200: 13, 503: 0, no answer: 0); highest PSI avg10 some/full: judged 0.0/0.0, slice 0.0/0.0, server's own 0.0/0.0, system 0.0/0.0; highest 10 s swap-in 0.1 MiB, swap-out 0.0 MiB; server VmSwap 0 MiB
+  ok
+swapout: 116 samples, requests 72 (200: 8, 503: 64, no answer: 0); highest PSI avg10 some/full: judged 4.4/4.4, slice 4.4/4.4, server's own 0.0/0.0, system 2.9/2.9; highest 10 s swap-in 4.7 MiB, swap-out 295.8 MiB; server VmSwap 0 MiB
+  trip 10:50:37, cleared 10:51:42 by itself, 49 s after the trip and the kill, after 32 s of calm; 200 after clear: True: swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers
+  first trip by 'out', aimed at 'out'; readers past a threshold within 10 s of it: ['out', 'warn']
+  pass
+swapin: 162 samples, requests 69 (200: 15, 503: 54, no answer: 0); highest PSI avg10 some/full: judged 0.9/0.8, slice 0.8/0.7, server's own 0.0/0.0, system 0.7/0.7; highest 10 s swap-in 51.2 MiB, swap-out 113.3 MiB; server VmSwap 0 MiB
+  trip 10:53:29, cleared 10:54:25 by itself, 40 s after the trip and the kill, after 31 s of calm; 200 after clear: True: swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers
+  first trip by 'in', aimed at 'in'; readers past a threshold within 10 s of it: ['in']
+  pass
+psi: 147 samples, requests 80 (200: 8, 503: 72, no answer: 0); highest PSI avg10 some/full: judged 58.3/58.1, slice 58.3/58.1, server's own 34.9/34.9, system 54.2/53.4; highest 10 s swap-in 1.3 MiB, swap-out 0.0 MiB; server VmSwap 0 MiB
+  trip 10:55:21, cleared 10:56:52 by itself, 74 s after the trip and the kill, after 31 s of calm; 200 after clear: True: swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers
+  first trip by 'psi', aimed at 'psi'; readers past a threshold within 10 s of it: ['psi']
+  pass
+thrash: 142 samples, requests 94 (200: 8, 503: 86, no answer: 0); highest PSI avg10 some/full: judged 50.0/50.0, slice 46.6/46.6, server's own 5.4/5.3, system 43.8/43.8; highest 10 s swap-in 989.3 MiB, swap-out 1523.6 MiB; server VmSwap 138 MiB
+  trip 10:57:47, cleared 10:59:15 by itself, 72 s after the trip and the kill, after 32 s of calm; 200 after clear: True: swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers
+  first trip by 'out', aimed at 'any'; readers past a threshold within 10 s of it: ['in', 'out', 'psi', 'warn']
+  pass
+PT19 GRADE: PASS (each aimed reader tripped the guard, it cleared by itself, and the controls were clean)

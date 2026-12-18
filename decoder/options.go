@@ -110,7 +110,7 @@ type Options struct {
 	// model's size take it back off.
 	EmbedInt4 bool
 	// EmbedInt4Default marks EmbedInt4 as the caller's default, not a choice: Load then keeps the int8 head on a model of
-	// embedInt4DefaultMaxParams parameters or more (EmbedInt4For). A planner that picks the sidecar before Load applies the
+	// embedInt4DefaultMaxParams parameters or more, and on Qwen3-ASR on CUDA (EmbedInt4For). A planner that picks the sidecar before Load applies the
 	// same rule.
 	EmbedInt4Default bool
 	// NativeExperts keeps a GGUF's MoE expert tensors that are stored as Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_XXS, IQ2_XS or

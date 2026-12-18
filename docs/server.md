@@ -47,7 +47,8 @@ go run ./cmd/serve --model ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
 ### Running in a container
 
 The [`Dockerfile`](../Dockerfile) at the repository root builds the CPU `goinfer-serve` and `goinfer-chat` as static binaries and runs
-the server as an unprivileged user. No image is published: build it from a checkout.
+the server as an unprivileged user. Releases after v0.27.0 publish it as `ghcr.io/townsendmerino/goinfer:<tag>`, for linux on amd64
+and arm64; use that name in place of `goinfer` below and skip the build. To build it from a checkout:
 
 ```bash
 docker build -t goinfer --build-arg VERSION="$(git describe --tags)" .

@@ -1,0 +1,337 @@
+n	start_epoch	end_epoch	step	status	prompt_tokens	completion_tokens	ms	error
+1	1797619670.401	1797619679.236	control	200	212	62	8835	
+2	1797619679.236	1797619687.818	control	200	212	64	8582	
+3	1797619687.818	1797619696.629	control	200	212	61	8811	
+4	1797619696.629	1797619705.420	control	200	212	64	8791	
+5	1797619705.420	1797619711.654	control	200	212	15	6233	
+6	1797619711.654	1797619718.699	control	200	212	21	7045	
+7	1797619718.699	1797619727.585	control	200	212	64	8885	
+8	1797619727.585	1797619734.677	fit	200	212	21	7092	
+9	1797619734.677	1797619743.297	fit	200	212	60	8620	
+10	1797619743.297	1797619750.162	fit	200	213	22	6865	
+11	1797619750.162	1797619757.636	fit	200	213	64	7475	
+12	1797619757.637	1797619765.360	fit	200	213	64	7724	
+13	1797619765.361	1797619771.473	fit	200	213	22	6112	
+14	1797619771.473	1797619779.175	fit	200	213	64	7702	
+15	1797619779.175	1797619787.368	fit	200	213	64	8193	
+16	1797619787.368	1797619795.456	fit	200	213	64	8088	
+17	1797619795.456	1797619801.586	fit	200	213	20	6130	
+18	1797619801.586	1797619807.173	fit	200	213	15	5586	
+19	1797619807.173	1797619815.058	fit	200	213	62	7885	
+20	1797619815.058	1797619823.669	fit	200	213	62	8611	
+21	1797619823.669	1797619831.500	swapout	200	213	64	7831	
+22	1797619831.500	1797619838.110	swapout	200	213	22	6611	
+23	1797619838.111	1797619838.111	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+24	1797619839.111	1797619839.112	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+25	1797619840.112	1797619840.113	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+26	1797619841.113	1797619841.114	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+27	1797619842.114	1797619842.115	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+28	1797619843.115	1797619843.115	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+29	1797619844.116	1797619844.116	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+30	1797619845.117	1797619845.117	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+31	1797619846.118	1797619846.119	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+32	1797619847.119	1797619847.120	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+33	1797619848.120	1797619848.121	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+34	1797619849.121	1797619849.122	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+35	1797619850.123	1797619850.124	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+36	1797619851.124	1797619851.125	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+37	1797619852.125	1797619852.126	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+38	1797619853.126	1797619853.127	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+39	1797619854.127	1797619854.128	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+40	1797619855.128	1797619855.129	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+41	1797619856.129	1797619856.130	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+42	1797619857.131	1797619857.132	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+43	1797619858.132	1797619858.133	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+44	1797619859.133	1797619859.134	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+45	1797619860.134	1797619860.135	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+46	1797619861.135	1797619861.136	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+47	1797619862.136	1797619862.137	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+48	1797619863.138	1797619863.138	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+49	1797619864.139	1797619864.140	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+50	1797619865.140	1797619865.141	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+51	1797619866.142	1797619866.142	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+52	1797619867.143	1797619867.144	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+53	1797619868.144	1797619868.145	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+54	1797619869.145	1797619869.146	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+55	1797619870.147	1797619870.147	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+56	1797619871.148	1797619871.149	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+57	1797619872.149	1797619872.150	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+58	1797619873.150	1797619873.151	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+59	1797619874.151	1797619874.152	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+60	1797619875.152	1797619875.153	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+61	1797619876.153	1797619876.154	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+62	1797619877.154	1797619877.155	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+63	1797619878.155	1797619878.156	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+64	1797619879.156	1797619879.157	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+65	1797619880.157	1797619880.158	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+66	1797619881.159	1797619881.160	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+67	1797619882.160	1797619882.161	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+68	1797619883.161	1797619883.162	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+69	1797619884.163	1797619884.164	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+70	1797619885.164	1797619885.165	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+71	1797619886.165	1797619886.166	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+72	1797619887.167	1797619887.167	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+73	1797619888.168	1797619888.169	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+74	1797619889.169	1797619889.170	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+75	1797619890.170	1797619890.171	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+76	1797619891.171	1797619891.172	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+77	1797619892.172	1797619892.173	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+78	1797619893.174	1797619893.174	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+79	1797619894.175	1797619894.175	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+80	1797619895.176	1797619895.176	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+81	1797619896.177	1797619896.177	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+82	1797619897.178	1797619897.179	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+83	1797619898.179	1797619898.180	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+84	1797619899.180	1797619899.181	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+85	1797619900.181	1797619900.182	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+86	1797619901.182	1797619901.183	swapout	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+131.1 MiB in 10s); refusing new requests until it recovers"} 
+87	1797619902.183	1797619910.173	swapout	200	213	62	7989	
+88	1797619910.173	1797619916.350	swapout	200	213	22	6177	
+89	1797619916.350	1797619924.381	swapout	200	213	64	8031	
+90	1797619924.381	1797619930.191	swapout	200	213	15	5811	
+91	1797619930.192	1797619936.214	swapout	200	213	22	6023	
+92	1797619936.214	1797619942.532	swapout	200	213	26	6318	
+93	1797619942.532	1797619949.403	swapin	200	213	34	6871	
+94	1797619949.404	1797619955.351	swapin	200	213	20	5948	
+95	1797619955.351	1797619960.972	swapin	200	213	20	5621	
+96	1797619960.972	1797619968.774	swapin	200	213	64	7802	
+97	1797619968.775	1797619974.775	swapin	200	213	19	6001	
+98	1797619974.775	1797619982.728	swapin	200	213	64	7953	
+99	1797619982.728	1797619990.650	swapin	200	213	64	7922	
+100	1797619990.650	1797619996.716	swapin	200	214	22	6066	
+101	1797619996.716	1797620004.554	swapin	200	214	64	7837	
+102	1797620004.554	1797620012.319	swapin	200	214	61	7765	
+103	1797620012.319	1797620012.319	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+104	1797620013.319	1797620013.320	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+105	1797620014.320	1797620014.321	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+106	1797620015.322	1797620015.322	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+107	1797620016.323	1797620016.324	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+108	1797620017.324	1797620017.325	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+109	1797620018.325	1797620018.326	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+110	1797620019.326	1797620019.327	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+111	1797620020.328	1797620020.329	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+112	1797620021.329	1797620021.330	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+113	1797620022.330	1797620022.331	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+114	1797620023.332	1797620023.333	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+115	1797620024.333	1797620024.334	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+116	1797620025.334	1797620025.335	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+117	1797620026.336	1797620026.337	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+118	1797620027.337	1797620027.338	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+119	1797620028.338	1797620028.339	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+120	1797620029.339	1797620029.340	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+121	1797620030.340	1797620030.341	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+122	1797620031.341	1797620031.342	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+123	1797620032.342	1797620032.343	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+124	1797620033.343	1797620033.344	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+125	1797620034.345	1797620034.346	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+126	1797620035.346	1797620035.347	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+127	1797620036.347	1797620036.348	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+128	1797620037.348	1797620037.349	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+129	1797620038.350	1797620038.351	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+130	1797620039.351	1797620039.352	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+131	1797620040.352	1797620040.353	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+132	1797620041.354	1797620041.355	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+133	1797620042.355	1797620042.356	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+134	1797620043.356	1797620043.357	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+135	1797620044.358	1797620044.359	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+136	1797620045.359	1797620045.360	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+137	1797620046.360	1797620046.361	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+138	1797620047.362	1797620047.363	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+139	1797620048.363	1797620048.364	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+140	1797620049.364	1797620049.365	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+141	1797620050.365	1797620050.366	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+142	1797620051.367	1797620051.367	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+143	1797620052.368	1797620052.369	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+144	1797620053.369	1797620053.370	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+145	1797620054.370	1797620054.371	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+146	1797620055.372	1797620055.373	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+147	1797620056.373	1797620056.373	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+148	1797620057.374	1797620057.375	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+149	1797620058.375	1797620058.376	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+150	1797620059.377	1797620059.378	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+151	1797620060.378	1797620060.379	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+152	1797620061.379	1797620061.380	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+153	1797620062.380	1797620062.381	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+154	1797620063.381	1797620063.382	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+155	1797620064.382	1797620064.383	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+156	1797620065.383	1797620065.384	swapin	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-in thrashing (+32.8 MiB in 10s); refusing new requests until it recovers"} 
+157	1797620066.384	1797620071.986	swapin	200	214	21	5602	
+158	1797620071.986	1797620078.363	swapin	200	214	22	6377	
+159	1797620078.363	1797620086.490	swapin	200	214	64	8126	
+160	1797620086.490	1797620092.699	swapin	200	214	20	6209	
+161	1797620092.699	1797620100.544	swapin	200	214	64	7846	
+162	1797620100.545	1797620108.815	psi	200	214	64	8270	
+163	1797620108.815	1797620140.018	psi	200	214	64	31203	
+164	1797620140.018	1797620140.019	psi	503			0	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+165	1797620141.019	1797620141.019	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+166	1797620142.020	1797620142.021	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+167	1797620143.021	1797620143.022	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+168	1797620144.022	1797620144.023	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+169	1797620145.023	1797620145.024	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+170	1797620146.024	1797620146.025	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+171	1797620147.026	1797620147.027	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+172	1797620148.027	1797620148.028	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+173	1797620149.029	1797620149.030	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+174	1797620150.030	1797620150.030	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+175	1797620151.031	1797620151.031	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+176	1797620152.032	1797620152.033	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+177	1797620153.033	1797620153.034	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+178	1797620154.034	1797620154.035	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+179	1797620155.036	1797620155.037	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+180	1797620156.037	1797620156.038	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+181	1797620157.038	1797620157.039	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+182	1797620158.039	1797620158.040	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+183	1797620159.041	1797620159.042	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+184	1797620160.042	1797620160.043	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+185	1797620161.043	1797620161.044	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+186	1797620162.044	1797620162.045	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+187	1797620163.045	1797620163.046	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+188	1797620164.046	1797620164.047	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+189	1797620165.048	1797620165.049	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+190	1797620166.049	1797620166.050	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+191	1797620167.050	1797620167.051	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+192	1797620168.051	1797620168.052	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+193	1797620169.053	1797620169.054	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+194	1797620170.054	1797620170.055	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+195	1797620171.055	1797620171.056	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+196	1797620172.056	1797620172.057	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+197	1797620173.058	1797620173.059	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+198	1797620174.059	1797620174.059	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+199	1797620175.059	1797620175.060	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+200	1797620176.060	1797620176.061	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+201	1797620177.061	1797620177.062	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+202	1797620178.062	1797620178.063	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+203	1797620179.063	1797620179.064	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+204	1797620180.064	1797620180.065	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+205	1797620181.065	1797620181.066	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+206	1797620182.066	1797620182.067	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+207	1797620183.067	1797620183.068	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+208	1797620184.068	1797620184.069	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+209	1797620185.069	1797620185.070	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+210	1797620186.070	1797620186.071	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+211	1797620187.071	1797620187.072	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+212	1797620188.073	1797620188.074	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+213	1797620189.074	1797620189.075	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+214	1797620190.075	1797620190.076	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+215	1797620191.076	1797620191.077	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+216	1797620192.077	1797620192.078	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+217	1797620193.079	1797620193.079	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+218	1797620194.080	1797620194.081	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+219	1797620195.081	1797620195.082	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+220	1797620196.082	1797620196.083	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+221	1797620197.083	1797620197.084	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+222	1797620198.084	1797620198.085	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+223	1797620199.085	1797620199.086	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+224	1797620200.086	1797620200.087	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+225	1797620201.088	1797620201.089	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+226	1797620202.089	1797620202.090	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+227	1797620203.090	1797620203.091	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+228	1797620204.091	1797620204.092	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+229	1797620205.093	1797620205.094	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+230	1797620206.094	1797620206.095	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+231	1797620207.095	1797620207.096	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+232	1797620208.096	1797620208.097	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+233	1797620209.097	1797620209.098	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+234	1797620210.098	1797620210.099	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+235	1797620211.099	1797620211.100	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.8%, full avg10=16.8%); refusing new requests until it recovers"} 
+236	1797620212.101	1797620218.460	psi	200	214	25	6359	
+237	1797620218.460	1797620224.729	psi	200	214	20	6269	
+238	1797620224.729	1797620231.162	psi	200	214	20	6433	
+239	1797620231.162	1797620237.552	psi	200	214	22	6390	
+240	1797620237.552	1797620243.372	psi	200	214	21	5820	
+241	1797620243.372	1797620249.707	psi	200	214	21	6335	
+242	1797620249.707	1797620257.573	thrash	200	214	64	7866	
+243	1797620257.573	1797620264.339	thrash	200	214	22	6766	
+244	1797620264.339	1797620270.535	thrash	200	214	22	6196	
+245	1797620270.535	1797620270.535	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+246	1797620271.536	1797620271.536	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+247	1797620272.537	1797620272.538	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+248	1797620273.538	1797620273.539	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+249	1797620274.539	1797620274.540	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+250	1797620275.540	1797620275.542	thrash	503			2	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+251	1797620276.542	1797620276.551	thrash	503			9	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+252	1797620277.551	1797620277.583	thrash	503			31	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+253	1797620278.583	1797620278.584	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+254	1797620279.584	1797620279.586	thrash	503			3	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+255	1797620280.587	1797620280.587	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+256	1797620281.588	1797620281.588	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+257	1797620282.589	1797620282.590	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+258	1797620283.590	1797620283.590	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+259	1797620284.590	1797620284.591	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+260	1797620285.591	1797620285.592	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+261	1797620286.592	1797620286.593	thrash	503			0	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+262	1797620287.593	1797620287.593	thrash	503			0	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+263	1797620288.593	1797620288.594	thrash	503			0	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+264	1797620289.594	1797620289.594	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+265	1797620290.595	1797620290.595	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+266	1797620291.595	1797620291.596	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+267	1797620292.596	1797620292.597	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+268	1797620293.597	1797620293.597	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+269	1797620294.597	1797620294.598	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+270	1797620295.598	1797620295.599	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+271	1797620296.599	1797620296.599	thrash	503			0	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+272	1797620297.599	1797620297.600	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+273	1797620298.600	1797620298.601	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+274	1797620299.601	1797620299.601	thrash	503			0	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+275	1797620300.602	1797620300.602	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+276	1797620301.602	1797620301.603	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+277	1797620302.603	1797620302.603	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+278	1797620303.604	1797620303.604	thrash	503			0	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+279	1797620304.604	1797620304.605	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+280	1797620305.605	1797620305.605	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+281	1797620306.605	1797620306.606	thrash	503			0	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+282	1797620307.606	1797620307.607	thrash	503			0	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+283	1797620308.607	1797620308.607	thrash	503			0	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+284	1797620309.607	1797620309.608	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+285	1797620310.608	1797620310.608	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+286	1797620311.609	1797620311.609	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+287	1797620312.609	1797620312.610	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+288	1797620313.610	1797620313.611	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+289	1797620314.611	1797620314.611	thrash	503			0	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+290	1797620315.611	1797620315.612	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+291	1797620316.613	1797620316.614	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+292	1797620317.614	1797620317.615	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+293	1797620318.615	1797620318.616	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+294	1797620319.616	1797620319.617	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+295	1797620320.617	1797620320.618	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+296	1797620321.618	1797620321.619	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+297	1797620322.620	1797620322.621	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+298	1797620323.621	1797620323.622	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+299	1797620324.622	1797620324.623	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+300	1797620325.624	1797620325.624	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+301	1797620326.625	1797620326.625	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+302	1797620327.626	1797620327.627	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+303	1797620328.627	1797620328.628	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+304	1797620329.628	1797620329.629	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+305	1797620330.630	1797620330.631	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+306	1797620331.631	1797620331.632	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+307	1797620332.632	1797620332.633	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+308	1797620333.633	1797620333.634	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+309	1797620334.635	1797620334.636	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+310	1797620335.636	1797620335.637	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+311	1797620336.637	1797620336.638	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+312	1797620337.638	1797620337.639	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+313	1797620338.639	1797620338.640	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+314	1797620339.640	1797620339.641	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+315	1797620340.641	1797620340.642	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+316	1797620341.643	1797620341.644	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+317	1797620342.644	1797620342.645	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+318	1797620343.646	1797620343.646	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+319	1797620344.647	1797620344.648	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+320	1797620345.648	1797620345.649	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+321	1797620346.649	1797620346.650	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+322	1797620347.650	1797620347.651	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+323	1797620348.652	1797620348.653	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+324	1797620349.653	1797620349.654	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+325	1797620350.655	1797620350.655	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+326	1797620351.656	1797620351.657	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+327	1797620352.657	1797620352.658	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+328	1797620353.658	1797620353.659	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+329	1797620354.660	1797620354.660	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+330	1797620355.661	1797620355.662	thrash	503			1	{"error":"halted","reason":"swap guard tripped: active disk swap-out burst (+177.2 MiB in 10s); refusing new requests until it recovers"} 
+331	1797620356.663	1797620364.687	thrash	200	214	64	8024	
+332	1797620364.687	1797620371.212	thrash	200	214	21	6525	
+333	1797620371.212	1797620379.233	thrash	200	214	64	8021	
+334	1797620379.233	1797620385.660	thrash	200	214	22	6427	
+335	1797620385.660	1797620391.931	thrash	200	214	20	6270	
+336	1797620391.931	1797620398.122	done	200	214	21	6191	
