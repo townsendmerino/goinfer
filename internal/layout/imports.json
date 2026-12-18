@@ -1984,6 +1984,7 @@
       "internal/runtime/moecache",
       "internal/runtime/program",
       "internal/runtime/sampling",
+      "internal/runtime/vad",
       "internal/runtime/whisper",
       "internal/runtime/whisper/whisperclips",
       "internal/testassets",
@@ -1996,7 +1997,6 @@
     "backend/cuda/internal/towers": [
       "backend/cuda/internal/gpudev",
       "internal/audio",
-      "internal/runtime/vad",
       "internal/runtime/whisper",
       "internal/testgate",
       "internal/vision",
