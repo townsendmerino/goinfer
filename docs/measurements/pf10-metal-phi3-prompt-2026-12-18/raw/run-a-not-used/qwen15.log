@@ -1,0 +1,132 @@
+=== RUN   TestPF10
+metal: recurrent checkpoint: 0.0 MiB (6 buffers)
+metal: batched step: qkv as per-row GEMVs at B <= 0 (GEMV 0.006 ms, fragment 0.006 ms), gate|up at B <= 0 (0.005, 0.007); 0 = always the fragment
+metal: recurrent checkpoint: 0.0 MiB (6 buffers)
+metal: batched step: qkv as per-row GEMVs at B <= 0 (GEMV 0.006 ms, fragment 0.008 ms), gate|up at B <= 0 (0.006, 0.008); 0 = always the fragment
+[metal] weights aliased from qwen2.5-coder-1.5b-instruct-q4_k_m.int4.metal.v19.giw (GOINFER_METAL_ALIAS=0 to copy instead): 925 MB bound in place, 1 MB copied (anonymous) — 625 MB int4 nibbles (56 single tensors + 56 fused groups = 410 MB) + 223 MB int8 codes (1 matrices) + 78 MB f16 scales; copied: 0 heap-backed, 0 unaligned, 0 fused groups not adjacent, 0 scale sets converted
+metal: batched step: qkv as per-row GEMVs at B <= 2 (GEMV 0.016 ms, fragment 0.038 ms), gate|up at B <= 2 (0.109, 0.249); 0 = always the fragment
+[PF10 09:41:49    1.0s] q4kLane=false H=1536 I=8960 nL=28 nH=12 nKV=2 hd=128 kvF32=false kvI8=false; PrefillPath="batched f16-MMA from 32 prompt tokens; below it, decode rows on the batched step kernels (bit-identical to sequential, E-P01)"; fused=true steel=true exactAttn=false; PrefillBlockRows=17152; swigluFused(3904)=true
+[PF10 09:41:49    1.1s] loaded; footprint 60 MiB, load { 2.18 2.28 2.13 }, thermal: none
+[PF10 09:41:49    1.9s] arm=base    K=512 wall=823.4 gpu=430.3 host+wait=393.1 ms, command buffers=1 attn=map[attention_prefill_steel:28] scratch=15 MiB pageins+50464 swapins+4 footprint 63->292 MiB load { 2.18 2.28 2.13 }
+[PF10 09:41:50    2.5s] arm=old     K=512 wall=541.4 gpu=537.4 host+wait=3.9 ms, command buffers=1 attn=map[attention_prefill_fused:28] scratch=15 MiB pageins+1 swapins+0 footprint 296->312 MiB load { 2.18 2.28 2.13 }
+[PF10 09:41:51    3.0s] arm=skip    K=512 wall=416.3 gpu=411.9 host+wait=4.3 ms, command buffers=1 attn=map[] scratch=15 MiB pageins+26 swapins+0 footprint 315->299 MiB load { 3.21 2.49 2.21 }
+[PF10 09:41:51    3.4s] arm=base    K=512 wall=435.7 gpu=428.9 host+wait=6.8 ms, command buffers=1 attn=map[attention_prefill_steel:28] scratch=15 MiB pageins+190 swapins+0 footprint 296->312 MiB load { 3.21 2.49 2.21 }
+[PF10 09:41:52    4.0s] arm=old     K=512 wall=536.9 gpu=534.0 host+wait=2.9 ms, command buffers=1 attn=map[attention_prefill_fused:28] scratch=15 MiB pageins+3320 swapins+0 footprint 312->312 MiB load { 3.21 2.49 2.21 }
+[PF10 09:41:52    4.4s] arm=skip    K=512 wall=412.8 gpu=410.1 host+wait=2.7 ms, command buffers=1 attn=map[] scratch=15 MiB pageins+2343 swapins+0 footprint 312->312 MiB load { 3.21 2.49 2.21 }
+[PF10 09:41:52    4.8s] arm=skip    K=512 wall=421.0 gpu=417.8 host+wait=3.1 ms, command buffers=1 attn=map[] scratch=15 MiB pageins+85 swapins+0 footprint 312->312 MiB load { 3.21 2.49 2.21 }
+[PF10 09:41:53    5.4s] arm=old     K=512 wall=546.4 gpu=543.4 host+wait=3.0 ms, command buffers=1 attn=map[attention_prefill_fused:28] scratch=15 MiB pageins+1 swapins+0 footprint 311->311 MiB load { 3.21 2.49 2.21 }
+[PF10 09:41:53    5.8s] arm=base    K=512 wall=433.0 gpu=430.0 host+wait=3.0 ms, command buffers=1 attn=map[attention_prefill_steel:28] scratch=15 MiB pageins+9 swapins+0 footprint 311->311 MiB load { 3.21 2.49 2.21 }
+[PF10 09:41:53    5.8s] SUMMARY K=512 arm=base wall median 434.3 [435.7 433.0] gpu median 429.4
+[PF10 09:41:53    5.8s] SUMMARY K=512 arm=old wall median 541.7 [536.9 546.4] gpu median 538.7
+[PF10 09:41:53    5.8s] SUMMARY K=512 arm=skip wall median 416.9 [412.8 421.0] gpu median 414.0
+[PF10 09:41:54    6.3s] arm=base    K=512 wall=488.9 gpu=427.8 host+wait=61.1 ms, command buffers=225 attn=map[attention_prefill_steel:28] scratch=15 MiB pageins+1 swapins+0 footprint 311->310 MiB load { 3.21 2.49 2.21 } CUT: gaps between command buffers 58.8 ms, first-to-last 486.8 ms
+[PF10 09:41:54    6.3s] CUT K=512 arm=base GEMM down          121.5 ms  28.4% 3.25 TFLOPS (0.39 TFLOP)
+[PF10 09:41:54    6.3s] CUT K=512 arm=base GEMM gate/up       232.0 ms  54.2% 3.40 TFLOPS (0.79 TFLOP)
+[PF10 09:41:54    6.3s] CUT K=512 arm=base GEMM o              21.7 ms   5.1% 3.11 TFLOPS (0.07 TFLOP)
+[PF10 09:41:54    6.3s] CUT K=512 arm=base GEMM qkv            28.8 ms   6.7% 3.13 TFLOPS (0.09 TFLOP)
+[PF10 09:41:54    6.3s] CUT K=512 arm=base attention           18.0 ms   4.2% 1.25 TFLOPS (0.02 TFLOP)
+[PF10 09:41:54    6.3s] CUT K=512 arm=base head                 1.5 ms   0.3%
+[PF10 09:41:54    6.3s] CUT K=512 arm=base norms                2.3 ms   0.5%
+[PF10 09:41:54    6.3s] CUT K=512 arm=base rope+kv store        1.8 ms   0.4%
+[PF10 09:41:54    6.3s] CUT K=512 arm=base total GPU 427.8 ms against the uncut median 429.4
+[PF10 09:41:54    6.9s] arm=old     K=512 wall=592.2 gpu=531.9 host+wait=60.4 ms, command buffers=225 attn=map[attention_prefill_fused:28] scratch=15 MiB pageins+9 swapins+0 footprint 310->310 MiB load { 3.21 2.49 2.21 } CUT: gaps between command buffers 58.1 ms, first-to-last 590.2 ms
+[PF10 09:41:54    6.9s] CUT K=512 arm=old GEMM down          121.7 ms  22.9% 3.24 TFLOPS (0.39 TFLOP)
+[PF10 09:41:54    6.9s] CUT K=512 arm=old GEMM gate/up       231.5 ms  43.5% 3.41 TFLOPS (0.79 TFLOP)
+[PF10 09:41:54    6.9s] CUT K=512 arm=old GEMM o              21.7 ms   4.1% 3.12 TFLOPS (0.07 TFLOP)
+[PF10 09:41:54    6.9s] CUT K=512 arm=old GEMM qkv            28.8 ms   5.4% 3.14 TFLOPS (0.09 TFLOP)
+[PF10 09:41:54    6.9s] CUT K=512 arm=old attention          123.0 ms  23.1% 0.18 TFLOPS (0.02 TFLOP)
+[PF10 09:41:54    6.9s] CUT K=512 arm=old head                 1.5 ms   0.3%
+[PF10 09:41:54    6.9s] CUT K=512 arm=old norms                2.0 ms   0.4%
+[PF10 09:41:54    6.9s] CUT K=512 arm=old rope+kv store        1.8 ms   0.3%
+[PF10 09:41:54    6.9s] CUT K=512 arm=old total GPU 531.9 ms against the uncut median 538.7
+[PF10 09:41:55    7.8s] arm=base    K=1024 wall=859.4 gpu=855.6 host+wait=3.8 ms, command buffers=1 attn=map[attention_prefill_steel:28] scratch=31 MiB pageins+11 swapins+0 footprint 296->326 MiB load { 3.21 2.49 2.21 }
+[PF10 09:41:57    9.0s] arm=old     K=1024 wall=1191.4 gpu=1187.2 host+wait=4.2 ms, command buffers=1 attn=map[attention_prefill_fused:28] scratch=31 MiB pageins+5 swapins+0 footprint 324->324 MiB load { 3.03 2.47 2.20 }
+[PF10 09:41:57    9.8s] arm=skip    K=1024 wall=806.1 gpu=802.0 host+wait=4.1 ms, command buffers=1 attn=map[] scratch=31 MiB pageins+73 swapins+0 footprint 322->323 MiB load { 3.03 2.47 2.20 }
+[PF10 09:41:58   10.7s] arm=skip    K=1024 wall=806.1 gpu=801.9 host+wait=4.2 ms, command buffers=1 attn=map[] scratch=31 MiB pageins+9 swapins+0 footprint 327->327 MiB load { 3.03 2.47 2.20 }
+[PF10 09:41:59   11.9s] arm=old     K=1024 wall=1192.6 gpu=1188.4 host+wait=4.2 ms, command buffers=1 attn=map[attention_prefill_fused:28] scratch=31 MiB pageins+24 swapins+0 footprint 327->327 MiB load { 3.03 2.47 2.20 }
+[PF10 09:42:00   12.7s] arm=base    K=1024 wall=855.6 gpu=851.1 host+wait=4.4 ms, command buffers=1 attn=map[attention_prefill_steel:28] scratch=31 MiB pageins+1 swapins+0 footprint 327->327 MiB load { 3.03 2.47 2.20 }
+[PF10 09:42:00   12.7s] SUMMARY K=1024 arm=base wall median 857.5 [859.4 855.6] gpu median 853.3
+[PF10 09:42:00   12.7s] SUMMARY K=1024 arm=old wall median 1192.0 [1191.4 1192.6] gpu median 1187.8
+[PF10 09:42:00   12.7s] SUMMARY K=1024 arm=skip wall median 806.1 [806.1 806.1] gpu median 801.9
+[PF10 09:42:01   13.7s] arm=base    K=1024 wall=954.7 gpu=847.0 host+wait=107.7 ms, command buffers=225 attn=map[attention_prefill_steel:28] scratch=31 MiB pageins+13 swapins+0 footprint 327->327 MiB load { 2.87 2.44 2.19 } CUT: gaps between command buffers 104.7 ms, first-to-last 952.0 ms
+[PF10 09:42:01   13.7s] CUT K=1024 arm=base GEMM down          235.7 ms  27.8% 3.35 TFLOPS (0.79 TFLOP)
+[PF10 09:42:01   13.7s] CUT K=1024 arm=base GEMM gate/up       458.9 ms  54.2% 3.44 TFLOPS (1.58 TFLOP)
+[PF10 09:42:01   13.7s] CUT K=1024 arm=base GEMM o              42.0 ms   5.0% 3.22 TFLOPS (0.14 TFLOP)
+[PF10 09:42:01   13.7s] CUT K=1024 arm=base GEMM qkv            54.9 ms   6.5% 3.29 TFLOPS (0.18 TFLOP)
+[PF10 09:42:01   13.7s] CUT K=1024 arm=base attention           48.1 ms   5.7% 1.88 TFLOPS (0.09 TFLOP)
+[PF10 09:42:01   13.7s] CUT K=1024 arm=base head                 1.5 ms   0.2%
+[PF10 09:42:01   13.7s] CUT K=1024 arm=base norms                2.9 ms   0.3%
+[PF10 09:42:01   13.7s] CUT K=1024 arm=base rope+kv store        3.0 ms   0.4%
+[PF10 09:42:01   13.7s] CUT K=1024 arm=base total GPU 847.0 ms against the uncut median 853.3
+[PF10 09:42:03   15.0s] arm=old     K=1024 wall=1253.6 gpu=1169.2 host+wait=84.4 ms, command buffers=225 attn=map[attention_prefill_fused:28] scratch=31 MiB pageins+59 swapins+0 footprint 327->327 MiB load { 2.87 2.44 2.19 } CUT: gaps between command buffers 78.1 ms, first-to-last 1250.8 ms
+[PF10 09:42:03   15.0s] CUT K=1024 arm=old GEMM down          236.6 ms  20.2% 3.34 TFLOPS (0.79 TFLOP)
+[PF10 09:42:03   15.0s] CUT K=1024 arm=old GEMM gate/up       459.0 ms  39.3% 3.44 TFLOPS (1.58 TFLOP)
+[PF10 09:42:03   15.0s] CUT K=1024 arm=old GEMM o              41.8 ms   3.6% 3.24 TFLOPS (0.14 TFLOP)
+[PF10 09:42:03   15.0s] CUT K=1024 arm=old GEMM qkv            55.2 ms   4.7% 3.27 TFLOPS (0.18 TFLOP)
+[PF10 09:42:03   15.0s] CUT K=1024 arm=old attention          369.2 ms  31.6% 0.24 TFLOPS (0.09 TFLOP)
+[PF10 09:42:03   15.0s] CUT K=1024 arm=old head                 1.5 ms   0.1%
+[PF10 09:42:03   15.0s] CUT K=1024 arm=old norms                2.9 ms   0.2%
+[PF10 09:42:03   15.0s] CUT K=1024 arm=old rope+kv store        3.0 ms   0.3%
+[PF10 09:42:03   15.0s] CUT K=1024 arm=old total GPU 1169.2 ms against the uncut median 1187.8
+[PF10 09:42:04   16.8s] arm=base    K=2048 wall=1777.2 gpu=1768.9 host+wait=8.3 ms, command buffers=1 attn=map[attention_prefill_steel:28] scratch=61 MiB pageins+54 swapins+0 footprint 327->357 MiB load { 2.87 2.44 2.19 }
+[PF10 09:42:07   19.8s] arm=old     K=2048 wall=3046.7 gpu=3040.6 host+wait=6.1 ms, command buffers=1 attn=map[attention_prefill_fused:28] scratch=61 MiB pageins+48 swapins+0 footprint 354->354 MiB load { 2.80 2.43 2.19 }
+[PF10 09:42:09   21.5s] arm=skip    K=2048 wall=1641.2 gpu=1634.1 host+wait=7.1 ms, command buffers=1 attn=map[] scratch=61 MiB pageins+17 swapins+0 footprint 357->357 MiB load { 2.80 2.43 2.19 }
+[PF10 09:42:11   23.2s] arm=skip    K=2048 wall=1662.7 gpu=1653.0 host+wait=9.7 ms, command buffers=1 attn=map[] scratch=61 MiB pageins+13 swapins+0 footprint 357->357 MiB load { 2.90 2.46 2.20 }
+[PF10 09:42:14   26.3s] arm=old     K=2048 wall=3063.9 gpu=3055.3 host+wait=8.6 ms, command buffers=1 attn=map[attention_prefill_fused:28] scratch=61 MiB pageins+11 swapins+0 footprint 355->355 MiB load { 2.90 2.46 2.20 }
+[PF10 09:42:16   28.1s] arm=base    K=2048 wall=1794.5 gpu=1786.7 host+wait=7.8 ms, command buffers=1 attn=map[attention_prefill_steel:28] scratch=61 MiB pageins+3 swapins+0 footprint 296->357 MiB load { 2.90 2.47 2.21 }
+[PF10 09:42:16   28.1s] SUMMARY K=2048 arm=base wall median 1785.8 [1777.2 1794.5] gpu median 1777.8
+[PF10 09:42:16   28.1s] SUMMARY K=2048 arm=old wall median 3055.3 [3046.7 3063.9] gpu median 3048.0
+[PF10 09:42:16   28.1s] SUMMARY K=2048 arm=skip wall median 1652.0 [1641.2 1662.7] gpu median 1643.5
+[PF10 09:42:18   30.0s] arm=base    K=2048 wall=1903.5 gpu=1787.4 host+wait=116.2 ms, command buffers=225 attn=map[attention_prefill_steel:28] scratch=61 MiB pageins+15 swapins+0 footprint 357->357 MiB load { 2.90 2.47 2.21 } CUT: gaps between command buffers 103.8 ms, first-to-last 1899.0 ms
+[PF10 09:42:18   30.0s] CUT K=2048 arm=base GEMM down          468.6 ms  26.2% 3.37 TFLOPS (1.58 TFLOP)
+[PF10 09:42:18   30.0s] CUT K=2048 arm=base GEMM gate/up       935.2 ms  52.3% 3.38 TFLOPS (3.16 TFLOP)
+[PF10 09:42:18   30.0s] CUT K=2048 arm=base GEMM o              81.9 ms   4.6% 3.30 TFLOPS (0.27 TFLOP)
+[PF10 09:42:18   30.0s] CUT K=2048 arm=base GEMM qkv           110.3 ms   6.2% 3.27 TFLOPS (0.36 TFLOP)
+[PF10 09:42:18   30.0s] CUT K=2048 arm=base attention          178.9 ms  10.0% 2.02 TFLOPS (0.36 TFLOP)
+[PF10 09:42:18   30.0s] CUT K=2048 arm=base head                 1.5 ms   0.1%
+[PF10 09:42:18   30.0s] CUT K=2048 arm=base norms                5.4 ms   0.3%
+[PF10 09:42:18   30.0s] CUT K=2048 arm=base rope+kv store        5.6 ms   0.3%
+[PF10 09:42:18   30.0s] CUT K=2048 arm=base total GPU 1787.4 ms against the uncut median 1777.8
+[PF10 09:42:21   33.1s] arm=old     K=2048 wall=3037.7 gpu=2932.8 host+wait=105.0 ms, command buffers=225 attn=map[attention_prefill_fused:28] scratch=61 MiB pageins+12 swapins+0 footprint 357->357 MiB load { 2.67 2.43 2.19 } CUT: gaps between command buffers 95.8 ms, first-to-last 3031.8 ms
+[PF10 09:42:21   33.1s] CUT K=2048 arm=old GEMM down          460.1 ms  15.7% 3.43 TFLOPS (1.58 TFLOP)
+[PF10 09:42:21   33.1s] CUT K=2048 arm=old GEMM gate/up       917.1 ms  31.3% 3.44 TFLOPS (3.16 TFLOP)
+[PF10 09:42:21   33.1s] CUT K=2048 arm=old GEMM o              81.1 ms   2.8% 3.34 TFLOPS (0.27 TFLOP)
+[PF10 09:42:21   33.1s] CUT K=2048 arm=old GEMM qkv           107.9 ms   3.7% 3.34 TFLOPS (0.36 TFLOP)
+[PF10 09:42:21   33.1s] CUT K=2048 arm=old attention         1354.7 ms  46.2% 0.27 TFLOPS (0.36 TFLOP)
+[PF10 09:42:21   33.1s] CUT K=2048 arm=old head                 1.5 ms   0.1%
+[PF10 09:42:21   33.1s] CUT K=2048 arm=old norms                5.0 ms   0.2%
+[PF10 09:42:21   33.1s] CUT K=2048 arm=old rope+kv store        5.4 ms   0.2%
+[PF10 09:42:21   33.1s] CUT K=2048 arm=old total GPU 2932.8 ms against the uncut median 3048.0
+[PF10 09:42:24   36.8s] arm=base    K=3900 wall=3688.4 gpu=3671.4 host+wait=17.1 ms, command buffers=1 attn=map[attention_prefill_steel:28] scratch=116 MiB pageins+15 swapins+0 footprint 293->411 MiB load { 2.67 2.43 2.19 }
+[PF10 09:42:32   44.9s] arm=old     K=3900 wall=8079.6 gpu=8065.8 host+wait=13.8 ms, command buffers=1 attn=map[attention_prefill_fused:28] scratch=116 MiB pageins+400 swapins+0 footprint 421->421 MiB load { 2.26 2.35 2.17 }
+[PF10 09:42:36   47.9s] arm=skip    K=3900 wall=3024.7 gpu=3014.0 host+wait=10.8 ms, command buffers=1 attn=map[] scratch=116 MiB pageins+19 swapins+0 footprint 421->421 MiB load { 2.26 2.35 2.17 }
+[PF10 09:42:39   51.0s] arm=skip    K=3900 wall=3026.5 gpu=3015.4 host+wait=11.1 ms, command buffers=1 attn=map[] scratch=116 MiB pageins+13 swapins+0 footprint 421->421 MiB load { 2.08 2.31 2.15 }
+[PF10 09:42:47   59.1s] arm=old     K=3900 wall=8084.6 gpu=8058.3 host+wait=26.3 ms, command buffers=1 attn=map[attention_prefill_fused:28] scratch=116 MiB pageins+5536 swapins+0 footprint 413->413 MiB load { 2.24 2.33 2.16 }
+[PF10 09:42:50   62.8s] arm=base    K=3900 wall=3735.6 gpu=3721.9 host+wait=13.7 ms, command buffers=1 attn=map[attention_prefill_steel:28] scratch=116 MiB pageins+1014 swapins+0 footprint 424->424 MiB load { 2.24 2.33 2.16 }
+[PF10 09:42:50   62.8s] SUMMARY K=3900 arm=base wall median 3712.0 [3688.4 3735.6] gpu median 3696.6
+[PF10 09:42:50   62.8s] SUMMARY K=3900 arm=old wall median 8082.1 [8079.6 8084.6] gpu median 8062.1
+[PF10 09:42:50   62.8s] SUMMARY K=3900 arm=skip wall median 3025.6 [3024.7 3026.5] gpu median 3014.7
+[PF10 09:42:54   66.7s] arm=base    K=3900 wall=3812.1 gpu=3664.9 host+wait=147.2 ms, command buffers=225 attn=map[attention_prefill_steel:28] scratch=116 MiB pageins+43 swapins+0 footprint 425->425 MiB load { 2.14 2.31 2.16 } CUT: gaps between command buffers 137.2 ms, first-to-last 3805.0 ms
+[PF10 09:42:54   66.7s] CUT K=3900 arm=base GEMM down          887.5 ms  24.2% 3.39 TFLOPS (3.01 TFLOP)
+[PF10 09:42:54   66.7s] CUT K=3900 arm=base GEMM gate/up      1767.2 ms  48.2% 3.40 TFLOPS (6.01 TFLOP)
+[PF10 09:42:54   66.7s] CUT K=3900 arm=base GEMM o             155.2 ms   4.2% 3.32 TFLOPS (0.52 TFLOP)
+[PF10 09:42:54   66.7s] CUT K=3900 arm=base GEMM qkv           205.3 ms   5.6% 3.35 TFLOPS (0.69 TFLOP)
+[PF10 09:42:54   66.7s] CUT K=3900 arm=base attention          628.9 ms  17.2% 2.08 TFLOPS (1.31 TFLOP)
+[PF10 09:42:54   66.7s] CUT K=3900 arm=base head                 1.5 ms   0.0%
+[PF10 09:42:54   66.7s] CUT K=3900 arm=base norms                9.6 ms   0.3%
+[PF10 09:42:54   66.7s] CUT K=3900 arm=base rope+kv store        9.7 ms   0.3%
+[PF10 09:42:54   66.7s] CUT K=3900 arm=base total GPU 3664.9 ms against the uncut median 3696.6
+[PF10 09:43:02   74.6s] arm=old     K=3900 wall=7917.9 gpu=7795.2 host+wait=122.8 ms, command buffers=225 attn=map[attention_prefill_fused:28] scratch=116 MiB pageins+93 swapins+0 footprint 425->425 MiB load { 2.04 2.28 2.15 } CUT: gaps between command buffers 111.4 ms, first-to-last 7909.2 ms
+[PF10 09:43:02   74.6s] CUT K=3900 arm=old GEMM down          880.7 ms  11.3% 3.41 TFLOPS (3.01 TFLOP)
+[PF10 09:43:02   74.6s] CUT K=3900 arm=old GEMM gate/up      1749.9 ms  22.4% 3.44 TFLOPS (6.01 TFLOP)
+[PF10 09:43:02   74.6s] CUT K=3900 arm=old GEMM o             155.5 ms   2.0% 3.31 TFLOPS (0.52 TFLOP)
+[PF10 09:43:02   74.6s] CUT K=3900 arm=old GEMM qkv           204.5 ms   2.6% 3.36 TFLOPS (0.69 TFLOP)
+[PF10 09:43:02   74.6s] CUT K=3900 arm=old attention         4784.4 ms  61.4% 0.27 TFLOPS (1.31 TFLOP)
+[PF10 09:43:02   74.6s] CUT K=3900 arm=old head                 1.5 ms   0.0%
+[PF10 09:43:02   74.6s] CUT K=3900 arm=old norms                9.1 ms   0.1%
+[PF10 09:43:02   74.6s] CUT K=3900 arm=old rope+kv store        9.6 ms   0.1%
+[PF10 09:43:02   74.6s] CUT K=3900 arm=old total GPU 7795.2 ms against the uncut median 8062.1
+[PF10 09:43:02   74.6s] done
+--- PASS: TestPF10 (74.60s)
+PASS
+ledger: 6 device(s) released in this run
