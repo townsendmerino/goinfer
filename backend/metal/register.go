@@ -37,6 +37,13 @@ func init() {
 	embeddinggemma2.RegisterAudioAccelerator("metal", func(enc *audio.Gemma4AudioEncoder) (embeddinggemma2.AudioAccelerator, error) {
 		return towers.NewG4AAccel(enc)
 	})
+	multimodal.RegisterWhisperDevice("metal", func(enc *audio.WhisperEncoder) (audio.WhisperDevice, error) {
+		t, err := towers.NewAudioTower(enc)
+		if err != nil {
+			return nil, err // not a typed nil
+		}
+		return t, nil
+	})
 	multimodal.RegisterGemma4Tower("metal", func(enc *vision.Gemma4Encoder) (multimodal.Gemma4TowerAccelerator, error) {
 		return towers.NewG4VAccel(enc)
 	})
