@@ -50,7 +50,7 @@ func (s *Session) snapshot(id string, f16ByteAsF32 bool) []byte {
 		}
 		adapterName = c.lora.name
 	}
-	return giwkv.Encode(kv.WithKeyOrder(s.m.w.QKPairs, false), id, adapterName, tokens, f16ByteAsF32)
+	return giwkv.Encode(kv.WithKeyOrder(s.m.w.Arch.QKPairs, false), id, adapterName, tokens, f16ByteAsF32)
 }
 
 // LoadSession reconstructs a *Session from a Snapshot blob, validating its KV
@@ -92,7 +92,7 @@ func (m *Model) LoadSession(data []byte, wantID string) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	ref.c = *ref.c.WithKeyOrder(false, m.w.QKPairs) // a snapshot's keys are half-split
+	ref.c = *ref.c.WithKeyOrder(false, m.w.Arch.QKPairs) // a snapshot's keys are half-split
 	ref.lora = lora
 	return &Session{m: m, cache: ref, tokens: tokens, kvAdapter: lora}, nil
 }

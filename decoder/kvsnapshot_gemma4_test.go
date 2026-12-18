@@ -8,7 +8,7 @@ import "testing"
 // layers, so a restored session would set every stride to kvDim and mis-slice the odd-width layers
 // on the first TruncateTo. Refusal (nil) makes the caller cold-prefill instead.
 func TestSnapshot_refusesNonUniformKVWidth_C05(t *testing.T) {
-	m := &Model{w: &Weights{}}
+	m := &Model{w: &Weights{Arch: &Architecture{}}}
 	// Uniform-width cache: snapshot succeeds (control).
 	uni := NewKVCache(2, 4, 16, 0, 4, nil) // kvDim = 64
 	uni.c.Stride[0], uni.c.Stride[1] = 64, 64

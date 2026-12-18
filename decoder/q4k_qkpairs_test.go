@@ -29,8 +29,8 @@ func qkPairModels(t *testing.T, kv string) (pairs, split *Model) {
 		m.w.Arch.AttnScale /= 64
 		m.prog = buildProgram(m.w.Arch, m.w.HasExperts)
 	}
-	if !pairs.w.QKPairs || !pairs.w.Arch.RoPEInterleave || split.w.QKPairs || split.w.Arch.RoPEInterleave {
-		t.Fatalf("pair order: direct load %v, load from bytes %v; want true, false", pairs.w.QKPairs, split.w.QKPairs)
+	if !pairs.w.Arch.QKPairs || !pairs.w.Arch.RoPEInterleave || split.w.Arch.QKPairs || split.w.Arch.RoPEInterleave {
+		t.Fatalf("pair order: direct load %v, load from bytes %v; want true, false", pairs.w.Arch.QKPairs, split.w.Arch.QKPairs)
 	}
 	return pairs, split
 }
@@ -100,7 +100,7 @@ func TestQ4KDirectLoad_qkPairsNeverLeaveTheProcess(t *testing.T) {
 	if !bytes.Equal(a, b) {
 		t.Error("the serialized weights differ from the half-split load's")
 	}
-	if !pairs.w.QKPairs {
+	if !pairs.w.Arch.QKPairs {
 		t.Error("serializing changed the model")
 	}
 	for _, kv := range []string{"f32", "f16", "i8"} {
@@ -145,7 +145,7 @@ func TestQ4KDirectLoad_qkCopiedForGPU(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer m.Close()
-	if m.w.QKPairs || m.w.Arch.RoPEInterleave {
+	if m.w.Arch.QKPairs || m.w.Arch.RoPEInterleave {
 		t.Error("q/k kept in pair order without Backend \"cpu\"")
 	}
 }

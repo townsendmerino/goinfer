@@ -6,7 +6,7 @@ import (
 
 // keepQKPairs decides whether this build leaves the q/k projections in the order the file stores them, rotary pairs in
 // adjacent rows, so that q4kMat can slice the mapping instead of copying them. It then sets the model to rotate adjacent
-// pairs (Weights.QKPairs). The two orders compute the same attention scores: the CPU kernels sum a score's products in
+// pairs (Architecture.QKPairs). The two orders compute the same attention scores: the CPU kernels sum a score's products in
 // float64, where the order of the terms shows only below what float32 keeps.
 //
 // Only a CPU load qualifies. The GPU backends sum in float32 and bind their fused kernels to the half-split order; they
@@ -28,7 +28,7 @@ func (b *ggufBuild) keepQKPairs() bool {
 			}
 		}
 	}
-	a.RoPEInterleave, b.w.QKPairs = true, true
+	a.RoPEInterleave, a.QKPairs = true, true
 	return true
 }
 
