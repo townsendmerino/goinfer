@@ -6,6 +6,8 @@ import (
 	"runtime"
 	"slices"
 	"testing"
+
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // serialAttendWindowed is attendWindowed's arithmetic on one core, window by window, head by head: the bits it must keep.
@@ -44,11 +46,34 @@ func serialAttendWindowed(q, k, v []float32, n, D, heads, window int, scale floa
 	return att
 }
 
-// TestQwenASREncoder_coresKeepTheBits compares the operations spread over the cores (attendWindowed, geluInto, layerNormEps)
+// serialConv3x3s2 is conv3x3s2 on one core: the patches copied position by position, one product, then the bias and the GELU value by value.
+func serialConv3x3s2(e *QwenASREncoder, x, w, b []float32, cin, cout, H, W, Ho, Wo int) []float32 {
+	col, out := make([]float32, Ho*Wo*cin*9), make([]float32, Ho*Wo*cout)
+	for hh := range Ho {
+		for ww := range Wo {
+			for kh := range 3 {
+				for kw := range 3 {
+					if hi, wi := 2*hh-1+kh, 2*ww-1+kw; hi >= 0 && hi < H && wi >= 0 && wi < W {
+						for ci := range cin {
+							col[(hh*Wo+ww)*cin*9+ci*9+kh*3+kw] = x[(hi*W+wi)*cin+ci]
+						}
+					}
+				}
+			}
+		}
+	}
+	linalg.MatmulBT(col, w, out, Ho*Wo, cin*9, cout)
+	for i := range out {
+		out[i] = e.gelu(out[i] + b[i%cout])
+	}
+	return out
+}
+
+// TestQwenASREncoder_coresKeepTheBits compares the operations spread over the cores (attendWindowed, geluInto, conv3x3s2)
 // with the same arithmetic on one core, bit for bit, at several core counts, window sizes and row counts.
 func TestQwenASREncoder_coresKeepTheBits(t *testing.T) {
-	const D, heads = 24, 3
-	e := &QwenASREncoder{Cfg: QwenASRConfig{DModel: D, Heads: heads}}
+	const D, heads, cin, cout = 24, 3, 2, 16
+	e := &QwenASREncoder{Cfg: QwenASRConfig{DModel: D, Heads: heads, Downsample: cout}}
 	rng := rand.New(rand.NewPCG(51, 0))
 	random := func(n int) []float32 {
 		s := make([]float32, n)
@@ -76,20 +101,19 @@ func TestQwenASREncoder_coresKeepTheBits(t *testing.T) {
 				same("attention", att, serialAttendWindowed(q, k, v, n, D, heads, window, 0.35))
 			}
 
-			w, b := random(D), random(D)
 			got, want := slices.Clone(q), slices.Clone(q)
-			layerNormEps(got, w, b, n, D, 1e-5)
-			for r := range n {
-				layerNormRows(want[r*D:(r+1)*D], w, b, 1, D, 1e-5)
-			}
-			same("LayerNorm", got, want)
-
-			got, want = slices.Clone(q), slices.Clone(q)
 			e.geluInto(got)
 			for i := range want {
 				want[i] = e.gelu(want[i])
 			}
 			same("GELU", got, want)
+		}
+		for _, shape := range [][2]int{{1, 1}, {7, 5}, {128, 100}} {
+			H, W := shape[0], shape[1]
+			x, w, b := random(H*W*cin), random(cout*cin*9), random(cout)
+			e.conv[1].w, e.conv[1].b = w, b
+			got, Ho, Wo := e.conv3x3s2(x, cin, H, W, 1)
+			same("convolution", got, serialConv3x3s2(e, x, w, b, cin, cout, H, W, Ho, Wo))
 		}
 	}
 }

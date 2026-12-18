@@ -307,15 +307,16 @@ func (e *QwenASREncoder) gelu(v float32) float32 {
 	return float32(0.5 * float64(v) * (1 + math.Erf(float64(v)/math.Sqrt2)))
 }
 
-// conv3x3s2 is Conv2d(k=3, s=2, p=1) with bias and an exact GELU over x [H][W][cin] (HWC) with the conv i's weights [cout, cin, 3, 3]: output [Ho][Wo][cout].
+// conv3x3s2 is Conv2d(k=3, s=2, p=1) with bias and an exact GELU, its positions spread over the cores, over x [H][W][cin] (HWC) with the conv i's weights [cout, cin, 3, 3]: output [Ho][Wo][cout].
 func (e *QwenASREncoder) conv3x3s2(x []float32, cin, H, W, i int) ([]float32, int, int) {
 	cout := e.Cfg.Downsample
 	Ho, Wo := (H+1)/2, (W+1)/2
 	K := cin * 9
 	col := make([]float32, Ho*Wo*K)
-	for hh := range Ho {
-		for ww := range Wo {
-			dst := col[(hh*Wo+ww)*K : (hh*Wo+ww+1)*K]
+	parallelRows(Ho*Wo, func(r0, r1 int) {
+		for r := r0; r < r1; r++ {
+			hh, ww := r/Wo, r%Wo
+			dst := col[r*K : (r+1)*K]
 			for kh := range 3 {
 				hi := 2*hh - 1 + kh
 				if hi < 0 || hi >= H {
@@ -333,7 +334,7 @@ func (e *QwenASREncoder) conv3x3s2(x []float32, cin, H, W, i int) ([]float32, in
 				}
 			}
 		}
-	}
+	})
 	out := make([]float32, Ho*Wo*cout)
 	linalg.MatmulBT(col, e.conv[i].w, out, Ho*Wo, K, cout)
 	b := e.conv[i].b
@@ -364,12 +365,8 @@ func sinusoid(pos, channels int) []float32 {
 
 func layerNorm(x, w, b []float32, rows, dim int) { layerNormEps(x, w, b, rows, dim, 1e-5) }
 
-// layerNormEps is layerNorm in place at epsilon eps, the rows spread over the cores.
+// layerNormEps is layerNorm in place at epsilon eps.
 func layerNormEps(x, w, b []float32, rows, dim int, eps float64) {
-	parallelRows(rows, func(r0, r1 int) { layerNormRows(x[r0*dim:r1*dim], w, b, r1-r0, dim, eps) })
-}
-
-func layerNormRows(x, w, b []float32, rows, dim int, eps float64) {
 	for r := range rows {
 		row := x[r*dim : (r+1)*dim]
 		var mean float64
