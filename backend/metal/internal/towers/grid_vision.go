@@ -36,7 +36,7 @@ const (
 	gvkGlmOcr               // RMSNorm, per-head q/k RMSNorm, SiLU-gated MLP, 2-D RoPE, one segment per frame
 	gvkQwen25               // RMSNorm, SiLU-gated MLP, no patch bias, 2-D RoPE, windows except the full-attention blocks
 	gvkSiglip               // LayerNorm, GELU-tanh MLP, a fixed position table, no RoPE, one segment
-	gvkAudio                // LayerNorm, exact-GELU MLP, no RoPE: the Whisper-style encoder (audio_encoder.go)
+	gvkAudio                // LayerNorm, exact-GELU MLP, no RoPE: the Whisper-style and Qwen3-ASR encoders (audio_encoder.go, qwenasr_encoder.go)
 )
 
 func (k gvKind) gated() bool { return k == gvkGlmOcr || k == gvkQwen25 }

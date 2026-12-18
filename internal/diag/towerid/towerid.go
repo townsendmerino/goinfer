@@ -86,7 +86,7 @@ var whisperBackends = []string{"cuda", "metal"}
 
 // qwenASRBackends are the backends that serve Qwen3-ASR's encoder layers (multimodal.UseQwenASRDevice), declared here for the
 // same reason as whisperBackends.
-var qwenASRBackends = []string{"cuda"}
+var qwenASRBackends = []string{"cuda", "metal"}
 
 func (r *runner) device(family string) bool {
 	if r.backend == "cpu" {

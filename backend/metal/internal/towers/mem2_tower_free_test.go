@@ -109,6 +109,28 @@ func mem2Towers(t *testing.T) []mem2Tower {
 		return mem2Inst{d: a.g.d, fwd: func(i int) ([]float32, error) { return a.Forward(wspIn[i]) }, close: a.Close}
 	}})
 
+	asr, err := audio.LoadQwenASREncoder("../../../../testdata/qwen3asr-tiny")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var asrIn [][]float32
+	for _, n := range []int{9, 40, 120} {
+		h := make([]float32, n*asr.Cfg.DModel)
+		for i := range h {
+			h[i] = float32(rng.NormFloat64())
+		}
+		asrIn = append(asrIn, h)
+	}
+	towers = append(towers, mem2Tower{"qwen3-asr", 3, func(t *testing.T) mem2Inst {
+		a, err := NewQwenASRTower(asr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return mem2Inst{d: a.g.d, fwd: func(i int) ([]float32, error) {
+			return a.Layers(asrIn[i], len(asrIn[i])/asr.Cfg.DModel, 26)
+		}, close: a.Close}
+	}})
+
 	grids := gvGrids[:3] // 16, 48 and 60 patches
 	for _, gc := range []struct {
 		name string
