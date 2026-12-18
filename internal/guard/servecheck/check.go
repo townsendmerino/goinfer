@@ -303,10 +303,11 @@ func (c *Client) SharedPreamble(ctx context.Context, model string) Result {
 	return res
 }
 
-// modelEntry is what SharedPreamble reads of a /v1/models row.
+// modelEntry is what SharedPreamble and ToolsForced read of a /v1/models row.
 type modelEntry struct {
-	ID      string `json:"id"`
-	KVShare string `json:"kv_share"`
+	ID             string `json:"id"`
+	KVShare        string `json:"kv_share"`
+	ForcedToolCall string `json:"forced_tool_call"`
 }
 
 // modelInfo is /v1/models' row for model; a failed request or a list that does not name it is an error.
@@ -847,6 +848,9 @@ func (c *Client) toolCall(ctx context.Context, body map[string]any, res Result) 
 		res.Detail = fmt.Sprintf("model answered without calling the tool (finish_reason=%q) — "+
 			"too small for tool use, or its template has no tool section",
 			out.Choices[0].FinishReason)
+		if text := callAsText(out.Choices[0].Message.Content, offeredNames(body)); text != "" {
+			res.Detail = fmt.Sprintf("no tool call: the model %s (finish_reason=%q)", text, out.Choices[0].FinishReason)
+		}
 		return toolCallInfo{}, res
 	}
 	call := toolCallInfo{id: calls[0].ID, name: calls[0].Function.Name, args: calls[0].Function.Arguments}

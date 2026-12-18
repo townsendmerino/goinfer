@@ -131,6 +131,9 @@ func (c *Client) ToolsAgent(ctx context.Context, model string, budget time.Durat
 	msg := out.Choices[0].Message
 	if len(msg.ToolCalls) == 0 {
 		res.Detail = fmt.Sprintf("no tool call for %s: finish_reason=%q, replied %q", what, out.Choices[0].FinishReason, trunc(msg.Content, 80))
+		if text := callAsText(msg.Content, offered); text != "" {
+			res.Detail += "; the model " + text
+		}
 		return res
 	}
 	call := msg.ToolCalls[0]
