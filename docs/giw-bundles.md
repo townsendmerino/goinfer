@@ -87,7 +87,9 @@ A `.giw` is a cache of its source, so the format has **one version at a time**. 
   sidecar**, because another build may be using it; each is as large as the model, so remove the ones for versions you no
   longer run (`ls <model>.*.giw`; `goinfer-chat cache prune-sidecars` lists those under the pull cache, and `-apply`
   deletes them, each with the files written beside it under its name: `.verified`, `.lora.json`, `.wscales` and any
-  moved-aside `.replaced-*` copy, including ones whose sidecar is already gone).
+  moved-aside `.replaced-*` copy, including ones whose sidecar is already gone). A load that has just written a sidecar
+  in the pull cache says so when the old-version ones there take more than 1 GiB. It only says so: deleting them stays
+  your call.
 - **A hand-built or embedded bundle is refused.** A `.giw` named with `--model`, or built into a binary, has no
   source for the loader to rebuild from. It fails with `format vN, this build reads v19 — delete the sidecar (it
   rebuilds) or rebuild with go run ./cmd/prequant …`, and has to be rebuilt with `cmd/prequant`.
