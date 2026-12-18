@@ -1,0 +1,12 @@
+ok   clean cell: valid (want valid)
+ok   compressed above 0: void-compressed (want void-compressed)
+ok   compressed_peak above 0 alone: void-compressed (want void-compressed)
+ok   swap-outs +1: void-swapout (want void-swapout)
+ok   one failed read: void-unread (want void-unread)
+ok   samples short by 3: void-unread (want void-unread)
+ok   samples short by 2 is read: valid (want valid)
+ok   no sample at all: void-unread (want void-unread)
+ok   no result: void-nooutput (want void-nooutput)
+ok   capped context: void-capped (want void-capped)
+ok   smoke start under the terms: void-start (want void-start)
+SELFTEST PASS 11 of 11

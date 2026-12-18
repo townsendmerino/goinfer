@@ -1,0 +1,4 @@
+cell  1 block  1 A 22:01:48 valid          fwd  181.40 ms/tok  ttft  213547.9 ms  page-outs +418 swap-outs +0 reclaimable 10260 MiB load 2.55  process compressed max 0 peak 0 B over 221 samples
+cell  2 block  1 B 22:06:46 valid          fwd  179.58 ms/tok  ttft   57206.7 ms  page-outs +278 swap-outs +0 reclaimable 10203 MiB load 3.40  process compressed max 0 peak 0 B over 65 samples
+pair block 1: A 181.40 B 179.58  B-A -1.82 ms/tok  B/A 0.990
+PT7 GRADE NOT ANSWERED for A against B: 1 valid pairs of the 6 registered; the valid values are quoted | valid cells: A n=1 median 181.40 (181.40-181.40) ms/tok; B n=1 median 179.58 (179.58-179.58) ms/tok; T n=0 | matched B-A ms/tok over 1 valid pairs: -1.82, median -1.82 | T (the 225 ms rule of 2026-12-11): fewer than six valid cells, not answered | cells not valid, listed and not averaged (0 of 2): none
