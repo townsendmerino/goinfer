@@ -35,8 +35,11 @@ func (l PressureLevel) String() string {
 type PressureSample struct {
 	Level PressureLevel
 
-	// SwapInBytes and SwapOutBytes are monotonic cumulative OS swap-in and swap-out byte counts.
+	// SwapInBytes and SwapOutBytes are monotonic cumulative OS swap-in and swap-out byte counts. On Linux with zram beside
+	// swap partitions they cover the partitions alone, and SwapIOSource names them: zram is RAM. Counts from different
+	// sources are not comparable.
 	SwapInBytes, SwapOutBytes int64
+	SwapIOSource              string
 	SwapIOKnown               bool
 
 	// SwapUsedBytes and SwapTotalBytes are system swap usage and configured capacity (SwapTotalBytes is 0
@@ -45,6 +48,9 @@ type PressureSample struct {
 	SwapUsedBytes, SwapTotalBytes int64
 	SwapKnown                     bool
 	ZramOnly                      bool
+	// DiskSwapUsedBytes is the swap in use on devices other than zram (Linux; not known elsewhere).
+	DiskSwapUsedBytes int64
+	DiskSwapUsedKnown bool
 
 	// SelfSwapBytes is the swap this process and its descendants hold. ReadPressure does not fill it; a caller that trips on
 	// it does, from SelfSwapReader.
