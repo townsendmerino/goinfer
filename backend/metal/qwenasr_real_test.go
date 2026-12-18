@@ -1,4 +1,4 @@
-//go:build darwin
+//go:build darwin && goinfer_testhooks
 
 package metal
 
@@ -109,11 +109,14 @@ func TestQwenASR_metalLayersMatchTheCPU(t *testing.T) {
 		}
 	}
 
-	m, err := decoder.Load(dir, decoder.Options{Backend: "metal"})
+	m, err := decoder.Load(dir, decoder.Options{Backend: "metal", Quant: "int4"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer m.Close()
+	if m.ResidentForwardForTest() == nil {
+		t.Fatal("the int4 decoder did not go resident on Metal: the transcriptions below would compare the CPU decoder")
+	}
 	tk, err := tokenizer.Load(filepath.Join(dir, "tokenizer.json"))
 	if err != nil {
 		t.Fatal(err)

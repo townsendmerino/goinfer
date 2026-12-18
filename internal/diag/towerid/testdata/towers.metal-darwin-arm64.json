@@ -139,6 +139,13 @@
         "device": true,
         "values": 48000,
         "sha256": "28232a9495e62f8d67b7aabf1b4f2b59d73ab6c5c4cf5106e6761f59896d67e5"
+      },
+      {
+        "family": "qwen3-asr",
+        "input": "T=200 valid=150 n=20",
+        "device": true,
+        "values": 480,
+        "sha256": "374f1e24d2e5c4da029eba1480bd6df402abc5ab955f381051d442c2da7c0ca5"
       }
     ]
   }
