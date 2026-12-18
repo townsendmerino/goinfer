@@ -400,15 +400,8 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 			mode = QuantInt8I8
 		}
 		rowInto := func(r int, dst []float32) error { return ggufRowFiltered(&h, name, into, rowSrc(r), dst) }
-		// Phi-3's fused qkv/gate_up split: the same skip-row4-only scope as streamMat. It is not routed through the
-		// isBatchedProjTensor naming convention (GGUF's own fused-tensor special case), so there is no needCanonical or
-		// repacked-only branch here.
-		var wm linalg.WeightMat
-		if skipRow4 {
-			wm, err = h.StreamQuantizedSkipRow4(rows, in, mode, rowInto)
-		} else {
-			wm, err = h.StreamQuantized(rows, in, mode, rowInto)
-		}
+		// Each piece is a Q/K/V or gate/up projection, so it takes their layout policy.
+		wm, err := h.StreamQuantizedBatchedProj(rows, in, mode, needCanonical, skipRow4, rowInto)
 		if q4k && err == nil && sink == nil {
 			w.NoteKQuant(g, name, wm, in, rowSrc)
 		}
