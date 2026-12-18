@@ -32,6 +32,17 @@ and the 192 quiet clips 290 windows for 198 and 116 s for 89 (567 windows and 19
 507 to 28 of 5,425, against 31 with no VAD. Leaving the earlier text out after a pause made no difference that counts (29). The worst case, a short sound after every 2 s of cut pause, is about 13 times the windows
 of the same clip with no VAD (600 s: about 260 against 20), bounded by `speechMaxSeconds`.
 
-**What it does not cover.** The early stop can also come in unbroken speech, where there is no pause to split at: one clip of 2,536 in
-`docs/measurements/is-c1-vad-window-2026-12/RESULTS.md` lost 22 of its 24 s that way with the VAD on. That check failed its clean-speech bar, so
-the VAD stays off unless a request asks for it.
+## Going on after an early stop
+
+The same early stop comes, rarely, in unbroken speech, where there is no pause to split at: in
+`docs/measurements/is-c1-vad-window-2026-12/RESULTS.md` one clip of 2,536 lost 22 of its 24 s that way, with the VAD on. With a VAD's spans the loop can tell, since it knows
+where the speech is. `TranscribeOptions.SpeechResume`: when a window's text ends on a single timestamp and more than that much speech is left in
+the window after it, the next window starts at the timestamp (`internal/runtime/whisper/speechspans.go:speechMap.resume`). A window that ends on a pair of
+timestamps already goes on from there. Without spans nothing changes.
+
+**`SpeechResumeLeft` is 3 s of speech.** A complete text's last timestamp can be early: over the 5,762 single utterances, quiet clips and
+readings the earlier checks used, complete texts left up to 1.9 s. More than 3 s was left in two. One is the clip
+above, which comes back whole. In the other (`6345-93306-0022`) Whisper had skipped the clip's start and put its timestamps 4 s early, so going on writes
+its last 20 words twice.
+
+**The least advance is 1 s** (`resumeMin`), which bounds the windows a clip can take. A text that ends sooner is passed over as before.
