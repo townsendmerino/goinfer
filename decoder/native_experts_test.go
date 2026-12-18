@@ -175,8 +175,8 @@ func TestNativeExperts_fitPricesStoredBytes(t *testing.T) {
 	if stored == 0 {
 		t.Fatal("the tiny native rewrite holds no native expert tensor")
 	}
-	pt, pe, pn := estimateGGUFWeightBreakdownWith(path, quantInt8I8, false, false, nil)
-	nt, ne, nn := estimateGGUFWeightBreakdownWith(path, quantInt8I8, false, true, nil)
+	pt, pe, pn := estimateGGUFWeightBreakdownWith(path, quantInt8I8, true, false, false, nil)
+	nt, ne, nn := estimateGGUFWeightBreakdownWith(path, quantInt8I8, true, false, true, nil)
 	if pn != 0 {
 		t.Errorf("without NativeExperts, %d bytes priced as native", pn)
 	}

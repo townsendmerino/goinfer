@@ -28,13 +28,10 @@ go run ./cmd/serve --model ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
 > there was int8int8 with per-32 scales, which Metal declines, so it ran on the CPU. An explicit `--quant` is kept, and WebGPU
 > loads int8int8 with per-32 scales, on the CPU.
 >
-> **`int4` is not the smallest option everywhere.** On Apple Silicon and non-VNNI amd64 hosts, the
-> loader keeps a second, repacked copy of the int4 nibbles beside the canonical ones (the layout
-> the fast NEON/AVX2 kernels need), so `int4` measures ~1.25 bytes/element resident against
-> `int8int8`'s ~1.02 — **more** RAM, not less, on exactly those platforms (`decoder/fitguard.go`).
-> `int4` is still the default there, for speed, not for RAM: if RAM is the constraint on Apple
-> Silicon, `int8int8` is the smaller choice, not the fallback for "more accuracy, more RAM" its
-> name suggests.
+> **`int4` is the smallest of the usual quants on `--backend cpu`.** The loader keeps one copy of each int4 matrix, in the layout
+> the CPU's kernel reads: about 0.56 bytes per element, against `int8int8`'s ~1.02. A load for another backend on an arm64 host
+> can keep the original nibbles beside that layout, for a CPU fallback, and then holds about 1.1 bytes per element, more than
+> `int8int8`. The memory check prices whichever the load will keep (`decoder/fitguard.go:quantBytesPerElemFor`).
 >
 > **On `--backend cpu` on Apple Silicon, `int4` is now the right default for speed, not the wrong
 > one.** A 2026-08-22 measurement (below, kept for the record) found `int8int8` ~60% faster than
@@ -44,8 +41,8 @@ go run ./cmd/serve --model ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
 > shipped (`docs/completed/task-w4a8-neon-bandwidth.md`) and the ranking flipped: measured on the same M1 Pro,
 > goinfer commit `a11c56b` (2026-08-24), `int4` now decodes **at or above `int8int8`'s speed** (1.5B:
 > 39.1-40.7 vs 37.56 tok/s; 0.5B: 81.9-83.75 vs 85.25 tok/s) — see `docs/benchmarks.md` for the full
-> table. `int8int8` is still the higher-accuracy AND (on this platform) lower-RAM choice if either
-> matters more than speed.
+> table. `int8int8` is still the higher-accuracy choice; on `--backend cpu` it is no longer the
+> smaller one (above).
 
 **Where a model comes from.** `--model` takes a `.gguf` or `.giw` file, a checkpoint directory
 (`config.json`, the tokenizer and safetensors weights), or a HuggingFace reference. `hf:<owner>/<repo>:<quant>`
