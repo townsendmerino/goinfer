@@ -331,7 +331,7 @@ func (a *weightAlias) concatQ5KOn(line string, d *Device, kq *decoder.KQuantRead
 }
 
 // concatInt8CodesOn binds wms's int8 codes as ONE no-copy buffer when they form a single contiguous, 16-byte-aligned run
-// in the .giw mapping.
+// in the .giw mapping, as a metal-target file lays out q|k|v and gate|up (giwcodec.Writer.FusedGroup).
 func (a *weightAlias) concatInt8CodesOn(line string, d *Device, wms []*linalg.WeightMat) (Buffer, bool) {
 	if a == nil || len(wms) == 0 {
 		return Buffer{}, false
@@ -353,6 +353,7 @@ func (a *weightAlias) concatInt8CodesOn(line string, d *Device, wms []*linalg.We
 		if i > 0 {
 			prev := parts[i-1]
 			if uintptr(unsafe.Pointer(&prev[0]))+uintptr(len(prev)) != uintptr(unsafe.Pointer(&raw[0])) {
+				a.nonAdjacent++
 				return Buffer{}, false
 			}
 		}
@@ -364,6 +365,7 @@ func (a *weightAlias) concatInt8CodesOn(line string, d *Device, wms []*linalg.We
 	if !ok || off%16 != 0 {
 		return Buffer{}, false
 	}
+	a.groups++
 	a.int8Tensors += len(wms)
 	a.int8Bytes += int64(total)
 	return d.NewBufferNoCopyOn(line, base, n).At(off), true
@@ -544,7 +546,7 @@ func (a *weightAlias) summary() string {
 		float64(a.scaleBytes)/(1<<20), q4kPart, a.copied, a.declined, a.nonAdjacent, a.f16Converted)
 	if a.groups == 0 && a.nonAdjacent > 0 {
 		line += fmt.Sprintf("[metal] note: %s's fused weight groups are not in the layout Metal binds (a file not written with "+
-			"-target metal), so they were copied at load — rebuild it with prequant -target metal to alias them too\n",
+			"-target metal, or an int8 one from before its groups were laid out), so they were copied at load — rebuild it with prequant -target metal to alias them too\n",
 			filepath.Base(a.sourcePath()))
 	}
 	return line
