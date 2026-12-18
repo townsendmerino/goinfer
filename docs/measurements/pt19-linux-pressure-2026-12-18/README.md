@@ -128,9 +128,9 @@ its start. In `thrash`, with zswap left on, zswap also held up to 1.2 GiB, which
 a swap device 85% full and filling; the zram-only path; WARN with 64 MiB of swap I/O as the first trip; any trip of the load guard; any other
 model, or a GPU backend.
 
-### Two findings, recorded and not acted on
+### Two findings
 
-Neither breaks a rule in guards.md, so neither is graded a defect.
+Neither broke a rule in guards.md at the time, so neither is graded a defect. The first has since been acted on (run 3, below).
 
 1. **A neighbour's swapping to RAM closes a healthy server.** In `swapout` and `swapin` only the hog was over its limit. The server swapped nothing, its
    own cgroup's PSI stayed at 0.0%, and its requests took their usual 6 to 9 s until the trip. The guard then refused every request for about a minute each time,
@@ -140,3 +140,16 @@ Neither breaks a rule in guards.md, so neither is graded a defect.
    and one request took 64.0 s, against 6 to 9 s normally. PSI peaked at 6.9% and nothing tripped. A likely cause, not tested: PSI is averaged over the
    busy CPUs, so one thread waiting for a page while 15 others run reads about 6%. The server's per-request memory check did act, answering
    413 to the next 23 requests.
+
+## Run 3, registered 2026-12-18 before it runs: the rule after finding 1
+
+The maintainer approved a change for finding 1 on 2026-12-18: with zram beside a disk partition, the serving guard's I/O-rate trips read the
+partition's own counters and its 4,096 MB trip the partition's own use. Run 3 is the same script, steps, hog, limits and caps, on the `serve` built
+from the branch that makes the change. It is graded with `grade.py --zram-not-disk`.
+
+- **Must hold:** the startup line names the partition; `control`, `fit`, `swapout` and `swapin` do not trip and answer no 503; `psi` and
+  `thrash` trip on PSI, clear by themselves within 35 s of calm, and the next request gets a 200.
+- **Red:** a trip in any of the first four; no trip in `psi` or `thrash` while PSI is past its threshold in three samples in a row; no clear; no 200.
+  If `thrash` does not pass the PSI threshold it is `not-reached`, and the run is PARTIAL.
+- **Void** as before, and also if the disk partition's swap use moves during the run.
+- The grader's new mode was checked against run 2, which ran under the old rule: it grades `swapout` and `swapin` there `red-false-trip`.
