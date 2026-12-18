@@ -169,7 +169,7 @@ func (q *QwenASRAudio) Close() {
 	}
 }
 
-// Encoder lazily loads the Qwen3-ASR audio encoder and attaches any available device for its layers.
+// Encoder lazily loads the Qwen3-ASR audio encoder and attaches a device encoder when this binary has one.
 func (q *QwenASRAudio) Encoder() (*audio.QwenASREncoder, error) {
 	q.once.Do(func() {
 		q.Enc, q.err = audio.LoadQwenASREncoder(q.Dir)

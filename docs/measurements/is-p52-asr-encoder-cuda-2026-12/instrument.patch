@@ -1,0 +1,236 @@
+diff --git a/backend/cuda/internal/towers/p52_profile_test.go b/backend/cuda/internal/towers/p52_profile_test.go
+new file mode 100644
+index 000000000..31a88a4f8
+--- /dev/null
++++ b/backend/cuda/internal/towers/p52_profile_test.go
+@@ -0,0 +1,105 @@
++//go:build cuda && realckpt
++
++package towers
++
++import (
++	"encoding/json"
++	"fmt"
++	"os"
++	"path/filepath"
++	"slices"
++	"testing"
++	"time"
++
++	"github.com/townsendmerino/goinfer/internal/audio"
++	"github.com/townsendmerino/goinfer/internal/testgate"
++	"github.com/townsendmerino/goinfer/multimodal"
++)
++
++// TestP52Profile times each stage of one Qwen3-ASR request up to the audio embeddings, per clip, as the server runs it: P52_DIR,
++// P52_CLIPS, P52_OUT; P52_CLASSES=1 drains the queue between kernel classes; P52_CPU=1 leaves the layers on the CPU.
++func TestP52Profile(t *testing.T) {
++	testgate.RequireHeavy(t)
++	files, _ := filepath.Glob(filepath.Join(os.Getenv("P52_CLIPS"), "*.wav"))
++	slices.Sort(files)
++	if len(files) != 73 {
++		t.Fatalf("%d clips", len(files))
++	}
++	ms := func(d time.Duration) float64 { return float64(d.Microseconds()) / 1000 }
++	t0 := time.Now()
++	enc, err := audio.LoadQwenASREncoder(os.Getenv("P52_DIR"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer enc.Close()
++	load := ms(time.Since(t0))
++	t0 = time.Now()
++	d, err := NewQwenASRTower(enc, testPTX())
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer d.Close()
++	enc.SetDevice(d)
++	t.Logf("load %.0f ms, device build %.0f ms, %d weight bytes", load, ms(time.Since(t0)), d.WeightBytes())
++	classes := os.Getenv("P52_CLASSES") == "1"
++	f, err := os.Create(os.Getenv("P52_OUT"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer f.Close()
++	// The first clip runs twice at the start (its first-call cost), then every clip in order, then the first again.
++	order := append([]int{0, 0}, make([]int, 0, len(files)+1)...)
++	for i := range files {
++		order = append(order, i)
++	}
++	order = append(order, 0)
++	for k, i := range order {
++		raw, err := os.ReadFile(files[i])
++		if err != nil {
++			t.Fatal(err)
++		}
++		t0 := time.Now()
++		wav, err := multimodal.ParseAudio(raw)
++		if err != nil {
++			t.Fatal(err)
++		}
++		samples := wav.Decode()
++		parse := time.Since(t0)
++		t0 = time.Now()
++		ft, err := audio.QwenASRFeatures(samples)
++		if err != nil {
++			t.Fatal(err)
++		}
++		mel := time.Since(t0)
++		acc := map[string]float64{}
++		var last time.Time
++		audio.P52Mark = func(p string) {
++			now := time.Now()
++			if p != "" {
++				acc[p] += float64(now.Sub(last).Nanoseconds()) / 1e6
++			}
++			last = now
++		}
++		if classes {
++			d.g.ops.startProf()
++		}
++		t0 = time.Now()
++		_, n, err := enc.Forward(ft.Data, ft.T, ft.Valid)
++		total := time.Since(t0)
++		if err != nil {
++			t.Fatal(err)
++		}
++		rec := map[string]any{"k": k, "clip": filepath.Base(files[i]), "lap": k >= 2 && k < 2+len(files), "sec": float64(len(samples)) / 16000, "chunks": ft.T / 100, "rows": n,
++			"parse": ms(parse), "mel": ms(mel), "encoder": ms(total), "phases": acc}
++		if classes {
++			p := d.g.ops.stopProf()
++			c := map[string]float64{}
++			for j := range nTowerClass {
++				c[towerClassNames[j]] = ms(p.acc[j])
++			}
++			rec["classes"], rec["gemm_flops"], rec["attn_flops"] = c, p.gemmFLOPs, p.attnFLOPs
++		}
++		j, _ := json.Marshal(rec)
++		fmt.Fprintln(f, string(j))
++	}
++}
+diff --git a/backend/cuda/internal/towers/qwenasr_encoder.go b/backend/cuda/internal/towers/qwenasr_encoder.go
+index ba94f3df6..db377db8c 100644
+--- a/backend/cuda/internal/towers/qwenasr_encoder.go
++++ b/backend/cuda/internal/towers/qwenasr_encoder.go
+@@ -94,12 +94,19 @@ func (t *QwenASRTower) Layers(h []float32, n, window int) ([]float32, error) {
+ 	var out []float32
+ 	err := t.g.ops.do(func() error {
+ 		o, a := t.g.ops, t.g
+-		defer o.releaseScratch()
++		mark := func(string) {}
++		if audio.P52Mark != nil {
++			mark = audio.P52Mark
++		}
++		mark("layers.call_overhead")
++		defer func() { mark("layers.copy"); o.releaseScratch(); mark("layers.release") }()
+ 		x, xn := o.af(n*D), o.af(n*D)
+ 		regs := &towerRegs{x: x, xn: xn, q: o.af(n * D), k: o.af(n * D), v: o.af(n * D), ctx: o.af(n * D), tmp: o.af(n * D), mid: o.af(n * F)}
++		mark("layers.alloc")
+ 		if e := gpu.Upload(x, h); e != nil {
+ 			return e
+ 		}
++		mark("layers.upload")
+ 		env := &towerWalkEnv{geluErf: t.gelu, segs: segs}
+ 		prog := audio.QwenASRProgram(t.cfg)
+ 		for li := range t.layers {
+@@ -108,11 +115,15 @@ func (t *QwenASRTower) Layers(h []float32, n, window int) ([]float32, error) {
+ 			}
+ 		}
+ 		o.layerNorm(x, t.lnW, t.lnB, xn, n, D, a.eps)
++		mark("layers.launch")
+ 		if e := o.finish(); e != nil {
+ 			return e
+ 		}
++		mark("layers.wait")
+ 		out = make([]float32, n*D)
+-		return gpu.Download(xn, out)
++		e := gpu.Download(xn, out)
++		mark("layers.download")
++		return e
+ 	})
+ 	if err != nil {
+ 		return nil, fmt.Errorf("cuda: Qwen3-ASR encoder: %w", err)
+diff --git a/internal/audio/p52_points.go b/internal/audio/p52_points.go
+new file mode 100644
+index 000000000..218271f98
+--- /dev/null
++++ b/internal/audio/p52_points.go
+@@ -0,0 +1,10 @@
++package audio
++
++// P52Mark is the IS-P52 profile's phase clock, nil outside it. Not for commit to main.
++var P52Mark func(phase string)
++
++func p52(phase string) {
++	if P52Mark != nil {
++		P52Mark(phase)
++	}
++}
+diff --git a/internal/audio/qwen3asr_encoder.go b/internal/audio/qwen3asr_encoder.go
+index ca4bb4c23..eabdb89c4 100644
+--- a/internal/audio/qwen3asr_encoder.go
++++ b/internal/audio/qwen3asr_encoder.go
+@@ -197,11 +197,15 @@ func postCNN(l int) int {
+ 
+ // Forward runs the encoder and projector over feats [128][T] (T a multiple of 100) with `valid` real frames, and returns the audio embeddings [n][OutputDim] and n.
+ func (e *QwenASREncoder) Forward(feats []float32, T, valid int) ([]float32, int, error) {
++	p52("")
+ 	h, n, err := e.Tower(feats, T, valid)
+ 	if err != nil {
+ 		return nil, 0, err
+ 	}
+-	return e.project(h, n), n, nil
++	p52("layers.call_overhead")
++	out := e.project(h, n)
++	p52("projector")
++	return out, n, nil
+ }
+ 
+ // Tower is the encoder without the projector (the reference's audio_tower output): [n][DModel].
+@@ -237,6 +241,7 @@ func (e *QwenASREncoder) Tower(feats []float32, T, valid int) ([]float32, int, e
+ 		for m := range c.MelBins {
+ 			copy(x[m*chunk:(m+1)*chunk], feats[m*T+ch*chunk:m*T+(ch+1)*chunk])
+ 		}
++		p52("front.chunk_copy")
+ 		cur, hh, ww := x, c.MelBins, chunk
+ 		cin := 1
+ 		for i := range 3 {
+@@ -252,8 +257,10 @@ func (e *QwenASREncoder) Tower(feats []float32, T, valid int) ([]float32, int, e
+ 				}
+ 			}
+ 		}
++		p52("front.flatten")
+ 		emb := make([]float32, steps*D)
+ 		linalg.MatmulBT(rows, e.convOutW, emb, steps, c.Downsample*e.hf, D)
++		p52("front.conv_out")
+ 		for t := range steps {
+ 			pos := t
+ 			if e.defect == qwenASREncDefectGlobalPos {
+@@ -270,6 +277,7 @@ func (e *QwenASREncoder) Tower(feats []float32, T, valid int) ([]float32, int, e
+ 				n++
+ 			}
+ 		}
++		p52("front.positions")
+ 	}
+ 	if n == 0 {
+ 		return nil, 0, fmt.Errorf("audio: no audio positions")
+@@ -334,8 +342,10 @@ func (e *QwenASREncoder) conv3x3s2(x []float32, cin, H, W, i int) ([]float32, in
+ 			}
+ 		}
+ 	}
++	p52(fmt.Sprintf("front.conv%d.im2col", i+1))
+ 	out := make([]float32, Ho*Wo*cout)
+ 	linalg.MatmulBT(col, e.conv[i].w, out, Ho*Wo, K, cout)
++	p52(fmt.Sprintf("front.conv%d.matmul", i+1))
+ 	b := e.conv[i].b
+ 	for r := range Ho * Wo {
+ 		row := out[r*cout : (r+1)*cout]
+@@ -343,6 +353,7 @@ func (e *QwenASREncoder) conv3x3s2(x []float32, cin, H, W, i int) ([]float32, in
+ 			row[j] = e.gelu(row[j] + b[j])
+ 		}
+ 	}
++	p52(fmt.Sprintf("front.conv%d.gelu", i+1))
+ 	return out, Ho, Wo
+ }
+ 
