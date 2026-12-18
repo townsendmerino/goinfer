@@ -45,7 +45,7 @@ extern "C" __global__ void __launch_bounds__(256) gemm_f32_wide(const float* __r
             Ws[(c + 3) * GW_LD + r] = w.w;
         }
         __syncthreads();
-#pragma unroll
+#pragma unroll 4
         for (int k = 0; k < GW_K; ++k) {
             float a[8], w[8];
 #pragma unroll

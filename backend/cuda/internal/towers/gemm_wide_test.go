@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
+	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
 // TestGEMMWideTakes is the shape rule at 40 multiprocessors, and at a count the device does not give.
@@ -41,7 +42,13 @@ func TestTowerGEMMWide_bitsMatchNarrow(t *testing.T) {
 		}
 		return x
 	}
-	wide := uintptr(o.gemmWide.Ptr())
+	var launched []uintptr
+	testgate.SetForTest(t, &gpu.TraceForTest, func(e gpu.TraceEvent) {
+		if e.Op == gpu.TraceLaunch {
+			launched = append(launched, e.Pipe)
+		}
+	})
+	wide := o.gemmWide.Ptr()
 	taken := 0
 	for _, s := range [][3]int{{128, 128, 16}, {256, 384, 64}, {65, 127, 48}, {1, 1, 16}, {129, 130, 32}, {3000, 768, 240}, {1500, 768, 768}, {1500, 3072, 768}, {1500, 5120, 1280}} {
 		M, N, K := s[0], s[1], s[2]
@@ -50,9 +57,18 @@ func TestTowerGEMMWide_bitsMatchNarrow(t *testing.T) {
 		if takes {
 			taken++
 		}
-		for _, form := range []string{"gemm", "bias", "bias+add"} {
+		for _, form := range []struct {
+			name    string
+			noBias  bool
+			add     bool
+			plan    func(M, N, K int) (Pipeline, LaunchConfig)
+			through func(a, w, bias, out, tmp Buffer)
+		}{
+			{"gemm", true, false, o.vit.GEMMF32BiasPlan, func(a, w, _, out, _ Buffer) { o.gemm(a, w, out, M, N, K) }},
+			{"gemmBias", false, false, o.vit.GEMMF32BiasPlan, func(a, w, bias, out, _ Buffer) { o.gemmBias(a, w, bias, out, M, N, K) }},
+			{"gemmBiasAdd", false, true, o.vit.GEMMF32BiasAddPlan, func(a, w, bias, out, tmp Buffer) { o.gemmBiasAdd(a, w, bias, out, tmp, M, N, K) }},
+		} {
 			direct, helper, want := make([]float32, M*N), make([]float32, M*N), make([]float32, M*N)
-			var launched []uintptr
 			if err := o.do(func() error {
 				defer o.releaseScratch()
 				ab, wb, bb, tmp := o.af(len(a)), o.af(len(w)), o.af(len(b)), o.af(len(r))
@@ -65,29 +81,15 @@ func TestTowerGEMMWide_bitsMatchNarrow(t *testing.T) {
 						return err
 					}
 				}
-				bias, plan := bb, o.vit.GEMMF32BiasPlan
-				if form == "gemm" {
+				bias := bb
+				if form.noBias {
 					bias = o.zeroBias
-				} else if form == "bias+add" {
-					plan = o.vit.GEMMF32BiasAddPlan
 				}
-				p, cfg := plan(M, N, K)
+				p, cfg := form.plan(M, N, K)
 				o.launch(p, cfg, Arg(ab), Arg(wb), Arg(bias), Arg(ref), i32(int32(M)), i32(int32(N)), i32(int32(K)))
-				o.gemmWideTo(ab, wb, bias, d, M, N, K, form == "bias+add")
-				gpu.TraceForTest = func(e gpu.TraceEvent) {
-					if e.Op == gpu.TraceLaunch {
-						launched = append(launched, e.Pipe)
-					}
-				}
-				defer func() { gpu.TraceForTest = nil }()
-				switch form {
-				case "gemm":
-					o.gemm(ab, wb, h, M, N, K)
-				case "bias":
-					o.gemmBias(ab, wb, bb, h, M, N, K)
-				default:
-					o.gemmBiasAdd(ab, wb, bb, h, tmp, M, N, K)
-				}
+				o.gemmWideTo(ab, wb, bias, d, M, N, K, form.add)
+				launched = nil
+				form.through(ab, wb, bb, h, tmp)
 				if err := o.finish(); err != nil {
 					return err
 				}
@@ -104,7 +106,7 @@ func TestTowerGEMMWide_bitsMatchNarrow(t *testing.T) {
 				t.Fatal(err)
 			}
 			if len(launched) != 1 || (launched[0] == wide) != takes {
-				t.Errorf("%v %s: the helper launched %x; the wide kernel is %x and takes the shape: %v", s, form, launched, wide, takes)
+				t.Errorf("%v %s: the helper launched %x; the wide kernel is %x and takes the shape: %v", s, form.name, launched, wide, takes)
 			}
 			for name, got := range map[string][]float32{"kernel": direct, "helper": helper} {
 				bad := 0
@@ -114,7 +116,7 @@ func TestTowerGEMMWide_bitsMatchNarrow(t *testing.T) {
 					}
 				}
 				if bad > 0 {
-					t.Errorf("%v %s: %d of %d outputs of the wide %s differ from the narrow kernel's", s, form, bad, len(got), name)
+					t.Errorf("%v %s: %d of %d outputs of the wide %s differ from the narrow kernel's", s, form.name, bad, len(got), name)
 				}
 			}
 		}
