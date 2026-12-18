@@ -160,6 +160,11 @@ type Weights struct {
 	// GGUF is the load's mapping when weights alias it (Options.NativeExperts's native-kind experts, a q4k heap load's
 	// contiguous K-quant projections), held until Model.Close; nil for any other load.
 	GGUF *gguf.GGUFFile
+
+	// QKPairs reports that the q/k projections are in llama.cpp's order, rotary pairs in adjacent rows, with
+	// Arch.RoPEInterleave set to match, on a family whose weights are otherwise half-split. Keys cached by such a model
+	// have that order too. HalfSplitQK undoes it.
+	QKPairs bool
 }
 
 // MatmulWeights returns every quantizable matrix in the bundle (the projections,

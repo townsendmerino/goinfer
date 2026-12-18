@@ -50,6 +50,10 @@ func (s *Session) snapshot(id string, f16ByteAsF32 bool) []byte {
 		}
 		adapterName = c.lora.name
 	}
+	if s.m.w.QKPairs { // the format records no key order: every snapshot is half-split
+		kv = kv.CloneKeys()
+		kv.SwapKeyOrder(false)
+	}
 	return giwkv.Encode(kv, id, adapterName, tokens, f16ByteAsF32)
 }
 
@@ -91,6 +95,11 @@ func (m *Model) LoadSession(data []byte, wantID string) (*Session, error) {
 	})
 	if err != nil {
 		return nil, err
+	}
+	if m.w.QKPairs {
+		own := ref.c.CloneKeys() // the decoded rows may be slices of data
+		own.SwapKeyOrder(true)
+		ref.c = *own
 	}
 	ref.lora = lora
 	return &Session{m: m, cache: ref, tokens: tokens, kvAdapter: lora}, nil
