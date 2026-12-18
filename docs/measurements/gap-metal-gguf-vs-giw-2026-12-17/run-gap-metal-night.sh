@@ -91,7 +91,7 @@ SMETAL=$BIN/serve-metal-$HEAD_SHA
 [ -x "$SMETAL" ] || (cd "$SRC_TREE/backend/metal" && CGO_ENABLED=0 go build -o "$SMETAL" ./cmd/serve) || setup_err "serve-metal build error at $HEAD_SHA"
 
 HAS_CHAT_TEMPLATE_FLAG=0
-if "$SMETAL" -h 2>&1 | grep -q -- 'chat-template'; then
+if "$SMETAL" --help 2>&1 | grep -q -- 'chat-template'; then
   HAS_CHAT_TEMPLATE_FLAG=1
 fi
 
@@ -192,8 +192,8 @@ base_chunk = (
 
 def make_prompt(approx_tokens, salt):
     unit = f"// section {salt}\n" + base_chunk
-    # ~55 tokens per unit
-    reps = max(1, approx_tokens // 55)
+    # base_chunk + header is ~115 BPE tokens in Qwen2.5-Coder / Phi-3 / Gemma-3 tokenizers; keep 2048-target well below -ctx 4096.
+    reps = max(1, approx_tokens // 115)
     return (unit * reps) + "\n// Continue implementation:\n"
 
 def call_comp(prompt, max_tok):
