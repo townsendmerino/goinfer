@@ -34,15 +34,8 @@ func TestQwenASRTower_matchesCPUAndDefectsAreRed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := enc.Weights()
-	wb := 4 * int64(len(w.LNPostW)+len(w.LNPostB))
-	for _, l := range w.Layers {
-		for _, x := range [][]float32{l.LN1W, l.LN1B, l.LN2W, l.LN2B, l.QW, l.QB, l.KW, l.KB, l.VW, l.VB, l.OW, l.OB, l.FC1W, l.FC1B, l.FC2W, l.FC2B} {
-			wb += 4 * int64(len(x))
-		}
-	}
-	if d.WeightBytes() != wb {
-		t.Errorf("weight bytes %d, want %d", d.WeightBytes(), wb)
+	if wb := QwenASRTowerBytes(enc); d.WeightBytes() != wb {
+		t.Errorf("weight bytes uploaded %d, QwenASRTowerBytes %d", d.WeightBytes(), wb)
 	}
 	run := func(dev audio.QwenASRDevice) float64 {
 		t.Helper()

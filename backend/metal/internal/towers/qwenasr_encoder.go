@@ -21,6 +21,18 @@ type QwenASRTower struct {
 	weightBytes int64
 }
 
+// QwenASRTowerBytes is the device memory enc's layer weights and ln_post take in float32.
+func QwenASRTowerBytes(enc *audio.QwenASREncoder) int64 {
+	w := enc.Weights()
+	n := len(w.LNPostW) + len(w.LNPostB)
+	for _, l := range w.Layers {
+		for _, x := range [][]float32{l.LN1W, l.LN1B, l.LN2W, l.LN2B, l.QW, l.QB, l.KW, l.KB, l.VW, l.VB, l.OW, l.OB, l.FC1W, l.FC1B, l.FC2W, l.FC2B} {
+			n += len(x)
+		}
+	}
+	return 4 * int64(n)
+}
+
 // NewQwenASRTower uploads every layer's weights and ln_post.
 func NewQwenASRTower(enc *audio.QwenASREncoder) (*QwenASRTower, error) {
 	w := enc.Weights()
