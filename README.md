@@ -170,6 +170,8 @@ goinfer-serve -model hf:Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF:q4_k_m
 goinfer-chat  --model demo:0.5b
 ```
 
+The repository's `Dockerfile` builds the CPU server for a container ([how to run it](docs/server.md#running-in-a-container)).
+
 Interrupted transfers resume. Downloads land in your user cache dir and print the exact `--model`
 command to run them; `goinfer-chat cache` lists what is there, and `goinfer-chat cache prune-sidecars` the old-format `.giw` sidecars it can reclaim. A family that ships no GGUF (safetensors only) is fetched whole with
 `:safetensors` — `pull HuggingFaceTB/SmolLM3-3B:safetensors`, or `--model hf:…:safetensors` — as one verified set

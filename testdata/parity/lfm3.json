@@ -9,7 +9,7 @@
     "decoder/config/config_lfm2.go",
     "decoder/lfm3_test.go"
   ],
-  "deps_hash": "sha256:5b5187fe7da92a13a8a9ee90804c85abb3a013e7322510a07bb18889cdafa5c0",
+  "deps_hash": "sha256:4b975be30ed754e2157e65f332b987db4d55e108b51875e2658cccbd42d85e3c",
   "status": "validated",
   "validated_at": "a455010d4",
   "date": "2026-12-12",

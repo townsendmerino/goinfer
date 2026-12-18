@@ -35,7 +35,7 @@ func (w *Weights) HalfSplitQK() (*Weights, error) {
 	for i := range out.Layers {
 		l := &out.Layers[i]
 		for _, m := range []*linalg.WeightMat{&l.QProj, &l.KProj} {
-			s, err := halfSplitKQuant(m, a.HeadDim)
+			s, err := halfSplitRows(m, a.HeadDim)
 			if err != nil {
 				return nil, fmt.Errorf("decoder: layer %d q/k: %w", i, err)
 			}
@@ -52,8 +52,14 @@ func (w *Weights) HalfSplitQK() (*Weights, error) {
 	return &out, nil
 }
 
-// halfSplitKQuant is the K-quant matrix m with its rows in half-split order.
-func halfSplitKQuant(m *linalg.WeightMat, hd int) (linalg.WeightMat, error) {
+// halfSplitRows is the K-quant or int8 matrix m with its rows in half-split order.
+func halfSplitRows(m *linalg.WeightMat, hd int) (linalg.WeightMat, error) {
+	if q8, scales, w8a8, ok := m.Int8(); ok {
+		q, s := make([]int8, len(q8)), make([]float32, len(scales))
+		SwapQKOrder(q, q8, m.Cols(), hd, false)
+		SwapQKOrder(s, scales, 1, hd, false)
+		return linalg.WrapInt8(q, s, m.Rows(), m.Cols(), w8a8), nil
+	}
 	raw, ok := m.Q4K()
 	wrap := linalg.WrapQ4K
 	if !ok {

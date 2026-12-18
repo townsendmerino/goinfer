@@ -58,7 +58,7 @@ func loadWeights(dir string, o weightLoadOpts) (*darch.Weights, error) {
 	// infer it from an error string (a guard that fires after the allocation still looks correct that way).
 	weightAllocs.Add(1)
 	if strings.HasSuffix(dir, ".gguf") {
-		return loadGGUFWeights(dir, quant, embedInt4, needCanonical, skipRow4, o.nativeExperts, o.amd64Row4, abort, o.seams) // quantized llama.cpp checkpoint; LoRA guarded in Load
+		return loadGGUFWeights(dir, quant, embedInt4, needCanonical, skipRow4, o.nativeExperts, o.nativeDense, o.amd64Row4, abort, o.seams) // quantized llama.cpp checkpoint; LoRA guarded in Load
 	}
 	if quant == quantInt4Mix {
 		return nil, fmt.Errorf("decoder: int4mix is GGUF-only (got safetensors %s)", dir)
@@ -240,7 +240,7 @@ func buildWeightsFromSafetensors(cfg *Config, arch *darch.Architecture, s *archp
 type weightLoadOpts struct {
 	quant                                         quantMode
 	embedInt4, needCanonical, skipRow4, amd64Row4 bool
-	nativeExperts                                 bool // Options.NativeExperts
+	nativeExperts, nativeDense                    bool // Options.NativeExperts, Options.NativeDense
 	lora                                          *loraAdapter
 	abort                                         <-chan struct{}
 	seams                                         *loadSeams

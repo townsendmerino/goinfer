@@ -1,0 +1,22 @@
+# Not needed to build ./cmd/serve and ./demo/chat. internal/app/serveapp/dockerfile_test.go checks that nothing the two
+# binaries compile or embed matches a line here.
+.git
+.github
+.claude
+.ken
+go.work
+go.work.sum
+dist
+bin
+docs
+changelog.d
+scripts
+apps
+backend
+testdata
+demo/agent
+demo/chat/dist
+**/*.gguf
+**/*.giw
+**/*.zst
+**/*_test.go

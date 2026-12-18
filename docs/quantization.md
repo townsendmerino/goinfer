@@ -89,6 +89,14 @@ a lossy quant would change the answer and f32 would not fit: `qwen2.5-0.5b-instr
 with a byte-equal greedy reply. On an M1 Pro it decodes 2.82 times faster than f32 (36.4 against 12.9 tok/s, by day, exploratory: [bf16-neon-widen-2026-10-11.md](measurements/bf16-neon-widen-2026-10-11.md)); its speed against int4 is not measured. A GPU backend, a `.gguf` and a `.giw`
 refuse it by name, and it builds no sidecar. A source that is not already 16-bit is rounded to it, and then it is not f32's answer.
 
+### `--native-dense`: a GGUF's 1.6 to 4.5-bit blocks as stored (CPU)
+
+Attention and MLP tensors that a GGUF stores as `Q2_0`, `MXFP4`, `NVFP4`, `IQ1_S`, `IQ2_XXS`, `IQ2_XS` or `IQ2_S` are re-quantized to
+`--quant` by default. `--native-dense` (`Options.NativeDense`) keeps them as the file's own blocks, mapped in place, and every other
+tensor still loads at `--quant`. The second rounding goes away and the weights take the file's size. Their kernels decode the blocks
+into f32 and are slower than the int8 and int4 ones, so it is an opt-in for when memory or the file's exact weights matter more than
+speed. No quality or speed figure has been measured on a real checkpoint in these formats.
+
 ## What we refuse, and why — each one measured, not assumed
 
 A stance is only worth stating if something is actually excluded. These were funded, measured, and

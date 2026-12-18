@@ -5,7 +5,6 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -441,6 +440,8 @@ type ggufPricing struct {
 	// native (Options.NativeExperts) prices an expert tensor kept as stored at its stored bytes. A CUDA expert cache fills its slots
 	// from the mapping and pins no copy of it.
 	native bool
+	// nativeDense (Options.NativeDense) prices a dense projection kept as stored at its stored bytes.
+	nativeDense bool
 }
 
 // estimateGGUFWeightBreakdownWith is estimateGGUFWeightBreakdown under p and a load's seams; native is the share of experts kept as stored.
@@ -465,6 +466,9 @@ func estimateGGUFWeightBreakdownWith(path string, q quantMode, p ggufPricing, se
 	if p.native {
 		r.Kept = wbuild.NativeExpertPricer(g, &native)
 	}
+	if p.nativeDense {
+		r.Kept = wbuild.NativeDensePricer(g, r.Kept)
+	}
 	total, experts = fit.GGUFWeightBytes(g.Names(), g.Dims, ggufArch, r)
 	return total, experts, native
 }
@@ -480,14 +484,10 @@ func fitRates(q quantMode, seams *loadSeams) fit.Rates {
 	return r
 }
 
-// q4kDenseProj matches the dense layer projections a q4k load keeps as Q4_K when the GGUF stores them so (q4kMat's load
-// sites); the embedding, the head, the router and expert stacks are not among them.
-var q4kDenseProj = regexp.MustCompile(`^blk\.\d+\.(attn_q|attn_k|attn_v|attn_qkv|attn_output|ffn_gate|ffn_up|ffn_down)\.weight$`)
-
 // q4kKeptBytes is a dense projection's resident bytes under q4k when the GGUF stores it as Q4_K: its super-blocks, copied as
 // they are. ok is false for any other tensor. Q4KRaw only slices the mapping, so no tensor data is read.
 func q4kKeptBytes(g *gguf.GGUFFile, name string, dims []int) (float64, bool) {
-	if len(dims) != 2 || dims[0]%256 != 0 || !q4kDenseProj.MatchString(name) {
+	if len(dims) != 2 || dims[0]%256 != 0 || !wbuild.IsDenseProj(name) {
 		return 0, false
 	}
 	_, raw, ok, err := g.Q4KRaw(name)
@@ -526,13 +526,7 @@ func estimateSafetensorsWeightBytesWith(dir string, q quantMode, needCanonical b
 		}
 		r.Kept = wbuild.Qwen4NgramKept(cfg)
 	}
-	return fit.SafetensorsWeightBytes(st.Names(), func(name string) ([]int, bool) {
-		t, err := st.Tensor(name)
-		if err != nil {
-			return nil, false
-		}
-		return t.Shape, true
-	}, r)
+	return fit.SafetensorsWeightBytes(st.Names(), wbuild.TensorShapes(st), r)
 }
 
 // kvBytesPerPosition is the KV cost of ONE position, so estimateKVBytes and smallerFittingContext share the identical per-position rate.
@@ -592,7 +586,7 @@ func fitCheckForAt(path, quantName string, quant quantMode, opts Options, read f
 		opts.NativeExperts, opts.NativeExpertsDefault = NativeExpertsFor(path, opts), false
 		var expertBytes, native int64
 		f.weightBytes, expertBytes, native = estimateGGUFWeightBreakdownWith(path, quant, ggufPricing{needCanonical: f.needCanonical,
-			embedInt4: EmbedInt4For(path, opts), native: opts.NativeExperts}, opts.seams)
+			embedInt4: EmbedInt4For(path, opts), native: opts.NativeExperts, nativeDense: opts.NativeDense}, opts.seams)
 		expertBytes -= native // the cache pins a copy of the re-packed experts only
 		if peak := buildDemandFor(nil, opts, f.weightBytes, expertBytes, true).HostBuildPeak; peak > 0 {
 			f.expertBytes = expertBytes
