@@ -90,10 +90,10 @@ func TestPressureEvaluator_macOS(t *testing.T) {
 		}
 	})
 
-	t.Run("disk swap-in thrash trips even while pressure level is NORMAL", func(t *testing.T) {
+	t.Run("disk swap-in with swap-out trips even while pressure level is NORMAL", func(t *testing.T) {
 		ev := NewPressureEvaluator(DefaultServingPressureConfig())
 		ev.Observe(t0, probe.PressureSample{Level: probe.PressureNormal, SwapIOKnown: true, SwapInBytes: 0})
-		e, why := ev.Observe(t0.Add(2*time.Second), probe.PressureSample{Level: probe.PressureNormal, SwapIOKnown: true, SwapInBytes: 40 * mib})
+		e, why := ev.Observe(t0.Add(2*time.Second), probe.PressureSample{Level: probe.PressureNormal, SwapIOKnown: true, SwapInBytes: 40 * mib, SwapOutBytes: 1 * mib})
 		if e != EventTrip || !strings.Contains(why, "swap-in") {
 			t.Fatalf("swap-in thrash: got (%v, %q), want EventTrip mentioning swap-in", e, why)
 		}
@@ -207,6 +207,7 @@ func TestLoadPressure_perOS(t *testing.T) {
 		{"darwin: compressed pages +2 GiB, no disk swap", "darwin", false, disk(normal, 0, 0, 300, 0), disk(normal, 0, 0, 300, 2048), ""},
 		{"darwin: system swap +600 MiB without an I/O burst", "darwin", false, disk(normal, 0, 0, 300, 0), disk(normal, 0, 100, 900, 0), ""},
 		{"darwin: swap-out burst", "darwin", false, disk(normal, 0, 0, 1748, 0), disk(normal, 0, 802, 2550, 0), "swap-out"},
+		{"darwin: swap-in alone over the limit, normal pressure", "darwin", false, disk(normal, 0, 0, 1748, 0), disk(normal, 40, 0, 1748, 0), "swap-in"},
 		{"darwin: critical", "darwin", false, disk(normal, 0, 0, 300, 0), disk(critical, 0, 0, 300, 0), "critical"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -411,4 +412,23 @@ func TestLoadPressure_PSIStallMustBeSustained(t *testing.T) {
 		}
 		t.Fatal("50% full stall for 30 s never tripped")
 	})
+}
+
+// The serving guard's condition on swap-in is the serving guard's alone: a macOS load still aborts on the recorded readings
+// that must not trip serving (TestServingGuardIncidents).
+func TestLoadPressure_swapInAloneStillTrips(t *testing.T) {
+	t.Setenv("GOINFER_SWAP_GUARD", "")
+	ev := NewPressureEvaluator(loadPressureConfig("darwin", false))
+	t0 := time.Date(2026, 12, 17, 22, 55, 4, 0, time.UTC)
+	for _, k := range swapInAfterHog(true) {
+		e, why := ev.Observe(t0.Add(k.at), k.s)
+		if e == EventNone {
+			continue
+		}
+		if e != EventTrip || !strings.Contains(why, "swap-in thrashing") {
+			t.Fatalf("at %s: %v (%q), want the swap-in trip", k.at, e, why)
+		}
+		return
+	}
+	t.Fatal("the load guard did not trip")
 }

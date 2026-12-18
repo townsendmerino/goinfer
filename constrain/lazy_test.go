@@ -249,7 +249,7 @@ func TestCallKeyLazyMasker_failsOpenOnImpossibleName(t *testing.T) {
 }
 
 func TestMatchCallKey(t *testing.T) {
-	skip := []byte("<|python_tag|>")
+	skip := [][]byte{[]byte("<|python_tag|>"), []byte("<|python_start|>"), []byte("<|python_end|>")}
 	for _, c := range []struct {
 		in    string
 		start int
@@ -259,6 +259,9 @@ func TestMatchCallKey(t *testing.T) {
 		{`  {"name":"`, 2, anchorArm},
 		{"<|python_tag|>{\"name\" : \"", 14, anchorArm},
 		{"<|pyth", 0, anchorMore},
+		{"<|python_start|><|python_end|>{\"name\": \"", 30, anchorArm},
+		{"<|python_start|><|python_en", 0, anchorMore},
+		{"<|python_start|>text", 0, anchorNever},
 		{`{"na`, 0, anchorMore},
 		{`{"name": `, 0, anchorMore},
 		{`{"type":`, 0, anchorNever},

@@ -62,6 +62,9 @@ func waitUntil(t *testing.T, timeout time.Duration, cond func() bool) {
 	}
 }
 
+// swapGuardTripped reports whether the serving swap guard is refusing new requests.
+func (s *server) swapGuardTripped() bool { return s.swapTrip.Load() != nil }
+
 // TestSwapGuard_tripsAndResumesThroughHaltGate is the integration seam: armSwapGuard wired to a
 // scripted reader, driven through the REAL haltGate a route actually uses — not the watch's
 // decision logic in isolation (decoder/swapwatch_test.go covers that), but that a trip actually
@@ -106,13 +109,13 @@ func TestSwapGuard_tripsAndResumesThroughHaltGate(t *testing.T) {
 	// visible to THIS goroutine until it happens) has finished — poll the flag itself rather
 	// than race the two goroutines on tick count alone.
 	r.waitTicks(t, 3) // baseline + one under-threshold + the tripping sample
-	waitUntil(t, 10*time.Second, func() bool { return s.swapGuardTripped.Load() })
+	waitUntil(t, 10*time.Second, func() bool { return s.swapGuardTripped() })
 	if code, body := get(); code != http.StatusServiceUnavailable {
 		t.Fatalf("after the trip: got %d %q, want 503", code, body)
 	} else if !strings.Contains(body, "halted") || !strings.Contains(body, "swap guard") {
 		t.Errorf("503 body %q does not name the swap guard as the reason", body)
 	}
-	if s.swapGuardTripped.Load() != true {
+	if s.swapGuardTripped() != true {
 		t.Fatal("swapGuardTripped should be true after the trip")
 	}
 
@@ -122,7 +125,7 @@ func TestSwapGuard_tripsAndResumesThroughHaltGate(t *testing.T) {
 	// internal/mem/probe's TestWatch_hysteresis (already covers it against the pure
 	// watch) — this test's job is proving the wiring (trip -> 503, flag -> gate), not re-timing
 	// the hysteresis window a second time.
-	s.swapGuardTripped.Store(false)
+	s.clearSwapGuard()
 	if code, _ := get(); code != http.StatusOK {
 		t.Fatalf("after clearing the flag directly: got %d, want 200", code)
 	}
@@ -222,36 +225,36 @@ const (
 func TestSwapGuard_otherProcessesSwapDoesNotTripTheServerGuard(t *testing.T) {
 	// Other processes push system swap up 2 GB (below the 4096 MB backstop) while the server's own stays flat: no trip.
 	s := armBoth(t, ownSwap(0, 0), constSwap(9*gb, 11*gb))
-	if s.swapGuardTripped.Load() {
+	if s.swapGuardTripped() {
 		t.Fatal("system swap +2 GB with the server flat tripped the guard")
 	}
 	// The planted old reader: the same system figure watched alone at 512 MB (the guard as it was) trips on exactly this sequence. If this stops
 	// tripping, the test above no longer distinguishes the two guards.
 	old := armBoth(t, nil, constSwap(9*gb, 11*gb))
-	waitUntil(t, 5*time.Second, func() bool { return old.swapGuardTripped.Load() })
+	waitUntil(t, 5*time.Second, func() bool { return old.swapGuardTripped() })
 }
 
 func TestSwapGuard_theServersOwnSwapTrips(t *testing.T) {
 	s := armBoth(t, ownSwap(0, 600*mB), constSwap(9*gb, 9*gb)) // the server (pid and descendants) +600 MB, the system flat
-	waitUntil(t, 5*time.Second, func() bool { return s.swapGuardTripped.Load() })
+	waitUntil(t, 5*time.Second, func() bool { return s.swapGuardTripped() })
 	under := armBoth(t, ownSwap(0, 400*mB), constSwap(9*gb, 9*gb)) // +400 MB is under the default
-	if under.swapGuardTripped.Load() {
+	if under.swapGuardTripped() {
 		t.Fatal("the server's own swap +400 MB tripped the 512 MB default")
 	}
 }
 
 func TestSwapGuard_systemBackstopTrips(t *testing.T) {
 	s := armBoth(t, ownSwap(0, 0), constSwap(9*gb, 14*gb)) // system +5 GB with the server flat: the backstop at 4096 MB
-	waitUntil(t, 5*time.Second, func() bool { return s.swapGuardTripped.Load() })
+	waitUntil(t, 5*time.Second, func() bool { return s.swapGuardTripped() })
 	under := armBoth(t, ownSwap(0, 0), constSwap(9*gb, 12*gb)) // +3 GB is under it
-	if under.swapGuardTripped.Load() {
+	if under.swapGuardTripped() {
 		t.Fatal("system swap +3 GB with the server flat tripped the 4096 MB backstop")
 	}
 }
 
 func TestSwapGuard_fallsBackToSystemWideWithoutAPerProcessReader(t *testing.T) {
 	s := armBoth(t, nil, constSwap(9*gb, 9*gb+600*mB)) // no per-process reader: system-wide +600 MB trips the 512 MB default
-	waitUntil(t, 5*time.Second, func() bool { return s.swapGuardTripped.Load() })
+	waitUntil(t, 5*time.Second, func() bool { return s.swapGuardTripped() })
 	// A per-process reader that cannot read (no VmSwap) falls back the same way.
 	t.Setenv("GOINFER_SWAP_GUARD", "")
 	old := swapguard.PollInterval
@@ -261,7 +264,7 @@ func TestSwapGuard_fallsBackToSystemWideWithoutAPerProcessReader(t *testing.T) {
 	u := &server{}
 	u.armSwapGuardSources(func() (int64, bool) { return 0, false }, "", sys.Read)
 	defer u.swapWatch.Stop()
-	waitUntil(t, 5*time.Second, func() bool { return u.swapGuardTripped.Load() })
+	waitUntil(t, 5*time.Second, func() bool { return u.swapGuardTripped() })
 }
 
 // The halt a runtime load causes, and its cure (B34 step 1): the serving watch is armed before a runtime (admin) load, the load's swap trips it, and since swapped-out
@@ -281,26 +284,26 @@ func TestSwapGuard_rebaselineAfterALoadReopensTheGateAndTripsOnNewGrowth(t *test
 	waitUntil(t, 10*time.Second, func() bool { return reads.Load() >= 3 }) // the baseline has landed
 
 	cur.Store(base + 900_000_000) // the model load puts 900 MB in swap
-	waitUntil(t, 10*time.Second, func() bool { return s.swapGuardTripped.Load() })
+	waitUntil(t, 10*time.Second, func() bool { return s.swapGuardTripped() })
 
 	// The old behaviour, as a control: nothing but time passes and the figure does not fall, so the gate stays shut.
 	n := reads.Load()
 	waitUntil(t, 10*time.Second, func() bool { return reads.Load() >= n+20 })
-	if !s.swapGuardTripped.Load() {
+	if !s.swapGuardTripped() {
 		t.Fatal("VOID: the gate re-opened by itself with the swap still in place, so the re-baseline below proves nothing")
 	}
 
 	s.rebaselineSwapGuard("m35") // publishLoaded does this once the load has finished
-	waitUntil(t, 10*time.Second, func() bool { return !s.swapGuardTripped.Load() })
+	waitUntil(t, 10*time.Second, func() bool { return !s.swapGuardTripped() })
 
 	cur.Store(base + 900_000_000 + 400_000_000) // under the threshold over the new baseline
 	n = reads.Load()
 	waitUntil(t, 10*time.Second, func() bool { return reads.Load() >= n+20 })
-	if s.swapGuardTripped.Load() {
+	if s.swapGuardTripped() {
 		t.Error("400 MB over the new baseline tripped the gate; want quiet under a 500 MB threshold")
 	}
 	cur.Store(base + 900_000_000 + 600_000_000)
-	waitUntil(t, 10*time.Second, func() bool { return s.swapGuardTripped.Load() })
+	waitUntil(t, 10*time.Second, func() bool { return s.swapGuardTripped() })
 
 	(&server{}).rebaselineSwapGuard("no watch armed") // GOINFER_SWAP_GUARD=off leaves swapWatch nil: a no-op, not a panic
 }
@@ -320,12 +323,12 @@ func TestSwapGuard_publishLoadedRebaselines(t *testing.T) {
 	defer s.swapWatch.Stop()
 	waitUntil(t, 10*time.Second, func() bool { return reads.Load() >= 3 })
 	cur.Store(base + 900_000_000)
-	waitUntil(t, 10*time.Second, func() bool { return s.swapGuardTripped.Load() })
+	waitUntil(t, 10*time.Second, func() bool { return s.swapGuardTripped() })
 
 	if !s.publishLoaded(&loadedModel{modelIdentity: modelIdentity{name: "m"}}) {
 		t.Fatal("publishLoaded refused a fresh name")
 	}
-	waitUntil(t, 10*time.Second, func() bool { return !s.swapGuardTripped.Load() })
+	waitUntil(t, 10*time.Second, func() bool { return !s.swapGuardTripped() })
 }
 
 func TestPressureGuard_tripsAndAutoRecoversThroughHaltGate(t *testing.T) {
@@ -362,13 +365,13 @@ func TestPressureGuard_tripsAndAutoRecoversThroughHaltGate(t *testing.T) {
 		t.Fatalf("initial status %d, want 200", got)
 	}
 	state.Store(1)
-	waitUntil(t, 5*time.Second, func() bool { return s.swapGuardTripped.Load() })
+	waitUntil(t, 5*time.Second, func() bool { return s.swapGuardTripped() })
 	if got := getCode(); got != http.StatusServiceUnavailable {
 		t.Fatalf("tripped status %d, want 503", got)
 	}
 	// Pressure returns to normal: server must auto-recover to 200 without rebaseline.
 	state.Store(0)
-	waitUntil(t, 5*time.Second, func() bool { return !s.swapGuardTripped.Load() })
+	waitUntil(t, 5*time.Second, func() bool { return !s.swapGuardTripped() })
 	if got := getCode(); got != http.StatusOK {
 		t.Fatalf("recovered status %d, want 200", got)
 	}
@@ -394,7 +397,7 @@ func TestPressureGuard_transientWarnWithoutSwapIODoesNotTrip(t *testing.T) {
 	defer s.swapWatch.Stop()
 
 	waitUntil(t, 5*time.Second, func() bool { return ticks.Load() >= 20 })
-	if s.swapGuardTripped.Load() {
+	if s.swapGuardTripped() {
 		t.Fatal("WARN with zero disk swap IO tripped the serving guard")
 	}
 }

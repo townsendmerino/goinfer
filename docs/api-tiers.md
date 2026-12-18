@@ -103,13 +103,13 @@ patch. Pin a version if you depend on them. Each graduates when it settles.
   `ErrBackendDeclined` with the `Options.RequireBackend` that asks for it (a named backend's decline becomes Load's error).
 - **Jinja chat templates.** `chat.CompileJinja` and `JinjaConfig`: a `Template` interpreted from a checkpoint's own Jinja
   chat template, for one no named constructor matches.
-- **DeepSeek-V3, GLM-4.5 and Phi-4 templates.** `chat.DeepSeekV3`, `chat.Glm45`, `chat.Phi4` and `chat.Phi4Mini`, the
+- **DeepSeek-V3, GLM-4.5, Phi-4 and Llama 4 templates.** `chat.DeepSeekV3`, `chat.Glm45`, `chat.Phi4`, `chat.Phi4Mini` and `chat.Llama4`, the
   native renderers `Detect` picks for those checkpoints' released templates.
 - **Per-field confidence.** `constrain.Masker`'s `CaptureConfidence` and `FieldConfidence`, with `ConfidenceOptions` and
   `FieldConfidence`.
 - **Tool-call wiring.** `chat.Template`'s `ToolGrammar` (the masker for a turn that may call a tool), `ToolCallWrapper`,
   `CallsGrammar`, `ToolCallOpener`, `ParseToolCallsFor` and `SplitThink`, and
-  `constrain.ToolCallsGrammar`, `NamedToolCallsGrammar`, `ToolSpec`, `NewLazyMasker` and `LazyMasker`: the parts a
+  `constrain.ToolCallsGrammar`, `NamedToolCallsGrammar`, `BareKeyToolCallsGrammar`, `ToolSpec`, `NewLazyMasker` and `LazyMasker`: the parts a
   caller assembles a constrained tool call from (`ParseToolCalls` itself is Hard, above).
 - **Fit and placement reports.** `decoder.FitDeclineError`, `ErrWontFitResident` and `ResidentDeclineError`, and
   `Model.EffectiveBackend`, `BackendReport` and `CPUConcurrentSafe`: what a load or a backend decided, and why.

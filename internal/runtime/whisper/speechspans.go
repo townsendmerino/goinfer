@@ -32,6 +32,43 @@ func joinSpeech(samples []float32, spans []Span, gap int) ([]float32, *speechMap
 	return out, m
 }
 
+// SpeechSplitPause is the TranscribeOptions.SpeechSplit for a VAD's spans: 2 s of cut pause. Pauses inside an utterance are
+// shorter, so a sentence keeps its window (docs/code-notes/whisper.md, "A new window after a long cut pause").
+const SpeechSplitPause = 2 * SampleRate
+
+// speechPart is audio the long-form loop decodes in windows of its own: a whole clip (speech nil), or some of its spans joined.
+// sound is nil unless the silence guard is on.
+type speechPart struct {
+	samples []float32
+	speech  *speechMap
+	sound   *soundMap
+}
+
+// splitSpeech is joinSpeech over each run of spans with no cut pause of split samples or more between two; split 0 makes one
+// run. A run with no audio is left out.
+func splitSpeech(samples []float32, spans []Span, gap, split int) []speechPart {
+	var parts []speechPart
+	for len(spans) > 0 {
+		n := 1
+		for n < len(spans) && (split == 0 || spans[n].Start-spans[n-1].End < split) {
+			n++
+		}
+		if x, m := joinSpeech(samples, spans[:n], gap); len(x) > 0 {
+			parts = append(parts, speechPart{samples: x, speech: m})
+		}
+		spans = spans[n:]
+	}
+	return parts
+}
+
+// frame is the clip's feature frame of seek, one in the joined audio; a nil map leaves it.
+func (m *speechMap) frame(seek int) int {
+	if m == nil {
+		return seek
+	}
+	return int(m.at(float64(seek)*timePrecisionFeatures, false)/timePrecisionFeatures + 0.5)
+}
+
 // at is the clip's time of t, a time in the joined audio in seconds. A time between two spans, or on their boundary, is the
 // end of the earlier one when end is set (a segment's or word's end), else the start of the later one.
 func (m *speechMap) at(t float64, end bool) float64 {
