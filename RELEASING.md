@@ -249,6 +249,15 @@ being authoritative the moment the Release is published**. Edit the Release, not
 is out — otherwise the only copy anyone can read and the only copy anyone is updating are different
 documents, and the divergence is invisible to everyone but the person holding the draft.
 
+## The container image
+
+The root tag also starts `.github/workflows/release-containers.yml`. It builds the `Dockerfile` for linux/amd64 and linux/arm64,
+runs each image, and publishes `ghcr.io/townsendmerino/goinfer:vX.Y.Z`; `latest` moves only when the tag is the newest release.
+- **The first time only:** GitHub creates a container package private. Set it public in the package's settings, then check
+  `docker pull` while logged out.
+- **After a failed run:** start the workflow by hand with the tag and `publish` ticked. Without `publish` it builds and tests only,
+  and with no tag it does that for the ref it is started on.
+
 ## Homebrew and winget (after the assets are attached)
 
 `repotool packaging` renders the package files from the tag and the release's own `checksums.txt`. It downloads nothing and

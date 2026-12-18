@@ -170,7 +170,7 @@ goinfer-serve -model hf:Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF:q4_k_m
 goinfer-chat  --model demo:0.5b
 ```
 
-The repository's `Dockerfile` builds the CPU server for a container ([how to run it](docs/server.md#running-in-a-container)).
+The repository's `Dockerfile` builds the CPU server for a container, and releases after v0.27.0 publish it as `ghcr.io/townsendmerino/goinfer` ([how to run it](docs/server.md#running-in-a-container)).
 
 Interrupted transfers resume. Downloads land in your user cache dir and print the exact `--model`
 command to run them; `goinfer-chat cache` lists what is there, and `goinfer-chat cache prune-sidecars` the old-format `.giw` sidecars it can reclaim. A family that ships no GGUF (safetensors only) is fetched whole with
