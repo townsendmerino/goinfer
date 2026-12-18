@@ -116,7 +116,7 @@ func TestNativeExperts_wrapsTheFileBlocks(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			downs, err := b.inkling2Down(down, inter, in, nExpert)
+			downs, err := b.nativeOr(b.stackedExperts)(down, inter, in, nExpert)
 			if err != nil {
 				t.Fatal(err)
 			}

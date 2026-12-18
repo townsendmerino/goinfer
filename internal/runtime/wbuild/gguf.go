@@ -168,7 +168,7 @@ func q4kNative56(h *Hooks, needCanonical bool, sink *StreamWriter) bool {
 // written, then each layer is loaded, written and freed in turn, so peak RAM is about one layer, which is what lets a
 // model larger than RAM be transcoded. The returned *Weights then holds no layer tensors; the caller writes the trailing
 // CRC. native keeps expert tensors stored in a native GGUF kind as the file's blocks, aliasing g (openNativeExperts), so
-// the caller keeps g open while the weights live; a family loader that does not read native experts ignores it. Every
+// the caller keeps g open while the weights live. Every
 // family's branch streams. A branch that returns without driving the sink would write a header declaring N
 // layers and then none, so any new family branch must stream too; decoder/gguf_streaming_shape_test.go checks its
 // closure reads only per-layer tensors, and TestGemma4GGUF_streamedMatchesResident-style byte identity is the gate.
@@ -451,7 +451,8 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 	}
 
 	b := &ggufBuild{arch: arch, g: g, w: w, quant: quant, needCanonical: needCanonical, skipRow4: skipRow4, native: native, sink: sink, abort: abort, h: h,
-		hidden: hidden, streamMat: streamMat, mat: mat, vec: vec, vnorm: vnorm, stackedExperts: stackedExperts, hd: hd, permMat: permMat, cfg: cfg, embInto: embInto, id: id, fusedSplit: fusedSplit, scales: sc}
+		hidden: hidden, streamMat: streamMat, mat: mat, vec: vec, vnorm: vnorm, hd: hd, permMat: permMat, cfg: cfg, embInto: embInto, id: id, fusedSplit: fusedSplit, scales: sc}
+	b.stackedExperts = b.nativeOr(stackedExperts)
 	return alias.keep(b.load())
 }
 

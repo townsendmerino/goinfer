@@ -439,8 +439,8 @@ func estimateGGUFWeightBreakdownWith(path string, q quantMode, q4kAsInt4, native
 	}
 	r.Matrix = quantBytesPerElem(price)
 	ggufArch, _ := g.Str("general.architecture")
-	if k := wbuild.NativeExpertPricer(g, ggufArch, &native); nativeExp && k != nil {
-		r.Kept = k
+	if nativeExp {
+		r.Kept = wbuild.NativeExpertPricer(g, &native)
 	}
 	total, experts = fit.GGUFWeightBytes(g.Names(), g.Dims, ggufArch, r)
 	return total, experts, native

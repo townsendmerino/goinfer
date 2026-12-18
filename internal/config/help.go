@@ -113,5 +113,6 @@ const moeCPUMissesHelp = "with -moe-cache-experts on CUDA: compute the experts t
 	"and runs without it."
 
 const nativeExpertsHelp = "keep a GGUF's low-bit MoE expert tensors (Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S) as the file's own blocks " +
-	"on CPU, CUDA and Metal instead of re-quantizing them to --quant. Default: on for GGUFs that carry supported native low-bit experts (skipped quietly " +
-	"for other sources); pass --native-experts=false to force re-quantization to --quant."
+	"instead of re-quantizing them to --quant. Default: on, for an Inkling 2 GGUF that carries them, on CPU, CUDA and Metal (skipped quietly for other " +
+	"sources). Any other MoE family's GGUF needs an explicit --native-experts=true, and then runs on the CPU. Pass --native-experts=false to force " +
+	"re-quantization to --quant."
