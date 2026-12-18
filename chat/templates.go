@@ -455,49 +455,6 @@ func (t *Template) renderMistral(system string, turns []Turn) []Segment {
 	return b.Out()
 }
 
-// Ministral is Ministral 3's own template (mistralai/Ministral-3-8B-Instruct-2512's chat_template.jinja): "<s>" once, an explicit system
-// message as its own "[SYSTEM_PROMPT]{system}[/SYSTEM_PROMPT]" block, no "[INST] " space before user content (unlike Mistral()), and
-// no leading space before an assistant turn. Detect must not route it to Mistral(): it shares the "[INST]" substring but is a
-// different template version.
-//
-// The system block is rendered FIRST, right after "<s>": the real template writes it wherever a system message falls, and the
-// caller's separate system parameter can only be the first message.
-//
-// NOT implemented: the template's default system message (injected only when the caller gives none: a long, Mistral-product-branded
-// prompt naming the model and "Le Chat"). It is deliberately not replicated, as ChatML() leaves out Qwen's default; injecting
-// Mistral's product identity into a self-hosted response would be wrong, not just an omission. So the no-system case is NOT
-// byte-exact for this family, and the goldens cover explicit-system cases only.
-//
-// Tool calling is NOT wired (SupportsTools declines it): the real format ([TOOL_CALLS]name[ARGS]{json}, no JSON-array wrapping)
-// differs from the "mistral" dialect enough that reusing it would mis-render and mis-parse silently rather than be visibly incomplete.
-//
-// Every marker is a single control token of Ministral 3's tokenizer (<s> 1, </s> 2, [INST] 3, [/INST] 4, [SYSTEM_PROMPT] 17,
-// [/SYSTEM_PROMPT] 18), so they are sp() and the system and turn texts ct(): a marker a user types stays literal, and an image block in
-// a user turn is a content gap the vision splice can find (as one Special segment the whole prompt would hide it, and every Pixtral
-// request would be refused).
-func Ministral() *Template {
-	return newTemplate("ministral", []string{"</s>"}, func(system string, turns []Turn) []Segment {
-		var b segBuf
-		b.sp("<s>")
-		if system != "" {
-			b.sp("[SYSTEM_PROMPT]")
-			b.ct(system)
-			b.sp("[/SYSTEM_PROMPT]")
-		}
-		for _, t := range turns {
-			if t.Role == "assistant" {
-				b.ct(t.Content)
-				b.sp("</s>")
-				continue
-			}
-			b.sp("[INST]")
-			b.ct(t.Content)
-			b.sp("[/INST]")
-		}
-		return b.segs
-	})
-}
-
 // NemotronH is Nemotron-H's template: "<SPECIAL_10>System", then "\n{system}" when there is one and "\n"; per user turn
 // "\n<SPECIAL_11>User\n{content}\n<SPECIAL_11>Assistant\n" (the generation prompt is part of every user turn, and the
 // template adds none of its own) and per assistant turn "{content}", with every message stripped as Python's str.strip does.

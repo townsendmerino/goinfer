@@ -103,8 +103,8 @@ patch. Pin a version if you depend on them. Each graduates when it settles.
   `ErrBackendDeclined` with the `Options.RequireBackend` that asks for it (a named backend's decline becomes Load's error).
 - **Jinja chat templates.** `chat.CompileJinja` and `JinjaConfig`: a `Template` interpreted from a checkpoint's own Jinja
   chat template, for one no named constructor matches.
-- **DeepSeek-V3 and GLM-4.5 templates.** `chat.DeepSeekV3` and `chat.Glm45`, the native renderers `Detect` picks for
-  those checkpoints' released templates.
+- **DeepSeek-V3, GLM-4.5 and Phi-4 templates.** `chat.DeepSeekV3`, `chat.Glm45`, `chat.Phi4` and `chat.Phi4Mini`, the
+  native renderers `Detect` picks for those checkpoints' released templates.
 - **Per-field confidence.** `constrain.Masker`'s `CaptureConfidence` and `FieldConfidence`, with `ConfidenceOptions` and
   `FieldConfidence`.
 - **Tool-call wiring.** `chat.Template`'s `ToolGrammar` (the masker for a turn that may call a tool), `ToolCallWrapper`,

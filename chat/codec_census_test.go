@@ -831,10 +831,12 @@ var ownDialect = map[string][]string{
 	"gemma4":  {"gemma4_one", "gemma4_two"},
 	"harmony": {"harmony_call", "harmony_analysis_then_call"},
 	"flint":   {"flint_one", "flint_two"},
+	// Ministral 3's form has no closing marker and no id; the "mistral" dialect (v0.3's JSON array) must not read it.
+	"ministral": {"mistral_v11"},
 }
 
-// neverACall are outputs no family may read a call from: prose, malformed calls, a Harmony final answer, and Ministral 3's
-// [TOOL_CALLS]name[ARGS] form, which Ministral() deliberately does not parse (its doc comment) and the "mistral" dialect must not.
+// neverACall are outputs no family may read a call from, unless its ownDialect lists them: prose, malformed calls, a Harmony
+// final answer, and Ministral 3's [TOOL_CALLS]name[ARGS] form outside the "ministral" family.
 var neverACall = []string{"prose", "empty", "prose_mentions_opener", "hermes_bad_json", "hermes_no_name", "hermes_empty_name", "llama3_bad_json",
 	"mistral_bad_json", "harmony_bad_json", "harmony_final", "mistral_v11"}
 
@@ -928,7 +930,7 @@ func checkParseContract(t *testing.T, fams []parseFamily) {
 			}
 		}
 		for _, o := range neverACall {
-			if calls(pf, o) {
+			if calls(pf, o) && !slices.Contains(own, o) {
 				t.Errorf("%s: reads a call from %s", label, o)
 			}
 		}
