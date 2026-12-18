@@ -81,7 +81,7 @@ python3 "$HERE/watchdog.py" "$HOGPID" "$STOP" "$L/watchdog.log" $((T0 + MAX_MIN 
 python3 "$HERE/client.py" "http://127.0.0.1:$PORT/v1/chat/completions" "$L/requests.tsv" "$STOP" "$STEPF" &
 printf 'step\thog_mib\tstart_epoch\tkill_epoch\tend_epoch\n' > "$L/steps.tsv"
 tripped() { tail -1 "$L/samples.tsv" | awk -F'\t' '{exit !($29=="true" || $31=="true")}'; }
-hb() { echo "HB $(date +%T) step $(cat "$STEPF") | requests $(( $(wc -l < "$L/requests.tsv") - 1 )), slice $(( $(cgv memory.current) >> 20 )) MiB + $(( $(cgv memory.swap.current) >> 20 )) MiB swap, PSI $(head -1 "$CG/memory.pressure" | cut -d' ' -f2) / $(tail -1 "$CG/memory.pressure" | cut -d' ' -f2), job $(( $(date +%s) - T0 ))s"; }
+hb() { echo "HB $(date +%T) step $(cat "$STEPF") | requests $(( $(wc -l < "$L/requests.tsv") - 1 )), slice $(( $(cgv memory.current) >> 20 )) MiB + $(( $(cgv memory.swap.current) >> 20 )) MiB swap, PSI $(head -1 "$CG/memory.pressure" | cut -d' ' -f2) / $(sed -n 2p "$CG/memory.pressure" | cut -d' ' -f2), job $(( $(date +%s) - T0 ))s"; }
 waitfor() { local e=$(( $(date +%s) + $1 )) r; while r=$(( e - $(date +%s) )); [ $r -gt 0 ]; do sleep $(( r < 30 ? r : 30 )); hb; done; }
 stat_mib() { echo $(( $(awk -v k="$1" '$1==k{print $2}' "$CG/pt19-server.scope/memory.stat") >> 20 )); }
 
@@ -117,9 +117,9 @@ step() {
   case $w in "done: still tripped"*|"done: cleared, no 200"*) echo "stopping: $w"; return 1;; esac
 }
 if [ "$SMOKE" != 1 ]; then
-  anon=$(stat_mib anon); file=$(stat_mib file); cur=$(( anon + file ))
+  anon=$(stat_mib anon); file=$(stat_mib file)
   psi_hog=$(( HIGH - anon - file * 35 / 100 ))          # leaves the server's mapped weights about a third of their size
-  thrash_hog=$(( HIGH - cur + 1024 ))
+  thrash_hog=$(( HIGH - anon + 1024 ))        # anonymous memory alone 1 GiB past the limit
   step fit $FIT_S infinity 1024 --slice 256 &&
   step swapout $HOG_S ${HOG_HIGH}M 900 1800 24 0 &&
   step swapin $HOG_S ${HOG_HIGH}M 900 400 10 5 &&

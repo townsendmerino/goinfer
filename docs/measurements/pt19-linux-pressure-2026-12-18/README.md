@@ -19,8 +19,8 @@ stall. The client, the sampler and the watchdog run outside the slice. The hog a
 MemAvailable falls under 20 GB, free disk falls under 20 GB, a reading fails, or 30 minutes have passed.
 
 **Load.** `serve` built at this branch's HEAD (`main` at `acaabe24e` plus this folder; it has #1884 and #1888), Qwen2.5-Coder 1.5B
-int4 from `~/models`, `-backend cpu -ctx 4096`, `GOINFER_SWAP_GUARD` unset. A client sends one request after another, a few
-hundred prompt tokens and 64 decoded. The hog's pages are random bytes, so zram cannot shrink them.
+int4 from `~/models`, `-backend cpu -ctx 4096`, `GOINFER_SWAP_GUARD` unset. A client sends one request after another, about 200
+prompt tokens and 64 decoded. The hog's pages are random bytes, so zram cannot shrink them.
 
 **Steps.** In the middle steps zswap is off for the slice (MemoryZSwapMax 0), so that swapped pages go straight to a swap device, where
 `pswpin` and `pswpout` count them.
@@ -32,7 +32,7 @@ hundred prompt tokens and 64 decoded. The hog's pages are random bytes, so zram 
 | swapout | its own scope at 1 GiB; grows past it at 24 MiB/s | swap-out over 128 MiB in 10 s |
 | swapin | its own scope at 1 GiB; 0.3 GiB over, then pages touched in order at 5 MiB/s | swap-in over 32 MiB in 10 s with some swap-out |
 | psi | MemorySwapMax 0; the hog leaves the server's mapped weights about a third of their size | PSI some >= 25% or full >= 10%, with no swap |
-| thrash | 1 GiB over the slice's limit, rewriting a random 1 GiB a second, zswap as the system has it | any trip |
+| thrash | anonymous memory alone 1 GiB over the slice's MemoryHigh, rewriting a random 1 GiB a second, zswap as the system has it | any trip |
 
 Each hog runs for at most 90 s and is killed 15 s after a trip. The step then waits until the guard has cleared and a later request got a
 200, and watches 30 s more.
@@ -63,3 +63,9 @@ the fact. Expected wall time 15 to 18 minutes, after a smoke of about 2 minutes 
 
 **Files.** `run-pt19-linux.sh`, `hog.py`, `client.py`, `sampler.py` (one row a second), `watchdog.py`, `step_wait.py`, `grade.py` and
 `grade_selftest.py` (27 synthetic checks; passing before the run). Logs go to `~/goinfer-logs/pt19-linux-pressure/<stamp>/`.
+
+**Smoke, 2026-12-18 09:44 PST, no hog, not part of the result: PASS.** 63 samples with every field read, three requests all 200, no trip, and
+the slice's limits read back as set. The server held 303 MiB anonymous and 985 MiB of mapped weights. Three changes followed, before any
+hog ran: the prompt went from 611 to about 200 tokens (a request took 20 s), the thrash hog is sized on anonymous memory (on the total it
+would have pushed out only file pages), and a blank field in the heartbeat line was fixed. An earlier start at 09:43 was refused because
+the start check matched an unrelated idle process named `server`; the pattern now matches serve binaries only.

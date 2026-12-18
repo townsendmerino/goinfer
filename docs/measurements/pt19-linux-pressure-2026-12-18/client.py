@@ -5,7 +5,7 @@ exists, so the server's weights and KV stay hot. The prompt starts with the requ
 One TSV row a request: its start and end, the step, HTTP status, tokens, and the error text if any."""
 import json, sys, time, urllib.request, urllib.error, os
 url, out, stopf, stepf = sys.argv[1:5]
-REPS = int(os.environ.get("PT19_PROMPT_REPS", "27"))
+REPS = int(os.environ.get("PT19_PROMPT_REPS", "8"))
 body_words = "The river carried small stones past the mill, and the miller counted each one before the evening bell. " * REPS
 def step():
     try: return open(stepf).read().strip()
