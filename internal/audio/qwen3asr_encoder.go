@@ -203,7 +203,12 @@ func (e *QwenASREncoder) Forward(feats []float32, T, valid int) ([]float32, int,
 		}
 		n, window := e.Cfg.packing(valid)
 		h, err := d.Encode(feats, T, n, window)
-		return h, n, err
+		if err == nil {
+			return h, n, nil
+		}
+		if d.WholeClip() {
+			return nil, 0, err
+		}
 	}
 	h, n, err := e.Tower(feats, T, valid)
 	if err != nil {

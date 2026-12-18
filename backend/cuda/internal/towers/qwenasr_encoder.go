@@ -3,13 +3,15 @@
 package towers
 
 import (
+	"errors"
 	"fmt"
-	"os"
 	"slices"
+	"strings"
 	"sync"
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/internal/audio"
+	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
 
@@ -31,6 +33,7 @@ type QwenASRTower struct {
 	lnW, lnB    Buffer
 	geluErf     Pipeline
 	front       *qwenASRFront // nil when the device had no room for it: the front end and the projector stay on the host
+	frontErr    error         // why front is nil
 	weightBytes int64
 }
 
@@ -44,6 +47,7 @@ type qwenASRFront struct {
 	col, img        [3]Buffer // conv i's im2col and output
 	flat            Buffer
 	hf, steps       int // conv_out's rows per chunk and the frequency rows behind each
+	held            []Buffer
 	bytes           int64
 }
 
@@ -86,7 +90,7 @@ func NewQwenASRTower(enc *audio.QwenASREncoder, ptx PTX) (*QwenASRTower, error) 
 	}
 	// After the layers, so that a card with room for those alone keeps them.
 	if err := o.do(func() error { return t.buildFront(w, ptx) }); err != nil {
-		fmt.Fprintf(os.Stderr, "audio: Qwen3-ASR's front end and projector stay on the CPU: %v\n", err)
+		t.frontErr = err
 	}
 	return t, nil
 }
@@ -94,16 +98,12 @@ func NewQwenASRTower(enc *audio.QwenASREncoder, ptx PTX) (*QwenASRTower, error) 
 // buildFront uploads the front end and the projector and takes the front end's buffers, or releases what it took and leaves t.front nil.
 func (t *QwenASRTower) buildFront(w audio.QwenASRWeights, ptx PTX) (err error) {
 	o, c := t.g.ops, t.cfg
-	var held []Buffer
-	done := false
+	f := &qwenASRFront{hf: w.MelRows}
 	defer func() { // an allocation that fails panics (gpu.NewBufferLenOfOn), so the release is deferred and the panic goes on to do()
-		if !done {
-			for _, b := range held {
-				o.dev.ReleaseBuf(b)
-			}
+		if t.front == nil {
+			f.release(o)
 		}
 	}()
-	f := &qwenASRFront{hf: w.MelRows}
 	lib, err := o.dev.CompileLibrary(ptx.QwenASRFront)
 	if err != nil {
 		return fmt.Errorf("compile qwenasr_front: %w", err)
@@ -115,7 +115,7 @@ func (t *QwenASRTower) buildFront(w audio.QwenASRWeights, ptx PTX) (err error) {
 		return err
 	}
 	hold := func(b Buffer, n int) Buffer {
-		held = append(held, b)
+		f.held = append(f.held, b)
 		f.bytes += 4 * int64(n)
 		return b
 	}
@@ -147,8 +147,15 @@ func (t *QwenASRTower) buildFront(w audio.QwenASRWeights, ptx PTX) (err error) {
 	if err := o.finish(); err != nil {
 		return err
 	}
-	t.front, done = f, true
+	t.front = f
 	return nil
+}
+
+func (f *qwenASRFront) release(o *towerOps) {
+	for _, b := range f.held {
+		o.dev.ReleaseBuf(b)
+	}
+	f.held = nil
 }
 
 // padRows widens the rows of w from n to k values with zeros.
@@ -169,6 +176,8 @@ func (t *QwenASRTower) WeightBytes() int64 { return t.weightBytes }
 
 // FrontBytes is the device memory the front end and the projector hold, weights and buffers; 0 when they run on the host.
 func (t *QwenASRTower) FrontBytes() int64 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if t.front == nil {
 		return 0
 	}
@@ -176,12 +185,15 @@ func (t *QwenASRTower) FrontBytes() int64 {
 }
 
 // WholeClip is audio.QwenASRClipDevice's.
-func (t *QwenASRTower) WholeClip() bool { return t.front != nil }
+func (t *QwenASRTower) WholeClip() bool { return t.FrontBytes() != 0 }
 
 // Placement says what runs on the device, for the one line serve prints about the encoder.
 func (t *QwenASRTower) Placement() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if t.front == nil {
-		return "the front end and projector on the CPU"
+		why, _, _ := strings.Cut(t.frontErr.Error(), "\n") // an allocation failure carries the executor's stack after its first line
+		return "the front end and projector on the CPU: " + why
 	}
 	return "the front end and projector too"
 }
@@ -193,6 +205,8 @@ func (t *QwenASRTower) gelu(x Buffer, n int) {
 // Layers is audio.QwenASRDevice: every layer over h [n][DModel], attention within consecutive windows of window positions, then
 // ln_post.
 func (t *QwenASRTower) Layers(h []float32, n, window int) ([]float32, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if len(h) != n*t.cfg.DModel {
 		return nil, fmt.Errorf("cuda: %d values for %d rows of %d", len(h), n, t.cfg.DModel)
 	}
@@ -201,16 +215,19 @@ func (t *QwenASRTower) Layers(h []float32, n, window int) ([]float32, error) {
 		func(h, _ Buffer) Buffer { return h })
 }
 
-// Encode is audio.QwenASRClipDevice's: the front end, the layers and the projector, with one upload and one download.
+// Encode is audio.QwenASRClipDevice's: the front end, the layers and the projector, with one upload and one download. A clip whose activations do not fit
+// beside the front end releases it, and that clip and the later ones go through Layers, which needs less.
 func (t *QwenASRTower) Encode(feats []float32, T, n, window int) ([]float32, error) {
 	c := t.cfg
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if t.front == nil {
 		return nil, fmt.Errorf("cuda: Qwen3-ASR's front end is not on the device")
 	}
 	if len(feats) != c.MelBins*T || n > T/(2*c.NWindow)*t.front.steps {
 		return nil, fmt.Errorf("cuda: %d feature values and %d positions for %d mels x %d frames", len(feats), n, c.MelBins, T)
 	}
-	return t.run(n, window, c.OutputDim,
+	out, err := t.run(n, window, c.OutputDim,
 		func(x Buffer) error { return t.frontEnd(feats, T, n, x) },
 		func(h, tmp Buffer) Buffer {
 			out := t.g.ops.af(n * c.OutputDim)
@@ -219,6 +236,16 @@ func (t *QwenASRTower) Encode(feats []float32, T, n, window int) ([]float32, err
 			t.g.linear(tmp, &t.front.proj2, out, n)
 			return out
 		})
+	var full *gpu.AllocFailure
+	if errors.As(err, &full) {
+		f := t.front
+		t.front, t.frontErr = nil, err
+		logs.Warnf("audio: Qwen3-ASR's front end and projector move to the CPU: a clip of %d positions does not fit beside them (%v)", n, full)
+		if e := t.g.ops.do(func() error { f.release(t.g.ops); return nil }); e != nil {
+			return nil, e
+		}
+	}
+	return out, err
 }
 
 // frontEnd fills x [n][DModel] with the packed positions of feats [MelBins][T]: the chunks' rows in order, of which the last chunk may keep only its first.
@@ -255,10 +282,8 @@ func (t *QwenASRTower) frontEnd(feats []float32, T, n int, x Buffer) error {
 }
 
 // run is one clip on the device: fill writes the packed positions [n][DModel], the layers and ln_post run over them, and tail launches what follows on
-// the last hidden state and a [n][DModel] scratch buffer, and names the buffer whose [n][width] values are the result.
+// the last hidden state and a [n][DModel] scratch buffer, and names the buffer whose [n][width] values are the result. The caller holds mu.
 func (t *QwenASRTower) run(n, window, width int, fill func(x Buffer) error, tail func(h, tmp Buffer) Buffer) ([]float32, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
 	D, F := t.cfg.DModel, t.cfg.FFN
 	if n <= 0 || window <= 0 {
 		return nil, fmt.Errorf("cuda: %d rows in windows of %d", n, window)

@@ -13,10 +13,11 @@ type QwenASRDevice interface {
 // holds; Tower, whose result ends before the projector, keeps the front end on the host.
 type QwenASRClipDevice interface {
 	QwenASRDevice
-	// WholeClip reports whether Encode can run. It does not change once the device is built.
+	// WholeClip reports whether Encode can run. A device may give the front end's memory up for good when a clip needs it.
 	WholeClip() bool
 	// Encode runs feats [MelBins][T], T a multiple of the chunk and checked by the caller, to the embeddings of the first n packed positions
-	// [n][OutputDim], attention within windows of window positions. feats is not modified.
+	// [n][OutputDim], attention within windows of window positions. feats is not modified. After an error that leaves WholeClip false, the caller runs
+	// the clip again through Layers.
 	Encode(feats []float32, T, n, window int) ([]float32, error)
 }
 

@@ -5,6 +5,7 @@ package towers
 import (
 	"errors"
 	"math/rand/v2"
+	"strings"
 	"testing"
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
@@ -140,6 +141,9 @@ func TestQwenASRTower_frontDoesNotFit(t *testing.T) {
 		if d.WholeClip() {
 			t.Fatalf("allocation %d failed and the tower still says it runs the whole clip", k)
 		}
+		if p := d.Placement(); !strings.Contains(p, "on the CPU: ") || !strings.Contains(p, "out of memory") || strings.Contains(p, "\n") {
+			t.Errorf("allocation %d failed: the placement line is %q", k, p)
+		}
 		if len(live) != first {
 			t.Errorf("allocation %d failed: %d buffers held, want the %d from before the front end", k, len(live), first)
 		}
@@ -151,4 +155,36 @@ func TestQwenASRTower_frontDoesNotFit(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+// TestQwenASRTower_clipDoesNotFitBesideTheFront: a clip whose activations do not fit while the front end holds its memory is not refused. The tower lets the
+// front end go, the clip runs with it on the host, and so do the later ones.
+func TestQwenASRTower_clipDoesNotFitBesideTheFront(t *testing.T) {
+	enc := tinyQwenASR(t)
+	d, err := NewQwenASRTower(enc, testPTX())
+	if err != nil {
+		t.Skipf("no CUDA device: %v", err)
+	}
+	defer d.Close()
+	failed, freed := 0, 0
+	testgate.SetForTest(t, &gpu.TraceForTest, func(e gpu.TraceEvent) {
+		switch {
+		case e.Op == gpu.TraceAlloc && failed == 0:
+			failed++
+			panic(gpu.AllocFailedPanic("planted", e.Bytes, errors.New("out of memory")))
+		case e.Op == gpu.TraceFree:
+			freed++
+		}
+	})
+	held := len(d.front.held)
+	enc.SetDevice(d)
+	T := 100
+	feats := make([]float32, enc.Cfg.MelBins*T)
+	if _, n, err := enc.Forward(feats, T, T); err != nil || n != 13 {
+		t.Fatalf("the clip after the failed allocation: %d rows, %v", n, err)
+	}
+	if failed != 1 || d.WholeClip() || freed < held {
+		t.Fatalf("%d failures, whole clip %v, %d buffers freed of the front end's %d", failed, d.WholeClip(), freed, held)
+	}
+	holdQwenASR(t, enc, d)
 }
