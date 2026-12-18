@@ -23,9 +23,17 @@ driver (`libcuda.so.1`) is dlopen'd at runtime. Verify with `ldd` (no `libnvrtc`
 ## Requirements
 
 - An **NVIDIA GPU + driver** (already present if you have the card). **No CUDA toolkit.**
-- Linux or Windows, x86-64.
+- Linux, x86-64. The backend also compiles for `windows/amd64` (below), where it has not been run.
 - A **dense** checkpoint quantized to **int4/int8** (e.g. a q4_k_m GGUF). Qwen2 / Llama
   family.
+
+### Windows
+
+`GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -tags cuda ./cmd/serve ./cmd/chat`, run in `backend/cuda`, builds both
+binaries, and CI checks that they keep compiling. They load `nvcuda.dll`, which the NVIDIA driver installs in
+`System32`. **No one has run them on a Windows machine with an NVIDIA GPU yet**, so nothing in this document is claimed
+for Windows, and the released Windows binaries are still the CPU ones. `-moe-experts-unpinned` is refused there when it
+needs its packed-experts file, which is a Linux file mapping.
 
 ## Scope (dense residency only)
 
@@ -272,7 +280,7 @@ exist in each flavor:
 | Backend | Binary (server / REPL) | Platform | cgo |
 |---|---|---|---|
 | WebGPU | `./backend/webgpu/cmd/serve`, `./backend/webgpu/cmd/chat` (`-tags gpu`) | any GPU (Metal / Vulkan / DX12) | yes (confined to the `backend/webgpu` submodule) |
-| CUDA | `./backend/cuda/cmd/serve`, `./backend/cuda/cmd/chat` (`-tags cuda`) | NVIDIA — Linux / Windows x86-64 | **no** — `CGO_ENABLED=0`, dlopens the driver |
+| CUDA | `./backend/cuda/cmd/serve`, `./backend/cuda/cmd/chat` (`-tags cuda`) | NVIDIA — Linux x86-64 (compiles for Windows, not yet run there) | **no** — `CGO_ENABLED=0`, dlopens the driver |
 | Metal | `./backend/metal/cmd/serve`, `./backend/metal/cmd/chat` | Apple Silicon | **no** — `CGO_ENABLED=0`, purego / Obj-C |
 
 The native **CUDA** and **Metal** backends need only the platform's GPU driver —
