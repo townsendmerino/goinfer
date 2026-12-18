@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // recordingPrefill is a fakeResident with a batched prefill that keeps the rows it was handed.
@@ -98,13 +99,24 @@ func TestGenerateAudio_reachesTheResident(t *testing.T) {
 					g.ImgPrefillResident, g.DecodeResident, len(up.uploadKVs), up.forwards)
 			}
 
-			steps := up.forwards
+			m.resident = rf
+			steps := rf.forwards
 			atomic.StoreInt32(&m.resBusy, 1)
 			busy, g := turn()
-			if g.DecodeResident || up.forwards != steps || !slices.Equal(busy, onCPU) {
-				t.Errorf("resident busy: decode resident %v, %d more steps, tokens %v against the CPU's %v", g.DecodeResident, up.forwards-steps, busy, onCPU)
+			if g.DecodeResident || g.ImgPrefillDecline == "" || rf.forwards != steps || !slices.Equal(busy, onCPU) {
+				t.Errorf("resident busy: decode resident %v, declined %q, %d more steps, tokens %v against the CPU's %v", g.DecodeResident, g.ImgPrefillDecline, rf.forwards-steps, busy, onCPU)
 			}
 			atomic.StoreInt32(&m.resBusy, 0)
+
+			// A dropped request still finishing its last step holds the claim for a moment: the next turn waits for it.
+			ch, g := m.GenerateAudio(context.Background(), ids, pos, rows, func() ([]float32, error) {
+				atomic.StoreInt32(&m.resBusy, 1)
+				time.AfterFunc(50*time.Millisecond, func() { atomic.StoreInt32(&m.resBusy, 0) })
+				return feats, nil
+			}, maxNew, SamplingParams{})
+			if drainAudio(t, ch, g); !g.ImgPrefillResident || !g.DecodeResident {
+				t.Errorf("resident released after 50 ms: prefill resident %v, decode resident %v, want both", g.ImgPrefillResident, g.DecodeResident)
+			}
 		})
 	}
 }

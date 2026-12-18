@@ -193,7 +193,7 @@ func (m *Model) generateVLSpans(ctx context.Context, ids []int, spans []ImageSpa
 
 		// Resident image-prefill fast path, tried before the CPU prefillLogitsVL call: a cold image turn's prefill, not only
 		// its decode, runs on the resident GPU when the backend implements ImagePrefillAvailable. Any decline (no capability,
-		// prompt too large for one chunk, resident busy) falls through unchanged to the CPU-prefill + UploadKV bridge; the
+		// prompt too large for one chunk, resident still busy after claimResidentSoon) falls through unchanged to the CPU-prefill + UploadKV bridge; the
 		// claim is released first so the tower and CPU-prefill work never run while holding it.
 		var resPrefill func() ([]float32, int, error)
 		if causal {
@@ -205,15 +205,19 @@ func (m *Model) generateVLSpans(ctx context.Context, ids []int, spans []ImageSpa
 		} else if canStep(m.resident, stepBatch{Pass: passRows, In: inImage, Emb: stepProbe, Spans: stepProbeSpan}) {
 			resPrefill = func() ([]float32, int, error) { return m.residentImagePrefill(ctx, m.resident, ids, feats, spans) }
 		}
-		if resPrefill != nil && m.tryClaimResident() {
-			if logits, _, ferr := resPrefill(); ferr == nil {
-				g.ImgPrefillResident = true
-				residentVLDecode(ctx, m, out, g, ids, spans, logits, maxTokens, sp, nil)
-				return
-			} else {
+		if resPrefill != nil {
+			if m.claimResidentSoon(ctx) {
+				logits, _, ferr := resPrefill()
+				if ferr == nil {
+					g.ImgPrefillResident = true
+					residentVLDecode(ctx, m, out, g, ids, spans, logits, maxTokens, sp, nil)
+					return
+				}
 				g.ImgPrefillDecline = ferr.Error()
+				atomic.StoreInt32(&m.resBusy, 0) // declined: release before falling through
+			} else {
+				g.ImgPrefillDecline = "another generation held the resident"
 			}
-			atomic.StoreInt32(&m.resBusy, 0) // declined: release before falling through
 		}
 
 		cache := m.NewCache(kvReserveRows(len(ids), maxTokens, m.kvRowCeiling()))

@@ -54,3 +54,11 @@ for any prompt? `p49_diagnose_test.go.txt` measures it on the same clips:
 `backend/cuda/s10_deepstack_prefill_test.go:TestS10DeepstackPrefillCUDA_real`), per checkpoint at the server's defaults: the lowest audio cosine, CPU against CUDA, at most 0.005 under the text control's lowest: the audio turn
 adds nothing that text does not have. 0.005 to 0.015 under: unclear. More than 0.015 under: the audio path is at fault, and it is
 found and fixed before anything merges. Whichever it is, whether to merge over the failed G2 is the maintainer's decision.
+
+## Amendment 2, 2026-12-18, after G3, G4 and G5 were read and before G5's second run
+
+**G3 and G4 read: PASS. G5 read: FAIL** on one check of ten: on Voxtral, the clip sent right after the dropped stream prefilled on the
+CPU (19.37 s, the right text). The dropped request was still on its last step when the next one was admitted, and a media turn that
+found the resident held went straight to the CPU. The fix: the resident media prefill waits up to two seconds for the claim
+(`decoder/resident_prefill_seed.go:Model.claimResidentSoon`), and the log line names the reason when it gives up. Only G5 is run again, with the
+same checks. G2 to G4 send one request at a time, so the wait cannot change what they measured.

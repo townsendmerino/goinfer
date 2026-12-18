@@ -46,7 +46,8 @@ limits are in `docs/server.md`.
 (`decoder/generate_vl.go:Model.GenerateVLCausalSpans`): with a resident decoder the prompt, the clip's rows spliced in, runs
 through the backend's batched prefill, and every token after it is decoded there. The same clip sent again at the same place in
 the prompt is read from the KV. When the resident cannot take the prefill (a prompt past its context), the CPU prefills; the
-decode then runs on the resident if the rows upload, and on the CPU otherwise or while another request holds the resident. The
+decode then runs on the resident if the rows upload, and on the CPU otherwise. A turn that finds another request on the resident
+waits up to two seconds for it, then takes the CPU path. The
 server logs which ran, per request: `audio: decoded N tokens on the resident path (prefill resident)`. The GPU context bounds
 the clip's rows plus its transcript, as it does a text turn's, so a long clip under a small `--ctx` can end with
 `finish_reason` `length`.
