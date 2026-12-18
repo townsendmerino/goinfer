@@ -20,13 +20,13 @@ type sessionImages struct {
 	ckpt  *cpuCheckpoint    // nil: none held
 }
 
-// cpuCheckpoint is a copy of a recurrent cache's Gated DeltaNet states taken after row n of the session's tokens. A turn that
+// cpuCheckpoint is a copy of a cache's recurrent state taken after row n of the session's tokens. A turn that
 // parts from the tokens at n, or repeats them through n, truncates the attention KV to n and copies the states back. seed is
 // row n-1's logits when the copy was taken at its prompt's end, so an exact repeat of that prompt has no row to prefill; nil
 // otherwise.
 type cpuCheckpoint struct {
 	n     int
-	state *cpuengine.DeltaCheckpoint
+	state *cpuengine.RecurrentCheckpoint
 	seed  []float32
 }
 
@@ -55,12 +55,12 @@ func (v *sessionImages) firstImage(n int) int {
 }
 
 // saveCheckpoint copies the cache's recurrent state, which has just processed row n-1 of the session's prompt, as the
-// session's checkpoint; seed, when non-nil, is that row's logits and is copied too. A cache holding a recurrent kind other
-// than Gated DeltaNet keeps none.
+// session's checkpoint; seed, when non-nil, is that row's logits and is copied too. A cache holding a recurrent kind
+// cpuengine does not copy (CacheRecurrent.Checkpointable) keeps none.
 func (s *Session) saveCheckpoint(n int, seed []float32) (time.Duration, bool) {
 	t0 := time.Now()
 	s.vl.ckpt = nil
-	if st := s.cache.c.SaveDelta(); st != nil {
+	if st := s.cache.c.SaveRecurrent(); st != nil {
 		s.vl.ckpt = &cpuCheckpoint{n: n, state: st, seed: slices.Clone(seed)}
 	}
 	return time.Since(t0), s.vl.ckpt != nil
@@ -74,7 +74,7 @@ func (s *Session) restoreCheckpoint() bool {
 		return false
 	}
 	s.cache.TruncateTo(cp.n)
-	return s.cache.c.RestoreDelta(cp.state) == nil
+	return s.cache.c.RestoreRecurrent(cp.state) == nil
 }
 
 // rewindImages rewinds the cache for an image turn over ids with image claims, and returns how many leading rows the turn
@@ -131,7 +131,7 @@ type sessionImageFamily struct {
 // imageTurn is an image turn on the session's CPU cache, with prefix reuse that knows images: the turn reuses the rows the
 // session holds of the same tokens and the same images (each claimed again at the same place with the same content hash),
 // runs the tower only for an image past them (vlprep.TowerAhead), and prefills the rest. A recurrent state cannot be
-// rewound, so the session reuses its live state on a strict extension of its tokens and otherwise restores the Gated DeltaNet
+// rewound, so the session reuses its live state on a strict extension of its tokens and otherwise restores the recurrent
 // checkpoint its last image turn saved: at the scope's Keep (vlprep.CheckpointRow, the prefill running in two segments around
 // it), or at the prompt's end with that row's logits, so a byte-identical resend has nothing to prefill. A tower that returns
 // DeepStack sets with an image past the reused rows sends the turn to a whole-prompt prefill, the sets injected over it.
