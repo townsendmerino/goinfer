@@ -102,13 +102,15 @@ func (r *Reader) AlignArray() {
 // nativeLittleEndian reports whether float32s can be read straight out of the little-endian blob.
 var nativeLittleEndian = func() bool { x := uint16(1); return *(*byte)(unsafe.Pointer(&x)) == 1 }()
 
-// f32Alias reads a padded f32 array as an ALIAS of the mapping when its payload is 4-byte aligned
+// f32Alias reads a counted, padded f32 array (f32View).
+func (r *Reader) f32Alias() []float32 { return r.f32View(int(r.U32())) }
+
+// f32View reads n f32s at the cursor as an ALIAS of the mapping when its payload is 4-byte aligned
 // in memory (always true for a blob inside a v3-bundle mapping), and copies otherwise, so an
 // oddly-placed blob still loads, onto the heap. For weight-matrix scale arrays only: the mapping is read-only, and a
 // scale array is read-only by construction (its sibling nibble/int8 arrays are already aliased).
 // The caller must have called alignArray first.
-func (r *Reader) f32Alias() []float32 {
-	n := int(r.U32())
+func (r *Reader) f32View(n int) []float32 {
 	if n == 0 || !r.Need(n*4) {
 		return nil
 	}
@@ -155,8 +157,10 @@ func (r *Reader) F32Body() []float32 {
 }
 
 // I8 ALIASES the int8 weight bytes over data (zero-copy). Read-only at inference.
-func (r *Reader) I8() []int8 {
-	n := int(r.U32())
+func (r *Reader) I8() []int8 { return r.i8View(int(r.U32())) }
+
+// i8View is I8 for a block whose length n the caller knows.
+func (r *Reader) i8View(n int) []int8 {
 	if n == 0 || !r.Need(n) {
 		return nil
 	}
@@ -207,7 +211,7 @@ func (r *Reader) WeightMat() linalg.WeightMat {
 	if kind == 0 {
 		return linalg.WeightMat{}
 	}
-	if kind != 1 && kind != KindF32 && kind != 2 && kind != 3 && kind != 5 && kind != 8 && kind != giwKindBF16 && kind != giwKindQ5K && kind != giwKindQ6K { // kind 6 is read as a fused group, never here
+	if kind != 1 && kind != KindF32 && kind != 2 && kind != 3 && kind != 5 && kind != 8 && kind != giwKindBF16 && kind != giwKindQ5K && kind != giwKindQ6K { // kinds 6 and 13 are read as a fused group, never here
 		r.unknownEncoding(kind)
 		return linalg.WeightMat{}
 	}
@@ -346,32 +350,39 @@ func (r *Reader) mambaProj() ([]float32, linalg.WeightMat) {
 	return nil, r.WeightMat()
 }
 
-// fusedPending is a kind-6 member whose header has been read; its nibbles and scales are in the group's two
+// fusedPending is a fused-group member (kind 6 or 13) whose header has been read; its weights and scales are in the group's two
 // blocks, which follow the group's last record.
 type fusedPending struct {
 	dst               *linalg.WeightMat
 	rows, cols, group int
+	w8a8              bool
 }
 
-// FusedGroup reads what giwWriter.fusedGroup wrote: for each member either an ordinary weightMat record or a
-// kind-6 header, then, if any member was kind 6, the shared nibble block and the shared binary16 scale block, each
+// FusedGroup reads what Writer.FusedGroup wrote: for each member either an ordinary weightMat record or a
+// fused-member header, then, if any member had one, the shared weight block and the shared scale block, each
 // member's part aliased out of them in member order.
 func (r *Reader) FusedGroup(dst ...*linalg.WeightMat) {
 	var pend []fusedPending
+	var fused byte
 	for _, d := range dst {
-		if r.Err == nil && r.Need(1) && r.Data[r.Off] == 6 {
-			r.Off++
+		if r.Err == nil && r.Need(1) && (r.Data[r.Off] == giwKindFused4 || r.Data[r.Off] == giwKindFused8) {
+			kind := r.U8()
 			rows, cols, group := int(r.U32()), int(r.U32()), int(r.U32())
 			if !r.Need(1) {
 				return
 			}
-			r.Off++ // w8a8 flag: unused for int4
+			w8a8 := r.U8() == 1
 			const maxWeightDim = 1 << 26
-			if rows <= 0 || cols <= 0 || rows > maxWeightDim || cols > maxWeightDim || group <= 0 {
-				r.Fail(fmt.Sprintf("fused int4 member implausible dims %d×%d group=%d", rows, cols, group))
+			if rows <= 0 || cols <= 0 || rows > maxWeightDim || cols > maxWeightDim || (group <= 0) != (kind == giwKindFused8) {
+				r.Fail(fmt.Sprintf("fused member of kind %d implausible dims %d×%d group=%d", kind, rows, cols, group))
 				return
 			}
-			pend = append(pend, fusedPending{dst: d, rows: rows, cols: cols, group: group})
+			if fused != 0 && kind != fused {
+				r.Fail(fmt.Sprintf("a fused group mixes kinds %d and %d", fused, kind))
+				return
+			}
+			fused = kind
+			pend = append(pend, fusedPending{dst: d, rows: rows, cols: cols, group: group, w8a8: w8a8})
 			continue
 		}
 		*d = r.WeightMat()
@@ -379,9 +390,26 @@ func (r *Reader) FusedGroup(dst ...*linalg.WeightMat) {
 	if len(pend) == 0 || r.Err != nil {
 		return
 	}
-	// Each block starts 16-aligned (the writer pads with the position, not with a length prefix). A member's nibbles
-	// are a multiple of 16 bytes (K%32==0), so every member's nibbles stay 16-aligned and adjacent.
+	// Each block starts 16-aligned (the writer pads with the position, not with a length prefix), and a member's weights
+	// are a multiple of 16 bytes (Writer.fusedKind), so every member's stay 16-aligned and adjacent.
 	r.Align16()
+	if fused == giwKindFused8 {
+		codes := make([][]int8, len(pend))
+		for i, p := range pend {
+			if codes[i] = r.i8View(p.rows * p.cols); r.Err != nil {
+				return
+			}
+		}
+		r.Align16()
+		for i, p := range pend {
+			scales := r.f32View(p.rows)
+			if r.Err != nil {
+				return
+			}
+			*p.dst = linalg.WrapInt8(codes[i], scales, p.rows, p.cols, p.w8a8)
+		}
+		return
+	}
 	nibbles := make([][]byte, len(pend))
 	for i, p := range pend {
 		if nibbles[i] = r.RawN(p.rows * ((p.cols + 1) / 2)); r.Err != nil {
