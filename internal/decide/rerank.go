@@ -1,10 +1,12 @@
 package decide
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/townsendmerino/goinfer/decoder"
 )
@@ -101,6 +103,16 @@ func (r *Reranker) LogOdds(ctx context.Context, prompts [][]int) ([]float64, err
 func Relevance(logOdds float64) float64 {
 	p := 1 / (1 + math.Exp(-logOdds))
 	return min(max(p, math.SmallestNonzeroFloat64), math.Nextafter(1, 0))
+}
+
+// Rank returns the indices of logOdds from the most relevant to the least, equal ones in their given order.
+func Rank(logOdds []float64) []int {
+	order := make([]int, len(logOdds))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(logOdds[b], logOdds[a]) })
+	return order
 }
 
 // ModelScoreEach is ScoreEach over a loaded model. What the prompts share is prefilled once wherever the model can keep it: a
