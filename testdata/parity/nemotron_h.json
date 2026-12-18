@@ -15,7 +15,7 @@
     "testdata/nemotron-tiny",
     "testdata/nemotron3nano-tiny"
   ],
-  "deps_hash": "sha256:fc6867a5cfa9ce6fb91925367b3e052d6c5b8305b29de376b25003eb3ebc6cdf",
+  "deps_hash": "sha256:e6700706a57e65490307d39192484df6c6e6e790569bc1cc5479a2405b8d448e",
   "status": "validated",
   "validated_at": "b419e7519",
   "date": "2026-12-05",
