@@ -1,0 +1,39 @@
+lost reference words, off/on: clip-gap-clip 9/492, clip-gap 22/15
+clips that lost more than half of their second utterance, VAD on: 25 of 96 clip-gap-clip
+  lost words, off/on: in those clips 2/478; in the other 167 clips 29/29
+  second utterance lost whole: 24; all but one word: 1
+  most words lost from the second utterance of any other joined clip: 1
+  by gap: 30 s 5/32, 60 s 11/32, 120 s 9/32
+  by fill: zeros 3/24, 0.003 8/24, 0.01 6/24, 0.03 8/24
+  shortest pause the VAD cut between the two utterances, any joined clip: 29.6 s (so 1 s of zeros replaced it in all of them)
+  joined audio over 30 s: 5 clips, 0 of them dropped; longest dropped 22.3 s
+  a segment runs across the join: 35 joined clips, 4 of them dropped
+  the same second utterances alone in the clean set: 2 (off) and 2 (on) words lost of 478
+  seconds of the second utterance the VAD kept here, less what it kept of it alone: -0.54 to +0.11
+
+clip, words lost/in the second utterance, VAD seconds of it here/alone, joined seconds, segment across the join
+  h001-4446-2271-0010+1089-134691-0024-30s-noise0.003  2/2  1.7/1.9  6.4  no
+  h002-8455-210777-0055+7021-85628-0027-30s-noise0.01  23/23  8.3/8.4  18.7  no
+  h005-7021-79759-0002+2094-142345-0044-60s-noise0.003  7/7  3.4/3.4  9.7  no
+  h008-2830-3980-0046+2300-131720-0008-120s-zeros  20/20  8.9/9.1  12.7  no
+  h009-3575-170457-0049+2830-3980-0049-120s-noise0.003  9/9  3.3/3.2  7.2  no
+  h024-672-122797-0018+3729-6852-0007-30s-zeros  31/31  12.0/12.0  17.9  no
+  h026-8455-210777-0046+5639-40744-0040-30s-noise0.01  37/37  12.2/12.2  22.1  no
+  h030-1320-122617-0035+672-122797-0005-60s-noise0.01  6/6  2.4/2.8  21.2  yes
+  h055-61-70968-0048+1320-122612-0004-60s-noise0.03  15/15  6.2/6.2  10.0  no
+  h057-260-123440-0007+8463-294828-0010-120s-noise0.003  24/24  8.3/8.3  12.8  no
+  h058-3575-170457-0056+2961-961-0019-120s-noise0.01  34/34  12.0/12.1  16.4  no
+  h059-260-123440-0005+5683-32879-0005-120s-noise0.03  13/13  5.6/6.1  9.9  no
+  h073-121-127105-0029+4992-41806-0003-30s-noise0.003  26/26  8.7/8.8  17.3  yes
+  h076-4507-16021-0034+4446-2273-0027-60s-zeros  10/10  3.7/3.7  16.1  no
+  h079-2830-3979-0011+1089-134691-0005-60s-noise0.03  12/13  5.3/5.3  15.4  no
+  h081-61-70968-0019+4507-16021-0013-120s-noise0.003  23/23  10.0/10.0  16.2  yes
+  h083-1580-141084-0008+1089-134686-0028-120s-noise0.03  18/18  7.4/7.7  14.9  no
+  h103-5639-40744-0004+8463-294828-0017-60s-noise0.03  27/27  9.2/9.3  22.3  yes
+  h105-2961-960-0015+5105-28241-0019-120s-noise0.003  16/16  5.1/5.1  13.6  no
+  h125-1284-1180-0003+121-127105-0002-60s-noise0.003  27/27  7.6/7.5  13.8  no
+  h126-8555-292519-0012+5105-28240-0012-60s-noise0.01  14/14  4.4/4.5  10.3  no
+  h127-1995-1837-0002+237-134493-0002-60s-noise0.03  26/26  10.9/10.9  15.3  no
+  h150-672-122797-0046+908-157963-0030-60s-noise0.01  10/10  4.5/4.5  9.9  no
+  h155-5142-36377-0016+5639-40744-0022-120s-noise0.03  39/39  12.7/13.3  17.1  no
+  h175-2830-3980-0051+121-121726-0004-60s-noise0.03  8/8  3.4/3.4  11.1  no
