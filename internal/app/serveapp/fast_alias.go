@@ -28,8 +28,11 @@ func (s *server) fastTarget(name string) (string, bool) {
 	base := strings.TrimSuffix(name, fastSuffix)
 	s.regMu.RLock()
 	defer s.regMu.RUnlock()
-	if _, taken := s.models[name]; taken {
+	if s.servedLocked(name) {
 		return "", false
+	}
+	if d := s.dormant[base]; d != nil && d.hasTmpl {
+		return base, true
 	}
 	if lm := s.models[base]; lm != nil && lm.tmpl != nil {
 		return base, true
