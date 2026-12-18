@@ -507,6 +507,26 @@ func TestFitCheckFor_ggufEmbeddingAtItsOwnPrecision(t *testing.T) {
 	}
 }
 
+// TestFitCheckFor_int4mixAttentionAtInt8: int4mix is priced above int4 by about the bytes its int8 attention holds above int4's.
+func TestFitCheckFor_int4mixAttentionAtInt8(t *testing.T) {
+	const path = "testdata/gptoss_tiny.gguf"
+	measure := func(quant string, q quantMode) (priced, held int64) {
+		opts := Options{Backend: "cpu", Quant: quant, Knobs: &Knobs{"GOINFER_AMD64_ROW4": "1"}}
+		m, err := Load(path, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer m.Close()
+		return fitCheckFor(path, quant, q, opts).weightBytes, m.ResidentWeightBytes()
+	}
+	p4, h4 := measure("int4", quantInt4)
+	pMix, hMix := measure("int4mix", quantInt4Mix)
+	priced, held := pMix-p4, hMix-h4
+	if held <= 0 || float64(priced) < 0.85*float64(held) || float64(priced) > 1.15*float64(held) {
+		t.Errorf("int4mix is priced %d bytes above int4 and holds %d more", priced, held)
+	}
+}
+
 // TestMeasureBytesPerElem_int4Copies: on a core that builds row4, an int4 element costs two copies where canonical bytes are kept and
 // one where they are not; a mode with no repack costs the same either way.
 func TestMeasureBytesPerElem_int4Copies(t *testing.T) {
