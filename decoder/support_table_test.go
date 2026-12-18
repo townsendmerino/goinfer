@@ -247,10 +247,10 @@ func TestSupportTable_plantedDefects(t *testing.T) {
 	if got := supportCell(t, causal, "cuda"); strings.HasSuffix(got, "/ GPU") {
 		t.Errorf("a causal, non-E Gemma 4 on CUDA: %q, want a CPU decoder after an image", got)
 	}
-	// Whisper's cells follow its two device declarations: CUDA runs both, no other backend either; a declaration that drops
+	// Whisper's cells follow its two device declarations: CUDA runs both, Metal the encoder; a declaration that drops
 	// the CUDA decoder (or encoder) turns that half of the cell.
 	whisperRow := byLabel["Whisper"]
-	for be, want := range map[string]string{"cuda": "GPU / GPU", "metal": "CPU / CPU", "webgpu": "CPU / CPU"} {
+	for be, want := range map[string]string{"cuda": "GPU / GPU", "metal": "GPU / CPU", "webgpu": "CPU / CPU"} {
 		if got := supportCell(t, whisperRow, be); got != want {
 			t.Errorf("Whisper on %s: %q, want %q", be, got, want)
 		}

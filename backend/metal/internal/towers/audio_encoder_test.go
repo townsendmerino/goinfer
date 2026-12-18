@@ -267,6 +267,18 @@ func TestAllocGuard_declinesOnARefusedAllocation(t *testing.T) {
 	_ = allocGuard(func() error { panic("a bug") })
 }
 
+// TestCheckBudget: an encoder over the budget is refused, one at it is not, and an unreadable budget refuses nothing.
+func TestCheckBudget(t *testing.T) {
+	for _, c := range []struct {
+		need, budget int64
+		ok, refused  bool
+	}{{5, 10, true, false}, {10, 10, true, false}, {11, 10, true, true}, {11, 0, false, false}} {
+		if err := CheckBudget(c.need, c.budget, c.ok); (err != nil) != c.refused {
+			t.Errorf("need %d, budget %d (readable %v): %v, want refused %v", c.need, c.budget, c.ok, err, c.refused)
+		}
+	}
+}
+
 // TestWindowSegs covers a whole clip, an exact multiple and a short last window.
 func TestWindowSegs(t *testing.T) {
 	for _, c := range []struct {
