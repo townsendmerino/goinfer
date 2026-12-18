@@ -1,0 +1,81 @@
+32 passes; void or failed passes are listed, never averaged
+
+whisper-small on cuda
+  G1   goinfer      rtf 17.842 load 7.79 memavail 59673 MiB outside -0.15 hwm 1282 MiB gpu 1622 MiB ok
+  G4   goinfer      rtf 17.898 load 4.07 memavail 59646 MiB outside -0.17 hwm 1277 MiB gpu 1622 MiB ok
+  P2   whisper.cpp  rtf 72.335 load 5.4 memavail 59522 MiB outside 0.01 hwm 640 MiB gpu 892 MiB ok
+  P3   whisper.cpp  rtf 72.424 load 4.72 memavail 59518 MiB outside 0.02 hwm 641 MiB gpu 892 MiB ok
+  RTF goinfer 17.84 / 17.90, whisper.cpp 72.33 / 72.42; pass spread goinfer 0.3%, peer 0.1%
+  r = 0.247 -> BEHIND
+  WER goinfer 6.52%, whisper.cpp 6.70%, difference -0.17 points
+  texts identical across an engine's two passes: goinfer True, peer True
+  peak RSS MiB goinfer 1282, peer 641; peak device MiB goinfer 1622, peer 892
+
+whisper-large-v3-turbo on cuda
+  G1   goinfer      rtf 7.104 load 2.68 memavail 56419 MiB outside -0.02 hwm 5980 MiB gpu 3794 MiB ok
+  G4   goinfer      rtf 7.087 load 1.26 memavail 56378 MiB outside -0.02 hwm 6000 MiB gpu 3794 MiB ok
+  P2   whisper.cpp  rtf 41.037 load 1.62 memavail 59535 MiB outside 0.02 hwm 643 MiB gpu 1968 MiB ok
+  P3   whisper.cpp  rtf 41.136 load 1.48 memavail 59559 MiB outside 0.03 hwm 645 MiB gpu 1968 MiB ok
+  RTF goinfer 7.10 / 7.09, whisper.cpp 41.04 / 41.14; pass spread goinfer 0.2%, peer 0.2%
+  r = 0.173 -> BEHIND
+  WER goinfer 4.35%, whisper.cpp 4.00%, difference +0.35 points
+  texts identical across an engine's two passes: goinfer True, peer True
+  peak RSS MiB goinfer 6000, peer 645; peak device MiB goinfer 3794, peer 1968
+
+qwen3-asr-0.6b on cuda
+  G1   goinfer      rtf 2.44 load 1.54 memavail 58609 MiB outside -0.68 hwm 2731 MiB gpu 4142 MiB ok
+  G4   goinfer      rtf 2.422 load 4.39 memavail 58544 MiB outside -0.65 hwm 2683 MiB gpu 4142 MiB ok
+  P2   llama.cpp    rtf 31.905 load 7.46 memavail 59400 MiB outside 0.0 hwm 2100 MiB gpu 2722 MiB ok
+  P3   llama.cpp    rtf 31.865 load 5.62 memavail 59401 MiB outside 0.0 hwm 2100 MiB gpu 2722 MiB ok
+  RTF goinfer 2.44 / 2.42, llama.cpp 31.91 / 31.86; pass spread goinfer 0.7%, peer 0.1%
+  r = 0.076 -> BEHIND
+  WER goinfer 5.04%, llama.cpp 4.17%, difference +0.87 points
+  texts identical across an engine's two passes: goinfer True, peer True
+  peak RSS MiB goinfer 2731, peer 2100; peak device MiB goinfer 4142, peer 2722
+
+voxtral-mini-3b on cuda
+  G1   goinfer      rtf 0.33 load 7.57 memavail 56816 MiB outside 0.81 hwm 8346 MiB gpu 6458 MiB ok
+  G4   goinfer      rtf 0.332 load 7.42 memavail 56851 MiB outside 0.81 hwm 8432 MiB gpu 6458 MiB ok
+  P2   llama.cpp    rtf None load None memavail None MiB outside None hwm None MiB gpu 5998 MiB VOID RuntimeError: HTTP 400: b'{"error":{"code":400,"message":"number of media markers in the prompt (0) does not match number of media files (1)","type":"invalid_request_error"}}'
+  P3   llama.cpp    rtf None load None memavail None MiB outside None hwm None MiB gpu 6050 MiB VOID RuntimeError: HTTP 400: b'{"error":{"code":400,"message":"number of media markers in the prompt (0) does not match number of media files (1)","type":"invalid_request_error"}}'
+  NOT GRADED: 2 of the four passes have no valid reading (voxtral-mini-3b-cuda-P2: RuntimeError: HTTP 400: b'{"error":{"code":400,"message":"number of media markers in the prompt (0) does not match number of media files (1)","type":"invalid_request_error"}}'; voxtral-mini-3b-cuda-P3: RuntimeError: HTTP 400: b'{"error":{"code":400,"message":"number of media markers in the prompt (0) does not match number of media files (1)","type":"invalid_request_error"}}')
+
+whisper-small on cpu
+  G1   goinfer      rtf 2.074 load 7.76 memavail 59685 MiB outside -1.47 hwm 1233 MiB gpu None MiB ok
+  G4   goinfer      rtf 2.067 load 7.47 memavail 59683 MiB outside -1.45 hwm 1245 MiB gpu None MiB ok
+  P2   whisper.cpp  rtf 3.347 load 7.4 memavail 59276 MiB outside 0.04 hwm 841 MiB gpu None MiB ok
+  P3   whisper.cpp  rtf 3.32 load 4.13 memavail 59275 MiB outside 0.04 hwm 812 MiB gpu None MiB ok
+  RTF goinfer 2.07 / 2.07, whisper.cpp 3.35 / 3.32; pass spread goinfer 0.3%, peer 0.8%
+  r = 0.621 -> BEHIND
+  WER goinfer 6.52%, whisper.cpp 6.70%, difference -0.17 points
+  texts identical across an engine's two passes: goinfer True, peer True
+  peak RSS MiB goinfer 1245, peer 841
+
+qwen3-asr-0.6b on cpu
+  G1   goinfer      rtf 2.413 load 7.41 memavail 58970 MiB outside -0.71 hwm 2348 MiB gpu None MiB ok
+  G4   goinfer      rtf 2.422 load 7.83 memavail 58966 MiB outside -0.73 hwm 2353 MiB gpu None MiB ok
+  P2   llama.cpp    rtf 3.699 load 7.95 memavail 58898 MiB outside 0.54 hwm 3603 MiB gpu None MiB ok
+  P3   llama.cpp    rtf 3.819 load 7.82 memavail 58932 MiB outside 0.54 hwm 3608 MiB gpu None MiB ok
+  RTF goinfer 2.41 / 2.42, llama.cpp 3.70 / 3.82; pass spread goinfer 0.4%, peer 3.2%
+  r = 0.643 -> BEHIND
+  WER goinfer 5.04%, llama.cpp 4.17%, difference +0.87 points
+  texts identical across an engine's two passes: goinfer True, peer True
+  peak RSS MiB goinfer 2353, peer 3608
+
+voxtral-mini-3b on cpu
+  G1   goinfer      rtf 0.235 load 7.52 memavail 54661 MiB outside 0.09 hwm 9309 MiB gpu None MiB ok
+  G4   goinfer      rtf 0.229 load 7.86 memavail 54715 MiB outside 0.11 hwm 9453 MiB gpu None MiB ok
+  P2   llama.cpp    rtf None load None memavail None MiB outside None hwm None MiB gpu None MiB VOID RuntimeError: HTTP 400: b'{"error":{"code":400,"message":"number of media markers in the prompt (0) does not match number of media files (1)","type":"invalid_request_error"}}'
+  P3   llama.cpp    rtf None load None memavail None MiB outside None hwm None MiB gpu None MiB VOID RuntimeError: HTTP 400: b'{"error":{"code":400,"message":"number of media markers in the prompt (0) does not match number of media files (1)","type":"invalid_request_error"}}'
+  NOT GRADED: 2 of the four passes have no valid reading (voxtral-mini-3b-cpu-P2: RuntimeError: HTTP 400: b'{"error":{"code":400,"message":"number of media markers in the prompt (0) does not match number of media files (1)","type":"invalid_request_error"}}'; voxtral-mini-3b-cpu-P3: RuntimeError: HTTP 400: b'{"error":{"code":400,"message":"number of media markers in the prompt (0) does not match number of media files (1)","type":"invalid_request_error"}}')
+
+whisper-large-v3-turbo on cpu
+  G1   goinfer      rtf 0.607 load 7.6 memavail 53793 MiB outside -1.05 hwm 7958 MiB gpu None MiB ok
+  G4   goinfer      rtf 0.603 load 7.84 memavail 53812 MiB outside -1.1 hwm 7952 MiB gpu None MiB ok
+  P2   whisper.cpp  rtf 0.659 load 7.59 memavail 58372 MiB outside 0.05 hwm 1920 MiB gpu None MiB ok
+  P3   whisper.cpp  rtf 0.655 load 3.57 memavail 58354 MiB outside 0.05 hwm 1926 MiB gpu None MiB ok
+  RTF goinfer 0.61 / 0.60, whisper.cpp 0.66 / 0.66; pass spread goinfer 0.7%, peer 0.6%
+  r = 0.921 -> BEHIND
+  WER goinfer 4.35%, whisper.cpp 3.91%, difference +0.43 points
+  texts identical across an engine's two passes: goinfer True, peer True
+  peak RSS MiB goinfer 7958, peer 1926
