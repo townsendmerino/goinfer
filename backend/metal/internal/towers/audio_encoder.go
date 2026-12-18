@@ -71,6 +71,21 @@ func allocGuard(fn func() error) (err error) {
 	return fn()
 }
 
+// AudioTowerBytes is the device memory NewAudioTower takes for enc: the float32 weights and the activations.
+func AudioTowerBytes(enc *audio.WhisperEncoder) int64 {
+	w := enc.Weights()
+	c := w.Cfg
+	n := len(w.Conv1W) + len(w.Conv1B) + len(w.Conv2W) + len(w.Conv2B) + len(w.FinalLNW) + len(w.FinalLNB)
+	for _, l := range w.Layers {
+		for _, x := range [][]float32{l.LN1W, l.LN1B, l.LN2W, l.LN2B, l.QW, l.QB, l.KW, l.VW, l.VB, l.OW, l.OB, l.FC1W, l.FC1B, l.FC2W, l.FC2B} {
+			n += len(x)
+		}
+	}
+	const T = audio.WhisperFrames
+	n += 4*T*c.MelBins + T*c.DModel + c.MaxPositions*(11*c.DModel+c.FFN) // the stems' buffers; x, xn, pos, q, k, v, ctx, o and f1
+	return 4 * int64(n)
+}
+
 // NewAudioTower uploads every weight and allocates the activations, so a device that cannot hold the encoder declines
 // here and not on the first clip.
 func NewAudioTower(enc *audio.WhisperEncoder) (*AudioTower, error) {

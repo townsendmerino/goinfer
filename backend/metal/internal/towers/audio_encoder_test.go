@@ -199,6 +199,15 @@ func TestAudioEncoder_matchesCPUAndDefectsAreRed(t *testing.T) {
 			if fused := tw.g.fusedAttn != (Pipeline{}); fused != tc.fused {
 				t.Fatalf("fused attention %v, want %v: this fixture no longer covers its path", fused, tc.fused)
 			}
+			// AudioTowerBytes leaves out only the RoPE tables and the unfused attention's scratch, which a released checkpoint
+			// does not allocate or allocates a few hundred KB of.
+			held := tw.weightBytes + 4*int64(tw.feats.Len()+tw.col1.Len()+tw.x1.Len()+tw.col2.Len()) + tw.g.scratchBytes()
+			for _, b := range []Buffer{tw.g.ropeCos, tw.g.ropeSin, tw.g.qh, tw.g.kh, tw.g.vh, tw.g.sc, tw.g.vt, tw.g.ob} {
+				held -= 4 * int64(b.Len())
+			}
+			if n := AudioTowerBytes(enc); n != held {
+				t.Errorf("AudioTowerBytes %d, the tower holds %d", n, held)
+			}
 			feats, D := audioRandFeats(enc.Cfg.MelBins, 3), enc.Cfg.DModel
 			want, err := enc.Forward(feats)
 			if err != nil {
