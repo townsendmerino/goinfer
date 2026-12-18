@@ -122,12 +122,24 @@ the subset is a 400 that names it, never a constraint dropped in silence:
 - **Values:** objects (`properties` and `required`, held to the keys they declare, up to 256 of them), arrays (`items`,
   `minItems`, `maxItems`), `string`, `number`, `integer`, `boolean`, `null`, `enum` and `const` (up to 1,024 values),
   and a string's `format` for `date`, `time`, `date-time`, `uuid`, `ipv4` and `email`.
-- **Bounds:** an integer's `minimum`, `maximum`, `exclusiveMinimum` and `exclusiveMaximum` (each within ±10^18; a
-  `number` takes `minimum: 0` only), and a string's `minLength` and `maxLength`, counted in characters, and `pattern`: a
+- **Bounds:** an integer's `minimum`, `maximum`, `exclusiveMinimum` and `exclusiveMaximum` (each within ±10^18), the same
+  four on a `number` (below), and a string's `minLength` and `maxLength`, counted in characters, and `pattern`: a
   regular expression in the RE2 syntax, matching anywhere in the string unless anchored with `^` and `$`. A string held
   to one of these is written as valid UTF-8 with the short escapes only (`\n`, `\"`, …, never `\u`). A `pattern` is
   refused when RE2 cannot parse it (lookaround, a backreference), when it uses `\b` or a multi-line anchor, when its
   automaton passes 1,024 states, and beside a `format`.
+- **A `number`'s bounds:** a number with a bound other than `minimum: 0` alone is written as a plain decimal, with no
+  exponent and at most 15 digits counting those of the larger bound's integer part, so what is under an exclusive bound
+  stays under it when read as a 64-bit float: between 0 and 1 it has up to 14 decimals. Bounds that need more than those
+  15 digits together are refused.
+- **`allOf`:** the branches, and the assertions beside them, are merged into one schema when the request is compiled:
+  objects take every branch's `properties` and `required`, a property two branches declare has to fit both, types and
+  enums are intersected, and the tighter of two bounds or lengths holds. A branch may be a `$ref`, a recursive one
+  included, which is how an OpenAPI document extends a base schema. Branches no value can fit are a 400 that says which
+  assertions clash.
+- **`not`** with a `type`, an `enum` or a `const` inside: it takes those values out of the `enum`, or those types out of
+  the `type` list, of the schema it stands in or of an `allOf` around it. Out of a type, it can take `null`, the empty
+  string and one of the two booleans.
 - **References:** `$defs` or `definitions` with a `$ref` into the same document (`#/$defs/Name`), which is how Pydantic
   writes a nested model. A reference may be recursive (a tree, a linked list): the grammar follows it down to its nesting
   limit, 64 levels, so a reply nests no deeper than that. Only the recursion is cut there: a schema whose own nesting
@@ -141,8 +153,11 @@ the subset is a 400 that names it, never a constraint dropped in silence:
 
 Still refused:
 
-- `allOf`, `not`, `if`/`then`/`else`, `multipleOf`, a `number`'s bounds other than `minimum: 0`, and
-  `additionalProperties` as anything but `false`;
+- `if`/`then`/`else`, `multipleOf`, and `additionalProperties` as anything but `false`;
+- in an `allOf`: an `anyOf` or `oneOf` beside another assertion, two different `pattern`s or enforced `format`s, and a
+  branch with `additionalProperties: false` beside one that declares a property it does not (no object with that property
+  could fit both);
+- a `not` around anything but a type or literals, and one that takes a single string or number out of a whole type;
 - a `$ref` out of the document or to an anchor, and an assertion written beside a `$ref`, `anyOf` or `oneOf` instead of
   inside it;
 - a union whose alternatives neither a first character nor an object's keys tell apart: two arrays with different `items`

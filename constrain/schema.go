@@ -63,7 +63,8 @@ type node struct {
 	// number
 	intOnly bool
 	nonNeg  bool      // reject a leading '-' (unsigned Go kinds; JSON Schema minimum:0)
-	bounds  *intRange // an integer's bounds; nil for none
+	bounds  *intRange // the number's bounds; nil for none. When not intOnly, in units of 10^-scale (schema_decimal.go)
+	scale   int       // the most fraction digits of a bounded number that is not intOnly
 
 	// enum: the allowed values' compact JSON encodings, sorted bytewise for a kEnum (≤maxEnum entries) so the literals a
 	// prefix leaves are a contiguous range of them; in a kTagEnum, in the order of tags
@@ -204,7 +205,7 @@ func compileDocument(doc map[string]any, lenient bool, depth int) (*node, error)
 const maxSchemaDepth = 64
 
 // schemaKeywords are the keywords compile enforces. With annotationKeywords they are every keyword a schema may
-// carry: any other is an assertion this package does NOT enforce (pattern, maxLength, allOf, uniqueItems, …), and the
+// carry: any other is an assertion this package does NOT enforce (multipleOf, if, uniqueItems, …), and the
 // package contract is that it is a compile error, not a silent no-op, so a caller cannot believe a constraint is in
 // force that isn't. `format` is enforced on a string for the formats stringFormats names; any other value is an
 // annotation, as JSON Schema 2020-12 defines it, and is allowed and ignored.
@@ -214,7 +215,7 @@ var schemaKeywords = map[string]bool{
 	"minItems": true, "maxItems": true, "format": true, "$ref": true,
 	"minimum": true, "maximum": true, "exclusiveMinimum": true, "exclusiveMaximum": true,
 	"minLength": true, "maxLength": true, "pattern": true,
-	"anyOf": true, "oneOf": true,
+	"anyOf": true, "oneOf": true, "allOf": true, "not": true,
 }
 
 // annotationKeywords assert nothing about a value: they are allowed and ignored, beside a `$ref` too. `$defs` and
@@ -263,6 +264,9 @@ func (c compiler) compileStrict(s map[string]any, depth int) (*node, error) {
 		}
 	} else if err := checkSchemaKeys(s); err != nil {
 		return nil, err
+	}
+	if combined(s) {
+		return c.compileCombined(s, depth)
 	}
 	if _, ok := s["$ref"]; ok {
 		return c.compileRef(s, depth)
@@ -344,11 +348,14 @@ func (c compiler) compileType(s map[string]any, typ string, depth int) (*node, e
 		}
 		return &node{kind: kString, format: stringFormats[f], str: rule}, nil
 	case "number", "integer":
-		nn, bounds, err := numberKeywords(s, typ == "integer")
+		if typ == "number" {
+			return c.compileNumber(s)
+		}
+		nn, bounds, err := integerKeywords(s)
 		if err != nil && !c.lenient {
 			return nil, err
 		}
-		return &node{kind: kNumber, intOnly: typ == "integer", nonNeg: nn, bounds: bounds}, nil
+		return &node{kind: kNumber, intOnly: true, nonNeg: nn, bounds: bounds}, nil
 	case "boolean":
 		return enumNode([][]byte{[]byte("true"), []byte("false")}), nil
 	case "null":
