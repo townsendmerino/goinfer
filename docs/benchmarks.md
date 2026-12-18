@@ -2155,7 +2155,8 @@ the pairs is in brackets.
 - **Why 3,900 tokens has no graded claim on the first token:** goinfer's own six readings spread 7.0% ((max − min) ÷ mean), over the
   registered 5% cap, so the grader returns AMBIGUOUS-LOW whatever the pairs say. Every pair has goinfer taking about twice as long.
 - **Machine and builds:** MacBook Pro M1 Pro 16 GB, macOS 26.7.3, AC power. goinfer is `main` at `eea78d101`, built after v0.27.0; **these
-  are not readings of the v0.27.0 release**, whose memory guard refused this model at these settings on 2026-12-15. Ollama is the
+  are not readings of the v0.27.0 release**. At these settings on 2026-12-15 that release's swap guard refused this model with no system
+  swap in use: it counted the server's own compressed memory pages as swap. The guard has been rewritten since. Ollama is the
   0.40.22 release; llama.cpp is v1.1.1 (`1579b02`), built from source with Metal.
 - **Checkpoint:** `Phi-3-mini-4k-instruct-q4.gguf` from the internal SSD (`~/models`), the same file for all three engines; goinfer at `q4k`,
   `metal-resident (q4k)`.
