@@ -83,7 +83,7 @@ var w4a8Row4RepackEnabled = true
 // The interface assertions are a second guard for the "cpu" case itself: a "cpu" backend that implemented one of these
 // would still decline repacked-only. Every other backendName returns true, so canonical(+row4) stays the default.
 func wantsCanonicalInt4(backendName string, be Backend) bool {
-	if backendName != "cpu" {
+	if !statesCPU(backendName) {
 		return true
 	}
 	if _, ok := be.(QuantBackend4); ok {
@@ -95,6 +95,10 @@ func wantsCanonicalInt4(backendName string, be Backend) bool {
 	_, ok := be.(ResidencyBackend)
 	return ok
 }
+
+// statesCPU is the part of wantsCanonicalInt4 a caller can ask before a backend is built, as the fit guard does: false always means
+// canonical bytes are kept. The plain CPU backend has none of the interfaces asserted above.
+func statesCPU(backendName string) bool { return backendName == "cpu" }
 
 // GIWTarget names the single consumer a .giw bundle is built for.
 type GIWTarget = giwcodec.Target

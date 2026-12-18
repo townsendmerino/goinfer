@@ -61,8 +61,11 @@ func TestProfile_answersAsFitQueryAvailable(t *testing.T) {
 	dir := longCopy(t, filepath.Join("../../../testdata/llama-tiny"))
 	opts := decoder.Options{Quant: "int4"}
 	route := profileRoute{explicitQuant: "int4"}
+	// -profile prices no backend as "cpu"; a load that names none keeps canonical int4 too, which costs more on arm64.
+	cpu := opts
+	cpu.Backend = "cpu"
 	at := func(avail int64) fit.FitAnswer {
-		a, err := decoder.FitQueryAvailable(dir, opts, avail)
+		a, err := decoder.FitQueryAvailable(dir, cpu, avail)
 		if err != nil {
 			t.Fatal(err)
 		}
