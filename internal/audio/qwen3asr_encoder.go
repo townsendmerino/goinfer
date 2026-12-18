@@ -337,12 +337,14 @@ func (e *QwenASREncoder) conv3x3s2(x []float32, cin, H, W, i int) ([]float32, in
 	out := make([]float32, Ho*Wo*cout)
 	linalg.MatmulBT(col, e.conv[i].w, out, Ho*Wo, K, cout)
 	b := e.conv[i].b
-	for r := range Ho * Wo {
-		row := out[r*cout : (r+1)*cout]
-		for j := range row {
-			row[j] = e.gelu(row[j] + b[j])
+	parallelRows(Ho*Wo, func(r0, r1 int) {
+		for r := r0; r < r1; r++ {
+			row := out[r*cout : (r+1)*cout]
+			for j := range row {
+				row[j] = e.gelu(row[j] + b[j])
+			}
 		}
-	}
+	})
 	return out, Ho, Wo
 }
 
@@ -362,8 +364,12 @@ func sinusoid(pos, channels int) []float32 {
 
 func layerNorm(x, w, b []float32, rows, dim int) { layerNormEps(x, w, b, rows, dim, 1e-5) }
 
-// layerNormEps is layerNorm in place at epsilon eps.
+// layerNormEps is layerNorm in place at epsilon eps, the rows spread over the cores.
 func layerNormEps(x, w, b []float32, rows, dim int, eps float64) {
+	parallelRows(rows, func(r0, r1 int) { layerNormRows(x[r0*dim:r1*dim], w, b, r1-r0, dim, eps) })
+}
+
+func layerNormRows(x, w, b []float32, rows, dim int, eps float64) {
 	for r := range rows {
 		row := x[r*dim : (r+1)*dim]
 		var mean float64
@@ -396,19 +402,21 @@ func linear(x, w, b []float32, rows, in, out int) []float32 {
 }
 
 // attendWindowed is the encoder's attention over q, k and v [n][D] into att: each query attends to the keys of its own
-// window of `window` consecutive positions, scores scaled by scale, then softmax.
+// window of `window` consecutive positions, scores scaled by scale, then softmax. The query rows are spread over the cores;
+// a row's arithmetic does not depend on the split.
 func (e *QwenASREncoder) attendWindowed(q, k, v, att []float32, n, window int, scale float32) {
 	c := e.Cfg
 	D := c.DModel
 	hd := D / c.Heads
 	clear(att)
-	for lo := 0; lo < n; lo += window {
-		hi := min(lo+window, n)
-		m := hi - lo
-		sc := make([]float32, m)
-		for hh := range c.Heads {
-			off := hh * hd
-			for i := lo; i < hi; i++ {
+	parallelRows(n, func(r0, r1 int) {
+		sc := make([]float32, min(window, n))
+		for i := r0; i < r1; i++ {
+			lo := i / window * window
+			hi := min(lo+window, n)
+			m := hi - lo
+			for hh := range c.Heads {
+				off := hh * hd
 				qi := q[i*D+off : i*D+off+hd]
 				mx := float32(math.Inf(-1))
 				for j := lo; j < hi; j++ {
@@ -438,7 +446,17 @@ func (e *QwenASREncoder) attendWindowed(q, k, v, att []float32, n, window int, s
 				}
 			}
 		}
-	}
+	})
+}
+
+// geluInto applies e.gelu to buf in place, spread over the cores.
+func (e *QwenASREncoder) geluInto(buf []float32) {
+	const chunk = 1 << 10
+	parallelRows((len(buf)+chunk-1)/chunk, func(c0, c1 int) {
+		for i := c0 * chunk; i < min(c1*chunk, len(buf)); i++ {
+			buf[i] = e.gelu(buf[i])
+		}
+	})
 }
 
 // project is the multimodal projector: Linear, GELU, Linear.
@@ -446,9 +464,7 @@ func (e *QwenASREncoder) project(h []float32, n int) []float32 {
 	D := e.Cfg.DModel
 	p := linear(h, e.proj1W, e.proj1B, n, D, D)
 	if e.defect != qwenASREncDefectNoProjGELU {
-		for i, v := range p {
-			p[i] = e.gelu(v)
-		}
+		e.geluInto(p)
 	}
 	return linear(p, e.proj2W, e.proj2B, n, D, e.Cfg.OutputDim)
 }

@@ -56,7 +56,7 @@ func (r *qwenASRRegs) reg(n vision.TowerReg) []float32 {
 
 // walkBlock runs one layer's program over r.x [n, d_model] in place, attention within consecutive windows of window
 // positions, each op through the function the hand-ordered layer called: layerNormEps (into another register, after
-// copying its input), linear, attendWindowed, e.gelu (with its planted defect), and the residual adds. An op whose
+// copying its input), linear, attendWindowed, geluInto (with its planted defect), and the residual adds. An op whose
 // registers do not fit its kind (vision.TowerOp.CheckRegs), whose weight the layer lacks or does not fit its registers
 // (CheckShape), or that does not fit this tower (a LayerNorm only, at least one row and a window of at least one
 // position) is an error before it runs.
@@ -123,9 +123,7 @@ func (e *QwenASREncoder) walkBlock(prog vision.TowerBlock, ly *qwenASRLayer, r *
 			}
 			e.attendWindowed(q, k, v, out, n, window, float32(op.Scale))
 		case vision.TowerGELUErf:
-			for j, v := range out {
-				out[j] = e.gelu(v)
-			}
+			e.geluInto(out)
 		default:
 			return fmt.Errorf("op %d: kind %s not implemented on the Qwen3-ASR encoder", i, op.Kind)
 		}
