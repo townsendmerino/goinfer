@@ -47,6 +47,8 @@ the fastest. It holds 156 MB on the card (8 would hold 260).
 **At the default flags the encoder is still on the CPU on this 8 GB card, before and after.** The KV pool takes the room first, so a user on defaults gains nothing. The run above uses
 `--ctx 4096`. Changing that is a change of default and is not made here.
 
+After this run the notice printed when a long clip sends the front end back to the CPU moved from the tower to the server. No computation changed.
+
 ## The diagnosis (Amendment 1)
 
 `diagnose_test.go.txt`, in process at the server's defaults, all 73 clips; `diagnose_report.py` counts. The before and after arms gave the served texts on 73 of 73 clips each.

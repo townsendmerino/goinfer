@@ -11,7 +11,6 @@ import (
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/internal/audio"
-	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
 
@@ -216,7 +215,7 @@ func (t *QwenASRTower) Layers(h []float32, n, window int) ([]float32, error) {
 }
 
 // Encode is audio.QwenASRClipDevice's: the front end, the layers and the projector, with one upload and one download. A clip whose activations do not fit
-// beside the front end releases it, and that clip and the later ones go through Layers, which needs less.
+// beside the front end releases it, and that clip and the later ones go through Layers, which needs less; Placement then says why.
 func (t *QwenASRTower) Encode(feats []float32, T, n, window int) ([]float32, error) {
 	c := t.cfg
 	t.mu.Lock()
@@ -240,7 +239,6 @@ func (t *QwenASRTower) Encode(feats []float32, T, n, window int) ([]float32, err
 	if errors.As(err, &full) {
 		f := t.front
 		t.front, t.frontErr = nil, err
-		logs.Warnf("audio: Qwen3-ASR's front end and projector move to the CPU: a clip of %d positions does not fit beside them (%v)", n, full)
 		if e := t.g.ops.do(func() error { f.release(t.g.ops); return nil }); e != nil {
 			return nil, e
 		}

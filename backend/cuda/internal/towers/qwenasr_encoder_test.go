@@ -183,6 +183,9 @@ func TestQwenASRTower_clipDoesNotFitBesideTheFront(t *testing.T) {
 	if _, n, err := enc.Forward(feats, T, T); err != nil || n != 13 {
 		t.Fatalf("the clip after the failed allocation: %d rows, %v", n, err)
 	}
+	if p := d.Placement(); !strings.Contains(p, "on the CPU") || !strings.Contains(p, "planted") {
+		t.Fatalf("the placement after the fallback does not say why: %q", p)
+	}
 	if failed != 1 || d.WholeClip() || freed < held {
 		t.Fatalf("%d failures, whole clip %v, %d buffers freed of the front end's %d", failed, d.WholeClip(), freed, held)
 	}
