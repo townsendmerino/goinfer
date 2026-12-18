@@ -33,6 +33,8 @@ import (
 //	                one line item looks like. An array of strings is [""].
 //	$ref            the referenced schema's template. A reference back into a schema that is being written out
 //	                (a recursive definition) is {}, or [] when that schema is being written out as an array.
+//	allOf           one schema with the properties of every branch, in branch order, and otherwise each keyword as the
+//	                first branch to carry it gives it; the keywords beside the allOf come last. not adds nothing.
 //	anyOf, oneOf    the first alternative that is not null, as a `type` list is its first entry that is not "null"
 //
 // Output is indented four spaces, as the card's example is. A key that spells a keyword ("type", "properties",
@@ -104,6 +106,12 @@ func TemplateFromStruct(v any) (string, error) {
 type orderedObj struct {
 	keys []string
 	vals map[string]any
+}
+
+// set adds the key k, which o does not have yet.
+func (o *orderedObj) set(k string, v any) {
+	o.keys = append(o.keys, k)
+	o.vals[k] = v
 }
 
 // readOrdered decodes one JSON value, objects as *orderedObj, arrays as []any, scalars as decoded (json.Number for
@@ -181,6 +189,14 @@ func (t *templater) node(v any, depth int) (*tmplNode, error) {
 	if ref, has := s.vals["$ref"]; has {
 		return t.ref(s, ref, depth)
 	}
+	if _, has := s.vals["allOf"]; has {
+		m := &orderedObj{vals: map[string]any{}}
+		if err := t.mergeInto(m, s, 0); err != nil {
+			return nil, err
+		}
+		t.open[s] = m
+		return t.node(m, depth)
+	}
 	for _, key := range []string{"anyOf", "oneOf"} {
 		if alts, ok := s.vals[key].([]any); ok && len(alts) > 0 {
 			return t.firstNotNull(s, alts, depth)
@@ -231,25 +247,62 @@ func (t *templater) node(v any, depth int) (*tmplNode, error) {
 	return &tmplNode{kind: 'l', lit: `""`}, nil
 }
 
+// mergeInto adds to m what the schema v says with its allOf branches and, in their place, the schemas its references
+// name. A property more than one of them declares is an allOf in turn.
+func (t *templater) mergeInto(m *orderedObj, v any, chain int) error {
+	if t.values++; chain > maxRefChain || t.values > maxTemplateValues {
+		return fmt.Errorf("constrain: the schema's allOf branches do not end, or its template passes %d values", maxTemplateValues)
+	}
+	s, ok := v.(*orderedObj)
+	if !ok {
+		return fmt.Errorf("constrain: a schema node must be an object, got %T", v)
+	}
+	if ref, has := s.vals["$ref"]; has {
+		target, _, err := t.target(ref)
+		if err != nil {
+			return err
+		}
+		return t.mergeInto(m, target, chain+1)
+	}
+	branches, _ := s.vals["allOf"].([]any)
+	for _, b := range branches {
+		if err := t.mergeInto(m, b, chain+1); err != nil {
+			return err
+		}
+	}
+	for _, k := range s.keys {
+		props, isObj := s.vals[k].(*orderedObj)
+		switch {
+		case k == "allOf":
+		case k == "properties" && isObj:
+			all, _ := m.vals[k].(*orderedObj)
+			if all == nil {
+				all = &orderedObj{vals: map[string]any{}}
+				m.set(k, all)
+			}
+			for _, name := range props.keys {
+				if was, dup := all.vals[name]; dup {
+					all.vals[name] = &orderedObj{keys: []string{"allOf"}, vals: map[string]any{"allOf": []any{was, props.vals[name]}}}
+					continue
+				}
+				all.set(name, props.vals[name])
+			}
+		default:
+			if _, dup := m.vals[k]; !dup {
+				m.set(k, s.vals[k])
+			}
+		}
+	}
+	return nil
+}
+
 // ref renders the schema that the `$ref` of the schema from names, in the reference's place.
 func (t *templater) ref(from *orderedObj, raw any, depth int) (*tmplNode, error) {
-	ref, ok := raw.(string)
-	if !ok {
-		return nil, fmt.Errorf("constrain: $ref must be a string")
-	}
-	toks, err := pointerTokens(ref)
+	target, s, err := t.target(raw)
 	if err != nil {
 		return nil, err
 	}
-	target := t.root
-	for _, tok := range toks {
-		next, found := pointerStep(target, tok)
-		if !found {
-			return nil, fmt.Errorf("constrain: $ref %q: nothing in the document at %q", ref, tok)
-		}
-		target = next
-	}
-	if s, ok := target.(*orderedObj); ok {
+	if s != nil {
 		if t.open[s] != nil {
 			if schemaType(t.writtenAs(s)) == "array" {
 				return &tmplNode{kind: 'l', lit: "[]"}, nil
@@ -259,6 +312,28 @@ func (t *templater) ref(from *orderedObj, raw any, depth int) (*tmplNode, error)
 		t.open[from] = s
 	}
 	return t.node(target, depth)
+}
+
+// target is what a `$ref` with the value raw names, and the same as a schema, nil when it is none.
+func (t *templater) target(raw any) (any, *orderedObj, error) {
+	ref, ok := raw.(string)
+	if !ok {
+		return nil, nil, fmt.Errorf("constrain: $ref must be a string")
+	}
+	toks, err := pointerTokens(ref)
+	if err != nil {
+		return nil, nil, err
+	}
+	target := t.root
+	for _, tok := range toks {
+		next, found := pointerStep(target, tok)
+		if !found {
+			return nil, nil, fmt.Errorf("constrain: $ref %q: nothing in the document at %q", ref, tok)
+		}
+		target = next
+	}
+	s, _ := target.(*orderedObj)
+	return target, s, nil
 }
 
 // writtenAs is the schema being written out in the place of the open schema s: s, or the one that the references and

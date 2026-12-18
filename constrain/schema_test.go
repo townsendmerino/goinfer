@@ -369,6 +369,30 @@ func conformsAt(root, schema map[string]any, val any, open bool) error {
 		}
 		return conformsAt(root, target, val, open)
 	}
+	if not, ok := schema["not"].(map[string]any); ok && conformsAt(root, not, val, true) == nil {
+		return fmt.Errorf("%v matches the schema under not", val)
+	}
+	if branches, ok := schema["allOf"].([]any); ok {
+		rest := maps.Clone(schema)
+		delete(rest, "allOf")
+		for i, b := range append(branches[:len(branches):len(branches)], rest) {
+			if err := conformsAt(root, b.(map[string]any), val, true); err != nil {
+				return fmt.Errorf("allOf branch %d: %w", i, err)
+			}
+		}
+		m, isObj := val.(map[string]any)
+		if open || !isObj {
+			return nil
+		}
+		declared := map[string]bool{}
+		oracleDeclared(root, schema, declared)
+		for k := range m {
+			if !declared[k] {
+				return fmt.Errorf("unknown property %q", k)
+			}
+		}
+		return nil
+	}
 	if alts, ok := schema["anyOf"].([]any); ok {
 		var first error
 		for _, alt := range alts {
@@ -418,6 +442,17 @@ func conformsAt(root, schema map[string]any, val any, open bool) error {
 		return fmt.Errorf("no listed type matches (the first: %w)", first)
 	}
 	typ := schema["type"]
+	if _, has := schema["properties"]; !has && typ == nil { // each keyword says something of one type of value only
+		switch val.(type) {
+		case string:
+			typ = "string"
+		case json.Number:
+			typ = "number"
+		case map[string]any:
+			typ = "object"
+			open = true
+		}
+	}
 	if _, has := schema["properties"]; has && typ == nil { // `properties` says nothing of a value that is not an object
 		if _, isObj := val.(map[string]any); !isObj {
 			return nil
@@ -507,6 +542,24 @@ func conformsAt(root, schema map[string]any, val any, open bool) error {
 		}
 	}
 	return nil
+}
+
+// oracleDeclared adds to names the properties schema declares, its allOf branches' included.
+func oracleDeclared(root, schema map[string]any, names map[string]bool) {
+	if ref, ok := schema["$ref"].(string); ok {
+		if target, err := oracleResolve(root, ref); err == nil {
+			oracleDeclared(root, target, names)
+		}
+		return
+	}
+	props, _ := schema["properties"].(map[string]any)
+	for k := range props {
+		names[k] = true
+	}
+	branches, _ := schema["allOf"].([]any)
+	for _, b := range branches {
+		oracleDeclared(root, b.(map[string]any), names)
+	}
 }
 
 // schemaInt reads an integer keyword from a schema decoded either with UseNumber or without.

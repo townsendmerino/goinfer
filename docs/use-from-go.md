@@ -242,7 +242,10 @@ The supported subset:
 - arrays, with `items`, `minItems` and `maxItems`;
 - `string`, `number`, `integer`, `boolean` and `null`;
 - an integer's `minimum`, `maximum`, `exclusiveMinimum` and `exclusiveMaximum` (each within
-  ±10^18); a `number` takes `minimum: 0` only;
+  ±10^18), and the same four on a `number`, which is then written as a plain decimal of at most 15
+  digits with no exponent (`minimum: 0` alone leaves it free);
+- `allOf`, merged into one schema when it is compiled, and `not` around a type, an `enum` or a
+  `const`;
 - a string's `minLength` and `maxLength`, counted in characters, and `pattern`, a regular expression
   in the RE2 syntax that matches anywhere in the string unless anchored with `^` and `$`. A
   string held to one of these is written as valid UTF-8 with the short escapes only (`\n`, `\"`,
@@ -262,7 +265,7 @@ The supported subset:
 An object may have up to 256 properties, an enum up to 1,024 values and a union up to 64
 alternatives (whose objects declare up to 64 properties between them). A keyword or shape outside
 the subset is an error from `JSONSchema`, so a constraint that could not be enforced is never
-silently dropped: `allOf`, `not`, `multipleOf` and a `number`'s `maximum` are refused, as are a union whose alternatives the grammar cannot tell
+silently dropped: `multipleOf`, `if` and an `allOf` whose branches no value fits are refused, as are a union whose alternatives the grammar cannot tell
 apart (two arrays with different `items`) and a `oneOf` whose alternatives are not shown to
 exclude each other. [`docs/server.md`](server.md), under "What a `json_schema` may contain", has
 the whole list. A property-based test in `constrain` checks that every constrained generation

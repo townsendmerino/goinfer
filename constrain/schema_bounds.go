@@ -19,10 +19,9 @@ const (
 	noMag = math.MaxUint64
 )
 
-// numberKeywords reads the numeric bounds of a number or integer schema. An integer takes minimum, maximum,
-// exclusiveMinimum and exclusiveMaximum, each at most 10^18 in magnitude; a number takes minimum 0 only, since the
-// grammar bounds a fraction by no rule but its sign. A bound of minimum 0 alone is nonNeg, with no range.
-func numberKeywords(s map[string]any, intOnly bool) (nonNeg bool, r *intRange, err error) {
+// integerKeywords reads an integer schema's minimum, maximum, exclusiveMinimum and exclusiveMaximum, each at most 10^18
+// in magnitude. A bound of minimum 0 alone is nonNeg, with no range.
+func integerKeywords(s map[string]any) (nonNeg bool, r *intRange, err error) {
 	lo, hi := int64(noLo), int64(noHi)
 	bounded := false
 	for _, kw := range [...]string{"minimum", "exclusiveMinimum", "maximum", "exclusiveMaximum"} {
@@ -33,12 +32,6 @@ func numberKeywords(s map[string]any, intOnly bool) (nonNeg bool, r *intRange, e
 		v, exact, err := boundValue(raw, kw)
 		if err != nil {
 			return false, nil, err
-		}
-		if !intOnly {
-			if kw != "minimum" || v != 0 {
-				return false, nil, fmt.Errorf("constrain: a number takes only minimum:0 (the grammar bounds a fraction by its sign alone), got %s %v; use type integer for other bounds", kw, raw)
-			}
-			return true, nil, nil
 		}
 		if math.Abs(v) > maxBound {
 			return false, nil, fmt.Errorf("constrain: %s %v is beyond ±10^18, the largest integer bound supported", kw, raw)
@@ -164,11 +157,18 @@ func boundStart(f *frame, b byte) bool {
 		m = uint64(b - '0')
 	}
 	setNumMag(f, m)
+	if !f.n.intOnly {
+		f.cand = 0
+		return f.n.decReachable(f)
+	}
 	return f.n.bounds.reachable(f.pos == 1, b != '-', m, b == '0')
 }
 
 // boundDigit checks a bounded integer's next digit against its range, the sub-state already advanced past it.
 func boundDigit(f *frame, b byte) bool {
+	if !f.n.intOnly {
+		return decStep(f, b)
+	}
 	m := numMag(f)
 	if m <= maxBound {
 		m = m*10 + uint64(b-'0')
@@ -180,7 +180,15 @@ func boundDigit(f *frame, b byte) bool {
 	return true
 }
 
-// numDone reports that the number in f is complete and, for a bounded integer, inside its range.
+// numDone reports that the number in f is complete and inside its bounds.
 func numDone(f *frame) bool {
-	return snTerminal(f.num) && (f.n.bounds == nil || f.n.bounds.holds(f.pos == 1, numMag(f)))
+	switch {
+	case !snTerminal(f.num):
+		return false
+	case f.n.bounds == nil:
+		return true
+	case !f.n.intOnly:
+		return f.n.bounds.holds(f.pos == 1, satMul(numMag(f), pow10(f.n.scale-int(f.cand))))
+	}
+	return f.n.bounds.holds(f.pos == 1, numMag(f))
 }

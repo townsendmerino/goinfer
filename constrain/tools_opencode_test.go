@@ -34,12 +34,12 @@ func opencodeKenTools(t *testing.T) []ToolSpec {
 
 // TestToolCallsGrammar_opencodeTools: the union compiles over opencode's and ken-mcp's tools, so a call to them is
 // constrained. It accepts well-formed calls, including to a tool whose schema the strict compiler refuses (one is
-// added, a number with a maximum), and refuses
+// added, a number with a multipleOf), and refuses
 // the two malformed calls tack's E1 pilot received: a raw newline inside a string argument, and "function" where the
 // call's key is "name".
 func TestToolCallsGrammar_opencodeTools(t *testing.T) {
 	specs := append(opencodeKenTools(t), ToolSpec{Name: "strict_refused",
-		Parameters: json.RawMessage(`{"type":"object","properties":{"n":{"type":"number","maximum":5}},"required":["n"]}`)})
+		Parameters: json.RawMessage(`{"type":"object","properties":{"n":{"type":"number","multipleOf":5}},"required":["n"]}`)})
 	strictFails := 0
 	for _, s := range specs {
 		if _, err := JSONSchema(s.Parameters); err != nil {
