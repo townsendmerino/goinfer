@@ -146,52 +146,83 @@ func worstRowCosine(a, b []float32, d int) float64 {
 	return worst
 }
 
-// TestWhisperSmall_encoderOnMetal is G-S14t4 on whisper-small: the encoder attached through the production registry, every
-// position of the LibriSpeech clip's window at cosine >= 0.99999 against the CPU encoder. Times are exploratory. Heavy.
-func TestWhisperSmall_encoderOnMetal(t *testing.T) {
-	testgate.RequireHeavy(t)
-	enc, err := audio.LoadWhisperEncoder(audioAsset(t, "GOINFER_WHISPER_SMALL"))
+// clipSamples decodes one WAV to 16 kHz mono.
+func clipSamples(t *testing.T, path string) []float32 {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	x, err := multimodal.DecodeWAVAnyRate(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return x
+}
+
+// checkEncoderOnMetal is G-S14t4 on a released checkpoint: the encoder attached through the production registry, every position
+// of each clip's window at cosine >= 0.99999 against the CPU encoder. Times are exploratory.
+func checkEncoderOnMetal(t *testing.T, name, dir string, wavs ...string) {
+	enc, err := audio.LoadWhisperEncoder(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer enc.Close()
-	raw, err := os.ReadFile("../../testdata/speech/librispeech-1272-128104-0000.wav")
-	if err != nil {
-		t.Fatal(err)
+	var feats, want [][]float32
+	for _, wav := range wavs {
+		f, _, err := audio.WhisperFeatures(clipSamples(t, wav), enc.Cfg.MelBins)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t0 := time.Now()
+		w, err := enc.Forward(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("%s, %s: CPU %s (exploratory)", name, filepath.Base(wav), time.Since(t0).Round(time.Millisecond))
+		feats, want = append(feats, f), append(want, w)
 	}
-	samples, err := multimodal.DecodeWAVAnyRate(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	feats, _, err := audio.WhisperFeatures(samples, enc.Cfg.MelBins)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t0 := time.Now()
-	want, err := enc.Forward(feats)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cpu := time.Since(t0)
 	dev, err := multimodal.UseWhisperDevice("metal", enc)
 	if err != nil {
 		t.Fatalf("the Metal encoder declined: %v", err)
 	}
 	defer dev.Close()
-	if _, err := enc.Forward(feats); err != nil { // warm
+	t.Logf("%s encoder on Metal: weights %d bytes, %d with the activations", name, dev.(interface{ WeightBytes() int64 }).WeightBytes(),
+		towers.AudioTowerBytes(enc))
+	if _, err := enc.Forward(feats[0]); err != nil { // warm
 		t.Fatal(err)
 	}
-	t0 = time.Now()
-	got, err := enc.Forward(feats)
-	if err != nil {
-		t.Fatal(err)
+	for i, wav := range wavs {
+		t0 := time.Now()
+		got, err := enc.Forward(feats[i])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != len(want[i]) || len(got) == 0 {
+			t.Fatalf("%s: %d values on Metal, %d on the CPU", filepath.Base(wav), len(got), len(want[i]))
+		}
+		c := worstRowCosine(got, want[i], enc.Cfg.DModel)
+		t.Logf("%s, %s: worst position cosine %.9f over %d positions; one window %s (exploratory)", name, filepath.Base(wav), c,
+			len(got)/enc.Cfg.DModel, time.Since(t0).Round(time.Millisecond))
+		if !(c >= 0.99999) { // NaN fails
+			t.Errorf("%s: worst position cosine %.9f against the CPU encoder, want >= 0.99999", filepath.Base(wav), c)
+		}
 	}
-	c := worstRowCosine(got, want, enc.Cfg.DModel)
-	t.Logf("whisper-small encoder on Metal: worst position cosine %.9f; weights %d bytes; one window %s, CPU %s (exploratory)", c,
-		dev.(interface{ WeightBytes() int64 }).WeightBytes(), time.Since(t0).Round(time.Millisecond), cpu.Round(time.Millisecond))
-	if c < 0.99999 {
-		t.Errorf("worst position cosine %.9f against the CPU encoder, want >= 0.99999", c)
-	}
+}
+
+// TestWhisperSmall_encoderOnMetal is checkEncoderOnMetal on whisper-small. Heavy.
+func TestWhisperSmall_encoderOnMetal(t *testing.T) {
+	testgate.RequireHeavy(t)
+	checkEncoderOnMetal(t, "whisper-small", audioAsset(t, "GOINFER_WHISPER_SMALL"), "../../testdata/speech/librispeech-1272-128104-0000.wav")
+}
+
+// TestVoxtral_encoderOnMetal is checkEncoderOnMetal on Voxtral Mini's tower (128 mels, 32 layers, width 1280) over three clips of 2, 6
+// and 29 s. It reads only the audio tower, so a directory holding that part of the checkpoint is enough. Heavy.
+func TestVoxtral_encoderOnMetal(t *testing.T) {
+	testgate.RequireHeavy(t)
+	dir, data := audioAsset(t, "GOINFER_VOXTRAL_TOWER"), audioAsset(t, "GOINFER_WHISPER_CLIPS")
+	checkEncoderOnMetal(t, "Voxtral Mini", dir, filepath.Join(data, "1272-128104-0014.wav"), filepath.Join(data, "1272-128104-0000.wav"),
+		filepath.Join(data, "1272-128104-0004.wav"))
 }
 
 // TestWhisperSmall_clipsOnMetal is G-S14t5's 73-clip gate with whisper-small's encoder and its decoder on Metal, against the committed transformers float32 arm at G-S14f3's bars (whisperclips.Grade.Pass).
@@ -233,27 +264,90 @@ func TestWhisperSmall_clipsOnMetal(t *testing.T) {
 	}
 }
 
-// TestWhisperSmall_longFormOnMetal joins LibriSpeech clips into about 100 s of speech and transcribes it whole with timestamps,
-// the encoder on Metal, the decoder on the CPU and then on Metal: the tokens and the segment times must be equal. Its prompts
-// and its timestamp rules are the ones the 73 short clips do not reach.
+// attachMetal puts tr's encoder and decoder on Metal as serve does, the encoder first; the encoder's device is closed with the test.
+func attachMetal(t *testing.T, tr *whisper.Transcriber) {
+	t.Helper()
+	dev, err := multimodal.UseWhisperDevice("metal", tr.Enc)
+	if err != nil {
+		t.Fatalf("the Metal encoder declined: %v", err)
+	}
+	t.Cleanup(func() { dev.Close() })
+	if on, err := tr.Dec.UseDevice("metal"); err != nil || !on {
+		t.Fatalf("the decoder is not on Metal: registered %v, %v", on, err)
+	}
+	t.Logf("on Metal: the encoder's weights %d bytes, %d with its activations; the decoder %d bytes", dev.(interface{ WeightBytes() int64 }).WeightBytes(),
+		towers.AudioTowerBytes(tr.Enc), towers.WhisperDecoderBytes(tr.Dec))
+}
+
+// TestWhisperTurbo_tokensOnMetal holds whisper-large-v3-turbo with both halves on Metal to the same transcriber on the CPU: equal
+// tokens and language on ten LibriSpeech clips, in two halves so that each is a short run. Heavy.
+func TestWhisperTurbo_tokensOnMetal(t *testing.T) {
+	testgate.RequireHeavy(t)
+	dir, data := audioAsset(t, "GOINFER_WHISPER_LARGE_V3_TURBO"), audioAsset(t, "GOINFER_WHISPER_CLIPS")
+	refs, err := whisperclips.Refs(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := slices.Sorted(maps.Keys(refs))
+	for _, half := range []struct {
+		name string
+		ids  []string
+	}{{"first", ids[:5]}, {"second", ids[5:10]}} {
+		t.Run(half.name, func(t *testing.T) {
+			tr, err := whisper.LoadTranscriber(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { tr.Close() })
+			sub := map[string]string{}
+			for _, id := range half.ids {
+				sub[id] = refs[id]
+			}
+			want, err := whisperclips.Transcribe(tr, data, sub, "turbo cpu", os.Stderr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			attachMetal(t, tr)
+			got, err := whisperclips.Transcribe(tr, data, sub, "turbo metal", os.Stderr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			same := 0
+			for _, id := range half.ids {
+				if len(want[id].IDs) > 0 && slices.Equal(got[id].IDs, want[id].IDs) && got[id].Lang == want[id].Lang {
+					same++
+					continue
+				}
+				t.Errorf("%s: the tokens differ:\nCPU   %s %v %q\nMetal %s %v %q", id, want[id].Lang, want[id].IDs, want[id].Text, got[id].Lang, got[id].IDs, got[id].Text)
+			}
+			t.Logf("turbo, both halves on Metal: the CPU's tokens on %d of %d clips", same, len(half.ids))
+		})
+	}
+}
+
+// TestWhisperSmall_longFormOnMetal is checkLongFormOnMetal on whisper-small. Heavy.
 func TestWhisperSmall_longFormOnMetal(t *testing.T) {
 	testgate.RequireHeavy(t)
-	dir, data := audioAsset(t, "GOINFER_WHISPER_SMALL"), audioAsset(t, "GOINFER_WHISPER_CLIPS")
+	checkLongFormOnMetal(t, audioAsset(t, "GOINFER_WHISPER_SMALL"), audioAsset(t, "GOINFER_WHISPER_CLIPS"))
+}
+
+// TestWhisperTurbo_longFormOnMetal is checkLongFormOnMetal on whisper-large-v3-turbo. Heavy.
+func TestWhisperTurbo_longFormOnMetal(t *testing.T) {
+	testgate.RequireHeavy(t)
+	checkLongFormOnMetal(t, audioAsset(t, "GOINFER_WHISPER_LARGE_V3_TURBO"), audioAsset(t, "GOINFER_WHISPER_CLIPS"))
+}
+
+// checkLongFormOnMetal joins LibriSpeech clips into about 100 s of speech and transcribes it whole with timestamps, both halves
+// on the CPU and then both on Metal: the tokens and the segment times must be equal. Its prompts and its timestamp rules are
+// the ones the short clips do not reach.
+func checkLongFormOnMetal(t *testing.T, dir, data string) {
 	refs, err := whisperclips.Refs(data)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var samples []float32
 	for _, id := range slices.Sorted(maps.Keys(refs)) {
-		raw, err := os.ReadFile(filepath.Join(data, id+".wav"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		x, err := multimodal.DecodeWAVAnyRate(raw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if samples = append(samples, x...); len(samples) > 100*16000 {
+		if samples = append(samples, clipSamples(t, filepath.Join(data, id+".wav"))...); len(samples) > 100*16000 {
 			break
 		}
 	}
@@ -261,27 +355,19 @@ func TestWhisperSmall_longFormOnMetal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tr.Close()
-	enc, err := multimodal.UseWhisperDevice("metal", tr.Enc)
-	if err != nil {
-		t.Fatalf("the Metal encoder declined: %v", err)
-	}
-	defer enc.Close()
+	t.Cleanup(func() { tr.Close() })
 	run := func(where string) *whisper.LongResult {
 		t0 := time.Now()
 		r, err := tr.TranscribeWith(samples, whisper.TranscribeOptions{Language: "en"})
 		if err != nil {
-			t.Fatalf("decoder on %s: %v", where, err)
+			t.Fatalf("on %s: %v", where, err)
 		}
-		t.Logf("decoder on %s: %d tokens, %d segments, %d windows in %v (exploratory, one run)", where, len(r.Tokens), len(r.Segments), len(r.Windows),
+		t.Logf("on %s: %d tokens, %d segments, %d windows in %v (exploratory, one run)", where, len(r.Tokens), len(r.Segments), len(r.Windows),
 			time.Since(t0).Round(time.Millisecond))
 		return r
 	}
 	want := run("the CPU")
-	if on, err := tr.Dec.UseDevice("metal"); err != nil || !on {
-		t.Fatalf("the decoder is not on Metal: registered %v, %v", on, err)
-	}
-	t.Logf("the decoder holds %d bytes", towers.WhisperDecoderBytes(tr.Dec))
+	attachMetal(t, tr)
 	got := run("Metal")
 	if len(want.Windows) < 3 {
 		t.Fatalf("%d windows: not a long-form run", len(want.Windows))
