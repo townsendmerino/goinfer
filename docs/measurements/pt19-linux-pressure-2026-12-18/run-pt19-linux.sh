@@ -14,10 +14,11 @@ SMOKE=${PT19_SMOKE:-0}
 export TMPDIR=$HOME/goinfer-work/tmp; mkdir -p "$TMPDIR"
 unset GOINFER_SWAP_GUARD
 MODEL=$HOME/models/qwen2.5-coder-1.5b-instruct-q4_k_m.int4.cpu-amd64.v19.giw
-PORT=18199 MAX_MIN=30
+PORT=18199 MAX_MIN=17
 HIGH=5120 MAX=6144 SWAP=3072          # MiB, pt19.slice
+RFILE=$HOME/models/qwen2.5-7b-instruct-q4_k_m.gguf   # read at random by the psi step's readers; never written
 HOG_HIGH=1024                         # MiB, the hog's own scope in the swap-out and swap-in steps
-CONTROL_S=120 FIT_S=60 HOG_S=90 HOLD_S=15 WATCH_S=30 WAIT_S=240
+CONTROL_S=60 FIT_S=60 HOG_S=90 HOLD_S=15 WATCH_S=30 WAIT_S=240
 fatal() { echo "PT19 setup error: $*"; exit 2; }
 refuse() { echo "PT19 start refused $(date '+%F %T %Z'): $*; nothing run; exit 75"; exit 75; }
 now() { date +%s.%3N; }
@@ -63,7 +64,7 @@ cleanup() {
 trap cleanup EXIT
 lim MemoryHigh=${HIGH}M MemoryMax=${MAX}M MemorySwapMax=${SWAP}M MemoryZSwapMax=0
 # The checkpoint's cached pages are charged to whoever read them first: drop them, so that the server's read charges the slice.
-python3 -c 'import os,sys; f=os.open(sys.argv[1],os.O_RDONLY); os.posix_fadvise(f,0,0,os.POSIX_FADV_DONTNEED)' "$MODEL"
+python3 -c 'import os,sys; [os.posix_fadvise(os.open(p,os.O_RDONLY),0,0,os.POSIX_FADV_DONTNEED) for p in sys.argv[1:]]' "$MODEL" "$RFILE"
 
 echo starting > "$STEPF"
 systemd-run --user --scope -q --unit=pt19-server --slice=pt19.slice "$SERVE" -model bench="$MODEL" -backend cpu -ctx 4096 -addr 127.0.0.1:$PORT > "$L/serve.log" 2>&1 &
@@ -80,7 +81,7 @@ python3 "$HERE/sampler.py" "$CG" "http://127.0.0.1:$PORT/health" "$L/samples.tsv
 python3 "$HERE/watchdog.py" "$HOGPID" "$STOP" "$L/watchdog.log" $((T0 + MAX_MIN * 60)) &
 python3 "$HERE/client.py" "http://127.0.0.1:$PORT/v1/chat/completions" "$L/requests.tsv" "$STOP" "$STEPF" &
 printf 'step\thog_mib\tstart_epoch\tkill_epoch\tend_epoch\n' > "$L/steps.tsv"
-tripped() { tail -1 "$L/samples.tsv" | awk -F'\t' '{exit !($29=="true" || $31=="true")}'; }
+tripped() { tail -1 "$L/samples.tsv" | awk -F'\t' '{exit !($33=="true" || $35=="true")}'; }
 hb() { echo "HB $(date +%T) step $(cat "$STEPF") | requests $(( $(wc -l < "$L/requests.tsv") - 1 )), slice $(( $(cgv memory.current) >> 20 )) MiB + $(( $(cgv memory.swap.current) >> 20 )) MiB swap, PSI $(head -1 "$CG/memory.pressure" | cut -d' ' -f2) / $(sed -n 2p "$CG/memory.pressure" | cut -d' ' -f2), job $(( $(date +%s) - T0 ))s"; }
 waitfor() { local e=$(( $(date +%s) + $1 )) r; while r=$(( e - $(date +%s) )); [ $r -gt 0 ]; do sleep $(( r < 30 ? r : 30 )); hb; done; }
 stat_mib() { echo $(( $(awk -v k="$1" '$1==k{print $2}' "$CG/pt19-server.scope/memory.stat") >> 20 )); }
@@ -124,7 +125,7 @@ if [ "$SMOKE" != 1 ]; then
   step swapout $HOG_S ${HOG_HIGH}M 900 1800 24 0 &&
   step swapin $HOG_S ${HOG_HIGH}M 900 400 10 5 &&
   lim MemorySwapMax=0 &&
-  step psi $HOG_S infinity $psi_hog --slice 256 &&
+  step psi $HOG_S infinity $psi_hog --slice 256 --readers 16 "$RFILE" &&
   lim MemorySwapMax=${SWAP}M MemoryZSwapMax=infinity &&
   step thrash $HOG_S infinity $thrash_hog --slice 1024
 fi

@@ -69,3 +69,25 @@ the slice's limits read back as set. The server held 303 MiB anonymous and 985 M
 hog ran: the prompt went from 611 to about 200 tokens (a request took 20 s), the thrash hog is sized on anonymous memory (on the total it
 would have pushed out only file pages), and a blank field in the heartbeat line was fixed. An earlier start at 09:43 was refused because
 the start check matched an unrelated idle process named `server`; the pattern now matches serve binaries only.
+
+That smoke (09:44:05 to 09:45:12) overlapped another job's download and unpacking of about 650 MB on the same NVMe disk, which began at
+09:44:20. It had ended by 09:49:43, before run 1 started at 09:56:06, so no step of a run is affected.
+
+## Run 1, 2026-12-18 09:56 PST, as graded: PARTIAL (`results-1/`)
+
+`ok, ok, pass-other-reader, pass, not-reached, not-reached`. Nothing is red and nothing is void. The reading is with run 2's, below.
+
+## Amendment before run 2, 2026-12-18
+
+Written after run 1 was graded and before run 2 started. Run 1 stands as graded and is not pooled with run 2. The thresholds, the outcomes,
+the grader, the slice's limits and the void rules are unchanged.
+
+1. **Why a second run: the hog was not the one registered.** It made its memory with Python's `bytearray(n)`, which writes zeros to every
+   page. Past the limit, those zero pages went to swap. The kernel gives a zero page a swap slot but does no I/O for it: it counts it in
+   `swpout_zero`, not in `pswpout`. So swap use rose 1.8 GiB in 26 s while `pswpout` moved 4 MiB, the `thrash` hog never got as far as
+   its random pages, and `swapout` did not test the swap-out reader. The hog now uses an anonymous mapping that nothing writes first.
+2. **The `psi` step gets 16 reader processes** in the hog's scope, reading random pages of a 2 GiB stretch of a file they cannot keep in
+   memory. In run 1 PSI there peaked at 6.9%, and after one request the server's own memory check answered 413, so its load stopped.
+   The hog's anonymous size is by the same rule as before, and MemorySwapMax is still 0.
+3. The control is 60 s, and the run's cap is 17 minutes, so that both runs together stay inside 30.
+4. The sampler also records the zero-page counters and the server cgroup's io PSI and file refaults.
