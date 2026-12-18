@@ -1,7 +1,6 @@
 # IS-C1: VAD that goes on after an early stop, on unused speech (results, 2026-12-18)
 
-**Verdict: AMBIGUOUS → parked. The default stays off.** Clean speech is no worse with the VAD on, and meets all three of its bars for the first time
-since the fixes. On the quiet set it lost 190 words against 126 with it off; the bar allowed 138. Most of that is a cause none of the
+**Verdict: AMBIGUOUS → parked. The default stays off.** Clean speech is no worse with the VAD on, and meets all three of its bars. On the quiet set it lost 190 words against 126 with it off; the bar allowed 138. Most of that is a cause none of the
 checks had shown: speech the VAD found and Whisper wrote down, then dropped as silence.
 
 Registered in `REGISTRATION.md` here (#1909), merged at 11:33 PT, before the run. The graded run was 2026-12-18, 13:26–14:16 PT. An RTX 2070 SUPER, 8 GB,
@@ -31,7 +30,9 @@ stop to mend, and the last check's had one in 2,536.
 Read from the saved windows after the verdict (`lost.txt`); it explains the miss and does not change it.
 
 - **57 of them are speech dropped as silence.** In six clips with the VAD on, a window was decoded and then thrown away, because its average log-probability was under −1 and
-  its no-speech probability over 0.6. Those clips lose 59 words, and 2 with the VAD off. They are two-utterance clips whose second, hard to make out, has a window to itself after the long pause.
+  its no-speech probability over 0.6. Those clips lose 59 words, and 2 with the VAD off. Five of the six are two-utterance clips whose
+  second, hard to make out, has a window to itself after the long pause; they hold all 57. The log-probabilities are saved (−1.04 to −1.50). The no-speech probabilities are not: that they were
+  over 0.6 follows from each window stopping after one attempt, which under −1 only this rule does.
 - That rule is Whisper's own guard against writing text for silence. Here it overrules the VAD, which had found speech in those windows.
 - In the worst, `r227`, the language was also detected wrongly (the text is Danish) from the first utterance. With the VAD off it was not.
 - The other 7 are spread: 33 clips lose more with the VAD on and 14 lose fewer.
