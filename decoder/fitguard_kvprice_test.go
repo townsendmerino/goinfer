@@ -207,3 +207,35 @@ func TestHostFitKV_webgpuFallbackIsTheCPUCachesPrice(t *testing.T) {
 		t.Errorf("a linked WebGPU prices %d bytes (f16 %v), want its own pricing at the f16 flag, %d", got, linked.kvF16, want)
 	}
 }
+
+// TestFitCheckFor_metalInt8HeadHeldTwice: an int4 load that will be a Metal resident is priced for its int8 head twice, the loader's
+// table and the resident's buffer, and its embedding once. A load Metal does not take, and any other quant, is not.
+func TestFitCheckFor_metalInt8HeadHeldTwice(t *testing.T) {
+	const path = "../testdata/gemma2-hd-tiny.gguf"
+	g, err := OpenGGUFMmap(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.Close()
+	d, ok := g.Dims("token_embd.weight")
+	if !ok || g.Has("output.weight") {
+		t.Fatal("the fixture must have a tied head")
+	}
+	elems := float64(d[0] * d[1])
+	price := func(q string, linked bool) int64 {
+		defer setCompiled("metal", linked)()
+		mode, err := parseQuant(q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fitCheckFor(path, q, mode, Options{Backend: "metal", Quant: q}).weightBytes
+	}
+	i8, i4 := quantBytesPerElem(quantInt8I8), quantBytesPerElem(quantInt4)
+	want := int64((2*i8 - max(i4, i8)) * elems)
+	if got := price("int4", true) - price("int4", false); got < want-1 || got > want+1 {
+		t.Errorf("a Metal resident's second head adds %d bytes, want %d", got, want)
+	}
+	if a, b := price("int8int8", true), price("int8int8", false); a != b {
+		t.Errorf("int8int8 is priced at %d where Metal is linked and %d where it is not", a, b)
+	}
+}
