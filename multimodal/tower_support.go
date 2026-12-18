@@ -33,7 +33,7 @@ var declaredTowers = map[string][]string{
 
 // declaredWhisperDecoders is the backends whose build registers a Whisper decoder device (whisper.RegisterDevice); the
 // decoder half of the support table's Whisper row. Each backend module's test proves its live registrations equal it.
-var declaredWhisperDecoders = []string{"cuda"}
+var declaredWhisperDecoders = []string{"cuda", "metal"}
 
 // WhisperDecoderDeclared reports whether backend's build declares a device for Whisper's decoder.
 func WhisperDecoderDeclared(backend string) bool {

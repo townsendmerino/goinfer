@@ -74,14 +74,14 @@ func allocGuard(fn func() error) (err error) {
 	return fn()
 }
 
-// CheckBudget refuses an encoder whose device memory is over budget, the resident memory guard's, so the caller keeps it on
+// CheckBudget refuses a tower whose device memory is over budget, the resident memory guard's, so the caller keeps it on
 // the CPU. Unified memory pages to swap where a discrete card refuses the allocation, so waiting for a failed allocation
 // would be too late. An unreadable budget (ok false) refuses nothing, as the resident guard does.
 func CheckBudget(need, budget int64, ok bool) error {
 	if !ok || need <= budget {
 		return nil
 	}
-	return fmt.Errorf("the encoder needs %s of device memory, over this machine's budget of %s", mem.GiB(need), mem.GiB(budget))
+	return fmt.Errorf("it needs %s of device memory, over this machine's budget of %s", mem.GiB(need), mem.GiB(budget))
 }
 
 // AudioTowerBytes is the device memory NewAudioTower takes for enc: the float32 weights and the activations.
