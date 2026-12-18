@@ -3,6 +3,7 @@ package audio
 import (
 	"fmt"
 	"math"
+	"runtime"
 	"sync"
 )
 
@@ -157,16 +158,30 @@ func WhisperFeaturesWindows(samples []float32, mels int) ([][]float32, error) {
 
 // whisperLogMel is the STFT, power spectrum, mel projection and log10 of an already centre-padded signal x (len >= 400): [mels][frames] float32, frames = 1 + (len(x)-400)/160, the
 // last of them not yet dropped. It is the part Whisper's extractor and Qwen3-ASR's share; the padding around it differs.
+// The frames are split over GOMAXPROCS goroutines; the result does not depend on the split.
 func whisperLogMel(x []float64, mels, defect int) ([]float32, int) {
 	window := whisperHann(defect == whisperDefectSymmetricHann)
 	bank := whisperMelBank(mels, defect == whisperDefectHTK)
 	frames := 1 + (len(x)-whisperNFFT)/whisperHop
-	spec := make([]float64, whisperBins)
 	logmel := make([]float32, mels*frames)
+	workers := min(runtime.GOMAXPROCS(0), frames)
+	var wg sync.WaitGroup
+	for w := range workers {
+		wg.Go(func() {
+			whisperLogMelFrames(x, window, bank, mels, frames, w*frames/workers, (w+1)*frames/workers, defect, logmel)
+		})
+	}
+	wg.Wait()
+	return logmel, frames
+}
+
+// whisperLogMelFrames fills frames [f0, f1) of logmel ([mels][frames]). A frame reads only its own 400 samples of x and writes only its own column.
+func whisperLogMelFrames(x, window, bank []float64, mels, frames, f0, f1, defect int, logmel []float32) {
+	spec := make([]float64, whisperBins)
 	buf := make([]complex128, whisperNFFT)
 	out := make([]complex128, whisperNFFT)
 	tmp := make([]complex128, whisperNFFT)
-	for f := range frames {
+	for f := f0; f < f1; f++ {
 		fr := x[f*whisperHop : f*whisperHop+whisperNFFT]
 		for i := range buf {
 			buf[i] = complex(fr[i]*window[i], 0)
@@ -194,7 +209,6 @@ func whisperLogMel(x []float64, mels, defect int) ([]float32, int) {
 			logmel[m*frames+f] = float32(math.Log10(s)) // cast to float32 here, as np.asarray(spectrogram, float32) does
 		}
 	}
-	return logmel, frames
 }
 
 // whisperHann is np.hanning(401)[:-1], the periodic Hann the extractor uses (window_function(400, "hann")), or the symmetric np.hanning(400) for the planted defect.
