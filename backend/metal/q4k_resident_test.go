@@ -516,3 +516,109 @@ func TestForwardSample_surfacesExecErr(t *testing.T) {
 		t.Fatalf("ForwardSample error = %v, want %v", err, sentinel)
 	}
 }
+
+// TestWeightAlias_directQ4KGGUF verifies that a direct q4k .gguf load on Metal binds 16-byte-aligned Q4_K projections
+// (including Phi-3's contiguous fused attn_qkv and ffn_up runs, and Llama's un-permuted projections) in place via
+// newBufferWithBytesNoCopy, and produces bit-identical float32 logits to GOINFER_METAL_ALIAS=0.
+func TestWeightAlias_directQ4KGGUF(t *testing.T) {
+	requireMetal(t)
+
+	for _, tc := range []struct {
+		name       string
+		writeGGUF  func(string) error
+		minTensors int
+	}{
+		{"phi3_fused", decoder.WritePhi3Q4KTinyGGUFForTest, 14},
+		{"llama_split", decoder.WriteLlamaQ4KTinyGGUFForTest, 10},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), tc.name+".gguf")
+			if err := tc.writeGGUF(path); err != nil {
+				t.Fatalf("writeGGUF: %v", err)
+			}
+
+			const prefillLen, nSteps = 12, 4
+			type run struct {
+				logits     [][]float32
+				q4kTensors int
+				q4kBytes   int64
+				summary    string
+			}
+			runOne := func(alias string) run {
+				t.Helper()
+				t.Setenv("GOINFER_METAL_ALIAS", alias)
+				m, err := decoder.Load(path, decoder.Options{
+					Backend:         "cpu",
+					Quant:           "q4k",
+					DirectLoad:      true,
+					ResidentContext: 64,
+					ResidentKVSlots: 1,
+				})
+				if err != nil {
+					t.Fatalf("Load: %v", err)
+				}
+				b := &metalBackend{}
+				rf, ok, err := b.BuildResident(m)
+				if err != nil || !ok {
+					b.Close()
+					m.Close()
+					t.Fatalf("BuildResident: ok=%v err=%v", ok, err)
+				}
+				r := rf.(*metalResident).r
+				var out run
+				if r.alias != nil {
+					out.q4kTensors = r.alias.q4kTensors
+					out.q4kBytes = r.alias.q4kBytes
+					out.summary = r.alias.summary()
+				}
+				embAt := func(step int) []float32 {
+					e := make([]float32, r.H)
+					for j := range e {
+						e[j] = float32((step*37+j*13)%29-14) * 0.01
+					}
+					return e
+				}
+				embs := make([][]float32, prefillLen)
+				for i := range embs {
+					embs[i] = embAt(i)
+				}
+				if _, err := r.ForwardBatch(embs, 0); err != nil {
+					t.Fatalf("ForwardBatch: %v", err)
+				}
+				for s := range nSteps {
+					l := r.ForwardEmb(embAt(prefillLen+s), prefillLen+s)
+					out.logits = append(out.logits, slices.Clone(l))
+				}
+				b.Close()
+				m.Close()
+				return out
+			}
+
+			copied := runOne("0")
+			aliased := runOne("1")
+			if copied.q4kTensors != 0 || copied.q4kBytes != 0 {
+				t.Fatalf("alias=0 arm aliased %d tensors (%d bytes), want 0", copied.q4kTensors, copied.q4kBytes)
+			}
+			if aliased.q4kTensors < tc.minTensors || aliased.q4kBytes <= 0 {
+				t.Fatalf("alias=1 arm aliased %d tensors (%d bytes), want >= %d tensors", aliased.q4kTensors, aliased.q4kBytes, tc.minTensors)
+			}
+			if !strings.Contains(aliased.summary, filepath.Base(path)) {
+				t.Errorf("summary %q does not name %s", aliased.summary, filepath.Base(path))
+			}
+
+			for s := range copied.logits {
+				a, c := aliased.logits[s], copied.logits[s]
+				diff, maxAbs := 0, 0.0
+				for i := range a {
+					if math.Float32bits(a[i]) != math.Float32bits(c[i]) {
+						diff++
+						maxAbs = math.Max(maxAbs, math.Abs(float64(a[i]-c[i])))
+					}
+				}
+				if diff > 0 {
+					t.Errorf("step %d: aliased logits differ from copied in %d/%d positions (max |diff| %g)", s, diff, len(a), maxAbs)
+				}
+			}
+		})
+	}
+}

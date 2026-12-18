@@ -18,6 +18,7 @@ PY=/usr/bin/python3
 PPHI=$HOME/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
 PORT=18199
 CONTROL_S=360; HOG_S=240; RECOVER_S=120; NSTEPS=3; MAX_MIN=30
+EXTEND_S=180   # the most a hog step runs past RECOVER_S so that a trip's clear can be seen (step_wait.py)
 [ "$SMOKE" = 1 ] && CONTROL_S=120
 fatal() { echo "PT19 setup error: $*"; exit 2; }
 refuse() { echo "PT19 start refused $(date '+%F %T %Z'): $*; nothing run; exit 75"; exit 75; }
@@ -97,8 +98,16 @@ if [ "$SMOKE" != 1 ]; then
     rm -f "$HOGPID"; $PY "$HERE/hog.py" $H $HOG_S "$HOGPID" >> "$L/hog.log" 2>&1 & hogp=$!
     waitfor $HOG_S
     kill -9 "$hogp" 2>/dev/null; wait "$hogp" 2>/dev/null; hogp=""; rm -f "$HOGPID"; k_ep=$(now); echo "hog$k killed $(date +%T)"
-    waitfor $RECOVER_S; b=$(now)
+    waitfor $RECOVER_S
+    # A trip late in the step leaves too little of it to see the clear: go on until step_wait.py has its answer, within the caps.
+    x=$(date +%s)
+    while w=$($PY "$HERE/step_wait.py" "$L" "$a" "$k_ep") && [ "${w#wait}" != "$w" ] \
+          && [ $(( $(date +%s) - x )) -lt $EXTEND_S ] && [ $(( $(date +%s) - T0 )) -lt $(( MAX_MIN * 60 )) ]; do
+      echo "hog$k extended $(( $(date +%s) - x ))s: $w"; sleep 10
+    done
+    echo "hog$k ends $(date +%T) after $(( $(date +%s) - x ))s of extension: $w"; b=$(now)
     printf 'hog%s\t%s\t%s\t%s\t%s\n' $k $H "$a" "$k_ep" "$b" >> "$L/steps.tsv"
+    kill -0 "$spid" 2>/dev/null || { echo "VOID: the server exited during hog$k"; break; }
     if tripped_in "$a" "$b"; then echo "hog$k tripped the guard: the ladder stops here"; break; fi
   done
 fi

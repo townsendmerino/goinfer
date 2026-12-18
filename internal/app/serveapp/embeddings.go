@@ -14,8 +14,8 @@ import (
 
 	"github.com/townsendmerino/aikit/v2/encoder"
 	"github.com/townsendmerino/goinfer/decoder"
-	"github.com/townsendmerino/goinfer/internal/app/serveapp/embedders"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/media"
+	"github.com/townsendmerino/goinfer/internal/embedders"
 )
 
 // embedReq is the subset of the OpenAI /v1/embeddings request we honor, plus the

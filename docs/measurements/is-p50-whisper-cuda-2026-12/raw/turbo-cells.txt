@@ -1,0 +1,6 @@
+cell g1 2026-12-18 06:28:39 PST load 2.64 14.91 15.98 MemAvailable:   60661032 kB gpu 535 MiB, 57.94, 1935 MHz
+cell p1 2026-12-18 06:30:01 PST load 1.43 11.64 14.74 MemAvailable:   60825084 kB gpu 535 MiB, 63.84, 1935 MHz
+cell p2 2026-12-18 06:30:15 PST load 1.47 11.15 14.53 MemAvailable:   60819948 kB gpu 535 MiB, 65.97, 1905 MHz
+cell g2 2026-12-18 06:30:28 PST load 1.40 10.81 14.38 MemAvailable:   60809188 kB gpu 535 MiB, 66.91, 1905 MHz
+cell classes 2026-12-18 06:31:49 PST load 1.33 8.45 13.23 MemAvailable:   60886660 kB gpu 535 MiB, 65.56, 1920 MHz
+cell end 2026-12-18 06:33:12 PST load 1.40 6.82 12.27 MemAvailable:   60875464 kB gpu 535 MiB, 65.62, 1905 MHz

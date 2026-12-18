@@ -112,6 +112,10 @@ const moeCPUMissesHelp = "with -moe-cache-experts on CUDA: compute the experts t
 	"depends on what the cache already holds (docs/measurements/moe-cpu-misses-2026-12/). int4 SiLU experts only; a load it cannot serve says so " +
 	"and runs without it."
 
+const nativeDenseHelp = "keep a GGUF's dense attention and MLP tensors stored as Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_XXS, IQ2_XS or IQ2_S as the file's " +
+	"own blocks, mapped in place, instead of re-quantizing them to --quant: less memory and the file's exact weights, at slower decode and prefill. " +
+	"CPU only (--backend cpu), from the .gguf itself; a file with no such tensor is refused."
+
 const nativeExpertsHelp = "keep a GGUF's low-bit MoE expert tensors (Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S) as the file's own blocks " +
 	"instead of re-quantizing them to --quant. Default: on, for an Inkling 2 GGUF that carries them, on CPU, CUDA and Metal (skipped quietly for other " +
 	"sources). Any other MoE family's GGUF needs an explicit --native-experts=true, and then runs on the CPU. Pass --native-experts=false to force " +
