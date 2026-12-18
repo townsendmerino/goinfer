@@ -254,7 +254,8 @@ backend does not count is listed in that operation's `unmeasured`, never reporte
 **The server refuses new work while the machine is short of memory.** At startup it prints `swap guard: armed — …`
 with what it watches: kernel memory pressure (PSI on Linux), the rate of disk swap I/O, a Linux swap device that is nearly
 full and still filling, and system disk swap growing 4 GB past its baseline. While one of those holds, every generation
-route answers **503** with `{"error":"halted","reason":"swap guard tripped: …"}` (the same shape as an admin halt);
+route answers **503** with `{"error":"halted","reason":"swap guard tripped: …"}` (the same shape as an admin halt; the
+reason is what tripped it);
 requests already running are left to finish. It reopens by itself after 30 s with none of it happening. Memory that is
 merely compressed, or swap left full from earlier, does not keep it shut. A load is guarded too, for a `.gguf` built
 directly and for every `.giw` load, the default sidecar included: it aborts with a message naming the reason and the
@@ -264,10 +265,11 @@ the admin endpoint or the web UI finishes loading, the serving watch takes a new
 swap limit in MB or `off` (`docs/env-vars.md`); `goinfer-chat` has the load-time half only.
 
 **`GET /health` says whether the server is taking work.** Its `status` is `ok` while the generation routes accept
-requests and `halted` while they answer 503 `{"error":"halted",…}`: after an admin halt, which `halted`, `halt_reason`
-and `halt_at` describe, or while the swap guard is tripped, which `swap_guard_tripped` reports. `/health` itself answers
-200 in every state, so a probe reads `status`, not the status code. `GET /admin/status` carries `halted` and
-`swap_guard_tripped` too.
+requests and `halted` while they answer 503 `{"error":"halted",…}`, after an admin halt or while the swap guard is tripped.
+`halted` is true in either case, `halt_reason` gives the reason the 503 gives and `halt_at` when it began;
+`swap_guard_tripped` says the swap guard is one cause (an admin resume does not clear it: it reopens by itself). `/health`
+itself answers 200 in every state, so a probe reads `status`, not the status code. `GET /admin/status` carries `halted`,
+`halt_reason`, `halt_at` and `swap_guard_tripped` too, and `halt_trigger` is `swap guard` for a guard trip.
 
 On the OpenAI-compatible routes, **`role: "developer"` is accepted as an alias for
 `role: "system"`**. OpenAI's newer APIs send the system prompt under that role for

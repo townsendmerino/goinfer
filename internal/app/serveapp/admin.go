@@ -92,8 +92,8 @@ func registerAdminRoutes(mux *http.ServeMux, s *server, textCap int64, wrap func
 // /health's fields) plus the live generation count, so `serve status` has something to report without /health on the
 // same listener.
 func (s *server) handleAdminStatus(w http.ResponseWriter, r *http.Request) {
-	hi := s.haltState()
-	resp := map[string]any{"halted": hi != nil, "swap_guard_tripped": s.swapGuardTripped.Load(), "generations_inflight": s.gens.Count()}
+	hi, guardTripped := s.refusal()
+	resp := map[string]any{"halted": hi != nil, "swap_guard_tripped": guardTripped, "generations_inflight": s.gens.Count()}
 	if hi != nil {
 		resp["halt_reason"] = hi.reason
 		resp["halt_trigger"] = hi.trigger

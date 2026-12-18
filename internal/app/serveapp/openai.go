@@ -73,10 +73,10 @@ type serverStores struct {
 // opState groups operator halt state, swap-guard watch, and server-lifetime
 // shutdown context on server.
 type opState struct {
-	halted           atomic.Pointer[haltInfo]
-	swapGuardTripped atomic.Bool
-	swapWatch        *swapguard.Watch
-	lifeCtx          context.Context
+	halted    atomic.Pointer[haltInfo]
+	swapTrip  atomic.Pointer[haltInfo] // non-nil while the serving swap guard refuses new requests
+	swapWatch *swapguard.Watch
+	lifeCtx   context.Context
 }
 
 type server struct {

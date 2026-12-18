@@ -5,6 +5,7 @@ import (
 	"os"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/guard/swapguard"
@@ -14,7 +15,7 @@ import (
 //
 // The SERVING half (startSwapGuard, armed once for the process's life): the callback flips the admission gate to refuse new
 // requests, lets in-flight generations finish, logs once, and re-opens after 30 s with nothing going wrong (hysteresis, so it does not flap). It reuses haltGate's chokepoint (right before inf, on every generation route)
-// rather than adding another wrapper: swapGuardTripped is a second condition haltGate checks next to the halted pointer
+// rather than adding another wrapper: swapTrip is a second condition haltGate checks next to the halted pointer
 // (halt.go). Unlike halt(), tripping the guard does NOT cancel anything already running; it only refuses new admissions.
 //
 // The LOAD-TIME half (internal/swapguard's ArmLoad, shared with goinfer-chat; armed and torn down around exactly one
@@ -44,11 +45,11 @@ func (s *server) startSwapGuard() {
 	}
 	w, banner, supported, disabled := swapguard.StartServing("swap guard",
 		func(why string) {
-			s.swapGuardTripped.Store(true)
+			s.tripSwapGuard(why)
 			fmt.Fprintf(os.Stderr, "swap guard: TRIPPED — %s; refusing new requests until pressure clears\n", why)
 		},
 		func(prev string) {
-			s.swapGuardTripped.Store(false)
+			s.clearSwapGuard()
 			fmt.Fprintf(os.Stderr, "swap guard: recovered — memory pressure cleared (%s); admitting new requests again\n", prev)
 		})
 	if supported {
@@ -63,6 +64,14 @@ func (s *server) startSwapGuard() {
 	own, why := decoder.SelfSwapReader()
 	s.armSwapGuardSources(own, why, decoder.SwapUsedBytes)
 }
+
+// tripSwapGuard makes the generation routes refuse new requests, giving why, the guard's trip reason.
+func (s *server) tripSwapGuard(why string) {
+	s.swapTrip.Store(&haltInfo{reason: "swap guard tripped: " + why + "; refusing new requests until it recovers", at: time.Now(), trigger: "swap guard"})
+}
+
+// clearSwapGuard lets the generation routes admit requests again, as far as the swap guard is concerned.
+func (s *server) clearSwapGuard() { s.swapTrip.Store(nil) }
 
 // armPressureGuard arms the active pressure + disk swap I/O rate guard (macOS and Linux).
 // Unlike cumulative compressed-page or zram VmSwap stock watches, it ignores harmless in-RAM compression and
@@ -86,11 +95,11 @@ func (s *server) armPressureGuard(read func() (swapguard.PressureSample, bool)) 
 	}
 	s.swapWatch = swapguard.StartPressure("swap guard", wrappedRead, cfg, swapguard.PollInterval,
 		func(why string) {
-			s.swapGuardTripped.Store(true)
+			s.tripSwapGuard(why)
 			fmt.Fprintf(os.Stderr, "swap guard: TRIPPED — %s; refusing new requests until pressure clears\n", why)
 		},
 		func(prev string) {
-			s.swapGuardTripped.Store(false)
+			s.clearSwapGuard()
 			fmt.Fprintf(os.Stderr, "swap guard: recovered — memory pressure cleared (%s); admitting new requests again\n", prev)
 		})
 }
@@ -119,8 +128,9 @@ func (s *server) armSwapGuardSources(own decoder.SwapReader, ownWhy string, sys 
 			mu.Lock()
 			tripped[src.Name] = true
 			mu.Unlock()
-			s.swapGuardTripped.Store(true)
-			fmt.Fprintf(os.Stderr, "swap guard: TRIPPED — %s grew %.2f GB over baseline (%.2f GB used now); refusing new requests until it recovers\n", src.Name, float64(delta)/1e9, float64(used)/1e9)
+			why := fmt.Sprintf("%s grew %.2f GB over baseline (%.2f GB used now)", src.Name, float64(delta)/1e9, float64(used)/1e9)
+			s.tripSwapGuard(why)
+			fmt.Fprintf(os.Stderr, "swap guard: TRIPPED — %s; refusing new requests until it recovers\n", why)
 		},
 		func(src swapguard.Source) {
 			mu.Lock()
@@ -128,7 +138,7 @@ func (s *server) armSwapGuardSources(own decoder.SwapReader, ownWhy string, sys 
 			clear := len(tripped) == 0
 			mu.Unlock()
 			if clear {
-				s.swapGuardTripped.Store(false)
+				s.clearSwapGuard()
 				fmt.Fprintf(os.Stderr, "swap guard: recovered — %s back within threshold of baseline (or re-baselined after a load); admitting new requests again\n", src.Name)
 			}
 		})
