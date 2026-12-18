@@ -202,7 +202,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 		if len(dims) != 2 || dims[0] != in || dims[1] != out {
 			return linalg.WeightMat{}, fmt.Errorf("decoder(gguf): %q dims %v, want [in=%d, out=%d]", name, dims, in, out)
 		}
-		wm, mode, q4k, ok, err := stored.mat(name, out, in, mode, rowSrc)
+		wm, mode, q4k, ok, err := stored.storedMat(name, out, in, mode, rowSrc)
 		if ok || err != nil {
 			return wm, err
 		}
@@ -227,7 +227,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 		if len(dims) != 2 || dims[0] != in || dims[1] != out {
 			return linalg.WeightMat{}, fmt.Errorf("decoder(gguf): %q dims %v, want [in=%d, out=%d]", name, dims, in, out)
 		}
-		wm, mode, q4k, ok, err := stored.mat(name, out, in, mode, rowSrc)
+		wm, mode, q4k, ok, err := stored.storedMat(name, out, in, mode, rowSrc)
 		if ok || err != nil {
 			return wm, err
 		}
@@ -394,7 +394,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 		}
 		mode := MatmulQuant(quant, name)
 		rowSrc := func(r int) int { return (rowStart + r) * in }
-		wm, mode, q4k, ok, err := stored.mat(name, rows, in, mode, rowSrc)
+		wm, mode, q4k, ok, err := stored.storedMat(name, rows, in, mode, rowSrc)
 		if ok || err != nil {
 			return wm, err
 		}

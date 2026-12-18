@@ -44,9 +44,9 @@ type storedMats struct {
 	dense, kq56 bool // Options.NativeDense; q4kNative56
 }
 
-// mat is tensor name's output rows [0, out) as stored, with ok set, or ok false when the caller is to quantize them at mode.
+// storedMat is tensor name's output rows [0, out) as stored, with ok set, or ok false when the caller is to quantize them at mode.
 // kquant then reports a K-quant tensor widened to int8, whose blocks the caller records for a GPU build (NoteKQuant).
-func (s *storedMats) mat(name string, out, in int, m QuantMode, rowSrc func(r int) int) (wm linalg.WeightMat, mode QuantMode, kquant, ok bool, err error) {
+func (s *storedMats) storedMat(name string, out, in int, m QuantMode, rowSrc func(r int) int) (wm linalg.WeightMat, mode QuantMode, kquant, ok bool, err error) {
 	if s.scales.has(name) {
 		return wm, m, false, false, nil
 	}
