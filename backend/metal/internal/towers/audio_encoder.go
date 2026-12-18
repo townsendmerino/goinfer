@@ -57,18 +57,31 @@ func windowSegs(n, window int) []int {
 	return append(segs, n)
 }
 
-// allocGuard runs fn and returns a refused device allocation (gpu.AllocFailure) as its error; any other panic goes on.
+// allocGuard runs fn and returns a refused device allocation (mem.DeviceAllocFailed) as its error; any other panic goes on.
 func allocGuard(fn func() error) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			f, ok := r.(gpu.AllocFailure)
-			if !ok {
+			mem.RepanicBug(r)
+			if !mem.DeviceAllocFailed(r) {
 				panic(r)
 			}
-			err = f
+			var ok bool
+			if err, ok = r.(error); !ok {
+				err = fmt.Errorf("%v", r)
+			}
 		}
 	}()
 	return fn()
+}
+
+// CheckBudget refuses an encoder whose device memory is over budget, the resident memory guard's, so the caller keeps it on
+// the CPU. Unified memory pages to swap where a discrete card refuses the allocation, so waiting for a failed allocation
+// would be too late. An unreadable budget (ok false) refuses nothing, as the resident guard does.
+func CheckBudget(need, budget int64, ok bool) error {
+	if !ok || need <= budget {
+		return nil
+	}
+	return fmt.Errorf("the encoder needs %s of device memory, over this machine's budget of %s", mem.GiB(need), mem.GiB(budget))
 }
 
 // AudioTowerBytes is the device memory NewAudioTower takes for enc: the float32 weights and the activations.
