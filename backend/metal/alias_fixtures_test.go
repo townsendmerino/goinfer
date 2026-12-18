@@ -53,12 +53,12 @@ func TestWeightAlias_fixturesByteIdentical(t *testing.T) {
 				skipped = append(skipped, name+" (transcode: "+firstLine(err)+")")
 				t.Skipf("transcode: %v", err)
 			}
-			off, ok := aliasArm(t, giw, "0")
+			off, ok := aliasArm(t, giw, "int4", "0")
 			if !ok {
 				skipped = append(skipped, name+" (not resident on Metal)")
 				t.Skip("Metal does not build this fixture resident")
 			}
-			on, _ := aliasArm(t, giw, "1")
+			on, _ := aliasArm(t, giw, "int4", "1")
 			if off.a.tensors != 0 || off.a.int8Tensors != 0 {
 				t.Fatalf("alias=0 arm aliased %d int4 / %d int8 tensors — the knob is not off", off.a.tensors, off.a.int8Tensors)
 			}
@@ -84,6 +84,50 @@ func TestWeightAlias_fixturesByteIdentical(t *testing.T) {
 	if !cover.groups || !cover.singles || !cover.f16 || !cover.int8 {
 		t.Errorf("coverage hole across all fixtures: fused groups=%v singles=%v f16 scales=%v int8 LM head=%v — "+
 			"a layout no fixture exercises is a layout this gate does not vouch for", cover.groups, cover.singles, cover.f16, cover.int8)
+	}
+}
+
+// TestWeightAlias_int8GroupsInPlace: an int8int8 resident of a metal-target .giw binds its fused groups' codes in place, so the build
+// copies the row scales alone, and computes the logits the copy path does, bit for bit. From a file with no group layout the groups are
+// copied and the banner says how to rebuild it.
+func TestWeightAlias_int8GroupsInPlace(t *testing.T) {
+	if _, err := CreateSystemDefaultDevice(); err != nil {
+		t.Skipf("no metal device: %v", err)
+	}
+	ran := 0
+	for _, name := range []string{"llama-tiny", "gemma2-tiny"} {
+		dir := filepath.Join("../../testdata", name)
+		if _, err := os.Stat(filepath.Join(dir, "model.safetensors")); err != nil {
+			continue
+		}
+		t.Run(name, func(t *testing.T) {
+			arm := func(target decoder.GIWTarget, alias string) (aliasRun, bool) {
+				giw := filepath.Join(t.TempDir(), name+".giw")
+				if err := prequant.Transcode(context.Background(), dir, giw, "int8int8", false, target); err != nil {
+					t.Fatal(err)
+				}
+				return aliasArm(t, giw, "int8int8", alias)
+			}
+			off, ok := arm(decoder.GIWTargetMetal, "0")
+			if !ok {
+				t.Skip("Metal does not build this fixture resident at int8int8")
+			}
+			on, _ := arm(decoder.GIWTargetMetal, "1")
+			requireSameBits(t, on.logits, off.logits)
+			if on.a.groups == 0 || on.a.nonAdjacent != 0 || on.a.copyB*4 > on.a.int8Bytes {
+				t.Errorf("a metal-target file: %d groups bound, %d not adjacent, %d bytes copied beside %d bound; want only the row scales copied",
+					on.a.groups, on.a.nonAdjacent, on.a.copyB, on.a.int8Bytes)
+			}
+			plain, _ := arm(decoder.GIWTargetNone, "1")
+			requireSameBits(t, plain.logits, off.logits)
+			if plain.a.groups != 0 || plain.a.copyB <= on.a.copyB || !strings.Contains(plain.summary, "-target metal") {
+				t.Errorf("a plain file: %d groups bound, %d bytes copied (metal-target: %d), banner %q", plain.a.groups, plain.a.copyB, on.a.copyB, plain.summary)
+			}
+			ran++
+		})
+	}
+	if ran == 0 {
+		t.Skip("no fixture ran resident at int8int8")
 	}
 }
 
@@ -178,12 +222,12 @@ func TestWeightAlias_closeCycles(t *testing.T) {
 	}
 }
 
-// aliasArm loads giw on the Metal backend with GOINFER_METAL_ALIAS=alias, drives 12 tokens and returns
+// aliasArm loads giw, written at quant, on the Metal backend with GOINFER_METAL_ALIAS=alias, drives 12 tokens and returns
 // their logits and a copy of the alias ledger; ok=false when Metal does not build the model resident.
 // 12 positions, not 1: softmax over a single key is 1.0 at any scale and hides attention defects.
-func aliasArm(t *testing.T, giw, alias string) (aliasRun, bool) {
+func aliasArm(t *testing.T, giw, quant, alias string) (aliasRun, bool) {
 	t.Helper()
-	m, err := decoder.Load(giw, decoder.Options{Backend: "metal", Quant: "int4",
+	m, err := decoder.Load(giw, decoder.Options{Backend: "metal", Quant: quant,
 		Knobs: &decoder.Knobs{"GOINFER_METAL_ALIAS": alias}})
 	if err != nil {
 		t.Fatalf("load (alias=%s): %v", alias, err)
@@ -273,11 +317,11 @@ func TestWeightAlias_olderBundleTakesCopyPath(t *testing.T) {
 		t.Fatalf("the non-metal bundle is weights format v%d and the metal one v%d: the writer emits one version for every target", vo, vc)
 	}
 
-	oldOff, ok := aliasArm(t, old, "0")
+	oldOff, ok := aliasArm(t, old, "int4", "0")
 	if !ok {
 		t.Skip("Metal does not build this fixture resident")
 	}
-	oldOn, _ := aliasArm(t, old, "1")
+	oldOn, _ := aliasArm(t, old, "int4", "1")
 	requireSameBits(t, oldOn.logits, oldOff.logits)
 	a := oldOn.a
 	t.Logf("non-metal bundle (format v%d): %s", giwFileVersion(t, old), strings.TrimSpace(oldOn.summary))
@@ -300,7 +344,7 @@ func TestWeightAlias_olderBundleTakesCopyPath(t *testing.T) {
 		t.Errorf("non-metal bundle: banner has no note saying why less was aliased and how to fix it:\n%s", oldOn.summary)
 	}
 
-	curOn, _ := aliasArm(t, cur, "1")
+	curOn, _ := aliasArm(t, cur, "int4", "1")
 	t.Logf("metal-target bundle (format v%d): %s", giwFileVersion(t, cur), strings.TrimSpace(curOn.summary))
 	if strings.Contains(curOn.summary, "note:") {
 		t.Errorf("a metal-target file got the non-metal-bundle note:\n%s", curOn.summary)
