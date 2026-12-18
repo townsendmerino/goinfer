@@ -129,6 +129,12 @@ type TranscribeOptions struct {
 	// SpeechGap is the silence (zeros) put between two of Speech's spans, in samples, but never more than the clip had
 	// between them, so spans that touch stay joined. 0 lays them end to end.
 	SpeechGap int
+	// SpeechSplit, when over 0, ends a window's audio at a cut pause of at least this many samples: the spans on each side of
+	// it are joined and decoded apart, since the loop passes over the rest of a window whose text ends on a single timestamp, speech
+	// after the pause included. Everything else runs on across the pause as it does from window to window: the language is
+	// detected once, and the prompt and ConditionOnPrev's text carry over. 0 joins every span. Each such pause can cost one
+	// more window.
+	SpeechSplit int
 	// OnSegments, when set, is called on the decoding goroutine with each window's kept segments as that window finishes,
 	// before the next one starts; a window that keeps none makes no call. The calls together carry the result's Segments, in
 	// order. segs is the caller's to keep. A run that ends in an error may already have made calls.
@@ -194,12 +200,12 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 	if o.Words && len(g.AlignmentHeads) == 0 {
 		return nil, ErrNoAlignmentHeads
 	}
-	if o.SpeechGap < 0 {
-		return nil, fmt.Errorf("whisper: SpeechGap %d is negative", o.SpeechGap)
+	if o.SpeechGap < 0 || o.SpeechSplit < 0 {
+		return nil, fmt.Errorf("whisper: SpeechGap %d or SpeechSplit %d is negative", o.SpeechGap, o.SpeechSplit)
 	}
-	var speech *speechMap
+	parts := []speechPart{{samples: samples}}
 	if o.Speech != nil {
-		if samples, speech = joinSpeech(samples, o.Speech, o.SpeechGap); len(samples) == 0 {
+		if parts = splitSpeech(samples, o.Speech, o.SpeechGap, o.SpeechSplit); len(parts) == 0 {
 			return &LongResult{}, nil
 		}
 	}
@@ -208,21 +214,6 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 		temps = []float64{0}
 	}
 	rng := rand.New(rand.NewPCG(o.Seed, o.Seed^0x9e3779b97f4a7c15))
-	var feats []float32
-	var T int
-	if len(samples) <= MaxSamples {
-		f, _, err := audio.WhisperFeatures(samples, t.Mels)
-		if err != nil {
-			return nil, err
-		}
-		feats, T = f, WindowFrames
-	} else {
-		f, n, err := longestFeatures(samples, t.Mels, featNone)
-		if err != nil {
-			return nil, err
-		}
-		feats, T = f, n
-	}
 	tsBegin := g.NoTimestamps + 1
 	prevSOT := -1
 	if g.PrevSOT != nil {
@@ -230,9 +221,8 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 	} else if len(g.Suppress) >= 2 {
 		prevSOT = g.Suppress[len(g.Suppress)-2]
 	}
-	var sound *soundMap
 	if o.SkipSilence {
-		sound = newSoundMap(samples)
+		mapSound(parts)
 	}
 	res := &LongResult{}
 	var init []int
@@ -246,113 +236,129 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 		earlier = []Segment{{Tokens: o.Prompt}}
 	}
 	given := earlier
-	for seek := 0; seek < T; {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		num := min(T-seek, WindowFrames)
-		heard := sound.window(seek, num)
-		if heard.skip > 0 {
-			res.Windows = append(res.Windows, WindowInfo{Seek: seek, Skipped: true})
-			seek += heard.skip
-			continue
-		}
-		enc, err := t.Enc.Forward(Window(feats, t.Mels, T, seek, num)) // a short clip's padded 3000 frames are stepped through by seek like any other: the loop is the same
+	for _, part := range parts {
+		feats, T, err := t.clipFeatures(part.samples)
 		if err != nil {
 			return nil, err
 		}
-		if init == nil {
-			if init, res.Language, err = d.promptFor(enc, g, o.Language, o.Task, true); err != nil {
+		for seek := 0; seek < T; {
+			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-		}
-		prompt, sotAt := init, 0
-		before := earlier
-		if !doCond || heard.apart {
-			// Without the earlier windows' text the caller's still goes first, as in transformers. A window far quieter than the rest goes
-			// without it because the model, hearing little, repeats it.
-			before = given
-		}
-		if len(before) > 0 && prevSOT >= 0 {
-			prompt, sotAt = d.conditionedPrompt(before, init, prevSOT, tsBegin)
-		}
-		info := WindowInfo{Seek: seek, PromptLen: len(prompt)}
-		var kept attempt
-		var needs, skip bool
-		var lastTemp float64
-		for i, temp := range temps {
-			a, err := d.generate(ctx, enc, g, prompt, true, temp, rng, sotAt)
+			num := min(T-seek, WindowFrames)
+			heard := part.sound.window(seek, num)
+			if heard.skip > 0 {
+				res.Windows = append(res.Windows, WindowInfo{Seek: part.speech.frame(seek), Skipped: true})
+				seek += heard.skip
+				continue
+			}
+			enc, err := t.Enc.Forward(Window(feats, t.Mels, T, seek, num)) // a short clip's padded 3000 frames are stepped through by seek like any other: the loop is the same
 			if err != nil {
 				return nil, err
 			}
-			ratio := 0.0
-			if o.CompressionRatioThreshold != nil {
-				ratio = compressionRatio(a.ids, d.Cfg.Vocab)
+			if init == nil {
+				if init, res.Language, err = d.promptFor(enc, g, o.Language, o.Task, true); err != nil {
+					return nil, err
+				}
 			}
-			needs, skip = needFallback(a, ratio, o)
-			if d.condDefect == polSkipIgnored {
-				skip = false
+			prompt, sotAt := init, 0
+			before := earlier
+			if !doCond || heard.apart {
+				// Without the earlier windows' text the caller's still goes first, as in transformers. A window far quieter than the rest goes
+				// without it because the model, hearing little, repeats it.
+				before = given
 			}
-			kept, lastTemp = a, temp
-			info.Attempts = append(info.Attempts, temp)
-			info.CompressionRatio, info.AvgLogprob, info.NoSpeechProb = ratio, a.avgLogprob(), a.noSpeechProb
-			if !needs || i == len(temps)-1 || skip {
-				break
+			if len(before) > 0 && prevSOT >= 0 {
+				prompt, sotAt = d.conditionedPrompt(before, init, prevSOT, tsBegin)
 			}
-		}
-		doCond = o.ConditionOnPrev && lastTemp < 0.5
-		words := 0
-		for _, id := range kept.ids {
-			if id < g.EOS {
-				words++
+			info := WindowInfo{Seek: part.speech.frame(seek), PromptLen: len(prompt)}
+			var kept attempt
+			var needs, skip bool
+			var lastTemp float64
+			for i, temp := range temps {
+				a, err := d.generate(ctx, enc, g, prompt, true, temp, rng, sotAt)
+				if err != nil {
+					return nil, err
+				}
+				ratio := 0.0
+				if o.CompressionRatioThreshold != nil {
+					ratio = compressionRatio(a.ids, d.Cfg.Vocab)
+				}
+				needs, skip = needFallback(a, ratio, o)
+				if d.condDefect == polSkipIgnored {
+					skip = false
+				}
+				kept, lastTemp = a, temp
+				info.Attempts = append(info.Attempts, temp)
+				info.CompressionRatio, info.AvgLogprob, info.NoSpeechProb = ratio, a.avgLogprob(), a.noSpeechProb
+				if !needs || i == len(temps)-1 || skip {
+					break
+				}
 			}
-		}
-		skip = skip || heard.tooFewWords(words)
-		if skip {
-			info.Skipped = true
+			doCond = o.ConditionOnPrev && lastTemp < 0.5
+			words := 0
+			for _, id := range kept.ids {
+				if id < g.EOS {
+					words++
+				}
+			}
+			skip = skip || heard.tooFewWords(words)
+			if skip {
+				info.Skipped = true
+				res.Windows = append(res.Windows, info)
+				seek += num
+				continue
+			}
+			ids := kept.ids
+			if len(ids) > 0 && ids[len(ids)-1] == g.EOS {
+				ids = ids[:len(ids)-1]
+			}
+			if len(ids) == 0 {
+				return nil, fmt.Errorf("whisper: window at frame %d generated no tokens", seek)
+			}
+			offset := float64(seek) * timePrecision / inputStride
+			if d.tsDefect == tsNoTimeOffset {
+				offset = 0
+			}
+			segs, adv := retrieveSegments(ids, tsBegin, offset, num, d.tsDefect)
+			if d.tsDefect == tsAdvanceWindow {
+				adv = num
+			}
+			if adv <= 0 {
+				return nil, fmt.Errorf("whisper: window at frame %d did not advance", seek)
+			}
 			res.Windows = append(res.Windows, info)
-			seek += num
-			continue
-		}
-		ids := kept.ids
-		if len(ids) > 0 && ids[len(ids)-1] == g.EOS {
-			ids = ids[:len(ids)-1]
-		}
-		if len(ids) == 0 {
-			return nil, fmt.Errorf("whisper: window at frame %d generated no tokens", seek)
-		}
-		offset := float64(seek) * timePrecision / inputStride
-		if d.tsDefect == tsNoTimeOffset {
-			offset = 0
-		}
-		segs, adv := retrieveSegments(ids, tsBegin, offset, num, d.tsDefect)
-		if d.tsDefect == tsAdvanceWindow {
-			adv = num
-		}
-		if adv <= 0 {
-			return nil, fmt.Errorf("whisper: window at frame %d did not advance", seek)
-		}
-		res.Windows = append(res.Windows, info)
-		if o.Words {
-			if err := t.timeWords(segs, enc, prompt, kept.ids, clipFrames(len(samples))-seek, offset, res.Language); err != nil {
-				return nil, err
+			if o.Words {
+				if err := t.timeWords(segs, enc, prompt, kept.ids, clipFrames(len(part.samples))-seek, offset, res.Language); err != nil {
+					return nil, err
+				}
 			}
-		}
-		for i := range segs {
-			segs[i].Seek, segs[i].Temperature, segs[i].AvgLogprob, segs[i].CompressionRatio, segs[i].NoSpeechProb = seek, lastTemp, info.AvgLogprob, info.CompressionRatio, info.NoSpeechProb
-		}
-		seek += adv
-		segs = speech.mapped(sound.within(segs))
-		if o.OnSegments != nil && len(segs) > 0 {
-			o.OnSegments(slices.Clone(segs))
-		}
-		res.Segments = append(res.Segments, segs...)
-		earlier = append(earlier, segs...)
-		for _, s := range segs {
-			res.Tokens = append(res.Tokens, s.Tokens...)
+			for i := range segs {
+				segs[i].Seek, segs[i].Temperature, segs[i].AvgLogprob, segs[i].CompressionRatio, segs[i].NoSpeechProb = part.speech.frame(seek), lastTemp, info.AvgLogprob, info.CompressionRatio, info.NoSpeechProb
+			}
+			seek += adv
+			segs = part.speech.mapped(part.sound.within(segs))
+			if o.OnSegments != nil && len(segs) > 0 {
+				o.OnSegments(slices.Clone(segs))
+			}
+			res.Segments = append(res.Segments, segs...)
+			earlier = append(earlier, segs...)
+			for _, s := range segs {
+				res.Tokens = append(res.Tokens, s.Tokens...)
+			}
 		}
 	}
 	return res, nil
+}
+
+// clipFeatures is the log-mel features of samples and their frames: padded to one window's for a clip up to 30 s, unpadded for a
+// longer one.
+func (t *Transcriber) clipFeatures(samples []float32) (feats []float32, frames int, err error) {
+	if len(samples) > MaxSamples {
+		return longestFeatures(samples, t.Mels, featNone)
+	}
+	feats, _, err = audio.WhisperFeatures(samples, t.Mels)
+	return feats, WindowFrames, err
 }
 
 // conditionedPrompt is _prepare_decoder_input_ids' conditioned form: <|startofprev|>, the earlier segments' tokens (a segment that ends on two timestamps drops its last token) cut to the last

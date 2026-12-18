@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/vad"
+	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
 )
 
 func TestParseChunking(t *testing.T) {
@@ -36,15 +37,20 @@ func TestParseChunking(t *testing.T) {
 }
 
 // TestTranscriptions_chunking: chunking_strategy reaches the engine as speech spans (none found in a silent clip: empty,
-// not nil), its absence leaves the whole clip, a bad value is a 400, and the translations route refuses the field.
+// not nil) with the pause that starts a new window, its absence leaves the whole clip, a bad value is a 400, and the translations route refuses the field.
 func TestTranscriptions_chunking(t *testing.T) {
 	s, st := speechServer(t)
 	wav := wavBytes(16000, 16000)
-	if rec := post(t, s, map[string]string{}, nil, wav); rec.Code != 200 || st.got.Speech != nil {
-		t.Fatalf("no chunking_strategy: %d, speech %v", rec.Code, st.got.Speech)
+	if rec := post(t, s, map[string]string{}, nil, wav); rec.Code != 200 || st.got.Speech != nil || st.got.SpeechSplit != 0 {
+		t.Fatalf("no chunking_strategy: %d, speech %v, split %d", rec.Code, st.got.Speech, st.got.SpeechSplit)
 	}
 	if rec := post(t, s, map[string]string{"chunking_strategy": "auto"}, nil, wav); rec.Code != 200 || st.got.Speech == nil || len(st.got.Speech) != 0 {
 		t.Fatalf("auto on silence: %d, speech %v (want empty, not nil)", rec.Code, st.got.Speech)
+	}
+	for _, v := range []string{"auto", `{"type":"server_vad"}`} {
+		if rec := post(t, s, map[string]string{"chunking_strategy": v}, nil, wav); rec.Code != 200 || st.got.SpeechSplit != whisper.SpeechSplitPause {
+			t.Errorf("%s: %d, a new window after a pause of %d samples, want %d", v, rec.Code, st.got.SpeechSplit, whisper.SpeechSplitPause)
+		}
 	}
 	if rec := post(t, s, map[string]string{"chunking_strategy": "nope"}, nil, wav); rec.Code != 400 || !strings.Contains(rec.Body.String(), "chunking_strategy") {
 		t.Errorf("bad chunking_strategy: %d %q", rec.Code, rec.Body.String())
