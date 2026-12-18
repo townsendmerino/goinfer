@@ -42,7 +42,7 @@ func ggufConfig(g *gguf.GGUFFile) (*Config, error) {
 
 // loadGGUFWeights parses a .gguf file and builds the weight bundle, mapping
 // llama.cpp tensor names to the descriptor and un-permuting q/k.
-func loadGGUFWeights(path string, quant quantMode, embedInt4, needCanonical, skipRow4, native, amd64Row4 bool, abort <-chan struct{}, seams *loadSeams) (*darch.Weights, error) {
+func loadGGUFWeights(path string, quant quantMode, embedInt4, needCanonical, skipRow4, native, nativeDense, amd64Row4 bool, abort <-chan struct{}, seams *loadSeams) (*darch.Weights, error) {
 	// mmap, not heap-read: the raw quantized bytes stay in reclaimable page cache while we dequantize tensor-by-tensor.
 	// Weights are fresh copies, except K-quant ones that alias the mapping (w.GGUF, open until Model.Close).
 	prof := &darch.LoadProfile{}
@@ -65,7 +65,7 @@ func loadGGUFWeights(path string, quant quantMode, embedInt4, needCanonical, ski
 	// `build` is the CPU-bound phase: dequantize every tensor and re-quantize/repack it into the
 	// resident precision. On a large model this dominates, which is the fact the banner surfaces.
 	if err := prof.Timed("build", func() (e error) {
-		w, e = buildGGUFWeights(g, quant, embedInt4, needCanonical, skipRow4, native, amd64Row4, true, abort, seams)
+		w, e = buildGGUFWeights(g, quant, embedInt4, needCanonical, skipRow4, native, amd64Row4, true, abort, seams, nativeDense)
 		return e
 	}); err != nil {
 		return nil, err
@@ -88,7 +88,7 @@ func loadGGUFWeights(path string, quant quantMode, embedInt4, needCanonical, ski
 // memory-mapped (loadGGUFWeights) or backed by an in-memory slice
 // (LoadGGUFBytes). It resolves the config + architecture from the GGUF's own
 // metadata, so both entry points produce an identical model. alias is wbuild.Hooks.AliasGGUF.
-func buildGGUFWeights(g *gguf.GGUFFile, quant quantMode, embedInt4, needCanonical, skipRow4, native, amd64Row4, alias bool, abort <-chan struct{}, seams *loadSeams) (*darch.Weights, error) {
+func buildGGUFWeights(g *gguf.GGUFFile, quant quantMode, embedInt4, needCanonical, skipRow4, native, amd64Row4, alias bool, abort <-chan struct{}, seams *loadSeams, nativeDense bool) (*darch.Weights, error) {
 	cfg, err := ggufConfig(g)
 	if err != nil {
 		return nil, err
@@ -100,7 +100,7 @@ func buildGGUFWeights(g *gguf.GGUFFile, quant quantMode, embedInt4, needCanonica
 	if err != nil {
 		return nil, err
 	}
-	return wbuild.BuildWeightsFromGGUF(cfg, arch, g, quant, embedInt4, needCanonical, skipRow4, native, nil, "", abort, wbuildHooks(seams).WithAMD64Row4(amd64Row4).WithAliasGGUF(alias))
+	return wbuild.BuildWeightsFromGGUF(cfg, arch, g, quant, embedInt4, needCanonical, skipRow4, native, nil, "", abort, wbuildHooks(seams).WithAMD64Row4(amd64Row4).WithAliasGGUF(alias).WithNativeDense(nativeDense))
 }
 
 // StreamTranscodeGGUF transcodes the GGUF at path into a .giw weights body written to out (the GINFW serialization plus
@@ -208,16 +208,16 @@ func LoadGGUFBytes(raw []byte, opts Options) (*Model, error) {
 		closeBackend(be)
 		return nil, fmt.Errorf("decoder: quant bf16/f16 applies to safetensors checkpoints, not a GGUF")
 	}
-	if opts.NativeExperts {
+	if opts.NativeExperts || opts.NativeDense {
 		closeBackend(be)
-		return nil, fmt.Errorf("decoder: NativeExperts needs a GGUF loaded from its path (Load), not from bytes")
+		return nil, fmt.Errorf("decoder: NativeExperts and NativeDense need a GGUF loaded from its path (Load), not from bytes")
 	}
 	g, err := gguf.OpenGGUFBytes(raw)
 	if err != nil {
 		closeBackend(be)
 		return nil, err
 	}
-	w, err := buildGGUFWeights(g, quant, opts.EmbedInt4, wantsCanonicalInt4(opts.Backend, be), !wbuild.WantsRow4Fallback(opts.layoutBackend()), false, opts.Knobs.values()["GOINFER_AMD64_ROW4"] == "1", false, opts.LoadAbort, opts.seams)
+	w, err := buildGGUFWeights(g, quant, opts.EmbedInt4, wantsCanonicalInt4(opts.Backend, be), !wbuild.WantsRow4Fallback(opts.layoutBackend()), false, opts.Knobs.values()["GOINFER_AMD64_ROW4"] == "1", false, opts.LoadAbort, opts.seams, false)
 	g.Close()
 	if err != nil {
 		closeBackend(be)

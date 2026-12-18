@@ -82,7 +82,9 @@ type Hooks struct {
 	// AliasGGUF lets a heap build keep a GGUF's contiguous K-quant tensors as slices of its mapping (q4kMat) instead of
 	// copying them; the caller keeps the mapping open while the weights live (Weights.GGUF). Only for a mapping that
 	// outlives the build: not for a byte slice the caller frees or an image the binary embeds.
-	AliasGGUF              bool
+	AliasGGUF bool
+	// NativeDense keeps the dense projections a GGUF stores in a native low-bit kind as the file's blocks (nativeDenseMat).
+	NativeDense            bool
 	GGUFRowFilter          func(name string, row []float32)
 	SplitHalfRepackEnabled bool
 	SplitHalfRepacked      *atomic.Int64
@@ -101,6 +103,9 @@ func (h Hooks) WithAMD64Row4(on bool) Hooks { h.EnableAMD64Row4 = on; return h }
 
 // WithAliasGGUF returns h with AliasGGUF set to on.
 func (h Hooks) WithAliasGGUF(on bool) Hooks { h.AliasGGUF = on; return h }
+
+// WithNativeDense returns h with NativeDense set to on.
+func (h Hooks) WithNativeDense(on bool) Hooks { h.NativeDense = on; return h }
 
 func (h *Hooks) row4Allowed() bool {
 	if h != nil && h.DisableRow4Repack {

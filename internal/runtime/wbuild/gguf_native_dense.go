@@ -1,0 +1,118 @@
+package wbuild
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+
+	"github.com/townsendmerino/aikit/v2/gguf"
+	"github.com/townsendmerino/aikit/v2/linalg"
+)
+
+// denseProj matches the layer projections a direct GGUF load can keep as the file's blocks (q4kMat, nativeDenseMat). The
+// embedding, the head, the routers and the expert stacks are not among them.
+var denseProj = regexp.MustCompile(`^blk\.\d+\.(attn_q|attn_k|attn_v|attn_qkv|attn_output|ffn_gate|ffn_up|ffn_down)\.weight$`)
+
+// IsDenseProj reports whether a GGUF tensor name is one of those projections.
+func IsDenseProj(name string) bool { return denseProj.MatchString(name) }
+
+var errNoNativeDense = errors.New("decoder: NativeDense: the file has no dense projection in a native GGUF kind (Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_XXS/XS/S); load it without NativeDense")
+
+// lowBitRows is tensor name's stored blocks when it is a dense projection in one of linalg's native GGUF kinds: rows of rb
+// bytes, as many as dims[1]. It only slices the mapping.
+func lowBitRows(g *gguf.GGUFFile, name string) (kind linalg.Kind, dims []int, raw []byte, rb int, ok bool, err error) {
+	if !IsDenseProj(name) {
+		return "", nil, nil, 0, false, nil
+	}
+	dims, typ, raw, ok, err := g.LowBitRaw(name)
+	if err != nil || !ok || len(dims) != 2 {
+		return "", nil, nil, 0, false, err
+	}
+	kind = linalg.Kind(strings.ToLower(typ)) // LowBitRaw names ggml's type; the kind is that name lower-cased
+	if rb, ok = linalg.GGMLRowBytes(kind, dims[0]); !ok {
+		return "", nil, nil, 0, false, fmt.Errorf("decoder(gguf): %q: %d columns do not divide into %s blocks", name, dims[0], typ)
+	}
+	return kind, dims, raw, rb, true, nil
+}
+
+// storedMats builds the projections a load keeps as the file's blocks.
+type storedMats struct {
+	alias       *ggufAlias
+	scales      *ggufScales
+	dense, kq56 bool // Options.NativeDense; q4kNative56
+}
+
+// mat is tensor name's output rows [0, out) as stored, with ok set, or ok false when the caller is to quantize them at mode.
+// kquant then reports a K-quant tensor widened to int8, whose blocks the caller records for a GPU build (NoteKQuant).
+func (s *storedMats) mat(name string, out, in int, m QuantMode, rowSrc func(r int) int) (wm linalg.WeightMat, mode QuantMode, kquant, ok bool, err error) {
+	if s.scales.has(name) {
+		return wm, m, false, false, nil
+	}
+	if wm, ok, err = nativeDenseMat(s.dense, s.alias, name, out, in, rowSrc); ok || err != nil || m != QuantQ4K {
+		return wm, m, false, ok, err
+	}
+	wm, ok, err = q4kMat(s.alias, name, out, in, rowSrc, s.kq56)
+	return wm, QuantInt8I8, true, ok, err
+}
+
+// nativeDenseMat is q4kMat for the low-bit kinds under Options.NativeDense: the file's own blocks, whatever the load's
+// quant. ok is false, with a nil error, for a tensor of any other type.
+func nativeDenseMat(on bool, alias *ggufAlias, name string, out, in int, rowSrc func(r int) int) (wm linalg.WeightMat, ok bool, err error) {
+	if !on {
+		return linalg.WeightMat{}, false, nil
+	}
+	kind, dims, raw, rb, ok, err := lowBitRows(alias.g, name)
+	if err != nil || !ok {
+		return linalg.WeightMat{}, false, err
+	}
+	if dims[0] != in {
+		return linalg.WeightMat{}, false, fmt.Errorf("decoder(gguf): %q dims %v, want %d columns", name, dims, in)
+	}
+	wm, err = wrapGGUFRows(alias, name, raw, dims[1], rb, out, in, rowSrc, func(raw []byte, rows, cols int) (linalg.WeightMat, error) {
+		return linalg.WrapGGML(kind, raw, rows, cols, 1)
+	})
+	if err == nil {
+		alias.lowBit.Add(1)
+	}
+	return wm, err == nil, err
+}
+
+// NativeDensePricer is the fit guard's price for a projection a NativeDense build keeps as stored: its stored bytes, and false
+// for any other tensor, unless rest (nil for none) prices it.
+func NativeDensePricer(g *gguf.GGUFFile, rest func(name string, dims []int) (float64, bool)) func(name string, dims []int) (float64, bool) {
+	sc := newGGUFScales(g)
+	return func(name string, dims []int) (float64, bool) {
+		if !sc.has(name) {
+			if _, _, raw, _, ok, err := lowBitRows(g, name); ok && err == nil {
+				return float64(len(raw)), true
+			}
+		}
+		if rest == nil {
+			return 0, false
+		}
+		return rest(name, dims)
+	}
+}
+
+// CheckNativeLoad is CheckNativeExpertsLoad and checkNativeDenseLoad.
+func CheckNativeLoad(src, backend, quant string, stream, experts, dense bool) error {
+	return cmp.Or(CheckNativeExpertsLoad(src, backend, quant, experts), checkNativeDenseLoad(src, backend, stream, dense))
+}
+
+// checkNativeDenseLoad refuses NativeDense where its weights could not run: a source that is not a .gguf, a GPU backend, or
+// weight streaming, which pages a .giw.
+func checkNativeDenseLoad(src, backend string, stream, on bool) error {
+	switch {
+	case !on:
+		return nil
+	case !strings.HasSuffix(src, ".gguf"):
+		return fmt.Errorf("decoder: NativeDense keeps a GGUF's low-bit blocks, so it needs a .gguf (got %s)", src)
+	case backend != "" && backend != "cpu":
+		return fmt.Errorf("decoder: NativeDense runs on the CPU only (got Backend %q)", backend)
+	case stream:
+		return errors.New("decoder: NativeDense does not combine with StreamWeights, which pages a .giw's int8 and int4 weights")
+	}
+	return nil
+}

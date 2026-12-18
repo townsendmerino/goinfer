@@ -121,6 +121,12 @@
       "Type": "*flag.boolValue"
     },
     {
+      "Name": "native-dense",
+      "Usage": "keep a GGUF's dense attention and MLP tensors stored as Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_XXS, IQ2_XS or IQ2_S as the file's own blocks, mapped in place, instead of re-quantizing them to --quant: less memory and the file's exact weights, at slower decode and prefill. CPU only (--backend cpu), from the .gguf itself; a file with no such tensor is refused.",
+      "DefValue": "false",
+      "Type": "*flag.boolValue"
+    },
+    {
       "Name": "native-experts",
       "Usage": "keep a GGUF's low-bit MoE expert tensors (Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S) as the file's own blocks instead of re-quantizing them to --quant. Default: on, for an Inkling 2 GGUF that carries them, on CPU, CUDA and Metal (skipped quietly for other sources). Any other MoE family's GGUF needs an explicit --native-experts=true, and then runs on the CPU. Pass --native-experts=false to force re-quantization to --quant.",
       "DefValue": "true",
@@ -276,6 +282,12 @@
       "Name": "moe-step",
       "Usage": "On by default; --moe-step=false opts out. Metal only: let a MoE model (Mixtral, Qwen-MoE, GLM-4.5 and other routed-FFN models with or without a shared expert) run concurrent requests in one batched decode step, and prefill prompts shorter than 16 tokens on it. Output is bit-identical either way. Measured 1.49x decode throughput at 4 concurrent requests on a real MoE (Huihui-MoE-5B-A1.7B, M1 Pro). It costs the step's scratch, about 9 MB at a 2,048-wide model. Ignored by the other backends, by dense models, and by a paged MoE",
       "DefValue": "true",
+      "Type": "*flag.boolValue"
+    },
+    {
+      "Name": "native-dense",
+      "Usage": "keep a GGUF's dense attention and MLP tensors stored as Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_XXS, IQ2_XS or IQ2_S as the file's own blocks, mapped in place, instead of re-quantizing them to --quant: less memory and the file's exact weights, at slower decode and prefill. CPU only (--backend cpu), from the .gguf itself; a file with no such tensor is refused.",
+      "DefValue": "false",
       "Type": "*flag.boolValue"
     },
     {
