@@ -11,7 +11,8 @@
 #   CHECK_ONLY=1 bash run-mac-suite.sh   pins, the build and the suite's flag parse; loads no model, times nothing
 #   PHI3_NEWGUARD=1 bash run-mac-suite.sh   only the Phi-3 mini cells (all four engines), with goinfer's Metal server built
 #           from this tree's HEAD (the memory guard of 2026-12-15) instead of v0.27.0, and no bridge step (README.md here,
-#           "Amendment, 2026-12-17"); results in results/dense-phi3-newguard
+#           "Amendment, 2026-12-17"); results in results/dense-phi3-newguard. Every peer's saved prompt KV is held to
+#           goinfer's own budget in this mode ("Amendment, 2026-12-18")
 #
 # It builds repotool once from this worktree's HEAD into a fixed path and runs that binary, so a tree that moves after the
 # job is queued does not change what runs. Exit 75 (the night queue retries) when the start check of the void rule, a fit
@@ -86,6 +87,20 @@ if [ "$PHI3_NEWGUARD" = 1 ]; then
   DSTEP=dense-phi3-newguard
 fi
 
+# The peers' prompt caches, held to goinfer's own budget for saved prompt KV (README.md here, "Amendment, 2026-12-18"):
+# a tenth of RAM, 1,638 MiB here. llama-server reads it from LLAMA_ARG_CACHE_RAM, and Ollama's llama-server inherits it.
+# mlx-lm takes it only as a flag, and counts the running request's KV in it (1,536 MiB for 4,096 positions), so its server
+# script is copied with that flag added.
+if [ "$PHI3_NEWGUARD" = 1 ]; then
+  SNAP_MIB=$(( $(sysctl -n hw.memsize) / 10 / 1048576 ))
+  export LLAMA_ARG_CACHE_RAM=$SNAP_MIB
+  MLX_CACHE_BYTES=$(( (SNAP_MIB + 1536) * 1048576 ))
+  MLXCAP=$BIN/mlx_lm.server-cache-$((SNAP_MIB + 1536))MiB
+  { head -1 "$MLXSRV"; echo "import sys; sys.argv[1:1] = ['--prompt-cache-bytes', '$MLX_CACHE_BYTES']"; tail -n +2 "$MLXSRV"; } > "$MLXCAP" \
+    && chmod +x "$MLXCAP" || fatal "could not write $MLXCAP"
+  MLXSRV=$MLXCAP SHA_MLXSRV=$(shasum -a 256 "$MLXCAP" | cut -d' ' -f1)
+fi
+
 export GOINFER_SERVE_METAL=$SMETAL GOINFER_SERVE=$SMETAL
 export OLLAMA_BIN=$OLLAMA_NEW OLLAMA_MODELS=$OLLAMA_NEW_MODELS
 export LLAMACPP_BIN=$LLAMA MLX_SERVER_BIN=$MLXSRV
@@ -116,6 +131,7 @@ for d in $DSTEP bridge; do [ -e "$OUT/$d" ] && mv "$OUT/$d" "$OUT/$d.before-$STA
   echo "repotool  $RT sha256 $(shasum -a 256 "$RT" | cut -d' ' -f1) ($(go version | awk '{print $3}'))"
   echo "serve     $SMETAL sha256 $SHA_METAL ($("$SMETAL" --version 2>&1 | head -1))"
   echo "host      $(hostname -s) $(sw_vers -productName) $(sw_vers -productVersion) ($(sw_vers -buildVersion)); $(sysctl -n machdep.cpu.brand_string); $(( $(sysctl -n hw.memsize) / 1073741824 )) GiB; power $(pmset -g batt | head -1 | sed "s/Now drawing from //")"
+  echo "kv cap    LLAMA_ARG_CACHE_RAM=${LLAMA_ARG_CACHE_RAM:-unset} (MiB); mlx --prompt-cache-bytes ${MLX_CACHE_BYTES:-unset}"
   echo "aikit     $(awk '/townsendmerino\/aikit\/v2 /{print $2}' go.mod)"
   echo "ollama    $("$OLLAMA_NEW" --version 2>&1 | tail -1) sha256 $SHA_OLLAMA_NEW store $OLLAMA_NEW_MODELS"
   echo "ollama_old $("$OLLAMA_OLD" --version 2>&1 | tail -1) store $OLLAMA_OLD_MODELS"
