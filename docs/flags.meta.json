@@ -420,6 +420,11 @@
    "summary": "How long `POST /admin/models/unload` waits for in-flight requests to drain before returning 202."
   },
   {
+   "name": "keep-alive",
+   "group": "Admin and halt",
+   "summary": "Unload a model once no request has used it for this long, and load it again when the next request names it. 0 keeps every model loaded. See [`docs/server.md`](server.md)."
+  },
+  {
    "name": "version",
    "group": "Other",
    "summary": "Print the version, the backends compiled into this binary, and the Go toolchain, then exit."

@@ -42,7 +42,11 @@ func (s *server) handleCreateJob(w http.ResponseWriter, r *http.Request) {
 		req.ApplyFast()
 	}
 	readOnly := fast || kvReadOnlyHeader(r)
-	lm, release := s.resolveAndLock(req.Model)
+	lm, release, err := s.resolveModel(req.Model, req.KeepAlive)
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, err.Error())
+		return
+	}
 	if lm == nil {
 		s.modelNotFound(w, req.Model)
 		return

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
@@ -80,6 +81,7 @@ type ServerConfig struct {
 	AllowAdmin  bool
 	LogRequests bool
 	LoadSummary string
+	KeepAlive   time.Duration // -keep-alive; 0 keeps every model loaded
 }
 
 // ModelLines formats the startup banner lines for one loaded model.
@@ -248,6 +250,9 @@ func ServerLines(cfg ServerConfig) []string {
 	out := []string{"routes: " + strings.Join(routes, " ")}
 	if cfg.LoadSummary != "" {
 		out = append(out, cfg.LoadSummary)
+	}
+	if cfg.KeepAlive > 0 {
+		out = append(out, fmt.Sprintf("keep-alive: a model idle for %s is unloaded, and the next request for it waits while it loads again", cfg.KeepAlive))
 	}
 	if !cfg.Web {
 		out = append(out, "web UI: off (-web enables a browser UI at / for chat and model pulls)")

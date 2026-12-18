@@ -24,9 +24,9 @@ var (
 )
 
 func (s *server) isClefModel(name string) bool {
-	lm, release := s.resolveAndLock(name)
-	if lm == nil {
-		return false
+	lm, release, err := s.resolveModel(name, nil)
+	if err != nil || lm == nil {
+		return false // withModel then answers with the reason
 	}
 	defer release()
 	return lm.decisions.clef != nil

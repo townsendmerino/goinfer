@@ -2273,6 +2273,7 @@
       "internal/app/serveapp/towerfit",
       "internal/app/serveapp/towerload",
       "internal/app/serveapp/towers",
+      "internal/app/serveapp/wirecore",
       "internal/audio",
       "internal/clef",
       "internal/codec",
