@@ -36,3 +36,21 @@ decision, not merged. Over 0.5 is FAIL.
 **Speed** before and after (the record's CUDA passes against this run's) is reported as exploratory: different sessions, one pass.
 
 **Cost.** Tier 1, by day, under the exclusive timing lock taken per run: about 5 minutes for G2, 10 for G3 and G4, 5 for G5.
+
+## Amendment 1, 2026-12-18, after G2 was read and before the run below
+
+**G2 read: FAIL.** The argmax is the CPU's on all 13 clips, but the last-row cosine is under 0.99 on 8 of Qwen3-ASR's 10 clips (lowest
+0.980024) and on 2 of Voxtral's 3 (lowest 0.983229). The verdict stands; nothing below can turn it into a pass.
+
+**The question left.** Does the audio turn add a difference, or is this how far apart these checkpoints' int4 logits are on the two engines
+for any prompt? `p49_diagnose_test.go.txt` measures it on the same clips:
+
+- **Text control.** Each clip's prompt with the clip's rows replaced by as many tokens of LibriSpeech transcripts, through `Model.Generate`,
+  a path this change does not touch.
+- **f32 reference.** The CPU at f32 on the same prompts, so each int4 engine's distance from full precision is seen.
+- **Two settings.** The server's defaults, as G2 ran, and the options the two cited image gates load with (int4 and nothing else).
+
+**Reading,** with the margins of the text control that gates Qwen3-VL's resident image prefill (G-S10g,
+`backend/cuda/s10_deepstack_prefill_test.go:TestS10DeepstackPrefillCUDA_real`), per checkpoint at the server's defaults: the lowest audio cosine, CPU against CUDA, at most 0.005 under the text control's lowest: the audio turn
+adds nothing that text does not have. 0.005 to 0.015 under: unclear. More than 0.015 under: the audio path is at fault, and it is
+found and fixed before anything merges. Whichever it is, whether to merge over the failed G2 is the maintainer's decision.

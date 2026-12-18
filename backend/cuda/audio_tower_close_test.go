@@ -441,26 +441,24 @@ func TestAudioTurn_resident(t *testing.T) {
 	audioturntest.Run(t, "cuda", "int4", eModelImageMinCos)
 }
 
-// TestAudioTurn_realLogits holds Qwen3-ASR-0.6B's and Voxtral Mini's audio turns on CUDA to the CPU's at serve's defaults
-// (decoder.DefaultOptions), from the same CPU-encoded rows and through GenerateAudio: on each LibriSpeech clip the prompt's last
-// row meets the bar the resident image spans meet (TestGemma3ImgPrefillResidentReal_gate,
-// TestQwen25VLMRoPEPrefillResidentReal_gate: cosine 0.99 and the same argmax). The steps after it, steered by the CPU's own
-// greedy tokens, are logged. Heavy (testgate.RequireHeavy); clips from GOINFER_WHISPER_CLIPS.
-func TestAudioTurn_realLogits(t *testing.T) {
-	testgate.RequireHeavy(t)
-	home, _ := os.UserHomeDir()
-	data, err := testassets.Lookup("GOINFER_WHISPER_CLIPS")
-	if err != nil {
-		t.Skipf("%s the clips: %v: nothing was compared (a skip, not a pass)", testgate.SkipAsset, err)
-	}
-	wavs, _ := filepath.Glob(filepath.Join(data, "*.wav"))
-	type prompt struct {
-		name string
-		ids  []int
-		pos  int
-		n    int
-		emb  []float32
-	}
+// audioPrompt is one clip's prompt for a real checkpoint: the ids, the clip's rows at [pos, pos+n), and their embeddings.
+type audioPrompt struct {
+	name   string
+	ids    []int
+	pos, n int
+	emb    []float32
+	encode func(string) ([]int, error) // the checkpoint's tokenizer, for a text control
+}
+
+// realAudioModel is a speech checkpoint under ~/models, how many clips its logits gate takes, and its prompts from the CPU encoder.
+type realAudioModel struct {
+	dir   string
+	clips int
+	build func(t *testing.T, dir string, paths []string) []audioPrompt
+}
+
+// realAudioModels are the two speech decoders that answer in a chat turn.
+func realAudioModels(t *testing.T) []realAudioModel {
 	samples := func(path string) []float32 {
 		raw, err := os.ReadFile(path)
 		if err != nil {
@@ -472,12 +470,8 @@ func TestAudioTurn_realLogits(t *testing.T) {
 		}
 		return s
 	}
-	for _, c := range []struct {
-		dir   string
-		clips int
-		build func(t *testing.T, dir string, paths []string) []prompt
-	}{
-		{"qwen3-asr-0.6b", 10, func(t *testing.T, dir string, paths []string) (out []prompt) {
+	return []realAudioModel{
+		{"qwen3-asr-0.6b", 10, func(t *testing.T, dir string, paths []string) (out []audioPrompt) {
 			enc, err := audio.LoadQwenASREncoder(dir)
 			if err != nil {
 				t.Fatal(err)
@@ -500,11 +494,11 @@ func TestAudioTurn_realLogits(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				out = append(out, prompt{filepath.Base(p), ids, pos, n, emb})
+				out = append(out, audioPrompt{filepath.Base(p), ids, pos, n, emb, func(s string) ([]int, error) { return tk.Encode(s, false) }})
 			}
 			return out
 		}},
-		{"voxtral-mini-3b-2507", 3, func(t *testing.T, dir string, paths []string) (out []prompt) {
+		{"voxtral-mini-3b-2507", 3, func(t *testing.T, dir string, paths []string) (out []audioPrompt) {
 			enc, err := audio.LoadVoxtralAudio(dir)
 			if err != nil {
 				t.Fatal(err)
@@ -532,11 +526,27 @@ func TestAudioTurn_realLogits(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				out = append(out, prompt{filepath.Base(p), ids, pos, n, emb})
+				out = append(out, audioPrompt{filepath.Base(p), ids, pos, n, emb, func(s string) ([]int, error) { return tk.Encode(s, false) }})
 			}
 			return out
 		}},
-	} {
+	}
+}
+
+// TestAudioTurn_realLogits holds Qwen3-ASR-0.6B's and Voxtral Mini's audio turns on CUDA to the CPU's at serve's defaults
+// (decoder.DefaultOptions), from the same CPU-encoded rows and through GenerateAudio: on each LibriSpeech clip the prompt's last
+// row meets the bar the resident image spans meet (TestGemma3ImgPrefillResidentReal_gate,
+// TestQwen25VLMRoPEPrefillResidentReal_gate: cosine 0.99 and the same argmax). The steps after it, steered by the CPU's own
+// greedy tokens, are logged. Heavy (testgate.RequireHeavy); clips from GOINFER_WHISPER_CLIPS.
+func TestAudioTurn_realLogits(t *testing.T) {
+	testgate.RequireHeavy(t)
+	home, _ := os.UserHomeDir()
+	data, err := testassets.Lookup("GOINFER_WHISPER_CLIPS")
+	if err != nil {
+		t.Skipf("%s the clips: %v: nothing was compared (a skip, not a pass)", testgate.SkipAsset, err)
+	}
+	wavs, _ := filepath.Glob(filepath.Join(data, "*.wav"))
+	for _, c := range realAudioModels(t) {
 		t.Run(c.dir, func(t *testing.T) {
 			dir := filepath.Join(home, "models", c.dir)
 			if _, err := os.Stat(filepath.Join(dir, "config.json")); err != nil || len(wavs) < c.clips {
