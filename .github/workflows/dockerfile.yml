@@ -27,8 +27,8 @@ jobs:
         run: "! docker run --rm goinfer -web"
       - name: it becomes healthy
         run: |
-          docker run -d --name g -e GOINFER_API_KEY=ci goinfer -web
+          docker run -d --name goinfer -e GOINFER_API_KEY=ci goinfer -web
           for _ in $(seq 30); do
-            s="$(docker inspect -f '{{.State.Health.Status}}' g)"; [ "$s" = healthy ] && exit 0; sleep 2
+            s="$(docker inspect -f '{{.State.Health.Status}}' goinfer)"; [ "$s" = healthy ] && exit 0; sleep 2
           done
-          docker inspect -f '{{json .State.Health}}' g; docker logs g; exit 1
+          docker inspect -f '{{json .State.Health}}' goinfer; docker logs goinfer; exit 1
