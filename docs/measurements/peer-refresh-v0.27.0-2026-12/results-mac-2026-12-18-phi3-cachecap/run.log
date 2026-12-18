@@ -1,0 +1,75 @@
+=== night job pt17-mac-phi3-cachecap
+=== cmd      env PHI3_NEWGUARD=1 bash docs/measurements/peer-refresh-v0.27.0-2026-12/run-mac-suite.sh
+=== cwd      ~/goinfer-work/mac-night-1218-q
+=== rev      queued at eea78d101, now eea78d101
+=== host     macbookpro.lan
+=== est      20.0 min, timeout 60.0 min
+=== doc      tasks/task-after-v0.27.0-2026-12.md
+=== START    2026-12-18 07:38:16 PST  loadavg 1.04  available 13917 MB
+=== READINGS start {"t": "2026-12-18 07:38:16", "t_epoch": 1797608296.251538, "load1": 1.03662109375, "ncores": 8, "available_mb": 13917, "reclaimable_mb": 11526, "swap_mb": 978.75, "swapin_mb": 34982.8125, "swapout_mb": 57544.4375}
+started   2026-12-18 07:38:16 PST
+tree      ~/goinfer-work/mac-night-1218-q HEAD eea78d101b7b2f4be35d9a31449d17b0feb9ea86 (clean)
+mode      PHI3_NEWGUARD=1 (step dense-phi3-newguard)
+repotool  ~/goinfer-work/pt17-mac-suite-night/bin/repotool-eea78d101b7b sha256 f0b2fd4034480dacbf58fe8ebc98d8802074d6547d6ee77ad364d5cc233da32f (go1.27.2)
+serve     ~/goinfer-work/pt17-mac-suite-night/bin/serve-metal-eea78d101b sha256 9fe9bc38ddf4c8f4cad574bcb553f3effacb0824c22f19c4dca923d31433c22d (serve-metal-eea78d101b v0.27.1-0.20261218150059-eea78d101b7b)
+host      macbookpro macOS 26.7.3 (25G342); Apple M1 Pro; 16 GiB; power 'AC Power'
+kv cap    LLAMA_ARG_CACHE_RAM=1638 (MiB); mlx --prompt-cache-bytes 3328180224
+aikit     v2.2.4
+ollama    Warning: client version is 0.40.22 sha256 b832300874dd6fa293feffe4c876266e7a3b01e403368bc2b1c4c7d58c0717e9 store ~/goinfer-bench/peers/ollama-0.40.22-models
+ollama_old Warning: client version is 0.32.5 store ~/.ollama/models
+llama     version: 1.1.1-dev (build 1, commit 1579b02) sha256 9c2c81eb12125e2001ab90a431cc9b7ca16dbaa45bcda3e398cd342759f74834
+mlx       mlx-lm 0.32.2 mlx 0.32.5 server sha256 f06b76376de1d8e334c3a6d1a69013a8b08cddde9928e86575a37c3cb78ef733
+apps      mediaanalysisd 120 MiB; contactsd 97 MiB; corespotlightd 88 MiB; WindowServer 80 MiB; siriactionsd 76 MiB; duetexpertd 65 MiB; 
+state     load 1.03 1.47 2.47 reclaimable 11536 MiB swap 978.75M
+== fit checks 2026-12-18 07:38:19 PST
+fit phi3-mini: metal-resident (q4k) | fit: 2 KV slots at a 4096-token cap hold 3.02 GiB KV (weights 2.62 GiB, budget 7.42 GiB, 4.40 GiB left for a request's own prefill) | KV plan: 2 conversations x 4096 positions (4 asked for; --ctx 4096)
+== busiest processes 2026-12-18 07:38:23 PST (before dense)
+ %CPU %MEM COMM
+ 65.4  0.2 /System/Library/PrivateFrameworks/IMDPersistence.framework/XPCServices/IMDPersistenceAgent.xpc/Contents/MacOS/IMDPersistenceAgent
+ 15.4  0.3 /System/Library/PrivateFrameworks/PhotoLibraryServices.framework/Versions/A/Support/photolibraryd
+  7.6  0.5 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  6.0  0.2 /usr/libexec/logd
+  2.9  0.4 /System/Library/CoreServices/NotificationCenter.app/Contents/MacOS/NotificationCenter
+  2.4  0.0 /usr/sbin/cfprefsd
+  2.2  0.1 /System/Library/PrivateFrameworks/IMCore.framework/imagent.app/Contents/MacOS/imagent
+  0.4  0.2 /System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/com.apple.DriverKit-AppleBCMWLAN
+  0.0  0.1 /System/Library/Frameworks/Contacts.framework/Support/contactsd
+  0.0  0.1 /System/Library/Frameworks/Contacts.framework/Support/contactsd
+  0.0  0.1 /System/Library/Frameworks/Contacts.framework/Support/contactsd
+  0.0  0.1 /System/Library/Frameworks/Contacts.framework/Support/contactsd
+  0.0  0.1 /System/Library/Frameworks/Contacts.framework/Support/contactsd
+  0.0  0.1 /System/Library/Frameworks/Contacts.framework/Support/contactsd
+== 2026-12-18 07:38:23 PST START dense
+# preflight OK: gate instant · loadavg [1.19 1.49 2.48] · gpu map[] · compute apps []
+# suite session phi3-mini/goinfer done in 299.4s (phases=map[decode_s:78.12 multi_turn_s:2.08 prefill_s:167.51 sampled_s:43.3 start_to_listening_s:0.5 teardown_s:3.1 warmup_s:1.12])
+# suite session phi3-mini/ollama done in 187.7s (phases=map[decode_s:53.91 multi_turn_s:1.42 prefill_s:81.52 sampled_s:36.11 start_to_listening_s:0.5 teardown_s:3.04 warmup_s:7.56])
+# cell gate (instant): busy 0x2764a71855f0% (cap 20%), waiting (3/600s)
+# cell gate (instant): busy 0x2764a739c018% (cap 20%), waiting (9/600s)
+# cell gate (instant): busy 0x2764a7202010% (cap 20%), waiting (14/600s)
+# cell gate (instant): busy 0x2764a7016150% (cap 20%), waiting (20/600s)
+# cell gate (instant): busy 0x2764a7184050% (cap 20%), waiting (25/600s)
+# cell gate (instant): busy 0x2764a70162d0% (cap 20%), waiting (30/600s)
+# cell gate (instant): busy 0x2764a7184068% (cap 20%), waiting (36/600s)
+# cell gate (instant): busy 0x2764a70161a0% (cap 20%), waiting (41/600s)
+# cell gate (instant): busy 0x2764a739c028% (cap 20%), waiting (47/600s)
+# cell gate (instant): busy 0x2764a7202060% (cap 20%), waiting (52/600s)
+# cell gate (instant): busy 0x2764a70161a0% (cap 20%), waiting (57/600s)
+# cell gate (instant): busy 0x2764a7202010% (cap 20%), waiting (63/600s)
+# cell gate (instant): busy 0x2764a7184000% (cap 20%), waiting (68/600s)
+# cell gate (instant): busy 0x2764a739c118% (cap 20%), waiting (74/600s)
+# cell gate (instant): busy 0x2764a739c000% (cap 20%), waiting (79/600s)
+# cell gate (instant): busy 0x2764a739c070% (cap 20%), waiting (84/600s)
+# cell gate (instant): busy 0x2764a7202028% (cap 20%), waiting (90/600s)
+# cell gate (instant): busy 0x2764a739c008% (cap 20%), waiting (95/600s)
+# cell gate (instant): busy 0x2764a7016190% (cap 20%), waiting (101/600s)
+# cell VOID at start: load 5.66 above half of 8 cores; re-running in place (0/600s)
+# cell VOID at start: load 4.73 above half of 8 cores; re-running in place (20/600s)
+# suite session phi3-mini/llamacpp done in 330.7s (phases=map[decode_s:54.46 multi_turn_s:1.48 prefill_s:83.68 sampled_s:36.04 start_to_listening_s:5.04 teardown_s:3.08 warmup_s:0.47])
+# suite session phi3-mini/mlx done in 110.6s (phases=map[decode_s:23.71 multi_turn_s:1.28 prefill_s:53.09 sampled_s:23.18 start_to_listening_s:2.01 teardown_s:3.02 warmup_s:0.89])
+
+wrote ~/goinfer-work/pt17-mac-suite-night/results/dense-phi3-newguard/decode.json, ~/goinfer-work/pt17-mac-suite-night/results/dense-phi3-newguard/prefill.json, ~/goinfer-work/pt17-mac-suite-night/results/dense-phi3-newguard/suite-summary.json (928.3s, 4 server starts vs ~20 legacy)
+== 2026-12-18 07:53:56 PST END dense rc=0
+finished  2026-12-18 07:53:56 PST dense-phi3-newguard rc=0 (no bridge step in this mode)
+
+=== READINGS end {"t": "2026-12-18 07:53:56", "t_epoch": 1797609236.85549, "load1": 1.3779296875, "ncores": 8, "available_mb": 13262, "reclaimable_mb": 13113, "swap_mb": 954.75, "swapin_mb": 35008.6875, "swapout_mb": 57544.4375}
+=== END      2026-12-18 07:53:57 PST  rc=0

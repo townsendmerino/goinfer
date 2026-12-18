@@ -72,11 +72,12 @@ guard reads avg10.
 
 As of 2026-12-18:
 
-- No real disk thrash has been run against the pressure guard on macOS. That it trips, and that the `_pressure` counters
-  move when it should, rests on constructed and reconstructed readings. It has false-tripped: on 2026-12-17 it tripped on
-  swap-in alone after a memory hog had exited, and the rule above was changed for it.
 - None of the Linux readers has been exercised under load on Linux hardware.
 - The Metal working-set reserve proposed in the redesign record is not implemented.
+
+Shown on 2026-12-18: under real disk thrash on macOS (an M1 Pro, 16 GB, one model, pressure at WARN) the serving guard tripped within
+seconds, with the `_pressure` counters past its limits, and cleared by itself. It also resumed and tripped again twice while the memory hog was
+still running. The critical-pressure and system-swap trips were not reached (`docs/measurements/pt19-mac-thrash-2026-12-17/README.md`).
 
 ## History
 

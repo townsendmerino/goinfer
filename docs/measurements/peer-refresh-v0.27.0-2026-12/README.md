@@ -684,3 +684,65 @@ reads LOWER (goinfer 7,571.9 MiB, mlx-lm 12,772).
 **Files.** `decode.json`, `prefill.json` and `suite-summary.json` (the suite's records), `grade.txt` (`bench-peer-grade` over them),
 `run.log` (the job's output; the night runner's two header lines naming who queued the job are left out) and `serve-logs.tar.gz`
 (the four servers' logs). The home-directory prefix is shortened to `~` in them; nothing else is changed.
+
+### Apple M1 Pro (16 GB), Metal: Phi-3 mini with the peers' saved prompt KV limited, 2026-12-18 07:38–07:53 PST
+
+Run under the amendments of 2026-12-17 and 2026-12-18, by day at the maintainer's word with the desktop applications closed, through the
+night queue's runner under the exclusive timing lock, on AC power, under the 20% idle-gate cap. goinfer's Metal server was built at
+`eea78d101` (`serve-metal`, sha256 `9fe9bc38…`, go1.27.2), not v0.27.0; the v0.27.0 refusal of 2026-12-15 stays the v0.27.0 result. The
+peers' pins are the Mac amendment's, except that mlx-lm's server script carries the added flag (sha256 `f06b7637…`). Same checkpoints as
+the section above. The fit check: `metal-resident (q4k)`, 2 KV slots x 4,096 (3.02 GiB KV, weights 2.62 GiB, budget 7.42 GiB). Raw
+records, grader output and logs are in [`results-mac-2026-12-18-phi3-cachecap/`](results-mac-2026-12-18-phi3-cachecap/).
+
+**goinfer is behind Ollama and llama.cpp in every pair of every cell.** Six registered cells against them grade BEHIND. The other two,
+first token at 3,900 tokens, grade AMBIGUOUS-LOW on goinfer's own spread, though there goinfer takes about twice as long.
+
+**The swap rule voided nothing.** System swap did not grow in any of the four sessions (970.75 MiB before the first, 954.75 after the
+last, swap-outs 0), so the Ollama and llama.cpp cells, VOID on 2026-12-17, are valid here. goinfer's guard did not trip.
+
+Readings are medians; a ratio is the median pair, goinfer ÷ peer for decode and peer ÷ goinfer for first token, so under 1 is behind.
+**Both peers' rows: prompt cache limited to 1,638 MiB.**
+
+| cell | goinfer | Ollama 0.40.22 | ratio (pairs) | outcome | llama.cpp v1.1.1 | ratio (pairs) | outcome |
+|---|---:|---:|---|---|---:|---|---|
+| first token, 512 tokens, ms | 1,866 | 1,307 | 0.700 (0.695 to 0.709) | BEHIND | 1,330 | 0.713 (0.708 to 0.714) | BEHIND |
+| first token, 3,900 tokens, ms | 24,726 | 11,341 | 0.460 (0.453 to 0.483) | AMBIGUOUS-LOW (capped) | 11,667 | 0.474 (0.467 to 0.497) | AMBIGUOUS-LOW (capped) |
+| decode at 128, greedy, tok/s | 38.1 | 42.9 | 0.890 (0.889 to 0.891) | BEHIND | 42.9 | 0.890 (0.890 to 0.891) | BEHIND |
+| decode at 3,900, greedy, tok/s | 27.2 | 31.7 | 0.859 (0.854 to 0.859) | BEHIND | 31.5 | 0.865 (0.861 to 0.867) | BEHIND |
+| decode at 128, sampled (0.8 / 40 / 0.9), tok/s; not a registered cell | 37.4 | 42.9 | 0.872 (0.871 to 0.875) | BEHIND | 42.9 | 0.873 (0.872 to 0.875) | BEHIND |
+| peak host footprint over the session, MiB | 7,574.5 | 5,463.5 | goinfer 1.39 times | LEVEL | 4,721.3 | goinfer 1.60 times | LEVEL |
+
+- **The capped cells.** goinfer's six first-token readings at 3,900 were 23,368, 24,710, 25,075, 24,773, 24,743 and 24,506 ms. Their
+  spread, (max - min) ÷ mean, is 7.0%, over the registered 5% cap, so the grader gives AMBIGUOUS whatever the pairs say. Under the
+  decision rule such a row is published with its pair values and no claim, and is not re-run to resolve it. The fastest reading is the
+  first one; why is not known. Even that reading is about twice either peer's slowest.
+- **The memory label.** LEVEL is the registered label, not a finding that the engines use the same memory. It compares footprints run by
+  run through the session and needs every run to differ by more than 5% in one direction. The 512-token runs pair at 0.98 to 1.20 and
+  the later ones at 1.30 to 1.60, so the rule does not give HIGHER. goinfer's whole-session peak is the highest of these three.
+
+**mlx-lm failed on memory again, and its limit did not bind.** Its server log holds 21 tracebacks ending in Metal's `Insufficient Memory`,
+its prompt cache reached 8.26 GB in 10 sequences and its peak footprint was 12,529 MiB, as on 2026-12-17. The flag was on its command
+line (3,174 MiB), but mlx-lm 0.32.2 reads it only where a request joins a running batch. The suite sends a seed, which takes mlx-lm's
+single-request path, and nothing trims the cache there. **So these rows are mlx-lm at its default cache, not limited,** and the
+amendment's aim of one limit for every engine was not met for it.
+
+| mlx-lm cell | what was recorded | grader's outcome |
+|---|---|---|
+| decode at 3,900, greedy | no completions | VOID (no runs recorded) |
+| first token, 3,900 tokens | 2 of 6 requests gave no first token | VOID (token gate) |
+| decode at 128, greedy | 65.1 and 65.4 tok/s: 2 runs of the registered 3, 399 tokens (gate `short`) | BEHIND, 0.583 and 0.586 |
+| first token, 512 tokens | median 1,118 ms; mlx-lm's spread 6.4%, over the 5% cap | AMBIGUOUS-LOW (capped), 0.598 to 0.637 |
+| decode at 128, sampled (not a registered cell) | 62.3, 62.5, 62.5 tok/s | BEHIND, 0.598 to 0.600 |
+
+As on 2026-12-17, the decode-at-128 BEHIND rests on two runs from a session that then failed. Peak memory against mlx-lm: LOWER.
+
+**The runner marked this job FAILED; no cell failed for the reason it gives.** The job exited 0. The runner also fails a job whose log has the
+word `VOID`, and it matched `# cell VOID at start: load 5.66 above half of 8 cores; re-running in place`. That is llama.cpp's start:
+the idle gate held it for 106 s, the void rule then refused it twice on load (5.66 and 4.73), and it started at a load of 3.68 with 16.1%
+of the CPUs busy. Nothing was timed during the hold, and the refused starts are in the records (`void_starts`). What loaded the
+machine is not recorded. Ollama started at 16% busy, goinfer at 3.4% and mlx-lm at 3.1%.
+
+**What is not shown.** The peers at their default prompt cache: those cells were VOID, so there is no valid reading of them on this
+machine. Nothing here is a v0.27.0 reading, and none of it is paired with a number from 2026-12-17.
+
+**Files.** As in the section above, with the same two header lines left out of `run.log` and the home-directory prefix shortened to `~`.
