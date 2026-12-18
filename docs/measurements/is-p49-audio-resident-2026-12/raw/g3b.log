@@ -1,0 +1,10 @@
+ctx4096-default-head {'wall_s': 58.205350437317975, 'gpu_mib': 5005, 'kv_positions': 16384, 'kv_slots': 4, 'head': 'int8', 'encoder_on_cuda': True, 'on_resident': True, 'errors': 51}
+default-flags {'wall_s': 112.0630902532721, 'gpu_mib': 7013, 'kv_positions': 29440, 'kv_slots': 4, 'head': 'int8', 'encoder_on_cuda': False, 'on_resident': True, 'errors': 56}
+default-flags-int4-head {'wall_s': 1.4941162280156277, 'gpu_mib': 7059, 'kv_positions': 29696, 'kv_slots': 4, 'head': 'int4', 'encoder_on_cuda': False, 'on_resident': True}
+ctx4096-int4-head {'wall_s': 0.780779111024458, 'gpu_mib': 4939, 'kv_positions': 16384, 'kv_slots': 4, 'head': 'int4', 'encoder_on_cuda': True, 'on_resident': True}
+ctx4096-int8-head {'wall_s': 0.735640928032808, 'gpu_mib': 5005, 'kv_positions': 16384, 'kv_slots': 4, 'head': 'int8', 'encoder_on_cuda': True, 'on_resident': True}
+PASS counts: int8 head, encoder on cuda, every request on the resident
+PASS 51 errors against the CPU path's 54, -0.26 points, at most +0.25
+PASS default flags: loads an int8 head on the resident with 4 KV slots
+PASS the int8 head costs 66 MiB of GPU memory, at most 150
+head: PASS
