@@ -49,6 +49,15 @@ func qwen35Template(t *testing.T) *chat.Template {
 // carries a control byte that a printable-only vocabulary cannot encode.
 func keepTokenizer(t *testing.T) *tokenizer.Tokenizer {
 	t.Helper()
+	tk, err := tokenizer.LoadJSONBytes(keepTokenizerJSON())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tk
+}
+
+// keepTokenizerJSON is keepTokenizer's tokenizer.json; specials are further special tokens, after its own.
+func keepTokenizerJSON(specials ...string) []byte {
 	vocab := map[string]int{}
 	add := func(tok string) {
 		if _, ok := vocab[tok]; !ok {
@@ -60,7 +69,7 @@ func keepTokenizer(t *testing.T) *tokenizer.Tokenizer {
 	}
 	add("ĊĊ")
 	var added []map[string]any
-	for _, sp := range []string{"<|im_start|>", "<|im_end|>", "<think>", "</think>"} {
+	for _, sp := range append([]string{"<|im_start|>", "<|im_end|>", "<think>", "</think>"}, specials...) {
 		add(sp)
 		added = append(added, map[string]any{"id": vocab[sp], "content": sp, "special": true})
 	}
@@ -70,11 +79,7 @@ func keepTokenizer(t *testing.T) *tokenizer.Tokenizer {
 		"pre_tokenizer": map[string]any{"type": "ByteLevel", "add_prefix_space": false},
 		"decoder":       map[string]any{"type": "ByteLevel"},
 	})
-	tk, err := tokenizer.LoadJSONBytes(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return tk
+	return raw
 }
 
 // byteLevelRune is GPT-2's byte-to-unicode map: printable Latin-1 bytes stand for themselves, the rest map to 256 upward in order.

@@ -1,14 +1,22 @@
 package fit
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // Rates are the per-element prices a checkpoint estimate is made at. The caller (package decoder) measures them through the loader's own
 // quantizer, so this package carries no quant mode: it prices tensors, and the loader says what a tensor costs.
 type Rates struct {
 	// Matrix is the resident bytes of one element of an ordinary 2-D or larger matrix under the load's quant.
 	Matrix float64
+	// Layer (GGUF only, nil for none) is Matrix by tensor name, for a quant that does not hold every layer matrix at one precision.
+	Layer func(name string) float64
 	// Embedding is the rate of a token-embedding table or LM head, which the loaders hold at their own precision.
 	Embedding float64
+	// Head (GGUF only, 0 for Embedding) is the rate of the table the logits are computed from, output.weight or the token embedding of
+	// a file without one, where a backend holds a copy of it beside the loader's.
+	Head float64
 	// Int8 is the W8A8 rate, used for the projections a quantized load holds at int8. It is read only when MambaProjInt8 or MLAProjInt8 is set.
 	Int8 float64
 	// MambaProjInt8: a quantized Nemotron-H holds its two Mamba projections at int8 rather than f32.
@@ -40,6 +48,10 @@ func elems(dims []int) int {
 // routed-expert weight (names carry "_exps"). arch is general.architecture. 1-D tensors stay f32 whatever the quant. A tensor dims
 // does not know (ok false) is skipped, as an unreadable shape is unknown, not zero.
 func GGUFWeightBytes(names []string, dims func(name string) ([]int, bool), arch string, r Rates) (total, experts int64) {
+	head := "token_embd.weight"
+	if slices.Contains(names, "output.weight") {
+		head = "output.weight"
+	}
 	nemoInt8 := (arch == "nemotron_h" || arch == "nemotron_h_moe") && r.MambaProjInt8
 	var sum, exp float64
 	for _, name := range names {
@@ -73,8 +85,14 @@ func GGUFWeightBytes(names []string, dims func(name string) ([]int, bool), arch 
 			continue
 		}
 		b := r.Matrix * float64(n)
+		if r.Layer != nil {
+			b = r.Layer(name) * float64(n)
+		}
 		if name == "token_embd.weight" || name == "output.weight" {
 			b = r.Embedding * float64(n)
+			if name == head && r.Head > 0 {
+				b = r.Head * float64(n)
+			}
 		}
 		if r.Kept != nil {
 			if kept, ok := r.Kept(name, d); ok {

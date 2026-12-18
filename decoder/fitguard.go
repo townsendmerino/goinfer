@@ -437,6 +437,7 @@ type ggufPricing struct {
 	needCanonical bool // quantBytesPerElemFor's
 	q4kAsInt4     bool // price every layer matrix of a q4k load at int4
 	embedInt4     bool // EmbedInt4For's: the embedding and head at int4 under int4, not int8
+	metalHead     bool // metalInt8Head's
 	// native (Options.NativeExperts) prices an expert tensor kept as stored at its stored bytes. A CUDA expert cache fills its slots
 	// from the mapping and pins no copy of it.
 	native bool
@@ -462,6 +463,19 @@ func estimateGGUFWeightBreakdownWith(path string, q quantMode, p ggufPricing, se
 	r.Matrix = quantBytesPerElemFor(price, p.needCanonical)
 	// Never below Matrix: where int4 is priced at two copies (arm64, canonical bytes kept), int8 is the lower rate.
 	r.Embedding = max(r.Matrix, quantBytesPerElemFor(q.EmbeddingWith(p.embedInt4), p.needCanonical))
+	if p.metalHead {
+		r.Embedding = quantBytesPerElem(q.Embedding())
+		r.Head = 2 * r.Embedding
+	}
+	if q == quantInt4Mix {
+		int4, int8 := r.Matrix, max(r.Matrix, quantBytesPerElemFor(quantInt8, p.needCanonical))
+		r.Layer = func(name string) float64 {
+			if wbuild.MatmulQuant(q, name) == quantInt4 {
+				return int4
+			}
+			return int8
+		}
+	}
 	ggufArch, _ := g.Str("general.architecture")
 	if p.native {
 		r.Kept = wbuild.NativeExpertPricer(g, &native)
@@ -471,6 +485,21 @@ func estimateGGUFWeightBreakdownWith(path string, q quantMode, p ggufPricing, se
 	}
 	total, experts = fit.GGUFWeightBytes(g.Names(), g.Dims, ggufArch, r)
 	return total, experts, native
+}
+
+// metalInt8Head reports whether a load of path will be an int4 Metal resident, which uploads the int8 LM head (the embedding, when
+// tied) to a buffer of its own while the loader's table stays on the heap: the same memory, held twice.
+func metalInt8Head(path string, q quantMode, opts Options) bool {
+	if opts.Backend != "metal" || q != quantInt4 || EmbedInt4For(path, opts) {
+		return false
+	}
+	g, err := OpenGGUFMmap(path)
+	if err != nil {
+		return false
+	}
+	defer g.Close()
+	cfg, err := ggufConfig(g)
+	return err == nil && buildDemandFor(cfg, opts, 0, 0, false).Resident
 }
 
 // fitRates are the per-element prices of q's load under seams (nil in production), measured through the loader's quantizer.
@@ -586,7 +615,7 @@ func fitCheckForAt(path, quantName string, quant quantMode, opts Options, read f
 		opts.NativeExperts, opts.NativeExpertsDefault = NativeExpertsFor(path, opts), false
 		var expertBytes, native int64
 		f.weightBytes, expertBytes, native = estimateGGUFWeightBreakdownWith(path, quant, ggufPricing{needCanonical: f.needCanonical,
-			embedInt4: EmbedInt4For(path, opts), native: opts.NativeExperts, nativeDense: opts.NativeDense}, opts.seams)
+			embedInt4: EmbedInt4For(path, opts), metalHead: metalInt8Head(path, quant, opts), native: opts.NativeExperts, nativeDense: opts.NativeDense}, opts.seams)
 		expertBytes -= native // the cache pins a copy of the re-packed experts only
 		if peak := buildDemandFor(nil, opts, f.weightBytes, expertBytes, true).HostBuildPeak; peak > 0 {
 			f.expertBytes = expertBytes
