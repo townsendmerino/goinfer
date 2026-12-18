@@ -117,3 +117,19 @@ func checkNativeDenseLoad(src, backend string, stream, on bool) error {
 	}
 	return nil
 }
+
+// Q4KKeptBytes is a dense projection's resident bytes under q4k when the GGUF stores it as Q4_K, or as Q8_0 and the load
+// keeps that (q80): its blocks as they are. ok is false for any other tensor. It only slices the mapping, so no tensor data is read.
+func Q4KKeptBytes(g *gguf.GGUFFile, name string, dims []int, q80 bool) (float64, bool) {
+	if len(dims) != 2 || dims[0]%32 != 0 || !IsDenseProj(name) {
+		return 0, false
+	}
+	_, raw, ok, err := g.Q4KRaw(name)
+	if err == nil && !ok && q80 {
+		_, raw, ok, err = g.Q8_0Raw(name)
+	}
+	if err != nil || !ok {
+		return 0, false
+	}
+	return float64(len(raw)), true
+}

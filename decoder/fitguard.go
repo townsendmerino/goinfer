@@ -455,13 +455,13 @@ func estimateGGUFWeightBreakdownWith(path string, q quantMode, p ggufPricing, se
 	}
 	defer g.Close()
 	// q4k prices each tensor at what its load keeps: a dense projection stored as Q4_K, or as Q8_0 under p.keepQ8_0, at its own
-	// blocks (q4kKeptBytes), every other matrix at int8 W8A8, which q4k makes of them (streamQuantizedRow4).
+	// blocks (wbuild.Q4KKeptBytes), every other matrix at int8 W8A8, which q4k makes of them (streamQuantizedRow4).
 	r := fitRates(q, seams)
 	price := q
 	if q == quantQ4K && !p.q4kAsInt4 {
 		price = quantInt8I8
 		r.Kept = func(name string, dims []int) (float64, bool) {
-			return q4kKeptBytes(g, name, dims, p.keepQ8_0 && linalg.Q8_0Native())
+			return wbuild.Q4KKeptBytes(g, name, dims, p.keepQ8_0 && linalg.Q8_0Native())
 		}
 	}
 	r.Matrix = quantBytesPerElemFor(price, p.needCanonical)
@@ -515,22 +515,6 @@ func fitRates(q quantMode, seams *loadSeams) fit.Rates {
 		r.Int8 = quantBytesPerElem(quantInt8I8)
 	}
 	return r
-}
-
-// q4kKeptBytes is a dense projection's resident bytes under q4k when the GGUF stores it as Q4_K, or as Q8_0 and the load
-// keeps that (q80): its blocks as they are. ok is false for any other tensor. It only slices the mapping, so no tensor data is read.
-func q4kKeptBytes(g *gguf.GGUFFile, name string, dims []int, q80 bool) (float64, bool) {
-	if len(dims) != 2 || dims[0]%32 != 0 || !wbuild.IsDenseProj(name) {
-		return 0, false
-	}
-	_, raw, ok, err := g.Q4KRaw(name)
-	if err == nil && !ok && q80 {
-		_, raw, ok, err = g.Q8_0Raw(name)
-	}
-	if err != nil || !ok {
-		return 0, false
-	}
-	return float64(len(raw)), true
 }
 
 // estimateSafetensorsWeightBytes is estimateGGUFWeightBytes's safetensors twin: shape-only, quant-independent accounting (sum every

@@ -200,7 +200,7 @@
   {
    "name": "direct-load",
    "group": "Backend, precision and context",
-   "summary": "Load a plain `.gguf` straight into memory instead of through its sidecar `.giw` cache. Also enabled by setting `GOINFER_GGUF_DIRECT`.",
+   "summary": "Load a plain `.gguf` straight into memory instead of through its sidecar `.giw` cache. With `--quant q4k` on the CPU, projections stored as Q4_K, Q5_K, Q6_K or Q8_0 are used in place from the file. Also enabled by setting `GOINFER_GGUF_DIRECT`.",
    "default": "off (on when `GOINFER_GGUF_DIRECT` is set)"
   },
   {

@@ -102,10 +102,10 @@ func TestQ4KDirectLoad_q8_0Price(t *testing.T) {
 	var priced float64
 	for _, name := range m.w.GGUF.Names() {
 		dims, _ := m.w.GGUF.Dims(name)
-		if n, ok := q4kKeptBytes(m.w.GGUF, name, dims, true); ok {
+		if n, ok := wbuild.Q4KKeptBytes(m.w.GGUF, name, dims, true); ok {
 			priced += n
 		}
-		if _, ok := q4kKeptBytes(m.w.GGUF, name, dims, false); ok {
+		if _, ok := wbuild.Q4KKeptBytes(m.w.GGUF, name, dims, false); ok {
 			t.Errorf("%s is priced as kept by a load that widens Q8_0", name)
 		}
 	}
