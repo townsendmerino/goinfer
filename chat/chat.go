@@ -1,7 +1,7 @@
 // Package chat renders a conversation into the exact prompt string a model's chat template expects, with no Jinja engine, and
 // parses a reply back into reasoning, answer and tool calls. Each family (Gemma 3/4, ChatML/Qwen, Llama-3, Mistral, Ministral 3,
-// Phi-3, Harmony/gpt-oss, GLM-OCR, DeepSeek-V3, GLM-4.5, Phi-4) has a small native Go renderer, checked against HuggingFace's
-// apply_chat_template (testdata/chat_goldens, testdata/chat_think_goldens) or, for the last three, against the released
+// Phi-3, Harmony/gpt-oss, GLM-OCR, DeepSeek-V3, GLM-4.5, Phi-4, Llama 4) has a small native Go renderer, checked against HuggingFace's
+// apply_chat_template (testdata/chat_goldens, testdata/chat_think_goldens) or, for the last four, against the released
 // template under CompileJinja.
 //
 // What "byte-exact" covers, precisely:
@@ -105,7 +105,7 @@ func newTemplate(name string, stops []string, render func(system string, turns [
 	return &Template{templateCore: templateCore{name: name, stops: stops, render: render}}
 }
 
-// Name is the family identifier ("chatml", "mellum2", "gemma3", "gemma4", "harmony", "llama3",
+// Name is the family identifier ("chatml", "mellum2", "gemma3", "gemma4", "harmony", "llama3", "llama4",
 // "mistral", "ministral", "phi3", "phi3_orig", "phi4", "phi4_mini", "nemotron_h").
 func (t *Template) Name() string { return t.name }
 

@@ -1356,6 +1356,7 @@
       "internal/chat/harmony",
       "internal/chat/inkling2",
       "internal/chat/jinja",
+      "internal/chat/llama4",
       "internal/chat/ministral3",
       "internal/chat/phi4",
       "internal/chat/qwen4",
@@ -1705,6 +1706,9 @@
       "internal/chat/chatcore"
     ],
     "internal/chat/inkling2": [
+      "internal/chat/chatcore"
+    ],
+    "internal/chat/llama4": [
       "internal/chat/chatcore"
     ],
     "internal/chat/ministral3": [
@@ -2137,6 +2141,7 @@
       "multimodal"
     ],
     "chat": [
+      "constrain",
       "internal/chat/jinja",
       "internal/codec",
       "multimodal",

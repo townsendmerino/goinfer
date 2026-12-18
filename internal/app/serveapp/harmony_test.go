@@ -305,7 +305,7 @@ func TestSettleCalls_harmony(t *testing.T) {
 	}
 }
 
-// TestApplyBudget_harmonyMustCallOpensTheCall: on a post-checked must-call turn (gpt-oss: harmony has no JSON call form), the
+// TestApplyBudget_harmonyMustCallOpensTheCall: on a post-checked must-call turn (gpt-oss when its tools do not compile to a grammar), the
 // budget's forced close opens a commentary call, exactly the tokenizer's encoding of
 // `<|end|><|start|>assistant<|channel|>commentary to=functions.`. The plain budget's close forces the final channel, in which
 // no call can be written, so a long reasoning turned every such call into the post-check's error. A turn that may answer in
