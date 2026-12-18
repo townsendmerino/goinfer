@@ -1,0 +1,39 @@
+=== RUN   TestKS0_attribution
+KS0     0.0s GOMAXPROCS=8 GOARCH=arm64 depths=[128] decode=1 reps=1 decodeTiming=true
+KS0     0.0s model 1/1 phi3-mini: loading ~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf at q4k
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.79 GiB of memory available (budget 8.95 GiB = 70% of that) (88% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+DECODE TIMING (4 tok, gpu=false): forward 65.4 ms | sample 0.03 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 22.57 ms | MLP 41.34 ms | LM head 1.11 ms | residual 0.35 ms /token
+DECODE SPLIT MLP: gate+up matmuls 28.23 ms | activation 0.70 ms | down cpuengine.Matmul 12.37 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 12.56 ms | rope+KV+scores/softmax/AV core 2.65 ms | o cpuengine.Matmul 7.36 ms /token
+DECODE TIMING (1 tok, gpu=false): forward 69.9 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 26.68 ms | MLP 41.59 ms | LM head 1.12 ms | residual 0.49 ms /token
+DECODE SPLIT MLP: gate+up matmuls 28.43 ms | activation 0.68 ms | down cpuengine.Matmul 12.42 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 12.59 ms | rope+KV+scores/softmax/AV core 6.94 ms | o cpuengine.Matmul 7.15 ms /token
+KS0     2.4s phi3-mini q4k depth=128 rep=0: ttft 967.7 ms, decode wall 0.00 ms/tok over 1 tokens
+KS0     2.4s phi3-mini depth=128 rep=0 prefill: tokens 128, counted 7.55 ms/tok, read 76.6 MB/tok, 10.1 GB/s overall
+KS0     2.4s phi3-mini depth=128 rep=0 prefill op=ffn          calls     32     4.684 ms/tok     12.39 MB/tok     2.6 GB/s   62.0%
+KS0     2.4s phi3-mini depth=128 rep=0 prefill op=proj_qkv     calls     32     1.186 ms/tok      7.48 MB/tok     6.3 GB/s   15.7%
+KS0     2.4s phi3-mini depth=128 rep=0 prefill op=attention    calls     32     0.685 ms/tok     51.12 MB/tok    74.6 GB/s    9.1%
+KS0     2.4s phi3-mini depth=128 rep=0 prefill op=proj_o       calls     32     0.643 ms/tok      1.72 MB/tok     2.7 GB/s    8.5%
+KS0     2.4s phi3-mini depth=128 rep=0 prefill op=norm         calls     64     0.139 ms/tok      0.79 MB/tok     5.7 GB/s    1.8%
+KS0     2.4s phi3-mini depth=128 rep=0 prefill op=rope         calls     32     0.111 ms/tok      0.79 MB/tok     7.1 GB/s    1.5%
+KS0     2.4s phi3-mini depth=128 rep=0 prefill op=residual     calls     64     0.091 ms/tok      1.57 MB/tok    17.4 GB/s    1.2%
+KS0     2.4s phi3-mini depth=128 rep=0 prefill op=lm_head      calls      1     0.009 ms/tok      0.77 MB/tok    87.6 GB/s    0.1%
+KS0     2.4s phi3-mini depth=128 rep=0 prefill op=final_norm   calls      1     0.002 ms/tok      0.01 MB/tok     5.0 GB/s    0.0%
+KS0     2.4s phi3-mini depth=128 rep=0 prefill op=embed        calls      1     0.001 ms/tok      0.00 MB/tok     2.1 GB/s    0.0%
+KS0     2.4s phi3-mini depth=128 rep=0 decode: tokens 1, counted 69.54 ms/tok, read 2818.0 MB/tok, 40.5 GB/s overall
+KS0     2.4s phi3-mini depth=128 rep=0 decode op=ffn          calls     32    41.608 ms/tok   1535.71 MB/tok    36.9 GB/s   59.8%
+KS0     2.4s phi3-mini depth=128 rep=0 decode op=proj_qkv     calls     32    12.624 ms/tok    907.54 MB/tok    71.9 GB/s   18.2%
+KS0     2.4s phi3-mini depth=128 rep=0 decode op=proj_o       calls     32     7.167 ms/tok    170.26 MB/tok    23.8 GB/s   10.3%
+KS0     2.4s phi3-mini depth=128 rep=0 decode op=attention    calls     32     6.616 ms/tok    101.84 MB/tok    15.4 GB/s    9.5%
+KS0     2.4s phi3-mini depth=128 rep=0 decode op=lm_head      calls      1     1.097 ms/tok     98.64 MB/tok    90.0 GB/s    1.6%
+KS0     2.4s phi3-mini depth=128 rep=0 decode op=norm         calls     64     0.164 ms/tok      1.57 MB/tok     9.6 GB/s    0.2%
+KS0     2.4s phi3-mini depth=128 rep=0 decode op=rope         calls     32     0.154 ms/tok      0.79 MB/tok     5.1 GB/s    0.2%
+KS0     2.4s phi3-mini depth=128 rep=0 decode op=residual     calls     64     0.112 ms/tok      1.57 MB/tok    14.1 GB/s    0.2%
+KS0     2.4s phi3-mini depth=128 rep=0 decode op=final_norm   calls      1     0.002 ms/tok      0.02 MB/tok    10.3 GB/s    0.0%
+KS0     2.4s phi3-mini depth=128 rep=0 decode op=embed        calls      1     0.001 ms/tok      0.00 MB/tok     2.2 GB/s    0.0%
+KS0     2.4s phi3-mini depth=128 rep=0 SPLIT fwd 69.87 | qkv 12.59 core 6.94 o 7.15 | gate+up 28.43 act 0.68 down 12.42 | head 1.12 ms/tok
+KS0     2.4s done
+--- PASS: TestKS0_attribution (2.35s)
+PASS

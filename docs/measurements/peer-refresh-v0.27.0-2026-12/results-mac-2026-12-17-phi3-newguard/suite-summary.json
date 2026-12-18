@@ -1,0 +1,32 @@
+{
+  "backend": "metal",
+  "concurrency": 0,
+  "decode_depths": [
+    128,
+    3900
+  ],
+  "decode_file": "~/goinfer-work/pt17-mac-suite-night/results/dense-phi3-newguard/decode.json",
+  "engines": [
+    "goinfer",
+    "ollama",
+    "llamacpp",
+    "mlx"
+  ],
+  "idle_gate": "instant",
+  "legacy_starts_est": 20,
+  "models": [
+    "phi3-mini"
+  ],
+  "ncomp": 4,
+  "prefill_depths": [
+    512,
+    3900
+  ],
+  "prefill_file": "~/goinfer-work/pt17-mac-suite-night/results/dense-phi3-newguard/prefill.json",
+  "runs": 3,
+  "sampled_config": "temp0.8_topk40_topp0.9",
+  "server_starts": 4,
+  "swap_scope": "system",
+  "verify_nocache_once": true,
+  "wall_s": 793.2
+}

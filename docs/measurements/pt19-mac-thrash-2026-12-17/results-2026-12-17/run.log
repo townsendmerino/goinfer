@@ -1,0 +1,45 @@
+PT19 start 2026-12-17 22:43:33 PST / 06:43:33 UTC smoke=0 log=~/goinfer-logs/pt19-mac-thrash/20261217-224333
+tree ~/goinfer-work/pt19-q HEAD 4b1313e477dde0df395c18b2969031ace9465aba; serve ~/goinfer-work/pt19/bin/serve-metal-4b1313e477dd sha256 f9f84890b19ab2edad125b3cd765ff250dd30dc5429eb747a208ca5e5e08111c; GOINFER_SWAP_GUARD unset
+start: AC yes; apps open (besides Tailscale and a terminal): none; _pressure sysctls read 2 of 2; free disk 50 GB; swap total = 2048.00M  used = 1226.38M  free = 821.62M  (encrypted); reclaimable 13234 MiB; load { 1.04 0.88 1.17 }
+swap guard (load): armed for ~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.q4k.metal.v19.giw: kernel pressure critical, active disk swap I/O, or system disk swap +4096 MiB (poll 500ms)
+swap guard (load): baseline pressure=normal, system swap 1226.4 MiB (zram_only=false)
+  decode path: metal-resident (q4k)
+  fit: 2 KV slots at a 4096-token cap hold 3.02 GiB KV (weights 2.62 GiB, budget 8.61 GiB, 5.58 GiB left for a request's own prefill)
+  KV plan: 2 conversations x 4096 positions (4 asked for; --ctx 4096)
+swap guard: baseline pressure=normal, system swap 1226.4 MiB (zram_only=false)
+swap guard: armed — kernel pressure critical, active disk swap I/O, or system disk swap +4096 MiB (auto-recovers after 30s calm)
+STEP control start 22:43:38 for 360s (no hog)
+HB 22:44:09 step control | requests 1, swap 1202.38M, level 1, job 0 min
+HB 22:44:39 step control | requests 2, swap 1186.38M, level 1, job 1 min
+HB 22:45:09 step control | requests 2, swap 1186.38M, level 1, job 1 min
+HB 22:45:39 step control | requests 3, swap 1170.38M, level 1, job 2 min
+HB 22:46:09 step control | requests 4, swap 1170.38M, level 1, job 2 min
+HB 22:46:39 step control | requests 5, swap 1162.38M, level 1, job 3 min
+HB 22:47:09 step control | requests 6, swap 1162.38M, level 1, job 3 min
+HB 22:47:39 step control | requests 7, swap 1162.38M, level 1, job 4 min
+HB 22:48:09 step control | requests 8, swap 1162.38M, level 1, job 4 min
+HB 22:48:39 step control | requests 9, swap 1154.38M, level 1, job 5 min
+HB 22:49:09 step control | requests 10, swap 1154.38M, level 1, job 5 min
+HB 22:49:39 step control | requests 11, swap 1154.38M, level 1, job 6 min
+hog ladder: reclaimable 2169 MiB at the start of step 1, so H0 = 1 GiB, then +2 GiB a step
+STEP hog1 start 22:49:39: hog 1 GiB for 240s, then 120s with it killed
+HB 22:50:09 step hog1 | requests 12, swap 1154.38M, level 1, job 6 min
+HB 22:50:39 step hog1 | requests 13, swap 1154.38M, level 1, job 7 min
+HB 22:51:09 step hog1 | requests 14, swap 1154.38M, level 1, job 7 min
+HB 22:51:39 step hog1 | requests 15, swap 1154.38M, level 1, job 8 min
+HB 22:52:09 step hog1 | requests 16, swap 1146.38M, level 1, job 8 min
+HB 22:52:39 step hog1 | requests 17, swap 1146.38M, level 1, job 9 min
+HB 22:53:09 step hog1 | requests 18, swap 1098.38M, level 1, job 9 min
+HB 22:53:40 step hog1 | requests 19, swap 1066.38M, level 1, job 10 min
+hog1 killed 22:53:40
+HB 22:54:10 step hog1 | requests 20, swap 1066.38M, level 1, job 10 min
+HB 22:54:40 step hog1 | requests 21, swap 1066.38M, level 1, job 11 min
+HB 22:55:10 step hog1 | requests 22, swap 1066.38M, level 1, job 11 min
+HB 22:55:40 step hog1 | requests 35, swap 978.38M, level 1, job 12 min
+hog1 tripped the guard: the ladder stops here
+swap guard: TRIPPED — active disk swap-in thrashing (+48.1 MiB in 10s); refusing new requests until pressure clears
+22:43:38 WATCHDOG armed: kill the hog at swap used >= 8192 MiB or free disk < 20 GB
+control: samples 361, requests 11 (503: 0), max 10-s _pressure in 20.1 MiB out 0.0 MiB, critical False: ok
+hog1: samples 361, requests 24 (503: 12), max 10-s _pressure in 67.1 MiB out 0.0 MiB, critical False: trip at 22:55:18 (None); counters over threshold within 10 s: True; cleared 22:53:41 (calm from 22:53:41); 200 after clear: True: red-no-clear
+PT19 GRADE: RED red-no-clear
+PT19 end 2026-12-17 22:55:43 PST log=~/goinfer-logs/pt19-mac-thrash/20261217-224333

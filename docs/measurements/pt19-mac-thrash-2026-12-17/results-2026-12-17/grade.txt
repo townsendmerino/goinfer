@@ -1,0 +1,3 @@
+control: samples 361, requests 11 (503: 0), max 10-s _pressure in 20.1 MiB out 0.0 MiB, critical False: ok
+hog1: samples 361, requests 24 (503: 12), max 10-s _pressure in 67.1 MiB out 0.0 MiB, critical False: trip at 22:55:18 (None); counters over threshold within 10 s: True; cleared 22:53:41 (calm from 22:53:41); 200 after clear: True: red-no-clear
+PT19 GRADE: RED red-no-clear
