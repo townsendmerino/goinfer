@@ -1,0 +1,67 @@
+start Fri Dec 18 10:14:13 PST 2026 load 1.27 7.87 10.29 7/1569 3142357
+               total        used        free      shared  buff/cache   available
+Mem:           64202        4933       29730          23       30098       59268
+=== RUN   TestPrefillGateReference
+    prefill_ref_gen_test.go:72: prompt set "a" (10 files) -> ~/goinfer-logs/prefill-ref
+=== RUN   TestPrefillGateReference/P3M
+[ref] concurrency preflight OK: 8 parallel workers, identical prompt, bit-identical seed logits
+[ref] P3M K=256: 0 of 10 prompts already in the reference cache, 10 to compute
+[ref] P3M K=256 prompt  4 done (1/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K256-p3.bin took=5m49s elapsed=5m49s
+[ref] P3M K=256 prompt  3 done (2/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K256-p2.bin took=5m49s elapsed=5m49s
+[ref] P3M K=256 prompt  1 done (3/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K256-p0.bin took=5m51s elapsed=5m51s
+[ref] P3M K=256 prompt  7 done (4/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K256-p6.bin took=5m52s elapsed=5m52s
+[ref] P3M K=256 prompt  5 done (5/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K256-p4.bin took=5m52s elapsed=5m52s
+[ref] P3M K=256 prompt  2 done (6/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K256-p1.bin took=5m52s elapsed=5m52s
+[ref] P3M K=256 prompt  6 done (7/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K256-p5.bin took=5m53s elapsed=5m53s
+[ref] P3M K=256 prompt  8 done (8/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K256-p7.bin took=5m53s elapsed=5m53s
+[ref] P3M K=256 prompt  9 done (9/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K256-p8.bin took=1m52s elapsed=7m41s
+[ref] P3M K=256 prompt 10 done (10/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K256-p9.bin took=1m53s elapsed=7m41s
+[ref] P3M K=512: 0 of 10 prompts already in the reference cache, 10 to compute
+[ref] P3M K=512 prompt  2 done (1/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K512-p1.bin took=6m9s elapsed=6m9s
+[ref] P3M K=512 prompt  4 done (2/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K512-p3.bin took=6m12s elapsed=6m12s
+[ref] P3M K=512 prompt  3 done (3/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K512-p2.bin took=6m14s elapsed=6m14s
+[ref] P3M K=512 prompt  5 done (4/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K512-p4.bin took=6m14s elapsed=6m14s
+[ref] P3M K=512 prompt  1 done (5/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K512-p0.bin took=6m14s elapsed=6m14s
+[ref] P3M K=512 prompt  7 done (6/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K512-p6.bin took=6m15s elapsed=6m15s
+[ref] P3M K=512 prompt  8 done (7/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K512-p7.bin took=6m15s elapsed=6m15s
+[ref] P3M K=512 prompt  6 done (8/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K512-p5.bin took=6m16s elapsed=6m16s
+[ref] P3M K=512 prompt  9 done (9/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K512-p8.bin took=1m28s elapsed=7m37s
+[ref] P3M K=512 prompt 10 done (10/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K512-p9.bin took=1m25s elapsed=7m38s
+[ref] P3M K=1024: 0 of 10 prompts already in the reference cache, 10 to compute
+[ref] P3M K=1024 prompt  2 done (1/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K1024-p1.bin took=7m27s elapsed=7m27s
+[ref] P3M K=1024 prompt  1 done (2/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K1024-p0.bin took=7m29s elapsed=7m29s
+[ref] P3M K=1024 prompt  3 done (3/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K1024-p2.bin took=7m29s elapsed=7m29s
+[ref] P3M K=1024 prompt  8 done (4/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K1024-p7.bin took=7m30s elapsed=7m30s
+[ref] P3M K=1024 prompt  4 done (5/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K1024-p3.bin took=7m30s elapsed=7m30s
+[ref] P3M K=1024 prompt  6 done (6/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K1024-p5.bin took=7m30s elapsed=7m30s
+[ref] P3M K=1024 prompt  7 done (7/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K1024-p6.bin took=7m31s elapsed=7m31s
+[ref] P3M K=1024 prompt  5 done (8/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K1024-p4.bin took=7m31s elapsed=7m31s
+[ref] P3M K=1024 prompt  9 done (9/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K1024-p8.bin took=1m47s elapsed=9m14s
+[ref] P3M K=1024 prompt 10 done (10/10 computed) -> ~/goinfer-logs/prefill-ref/P3M-K1024-p9.bin took=1m46s elapsed=9m15s
+--- PASS: TestPrefillGateReference (1485.59s)
+    --- PASS: TestPrefillGateReference/P3M (1485.59s)
+PASS
+	Command being timed: "~/goinfer-logs/pf10-hd96/decoder.test -test.run ^TestPrefillGateReference$ -test.v -test.timeout 90m"
+	User time (seconds): 31174.00
+	System time (seconds): 242.38
+	Percent of CPU this job got: 2112%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 24:46.87
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 26395380
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 259310
+	Minor (reclaiming a frame) page faults: 5467233
+	Voluntary context switches: 2411644
+	Involuntary context switches: 6555648
+	Swaps: 0
+	File system inputs: 10026112
+	File system outputs: 492408
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+rc 0 end Fri Dec 18 10:39:10 PST 2026
