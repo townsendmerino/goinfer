@@ -7,7 +7,7 @@ import "strings"
 type Rates struct {
 	// Matrix is the resident bytes of one element of an ordinary 2-D or larger matrix under the load's quant.
 	Matrix float64
-	// Embedding is the rate of a token-embedding table or LM head (safetensors only; the loaders hold them at their own precision).
+	// Embedding is the rate of a token-embedding table or LM head, which the loaders hold at their own precision.
 	Embedding float64
 	// Int8 is the W8A8 rate, used for the projections a quantized load holds at int8. It is read only when MambaProjInt8 or MLAProjInt8 is set.
 	Int8 float64
@@ -73,6 +73,9 @@ func GGUFWeightBytes(names []string, dims func(name string) ([]int, bool), arch 
 			continue
 		}
 		b := r.Matrix * float64(n)
+		if name == "token_embd.weight" || name == "output.weight" {
+			b = r.Embedding * float64(n)
+		}
 		if r.Kept != nil {
 			if kept, ok := r.Kept(name, d); ok {
 				b = kept
