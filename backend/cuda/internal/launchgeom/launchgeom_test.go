@@ -139,8 +139,8 @@ func TestGumbel_matchesCuDefine(t *testing.T) {
 	}
 }
 
-// TestPTXSourceName_everyForm: each shipped module form names its base .cu, and only the _cap forms are the softcap twin.
-func TestPTXSourceName_everyForm(t *testing.T) {
+// TestPTXSourceName_theFourForms: each shipped module form names its base .cu, and only the _cap forms are the softcap twin.
+func TestPTXSourceName_theFourForms(t *testing.T) {
 	for _, c := range []struct {
 		mod, src string
 		capped   bool
