@@ -46,8 +46,8 @@ func qwen35Template(t *testing.T) *chat.Template {
 }
 
 // keepTokenizer is scriptTokenizer with the whole byte-level alphabet, as a real byte-level BPE has it: the next-turn render (chat.NextTurns)
-// carries a control byte that a printable-only vocabulary cannot encode.
-func keepTokenizer(t *testing.T) *tokenizer.Tokenizer {
+// carries a control byte that a printable-only vocabulary cannot encode. specials are further special tokens, after its own.
+func keepTokenizer(t *testing.T, specials ...string) *tokenizer.Tokenizer {
 	t.Helper()
 	vocab := map[string]int{}
 	add := func(tok string) {
@@ -60,7 +60,7 @@ func keepTokenizer(t *testing.T) *tokenizer.Tokenizer {
 	}
 	add("ĊĊ")
 	var added []map[string]any
-	for _, sp := range []string{"<|im_start|>", "<|im_end|>", "<think>", "</think>"} {
+	for _, sp := range append([]string{"<|im_start|>", "<|im_end|>", "<think>", "</think>"}, specials...) {
 		add(sp)
 		added = append(added, map[string]any{"id": vocab[sp], "content": sp, "special": true})
 	}
