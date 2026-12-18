@@ -1,0 +1,31 @@
+IS-B6 part b start 2026-12-17 23:35:42 PST loadavg 4.35 8.17 11.47 2/1237 2539188 cells cpu:voxtral-mini-3b,cpu:whisper-large-v3-turbo out /home/francis/goinfer-logs/is-b6-audio-peers-2026-12/20261217T2335-b
+immich_server
+immich_machine_learning
+immich_redis Up 4 days (healthy)
+immich_postgres Up 4 days
+IS-B6 preflight start 2026-12-17 23:35:43 PST goinfer 1e7eb2e20 peers {'whisper.cpp': 'v1.9.6 96ec4d9823e9d0211944172da35f9f29134af990', 'llama.cpp': 'v1.2.0 7b923e60af99239b876f33c192b736623ab573cf'} load 4.35 8.17 11.47 1/1237 2539289
+gpu compute apps at start: [(2110, 117, '/usr/bin/kwin_wayland')]
+SMOKE PASS pre-voxtral-mini-3b-cpu-G 23:35:43-23:36:46 load 11.41 memavail 54623 MiB outside -0.02 cores | rtf 0.213 wall 27.492 s | hwm 8575 MiB gpu None MiB | VOID not quiet after 1.0 s: load 11.41, idle 99.9%; load average 11.41 over 8.0
+SMOKE PASS pre-whisper-large-v3-turbo-cpu-G 23:36:46-23:37:14 load 16.34 memavail 53602 MiB outside -1.11 cores | rtf 0.53 wall 11.042 s | hwm 7897 MiB gpu None MiB | VOID not quiet after 1.0 s: load 16.34, idle 99.9%; load average 16.34 over 8.0
+PREFLIGHT END 1.5 min errors 0
+IS-B6 run start 2026-12-17 23:37:14 PST goinfer 1e7eb2e20 peers {'whisper.cpp': 'v1.9.6 96ec4d9823e9d0211944172da35f9f29134af990', 'llama.cpp': 'v1.2.0 7b923e60af99239b876f33c192b736623ab573cf'} load 14.54 10.86 12.12 1/1238 2539534
+gpu compute apps at start: [(2110, 117, '/usr/bin/kwin_wayland')]
+CELL voxtral-mini-3b cpu: G P P G, 0.0 min
+PASS voxtral-mini-3b-cpu-G1 23:37:14-00:12:37 load 7.52 memavail 54661 MiB outside 0.09 cores | rtf 0.235 wall 2048.741 s | hwm 9309 MiB gpu None MiB | ok
+PASS voxtral-mini-3b-cpu-P2 00:12:37-00:12:43 load None memavail None MiB outside None cores | rtf None wall None s | hwm None MiB gpu None MiB | PEER CANNOT RUN THE MODEL (recorded, as registered) [expected]: RuntimeError: HTTP 400: b'{"error":{"code":400,"message":"number of media markers in the prompt (0) does not match number of media files (1)","type":"invalid_request_error"}}'
+PASS voxtral-mini-3b-cpu-P3 00:12:43-00:12:45 load None memavail None MiB outside None cores | rtf None wall None s | hwm None MiB gpu None MiB | PEER CANNOT RUN THE MODEL (recorded, as registered) [expected]: RuntimeError: HTTP 400: b'{"error":{"code":400,"message":"number of media markers in the prompt (0) does not match number of media files (1)","type":"invalid_request_error"}}'
+PASS voxtral-mini-3b-cpu-G4 00:12:45-00:49:17 load 7.86 memavail 54715 MiB outside 0.11 cores | rtf 0.229 wall 2097.28 s | hwm 9453 MiB gpu None MiB | ok
+CELL whisper-large-v3-turbo cpu: G P P G, 72.0 min
+PASS whisper-large-v3-turbo-cpu-G1 00:49:17-01:03:50 load 7.6 memavail 53793 MiB outside -1.05 cores | rtf 0.607 wall 793.003 s | hwm 7958 MiB gpu None MiB | ok
+PASS whisper-large-v3-turbo-cpu-P2 01:03:50-01:16:48 load 7.59 memavail 58372 MiB outside 0.05 cores | rtf 0.659 wall 729.518 s | hwm 1920 MiB gpu None MiB | ok
+PASS whisper-large-v3-turbo-cpu-P3 01:16:48-01:29:14 load 3.57 memavail 58354 MiB outside 0.05 cores | rtf 0.655 wall 734.189 s | hwm 1926 MiB gpu None MiB | ok
+PASS whisper-large-v3-turbo-cpu-G4 01:29:14-01:42:48 load 7.84 memavail 53812 MiB outside -1.1 cores | rtf 0.603 wall 797.986 s | hwm 7952 MiB gpu None MiB | ok
+RUN END 125.6 min; goinfer passes with an error: 0
+IS-B6 part b end 2026-12-18 01:42:48 PST rc=0; cells: /home/francis/goinfer-logs/is-b6-audio-peers-2026-12/20261217T2335-b/cells.jsonl
+immich_server
+immich_machine_learning
+immich_machine_learning Up 4 days
+immich_redis Up 4 days (healthy)
+immich_postgres Up 4 days
+immich_server Up 4 days
+immich resumed 2026-12-18 01:42:48 PST
