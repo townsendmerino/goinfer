@@ -30,7 +30,7 @@ by breaking the other. These are what those rounds had in common.
 | macOS `vm_statistics64` swapins/swapouts | all disk swap I/O, system-wide | what the void rule reads |
 | Linux `VmSwap` | a process's swapped pages | includes zram at **uncompressed** size, so on a zram-only box it is compressed RAM, not disk |
 | Linux `SwapTotal - SwapFree` | swap in use, system-wide | a level, and other processes move it. systemd-oomd kills at 90%, so a nearly full device that is still filling matters; a nearly full idle one does not |
-| Linux `pswpin`/`pswpout` | pages read from and written to any swap device, system-wide | counts zram, which is RAM, even when a disk partition is also present. Leaves out pages held in zswap and zero pages, which still take up swap space |
+| Linux `pswpin`/`pswpout` | pages read from and written to any swap device, system-wide | counts zram, which is RAM, even when a disk partition is also present, so with zram active the guard reads each swap partition's own counters (`/sys/class/block/<partition>/stat`) instead. Leaves out pages held in zswap and zero pages, which still take up swap space |
 | Linux PSI `memory.pressure` | share of time tasks stalled on memory | a stall confined to one cgroup need not show in `/proc/pressure/memory`; read the cgroup and its ancestors too |
 
 ## What trips
@@ -38,7 +38,7 @@ by breaking the other. These are what those rounds had in common.
 Serving, both systems: critical pressure (on Linux, PSI some >= 25% or full >= 10%); disk swap-out over 128 MiB in 10 s;
 disk swap-in over 32 MiB in 10 s, but only with some swap-out in the same 10 s or the kernel reporting WARN or above;
 WARN with over 64 MiB of swap I/O; a swap device at least 85% full that has grown by more than 64 MiB; system disk swap
-up 4,096 MB over its baseline, or `GOINFER_SWAP_GUARD` MB when that is set. It clears after 30 s with none of it
+up 4,096 MB over its baseline, or `GOINFER_SWAP_GUARD` MB when that is set. On Linux, swap to zram is not disk swap in any of these. It clears after 30 s with none of it
 happening, and the swap then in use becomes the new baseline. Calm needs no swap-out and no swap growth over 64 MiB in
 the window, and no swap-in that would trip: over 32 MiB in 10 s, at WARN or above.
 
@@ -50,6 +50,13 @@ gives up: a slowdown that is purely swap-in, at normal pressure, with nothing be
 serving. Nor does swap-in under the limit hold a trip, even at WARN, which on macOS can last for hours because of other
 apps. What that gives up: serving can resume while memory is still tight, and then trip again. The load guard still trips
 on swap-in alone.
+
+Zram beside a disk partition (Linux, serving): the I/O-rate trips read the partitions' own counters and the 4,096 MB trip their own use, so
+another process that swaps to zram no longer closes a healthy server
+(`docs/measurements/pt19-linux-pressure-2026-12-18/README.md`, finding 1). What that gives up: thrash on zram is caught by PSI alone, 5 s later than
+by swap-out in that run's readings. The nearly-full trip still counts all swap, and so does the swap growth that breaks calm. Where a partition cannot
+be told apart (a swap file beside zram, or a disk that keeps no I/O statistics) the I/O rates still count zram. The startup line names the device when
+they are separated.
 
 Loading (the load itself and the sidecar build before it), polled every 500 ms, no recovery:
 
@@ -85,8 +92,8 @@ Shown on 2026-12-18 on Linux (a Ryzen 9 5900XT, 64 GB, one 1.5B model on the CPU
 an idle disk partition): the serving guard tripped on each of PSI, swap-out and swap-in, the PSI trip on an ancestor cgroup's reading. Each trip
 cleared by itself after about 30 s of calm and the next request got a 200; with no hog, or one that fitted, there was no trip. All of that swap went to
 zram, so the I/O-rate trips were shown on RAM-backed swap, not on disk
-(`docs/measurements/pt19-linux-pressure-2026-12-18/README.md`, which also records two findings that are not acted on: a neighbour's swapping to
-zram closed a healthy server, and a server slowed about 8x read only 6.9% PSI).
+(`docs/measurements/pt19-linux-pressure-2026-12-18/README.md`, which also records two findings: a neighbour's swapping to
+zram closed a healthy server, since fixed ("What trips"), and a server slowed about 8x read only 6.9% PSI, not acted on).
 
 ## History
 
@@ -100,3 +107,4 @@ zram closed a healthy server, and a server slowed about 8x read only 6.9% PSI).
 | 2026-12-15 | Linux loads back on per-process `VmSwap`; level-based trips made growth-based; unknown readings stop clearing a trip | this page |
 | 2026-12-18 | serving: swap-in trips, and holds a trip, only with swap-out in the same window or at WARN or above, because other processes reading their pages back tripped it at normal pressure | `docs/measurements/pt19-mac-thrash-2026-12-17/` |
 | 2026-12-18 | serving: swap-in holds a trip only over its trip limit, because a trickle at WARN could keep the server refusing for as long as other apps held WARN | this page |
+| 2026-12-18 | Linux serving: zram traffic is not disk swap when a disk partition is also present, because a neighbour's swap to zram closed a healthy server | `docs/measurements/pt19-linux-pressure-2026-12-18/README.md` |
