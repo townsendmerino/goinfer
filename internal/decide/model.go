@@ -50,11 +50,14 @@ func (p PlainTokenizer) DecodePlain(ids []int) (string, error) {
 // with <think>/</think>, the empty think block its enable_thinking=False rendering emits, so the next token is the
 // answer rather than a think marker. The suffix is resolved through this tokenizer and verified, never pinned: the
 // ids differ between Qwen vocabularies (decoder/dflash_accept_test.go's noThinkSuffix records why).
-func (p PlainTokenizer) EncodeChat(user string) ([]int, error) {
+func (p PlainTokenizer) EncodeChat(user string) ([]int, error) { return p.EncodeChatSystem("", user) }
+
+// EncodeChatSystem implements RerankTokenizer: EncodeChat with a system message before the user's ("" for none).
+func (p PlainTokenizer) EncodeChatSystem(system, user string) ([]int, error) {
 	if p.tmpl == nil {
 		return nil, errors.New("decide: this model has no recognized chat template; use the bare-v1 template")
 	}
-	ids, err := codec.EncodePrompt(p.Tok, p.tmpl, "", []chat.Turn{{Role: "user", Content: user}}, nil)
+	ids, err := codec.EncodePrompt(p.Tok, p.tmpl, system, []chat.Turn{{Role: "user", Content: user}}, nil)
 	if err != nil {
 		return nil, err
 	}
