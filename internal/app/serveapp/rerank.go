@@ -1,12 +1,10 @@
 package serveapp
 
 import (
-	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 	"strings"
 
 	"github.com/townsendmerino/goinfer/internal/decide"
@@ -103,11 +101,7 @@ func (s *server) serveRerank(w http.ResponseWriter, r *http.Request, lm *loadedM
 		return
 	}
 
-	order := make([]int, len(odds))
-	for i := range order {
-		order[i] = i
-	}
-	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(odds[b], odds[a]) })
+	order := decide.Rank(odds)
 	if q.TopN != nil {
 		order = order[:min(*q.TopN, len(order))]
 	}

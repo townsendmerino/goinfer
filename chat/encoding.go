@@ -59,9 +59,9 @@ type systemTurnsEncoding interface {
 
 // callGrammarEncoding is an encoding whose tool call is its own markup around a JSON arguments object, not
 // ToolCallWrapper's {"name", "arguments"} object. CallsGrammar is the grammar of one call to any of tools: from the
-// reply's first byte when fromStart, else from trigger, the text that arms a lazy masker.
+// reply's first byte when fromStart, else from one of triggers, the texts that arm a lazy masker.
 type callGrammarEncoding interface {
-	CallsGrammar(tools []constrain.ToolSpec, fromStart bool) (g constrain.Grammar, trigger string, err error)
+	CallsGrammar(tools []constrain.ToolSpec, fromStart bool) (g constrain.Grammar, triggers []string, err error)
 }
 
 type replySplitterEncoding interface {
@@ -80,6 +80,7 @@ var customEncodings = []encodingDetector{
 	{match: isQwen4Meta, build: func() chatEncoding { return qwen4Encoding{} }},
 	{match: isDeepSeekV3Meta, build: func() chatEncoding { return deepseekEncoding{} }},
 	{match: isGLM45Meta, build: func() chatEncoding { return glm45Encoding{} }},
+	{match: isLlama4Meta, build: func() chatEncoding { return llama4Encoding{} }},
 	{match: isPhi4Meta, build: func() chatEncoding { return phi4Encoding{} }},
 	{match: isPhi4MiniMeta, build: func() chatEncoding { return phi4MiniEncoding{} }},
 }

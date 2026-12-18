@@ -1,9 +1,10 @@
 // Package infer is the short path from a model file to an answer: Open loads the weights, the tokenizer and the chat
-// template together, Chat and StreamChat run one turn, and GenerateStruct fills in a Go struct.
+// template together, Chat and StreamChat run one turn, a Session holds a conversation, GenerateStruct fills in a Go
+// struct, Embed returns vectors and Rerank orders documents by a query.
 //
 // It composes decoder, tokenizer, chat and constrain the way goinfer-serve and goinfer-chat do, and holds nothing they
 // do not: Decoder, Tokenizer and Template hand out the parts for anything this package does not cover (tools, images,
-// sessions that reuse a prefix, logprobs). docs/use-from-go.md shows both levels.
+// logprobs). docs/use-from-go.md shows both levels.
 package infer
 
 import (
@@ -17,7 +18,10 @@ import (
 	"github.com/townsendmerino/goinfer/chat"
 	"github.com/townsendmerino/goinfer/constrain"
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/decide"
+	"github.com/townsendmerino/goinfer/internal/embedders"
 	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
+	"github.com/townsendmerino/goinfer/pull"
 	"github.com/townsendmerino/goinfer/tokenizer"
 )
 
@@ -29,6 +33,9 @@ type Model struct {
 	tok        *tokenizer.Tokenizer
 	tmpl       *chat.Template // nil: the checkpoint has no usable template, and prompts are raw text
 	tokenBytes func() [][]byte
+	embedder   func() *embedders.DecoderEmbedder
+	reranker   func() (*decide.Reranker, error)
+	enc        *textEncoder // an embedding encoder, with none of the fields above
 }
 
 type config struct {
@@ -59,6 +66,10 @@ func WithTemplate(mode string) Option { return func(c *config) { c.templateMode 
 //
 // A checkpoint whose chat template is missing or unrecognized still opens: Template is nil and a conversation is sent
 // as plain text.
+//
+// A safetensors directory or hf:<owner>/<repo>:safetensors reference holding an embedding encoder (nomic_bert,
+// embedding_gemma2) opens for Embed alone, on the CPU: every other method reports ErrEmbeddingOnly, and Decoder,
+// Tokenizer and Template are nil. Its weights are f32 whatever the options' quant, or int8 for a nomic_bert with "int8".
 func Open(ctx context.Context, model string, options ...Option) (*Model, error) {
 	c := config{opts: decoder.DefaultOptions()}
 	for _, o := range options {
@@ -66,6 +77,13 @@ func Open(ctx context.Context, model string, options ...Option) (*Model, error) 
 	}
 	if err := chat.ValidTemplateMode(c.templateMode); err != nil {
 		return nil, fmt.Errorf("infer: %w", err)
+	}
+	model, err := pull.ResolveCheckpointFor(ctx, model, pull.AnyLoads)
+	if err != nil {
+		return nil, fmt.Errorf("infer: resolving the model: %w", err)
+	}
+	if family := encoderFamily(model); family != "" {
+		return openEncoder(model, family, c.opts.Quant)
 	}
 	opts := forBackend(c.opts)
 	r, err := modelload.Load(ctx, modelload.Request{
@@ -103,13 +121,24 @@ func forBackend(o decoder.Options) decoder.Options {
 }
 
 func newModel(dec *decoder.Model, tok *tokenizer.Tokenizer, tmpl *chat.Template) *Model {
-	return &Model{dec: dec, tok: tok, tmpl: tmpl, tokenBytes: sync.OnceValue(func() [][]byte {
-		return constrain.TokenBytes(dec.Config().VocabSize, tok.TokenText)
-	})}
+	return &Model{dec: dec, tok: tok, tmpl: tmpl,
+		tokenBytes: sync.OnceValue(func() [][]byte { return constrain.TokenBytes(dec.Config().VocabSize, tok.TokenText) }),
+		embedder: sync.OnceValue(func() *embedders.DecoderEmbedder {
+			return embedders.NewDecoderEmbedder(dec, tok, embedders.Qwen3EmbedQueryPrompt, embedders.Qwen3EmbedDocPrompt)
+		}),
+		reranker: sync.OnceValues(func() (*decide.Reranker, error) {
+			return decide.NewReranker(decide.NewPlainTokenizer(tok), decide.ModelScoreEach(dec))
+		}),
+	}
 }
 
 // Close cancels the generations in flight and releases the weights (decoder.Model.Close).
-func (m *Model) Close() error { return m.dec.Close() }
+func (m *Model) Close() error {
+	if m.enc != nil {
+		return m.enc.close()
+	}
+	return m.dec.Close()
+}
 
 // Decoder is the loaded model itself; Close closes it.
 func (m *Model) Decoder() *decoder.Model { return m.dec }

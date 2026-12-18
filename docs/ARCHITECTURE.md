@@ -1189,6 +1189,8 @@ Every import from one goinfer package to another, by repository-relative directo
 | `apps/examples/confidence` | `chat`, `constrain`, `decoder`, `tokenizer` |  |
 | `apps/examples/embed` | `chat`, `decoder`, `tokenizer` |  |
 | `apps/examples/invoice` | `chat`, `constrain`, `decoder`, `multimodal`, `tokenizer` |  |
+| `apps/examples/search` | `infer` |  |
+| `apps/examples/session` | `infer` |  |
 | `apps/examples/structured` | `chat`, `constrain`, `decoder`, `tokenizer` |  |
 | `apps/sdktest` |  | `server` |
 | `apps/site/cmd/build` | `site/internal/site` |  |
@@ -1209,7 +1211,7 @@ Every import from one goinfer package to another, by repository-relative directo
 | `backend/webgpu/internal/kernels` | `backend/webgpu/internal/wgsl`, `internal/cost`, `internal/runtime/adapter`, `internal/runtime/mem` | `internal/runtime/hybridattn`, `internal/runtime/sampling`, `internal/testgate` |
 | `backend/webgpu/internal/kvdecl` | `internal/runtime/program` |  |
 | `backend/webgpu/internal/towers` | `backend/webgpu/internal/kernels`, `internal/runtime/mem`, `internal/vision`, `multimodal` | `internal/testgate` |
-| `chat` | `constrain`, `internal/chat/chatcore`, `internal/chat/deepseek`, `internal/chat/gemma4tools`, `internal/chat/glm4`, `internal/chat/harmony`, `internal/chat/inkling2`, `internal/chat/jinja`, `internal/chat/ministral3`, `internal/chat/phi4`, `internal/chat/qwen4`, `internal/chat/reasoning`, `internal/chat/toolwire`, `tokenizer` | `internal/codec`, `multimodal` |
+| `chat` | `constrain`, `internal/chat/chatcore`, `internal/chat/deepseek`, `internal/chat/gemma4tools`, `internal/chat/glm4`, `internal/chat/harmony`, `internal/chat/inkling2`, `internal/chat/jinja`, `internal/chat/llama4`, `internal/chat/ministral3`, `internal/chat/phi4`, `internal/chat/qwen4`, `internal/chat/reasoning`, `internal/chat/toolwire`, `tokenizer` | `internal/codec`, `multimodal` |
 | `cmd/gate` | `internal/guard/gatecore`, `internal/guard/gatehygiene`, `internal/guard/gateidentity`, `internal/guard/gatequick`, `internal/guard/gaterelease` | `internal/guard/paritykey` |
 | `cmd/hostmem` | `internal/runtime/mem/probe` |  |
 | `cmd/prequant` | `decoder`, `internal/runtime/prequant` |  |
@@ -1228,18 +1230,17 @@ Every import from one goinfer package to another, by repository-relative directo
 | `embeddinggemma2` | `internal/audio`, `internal/vision`, `multimodal`, `tokenizer` |  |
 | `engine` | `constrain`, `decoder`, `internal/cost` |  |
 | `engine/enginetest` | `engine` |  |
-| `infer` | `chat`, `constrain`, `decoder`, `internal/runtime/modelload`, `tokenizer` |  |
+| `infer` | `chat`, `constrain`, `decoder`, `embeddinggemma2`, `internal/decide`, `internal/embedders`, `internal/runtime/modelload`, `pull`, `tokenizer` |  |
 | `internal/app/chatapp` | `chat`, `constrain`, `decoder`, `engine`, `internal/app/cliutil`, `internal/app/decidecmd`, `internal/app/fitcmd`, `internal/app/loadflags`, `internal/app/pullcmd`, `internal/app/serveapp/media`, `internal/app/serveapp/towerfit`, `internal/app/serveapp/towerload`, `internal/app/serveapp/towers`, `internal/batchio`, `internal/codec`, `internal/diag/hwreport`, `internal/runtime/giw`, `internal/runtime/modelload`, `internal/runtime/prequant`, `internal/vision`, `multimodal`, `pull`, `tokenizer` | `internal/config`, `internal/runtime/sidecar`, `internal/testassets`, `internal/testgate` |
 | `internal/app/decidecmd` | `decoder`, `internal/app/loadflags`, `internal/decide`, `internal/runtime/modelload`, `internal/runtime/prequant` |  |
 | `internal/app/fitcmd` | `decoder`, `decoder/fit`, `internal/config`, `internal/runtime/mem`, `internal/runtime/modelload`, `internal/runtime/prequant`, `pull` | `internal/runtime/giw`, `internal/testassets` |
 | `internal/app/loadflags` | `decoder`, `internal/app/cliutil`, `internal/config` |  |
 | `internal/app/pullcmd` | `decoder`, `internal/app/loadflags`, `internal/config`, `internal/runtime/modelload`, `internal/runtime/sidecar`, `pull` | `internal/runtime/prequant`, `internal/testassets` |
-| `internal/app/serveapp` | `chat`, `constrain`, `decoder`, `decoder/fit`, `embeddinggemma2`, `engine`, `internal/app/cliutil`, `internal/app/connect`, `internal/app/loadflags`, `internal/app/pullcmd`, `internal/app/serveapp/adminsock`, `internal/app/serveapp/anthropicapi`, `internal/app/serveapp/banner`, `internal/app/serveapp/batchapi`, `internal/app/serveapp/carriedids`, `internal/app/serveapp/embedders`, `internal/app/serveapp/jobs`, `internal/app/serveapp/media`, `internal/app/serveapp/netguard`, `internal/app/serveapp/responsesapi`, `internal/app/serveapp/sessions`, `internal/app/serveapp/stores`, `internal/app/serveapp/streamframe`, `internal/app/serveapp/systemone`, `internal/app/serveapp/towerfit`, `internal/app/serveapp/towerload`, `internal/app/serveapp/towers`, `internal/app/serveapp/wirecore`, `internal/audio`, `internal/clef`, `internal/codec`, `internal/cost`, `internal/decide`, `internal/guard/servecheck`, `internal/guard/swapguard`, `internal/runtime/mem`, `internal/runtime/modelload`, `internal/runtime/prequant`, `internal/runtime/sampling`, `internal/runtime/scheduler`, `internal/runtime/vad`, `internal/runtime/whisper`, `multimodal`, `pull`, `tokenizer` | `engine/enginetest`, `internal/app/chatapp`, `internal/app/inproc`, `internal/config`, `internal/runtime/giw`, `internal/runtime/kvmgr`, `internal/runtime/sidecar`, `internal/testassets`, `internal/testgate`, `internal/testpath`, `internal/vision` |
+| `internal/app/serveapp` | `chat`, `constrain`, `decoder`, `decoder/fit`, `embeddinggemma2`, `engine`, `internal/app/cliutil`, `internal/app/connect`, `internal/app/loadflags`, `internal/app/pullcmd`, `internal/app/serveapp/adminsock`, `internal/app/serveapp/anthropicapi`, `internal/app/serveapp/banner`, `internal/app/serveapp/batchapi`, `internal/app/serveapp/carriedids`, `internal/app/serveapp/jobs`, `internal/app/serveapp/media`, `internal/app/serveapp/netguard`, `internal/app/serveapp/responsesapi`, `internal/app/serveapp/sessions`, `internal/app/serveapp/stores`, `internal/app/serveapp/streamframe`, `internal/app/serveapp/systemone`, `internal/app/serveapp/towerfit`, `internal/app/serveapp/towerload`, `internal/app/serveapp/towers`, `internal/app/serveapp/wirecore`, `internal/audio`, `internal/clef`, `internal/codec`, `internal/cost`, `internal/decide`, `internal/embedders`, `internal/guard/servecheck`, `internal/guard/swapguard`, `internal/runtime/mem`, `internal/runtime/modelload`, `internal/runtime/prequant`, `internal/runtime/sampling`, `internal/runtime/scheduler`, `internal/runtime/vad`, `internal/runtime/whisper`, `multimodal`, `pull`, `tokenizer` | `engine/enginetest`, `internal/app/chatapp`, `internal/app/inproc`, `internal/config`, `internal/runtime/giw`, `internal/runtime/kvmgr`, `internal/runtime/sidecar`, `internal/testassets`, `internal/testgate`, `internal/testpath`, `internal/vision` |
 | `internal/app/serveapp/anthropicapi` | `chat`, `internal/app/serveapp/carriedids`, `internal/app/serveapp/jobs`, `internal/app/serveapp/media`, `internal/app/serveapp/netguard`, `internal/app/serveapp/stores`, `internal/app/serveapp/streamframe`, `internal/app/serveapp/wirecore` |  |
 | `internal/app/serveapp/banner` | `decoder`, `internal/runtime/mem` |  |
 | `internal/app/serveapp/batchapi` | `internal/app/serveapp/anthropicapi`, `internal/app/serveapp/stores`, `internal/app/serveapp/streamframe`, `internal/app/serveapp/wirecore`, `internal/batchio` |  |
 | `internal/app/serveapp/carriedids` | `chat`, `internal/codec`, `tokenizer` |  |
-| `internal/app/serveapp/embedders` | `decoder`, `embeddinggemma2`, `tokenizer` |  |
 | `internal/app/serveapp/jobs` | `internal/cost` |  |
 | `internal/app/serveapp/media` | `embeddinggemma2` |  |
 | `internal/app/serveapp/responsesapi` | `chat`, `internal/app/serveapp/carriedids`, `internal/app/serveapp/jobs`, `internal/app/serveapp/stores`, `internal/app/serveapp/streamframe`, `internal/app/serveapp/wirecore` |  |
@@ -1258,6 +1259,7 @@ Every import from one goinfer package to another, by repository-relative directo
 | `internal/chat/glm4` | `internal/chat/chatcore` |  |
 | `internal/chat/harmony` | `internal/chat/chatcore` |  |
 | `internal/chat/inkling2` | `internal/chat/chatcore` |  |
+| `internal/chat/llama4` | `internal/chat/chatcore` |  |
 | `internal/chat/ministral3` | `internal/chat/chatcore` |  |
 | `internal/chat/phi4` | `internal/chat/chatcore` |  |
 | `internal/chat/qwen4` | `internal/chat/chatcore`, `internal/chat/toolwire` |  |
@@ -1269,6 +1271,7 @@ Every import from one goinfer package to another, by repository-relative directo
 | `internal/decide` | `chat`, `decoder`, `internal/codec`, `internal/confidence`, `tokenizer` |  |
 | `internal/diag/hwreport` | `decoder`, `internal/app/fitcmd` |  |
 | `internal/diag/towerid` | `embeddinggemma2`, `internal/audio`, `internal/diag/kernelprint`, `internal/vision`, `multimodal` |  |
+| `internal/embedders` | `decoder`, `embeddinggemma2`, `tokenizer` |  |
 | `internal/guard/gatecore` | `internal/runtime/mem/probe` | `internal/testgate`, `internal/testpath` |
 | `internal/guard/gatehygiene` | `internal/guard/gatecore`, `internal/guard/paritykey` | `internal/testpath` |
 | `internal/guard/gateidentity` | `internal/guard/gatecore`, `internal/guard/paritykey`, `tokenizer` | `internal/testgate`, `internal/testpath` |
@@ -1349,7 +1352,7 @@ No import, made or recorded, may break one; they are edited by hand in `imports.
 | serveapp-streamframe-leaf | `internal/app/serveapp/streamframe`, tests included | any goinfer package; (`internal/app/serveapp/streamframe` may import `chat`, `internal/app/serveapp/carriedids`, `internal/codec`) | internal/app/serveapp/streamframe holds SSE transport, thinking-block splitting, reasoning-token budget resolution, /v1/responses reasoning items, and Responses/Anthropic stream state machines below serveapp (SA2). It never imports decoder or serveapp. |
 | serveapp-media-leaf | `internal/app/serveapp/media`, tests included | any goinfer package; (`internal/app/serveapp/media` may import `embeddinggemma2`) | internal/app/serveapp/media decodes inline base64 images and audio clips, rewrites conversation media history, and parses /v1/embeddings media items below serveapp (SA3). It imports only embeddinggemma2 and never decoder or serveapp. |
 | serveapp-towerfit-leaf | `internal/app/serveapp/towerfit`, tests included | any goinfer package; (`internal/app/serveapp/towerfit` may import `decoder`, `internal/audio`, `internal/runtime/mem`, `internal/vision`, `multimodal`) | internal/app/serveapp/towerfit prices vision towers, routes vision and audio towers across CPU and GPU backends, checks WebGPU unified-memory fit, recovers or falls back on device OOM, and swaps Gemma 4's tower against the expert cache below serveapp (SA3). |
-| serveapp-embedders-leaf | `internal/app/serveapp/embedders`, tests included | any goinfer package; (`internal/app/serveapp/embedders` may import `decoder`, `embeddinggemma2`, `tokenizer`) | internal/app/serveapp/embedders adapts causal decoders into serialized last-token-pooling embedders and resolves EmbeddingGemma 2 device placement below serveapp (SA3). It never imports serveapp. |
+| embedders-leaf | `internal/embedders`, tests included | any goinfer package; (`internal/embedders` may import `decoder`, `embeddinggemma2`, `tokenizer`) | internal/embedders adapts causal decoders into serialized last-token-pooling embedders and resolves EmbeddingGemma 2 device placement, for serveapp and package infer. It never imports either. |
 | serveapp-adminsock-leaf | `internal/app/serveapp/adminsock`, tests included | any goinfer package | internal/app/serveapp/adminsock provides the 0600 Unix-domain /admin/* socket listener and CLI subcommands below serveapp (SA4). It imports no goinfer package. |
 | serveapp-netguard-leaf | `internal/app/serveapp/netguard`, tests included | any goinfer package | internal/app/serveapp/netguard provides loopback DNS-rebinding and browser cross-origin guards, constant-time API-key auth, request body caps, in-flight admission, and JSON error framing below serveapp (SA4). It imports no goinfer package. |
 | serveapp-banner-leaf | `internal/app/serveapp/banner`, tests included | any goinfer package; (`internal/app/serveapp/banner` may import `decoder`, `internal/runtime/mem`) | internal/app/serveapp/banner formats startup status lines for loaded generative models, KV pools, concurrency settings, and server route summaries from resolved Facts below serveapp (SA5). It never imports serveapp. |

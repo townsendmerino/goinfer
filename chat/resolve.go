@@ -16,7 +16,7 @@ var TemplateModes = []string{"auto", "native", "jinja", "raw"}
 
 // templateFamilies are the native renderers a mode may pin by name.
 var templateFamilies = map[string]func() *Template{
-	"chatml": ChatML, "qwen4": Qwen4, "llama3": Llama3, "mistral": Mistral, "ministral": Ministral,
+	"chatml": ChatML, "qwen4": Qwen4, "llama3": Llama3, "llama4": Llama4, "mistral": Mistral, "ministral": Ministral,
 	"gemma3": Gemma3, "gemma4": Gemma4, "harmony": Harmony, "mellum2": Mellum2, "phi3": Phi3,
 }
 

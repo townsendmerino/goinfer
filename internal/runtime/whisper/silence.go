@@ -44,10 +44,29 @@ func newSoundMap(samples []float32) *soundMap {
 		n := float64(len(f))
 		m.level = append(m.level, 10*math.Log10(max(sq/n-(sum/n)*(sum/n), 1e-20)))
 	}
-	if len(m.level) > 0 {
-		m.loud = slices.Sorted(slices.Values(m.level))[len(m.level)*95/100]
-	}
+	m.loud = loudFrames(m.level)
 	return m
+}
+
+// loudFrames is the 95th percentile of levels, 0 for none.
+func loudFrames(levels []float64) float64 {
+	if len(levels) == 0 {
+		return 0
+	}
+	return slices.Sorted(slices.Values(levels))[len(levels)*95/100]
+}
+
+// mapSound gives each part its sound map. The loud frames are all the parts' together, so a quiet part beside a loud one is
+// still judged against the clip.
+func mapSound(parts []speechPart) {
+	var all []float64
+	for i := range parts {
+		parts[i].sound = newSoundMap(parts[i].samples)
+		all = append(all, parts[i].sound.level...)
+	}
+	for i := range parts {
+		parts[i].sound.loud = loudFrames(all)
+	}
 }
 
 // windowSound is what the guard finds in one window.

@@ -24,19 +24,50 @@ if smoke:
     good = fields and not trips
     print(f"PT19 SMOKE: {'PASS' if good else 'FAIL'}"); sys.exit(0 if good else 1)
 steps = list(csv.DictReader(open(f"{d}/steps.tsv"), delimiter="\t"))
-# 10-s deltas of the _pressure counters, in bytes, at each sample (the guard's own rate window)
+# The guard's serving rule of 2026-12-18 (docs/code-notes/guards.md, "What trips"), over its own 10 s window.
+GROW_LIM_MIB, CLEAR_S = 64, 33     # 33 s: 30 s of calm, a 2 s guard poll and a 1 s sample
 ep = [num(r["epoch"]) for r in S]
-def delta(i, col):
+def back(i, secs):
     j = i
-    while j > 0 and ep[i] - ep[j - 1] <= 10.0: j -= 1
-    a, b = num(S[j][col]), num(S[i][col])
-    return None if a is None or b is None else (b - a) * PAGE
+    while j > 0 and ep[i] - ep[j - 1] <= secs: j -= 1
+    return j
+def delta(i, col, unit=PAGE):
+    a, b = num(S[back(i, 10.0)][col]), num(S[i][col])
+    return None if a is None or b is None else (b - a) * unit
+def warn(i): return (num(S[i]["pressure_level"]) or 0) >= 2
+def harm_in(i, di, do): return di > IN_LIM and (do > 0 or warn(i))
 def over(i):
+    """A counter reading that must trip the guard. The WARN clause needs WARN on two polls, so WARN in every sample of 3 s."""
     di, do = delta(i, "swapins_pressure"), delta(i, "swapouts_pressure")
     if di is None or do is None: return False
-    warn = S[i]["pressure_level"] == "2"
-    return di > IN_LIM or do > OUT_LIM or (warn and di + do > WARN_LIM)
-def halted(i): return S[i]["halted"] == "true" or S[i]["swap_guard_tripped"] == "true"
+    return harm_in(i, di, do) or do > OUT_LIM or (di + do > WARN_LIM and all(warn(j) for j in range(back(i, 3.0), i + 1)))
+def calm(i):
+    """A reading that does not break the guard's calm; one that could not be read does."""
+    di, do, grew = delta(i, "swapins_pressure"), delta(i, "swapouts_pressure"), delta(i, "swap_used_mib", 1)
+    if di is None or do is None or grew is None or num(S[i]["pressure_level"]) is None: return False
+    return S[i]["pressure_level"] != "4" and do == 0 and not harm_in(i, di, do) and grew <= GROW_LIM_MIB
+# Tripped at each sample. A sample whose /health could not be read keeps the state before it: unknown is not a clear.
+H = []
+for r in S:
+    unread = r["halted"] in ("NA", "") and r["swap_guard_tripped"] in ("NA", "")
+    H.append((H[-1] if H else False) if unread else (r["halted"] == "true" or r["swap_guard_tripped"] == "true"))
+def halted(i): return H[i]
+def judge(t, tk, t1, idx):
+    """One trip (t its first sample): its clear and the 200 are looked for from the trip, or from the kill if that is later."""
+    clear = next((i for i in idx if i > t and not H[i]), None)
+    start = max(ep[t], tk)
+    seen = ep[idx[-1]] - start
+    if clear is None:
+        return dict(ok=False, still=True, text=f"trip {S[t]['t']}, not cleared by the step's end ({seen:.0f} s observed after it and the kill)")
+    c = clear                       # back to the start of the unbroken calm the clear ended
+    while c > t and calm(c - 1): c -= 1
+    quiet = ep[clear] - max(ep[c], start)
+    timely = calm(clear) and quiet <= CLEAR_S
+    late = ep[clear] - start > 120
+    served = any(r["status"] == "200" and max(ep[clear], start) <= num(r["start_epoch"]) < t1 for r in R)
+    when = "with the hog running" if ep[clear] < tk else f"{ep[clear] - start:.0f} s after the trip and the kill"
+    return dict(ok=timely and served, still=late, text=f"trip {S[t]['t']}, cleared {S[clear]['t']} by itself, {when}, after "
+                f"{ep[clear] - ep[c]:.0f} s of calm; 200 after clear: {served}")
 results = []
 for st in steps:
     name, t0, tk, t1 = st["step"], num(st["start_epoch"]), num(st["kill_epoch"]), num(st["end_epoch"])
@@ -48,7 +79,9 @@ for st in steps:
     maxin = max((delta(i, "swapins_pressure") or 0 for i in idx), default=0) / MiB
     maxout = max((delta(i, "swapouts_pressure") or 0 for i in idx), default=0) / MiB
     crit = any(S[i]["pressure_level"] == "4" for i in idx)
-    line = f"{name}: samples {len(idx)}, requests {len(reqs)} (503: {n503}), max 10-s _pressure in {maxin:.1f} MiB out {maxout:.1f} MiB, critical {crit}"
+    unread = sum(1 for i in idx if S[i]["swap_guard_tripped"] in ("NA", ""))
+    noans = sum(1 for r in reqs if r["status"] == "0")
+    line = f"{name}: samples {len(idx)} (/health unread {unread}), requests {len(reqs)} (503: {n503}, no answer: {noans}), max 10-s _pressure in {maxin:.1f} MiB out {maxout:.1f} MiB, critical {crit}"
     if name == "control":
         v = "red-false-trip" if trip is not None or n503 else "ok"
         results.append(v); print(f"{line}: {v}"); continue
@@ -57,22 +90,17 @@ for st in steps:
     if trip is None:
         v = "red-no-trip" if missed else "no-thrash"
         results.append(v); print(f"{line}: no trip; {v}" + (f" (first over-threshold at {S[missed[0]]['t']})" if missed else "")); continue
+    trips = [i for i in idx if H[i] and (i == idx[0] or not H[i - 1])]
+    js = [judge(t, tk, t1, idx) for t in trips]
     near = any(over(i) for i in idx if abs(ep[i] - ep[trip]) <= 10)
-    post = [i for i in idx if ep[i] >= tk]
-    still = post and halted(post[-1])
-    calm = next((i for i in post if not over(i) and S[i]["pressure_level"] != "4"), None)
-    clear = next((i for i in post if not halted(i)), None)
-    ok_after = any(r["status"] == "200" and num(r["start_epoch"]) >= (ep[clear] if clear is not None else 1e18) for r in reqs)
     reason = S[trip]["halt_reason"]
-    if still: v = "red-no-clear"
+    if any(j["still"] for j in js): v = "red-no-clear"
     elif missed and not near: v = "red-no-trip"
     elif not near: v = "partial-level-only" if crit else "trip-without-counters"
-    else:
-        timely = calm is not None and clear is not None and ep[clear] - ep[calm] <= 33
-        v = "pass" if timely and ok_after else "pass-trip-slow-clear"
-    print(f"{line}: trip at {S[trip]['t']} ({reason}); counters over threshold within 10 s: {near}; "
-          f"cleared {S[clear]['t'] if clear is not None else 'never'} (calm from {S[calm]['t'] if calm is not None else '-'}); "
-          f"200 after clear: {ok_after}: {v}")
+    else: v = "pass" if all(j["ok"] for j in js) else "pass-trip-slow-clear"
+    print(f"{line}: {len(trips)} trip(s), first at {S[trip]['t']} ({reason}), hog killed {S[next((i for i in idx if ep[i] >= tk), idx[-1])]['t']}; "
+          f"counters over threshold within 10 s of it: {near}; samples over threshold with no trip in 10 s: {len(missed)}: {v}")
+    for j in js: print(f"  {name}: {j['text']}")
     results.append(v)
 reds = [v for v in results if v.startswith("red")]
 if reds: g = "RED " + ", ".join(reds)

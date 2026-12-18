@@ -68,6 +68,55 @@ func missed(from, to int, want bool) []tick {
 	return out
 }
 
+// swapInAfterHog is the reading every 2 s, the guard's poll, from 22:55:04 to 22:55:40 of the 2026-12-17 run in
+// docs/measurements/pt19-mac-thrash-2026-12-17/: macOS background services reading their own pages back, 98 s after a memory
+// hog had been killed. The kernel reported normal pressure and the swap-out counter stood still throughout.
+func swapInAfterHog(want bool) []tick {
+	const page, swapOutPages = 16 << 10, 3303424
+	var out []tick
+	for _, r := range []struct {
+		at          int
+		swapInPages int64
+		usedMiB     float64
+	}{
+		{0, 1898005, 1066.38},
+		{2, 1898009, 1066.38},
+		{4, 1898017, 1066.38},
+		{6, 1898017, 1066.38},
+		{8, 1898029, 1066.38},
+		{10, 1898029, 1066.38},
+		{12, 1900226, 1026.38},
+		{14, 1901109, 1018.38},
+		{16, 1902105, 994.38},
+		{18, 1902278, 994.38},
+		{20, 1902306, 994.38},
+		{22, 1902322, 994.38},
+		{24, 1902905, 986.38},
+		{26, 1902973, 986.38},
+		{28, 1902977, 986.38},
+		{30, 1903109, 978.38},
+		{32, 1903193, 978.38},
+		{34, 1903193, 978.38},
+		{36, 1903209, 978.38},
+	} {
+		out = append(out, tick{at: sec(r.at), want: want, s: probe.PressureSample{Level: probe.PressureNormal,
+			SwapIOKnown: true, SwapInBytes: r.swapInPages * page, SwapOutBytes: swapOutPages * page,
+			SwapKnown: true, SwapUsedBytes: int64(r.usedMiB * float64(incMiB))}})
+	}
+	return out
+}
+
+// trickle is a poll every 2 s over [from, to] with swap-in up inStep MiB and swap-out up outStep MiB at each, from in and 0.
+func trickle(from, to int, level probe.PressureLevel, in, inStep, outStep int64, want bool) []tick {
+	var ts []tick
+	var out int64
+	for t := from; t <= to; t += 2 {
+		in, out = in+inStep, out+outStep
+		ts = append(ts, tick{at: sec(t), s: mac(level, in, out, 300), want: want})
+	}
+	return ts
+}
+
 func TestServingGuardIncidents(t *testing.T) {
 	const (
 		normal   = probe.PressureNormal
@@ -104,6 +153,17 @@ func TestServingGuardIncidents(t *testing.T) {
 			name:  "server starts on a box whose zram is already 90% full and idle",
 			ticks: calmFor(0, 120, zram(normal, 0, 7400), false),
 		},
+		{
+			// Recorded, with a constructed calm tail: swapInAfterHog.
+			name: "other processes read their pages back after a memory hog exits",
+			ticks: seq(swapInAfterHog(false), calmFor(38, 80, probe.PressureSample{Level: normal, SwapIOKnown: true,
+				SwapInBytes: 1903209 * 16 << 10, SwapOutBytes: 3303424 * 16 << 10, SwapKnown: true, SwapUsedBytes: 978 * incMiB}, false)),
+		},
+		{
+			// Constructed. The rule gives this one up: swap-in alone does not say whose pages are coming back.
+			name:  "swap-in over the limit at normal pressure with no swap-out",
+			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(normal, 40, 0, 300), false)),
+		},
 
 		// Must trip.
 		{
@@ -114,13 +174,18 @@ func TestServingGuardIncidents(t *testing.T) {
 		},
 		{
 			// Constructed.
-			name:  "swap-in thrash at normal pressure",
-			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(normal, 40, 0, 300), true)),
+			name:  "swap-in over the limit with swap-out at normal pressure",
+			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(normal, 40, 1, 300), true)),
+		},
+		{
+			// Constructed.
+			name:  "swap-in over the limit at WARN with no swap-out",
+			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(warn, 40, 0, 300), true)),
 		},
 		{
 			// Constructed: review of pull request 1786, finding 1.
 			name:  "thrash stall delays the next poll past the rate window",
-			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(normal, 0, 0, 300), false), one(25, mac(normal, 400, 0, 300), true)),
+			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(normal, 0, 0, 300), false), one(25, mac(normal, 400, 10, 300), true)),
 		},
 		{
 			// Constructed.
@@ -164,8 +229,35 @@ func TestServingGuardIncidents(t *testing.T) {
 			name:  "zram stays 87% full after the growth that tripped it stops",
 			ticks: seq(one(0, zram(normal, 0, 6550), false), one(2, zram(normal, 0, 7130), true), calmFor(4, 40, zram(normal, 0, 7130), true), one(42, zram(normal, 0, 7130), false), calmFor(44, 80, zram(normal, 0, 7130), false)),
 		},
+		{
+			// Constructed.
+			name: "other processes' swap-in trickles on after the trip, at normal pressure",
+			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(critical, 0, 0, 300), true),
+				trickle(4, 32, normal, 0, 1, 0, true), trickle(34, 60, normal, 15, 1, 0, false)),
+		},
+		{
+			// Constructed. A trickle at WARN does not trip, so it must not hold a trip; more than the limit trips again.
+			name: "swap-in trickles on at WARN, then passes the limit",
+			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(critical, 0, 0, 300), true),
+				trickle(4, 32, warn, 0, 1, 0, true), trickle(34, 60, warn, 15, 1, 0, false), one(62, mac(warn, 69, 0, 300), true)),
+		},
 
 		// Must not clear.
+		{
+			// Constructed.
+			name:  "swap-in trickles on with swap-out continuing",
+			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(critical, 0, 0, 300), true), trickle(4, 90, normal, 0, 1, 1, true)),
+		},
+		{
+			// Constructed.
+			name:  "swap-in trickles on at WARN with swap-out continuing",
+			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(critical, 0, 0, 300), true), trickle(4, 90, warn, 0, 1, 1, true)),
+		},
+		{
+			// Constructed: 40 MiB of swap-in in every 10 s.
+			name:  "swap-in stays over the limit at WARN with no swap-out",
+			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(critical, 0, 0, 300), true), trickle(4, 90, warn, 0, 8, 0, true)),
+		},
 		{
 			// Constructed: review of pull request 1786, finding 3.
 			name:  "pressure level stops answering",
@@ -184,7 +276,7 @@ func TestServingGuardIncidents(t *testing.T) {
 		{
 			// Constructed.
 			name:  "still thrashing",
-			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(normal, 40, 0, 300), true), one(12, mac(normal, 90, 0, 300), true), one(22, mac(normal, 140, 0, 300), true), one(32, mac(normal, 190, 0, 300), true), one(42, mac(normal, 240, 0, 300), true)),
+			ticks: seq(one(0, mac(normal, 0, 0, 300), false), one(2, mac(normal, 40, 10, 300), true), one(12, mac(normal, 90, 20, 300), true), one(22, mac(normal, 140, 30, 300), true), one(32, mac(normal, 190, 40, 300), true), one(42, mac(normal, 240, 50, 300), true)),
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

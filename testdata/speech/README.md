@@ -7,6 +7,13 @@ Transcript: "MISTER QUILTER IS THE APOSTLE OF THE MIDDLE CLASSES AND WE ARE GLAD
 LibriSpeech is licensed CC BY 4.0: V. Panayotov, G. Chen, D. Povey and S. Khudanpur, "LibriSpeech: an ASR corpus based
 on public domain audio books", ICASSP 2015 (https://www.openslr.org/12).
 
+## Two utterances for the voice-activity test
+
+`librispeech-61-70968-0048.wav` and `librispeech-1320-122612-0004.wav`: LibriSpeech, test-clean, converted the same way
+(ffmpeg, from the FLAC), under the same license. `TestTranscriptions_realLongPause` puts 60 s of noise between them. Transcripts: "AND HENRY
+MIGHT RETURN TO ENGLAND AT ANY MOMENT" and "DISTRUSTING HIS OWN JUDGMENT HIS APPEALS TO THE OPINION OF CHINGACHGOOK WERE
+FREQUENT AND EARNEST".
+
 ## Derived clips for G-S5e (resampling)
 
 Made from `librispeech-1272-128104-0000.wav` by `scripts/make_resample_clips.py`. The tools and versions are in

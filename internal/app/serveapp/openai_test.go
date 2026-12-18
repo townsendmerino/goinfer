@@ -549,21 +549,21 @@ func TestPrepare_topPAndSeed(t *testing.T) {
 }
 
 // TestConstrainForcedTool_M05 gates M-05: a NAMED tool_choice whose family cannot be
-// constrained (gemma4 has a bespoke parse-only call form, ToolCallWrapper ok=false) must
+// constrained (GLM-4.5 writes string arguments as bare text, ToolCallWrapper ok=false) must
 // return an error the handler renders as a 400 — not silently decode unconstrained. The
 // lone-tool convenience (namedForce=false) never errors. A constrainable family (chatml)
 // wires the masker and returns nil.
 func TestConstrainForcedTool_M05(t *testing.T) {
 	tool := &chat.Tool{Name: "get_weather", Parameters: []byte(`{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}`)}
-	// gemma4: SupportsTools true, ToolCallWrapper ok=false → unconstrainable.
-	lmG := &loadedModel{modelIdentity: modelIdentity{tmpl: chat.Gemma4(), vocab: 32, tk: nil}}
+	// glm45: SupportsTools true, ToolCallWrapper ok=false → unconstrainable.
+	lmG := &loadedModel{modelIdentity: modelIdentity{tmpl: chat.Glm45(), vocab: 32, tk: nil}}
 	// named force on an unconstrainable family → error (becomes 400).
 	if err := constrainForcedTool(lmG, &genRequest{}, tool, true, "", []chat.Tool{*tool}); err == nil {
-		t.Error("named tool_choice on gemma4 (no constrainable form) should error, got nil (M-05)")
+		t.Error("named tool_choice on glm45 (no constrainable form) should error, got nil (M-05)")
 	}
 	// lone-tool convenience on the same family → no error (optimization only).
 	if err := constrainForcedTool(lmG, &genRequest{}, tool, false, "", []chat.Tool{*tool}); err != nil {
-		t.Errorf("lone-tool on gemma4 should not error, got %v", err)
+		t.Errorf("lone-tool on glm45 should not error, got %v", err)
 	}
 	// forced == nil depends on WHY. With namedForce, the caller named a function that is not in tools (a typo or a
 	// stale tool list), and generating unconstrained answers a different question than the one asked, so it is a

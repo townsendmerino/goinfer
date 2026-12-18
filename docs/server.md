@@ -254,7 +254,8 @@ backend does not count is listed in that operation's `unmeasured`, never reporte
 **The server refuses new work while the machine is short of memory.** At startup it prints `swap guard: armed — …`
 with what it watches: kernel memory pressure (PSI on Linux), the rate of disk swap I/O, a Linux swap device that is nearly
 full and still filling, and system disk swap growing 4 GB past its baseline. While one of those holds, every generation
-route answers **503** with `{"error":"halted","reason":"swap guard tripped: …"}` (the same shape as an admin halt);
+route answers **503** with `{"error":"halted","reason":"swap guard tripped: …"}` (the same shape as an admin halt; the
+reason is what tripped it);
 requests already running are left to finish. It reopens by itself after 30 s with none of it happening. Memory that is
 merely compressed, or swap left full from earlier, does not keep it shut. A load is guarded too, for a `.gguf` built
 directly and for every `.giw` load, the default sidecar included: it aborts with a message naming the reason and the
@@ -264,10 +265,11 @@ the admin endpoint or the web UI finishes loading, the serving watch takes a new
 swap limit in MB or `off` (`docs/env-vars.md`); `goinfer-chat` has the load-time half only.
 
 **`GET /health` says whether the server is taking work.** Its `status` is `ok` while the generation routes accept
-requests and `halted` while they answer 503 `{"error":"halted",…}`: after an admin halt, which `halted`, `halt_reason`
-and `halt_at` describe, or while the swap guard is tripped, which `swap_guard_tripped` reports. `/health` itself answers
-200 in every state, so a probe reads `status`, not the status code. `GET /admin/status` carries `halted` and
-`swap_guard_tripped` too.
+requests and `halted` while they answer 503 `{"error":"halted",…}`, after an admin halt or while the swap guard is tripped.
+`halted` is true in either case, `halt_reason` gives the reason the 503 gives and `halt_at` when it began;
+`swap_guard_tripped` says the swap guard is one cause (an admin resume does not clear it: it reopens by itself). `/health`
+itself answers 200 in every state, so a probe reads `status`, not the status code. `GET /admin/status` carries `halted`,
+`halt_reason`, `halt_at` and `swap_guard_tripped` too, and `halt_trigger` is `swap guard` for a guard trip.
 
 On the OpenAI-compatible routes, **`role: "developer"` is accepted as an alias for
 `role: "system"`**. OpenAI's newer APIs send the system prompt under that role for
@@ -548,8 +550,9 @@ reports the whole prompt as `input_tokens` and no `cache_read_input_tokens`. Its
 whole-message total that replaces `message_start`'s, which is how the Anthropic SDKs accumulate it. The vision route and
 message batches report it the same way. Until 2026-10-16, `input_tokens` was the whole prompt and no reuse was reported.
 
-**What `tool_choice` actually constrains** (N-18, closed 2026-09-24): on the families with a JSON call form — chatml and mellum2
-(`<tool_call>`), mistral (`[TOOL_CALLS]`) and llama3 (bare JSON) — a tool call cannot be malformed and cannot name a tool you did not
+**What `tool_choice` actually constrains** (N-18, closed 2026-09-24): on the families whose call form a grammar holds — chatml and mellum2
+(`<tool_call>`), mistral and ministral (`[TOOL_CALLS]`), llama3 and llama4 (bare JSON), deepseek_v3, phi4_mini, gemma4 and gpt-oss
+(each its own markup) — a tool call cannot be malformed and cannot name a tool you did not
 supply, with any number of tools:
 - a NAMED tool (`{"type":"tool","name":…}`, OpenAI's `{"type":"function",…}`) is constrained to that tool from the first token, and
   naming a function that is not in `tools` is a 400;
@@ -561,13 +564,13 @@ supply, with any number of tools:
   until the call's opener and then takes the constrained path a non-speculating server takes (plain constrained decoding, which on
   a GPU-resident server does not speculate) for the rest of the turn: a prose answer keeps its drafter and comes back unchanged.
 
-**On a family with no JSON call form** (Gemma 4, gpt-oss, a ChatML model under `-tool-format template`), a call is parsed, not
+**On a family with no such form** (GLM-4.5, a ChatML model under `-tool-format template`), a call is parsed, not
 constrained. A named tool is a 400. `required` / `any` runs unconstrained and is checked once the reply is parsed: a reply with no
 call is an error (a 500, or an error event on a stream), never prose, and no prose streams before the check.
 
 **How each model enforces a forced call** is in its `/v1/models` entry (and `/health`) as `forced_tool_call`:
-- `grammar`: chatml, mellum2, mistral and llama3, as above;
-- `post-check`: a family with no JSON call form;
+- `grammar`: the families listed above;
+- `post-check`: a family whose call is only parsed;
 - `off`: `GOINFER_TOOL_UNION=0`, where `required` / `any` over several tools is neither constrained nor checked.
 The field is absent for a model whose template takes no tools.
 
@@ -590,7 +593,7 @@ So an agent's real tool list (opencode's tools use `maximum` and `exclusiveMinim
 tool list that still cannot be constrained is reported on stderr, once per reason, and those calls are parsed only.
 `response_format: json_schema` stays strict: an unsupported keyword there is a 400.
 
-Families without a JSON call form (Gemma 4's own call syntax, gpt-oss's channel message, and families with no tool template) are parsed only. This constrains the
+Families without a constrainable call form (GLM-4.5's XML, Qwen3.5's own XML form) are parsed only. This constrains the
 call's FORM, not the model's choice of tool. `GOINFER_TOOL_UNION=0` turns the multi-tool constraint off. Measured in
 `docs/measurements/tool-union-2026-09-24.md`: on the Qwen2.5-7B agent transcript that produced 14 unusable calls and 10 calls with
 invalid arguments in 111, it produced none. (This paragraph previously said that with two or more tools the output was not
@@ -1238,9 +1241,9 @@ to ignore.**
   every other family. Tools are declared in the developer message the way the model's own template writes them — a TypeScript-like
   `namespace functions { … }` — and a call and its result replay as the template renders them; both are pinned byte for byte against
   HuggingFace's rendering of the template from the GGUF, quirks included. Limits, stated plainly:
-  - **A call's form is parsed, not constrained.** gpt-oss's call is a channel message, not a JSON wrapper a grammar can govern, so a
-    named `tool_choice` is a 400 (as for Gemma 4) and `required` / `auto` run unconstrained. A `required` reply that holds no call
-    is an error (`forced_tool_call` `post-check`). An argument object that is not valid JSON is left out rather than passed on.
+  - **A forced call skips the reasoning.** A named `tool_choice` or `required` holds the reply to the call message from its first
+    token, so there is no analysis before it. Under `auto` the model reasons first, and the call is constrained from
+    `to=functions.` in its header (the name to an offered tool, the body to its schema).
   - **Prose is buffered, not streamed** on a tool-capable request; the reasoning still streams as `reasoning_content`.
   - Only `functions.NAME` recipients are calls: gpt-oss's built-in `browser` and `python` are never declared and are ignored if the
     model reaches for them. The model stops at the first call, so parallel calls in one turn do not occur; a history that carries
@@ -1305,7 +1308,7 @@ segment, as Whisper does. Fields: `model` (optional when one speech model is ser
 window skipped, each window conditioned on the earlier text. Whisper also writes text for silence that those thresholds let through, so the server skips a window whose audio holds no sound (no 90 ms that is over -60 dBFS and over the lower of two levels: 35 dB under the
 clip's loud parts, and 10 dB over the window's own background) and keeps no text timed after the clip's end. A window with nothing within 20 dB of the clip's loud parts is decoded without the earlier text, which Whisper otherwise repeats there; one with
 nothing within 35 dB is also skipped when it holds under half a second of sound, and dropped when its text has under one token a second of sound; a `temperature` above 0 is one attempt at that temperature. `verbose_json` carries each segment's `seek`, `start`, `end`, `text`, `tokens`, `temperature`,
-`avg_logprob`, `compression_ratio` and `no_speech_prob`. `prompt` is text the clip follows, its last 223 tokens at most for a released checkpoint: Whisper keeps its spellings and names. `timestamp_granularities[]=word` (with `verbose_json` only, as OpenAI's) adds `words`, each `{word, start, end}`, timed from the checkpoint's alignment heads as transformers' `return_token_timestamps` does, at one extra decoder pass on the CPU a 30 s window; `word` alone leaves `segments` out, `word` and `segment` return both, and a checkpoint with no `alignment_heads` refuses it. `chunking_strategy` (OpenAI's field; off when absent) runs Silero VAD v5, in pure Go with its weights embedded, and transcribes only the speech it finds, every time mapped back to the clip's: `auto` takes Silero's own defaults (threshold 0.5, 30 ms padding, 100 ms of silence ends speech), and `{"type": "server_vad", "threshold", "prefix_padding_ms", "silence_duration_ms"}` sets them, each absent field at OpenAI's default (0.5, 300 ms, 200 ms); the padding is kept on both sides of each stretch of speech. It removes the text Whisper invents over long noise that the energy guard counts as sound (`docs/measurements/is-c1-silero-vad-2026-12/RESULTS.md`). Sampling above temperature 0 draws from a seeded stream of this server's, not transformers';
+`avg_logprob`, `compression_ratio` and `no_speech_prob`. `prompt` is text the clip follows, its last 223 tokens at most for a released checkpoint: Whisper keeps its spellings and names. `timestamp_granularities[]=word` (with `verbose_json` only, as OpenAI's) adds `words`, each `{word, start, end}`, timed from the checkpoint's alignment heads as transformers' `return_token_timestamps` does, at one extra decoder pass on the CPU a 30 s window; `word` alone leaves `segments` out, `word` and `segment` return both, and a checkpoint with no `alignment_heads` refuses it. `chunking_strategy` (OpenAI's field; off when absent) runs Silero VAD v5, in pure Go with its weights embedded, and transcribes only the speech it finds, every time mapped back to the clip's: `auto` takes Silero's own defaults (threshold 0.5, 30 ms padding, 100 ms of silence ends speech), and `{"type": "server_vad", "threshold", "prefix_padding_ms", "silence_duration_ms"}` sets them, each absent field at OpenAI's default (0.5, 300 ms, 200 ms); the padding is kept on both sides of each stretch of speech. Where 2 s or more of the clip is cut between two stretches, the second starts a new Whisper window, so speech after a long pause is not lost with the rest of the window before it; that can cost one more window a pause. It removes the text Whisper invents over long noise that the energy guard counts as sound (`docs/measurements/is-c1-silero-vad-2026-12/RESULTS.md`). Sampling above temperature 0 draws from a seeded stream of this server's, not transformers';
 greedy decoding is what the checks compare. The request body is capped by `--max-body-bytes`, else 256 MiB. One transcription runs at a time per model unless `--speech-concurrent N` says more (CPU only: a Whisper on a GPU runs one); four more requests wait, and past that a request gets a 429.
 
 `stream=true` answers with OpenAI's server-sent events (https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create): one `data: {"type":"transcript.text.delta","delta":"..."}` as each window's
