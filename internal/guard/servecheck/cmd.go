@@ -74,6 +74,8 @@ func Run(args []string, self string) int {
 			c.Tools(ctx, target),
 			c.ToolsHarness(ctx, target),
 			c.ToolsHarnessMessages(ctx, target),
+			c.ToolsSelection(ctx, target),
+			c.ToolsForced(ctx, target),
 			c.ToolsAgent(ctx, target, *agentBudget),
 			c.Structured(ctx, target),
 			c.Stop(ctx, target),

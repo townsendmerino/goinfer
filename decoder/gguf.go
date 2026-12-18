@@ -50,15 +50,19 @@ func loadGGUFWeights(path string, quant quantMode, embedInt4, needCanonical, ski
 		prof.SetBytes(n)
 	}
 	var g *gguf.GGUFFile
+	var sharedMap []byte
 	// `map` is the storage-bound phase: open + mmap + header/metadata parse. Separated from
 	// `build` because a slow disk and a slow repack want different remedies.
-	if err := prof.Timed("map", func() (e error) { g, e = OpenGGUFMmap(path); return e }); err != nil {
+	if err := prof.Timed("map", func() (e error) { g, sharedMap, e = openGGUFForWeights(path); return e }); err != nil {
 		return nil, err
 	}
 	keep := false // a q4k load with Q5_K/Q6_K tensors hands the mapping to Weights for the resident build (KQuantReader)
 	defer func() {
 		if !keep {
 			g.Close()
+			if sharedMap != nil {
+				_ = unmapGIW(sharedMap)
+			}
 		}
 	}()
 	var w *darch.Weights
@@ -80,7 +84,14 @@ func loadGGUFWeights(path string, quant quantMode, embedInt4, needCanonical, ski
 	if len(w.KQuant) > 0 {
 		w.KQuantFile, w.GGUFPath, keep = g, path, true
 	}
-	keep = keep || w.GGUF != nil
+	if w.GGUF != nil {
+		w.GGUFPath = path
+		keep = true
+	}
+	if keep && sharedMap != nil {
+		w.GGUFPath = path
+		w.Backing = sharedMap
+	}
 	return w, nil
 }
 

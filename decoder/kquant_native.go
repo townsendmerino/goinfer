@@ -63,6 +63,10 @@ func (m *Model) releaseKQuantFile() {
 	if m.w != nil && m.w.KQuantFile != nil {
 		if m.w.KQuantFile != m.w.GGUF {
 			_ = m.w.KQuantFile.Close()
+			if m.w.GGUF == nil && m.w.HasSharedGGUFMap() {
+				_ = unmapGIW(m.w.Backing)
+				m.w.Backing = nil
+			}
 		}
 		m.w.KQuantFile = nil
 	}
