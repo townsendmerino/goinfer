@@ -135,6 +135,10 @@ type TranscribeOptions struct {
 	// detected once, and the prompt and ConditionOnPrev's text carry over. 0 joins every span. Each such pause can cost one
 	// more window.
 	SpeechSplit int
+	// SpeechResume, when over 0, is how much of Speech, in samples, a window may hold after its text's last timestamp and still be
+	// passed over. With more than that left, the next window starts at the timestamp: the model stopped early. 0 always passes over
+	// it, as transformers does.
+	SpeechResume int
 	// OnSegments, when set, is called on the decoding goroutine with each window's kept segments as that window finishes,
 	// before the next one starts; a window that keeps none makes no call. The calls together carry the result's Segments, in
 	// order. segs is the caller's to keep. A run that ends in an error may already have made calls.
@@ -200,8 +204,8 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 	if o.Words && len(g.AlignmentHeads) == 0 {
 		return nil, ErrNoAlignmentHeads
 	}
-	if o.SpeechGap < 0 || o.SpeechSplit < 0 {
-		return nil, fmt.Errorf("whisper: SpeechGap %d or SpeechSplit %d is negative", o.SpeechGap, o.SpeechSplit)
+	if o.SpeechGap < 0 || o.SpeechSplit < 0 || o.SpeechResume < 0 {
+		return nil, fmt.Errorf("whisper: SpeechGap %d, SpeechSplit %d or SpeechResume %d is negative", o.SpeechGap, o.SpeechSplit, o.SpeechResume)
 	}
 	parts := []speechPart{{samples: samples}}
 	if o.Speech != nil {
@@ -323,6 +327,9 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 			segs, adv := retrieveSegments(ids, tsBegin, offset, num, d.tsDefect)
 			if d.tsDefect == tsAdvanceWindow {
 				adv = num
+			}
+			if n := len(ids); o.SpeechResume > 0 && adv == num && n > 1 && ids[n-1] >= tsBegin && ids[n-2] < tsBegin {
+				adv = part.speech.resume(seek, num, int(math.Round((segs[len(segs)-1].End-offset)/timePrecisionFeatures)), o.SpeechResume)
 			}
 			if adv <= 0 {
 				return nil, fmt.Errorf("whisper: window at frame %d did not advance", seek)
