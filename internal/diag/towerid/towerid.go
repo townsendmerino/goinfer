@@ -82,7 +82,7 @@ func caseKey(family, input string) string { return family + "\x00" + input }
 // whisperBackends are the backends that serve the Whisper encoders. The support table does not list them, so they are
 // declared here rather than read from the registry: a backend whose registration went missing must fail its record, and
 // the registry would just omit it.
-var whisperBackends = []string{"cuda"}
+var whisperBackends = []string{"cuda", "metal"}
 
 // qwenASRBackends are the backends that serve Qwen3-ASR's encoder layers (multimodal.UseQwenASRDevice), declared here for the
 // same reason as whisperBackends.

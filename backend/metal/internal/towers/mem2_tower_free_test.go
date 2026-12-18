@@ -95,6 +95,20 @@ func mem2Towers(t *testing.T) []mem2Tower {
 		}, close: a.Close}
 	}})
 
+	wsp, err := audio.LoadWhisperEncoder("../../../../testdata/whisper-tiny-rand")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// One window length, so the inputs are one size: the check is that repeated forwards add nothing.
+	wspIn := [][]float32{audioRandFeats(wsp.Cfg.MelBins, 1), audioRandFeats(wsp.Cfg.MelBins, 2), audioRandFeats(wsp.Cfg.MelBins, 3)}
+	towers = append(towers, mem2Tower{"whisper", 3, func(t *testing.T) mem2Inst {
+		a, err := NewAudioTower(wsp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return mem2Inst{d: a.g.d, fwd: func(i int) ([]float32, error) { return a.Forward(wspIn[i]) }, close: a.Close}
+	}})
+
 	grids := gvGrids[:3] // 16, 48 and 60 patches
 	for _, gc := range []struct {
 		name string

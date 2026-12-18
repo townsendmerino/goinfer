@@ -789,7 +789,7 @@
       "kind": "dir",
       "members": ["config.json", "generation_config.json", "tokenizer.json", "model.safetensors"],
       "candidates": ["$MODELS/whisper-small"],
-      "used_by": ["TestWhisperCheckpoints_clips"],
+      "used_by": ["TestWhisperCheckpoints_clips", "TestWhisperSmall_encoderOnMetal", "TestWhisperSmall_clipsOnMetal"],
       "note": "openai/whisper-small (float32, 80 mels, 12+12 layers). The golden is G-S14f3's transformers 5.15.0 float32 arm: internal/runtime/whisper/whisperclips/testdata/whisper-small.json."
     },
     {
@@ -821,7 +821,7 @@
       "kind": "dir",
       "members": ["refs.json", "1272-128104-0000.wav", "1272-141231-0032.wav"],
       "candidates": ["$MODELS/librispeech-dummy"],
-      "used_by": ["TestWhisperCheckpoints_clips", "TestWhisperCheckpoints_clipsOnDevice"],
+      "used_by": ["TestWhisperCheckpoints_clips", "TestWhisperCheckpoints_clipsOnDevice", "TestWhisperSmall_clipsOnMetal"],
       "note": "G-S14c4's 73 clips: hf-internal-testing/librispeech_asr_dummy clean validation (CC BY 4.0) as 16 kHz mono 16-bit WAV, <id>.wav, plus refs.json {id: transcript}. Built by the removed scripts/s14c4_data.py (git history): the parquet's FLAC through ffmpeg -ar 16000 -ac 1 -c:a pcm_s16le. The first and last clip ids are members, so a partial copy is not this asset."
     }
   ]

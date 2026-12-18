@@ -51,6 +51,7 @@ func (a *gridVAccel) regWidth(n vision.TowerReg) int {
 // in place. An op whose registers do not fit its kind (vision.TowerOp.CheckRegs), or that does not fit this tower (a
 // per-head norm and RoPE run on q or k; a linear's registers must match its weight's shape; a linear-add's sum is
 // hidden-wide), is an error before anything is queued.
+// The exact GELU runs in place through geluErf.
 // cur is run's current command buffer, which a flush replaces; mark is run's profiling class boundary.
 func (a *gridVAccel) walkBlock(prog vision.TowerBlock, b *gvBlock, rows int, sg []int, cur func() *Encoder, mark func(string), flush func() error) error {
 	for i, op := range prog {
@@ -155,11 +156,23 @@ func (a *gridVAccel) walkBlock(prog vision.TowerBlock, b *gvBlock, rows int, sg 
 			n := rows * a.regWidth(op.Out)
 			mark("elementwise")
 			cur().Dispatch(a.vit.GELUTanh, n, 256, out, a.u32(uint32(n)))
+		case vision.TowerGELUErf:
+			mark("elementwise")
+			a.geluErf(cur(), out, rows*a.regWidth(op.Out))
 		default:
 			return fmt.Errorf("op %d: kind %s not implemented on Metal", i, op.Kind)
 		}
 	}
 	return nil
+}
+
+// geluErf is the exact GELU over x's first n values, in place (the tanh form under the tanhGELU plant).
+func (a *gridVAccel) geluErf(e *Encoder, x Buffer, n int) {
+	p := a.vit.GELUErf
+	if a.planted.tanhGELU {
+		p = a.vit.GELUTanh
+	}
+	e.Dispatch(p, n, 256, x, a.u32(uint32(n)))
 }
 
 func (b *gvBlock) towerNorm(w vision.TowerWeight) (weight, bias Buffer, ok bool) {

@@ -111,7 +111,7 @@ var supportRows = []supportRow{
 	{"Ministral 3", "mistral3", multimodal.TowerPixtral, rep("mistral3", nil),
 		"Pixtral tower, CPU float32. Served CPU and Metal agree (G-S10m-d, 2026-10-09); on Metal the image turn's prefill runs on the CPU and is uploaded (the resident prefill declines for this FFN shape), then decodes on the GPU.", nil},
 	{label: "Whisper", modelType: "whisper", tower: multimodal.TowerWhisper, speech: whisperPlacement,
-		notes: "Speech to text, not chat: `/v1/audio/transcriptions` (with `stream`) and `/v1/audio/translations`. CUDA: encoder and decoder on the GPU, in float16 where that is exact (2026-12-16); `--vision-device cpu` keeps both on the CPU. `--speech-concurrent N` runs N requests at once on the CPU (default 1); a Whisper on a GPU runs one (2026-12-17)."},
+		notes: "Speech to text, not chat: `/v1/audio/transcriptions` (with `stream`) and `/v1/audio/translations`. CUDA: encoder and decoder on the GPU, in float16 where that is exact (2026-12-16); Metal: the encoder on the GPU in float32, the decoder on the CPU (2026-12-17). `--vision-device cpu` keeps both on the CPU. `--speech-concurrent N` runs N requests at once on the CPU (default 1); a Whisper with either half on a GPU runs one (2026-12-17)."},
 }
 
 // supportCell computes one tower / decoder cell.
@@ -247,10 +247,10 @@ func TestSupportTable_plantedDefects(t *testing.T) {
 	if got := supportCell(t, causal, "cuda"); strings.HasSuffix(got, "/ GPU") {
 		t.Errorf("a causal, non-E Gemma 4 on CUDA: %q, want a CPU decoder after an image", got)
 	}
-	// Whisper's cells follow its two device declarations: CUDA runs both, no other backend either; a declaration that drops
+	// Whisper's cells follow its two device declarations: CUDA runs both, Metal the encoder; a declaration that drops
 	// the CUDA decoder (or encoder) turns that half of the cell.
 	whisperRow := byLabel["Whisper"]
-	for be, want := range map[string]string{"cuda": "GPU / GPU", "metal": "CPU / CPU", "webgpu": "CPU / CPU"} {
+	for be, want := range map[string]string{"cuda": "GPU / GPU", "metal": "GPU / CPU", "webgpu": "CPU / CPU"} {
 		if got := supportCell(t, whisperRow, be); got != want {
 			t.Errorf("Whisper on %s: %q, want %q", be, got, want)
 		}
