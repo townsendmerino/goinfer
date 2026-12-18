@@ -66,6 +66,9 @@ type decisionState struct {
 	deciderOnce sync.Once
 	decider     *decide.Decider
 	deciderErr  error
+	rerankOnce  sync.Once
+	reranker    *decide.Reranker // POST /v1/rerank's
+	rerankErr   error
 }
 
 // modelIdentity groups the checkpoint, tokenizer, chat template, stop tokens,
@@ -484,20 +487,23 @@ func (lm *loadedModel) prepare(sm sampling, promptIDs []int, residentPath bool) 
 	// that arrives. This check runs last, after promptIDs and maxTokens are fully resolved (including the clamp
 	// above), so the numbers in a refusal are the real ones, and every prepare caller gets it without its own copy.
 	if lm.model != nil {
-		// With several generations allowed at once, this request's prefill shares the memory margin with the ones
-		// running or queued ahead of it: counted now, capped at the model's concurrency. A lone request keeps the
-		// whole margin, and so does one that prefills on a GPU resident: its prefill passes run one at a time, and
-		// the margin is live memory, which already excludes what the other generations hold. Splitting it there
-		// refuses ordinary prompts (docs/measurements/spec-vs-batching-metal-2026-09-27.md section 5).
-		share := 1
-		if lm.concurrent > 1 && !(residentPath && lm.model.ResidentActive()) {
-			share = min(lm.concurrent, lm.turns.load()+1)
-		}
-		if aerr := lm.model.AdmitPrefillMemoryShare(len(gr.promptIDs), gr.maxTokens, residentPath, share); aerr != nil {
+		if aerr := lm.model.AdmitPrefillMemoryShare(len(gr.promptIDs), gr.maxTokens, residentPath, lm.prefillShare(residentPath)); aerr != nil {
 			return genRequest{}, &prefillMemoryError{aerr}
 		}
 	}
 	return gr, nil
+}
+
+// prefillShare is how many generations a request's prefill shares the memory margin with: itself and the ones running or
+// queued ahead of it, counted now, capped at the model's concurrency. A lone request keeps the whole margin, and so does one
+// that prefills on a GPU resident: its prefill passes run one at a time, and the margin is live memory, which already excludes
+// what the other generations hold. Splitting it there refuses ordinary prompts
+// (docs/measurements/spec-vs-batching-metal-2026-09-27.md section 5).
+func (lm *loadedModel) prefillShare(residentPath bool) int {
+	if lm.concurrent > 1 && !(residentPath && lm.model.ResidentActive()) {
+		return min(lm.concurrent, lm.turns.load()+1)
+	}
+	return 1
 }
 
 // prefillMemoryError marks the prefill-memory admission refusal, as distinct from prepare's ordinary validation

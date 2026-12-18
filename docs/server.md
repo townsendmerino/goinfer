@@ -867,6 +867,36 @@ recognised by its tokens, not by who sent it. The design is a private task doc.
 - **One slot:** a recurrent family on a backend that keeps its state once per layer rather than once per slot (`RecurrentSlots` in
   `internal/runtime/program/support.go`), and a CUDA load with expert streaming on.
 
+**Reranking (`POST /v1/rerank`).** Orders documents by how well each answers a query, in the request and reply shape Cohere,
+Jina and vLLM share. It runs on the generative model being served; there is no separate reranking model to load. The numbers below only show the shape.
+
+```json
+{"model": "local", "query": "What is the capital of France?", "top_n": 2, "return_documents": true,
+ "documents": ["Bread needs flour.", {"text": "Paris is the capital of France."}, "It rained."]}
+```
+
+```json
+{"id": "rerank-…", "model": "local",
+ "results": [{"index": 1, "relevance_score": 0.93, "document": {"text": "Paris is the capital of France."}},
+             {"index": 2, "relevance_score": 0.08, "document": {"text": "It rained."}}],
+ "usage": {"prompt_tokens": 251, "total_tokens": 251},
+ "goinfer": {"route": "label", "template": "rerank-v1", "labels": ["yes", "no"], "calibrated": false}}
+```
+
+- **How a score is made.** Each document is put to the model with the query and the question whether it answers it. The score is
+  the model's probability of `yes` against `no` as the next token: one prefill per document and no decode, as `/v1/systemone`
+  does. Results are in descending order, `index` is the document's place in the request, and `top_n` keeps the first N.
+- **What it is not: a trained reranker's score.** A general chat model's scores order the documents; they are not calibrated
+  probabilities, and how good the order is depends on the model. No retrieval benchmark has been run on this route. The prompt is
+  the wording published for Qwen3-Reranker, which is trained to answer it; that model has not been tested here either.
+- **Cost.** Everything before the document (the instructions and the query) is prefilled once where the model can keep it, and
+  each document is prefilled in full. `usage.prompt_tokens` counts every prompt whole.
+- **Conversations.** On the CPU the conversations kept prefilled are untouched. On a GPU-resident model the prompts pass through
+  its KV slots, so they can displace a conversation's, which then prefills again on its next turn.
+- **Refused with a `400`:** more than 1,000 documents; a document that does not fit the context with the query (nothing is cut);
+  a model with no recognized chat template, or whose tokenizer has neither `yes`/`no` nor `true`/`false` as single tokens; and an
+  `--adapter` entry.
+
 **Decisions (`POST /v1/systemone`).** This is TypeSafe's decisions wire shape: a state and named questions with a
 closed answer set, returning a probability distribution per question. goinfer answers it by **label scoring on the
 served model**: one prefill per question, reading the model's probabilities for the option labels, with no decode.
