@@ -18,6 +18,12 @@ import (
 // the f32 tower on the same weights. Needs a CUDA device; a compute 7.5 one runs the _sm75 build, a newer one the
 // compute_80 build.
 
+func toHalf(x []float32) []uint16 {
+	h := make([]uint16, len(x))
+	linalg.F32ToF16Slice(h, x)
+	return h
+}
+
 func halfRounded(x []float32) []float32 {
 	out := make([]float32, len(x))
 	linalg.F16ToF32Slice(out, toHalf(x))
@@ -64,6 +70,23 @@ func halfTestOps(t *testing.T) *towerOps {
 		t.Fatal("this device runs neither build of gemm_f16_tc80.cu, and it ran tower_base.ptx, which targets compute_75 too")
 	}
 	return ops
+}
+
+// TestUpHalf_chunks: weights longer than one chunk arrive whole, in order, at a length that ends inside a chunk.
+func TestUpHalf_chunks(t *testing.T) {
+	ops := halfTestOps(t)
+	x := randEnc(2*halfChunk+7, 9)
+	got := make([]uint16, len(x))
+	if err := ops.do(func() error {
+		b := ops.upHalf(x)
+		defer ops.dev.ReleaseBuf(b)
+		return gpu.Download(b, got)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, toHalf(x)) {
+		t.Error("the uploaded f16 values are not the weights'")
+	}
 }
 
 func TestGemmHalf_matchesHostProduct(t *testing.T) {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"runtime"
 
+	"github.com/townsendmerino/aikit/v2/linalg"
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
@@ -34,6 +35,7 @@ type towerOps struct {
 	attnHalf Pipeline // the same module's attention at head dim 64, taken once half is set
 	rowsHalf Pipeline // the same module's one-row projection over f16 weights, for the Whisper decoder
 	half     bool
+	halfBuf  []uint16 // putHalf's
 
 	zeroBias Buffer // zeros, as long as the widest bias-free projection: lets gemm run the register-blocked bias kernel at any M
 
@@ -135,6 +137,33 @@ func (t *towerOps) up(x []float32) Buffer {
 		return Buffer{}
 	}
 	return gpu.NewBufferOfOn(t.dev, mem.LineCompanion, x)
+}
+
+// halfChunk is how many values putHalf converts at a time.
+const halfChunk = 1 << 20
+
+// upHalf uploads weights as f16, a persistent buffer.
+func (t *towerOps) upHalf(x []float32) Buffer {
+	b := gpu.NewBufferLenOfOn[uint16](t.dev, mem.LineCompanion, len(x))
+	if err := t.putHalf(b, x); err != nil {
+		panic(fmt.Sprintf("cuda tower: f16 weight upload: %v", err))
+	}
+	return b
+}
+
+// putHalf fills dst with x as f16, a chunk at a time through one host buffer, so a load makes no second host copy of the weights.
+func (t *towerOps) putHalf(dst Buffer, x []float32) error {
+	if t.halfBuf == nil {
+		t.halfBuf = make([]uint16, halfChunk)
+	}
+	for at := 0; at < len(x); at += halfChunk {
+		c := x[at:min(at+halfChunk, len(x))]
+		linalg.F32ToF16Slice(t.halfBuf[:len(c)], c)
+		if err := gpu.Upload(dst.At(at*2), t.halfBuf[:len(c)]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // af allocates a float32 scratch buffer of n elements, released by releaseScratch.

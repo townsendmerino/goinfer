@@ -51,8 +51,7 @@ type AudioTower struct {
 	layers          []audioLayer // every layer's weights on the device; streamed: one slot, refilled per layer from host
 	host            []audio.WhisperLayerWeights
 	streamed        bool
-	half            bool     // the layers' projection weights are f16
-	halfBuf         []uint16 // fillLayer's, one projection at a time
+	half            bool // the layers' projection weights are f16
 	lnW, lnB        Buffer
 	geluErf, im2col Pipeline
 	planted         audioDefect
@@ -118,7 +117,7 @@ func audioTowerFrom(w audio.WhisperWeights, streamed bool, ptx PTX) (*AudioTower
 			p := p
 			if t.half {
 				p = func(wt, b []float32, out, in int) gridProj {
-					return gridProj{w: gpu.NewBufferOfOn(o.dev, mem.LineCompanion, toHalf(wt)), b: o.up(b), out: out, in: in, half: true}
+					return gridProj{w: o.upHalf(wt), b: o.up(b), out: out, in: in, half: true}
 				}
 			}
 			for _, l := range w.Layers {
@@ -178,9 +177,7 @@ func (t *AudioTower) fillLayer(dst *audioLayer, h *audio.WhisperLayerWeights) er
 	}{{&dst.q, h.QW}, {&dst.k, h.KW}, {&dst.v, h.VW}, {&dst.o, h.OW}, {&dst.fc1, h.FC1W}, {&dst.fc2, h.FC2W}} {
 		var err error
 		if u.p.half {
-			t.halfBuf = slices.Grow(t.halfBuf[:0], len(u.x))[:len(u.x)]
-			linalg.F32ToF16Slice(t.halfBuf, u.x)
-			err = gpu.Upload(u.p.w, t.halfBuf)
+			err = t.g.ops.putHalf(u.p.w, u.x)
 		} else {
 			err = gpu.Upload(u.p.w, u.x)
 		}
@@ -189,12 +186,6 @@ func (t *AudioTower) fillLayer(dst *audioLayer, h *audio.WhisperLayerWeights) er
 		}
 	}
 	return nil
-}
-
-func toHalf(x []float32) []uint16 {
-	h := make([]uint16, len(x))
-	linalg.F32ToF16Slice(h, x)
-	return h
 }
 
 // halfHolds reports whether f16 holds every projection weight exactly: each comes back with its own bits.

@@ -123,7 +123,7 @@ func whisperDecoderFrom(w whisper.DecoderWeights, ptx PTX) (*WhisperDecoder, err
 		t.half = whisperDecHalfHolds(w) && o.loadHalf(ptx, w.StoredF16)
 		up := o.up
 		if t.half {
-			up = func(x []float32) Buffer { return gpu.NewBufferOfOn(o.dev, mem.LineCompanion, toHalf(x)) }
+			up = o.upHalf
 		}
 		p := func(wt, b []float32, out, in int) gridProj {
 			return gridProj{w: up(wt), b: o.up(b), out: out, in: in, half: t.half}
