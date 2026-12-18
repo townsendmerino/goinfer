@@ -1,6 +1,6 @@
 //go:build cuda && realckpt
 
-package cuda
+package towers
 
 import (
 	"bufio"
@@ -96,19 +96,20 @@ func TestVAD_heldoutArms(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tr.Close()
-	enc, err := multimodal.UseWhisperDevice("cuda", tr.Enc)
+	enc, err := newAudioTower(tr.Enc)
 	if err != nil {
 		t.Fatalf("DEVICE DECLINED, encoder: %v", err)
 	}
 	defer enc.Close()
-	if ok, err := tr.Dec.UseDevice("cuda"); !ok || err != nil {
-		t.Fatalf("DEVICE DECLINED, decoder (registered %v): %v", ok, err)
+	tr.Enc.SetDevice(enc)
+	dec, err := NewWhisperDecoder(tr.Dec, testPTX())
+	if err != nil {
+		t.Fatalf("DEVICE DECLINED, decoder: %v", err)
 	}
-	encOn := "cuda"
-	if p, ok := enc.(interface{ Placement() string }); ok {
-		encOn = p.Placement()
+	if err := tr.Dec.SetDevice(dec); err != nil {
+		t.Fatal(err)
 	}
-	t.Logf("%s: encoder on cuda (%s), decoder on cuda (%s)", filepath.Base(*heldoutModel), encOn, tr.Dec.DevicePlacement())
+	t.Logf("%s: encoder on cuda (%s), decoder on cuda (%s)", filepath.Base(*heldoutModel), enc.Placement(), dec.Placement())
 
 	m, err := vad.Load()
 	if err != nil {

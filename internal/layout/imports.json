@@ -1996,6 +1996,7 @@
     "backend/cuda/internal/towers": [
       "backend/cuda/internal/gpudev",
       "internal/audio",
+      "internal/runtime/vad",
       "internal/runtime/whisper",
       "internal/testgate",
       "internal/vision",
