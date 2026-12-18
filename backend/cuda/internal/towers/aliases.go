@@ -37,7 +37,7 @@ type PTX struct {
 	WhisperDecoder []byte
 	GeluQuant      []byte
 	GemmF16TC80    []byte // compute_80: absent or refused by the device, the towers try GemmF16SM75
-	GemmF16SM75    []byte // the same kernels at compute_75: absent or refused too, the towers stay f32
+	GemmF16SM75    []byte // the same kernels at compute_75, for a checkpoint stored as F16: absent or refused too, the towers stay f32
 	GemmF32Wide    []byte
 	GemvW8Batched  []byte
 	LayernormQuant []byte

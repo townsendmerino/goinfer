@@ -19,7 +19,7 @@ import (
 // float32 on the SigLIP tower's machinery: the two Conv1d stems as im2col + GEMM (audio_encoder.cu), the learned positions added, pre-LayerNorm layers (biased q, v and out; no bias
 // on k) with the fused attention kernel, an exact-GELU MLP, a final LayerNorm. Nothing is quantized: the result is held to the CPU encoder by cosine, not by bits.
 //
-// When f16 holds every projection weight exactly (a checkpoint published in float16, as Whisper large-v3-turbo is) and the device has the tensor cores
+// When f16 holds every projection weight exactly (as it does Whisper large-v3-turbo's, published in float16) and towerOps.loadHalf finds the kernels
 // for it, the layers' projections are kept as f16 and run on them, and so does the attention: half the memory, with the activations rounded to f16 and the
 // products summed in f32.
 
@@ -111,7 +111,7 @@ func audioTowerFrom(w audio.WhisperWeights, streamed bool, ptx PTX) (*AudioTower
 		}
 		t.conv1, t.conv2 = p(w.Conv1W, w.Conv1B, D, c.MelBins*3), p(w.Conv2W, w.Conv2B, D, D*3)
 		t.posB = o.up(w.Pos)
-		t.half = halfHolds(w.Layers) && o.loadHalf(ptx)
+		t.half = halfHolds(w.Layers) && o.loadHalf(ptx, w.StoredF16)
 		if streamed {
 			t.layers = []audioLayer{t.emptyLayer()}
 		} else {

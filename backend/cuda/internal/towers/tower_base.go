@@ -257,31 +257,30 @@ func (t *towerOps) gemmBiasAdd(a, w, bias, resid, tmp Buffer, M, N, K int) {
 	t.addVec(resid, tmp, M*N)
 }
 
-// loadHalf binds the f16 kernels from the first of the two builds this device runs and reports whether it runs either. The compute_80 one comes first: an
-// older device's JIT refuses it.
-func (t *towerOps) loadHalf(ptx PTX) bool {
-	for _, mod := range [][]byte{ptx.GemmF16TC80, ptx.GemmF16SM75} {
-		if len(mod) > 0 && t.bindHalf(mod) == nil {
-			t.half = true
-			return true
-		}
-	}
-	return false
+// loadHalf binds the f16 kernels for weights f16 holds exactly and reports whether this device runs them: the compute_80 build, which an older device's JIT
+// refuses, else the compute_75 one. The older device takes it only for a checkpoint stored as F16 (stored): another whose values happen to fit, as
+// whisper-small's and Voxtral's do, stays f32 there until its transcripts are gated (docs/measurements/is-p53-whisper-f16-cc75-2026-12/).
+func (t *towerOps) loadHalf(ptx PTX, stored bool) bool {
+	t.half = t.bindHalf(ptx.GemmF16TC80) || stored && t.bindHalf(ptx.GemmF16SM75)
+	return t.half
 }
 
-func (t *towerOps) bindHalf(mod []byte) error {
+func (t *towerOps) bindHalf(mod []byte) bool {
+	if len(mod) == 0 {
+		return false
+	}
 	lib, err := t.dev.CompileLibrary(mod)
 	if err != nil {
-		return err
+		return false
 	}
 	if t.gemmHalf, err = t.dev.NewComputePipeline(lib, "gemm_f16f32_tc80"); err != nil {
-		return err
+		return false
 	}
 	if t.rowsHalf, err = t.dev.NewComputePipeline(lib, "linear_f16_rows"); err != nil {
-		return err
+		return false
 	}
 	t.attnHalf, err = t.dev.NewComputePipeline(lib, "attn_f16_hd64_tc80")
-	return err
+	return err == nil
 }
 
 // gemmHalfTo is out[M,N] = a[M,K] · w[N,K]ᵀ + bias[N] over f16 weights, each activation rounded to f16 and every product accumulated in f32; with add set it

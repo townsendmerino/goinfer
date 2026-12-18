@@ -57,7 +57,7 @@ func halfTestOps(t *testing.T) *towerOps {
 	t.Helper()
 	ops := newTestTower(t, 16)
 	ok := false
-	if err := ops.do(func() error { ok = ops.loadHalf(testPTX()); return nil }); err != nil {
+	if err := ops.do(func() error { ok = ops.loadHalf(testPTX(), true); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if !ok {
@@ -186,7 +186,10 @@ func TestAudioEncoder_halfMatchesF32(t *testing.T) {
 	if halfHolds(w.Layers) {
 		t.Fatal("f16 is said to hold the fixture's f32 weights exactly")
 	}
-	w.Layers = slices.Clone(w.Layers)
+	if w.StoredF16 {
+		t.Fatal("the fixture's F32 file is said to store F16")
+	}
+	w.Layers, w.StoredF16 = slices.Clone(w.Layers), true
 	for i := range w.Layers {
 		l := &w.Layers[i]
 		for _, p := range []*[]float32{&l.QW, &l.KW, &l.VW, &l.OW, &l.FC1W, &l.FC2W} {
@@ -230,5 +233,15 @@ func TestAudioEncoder_halfMatchesF32(t *testing.T) {
 	}
 	if !slices.Equal(run(true, testPTX(), true, feats), got) {
 		t.Error("the streamed f16 tower differs from the resident one")
+	}
+	// Values f16 holds in a file stored as another type: f16 where the compute_80 build runs, f32 on an older device.
+	probe, tc80 := newTestTower(t, 16), false
+	if err := probe.do(func() error { tc80 = probe.bindHalf(testPTX().GemmF16TC80); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	w.StoredF16 = false
+	out := run(false, testPTX(), tc80, feats)
+	if !tc80 && !slices.Equal(out, want) {
+		t.Error("a checkpoint not stored as F16 does not give the f32 tower's bits on a device older than compute 8.0")
 	}
 }
