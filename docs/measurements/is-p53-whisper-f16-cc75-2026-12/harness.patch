@@ -1,9 +1,9 @@
 diff --git a/backend/cuda/internal/towers/p53_arms_test.go b/backend/cuda/internal/towers/p53_arms_test.go
 new file mode 100644
-index 000000000..13c39e2d9
+index 000000000..1bb9aa8c8
 --- /dev/null
 +++ b/backend/cuda/internal/towers/p53_arms_test.go
-@@ -0,0 +1,409 @@
+@@ -0,0 +1,424 @@
 +//go:build cuda && realckpt
 +
 +package towers
@@ -31,6 +31,8 @@ index 000000000..13c39e2d9
 +// (the encoder f16, the decoder f32) and f16 (both f16, what a serve of the checkpoint runs).
 +
 +var (
++	p53Arms     = flag.String("p53.arms", "f32,enc,f16", "the arms, in order; only their decoders are loaded")
++	p53Stream   = flag.Bool("p53.stream", false, "stream both encoders' layers from the host (the same bits), for a checkpoint too large to hold twice")
 +	p53Model    = flag.String("p53.model", "", "the checkpoint directory")
 +	p53Manifest = flag.String("p53.manifest", "", "inputs, one JSON object a line (build_sets.py)")
 +	p53Out      = flag.String("p53.out", "", "rows, one JSON object a line")
@@ -186,8 +188,13 @@ index 000000000..13c39e2d9
 +		}
 +		regs := &towerRegs{x: x, xn: xn, q: q, k: k, v: v, ctx: ctx, mid: f1, tmp: tmp}
 +		host := make([]float32, N*F)
-+		for li := range t.layers {
-+			b := t.layers[li].block()
++		for li := range t.host {
++			b := t.layers[min(li, len(t.layers)-1)].block()
++			if t.streamed {
++				if e := t.fillLayer(&t.layers[0], &t.host[li]); e != nil {
++					return e
++				}
++			}
 +			for _, op := range audio.WhisperProgram(c) {
 +				if e := a.walkBlock(vision.TowerBlock{op}, &b, regs, N, &towerWalkEnv{geluErf: t.gelu}); e != nil {
 +					return e
@@ -271,14 +278,22 @@ index 000000000..13c39e2d9
 +	defer tr.Close()
 +	f32only := testPTX()
 +	f32only.GemmF16TC80, f32only.GemmF16SM75 = nil, nil
++	arms := strings.Split(*p53Arms, ",")
 +	enc, dec := &p53Enc{cache: *p53Rounds == 0}, &p53Dec{}
 +	for i, ptx := range []PTX{f32only, testPTX()} {
 +		before := gpuMemUsedMiB()
-+		if enc.tw[i], err = NewAudioTower(tr.Enc, ptx); err != nil {
++		if enc.tw[i], err = NewAudioTowerMode(tr.Enc, *p53Stream, ptx); err != nil {
 +			t.Fatal(err)
 +		}
 +		defer enc.tw[i].Close()
 +		mid := gpuMemUsedMiB()
++		if i == 0 && !slices.ContainsFunc(arms, func(a string) bool { return a != "f16" }) || i == 1 && !slices.Contains(arms, "f16") {
++			if enc.tw[i].half != (i == 1) {
++				t.Fatalf("encoder %d: %s", i, enc.tw[i].Placement())
++			}
++			fmt.Fprintf(os.Stderr, "[p53] encoder: %s, %d MiB; no arm needs its decoder\n", enc.tw[i].Placement(), mid-before)
++			continue
++		}
 +		if dec.dev[i], err = NewWhisperDecoder(tr.Dec, ptx); err != nil {
 +			t.Fatal(err)
 +		}
@@ -383,7 +398,7 @@ index 000000000..13c39e2d9
 +	bad := 0
 +	for i, it := range items {
 +		enc.nudge, enc.probe = it.Nudge, it.Probe
-+		for _, a := range []string{"f32", "enc", "f16"} {
++		for _, a := range arms {
 +			arm(a)
 +			enc.wins, dec.bad = nil, 0
 +			s := time.Now()
