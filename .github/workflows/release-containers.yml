@@ -1,0 +1,121 @@
+name: release containers
+# Builds the root Dockerfile for linux/amd64 and linux/arm64, each on a runner of its own architecture, runs each image,
+# and joins the two under ghcr.io/townsendmerino/goinfer:<tag> (RELEASING.md, "The container image").
+on:
+  push:
+    tags: ['v*']          # root tags only; submodule tags are backend/cuda/v* and the like
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build (empty: the ref this run is started on, never published)'
+        default: ''
+      publish:
+        description: 'Publish the image for that tag'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-containers-${{ inputs.tag || github.ref_name }}
+
+env:
+  IMAGE: ghcr.io/townsendmerino/goinfer
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      ref: ${{ steps.plan.outputs.ref }}
+      version: ${{ steps.plan.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}
+      latest: ${{ steps.plan.outputs.latest }}
+    steps:
+      - id: plan
+        env:
+          TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+          PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TAG" ]; then
+            [ "$PUBLISH" = false ] || { echo "publishing needs a tag"; exit 1; }
+            { echo "ref=$GITHUB_SHA"; echo "version=v0.0.0-ci"; echo "publish=false"; echo "latest=false"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "'$TAG' is not a release tag"; exit 1; }
+          # latest moves only to the newest release: not to a pre-release, and not back when an older tag is rebuilt.
+          newest="$(git ls-remote --refs --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" 'refs/tags/v*' \
+            | sed 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
+          latest=false; [ "$TAG" != "$newest" ] || latest=true
+          { echo "ref=refs/tags/$TAG"; echo "version=$TAG"; echo "publish=$PUBLISH"; echo "latest=$latest"; } | tee -a "$GITHUB_OUTPUT"
+
+  image:
+    name: image (${{ matrix.arch }})
+    needs: plan
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: { ref: '${{ needs.plan.outputs.ref }}' }
+      - name: build
+        run: |
+          docker build -t "$IMAGE:$VERSION-${{ matrix.arch }}" --build-arg VERSION="$VERSION" \
+            --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.version="$VERSION" \
+            --label org.opencontainers.image.revision="$(git rev-parse HEAD)" \
+            --label org.opencontainers.image.licenses=MIT .
+      - name: it is the right architecture and version, and it serves
+        run: |
+          set -euo pipefail
+          img="$IMAGE:$VERSION-${{ matrix.arch }}"
+          test "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$img")" = "linux/${{ matrix.arch }}"
+          for b in goinfer-serve goinfer-chat; do
+            v="$(docker run --rm --entrypoint "$b" "$img" -version)"; echo "$v"
+            test "$(awk 'NR==1{print $2}' <<<"$v")" = "$VERSION"
+          done
+          docker run -d --name goinfer -e GOINFER_API_KEY=ci "$img" -web
+          for _ in $(seq 30); do
+            s="$(docker inspect -f '{{.State.Health.Status}}' goinfer)"; [ "$s" = healthy ] && exit 0; sleep 2
+          done
+          docker logs goinfer; exit 1
+      - name: push this architecture
+        if: needs.plan.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$GH_TOKEN"
+          docker push "$IMAGE:$VERSION-${{ matrix.arch }}"
+
+  publish:
+    name: join the architectures under the tag
+    needs: [plan, image]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ needs.plan.outputs.latest }}
+        run: |
+          set -euo pipefail
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$GH_TOKEN"
+          tags=(-t "$IMAGE:$VERSION"); [ "$LATEST" != true ] || tags+=(-t "$IMAGE:latest")
+          docker buildx imagetools create "${tags[@]}" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          got="$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{range .Manifest.Manifests}}{{.Platform.OS}}/{{.Platform.Architecture}} {{end}}')"
+          echo "$IMAGE:$VERSION: $got"
+          for p in linux/amd64 linux/arm64; do [[ " $got " == *" $p "* ]] || { echo "no $p image"; exit 1; }; done
