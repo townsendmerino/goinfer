@@ -326,6 +326,31 @@ Refused, because each would need more than a pointer lookup: a reference out of 
 in a document where a nested `$id` re-bases it, and an assertion beside `$ref` (2020-12 applies both, which is an
 intersection).
 
+## allOf and not
+
+JSON Schema applies the branches of an `allOf` side by side; a byte-level grammar has one place in the document at a
+time, so `schema_comb.go` merges the branches into one schema first and compiles that. The merge works on the schema
+documents and not on compiled nodes because the keywords have exact intersections there (the larger minimum, the union of
+`required`) and the object's properties are then compiled once.
+
+- A property two branches declare becomes `{"allOf": [a, b]}`, merged when the compiler gets to it. Merges are kept by the
+  identity of the schemas merged, so two recursive definitions merged with each other have finitely many merged schemas,
+  and the cycle is cut at `maxSchemaDepth` as a `$ref` cycle is. `refState.below` follows the merged form, so
+  `refShape` sees the cycle.
+- A branch closed with `additionalProperties: false` beside a branch that declares another property is refused. JSON
+  Schema reads it as "that property can never be there", which is the usual mistake in extending a closed base, and
+  leaving the property out in silence would hide it.
+- `not` is supported where the complement has a grammar of its own: whole types out of a list, literals out of an enum,
+  `null`, the empty string (`minLength` 1) and a boolean. A string that is anything but `"a"` has none here.
+
+## Decimal bounds
+
+A bounded `number` is checked like a bounded integer, in units of 10^-scale, where the scale is 15 less the integer digits
+of the larger bound. An exclusive bound is then the next unit in, and no two values near the bound that the grammar can
+write round to one float64; without the digit limit, 4.99999999999999999 would pass `exclusiveMaximum: 5` here and fail it
+in every reader that parses float64s. Exponents are left out because a prefix such as `12e` has no bounded set of values
+ahead that a frame can hold. `minimum: 0` alone needs only the sign and stays unrestricted.
+
 ## Unions by first byte
 
 Written with `constrain/schema_union.go` (2026-11).
