@@ -304,3 +304,31 @@ func PyArgs(raw json.RawMessage) string {
 	}
 	return PyDumps(v)
 }
+
+// OpenAIToolJSON is a tool as apply_chat_template's tojson writes the OpenAI tool object on one line: the client's own
+// function object when it sent one, else its name, description and parameters.
+func OpenAIToolJSON(t Tool) string {
+	fn := string(t.Definition)
+	if strings.TrimSpace(fn) == "" {
+		var sb strings.Builder
+		sb.WriteString(`{"name":` + jsonQuote(t.Name))
+		if t.Description != "" {
+			sb.WriteString(`,"description":` + jsonQuote(t.Description))
+		}
+		if p := strings.TrimSpace(string(t.Parameters)); p != "" {
+			sb.WriteString(`,"parameters":` + p)
+		}
+		sb.WriteString("}")
+		fn = sb.String()
+	}
+	v, err := ParseJV([]byte(`{"type":"function","function":` + fn + `}`))
+	if err != nil {
+		return `{"type": "function", "function": {"name": ` + PyQuote(t.Name) + `}}`
+	}
+	return PyLoadsDumps(v)
+}
+
+func jsonQuote(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
+}

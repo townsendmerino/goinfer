@@ -173,7 +173,7 @@ func (t *Template) ToolCallWrapper() (prefix, suffix, argsKey string, array, ok 
 			return "", "", "", false, false
 		}
 		return "<tool_call>\n", "\n</tool_call>", "arguments", false, true
-	case "llama3":
+	case "llama3", "llama4":
 		return "", "", "parameters", false, true
 	case "mistral":
 		return "[TOOL_CALLS] ", "", "arguments", true, true

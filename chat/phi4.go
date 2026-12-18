@@ -40,9 +40,9 @@ func (phi4MiniEncoding) ParseTools(out string, _ []Tool) ([]ToolCall, string) {
 
 func (phi4MiniEncoding) ToolCallOpener() (string, bool) { return phi4.CallOpen, true }
 
-func (phi4MiniEncoding) CallsGrammar(tools []constrain.ToolSpec, _ bool) (constrain.Grammar, string, error) {
+func (phi4MiniEncoding) CallsGrammar(tools []constrain.ToolSpec, _ bool) (constrain.Grammar, []string, error) {
 	g, err := constrain.ToolCallsGrammar(phi4.CallOpen, phi4.CallClose, "arguments", true, tools)
-	return g, phi4.CallOpen, err
+	return g, []string{phi4.CallOpen}, err
 }
 
 // isPhi4Meta recognizes phi-4's released template. Phi-4-reasoning's writes the same markers around a system prompt of

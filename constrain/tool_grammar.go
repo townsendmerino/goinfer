@@ -16,9 +16,19 @@ import (
 // Used "tight when unambiguous": one candidate tool ⇒ the JSON is constrained to
 // {"name": const, <argsKey>: <that tool's parameter schema>}.
 
+// stepGrammar is a grammar toolGrammar can wrap: it advances a byte at a time, and snapshot and restore undo the steps
+// between them, one level deep.
+type stepGrammar interface {
+	Grammar
+	plainStringGrammar
+	step(b byte) bool
+	snapshot()
+	restore()
+}
+
 type toolGrammar struct {
 	prefix, suffix string
-	inner          *schemaGrammar
+	inner          stepGrammar
 	phase          int // 0 prefix, 1 json, 2 suffix, 3 done
 	ppos, spos     int
 
@@ -94,7 +104,7 @@ func (g *toolGrammar) Reset() {
 // inner schema grammar; prefix/suffix are immutable strings).
 func (g *toolGrammar) Clone() Grammar {
 	c := *g
-	c.inner = g.inner.Clone().(*schemaGrammar)
+	c.inner = g.inner.Clone().(stepGrammar)
 	return &c
 }
 
