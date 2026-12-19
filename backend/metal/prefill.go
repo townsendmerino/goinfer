@@ -141,8 +141,8 @@ type prefillState struct {
 	// GOINFER_METAL_FUSED_ATTENTION=0 or --exact-prefill falls back to pAttn.
 	pAttnFused Pipeline
 	// attention_prefill_steel, the prefill attention at the head dims steelHeadDim admits (it replaces pAttnFused there);
-	// pAttnSteel64 is its head-dim-64 instance. steelFor picks by head dim.
-	pAttnSteel, pAttnSteel64 Pipeline
+	// pAttnSteel64 and pAttnSteel96 are its instances at head dims 64 and 96. steelFor picks by head dim.
+	pAttnSteel, pAttnSteel64, pAttnSteel96 Pipeline
 	// attention_prefill_steel_split at head dims 256 and 512 (splitSteelHeadDim), where the exact kernel ran.
 	pAttnSteel256, pAttnSteel512 Pipeline
 	// attention_prefill_tiled: pAttn for a pass past prefillExactAttnMaxKeys keys (exactAttnTile).
@@ -248,6 +248,7 @@ func (r *resident) ensurePrefill() {
 		pRmsQ:   p("rmsnorm_quant_f16"),
 		pResF32: p("residual_f16_from_f32"), pZeroF32: p("zero_f32"), pResScaled: p("residual_f16_scaled"),
 		pAttnFused: p("attention_prefill_fused"), pAttnSteel: p("attention_prefill_steel"), pAttnSteel64: p("attention_prefill_steel_hd64"),
+		pAttnSteel96:  p("attention_prefill_steel_hd96"),
 		pAttnSteel256: p("attention_prefill_steel_hd256"), pAttnSteel512: p("attention_prefill_steel_hd512"), pAttnTiled: p("attention_prefill_tiled"),
 
 		pRouterGemm:       p("router_gemm_f16"),
@@ -439,21 +440,29 @@ func (r *resident) prefillAttnKernels() (fused, steel bool) {
 }
 
 // steelHeadDim reports whether attention_prefill_steel runs a layer of head dim hd. The kernel is built at 64, 80, 96 and
-// 128, but a head dim is admitted only after a model at it passes set A's pooled gate, as 128 and 64 have.
-func steelHeadDim(hd int) bool { return hd == 128 || hd == 64 }
+// 128, but a head dim is admitted only after a model at it passes a fidelity gate: set A's pooled gate for 128 and 64
+// (docs/measurements/metal-prefill-attn-2026-09-27.md, ks-night-2026-10/README.md), and for 96 the direct gate against
+// attention_prefill_fused (pf10-steel-vs-fused-gate-2026-12-18/README.md).
+func steelHeadDim(hd int) bool { return hd == 128 || hd == 96 || hd == 64 }
 
 // steelName is steelFor's kernel name.
 func steelName(hd int) string {
-	if hd == 64 {
+	switch hd {
+	case 64:
 		return "attention_prefill_steel_hd64"
+	case 96:
+		return "attention_prefill_steel_hd96"
 	}
 	return "attention_prefill_steel"
 }
 
 // steelFor is the steel pipeline for head dim hd, one of steelHeadDim's.
 func (pf *prefillState) steelFor(hd int) Pipeline {
-	if hd == 64 {
+	switch hd {
+	case 64:
 		return pf.pAttnSteel64
+	case 96:
+		return pf.pAttnSteel96
 	}
 	return pf.pAttnSteel
 }

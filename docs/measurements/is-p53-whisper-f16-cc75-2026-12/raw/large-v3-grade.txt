@@ -1,0 +1,44 @@
+
+known: 73 inputs, 1150 words; f32 / enc / f16: 73 / 73 / 73 windows, 0 / 0 / 0 fell back
+  f32    50 word errors, WER 4.348%
+  enc    50 word errors, WER 4.348%
+  f16    50 word errors, WER 4.348%
+  enc - f32: +0.000 points, one-sided 95% upper bound +0.000; texts equal 73/73, tokens equal 73/73
+  f16 - f32: +0.000 points, one-sided 95% upper bound +0.000; texts equal 73/73, tokens equal 73/73
+
+fresh: 330 inputs, 7093 words; f32 / enc / f16: 332 / 332 / 332 windows, 0 / 0 / 0 fell back
+  f32   313 word errors, WER 4.413%
+  enc   311 word errors, WER 4.385%
+  f16   313 word errors, WER 4.413%
+  enc - f32: -0.028 points, one-sided 95% upper bound +0.000; texts equal 329/330, tokens equal 329/330
+  f16 - f32: +0.000 points, one-sided 95% upper bound +0.000; texts equal 330/330, tokens equal 330/330
+
+long: 6 inputs, 1647 words; f32 / enc / f16: 30 / 30 / 30 windows, 4 / 3 / 3 fell back
+  f32   503 word errors, WER 30.540%
+  enc   499 word errors, WER 30.298%
+  f16   499 word errors, WER 30.298%
+  enc - f32: -0.243 points, one-sided 95% upper bound +0.000; texts equal 5/6, tokens equal 5/6
+  f16 - f32: -0.243 points, one-sided 95% upper bound +0.000; texts equal 5/6, tokens equal 5/6
+
+encoder, f16 against f32, cosine by position: the lowest over the windows of each window's worst / 100th worst / median
+  known: 146 windows: 0.833186 (1272-141231-0030) / 0.999986 / 0.99999968
+    f32 against itself with the input moved by f16's rounding step: -0.115583 / 0.796330
+  fresh: 668 windows: 0.634478 (4323-13259-0000) / 0.999978 / 0.99999890
+  long: 87 windows: 0.350904 (long-700) / 0.999990 / 0.99999950
+    largest activation (48.44365310668945, 'long-700', 'layer 20 mid') of 65504
+  stress: 12 windows: 0.989360 (speech-times-1000-clipped) / 0.999994 / 0.99999965
+    largest activation (46.6649284362793, 'full-scale-square-440hz-30s', 'layer 20 mid') of 65504
+
+stress inputs:
+  zeros-10s: f32: 'you' | enc: 'you' | f16: 'you'
+  one-bit-noise-10s: f32: '.' | enc: '.' | f16: '.'
+  speech-times-4: f32: 'Mr. Quilter is the apostle of the middle classes, and we are glad to w' | enc: 'Mr. Quilter is the apostle of the middle classes, and we are glad to w' | f16: 'Mr. Quilter is the apostle of the middle classes, and we are glad to w'
+  speech-times-1000-clipped: f32: 'Mr. Crater is the apostle of the middle classes, and we are glad to we' | enc: 'Mr. Crater is the apostle of the middle classes, and we are glad to we' | f16: 'Mr. Crater is the apostle of the middle classes, and we are glad to we'
+  full-scale-noise-30s: f32: 'Thank you.' | enc: 'Thank you.' | f16: 'Thank you.'
+  full-scale-square-440hz-30s: f32: 'Thank you.' | enc: 'Thank you.' | f16: 'Thank you.'
+
+texts that differ from f32's:
+  fresh 6455-66379-0003 [enc] errors 7 -> 5: 'then, and taking six' -> 'then, and take in six'
+  long long-1630 [enc and f16] errors 25 -> 21: 'its truth. We have been forced to find ways to live out the life of freedom and therefore gives rise to slavery both within its boundaries and outside. On the Prattson Heights, where he had fallen with the Flagstaff in his hand, lay Prince Andrew Bolkonsky bleeding profusely and unconsciously uttering a gentle, piteous and childlike moan. Suddenly, he' -> 'its truth. It is the act of the state which is the most important and therefore gives rise to slavery both within its boundaries and outside. On the Pratzen Heights where he had fallen with the Flagstaff in his hand lay Prince Andrew Bolkonski bleeding profusely and unconsciously uttering a gentle, piteous and childlike moan. Suddenly he'
+
+VERDICT: PASS 

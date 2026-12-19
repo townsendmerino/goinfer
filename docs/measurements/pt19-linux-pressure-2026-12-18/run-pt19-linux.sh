@@ -133,6 +133,6 @@ echo done > "$STEPF"; touch "$STOP"; sleep 3
 grep -E 'swap guard: (TRIPPED|recovered)' "$L/serve.log" | cut -c1-300
 cat "$L/watchdog.log"; cat /proc/swaps; echo "slice memory.events: $(cgv memory.events | tr '\n' ' ')"
 if [ "$SMOKE" = 1 ]; then python3 "$HERE/grade.py" "$L" --smoke | tee "$L/grade.txt"; rc=${PIPESTATUS[0]}
-else python3 "$HERE/grade.py" "$L" | tee "$L/grade.txt"; rc=0; grep -q '^PT19 GRADE: RED' "$L/grade.txt" && rc=1; fi
+else python3 "$HERE/grade.py" "$L" ${PT19_RULE:+--$PT19_RULE} | tee "$L/grade.txt"; rc=0; grep -q '^PT19 GRADE: RED' "$L/grade.txt" && rc=1; fi
 echo "PT19 end $(date '+%F %T %Z') log=$L"
 exit $rc

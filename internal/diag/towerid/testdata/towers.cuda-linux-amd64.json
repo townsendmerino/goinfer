@@ -145,7 +145,7 @@
         "input": "T=200 valid=150 n=20",
         "device": true,
         "values": 480,
-        "sha256": "a1d5065ea80a58e756b707fe828516f0d46d544b9f7b869eb8fa47966f4b4e14"
+        "sha256": "a5a3cf2bc830ee4c0d070e00c0c6958c9484311ecef83e0869c422cad7646ec7"
       },
       {
         "family": "siglip-int8",

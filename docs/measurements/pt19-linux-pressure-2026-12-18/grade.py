@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""PT19 grade (Linux): grade.py RUN_DIR [--smoke].
+"""PT19 grade (Linux): grade.py RUN_DIR [--smoke] [--zram-not-disk].
 Reads samples.tsv, requests.tsv and steps.tsv and applies README.md's outcomes: the serving rule of 2026-12-18
 (docs/code-notes/guards.md, "What trips") over the readings the guard itself takes. Prints each step and a last line
-'PT19 GRADE: <outcome>'. --smoke checks only that every field was read and nothing tripped."""
+'PT19 GRADE: <outcome>'. --smoke checks only that every field was read and nothing tripped.
+--zram-not-disk applies the rule of README.md's run 3: swap that went to zram is not disk swap, so swapout and swapin must not trip."""
 import csv, sys
 d = sys.argv[1]; smoke = "--smoke" in sys.argv
 PAGE, MiB = 4096, 1 << 20
@@ -10,6 +11,9 @@ IN_LIM, OUT_LIM, WARN_LIM, GROW_LIM_MIB, CLEAR_S, STILL_S = 32 * MiB, 128 * MiB,
 AIM = {"swapout": "out", "swapin": "in", "psi": "psi", "thrash": "any"}    # what each step is meant to trip
 S = list(csv.DictReader(open(f"{d}/samples.tsv"), delimiter="\t"))
 R = list(csv.DictReader(open(f"{d}/requests.tsv"), delimiter="\t"))
+NEWRULE = "--zram-not-disk" in sys.argv
+QUIET = ("control", "fit") + (("swapout", "swapin") if NEWRULE else ())     # the steps that must not trip
+if NEWRULE: AIM["thrash"] = "psi"
 def num(x):
     try: return float(x)
     except (TypeError, ValueError): return None
@@ -29,8 +33,10 @@ def back(i, secs):
     while j > 0 and ep[i] - ep[j - 1] <= secs: j -= 1
     return j
 def delta(i, col, secs=10.0, unit=PAGE):
+    if NEWRULE and col in ("pswpin", "pswpout"): return 0      # checked below: the disk partition's use never moved
     a, b = num(S[back(i, secs)][col]), num(S[i][col])
     return None if a is None or b is None else (b - a) * unit
+if NEWRULE and len({r["disk_swap_used_mib"] for r in S}) != 1: print("PT19 GRADE: VOID the disk partition's swap use moved"); sys.exit()
 def psi(i): return num(S[i]["max_some"]), num(S[i]["max_full"])
 def level(i):
     s, f = psi(i)
@@ -78,7 +84,7 @@ for st in csv.DictReader(open(f"{d}/steps.tsv"), delimiter="\t"):
     trips = [i for i in idx if H[i] and (i == idx[0] or not H[i - 1])]
     must = {i: set.intersection(*(readers(j, 8.0) for j in range(i - 2, i + 1))) for i in idx if i - 2 >= idx[0]}
     missed = [i for i, rs in must.items() if rs and not any(H[j] for j in idx if ep[i] - 10 <= ep[j] <= ep[i] + 10)]
-    if name in ("control", "fit"):
+    if name in QUIET:
         moved = any(readers(i) for i in idx)
         v = "ok" if not trips and not n("503") and not missed else "red-no-trip" if missed else "void-outside-load" if moved else "red-false-trip"
         results.append(v); print(f"  {v}"); continue
@@ -101,6 +107,6 @@ for st in csv.DictReader(open(f"{d}/steps.tsv"), delimiter="\t"):
 reds = [v for v in results if v.startswith("red")]; voids = [v for v in results if v.startswith("void")]
 if reds: g = "RED " + ", ".join(reds)
 elif voids: g = "VOID " + ", ".join(voids)
-elif len(results) == 6 and results == ["ok", "ok"] + ["pass"] * 4: g = "PASS (each aimed reader tripped the guard, it cleared by itself, and the controls were clean)"
+elif len(results) == 6 and results == ["ok"] * len(QUIET) + ["pass"] * (6 - len(QUIET)): g = "PASS (each aimed reader tripped the guard, it cleared by itself, and " + ("nothing else tripped)" if NEWRULE else "the controls were clean)")
 else: g = "PARTIAL " + ", ".join(results)
 print(f"PT19 GRADE: {g}")

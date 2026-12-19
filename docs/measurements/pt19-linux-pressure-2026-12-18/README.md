@@ -3,6 +3,7 @@
 **Result, 2026-12-18: run 1 PARTIAL, run 2 PASS.** In run 2 the swap-out, swap-in and PSI readers each tripped the serving guard. Every trip
 cleared by itself after about 30 s of calm, and the next request got a 200. There was no trip without a hog or with one that fitted. All of the
 swap went to zram, which is compressed RAM: **no page reached the disk partition**. § "Result" has the limits of this and two findings.
+Run 3 PASS, on the rule changed for the first finding: swap to zram no longer trips the guard, and memory stall still does.
 
 Registered 2026-12-18, before any run. It answers `docs/code-notes/guards.md` § "What has not been shown": "None of the Linux
 readers has been exercised under load on Linux hardware". Tier 1, one small model, no speed published. The scripts are adapted
@@ -128,9 +129,9 @@ its start. In `thrash`, with zswap left on, zswap also held up to 1.2 GiB, which
 a swap device 85% full and filling; the zram-only path; WARN with 64 MiB of swap I/O as the first trip; any trip of the load guard; any other
 model, or a GPU backend.
 
-### Two findings, recorded and not acted on
+### Two findings
 
-Neither breaks a rule in guards.md, so neither is graded a defect.
+Neither broke a rule in guards.md at the time, so neither is graded a defect. The first has since been acted on (run 3, below).
 
 1. **A neighbour's swapping to RAM closes a healthy server.** In `swapout` and `swapin` only the hog was over its limit. The server swapped nothing, its
    own cgroup's PSI stayed at 0.0%, and its requests took their usual 6 to 9 s until the trip. The guard then refused every request for about a minute each time,
@@ -140,3 +141,34 @@ Neither breaks a rule in guards.md, so neither is graded a defect.
    and one request took 64.0 s, against 6 to 9 s normally. PSI peaked at 6.9% and nothing tripped. A likely cause, not tested: PSI is averaged over the
    busy CPUs, so one thread waiting for a page while 15 others run reads about 6%. The server's per-request memory check did act, answering
    413 to the next 23 requests.
+
+## Run 3, registered 2026-12-18 before it runs: the rule after finding 1
+
+The maintainer approved a change for finding 1 on 2026-12-18: with zram beside a disk partition, the serving guard's I/O-rate trips read the
+partition's own counters and its 4,096 MB trip the partition's own use. Run 3 is the same script, steps, hog, limits and caps, on the `serve` built
+from the branch that makes the change. It is graded with `grade.py --zram-not-disk`.
+
+- **Must hold:** the startup line names the partition; `control`, `fit`, `swapout` and `swapin` do not trip and answer no 503; `psi` and
+  `thrash` trip on PSI, clear by themselves within 35 s of calm, and the next request gets a 200.
+- **Red:** a trip in any of the first four; no trip in `psi` or `thrash` while PSI is past its threshold in three samples in a row; no clear; no 200.
+  If `thrash` does not pass the PSI threshold it is `not-reached`, and the run is PARTIAL.
+- **Void** as before, and also if the disk partition's swap use moves during the run.
+- The grader's new mode was checked against run 2, which ran under the old rule: it grades `swapout` and `swapin` there `red-false-trip`.
+
+### Run 3, 2026-12-18 23:01 to 23:13 PST: PASS (`results-3/`)
+
+`serve` built at `88388f0bb`; load average 4.0 and 57 GiB available at the start; the exclusive timing lock; `GOINFER_SWAP_GUARD` unset. The guard
+said "active disk swap I/O (on nvme0n1p4; zram is not counted)". The partition held 69.2 MiB in every sample. `/health` went unread in one sample of 720.
+
+| step | highest 10 s swap-in, swap-out, all to zram | highest PSI some | guard | requests |
+|---|---|---|---|---|
+| control | 0, 0 | 0% | no trip | 8, all 200 |
+| fit | 0, 0 | 0% | no trip | 13, all 200 |
+| swapout | 8.2 MiB, 309.7 MiB | 2.0% | no trip | 20, all 200, 4.5 to 8.4 s |
+| swapin | 51.6 MiB, 110.5 MiB | 0.8% | no trip | 18, all 200, 5.7 to 8.8 s |
+| psi | 0, 0 | 55.3% | tripped by PSI at 16.5%, cleared 73 s after the kill, then a 200 | 10 of 80 got 200 |
+| thrash | 1,861 MiB, 2,815 MiB | 66.3% | tripped by PSI at 14.9%, cleared 75 s after the kill, then a 200 | 8 of 99 got 200 |
+
+`swapout` and `swapin` passed the old rule's limits (128 MiB out; 32 MiB in, with some out), so the change is what kept the server open: `grade.py`
+without `--zram-not-disk` grades these two steps `red-no-trip`. Swap to a real disk is still not shown: the partition's counters have not been seen
+to trip the guard outside unit tests.

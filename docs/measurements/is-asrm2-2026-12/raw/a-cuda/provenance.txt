@@ -1,0 +1,26 @@
+date: 2026-12-18 23:25:25 PST
+7.3.4-202.nobara.fc44.x86_64
+driver: 620.70.06
+cpu boost 1, governor powersave, preference balance_performance
+NVIDIA GeForce RTX 2070 SUPER, 8192 MiB, 535 MiB, 56.66, 1950 MHz
+gpu compute apps:
+2110, 117 MiB, /usr/bin/kwin_wayland
+goinfer a7ab2d1e3
+a3e2fa8685c4b595a4c70a120751459e294a892c3d10b36dc9a0ca00e299e314  /home/francis/goinfer-work/is-asrm2/bin/serve-cuda-a7ab2d1e3
+/home/francis/goinfer-work/is-asrm2/bin/serve-cuda-a7ab2d1e3: go1.27.2
+	build	vcs.revision=a7ab2d1e34218ad6fb9ef9d28d857acf175282c5
+	build	vcs.time=2026-12-19T07:17:19Z
+	build	vcs.modified=false
+a4497fdb2463342a1864c813495301b1ced5c8ebc4f66074ab3bd9c412950e1d  /home/francis/goinfer-work/is-asrm2/bin/serve-cpu-a7ab2d1e3
+/home/francis/goinfer-work/is-asrm2/bin/serve-cpu-a7ab2d1e3: go1.27.2
+	build	vcs.revision=a7ab2d1e34218ad6fb9ef9d28d857acf175282c5
+	build	vcs.time=2026-12-19T07:17:19Z
+	build	vcs.modified=false
+whisper.cpp 96ec4d9823e9d0211944172da35f9f29134af990
+llama.cpp 7b923e60af99239b876f33c192b736623ab573cf
+-rw-r--r-- 1 francis francis  378575648 Dec 17 08:26 /home/francis/models/is-b6-peers/qwen3-asr-0.6b-gguf/mmproj-qwen3-asr-0.6b.gguf
+-rw-r--r-- 1 francis francis 1509343584 Dec 17 08:25 /home/francis/models/is-b6-peers/qwen3-asr-0.6b-gguf/qwen3-asr-0.6b.gguf
+-rw-r--r-- 1 francis francis 1329130944 Dec 17 08:29 /home/francis/models/is-b6-peers/voxtral-mini-3b-2507-gguf/mmproj-voxtral-mini-3b-2507.gguf
+-rw-r--r-- 1 francis francis 8037047552 Dec 17 08:29 /home/francis/models/is-b6-peers/voxtral-mini-3b-2507-gguf/voxtral-mini-3b-2507.gguf
+-rw-r--r-- 1 francis francis 1624555275 Dec 17 08:45 /home/francis/models/is-b6-peers/whisper-large-v3-turbo-ggml/ggml-model.bin
+-rw-r--r-- 1 francis francis  487601984 Dec 17 08:24 /home/francis/models/is-b6-peers/whisper-small-ggml/ggml-model.bin

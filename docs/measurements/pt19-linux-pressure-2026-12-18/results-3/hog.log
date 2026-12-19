@@ -1,0 +1,11 @@
+HOG pid=630632 filled 1024 MiB in 5.5s; a page compresses to 100% (zlib)
+HOG at 1024 MiB after 5.5s
+HOG pid=631151 filled 900 MiB in 2.5s; a page compresses to 100% (zlib)
+HOG at 2700 MiB after 79.1s
+HOG pid=631864 filled 900 MiB in 2.6s; a page compresses to 100% (zlib)
+HOG at 1300 MiB after 42.9s
+HOG pid=632553 filled 4573 MiB in 14.6s; a page compresses to 100% (zlib)
+HOG at 4573 MiB after 14.6s
+HOG started 16 readers at 16.3s
+HOG pid=633166 filled 5945 MiB in 20.6s; a page compresses to 100% (zlib)
+HOG at 5945 MiB after 20.6s

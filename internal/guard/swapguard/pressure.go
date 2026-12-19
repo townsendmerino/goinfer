@@ -204,14 +204,16 @@ type PressureEvaluator struct {
 
 	hasBase    bool
 	swapBase   int64 // backstop baseline
+	hasLow     bool
 	swapLow    int64 // low-water mark for the full-swap trip
 	hasSelf    bool
 	selfBase   int64
 	warnStreak int
 	io, used   swapWindow
+	ioSource   string // the PressureSample.SwapIOSource that io's readings come from
 
 	// Which signals have ever answered: one that has and now does not blocks recovery.
-	seenLevel, seenIO, seenPSI, seenSwap bool
+	seenLevel, seenIO, seenPSI, seenSwap, seenDiskUsed bool
 
 	tripped      bool
 	tripReason   string
@@ -234,7 +236,7 @@ func NewPressureEvaluator(cfg PressureConfig) *PressureEvaluator {
 // Returns true if the evaluator was tripped (so the caller should fire OnResume once).
 func (e *PressureEvaluator) Rebaseline() bool {
 	was := e.tripped
-	*e = PressureEvaluator{cfg: e.cfg, seenLevel: e.seenLevel, seenIO: e.seenIO, seenPSI: e.seenPSI, seenSwap: e.seenSwap}
+	*e = PressureEvaluator{cfg: e.cfg, seenLevel: e.seenLevel, seenIO: e.seenIO, seenPSI: e.seenPSI, seenSwap: e.seenSwap, seenDiskUsed: e.seenDiskUsed}
 	return was
 }
 
@@ -254,14 +256,20 @@ func (e *PressureEvaluator) Observe(now time.Time, s probe.PressureSample) (Pres
 
 	var deltaIn, deltaOut, deltaUsed int64
 	if s.SwapIOKnown {
+		if s.SwapIOSource != e.ioSource { // another device's running totals: a difference across the change means nothing
+			e.io, e.ioSource = nil, s.SwapIOSource
+		}
 		deltaIn, deltaOut = e.io.add(swapPoint{t: now, a: s.SwapInBytes, b: s.SwapOutBytes}, e.cfg.RateWindow)
 	}
 	if s.SwapKnown {
 		deltaUsed, _ = e.used.add(swapPoint{t: now, a: s.SwapUsedBytes}, e.cfg.RateWindow)
-		if !e.hasBase {
-			e.swapBase, e.swapLow, e.hasBase = s.SwapUsedBytes, s.SwapUsedBytes, true
+		if !e.hasLow {
+			e.swapLow, e.hasLow = s.SwapUsedBytes, true
 		}
 		e.swapLow = min(e.swapLow, s.SwapUsedBytes)
+	}
+	if used, ok := e.backstopUsed(s); ok && !e.hasBase {
+		e.swapBase, e.hasBase = used, true
 	}
 	if s.SelfSwapKnown && !e.hasSelf {
 		e.selfBase, e.hasSelf = s.SelfSwapBytes, true
@@ -300,12 +308,28 @@ func (e *PressureEvaluator) Observe(now time.Time, s probe.PressureSample) (Pres
 	e.tripped, e.tripReason, e.hasCalmSince = false, "", false
 	// What is in swap now is the new zero: the next trip needs new growth.
 	if s.SwapKnown {
-		e.swapBase, e.swapLow = s.SwapUsedBytes, s.SwapUsedBytes
+		e.swapLow = s.SwapUsedBytes
+	}
+	if used, ok := e.backstopUsed(s); ok {
+		e.swapBase = used
 	}
 	if s.SelfSwapKnown {
 		e.selfBase = s.SelfSwapBytes
 	}
 	return EventResume, prev
+}
+
+// backstopUsed is the swap in use that the backstop measures growth of. Serving counts the disk devices alone where the probe
+// tells them apart, because zram is RAM; once it has, a poll that cannot is no reading, not a return to the larger total.
+// A load counts all of it.
+func (e *PressureEvaluator) backstopUsed(s probe.PressureSample) (int64, bool) {
+	if e.cfg.Mode == PressureModeServing {
+		e.seenDiskUsed = e.seenDiskUsed || s.DiskSwapUsedKnown
+		if e.seenDiskUsed {
+			return s.DiskSwapUsedBytes, s.DiskSwapUsedKnown
+		}
+	}
+	return s.SwapUsedBytes, s.SwapKnown
 }
 
 func swapFullness(s probe.PressureSample) float64 {
@@ -349,9 +373,9 @@ func (e *PressureEvaluator) checkTrip(s probe.PressureSample, deltaIn, deltaOut 
 			return fmt.Sprintf("this process's swap (VmSwap, with descendants) grew +%.1f MiB over baseline", float64(growth)/(1<<20))
 		}
 	}
-	if s.SwapKnown && e.hasBase && e.cfg.BackstopLimit > 0 {
-		if growth := s.SwapUsedBytes - e.swapBase; growth > e.cfg.BackstopLimit {
-			return fmt.Sprintf("system disk swap grew +%.1f MiB over baseline (%.1f MiB used now)", float64(growth)/(1<<20), float64(s.SwapUsedBytes)/(1<<20))
+	if used, ok := e.backstopUsed(s); ok && e.hasBase && e.cfg.BackstopLimit > 0 {
+		if growth := used - e.swapBase; growth > e.cfg.BackstopLimit {
+			return fmt.Sprintf("system disk swap grew +%.1f MiB over baseline (%.1f MiB used now)", float64(growth)/(1<<20), float64(used)/(1<<20))
 		}
 	}
 	return ""
@@ -402,7 +426,11 @@ func PressureBanner(cfg PressureConfig, first probe.PressureSample) string {
 	case cfg.NoIORateTrips:
 		trips += fmt.Sprintf(", or system swap +%d MiB over baseline (no per-process swap reading)", cfg.BackstopLimit>>20)
 	default:
-		trips += fmt.Sprintf(", active disk swap I/O, or system disk swap +%d MiB", cfg.BackstopLimit>>20)
+		on := ""
+		if first.SwapIOSource != "" {
+			on = " (on " + first.SwapIOSource + "; zram is not counted)"
+		}
+		trips += fmt.Sprintf(", active disk swap I/O%s, or system disk swap +%d MiB", on, cfg.BackstopLimit>>20)
 	}
 	if cfg.Mode == PressureModeLoad {
 		return fmt.Sprintf("%s (poll %s)", trips, LoadPollInterval)

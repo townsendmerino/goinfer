@@ -1,5 +1,7 @@
 # Qwen3-ASR on CUDA against llama.cpp: 3.4 times its old speed, still BEHIND at about a quarter of llama.cpp's
 
+**Superseded, 2026-12-18:** with its whole encoder on the GPU the same cell reads r = 1.720, AHEAD: [`../is-asrm2-2026-12/RESULTS.md`](../is-asrm2-2026-12/RESULTS.md). This page stays as measured.
+
 Run 2026-12-18, 11:47 to 11:55 PST, under [`REGISTRATION.md`](REGISTRATION.md). Graded by IS-B6's `grade.py`, unchanged; its output and every
 pass are in [`raw/grade.txt`](raw/grade.txt).
 

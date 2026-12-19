@@ -1,0 +1,17 @@
+control: 60 samples, requests 8 (200: 8, 503: 0, no answer: 0); highest PSI avg10 some/full: judged 0.0/0.0, slice 0.0/0.0, server's own 0.0/0.0, system 0.0/0.0; highest 10 s swap-in 0.0 MiB, swap-out 0.0 MiB; server VmSwap 0 MiB
+  ok
+fit: 97 samples, requests 13 (200: 13, 503: 0, no answer: 0); highest PSI avg10 some/full: judged 0.0/0.0, slice 0.0/0.0, server's own 0.0/0.0, system 0.0/0.0; highest 10 s swap-in 0.0 MiB, swap-out 0.0 MiB; server VmSwap 0 MiB
+  ok
+swapout: 127 samples, requests 20 (200: 20, 503: 0, no answer: 0); highest PSI avg10 some/full: judged 2.0/2.0, slice 2.0/2.0, server's own 0.0/0.0, system 1.8/1.8; highest 10 s swap-in 0.0 MiB, swap-out 0.0 MiB; server VmSwap 0 MiB
+  ok
+swapin: 126 samples, requests 18 (200: 18, 503: 0, no answer: 0); highest PSI avg10 some/full: judged 0.8/0.8, slice 0.7/0.7, server's own 0.0/0.0, system 0.8/0.8; highest 10 s swap-in 0.0 MiB, swap-out 0.0 MiB; server VmSwap 0 MiB
+  ok
+psi: 157 samples, requests 80 (200: 10, 503: 70, no answer: 0); highest PSI avg10 some/full: judged 55.3/55.0, slice 55.3/55.0, server's own 32.5/32.5, system 52.7/52.2; highest 10 s swap-in 0.0 MiB, swap-out 0.0 MiB; server VmSwap 0 MiB
+  trip 23:08:32, cleared 23:10:00 by itself, 73 s after the trip and the kill, after 31 s of calm; 200 after clear: True: swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers
+  first trip by 'psi', aimed at 'psi'; readers past a threshold within 10 s of it: ['psi']
+  pass
+thrash: 150 samples, requests 99 (200: 8, 503: 91, no answer: 0); highest PSI avg10 some/full: judged 66.3/66.3, slice 66.3/66.3, server's own 12.8/12.6, system 62.7/62.7; highest 10 s swap-in 0.0 MiB, swap-out 0.0 MiB; server VmSwap 161 MiB
+  trip 23:11:06, cleared 23:12:38 by itself, 75 s after the trip and the kill, after 32 s of calm; 200 after clear: True: swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers
+  first trip by 'psi', aimed at 'psi'; readers past a threshold within 10 s of it: ['psi']
+  pass
+PT19 GRADE: PASS (each aimed reader tripped the guard, it cleared by itself, and nothing else tripped)

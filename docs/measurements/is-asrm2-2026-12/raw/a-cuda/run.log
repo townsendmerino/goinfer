@@ -1,0 +1,44 @@
+IS-ASRM2 run cuda start 2026-12-18 23:25:24 PST loadavg 3.31 8.04 10.87 1/1556 646540 out /home/francis/goinfer-logs/is-asrm2-2026-12/20261218T2325-run-cuda
+immich_server
+immich_machine_learning
+immich_redis Up 5 days (healthy)
+immich_postgres Up 5 days
+IS-B6 preflight start 2026-12-18 23:25:25 PST goinfer a7ab2d1e3 peers {'whisper.cpp': 'v1.9.6 96ec4d9823e9d0211944172da35f9f29134af990', 'llama.cpp': 'v1.2.0 7b923e60af99239b876f33c192b736623ab573cf'} load 3.31 8.04 10.87 1/1558 646634
+gpu compute apps at start: [(2110, 117, '/usr/bin/kwin_wayland')]
+SMOKE PASS pre-whisper-small-cuda-G 23:25:25-23:25:28 load 3.12 memavail 58868 MiB outside -0.16 cores | rtf 23.006 wall 0.255 s | hwm 1275 MiB gpu 1622 MiB | ok
+SMOKE PASS pre-whisper-large-v3-turbo-cuda-G 23:25:28-23:25:37 load 2.71 memavail 55697 MiB outside -0.12 cores | rtf 24.144 wall 0.242 s | hwm 5138 MiB gpu 2034 MiB | ok
+SMOKE PASS pre-qwen3-asr-0.6b-cuda-G 23:25:37-23:25:42 load 2.82 memavail 58128 MiB outside -0.25 cores | rtf 49.787 wall 0.118 s | hwm 1862 MiB gpu 5158 MiB | ok
+SMOKE PASS pre-voxtral-mini-3b-cuda-G 23:25:42-23:25:57 load 2.33 memavail 56195 MiB outside -0.06 cores | rtf 3.635 wall 1.611 s | hwm 6422 MiB gpu 6458 MiB | ok
+PREFLIGHT END 0.5 min errors 0
+  pre-whisper-small-cuda-G: as registered: encoder cuda (weights resident, f32), decoder cuda (weights resident, f32)
+  pre-whisper-large-v3-turbo-cuda-G: as registered: encoder cuda (weights resident, f16), decoder cuda (weights resident, f16)
+  pre-qwen3-asr-0.6b-cuda-G: as registered: int8 head, encoder ['cuda (the front end and projector too)'], decode {'on the resident path (prefill resident)': 2}, encoder step 0.0 s of the timed clips
+  pre-voxtral-mini-3b-cuda-G: as registered: int8 head, encoder ['cuda (layers streamed from host, one at a time, f32)'], decode {'on the resident path (prefill resident)': 2}, encoder step 0.8 s of the timed clips
+IS-B6 run start 2026-12-18 23:25:58 PST goinfer a7ab2d1e3 peers {'whisper.cpp': 'v1.9.6 96ec4d9823e9d0211944172da35f9f29134af990', 'llama.cpp': 'v1.2.0 7b923e60af99239b876f33c192b736623ab573cf'} load 2.33 7.27 10.51 1/1557 647051
+gpu compute apps at start: [(2110, 117, '/usr/bin/kwin_wayland')]
+CELL whisper-small cuda: G P P G, 0.0 min
+PASS whisper-small-cuda-G1 23:25:58-23:26:19 load 2.15 memavail 58922 MiB outside -0.24 cores | rtf 26.693 wall 18.021 s | hwm 1277 MiB gpu 1622 MiB | ok
+PASS whisper-small-cuda-P2 23:26:19-23:26:28 load 2.19 memavail 58814 MiB outside 0.03 cores | rtf 72.18 wall 6.664 s | hwm 640 MiB gpu 892 MiB | ok
+PASS whisper-small-cuda-P3 23:26:28-23:26:37 load 1.93 memavail 58837 MiB outside 0.01 cores | rtf 72.356 wall 6.648 s | hwm 639 MiB gpu 892 MiB | ok
+PASS whisper-small-cuda-G4 23:26:37-23:26:59 load 1.78 memavail 58963 MiB outside -0.22 cores | rtf 26.618 wall 18.072 s | hwm 1276 MiB gpu 1622 MiB | ok
+CELL whisper-large-v3-turbo cuda: G P P G, 1.0 min
+PASS whisper-large-v3-turbo-cuda-G1 23:26:59-23:27:25 load 1.84 memavail 55718 MiB outside -0.15 cores | rtf 27.883 wall 17.252 s | hwm 5978 MiB gpu 2164 MiB | ok
+PASS whisper-large-v3-turbo-cuda-P2 23:27:25-23:27:40 load 1.6 memavail 58840 MiB outside 0.02 cores | rtf 41.059 wall 11.716 s | hwm 646 MiB gpu 1968 MiB | ok
+PASS whisper-large-v3-turbo-cuda-P3 23:27:40-23:27:54 load 1.47 memavail 58835 MiB outside 0.01 cores | rtf 40.977 wall 11.739 s | hwm 645 MiB gpu 1968 MiB | ok
+PASS whisper-large-v3-turbo-cuda-G4 23:27:54-23:28:20 load 1.33 memavail 55713 MiB outside -0.16 cores | rtf 27.863 wall 17.264 s | hwm 5984 MiB gpu 2164 MiB | ok
+CELL qwen3-asr-0.6b cuda: G P P G, 2.4 min
+PASS qwen3-asr-0.6b-cuda-G1 23:28:20-23:28:34 load 1.46 memavail 58221 MiB outside -0.18 cores | rtf 54.587 wall 8.812 s | hwm 2436 MiB gpu 5182 MiB | ok
+PASS qwen3-asr-0.6b-cuda-P2 23:28:34-23:28:51 load 1.28 memavail 58679 MiB outside -0.0 cores | rtf 31.879 wall 15.089 s | hwm 2102 MiB gpu 2722 MiB | ok
+PASS qwen3-asr-0.6b-cuda-P3 23:28:51-23:29:09 load 1.35 memavail 58691 MiB outside -0.0 cores | rtf 31.86 wall 15.099 s | hwm 2098 MiB gpu 2722 MiB | ok
+PASS qwen3-asr-0.6b-cuda-G4 23:29:09-23:29:23 load 1.49 memavail 58147 MiB outside -0.18 cores | rtf 55.036 wall 8.74 s | hwm 2464 MiB gpu 5166 MiB | ok
+RUN END 3.4 min; goinfer passes with an error: 0
+PASS voxtral-mini-3b-cuda-V1 23:29:23-23:31:37 load 1.44 memavail 56307 MiB outside -0.03 cores | rtf 4.016 wall 119.77 s | hwm 8360 MiB gpu 6458 MiB | ok
+ALL PASSES END 2026-12-18 23:31:37 PST; goinfer errors 0
+IS-ASRM2 run cuda end 2026-12-18 23:31:37 PST rc=0; cells: /home/francis/goinfer-logs/is-asrm2-2026-12/20261218T2325-run-cuda/cells.jsonl
+immich_server
+immich_machine_learning
+immich_machine_learning Up 5 days
+immich_redis Up 5 days (healthy)
+immich_postgres Up 5 days
+immich_server Up 5 days
+immich resumed 2026-12-18 23:31:37 PST

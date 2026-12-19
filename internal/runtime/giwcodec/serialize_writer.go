@@ -203,6 +203,12 @@ func (w *Writer) WeightMatKind(m *linalg.WeightMat, eligible bool) {
 		w.BytesField(raw)
 		return
 	}
+	if m.Kind() == linalg.KindQ8_0 {
+		if w.Err == nil {
+			w.Err = fmt.Errorf("decoder: a %dx%d tensor is held as native %s (a direct q4k load keeps the file's blocks), which no .giw carries; transcode the file, or load it at int8int8 to write one", m.Rows(), m.Cols(), m.Kind())
+		}
+		return
+	}
 	if linalg.IsGGMLKind(m.Kind()) {
 		if w.Err == nil {
 			w.Err = fmt.Errorf("decoder: a %dx%d tensor is held as native %s (NativeExperts and NativeDense keep the file's blocks), which no .giw carries; load without them to write one", m.Rows(), m.Cols(), m.Kind())

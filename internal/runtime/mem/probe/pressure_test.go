@@ -2,6 +2,7 @@ package probe
 
 import (
 	"io/fs"
+	"maps"
 	"runtime"
 	"testing"
 )
@@ -28,18 +29,76 @@ func TestParseLinuxVMStatSwapIO(t *testing.T) {
 	}
 }
 
-func TestParseLinuxSwapsZramOnly(t *testing.T) {
-	zramOnly := "Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n/dev/zram0                              partition\t8388604\t\t512000\t\t100\n"
-	if z, has := parseLinuxSwapsZramOnly(zramOnly); !z || !has {
-		t.Errorf("zram only = (%v, %v), want (true, true)", z, has)
+const (
+	swapsHeader = "Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n"
+	swapsZram   = "/dev/zram0                              partition\t8388604\t\t4423396\t\t100\n"
+	swapsPart   = "/dev/nvme0n1p4                          partition\t72368060\t70952\t\t-1\n"
+	swapsWhole  = "/dev/dm-1                               partition\t8388604\t\t1024\t\t-2\n"
+	swapsFile   = "/swapfile                               file\t\t8388604\t\t2048\t\t-2\n"
+)
+
+func TestParseLinuxSwaps(t *testing.T) {
+	for _, tc := range []struct {
+		name, text string
+		ok         bool
+		zramOnly   bool
+		diskUsed   int64
+	}{
+		{"no swap", swapsHeader, true, false, 0},
+		{"zram only", swapsHeader + swapsZram, true, true, 0},
+		{"zram beside a partition", swapsHeader + swapsZram + swapsPart, true, false, 70952 << 10},
+		{"zram beside a file and a partition", swapsHeader + swapsZram + swapsFile + swapsPart, true, false, 73000 << 10},
+		{"a line that does not parse", swapsHeader + "/dev/sda2 partition 100\n", false, false, 0},
+	} {
+		devs, ok := parseLinuxSwaps(tc.text)
+		if ok != tc.ok || linuxZramOnly(devs) != tc.zramOnly || linuxDiskSwapUsed(devs) != tc.diskUsed {
+			t.Errorf("%s: ok %v, zram only %v, disk used %d; want %v, %v, %d", tc.name, ok, linuxZramOnly(devs), linuxDiskSwapUsed(devs), tc.ok, tc.zramOnly, tc.diskUsed)
+		}
 	}
-	mixed := zramOnly + "/swapfile                               file\t\t8388604\t\t0\t\t-2\n"
-	if z, has := parseLinuxSwapsZramOnly(mixed); z || !has {
-		t.Errorf("mixed zram+file = (%v, %v), want (false, true)", z, has)
+}
+
+// With zram active, only the disk partitions' own counters are read, and anything that cannot be told apart keeps the
+// system-wide count (ok false).
+func TestLinuxDiskSwapIO(t *testing.T) {
+	const (
+		part  = "/sys/class/block/nvme0n1p4"
+		whole = "/sys/class/block/dm-1"
+		stat  = "   80064        0   643870    10255   192639    75642 14639376  1805021        0    85548  1815276\n"
+	)
+	sys := map[string]string{part + "/partition": "4\n", part + "/../queue/iostats": "1\n", part + "/stat": stat,
+		whole + "/queue/iostats": "1\n", whole + "/stat": "1 0 10 0 1 0 20 0 0 0 0\n"}
+	with := func(k, v string) map[string]string {
+		m := maps.Clone(sys)
+		if m[k] = v; v == "" {
+			delete(m, k)
+		}
+		return m
 	}
-	none := "Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n"
-	if z, has := parseLinuxSwapsZramOnly(none); z || has {
-		t.Errorf("no swap = (%v, %v), want (false, false)", z, has)
+	for _, tc := range []struct {
+		name, swaps string
+		files       map[string]string
+		in, out     int64
+		source      string
+		ok          bool
+	}{
+		{"zram beside a partition", swapsZram + swapsPart, sys, 643870 * 512, 14639376 * 512, "nvme0n1p4", true},
+		{"zram beside two devices", swapsZram + swapsPart + swapsWhole, sys, 643880 * 512, 14639396 * 512, "nvme0n1p4,dm-1", true},
+		{"no zram", swapsPart, sys, 0, 0, "", false},
+		{"zram only", swapsZram, sys, 0, 0, "", false},
+		{"zram beside a swap file", swapsZram + swapsFile, sys, 0, 0, "", false},
+		{"the disk keeps no statistics", swapsZram + swapsPart, with(part+"/../queue/iostats", "0\n"), 0, 0, "", false},
+		{"the counters cannot be read", swapsZram + swapsPart, with(part+"/stat", ""), 0, 0, "", false},
+	} {
+		devs, _ := parseLinuxSwaps(swapsHeader + tc.swaps)
+		in, out, source, ok := linuxDiskSwapIO(devs, func(p string) (string, error) {
+			if v, ok := tc.files[p]; ok {
+				return v, nil
+			}
+			return "", fs.ErrNotExist
+		})
+		if in != tc.in || out != tc.out || source != tc.source || ok != tc.ok {
+			t.Errorf("%s: (%d, %d, %q, %v), want (%d, %d, %q, %v)", tc.name, in, out, source, ok, tc.in, tc.out, tc.source, tc.ok)
+		}
 	}
 }
 

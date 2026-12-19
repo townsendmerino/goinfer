@@ -39,7 +39,16 @@ func readPressure() (PressureSample, bool) {
 		anyOK = true
 	}
 	if raw, err := os.ReadFile("/proc/swaps"); err == nil {
-		s.ZramOnly, _ = parseLinuxSwapsZramOnly(string(raw))
+		if devs, ok := parseLinuxSwaps(string(raw)); ok {
+			s.ZramOnly = linuxZramOnly(devs)
+			s.DiskSwapUsedBytes, s.DiskSwapUsedKnown = linuxDiskSwapUsed(devs), true
+			if inB, outB, source, ok := linuxDiskSwapIO(devs, func(p string) (string, error) {
+				raw, err := os.ReadFile(p)
+				return string(raw), err
+			}); ok {
+				s.SwapInBytes, s.SwapOutBytes, s.SwapIOSource, s.SwapIOKnown = inB, outB, source, true
+			}
+		}
 	}
 	s.Level = classifyLinuxPressure(s.PSISomeAvg10, s.PSIFullAvg10, s.PSIKnown, s.SwapKnown)
 	return s, anyOK
