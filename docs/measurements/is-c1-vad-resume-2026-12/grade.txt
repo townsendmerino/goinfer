@@ -1,0 +1,32 @@
+(1) clean: 2939 clips, 33 speakers, 52343 reference words
+  WER off 8.968%  on 8.903%  (4694 and 4660 edits)
+  difference -0.065 pts (bar <= +0.10); 95% interval by speaker [-0.313, +0.148] (upper end, bar <= +0.20)
+  clips losing a first or last reference word: off 70  on 80  difference +0.34% of clips (bar <= +0.50%); with VAD on only 25, off only 15
+  texts byte-identical between arms: 2052/2939
+  clips with no text: off 0  on 0
+  the 20 clips that got the most worse (edits off, on): 367-293981-0018 3,23, 2033-164916-0004 2,14, 7105-2330-0004 42,51, 5764-299665-0094 0,8, 2609-157645-0005 3,9, 2414-159411-0005 4,9, 5764-299665-0047 9,14, 5764-299665-0075 0,5, 5764-299665-0089 6,11, 1998-29455-0038 1,5, 3997-180297-0013 2,6, 4852-28312-0026 3,7, 4852-28312-0029 1,5, 533-131556-0006 3,7, 6128-63240-0013 10,14, 1998-15444-0026 4,7, 1998-29454-0036 2,5, 2414-128292-0021 4,7, 3005-163389-0006 0,3, 3005-163390-0029 0,3
+
+(2) quiet: 384 clips, 9775 reference words
+  clips with an invented run of 3 words or more: off 72  on 7 (bar: on <= off / 2)
+  lost reference words: off 126  on 190 (bar: on <= off x 1.10)
+  inserted words: off 3367  on 121
+  clips with the run, VAD on: ['r009-8188-269290-0019+7902-96595-0017-120s-noise0.003', 'r071-6128-63240-0013-120s-noise0.03', 'r090-2609-156975-0016-60s-noise0.01', 'r136-5764-299665-0024-60s-zeros', 'r142-7975-280063-0003-120s-noise0.01', 'r161-2609-157645-0005-60s-noise0.003', 'r363-4852-28312-0016+4852-28319-0024-30s-noise0.03']
+  clips with an invented run, off/on, by gap and fill:
+    30s noise0.003   0/0 of 32
+    30s noise0.01    1/0 of 32
+    30s noise0.03    3/1 of 32
+    30s zeros        0/0 of 32
+    60s noise0.003   7/1 of 32
+    60s noise0.01    14/1 of 32
+    60s noise0.03    8/0 of 32
+    60s zeros        2/1 of 32
+    120s noise0.003  11/1 of 32
+    120s noise0.01   13/1 of 32
+    120s noise0.03   11/1 of 32
+    120s zeros       2/0 of 32
+met     clean difference
+met     clean interval
+met     clean edge words
+met     quiet invented runs
+NOT MET quiet lost words
+VERDICT (whisper-small, CUDA, greedy): AMBIGUOUS -> parked

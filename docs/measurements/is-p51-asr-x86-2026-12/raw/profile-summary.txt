@@ -1,0 +1,278 @@
+
+== small-gdef clips 15 procs 32 audio 145.2 s total 52017 ms
+   mel                        64   0.1%
+     d.step                15026  28.9%
+     d.crosskv              4853   9.3%
+     d.prompt               1643   3.2%
+     d.rules                 666   1.3%
+     dec.linear             9672  18.6%
+     dec.head               3004   5.8%
+     dec.crossattn          2532   4.9%
+     dec.gelu                889   1.7%
+     dec.selfattn            480   0.9%
+     dec.norm                 77   0.1%
+     enc.linear            12778  24.6%
+     enc.attn.matmul        6772  13.0%
+     enc.norm               5350  10.3%
+     enc.attn.softmax       1967   3.8%
+     enc.attn.copy          1729   3.3%
+     enc.conv                665   1.3%
+     enc.gelu                353   0.7%
+   windows 16 attempts 16 tokens 493 detect 333.109
+
+== small-g16 clips 3 procs 16 audio 28.2 s total 8455 ms
+   mel                        12   0.1%
+     d.step                 2724  32.2%
+     d.crosskv               696   8.2%
+     d.prompt                195   2.3%
+     d.rules                 134   1.6%
+     dec.linear             1736  20.5%
+     dec.head                548   6.5%
+     dec.crossattn           448   5.3%
+     dec.gelu                137   1.6%
+     dec.selfattn             36   0.4%
+     dec.norm                 11   0.1%
+     enc.linear             1973  23.3%
+     enc.attn.matmul        1167  13.8%
+     enc.norm                747   8.8%
+     enc.attn.softmax        400   4.7%
+     enc.attn.copy           263   3.1%
+     enc.gelu                 65   0.8%
+     enc.conv                 57   0.7%
+   windows 3 attempts 3 tokens 99 detect 233.503
+
+== small-g8 clips 3 procs 8 audio 28.2 s total 7931 ms
+   mel                        20   0.3%
+     d.step                 2786  35.1%
+     d.crosskv               425   5.4%
+     d.prompt                194   2.4%
+     d.rules                 130   1.6%
+     dec.linear             1726  21.8%
+     dec.head                611   7.7%
+     dec.crossattn           458   5.8%
+     dec.gelu                135   1.7%
+     dec.selfattn             36   0.5%
+     dec.norm                 11   0.1%
+     enc.linear             2087  26.3%
+     enc.attn.matmul        1058  13.3%
+     enc.attn.softmax        473   6.0%
+     enc.norm                388   4.9%
+     enc.attn.copy           204   2.6%
+     enc.gelu                 81   1.0%
+     enc.conv                 65   0.8%
+   windows 3 attempts 3 tokens 99 detect 178.307
+
+== small-g4 clips 3 procs 4 audio 28.2 s total 8666 ms
+   mel                        32   0.4%
+     d.step                 2774  32.0%
+     d.crosskv               540   6.2%
+     d.prompt                191   2.2%
+     d.rules                 128   1.5%
+     dec.linear             1729  19.9%
+     dec.head                589   6.8%
+     dec.crossattn           467   5.4%
+     dec.gelu                131   1.5%
+     dec.selfattn             35   0.4%
+     dec.norm                 11   0.1%
+     enc.linear             2429  28.0%
+     enc.attn.matmul        1332  15.4%
+     enc.attn.softmax        624   7.2%
+     enc.norm                205   2.4%
+     enc.attn.copy           190   2.2%
+     enc.gelu                116   1.3%
+     enc.conv                 91   1.0%
+   windows 3 attempts 3 tokens 99 detect 206.671
+
+== small-g1 clips 3 procs 1 audio 28.2 s total 19159 ms
+   mel                        57   0.3%
+     d.step                 3020  15.8%
+     d.crosskv              1357   7.1%
+     d.prompt                211   1.1%
+     d.rules                 115   0.6%
+     dec.linear             1679   8.8%
+     dec.crossattn           737   3.8%
+     dec.head                668   3.5%
+     dec.gelu                106   0.6%
+     dec.selfattn             31   0.2%
+     dec.norm                  9   0.0%
+     enc.linear             7318  38.2%
+     enc.attn.matmul        3907  20.4%
+     enc.attn.softmax       2183  11.4%
+     enc.gelu                346   1.8%
+     enc.conv                245   1.3%
+     enc.attn.copy           193   1.0%
+     enc.norm                183   1.0%
+   windows 3 attempts 3 tokens 99 detect 476.188
+
+== qwen-gdef clips 15 procs 32 audio 145.2 s total 64722 ms
+   mel                        57   0.1%
+   enc                     32714  50.5%
+   prefill                 22549  34.8%
+   steps                    9401  14.5%
+     conv.gelu              9584  14.8%
+     conv.matmul            4889   7.6%
+     conv.im2col            1638   2.5%
+     enc.convstack         16759  25.9%
+     enc.attn              10172  15.7%
+     enc.gelu               3081   4.8%
+     enc.linear             2399   3.7%
+     enc.norm                214   0.3%
+     enc.project              82   0.1%
+   n_tok 463 n_prompt 2115 n_audio 1890
+
+== qwen-g16 clips 3 procs 16 audio 28.2 s total 7872 ms
+   mel                        13   0.2%
+   enc                      4971  63.1%
+   prefill                  1129  14.3%
+   steps                    1758  22.3%
+     conv.gelu              1764  22.4%
+     conv.matmul             791  10.0%
+     conv.im2col             217   2.8%
+     enc.convstack          2881  36.6%
+     enc.attn               1205  15.3%
+     enc.gelu                512   6.5%
+     enc.linear              322   4.1%
+     enc.norm                 36   0.5%
+     enc.project              11   0.1%
+   n_tok 98 n_prompt 412 n_audio 367
+
+== qwen-g8 clips 3 procs 8 audio 28.2 s total 7070 ms
+   mel                        19   0.3%
+   enc                      4640  65.6%
+   prefill                   684   9.7%
+   steps                    1726  24.4%
+     conv.gelu              1331  18.8%
+     conv.matmul             670   9.5%
+     conv.im2col             210   3.0%
+     enc.convstack          2283  32.3%
+     enc.attn               1296  18.3%
+     enc.gelu                584   8.3%
+     enc.linear              430   6.1%
+     enc.norm                 36   0.5%
+     enc.project               9   0.1%
+   n_tok 98 n_prompt 412 n_audio 367
+
+== qwen-g4 clips 3 procs 4 audio 28.2 s total 6264 ms
+   mel                        32   0.5%
+   enc                      3226  51.5%
+   prefill                  1275  20.4%
+   steps                    1731  27.6%
+     conv.gelu               727  11.6%
+     conv.matmul             640  10.2%
+     conv.im2col             111   1.8%
+     enc.convstack          1536  24.5%
+     enc.attn                697  11.1%
+     enc.linear              541   8.6%
+     enc.gelu                412   6.6%
+     enc.norm                 29   0.5%
+     enc.project              10   0.2%
+   n_tok 98 n_prompt 412 n_audio 367
+
+== qwen-g1 clips 3 procs 1 audio 28.2 s total 12588 ms
+   mel                        56   0.4%
+   enc                      4535  36.0%
+   prefill                  3971  31.5%
+   steps                    4026  32.0%
+     conv.matmul            1321  10.5%
+     conv.gelu               689   5.5%
+     conv.im2col              92   0.7%
+     enc.convstack          2191  17.4%
+     enc.linear             1269  10.1%
+     enc.attn                652   5.2%
+     enc.gelu                383   3.0%
+     enc.norm                 22   0.2%
+     enc.project              17   0.1%
+   n_tok 98 n_prompt 412 n_audio 367
+
+== turbo-gdef clips 3 procs 32 audio 28.2 s total 32169 ms
+   mel                        14   0.0%
+     d.step                 2581   8.0%
+     d.crosskv               589   1.8%
+     d.prompt                190   0.6%
+     d.rules                 123   0.4%
+     dec.linear             1508   4.7%
+     dec.head                939   2.9%
+     dec.crossattn           239   0.7%
+     dec.gelu                 60   0.2%
+     dec.selfattn             16   0.1%
+     dec.norm                  5   0.0%
+     enc.linear            14169  44.0%
+     enc.attn.matmul        5557  17.3%
+     enc.norm               5201  16.2%
+     enc.attn.softmax       1660   5.2%
+     enc.attn.copy          1141   3.5%
+     enc.gelu                630   2.0%
+     enc.conv                212   0.7%
+   windows 3 attempts 3 tokens 95 detect 224.824
+
+== small-p4
+   load time =   330.68 ms
+   mel time =   118.58 ms
+   sample time =   147.41 ms /     1 runs (   147.41 ms per run)
+   encode time = 24334.94 ms /    15 runs (  1622.33 ms per run)
+   decode time =  6301.39 ms /   428 runs (    14.72 ms per run)
+   batchd time =   328.09 ms /    60 runs (     5.47 ms per run)
+   prompt time =     0.00 ms /     1 runs (     0.00 ms per run)
+   total time = 31606.67 ms
+
+== small3-p16
+   load time =    96.61 ms
+   mel time =    13.20 ms
+   sample time =    33.15 ms /     1 runs (    33.15 ms per run)
+   encode time =  1812.60 ms /     3 runs (   604.20 ms per run)
+   decode time =  1003.49 ms /    88 runs (    11.40 ms per run)
+   batchd time =    52.38 ms /    12 runs (     4.37 ms per run)
+   prompt time =     0.00 ms /     1 runs (     0.00 ms per run)
+   total time =  3031.63 ms
+
+== small3-p8
+   load time =    97.87 ms
+   mel time =    15.35 ms
+   sample time =    31.43 ms /     1 runs (    31.43 ms per run)
+   encode time =  2768.81 ms /     3 runs (   922.94 ms per run)
+   decode time =  1177.29 ms /    88 runs (    13.38 ms per run)
+   batchd time =    52.74 ms /    12 runs (     4.39 ms per run)
+   prompt time =     0.00 ms /     1 runs (     0.00 ms per run)
+   total time =  4163.80 ms
+
+== small3-p4
+   load time =    96.79 ms
+   mel time =    26.30 ms
+   sample time =    30.37 ms /     1 runs (    30.37 ms per run)
+   encode time =  4867.43 ms /     3 runs (  1622.48 ms per run)
+   decode time =  1294.32 ms /    88 runs (    14.71 ms per run)
+   batchd time =    67.43 ms /    12 runs (     5.62 ms per run)
+   prompt time =     0.00 ms /     1 runs (     0.00 ms per run)
+   total time =  6403.14 ms
+
+== small3-p1
+   load time =    96.37 ms
+   mel time =    64.62 ms
+   sample time =    29.83 ms /     1 runs (    29.83 ms per run)
+   encode time = 17963.48 ms /     3 runs (  5987.83 ms per run)
+   decode time =  2432.32 ms /    88 runs (    27.64 ms per run)
+   batchd time =   154.74 ms /    12 runs (    12.90 ms per run)
+   prompt time =     0.00 ms /     1 runs (     0.00 ms per run)
+   total time = 20762.24 ms
+
+== turbo-p4
+   load time =  1073.05 ms
+   mel time =    28.30 ms
+   sample time =    30.74 ms /     1 runs (    30.74 ms per run)
+   encode time = 28816.47 ms /     3 runs (  9605.49 ms per run)
+   decode time =  1216.42 ms /    89 runs (    13.67 ms per run)
+   batchd time =    57.40 ms /    12 runs (     4.78 ms per run)
+   prompt time =     0.00 ms /     1 runs (     0.00 ms per run)
+   total time = 31237.82 ms
+
+== qwen-p16 15 wall 42106 prompt 21999 gen 19892 n 477 prompt_n 1980
+
+== qwen3-p16 3 wall 7138 prompt 2935 gen 4160 n 100 prompt_n 385
+
+== qwen3-p8 3 wall 5686 prompt 1303 gen 4343 n 100 prompt_n 385
+
+== qwen3-p4 3 wall 6330 prompt 2201 gen 4089 n 100 prompt_n 385
+
+== qwen3-p1 3 wall 13611 prompt 7918 gen 5650 n 100 prompt_n 385
+
+clips>1 window: [('1272-128104-0004.wav', 29.4, 2, 2, 8122)]

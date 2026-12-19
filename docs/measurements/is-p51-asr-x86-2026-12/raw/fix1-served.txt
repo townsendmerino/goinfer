@@ -1,0 +1,53 @@
+start 2026-12-18 15:03:12 PST boost 1 max 4981510
+0 before 57.141 s, host 2357.3 MiB, threads 38, load 6.90, same output True
+0 after 37.674 s, host 2352.9 MiB, threads 38, load 7.60, same output True
+1 after 36.433 s, host 2312.3 MiB, threads 38, load 7.91, same output True
+1 before 56.869 s, host 2325.0 MiB, threads 38, load 7.79, same output True
+2 before 56.089 s, host 2344.9 MiB, threads 38, load 7.98, same output True
+2 after 37.629 s, host 2338.5 MiB, threads 38, load 7.49, same output True
+3 after 37.808 s, host 2320.4 MiB, threads 38, load 7.87, same output True
+3 before 52.898 s, host 2349.3 MiB, threads 38, load 7.74, same output True
+4 before 59.559 s, host 2342.8 MiB, threads 38, load 6.81, same output True
+4 after 37.479 s, host 2353.5 MiB, threads 38, load 6.56, same output True
+5 after 37.584 s, host 2348.9 MiB, threads 38, load 7.74, same output True
+5 before 57.612 s, host 2338.7 MiB, threads 39, load 7.45, same output True
+6 before 57.273 s, host 2346.8 MiB, threads 37, load 7.77, same output True
+6 after 37.698 s, host 2344.9 MiB, threads 38, load 7.68, same output True
+7 after 38.178 s, host 2327.0 MiB, threads 38, load 7.71, same output True
+7 before 56.486 s, host 2344.8 MiB, threads 38, load 7.41, same output True
+8 before 58.252 s, host 2342.5 MiB, threads 38, load 7.72, same output True
+8 after 38.367 s, host 2340.8 MiB, threads 37, load 7.64, same output True
+9 after 39.204 s, host 2283.0 MiB, threads 38, load 7.77, same output True
+9 before 54.236 s, host 2350.9 MiB, threads 38, load 7.43, same output True
+clips compared 73 equal 73 ; passes that differ 0
+before / after by pair 1.517 1.561 1.491 1.399 1.589 1.533 1.519 1.480 1.518 1.383 ; median 1.518 ; after faster in 10 of 10
+host MiB, after - before, by pair -4.4 -12.7 -6.4 -29.0 +10.6 +10.2 -1.9 -17.9 -1.7 -67.9 ; median -5.4
+0 before 35.991 s, host 2255.8 MiB, threads 18, load 7.98, same output True
+0 after 20.245 s, host 2265.8 MiB, threads 18, load 4.87, same output True
+1 after 20.223 s, host 2336.4 MiB, threads 17, load 7.71, same output True
+1 before 35.549 s, host 2275.9 MiB, threads 18, load 7.70, same output True
+2 before 36.462 s, host 2277.8 MiB, threads 18, load 4.74, same output True
+2 after 20.128 s, host 2259.7 MiB, threads 18, load 4.94, same output True
+3 after 20.519 s, host 2295.9 MiB, threads 18, load 5.62, same output True
+3 before 36.003 s, host 2311.9 MiB, threads 18, load 6.61, same output True
+4 before 35.612 s, host 2299.9 MiB, threads 17, load 4.94, same output True
+4 after 20.388 s, host 2281.9 MiB, threads 18, load 5.52, same output True
+clips compared 73 equal 73 ; passes that differ 0
+before / after by pair 1.778 1.758 1.811 1.755 1.747 ; median 1.758 ; after faster in 5 of 5
+host MiB, after - before, by pair +10.0 +60.5 -18.1 -15.9 -18.0 ; median -15.9
+cell small-g12 15:37:24 load 5.71 6.24 7.51 1/1689 4062255
+  exit 127
+cell qwen-g12 15:37:24 load 5.71 6.24 7.51 1/1689 4062258
+  exit 127
+cell turbo-g12 15:37:24 load 5.71 6.24 7.51 1/1689 4062261
+  exit 127
+half16 whisper-small P32 load 5.71 6.24 7.51 1/1689 4062263
+f32 19.30 ms, f16 14.09 ms a step (median of 80), ratio 1.370, f16 faster in 80
+half16 whisper-large-v3-turbo P32 load 5.41 6.17 7.48 1/1689 4062301
+f32 23.44 ms, f16 15.40 ms a step (median of 80), ratio 1.522, f16 faster in 80
+half16 whisper-small P12 load 5.06 6.09 7.44 1/1689 4062352
+f32 19.71 ms, f16 14.17 ms a step (median of 80), ratio 1.391, f16 faster in 80
+half16 whisper-large-v3-turbo P12 load 5.06 6.09 7.44 1/1689 4062374
+f32 23.85 ms, f16 15.36 ms a step (median of 80), ratio 1.552, f16 faster in 80
+end 2026-12-18 15:37:38 PST
+ALLDONE
