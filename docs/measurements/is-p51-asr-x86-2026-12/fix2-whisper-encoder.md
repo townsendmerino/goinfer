@@ -8,8 +8,8 @@ Whisper small is 1.034x faster and its peak is 16 MiB higher, on 1.24 GB. Both g
 **This is the build in use, by the maintainer's decision of 2026-12-19.** A later build that also reused the encoder's other buffers merged first and was reversed the same day: it is slower on this box at
 its default threads, and the turbo memory saving it was partly chosen for is not there over 73 clips ([`fix2-reuse.md`](fix2-reuse.md)).
 
-**The peaks here were read after the timed clips:** 3 on turbo, 15 on small and 3 on Qwen3-ASR, not after 73. An untimed trace over all 73 read 7,994 MiB on turbo and 1,241 on small for this encoder, against 7,920 and 1,231 for the
-buffer-reuse build ([`fix2-reuse.md`](fix2-reuse.md)).
+**The peaks here were read after the timed clips:** 3 on turbo, 15 on small and 3 on Qwen3-ASR, not after 73. An untimed trace over all 73 read 7,994 MiB on turbo and 1,241 on small for this encoder, against 7,969 and 1,239 for the
+code before fix 2 and 7,920 and 1,231 for the buffer-reuse build, one server each ([`fix2-reuse.md`](fix2-reuse.md)).
 
 **The change.** In the encoder that Whisper and Voxtral share, the layer norms, the attention's copies of each head, the bias added after each product and the residual sums ran on one
 core. They now run over all the cores, in separate blocks of rows. The attention allocates its score, value and result blocks once a call instead of once a head, and each call of
