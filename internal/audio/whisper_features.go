@@ -3,7 +3,9 @@ package audio
 import (
 	"fmt"
 	"math"
+	"runtime"
 	"sync"
+	"sync/atomic"
 )
 
 // The Whisper log-mel front end: transformers' WhisperFeatureExtractor, which Whisper, Voxtral, Qwen3-ASR and Qwen3-Omni all use. It is NOT Gemma 4's (gemma4_features.go):
@@ -157,17 +159,53 @@ func WhisperFeaturesWindows(samples []float32, mels int) ([][]float32, error) {
 
 // whisperLogMel is the STFT, power spectrum, mel projection and log10 of an already centre-padded signal x (len >= 400): [mels][frames] float32, frames = 1 + (len(x)-400)/160, the
 // last of them not yet dropped. It is the part Whisper's extractor and Qwen3-ASR's share; the padding around it differs.
+// The frames are shared over whisperMelWorkers goroutines, in blocks, because a short clip's sound is all at its start. The split does not change a bit.
+// Work whose result is known is skipped, with the same bits: a frame of zeros (most of a short clip padded to 30 s) has every mel at the floor, and a
+// mel's zero weights add nothing to its sum.
 func whisperLogMel(x []float64, mels, defect int) ([]float32, int) {
 	window := whisperHann(defect == whisperDefectSymmetricHann)
 	bank := whisperMelBank(mels, defect == whisperDefectHTK)
+	band := make([][2]int, mels) // the bins [from, to) outside which a mel's weights are zero
+	for m := range band {
+		band[m] = nonzeroSpan(bank[m*whisperBins : (m+1)*whisperBins])
+	}
 	frames := 1 + (len(x)-whisperNFFT)/whisperHop
-	spec := make([]float64, whisperBins)
 	logmel := make([]float32, mels*frames)
+	const block = 16
+	var next atomic.Int64
+	work := func() {
+		for f0 := int(next.Add(block)) - block; f0 < frames; f0 = int(next.Add(block)) - block {
+			whisperLogMelFrames(x, window, bank, band, mels, frames, f0, min(f0+block, frames), defect, logmel)
+		}
+	}
+	var wg sync.WaitGroup
+	for range min(whisperMelWorkers(runtime.GOMAXPROCS(0)), (frames+block-1)/block) - 1 {
+		wg.Go(work)
+	}
+	work()
+	wg.Wait()
+	return logmel, frames
+}
+
+// whisperMelWorkers is how many goroutines compute one log-mel on procs processors: at most half of them, so other requests keep the rest, and at
+// most 8, past which a clip gains under 4 ms (docs/measurements/is-p50-whisper-cuda-2026-12/fix2-logmel.md).
+func whisperMelWorkers(procs int) int { return max(1, min(8, procs/2)) }
+
+// whisperLogMelFrames fills frames [f0, f1) of logmel ([mels][frames]). A frame reads only its own 400 samples of x and writes only its own column.
+func whisperLogMelFrames(x, window, bank []float64, band [][2]int, mels, frames, f0, f1, defect int, logmel []float32) {
+	silent := float32(math.Log10(whisperMelFloor))
+	spec := make([]float64, whisperBins)
 	buf := make([]complex128, whisperNFFT)
 	out := make([]complex128, whisperNFFT)
 	tmp := make([]complex128, whisperNFFT)
-	for f := range frames {
+	for f := f0; f < f1; f++ {
 		fr := x[f*whisperHop : f*whisperHop+whisperNFFT]
+		if sp := nonzeroSpan(fr); sp[0] == sp[1] {
+			for m := range mels {
+				logmel[m*frames+f] = silent
+			}
+			continue
+		}
 		for i := range buf {
 			buf[i] = complex(fr[i]*window[i], 0)
 		}
@@ -182,11 +220,11 @@ func whisperLogMel(x []float64, mels, defect int) ([]float32, int) {
 				spec[k] = h * h
 			}
 		}
-		for m := range mels {
-			row := bank[m*whisperBins : (m+1)*whisperBins]
+		for m, b := range band {
+			in := spec[b[0]:b[1]]
 			var s float64
-			for k, v := range row {
-				s += v * spec[k]
+			for k, v := range bank[m*whisperBins+b[0] : m*whisperBins+b[1]] {
+				s += v * in[k]
 			}
 			if s < whisperMelFloor {
 				s = whisperMelFloor
@@ -194,7 +232,21 @@ func whisperLogMel(x []float64, mels, defect int) ([]float32, int) {
 			logmel[m*frames+f] = float32(math.Log10(s)) // cast to float32 here, as np.asarray(spectrogram, float32) does
 		}
 	}
-	return logmel, frames
+}
+
+// nonzeroSpan is the smallest [from, to) that holds every nonzero element of v, and [0, 0) when there is none.
+func nonzeroSpan(v []float64) [2]int {
+	from, to := 0, len(v)
+	for from < to && v[from] == 0 {
+		from++
+	}
+	if from == to {
+		return [2]int{}
+	}
+	for v[to-1] == 0 {
+		to--
+	}
+	return [2]int{from, to}
 }
 
 // whisperHann is np.hanning(401)[:-1], the periodic Hann the extractor uses (window_function(400, "hann")), or the symmetric np.hanning(400) for the planted defect.

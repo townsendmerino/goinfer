@@ -75,6 +75,7 @@ import (
 //	   matrix the load holds bf16 (Writer.island); an f32 island is a standalone f32 array instead.
 //	11 Q5_K, 12 Q6_K: raw, as kind 8, for the file's Q5_K and Q6_K tensors a q4k load keeps (q4kNative56), aliased through
 //	   linalg.WrapQ5K / WrapQ6K. Written on the cpu-amd64 and cuda targets only; every other target widens them to kind 2.
+//	13 int8, fused-group member (Metal target): as kind 6, the group's codes and then its f32 row scales.
 //
 // Kinds 4 and 7 existed before v16 and are not read.
 
@@ -102,6 +103,9 @@ const (
 	// are (176 and 210 bytes per 256 values), aliased on load. Written for the cpu-amd64 and cuda targets only.
 	giwKindQ5K = 11
 	giwKindQ6K = 12
+	// giwKindFused4 and giwKindFused8 are the int4 and int8 members of a fused group (Writer.FusedGroup).
+	giwKindFused4 = 6
+	giwKindFused8 = 13
 	// Sanity ceilings on the count fields, generous against any real checkpoint but low enough that a corrupt or hostile blob
 	// cannot drive a multi-GB make() before the body reader hits its first short read. A LayerWeights is a large struct, so an
 	// unbounded layer count is the worst offender.

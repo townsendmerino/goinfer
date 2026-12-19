@@ -1,0 +1,89 @@
+<!-- citations-at: de5b7ab22 -->
+# IS-P51: where CPU speech recognition's time goes on x86
+
+Exploratory profile, 2026-12-18, 12:17 to 12:27 PST, not registered: it ranks causes and publishes no peer ratio. Ryzen 9 5900XT (16 cores,
+32 threads), boost on, power profile "balanced". goinfer is `34fdbbc0e` with the log-mel fix of #1910 and a phase clock
+([`instrument.patch`](instrument.patch)), in process. It follows [IS-B6](../is-b6-audio-peers-2026-12/RESULTS.md), whose CPU rows were
+0.62 (Whisper small), 0.92 (large-v3-turbo) and 0.64 (Qwen3-ASR 0.6B) of the peer's speed. The first fix is in [`fix1-qwen-encoder.md`](fix1-qwen-encoder.md).
+
+**Answer.** Three causes, in this order:
+
+1. **This box's clock.** With 32 busy threads each core does its own work up to six times slower than with 4, so most of what extra threads
+   should gain is lost. goinfer is faster here at 4 to 8 threads than at its default of 32 on every model tried. This is a property of the
+   box (below), so the default stays.
+2. **Steps that run on one core.** About 38% of Qwen3-ASR's time at the default was encoder work on a single core (GELU, attention, copying the
+   convolution's patches). In Whisper's encoder the layer norms and the attention's copies are 14% (small) and 20% (turbo). The slow clock
+   hits exactly these steps hardest.
+3. **Qwen3-ASR's prompt pass**, 35% at 32 threads against 10% at 8. It is the clock again.
+
+## The split, at each engine's default threads
+
+15 clips, 145.2 s of audio (turbo: 3 clips, 28.2 s). Milliseconds and share of the total.
+
+| | Whisper small | | turbo | | | Qwen3-ASR 0.6B | |
+|---|---:|---:|---:|---:|---|---:|---:|
+| log-mel features | 64 | 0.1% | 14 | 0.0% | log-mel features | 57 | 0.1% |
+| encoder: projections and feed-forward | 12,778 | 24.6% | 14,169 | 44.0% | encoder: convolution GELU, one core | 9,584 | 14.8% |
+| encoder: attention products | 6,772 | 13.0% | 5,557 | 17.3% | encoder: convolution products | 4,889 | 7.6% |
+| encoder: layer norms, one core | 5,350 | 10.3% | 5,201 | 16.2% | encoder: convolution patches, one core | 1,638 | 2.5% |
+| encoder: softmax | 1,967 | 3.8% | 1,660 | 5.2% | encoder: attention, one core | 10,172 | 15.7% |
+| encoder: attention copies, one core | 1,729 | 3.3% | 1,141 | 3.5% | encoder: feed-forward GELU, one core | 3,081 | 4.8% |
+| encoder: convolutions and GELU | 1,018 | 2.0% | 842 | 2.6% | encoder: projections | 2,399 | 3.7% |
+| decoder: cross-attention keys and values | 4,853 | 9.3% | 589 | 1.8% | encoder: norms and projector | 296 | 0.5% |
+| decoder: prompt | 1,643 | 3.2% | 190 | 0.6% | decoder: prompt | 22,549 | 34.8% |
+| decoder: steps | 15,026 | 28.9% | 2,581 | 8.0% | decoder: steps | 9,401 | 14.5% |
+| logit rules | 666 | 1.3% | 123 | 0.4% | | | |
+| **total** | **52,017** | | **32,169** | | | **64,722** | |
+| the peer, same clips | 31,607 (whisper.cpp, 4 threads) | | 31,238 | | | 42,106 (llama.cpp, 16 threads) | |
+
+The rest of each total is time between the marks. One pass a cell, the engines one after the other and not interleaved, so this table ranks
+causes and gives no ratio. goinfer's figures are in process: the server's own share was not timed apart, but IS-B6's served passes took
+53.9 s and 54.2 s for the same 15 clips, so it is not a cause. Language detection costs about 0.2 to 0.5 s and does not run when the language is given.
+
+## Threads
+
+Seconds for the same three clips (28.2 s of audio), goinfer / peer:
+
+| threads | Whisper small | Qwen3-ASR 0.6B |
+|---:|---:|---:|
+| 32 (goinfer's default) | 9.5 / – | 12.4 / – |
+| 16 | 8.5 / 3.0 | 7.9 / 7.1 |
+| 8 | 7.9 / 4.2 | 7.1 / 5.7 |
+| 4 | 8.7 / 6.4 | 6.3 / 6.3 |
+| 1 | 19.2 / 20.8 | 12.6 / 13.6 |
+
+On one core goinfer is level or ahead on both models. The gap is in what more cores add. The two 32-thread cells are the three clips' share of the 15-clip pass.
+
+**Why more threads do not help.** A fixed integer loop of two million steps on one goroutine, run beside each encoder norm (72 times a pass, 14:37 to 14:38 PST):
+
+| threads | the loop | user time in it | kernel time | the encoder's norms, one core |
+|---:|---:|---:|---:|---:|
+| 4 | 140 ms | 141 ms | 0 | 166 ms |
+| 16 | 526 ms | 520 ms | 0 | 625 ms |
+| 32 | 828 and 853 ms | 808 and 829 ms | 3 and 2 ms | 957 and 1,033 ms |
+
+The loop touches no memory, so nothing but the core's speed can slow it, and it is on the CPU throughout. This box has shown the same collapse
+on text models with boost on, in goinfer and in both peers ([KS10](../ks10-x86-peers-2026-12-03/README.md), "Why boost off"). With boost off its clock held and 32 threads was the
+fastest setting for goinfer ([KS9](../ks9-x86-default-width-2026-12-03/README.md)), so a narrower default would slow a CPU that holds its clock. On a box like this one `GOMAXPROCS=12` in the environment is the remedy, with no code change.
+
+## Is it the same work?
+
+Nearly. Every pass is greedy at temperature 0, with no fallback and no repeated window. The peers hold f16 or BF16 weights where goinfer's encoders are
+float32; Qwen3-ASR's decoder is int4 in goinfer. The slow Whisper clip (8.1 s against about 3) is the one 29.4 s clip: goinfer opens a second 30 s window for it and whisper.cpp does not.
+
+## What was priced and dropped
+
+**Whisper's decoder weights held as 16-bit floats.** Every weight of small and turbo fits one exactly, so the text could not change. One step's products fell
+from 19.3 to 14.1 ms on small and 23.4 to 15.4 ms on turbo (80 of 80 pairs each). Over a whole clip that is about 5% and 2% of the time, at or under the 1.05x bar
+for a change, so it was not built.
+It would also keep turbo's decoder at about half its memory, since that checkpoint is stored in 16 bits and widened on load.
+
+## What is left
+
+- **Whisper's one-core encoder steps**, 14% to 20% of the time at the default.
+- **Qwen3-ASR's prompt pass and the thread count on a box that cannot hold its clock.** Not a code change to make blind: see above.
+
+## Run conditions
+
+Exclusive timing lock; the photo server paused; 1-minute load at most 7.97 and 60 GB available at every cell's start; models on the local NVMe. Cells, loads and times are in
+[`raw/profile-cells.txt`](raw/profile-cells.txt). Peers: the IS-B6 builds, whisper.cpp v1.9.6 and llama.cpp v1.2.0.

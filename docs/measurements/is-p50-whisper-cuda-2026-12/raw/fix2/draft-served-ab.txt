@@ -1,0 +1,47 @@
+== whisper-small 09:32:43 PST 535 MiB, 49.62
+0 main 5.877 s, host 1287 MiB, device 1622 MiB, load 5.71, same output True
+0 new 4.725 s, host 1288 MiB, device 1622 MiB, load 4.12, same output True
+1 new 4.750 s, host 1290 MiB, device 1622 MiB, load 3.23, same output True
+1 main 5.885 s, host 1288 MiB, device 1622 MiB, load 3.20, same output True
+2 main 5.900 s, host 1284 MiB, device 1622 MiB, load 3.02, same output True
+2 new 4.750 s, host 1287 MiB, device 1622 MiB, load 3.11, same output True
+3 new 4.734 s, host 1287 MiB, device 1622 MiB, load 3.26, same output True
+3 main 5.904 s, host 1287 MiB, device 1622 MiB, load 2.99, same output True
+4 main 5.907 s, host 1281 MiB, device 1622 MiB, load 3.07, same output True
+4 new 4.753 s, host 1289 MiB, device 1622 MiB, load 2.75, same output True
+5 new 4.736 s, host 1283 MiB, device 1622 MiB, load 2.61, same output True
+5 main 5.918 s, host 1289 MiB, device 1622 MiB, load 2.48, same output True
+6 main 5.914 s, host 1287 MiB, device 1622 MiB, load 2.18, same output True
+6 new 4.761 s, host 1288 MiB, device 1622 MiB, load 2.08, same output True
+7 new 4.753 s, host 1286 MiB, device 1622 MiB, load 2.16, same output True
+7 main 5.910 s, host 1285 MiB, device 1622 MiB, load 2.06, same output True
+8 main 5.919 s, host 1284 MiB, device 1622 MiB, load 1.98, same output True
+8 new 4.753 s, host 1286 MiB, device 1622 MiB, load 1.98, same output True
+9 new 4.751 s, host 1281 MiB, device 1622 MiB, load 1.82, same output True
+9 main 5.896 s, host 1285 MiB, device 1622 MiB, load 1.69, same output True
+clips compared 73 equal True ; passes that differ 0
+main / new by pair 1.244 1.239 1.242 1.247 1.243 1.250 1.242 1.244 1.245 1.241 ; median 1.244 ; new faster in 10 of 10
+== whisper-large-v3-turbo 09:35:39 PST 535 MiB, 62.34
+0 main 10.512 s, host 5971 MiB, device 3794 MiB, load 1.96, same output True
+0 new 9.122 s, host 5966 MiB, device 3794 MiB, load 1.42, same output True
+1 new 9.129 s, host 5487 MiB, device 3794 MiB, load 1.24, same output True
+1 main 10.564 s, host 5466 MiB, device 3794 MiB, load 1.26, same output True
+2 main 10.597 s, host 5460 MiB, device 3794 MiB, load 1.20, same output True
+2 new 9.132 s, host 5477 MiB, device 3794 MiB, load 1.22, same output True
+3 new 9.118 s, host 5485 MiB, device 3794 MiB, load 1.17, same output True
+3 main 10.546 s, host 5468 MiB, device 3794 MiB, load 1.28, same output True
+4 main 10.550 s, host 5472 MiB, device 3794 MiB, load 1.44, same output True
+4 new 9.099 s, host 5485 MiB, device 3794 MiB, load 1.34, same output True
+5 new 9.117 s, host 5489 MiB, device 3794 MiB, load 1.27, same output True
+5 main 10.550 s, host 5476 MiB, device 3794 MiB, load 1.21, same output True
+6 main 10.554 s, host 5480 MiB, device 3794 MiB, load 1.07, same output True
+6 new 9.128 s, host 5479 MiB, device 3794 MiB, load 1.05, same output True
+7 new 9.119 s, host 5487 MiB, device 3794 MiB, load 2.08, same output True
+7 main 10.540 s, host 5474 MiB, device 3794 MiB, load 1.84, same output True
+8 main 10.540 s, host 5474 MiB, device 3794 MiB, load 1.65, same output True
+8 new 9.113 s, host 5481 MiB, device 3794 MiB, load 1.70, same output True
+9 new 9.113 s, host 5489 MiB, device 3794 MiB, load 1.54, same output True
+9 main 10.559 s, host 5472 MiB, device 3794 MiB, load 1.42, same output True
+clips compared 73 equal True ; passes that differ 0
+main / new by pair 1.152 1.157 1.160 1.157 1.160 1.157 1.156 1.156 1.157 1.159 ; median 1.157 ; new faster in 10 of 10
+end 09:42:08 PST
