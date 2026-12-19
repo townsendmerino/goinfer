@@ -1,0 +1,95 @@
+start 2026-12-19 01:32:25 PST
+c89b44411c936967883039e5885d87e65763e875fcb50f4daaee40f6c1121b10  /home/francis/goinfer-work/is-p51/serve-w-after
+52bad98b68a96a97beeb756ce196af761a85dd10c7115914f57447514c0cb9e9  /home/francis/goinfer-work/is-p51/serve-w-before
+0 before 10.612 s, host 7927.4 MiB, threads 37, load 5.96, same output True
+0 after 8.826 s, host 5536.8 MiB, threads 38, load 7.91, same output True
+1 after 8.821 s, host 5542.9 MiB, threads 38, load 7.51, same output True
+1 before 10.491 s, host 7887.9 MiB, threads 38, load 7.39, same output True
+2 before 10.525 s, host 7901.1 MiB, threads 37, load 7.07, same output True
+2 after 10.998 s, host 5540.9 MiB, threads 38, load 7.68, same output True
+3 after 9.647 s, host 5724.9 MiB, threads 37, load 7.45, same output True
+3 before 10.486 s, host 7901.3 MiB, threads 37, load 7.51, same output True
+4 before 10.559 s, host 7894.4 MiB, threads 37, load 6.37, same output True
+4 after 10.348 s, host 5536.9 MiB, threads 38, load 7.70, same output True
+5 after 11.646 s, host 5539.1 MiB, threads 38, load 7.44, same output True
+5 before 10.422 s, host 7897.4 MiB, threads 37, load 7.37, same output True
+6 before 10.589 s, host 7893.3 MiB, threads 38, load 7.88, same output True
+6 after 12.887 s, host 5538.8 MiB, threads 38, load 7.68, same output True
+7 after 13.197 s, host 5534.6 MiB, threads 38, load 7.74, same output True
+7 before 10.529 s, host 7907.3 MiB, threads 38, load 7.54, same output True
+clips compared 1 equal 1 ; passes that differ 0
+before / after by pair 1.202 1.189 0.957 1.087 1.020 0.895 0.822 0.798 ; median 0.989 ; after faster in 4 of 8
+host MiB, after - before, by pair -2390.6 -2345.1 -2360.2 -2176.4 -2357.6 -2358.3 -2354.5 -2372.6 ; median -2357.9
+0 before 9.474 s, host 1202.1 MiB, threads 38, load 7.78, same output True
+0 after 11.233 s, host 1200.1 MiB, threads 38, load 7.64, same output True
+1 after 11.137 s, host 1190.8 MiB, threads 38, load 6.14, same output True
+1 before 9.302 s, host 1210.9 MiB, threads 38, load 7.60, same output True
+2 before 9.279 s, host 1219.5 MiB, threads 38, load 6.14, same output True
+2 after 11.539 s, host 1212.7 MiB, threads 38, load 7.65, same output True
+3 after 11.144 s, host 1207.0 MiB, threads 38, load 7.86, same output True
+3 before 9.512 s, host 1217.6 MiB, threads 38, load 7.54, same output True
+4 before 9.396 s, host 1195.2 MiB, threads 38, load 7.52, same output True
+4 after 10.275 s, host 1207.4 MiB, threads 38, load 7.77, same output True
+5 after 11.725 s, host 1190.1 MiB, threads 38, load 7.61, same output True
+5 before 9.409 s, host 1211.2 MiB, threads 38, load 7.89, same output True
+6 before 9.467 s, host 1213.9 MiB, threads 38, load 7.90, same output True
+6 after 11.074 s, host 1167.5 MiB, threads 37, load 6.91, same output True
+7 after 10.807 s, host 1200.9 MiB, threads 38, load 7.59, same output True
+7 before 9.373 s, host 1218.0 MiB, threads 38, load 7.86, same output True
+clips compared 3 equal 3 ; passes that differ 0
+before / after by pair 0.843 0.835 0.804 0.854 0.914 0.803 0.855 0.867 ; median 0.848 ; after faster in 0 of 8
+host MiB, after - before, by pair -2.1 -20.1 -6.8 -10.6 +12.1 -21.1 -46.4 -17.1 ; median -13.9
+end 2026-12-19 01:52:51 PST
+ALLDONE
+
+52bad98b68a96a97beeb756ce196af761a85dd10c7115914f57447514c0cb9e9  /home/francis/goinfer-work/is-p51/serve-w-before
+c89b44411c936967883039e5885d87e65763e875fcb50f4daaee40f6c1121b10  /home/francis/goinfer-work/is-p51/serve-w-after
+start 2026-12-19 01:52:52 PST boost 1 max 4981510
+0 before 31.849 s, host 7909.5 MiB, threads 37, load 7.43, same output True
+0 after 31.851 s, host 5542.3 MiB, threads 38, load 7.59, same output True
+1 after 33.797 s, host 5540.7 MiB, threads 38, load 7.78, same output True
+1 before 31.850 s, host 7939.4 MiB, threads 38, load 7.59, same output True
+2 before 31.975 s, host 7901.5 MiB, threads 38, load 7.97, same output True
+2 after 33.660 s, host 5539.0 MiB, threads 38, load 7.66, same output True
+3 after 30.674 s, host 5538.7 MiB, threads 38, load 7.98, same output True
+3 before 31.753 s, host 7937.4 MiB, threads 38, load 7.85, same output True
+4 before 31.701 s, host 7933.5 MiB, threads 38, load 7.90, same output True
+4 after 30.463 s, host 5552.9 MiB, threads 38, load 7.78, same output True
+5 after 31.570 s, host 5540.9 MiB, threads 38, load 7.48, same output True
+5 before 31.416 s, host 7928.1 MiB, threads 37, load 7.66, same output True
+6 before 31.853 s, host 7933.3 MiB, threads 38, load 7.57, same output True
+6 after 33.522 s, host 5542.9 MiB, threads 38, load 7.89, same output True
+7 after 36.331 s, host 5540.7 MiB, threads 38, load 7.40, same output True
+7 before 31.819 s, host 7937.9 MiB, threads 37, load 7.73, same output True
+8 before 31.969 s, host 7898.6 MiB, threads 38, load 7.81, same output True
+8 after 34.076 s, host 5542.9 MiB, threads 38, load 7.70, same output True
+9 after 37.202 s, host 5544.8 MiB, threads 38, load 7.51, same output True
+9 before 31.943 s, host 7938.5 MiB, threads 38, load 7.83, same output True
+clips compared 73 equal 73 ; passes that differ 0
+before / after by pair 1.000 0.942 0.950 1.035 1.041 0.995 0.950 0.876 0.938 0.859 ; median 0.950 ; after faster in 2 of 10
+host MiB, after - before, by pair -2367.2 -2398.7 -2362.5 -2398.7 -2380.6 -2387.2 -2390.5 -2397.2 -2355.7 -2393.8 ; median -2388.8
+0 before 52.680 s, host 1237.7 MiB, threads 38, load 7.99, same output True
+0 after 62.562 s, host 1229.7 MiB, threads 38, load 6.39, same output True
+1 after 61.533 s, host 1243.0 MiB, threads 38, load 7.79, same output True
+1 before 53.150 s, host 1238.1 MiB, threads 38, load 7.37, same output True
+2 before 52.586 s, host 1252.9 MiB, threads 38, load 7.88, same output True
+2 after 63.785 s, host 1225.1 MiB, threads 38, load 7.55, same output True
+3 after 62.032 s, host 1232.1 MiB, threads 38, load 7.60, same output True
+3 before 53.238 s, host 1233.6 MiB, threads 38, load 7.89, same output True
+4 before 52.997 s, host 1256.3 MiB, threads 38, load 7.63, same output True
+4 after 63.018 s, host 1219.2 MiB, threads 38, load 7.60, same output True
+5 after 62.682 s, host 1243.8 MiB, threads 38, load 7.54, same output True
+5 before 53.036 s, host 1243.7 MiB, threads 38, load 7.51, same output True
+6 before 52.543 s, host 1239.8 MiB, threads 39, load 7.84, same output True
+6 after 61.825 s, host 1223.7 MiB, threads 38, load 7.57, same output True
+7 after 62.962 s, host 1218.6 MiB, threads 38, load 7.87, same output True
+7 before 52.520 s, host 1240.7 MiB, threads 38, load 7.46, same output True
+8 before 53.762 s, host 1249.6 MiB, threads 38, load 7.53, same output True
+8 after 61.523 s, host 1224.9 MiB, threads 38, load 7.65, same output True
+9 after 61.669 s, host 1218.1 MiB, threads 38, load 7.67, same output True
+9 before 53.109 s, host 1236.5 MiB, threads 38, load 7.46, same output True
+clips compared 73 equal 73 ; passes that differ 0
+before / after by pair 0.842 0.864 0.824 0.858 0.841 0.846 0.850 0.834 0.874 0.861 ; median 0.848 ; after faster in 0 of 10
+host MiB, after - before, by pair -8.0 +4.9 -27.8 -1.6 -37.1 +0.1 -16.1 -22.1 -24.7 -18.3 ; median -17.2
+end 2026-12-19 03:21:13 PST
+ALLDONE

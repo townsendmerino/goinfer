@@ -1,0 +1,47 @@
+package audio
+
+import (
+	"fmt"
+	"os"
+	"runtime"
+	"runtime/debug"
+	"testing"
+)
+
+// TestP51Alloc prints the bytes and objects one encoder pass allocates (after a first pass), and the live heap it leaves, with the collector off.
+func TestP51Alloc(t *testing.T) {
+	show := func(name string, run func() any) {
+		keep := run()
+		_ = keep
+		for range 4 {
+			runtime.GC()
+			old := debug.SetGCPercent(-1)
+			var a, b runtime.MemStats
+			runtime.ReadMemStats(&a)
+			out := run()
+			runtime.ReadMemStats(&b)
+			debug.SetGCPercent(old)
+			runtime.KeepAlive(out)
+			fmt.Fprintf(os.Stderr, "ALLOC %-28s P%d bytes %d objects %d stack +%d\n", name, runtime.GOMAXPROCS(0), b.TotalAlloc-a.TotalAlloc, b.Mallocs-a.Mallocs, int64(b.StackInuse)-int64(a.StackInuse))
+		}
+	}
+	H := os.Getenv("HOME") + "/models/"
+	for _, m := range []string{"whisper-small", "whisper-large-v3-turbo"} {
+		e, err := LoadWhisperEncoder(H + m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f := make([]float32, e.Cfg.MelBins*WhisperFrames)
+		for i := range f {
+			f[i] = float32(i%13)/13 - 0.5
+		}
+		show(m, func() any {
+			h, err := e.Forward(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return h
+		})
+		e.Close()
+	}
+}

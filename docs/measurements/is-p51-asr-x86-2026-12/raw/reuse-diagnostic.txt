@@ -1,0 +1,100 @@
+== small P32 main load 22.69
+1.93 1.98 1.93 2.05 2.02 2.01 1.92 1.98 1.93 1.94 2.09 1.82 gcs 247 pause 36.9 ms sys 163 MiB
+      537913089454      cycles:u                                                              
+      867664572252      instructions:u                                                        
+       12401373953      cache-misses:u                                                        
+            267989      page-faults:u                                                         
+                 0      context-switches:u                                                    
+         283989.17 msec task-clock:u                                                          
+== small P32 heads load 14.27
+1.96 1.80 1.64 1.66 1.60 2.25 2.33 1.79 1.77 1.36 1.63 1.99 gcs 250 pause 50.8 ms sys 127 MiB
+      713988325622      cycles:u                                                              
+      869954370822      instructions:u                                                        
+       11661437122      cache-misses:u                                                        
+             68322      page-faults:u                                                         
+                 0      context-switches:u                                                    
+         440633.98 msec task-clock:u                                                          
+== small P32 reuse load 10.87
+2.90 2.32 2.16 2.84 2.00 2.46 2.42 2.30 1.89 2.32 2.06 2.66 gcs 24 pause 2.7 ms sys 163 MiB
+      828156164403      cycles:u                                                              
+      868525468751      instructions:u                                                        
+        9963465612      cache-misses:u                                                        
+             31870      page-faults:u                                                         
+                 0      context-switches:u                                                    
+         656073.74 msec task-clock:u                                                          
+== small P32 reuse load 9.34
+2.47 2.41 2.40 2.20 2.74 2.56 2.10 2.00 2.38 1.62 2.34 2.19 gcs 24 pause 4.2 ms sys 163 MiB
+      815487177567      cycles:u                                                              
+      868508389910      instructions:u                                                        
+       10005028381      cache-misses:u                                                        
+             26701      page-faults:u                                                         
+                 0      context-switches:u                                                    
+         633568.62 msec task-clock:u                                                          
+== small P32 heads load 10.50
+1.89 1.79 2.07 1.90 1.82 1.50 1.70 1.93 1.61 1.36 1.81 1.38 gcs 250 pause 43.8 ms sys 135 MiB
+      696723056496      cycles:u                                                              
+      869940091133      instructions:u                                                        
+       11802902455      cache-misses:u                                                        
+             84672      page-faults:u                                                         
+                 0      context-switches:u                                                    
+         410504.01 msec task-clock:u                                                          
+== small P32 main load 9.23
+1.94 1.96 1.96 1.98 1.89 1.89 1.89 1.90 1.93 1.86 1.90 1.98 gcs 248 pause 35.7 ms sys 163 MiB
+      531615888981      cycles:u                                                              
+      867675586115      instructions:u                                                        
+       12370919314      cache-misses:u                                                        
+            244614      page-faults:u                                                         
+                 0      context-switches:u                                                    
+         273088.96 msec task-clock:u                                                          
+== small P12 main load 8.88
+1.57 1.59 1.59 1.56 1.59 1.58 1.62 1.56 1.57 1.58 1.58 1.62 gcs 251 pause 19.5 ms sys 138 MiB
+      351999485200      cycles:u                                                              
+      833616364605      instructions:u                                                        
+        8889365015      cache-misses:u                                                        
+            241098      page-faults:u                                                         
+                 0      context-switches:u                                                    
+         122517.03 msec task-clock:u                                                          
+== small P12 heads load 6.42
+1.07 1.14 1.10 1.15 1.09 1.07 1.12 1.12 1.12 1.14 1.10 1.13 gcs 280 pause 26.8 ms sys 118 MiB
+      381228636515      cycles:u                                                              
+      835364004296      instructions:u                                                        
+        9481709697      cache-misses:u                                                        
+            140458      page-faults:u                                                         
+                 0      context-switches:u                                                    
+         107693.75 msec task-clock:u                                                          
+== small P12 reuse load 5.08
+0.96 0.97 0.99 1.00 0.96 1.00 0.96 0.99 0.98 0.96 0.99 0.97 gcs 20 pause 1.3 ms sys 146 MiB
+      379638338570      cycles:u                                                              
+      834263786728      instructions:u                                                        
+        8883086027      cache-misses:u                                                        
+             24701      page-faults:u                                                         
+                 0      context-switches:u                                                    
+          99792.13 msec task-clock:u                                                          
+== small P12 reuse load 4.73
+0.97 0.95 1.03 0.98 0.97 1.02 0.97 1.02 1.03 1.02 1.01 1.00 gcs 20 pause 2.1 ms sys 143 MiB
+      383409377659      cycles:u                                                              
+      834260872943      instructions:u                                                        
+        9354162377      cache-misses:u                                                        
+             22502      page-faults:u                                                         
+                 0      context-switches:u                                                    
+         102134.71 msec task-clock:u                                                          
+== small P12 heads load 4.19
+1.16 1.14 1.14 1.12 1.06 1.12 1.12 1.10 1.12 1.12 1.13 1.09 gcs 280 pause 32.7 ms sys 139 MiB
+      385311889909      cycles:u                                                              
+      835367618059      instructions:u                                                        
+        9809629414      cache-misses:u                                                        
+            141893      page-faults:u                                                         
+                 0      context-switches:u                                                    
+         107757.10 msec task-clock:u                                                          
+== small P12 main load 3.71
+1.60 1.58 1.59 1.61 1.63 1.61 1.60 1.61 1.60 1.59 1.63 1.59 gcs 250 pause 30.1 ms sys 146 MiB
+      357135582722      cycles:u                                                              
+      833616349676      instructions:u                                                        
+        9072160132      cache-misses:u                                                        
+            218046      page-faults:u                                                         
+                 0      context-switches:u                                                    
+         123892.99 msec task-clock:u                                                          
+DIAGDONE
+Sat Dec 19 03:29:48 PST 2026
+
+[exited with code 0]

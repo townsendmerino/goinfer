@@ -1,0 +1,311 @@
+diff --git a/internal/audio/whisper_encoder.go b/internal/audio/whisper_encoder.go
+index ac0c72242..3499a4232 100644
+--- a/internal/audio/whisper_encoder.go
++++ b/internal/audio/whisper_encoder.go
+@@ -340,8 +340,9 @@ func (e *WhisperEncoder) Forward(feats []float32) ([]float32, error) {
+ 	if e.defect == whisperEncDefectPostNorm {
+ 		prog = whisperPostNormProgram(c)
+ 	}
++	var bufs whisperBuffers
+ 	for i := range e.layers {
+-		if err := e.walkBlock(prog, &e.layers[i], h, N, window); err != nil {
++		if err := e.walkBlock(prog, &e.layers[i], h, N, window, &bufs); err != nil {
+ 			return nil, fmt.Errorf("audio: Whisper layer %d: %w", i, err)
+ 		}
+ 	}
+@@ -351,18 +352,16 @@ func (e *WhisperEncoder) Forward(feats []float32) ([]float32, error) {
+ 	return h, nil
+ }
+ 
+-// attend is the encoder's attention over q, k and v [n][D] at scale, within consecutive windows of window positions: one
++// attend is the encoder's attention over q, k and v [n][D] into att, which overlaps none of them, at scale, within consecutive windows of window positions: one
+ // GEMM per head and window, scores = Q_h K_h^T, a row softmax, then scores x V_h (V transposed, so both products are the
+ // blocked A x B^T matmul). Splitting the heads out and putting them back is spread over the cores, like the rest.
+-func (e *WhisperEncoder) attend(q, k, v []float32, n, window int, scale float32) []float32 {
++func (e *WhisperEncoder) attend(att, q, k, v []float32, n, window int, scale float32, bufs *whisperBuffers) {
+ 	c := e.Cfg
+ 	D := c.DModel
+ 	hd := D / c.Heads
+-	att := make([]float32, n*D)
+-	qh, kh, vt := make([]float32, n*hd), make([]float32, n*hd), make([]float32, hd*n)
+-	// One score block, value block and result block, reused by every head and window of this call. They belong to the call: requests run the encoder at the same time.
+-	mMax := min(window, n)
+-	scBuf, vtwBuf, ctxBuf := make([]float32, mMax*mMax), make([]float32, hd*mMax), make([]float32, mMax*hd)
++	qh, kh, vt := sized(&bufs.qh, n*hd), sized(&bufs.kh, n*hd), sized(&bufs.vt, hd*n)
++	mMax := min(window, n) // one score, value and result block for every head and window
++	scBuf, vtwBuf, ctxBuf := sized(&bufs.sc, mMax*mMax), sized(&bufs.vtw, hd*mMax), sized(&bufs.ctx, mMax*hd)
+ 	for hh := range c.Heads {
+ 		off := hh * hd
+ 		parallelRows(n, func(r0, r1 int) {
+@@ -400,5 +399,4 @@ func (e *WhisperEncoder) attend(q, k, v []float32, n, window int, scale float32)
+ 			})
+ 		}
+ 	}
+-	return att
+ }
+diff --git a/internal/audio/whisper_encoder_parallel_test.go b/internal/audio/whisper_encoder_parallel_test.go
+index 8c32afa76..7a1ed9ac0 100644
+--- a/internal/audio/whisper_encoder_parallel_test.go
++++ b/internal/audio/whisper_encoder_parallel_test.go
+@@ -1,7 +1,6 @@
+ package audio
+ 
+ import (
+-	"github.com/townsendmerino/aikit/v2/linalg/elem"
+ 	"math"
+ 	"math/rand/v2"
+ 	"runtime"
+@@ -9,6 +8,8 @@ import (
+ 	"sync"
+ 	"sync/atomic"
+ 	"testing"
++
++	"github.com/townsendmerino/aikit/v2/linalg/elem"
+ )
+ 
+ // parallelRows must hand every index to exactly one block, whatever the core count or n.
+@@ -82,7 +83,7 @@ func TestWhisperWalkBlock_coresKeepTheBits(t *testing.T) {
+ 			walk := func(procs int) []float32 {
+ 				runtime.GOMAXPROCS(procs)
+ 				got := slices.Clone(h)
+-				if err := e.walkBlock(WhisperProgram(e.Cfg), ly, got, n, window); err != nil {
++				if err := e.walkBlock(WhisperProgram(e.Cfg), ly, got, n, window, new(whisperBuffers)); err != nil {
+ 					t.Fatal(err)
+ 				}
+ 				return got
+@@ -119,7 +120,7 @@ func TestWhisperWalkBlock_concurrentCallsShareNothing(t *testing.T) {
+ 		for c := range calls {
+ 			in[c] = rnd(n * D)
+ 			want[c] = slices.Clone(in[c])
+-			if err := e.walkBlock(WhisperProgram(e.Cfg), ly, want[c], n, window); err != nil {
++			if err := e.walkBlock(WhisperProgram(e.Cfg), ly, want[c], n, window, new(whisperBuffers)); err != nil {
+ 				t.Fatal(err)
+ 			}
+ 		}
+@@ -128,7 +129,7 @@ func TestWhisperWalkBlock_concurrentCallsShareNothing(t *testing.T) {
+ 			wg.Go(func() {
+ 				for range rounds {
+ 					got := slices.Clone(in[c])
+-					if err := e.walkBlock(WhisperProgram(e.Cfg), ly, got, n, window); err != nil {
++					if err := e.walkBlock(WhisperProgram(e.Cfg), ly, got, n, window, new(whisperBuffers)); err != nil {
+ 						t.Error(err)
+ 						return
+ 					}
+diff --git a/internal/audio/whisper_program.go b/internal/audio/whisper_program.go
+index 4b5f425cb..ecc67a3ee 100644
+--- a/internal/audio/whisper_program.go
++++ b/internal/audio/whisper_program.go
+@@ -3,7 +3,6 @@ package audio
+ import (
+ 	"fmt"
+ 	"math"
+-	"slices"
+ 
+ 	"github.com/townsendmerino/goinfer/internal/vision"
+ )
+@@ -50,28 +49,49 @@ func WhisperPostNormProgramForTest(c WhisperEncoderConfig) vision.TowerBlock {
+ 	}
+ }
+ 
++// whisperBuffers is the memory one call of the encoder reuses from layer to layer: the registers other than x, a projection's result, and the attention's
++// per-head blocks. Each call has its own, since requests run the encoder at the same time.
++type whisperBuffers struct {
++	regs                          map[vision.TowerReg][]float32
++	lin, qh, kh, vt, sc, vtw, ctx []float32
++}
++
++// sized returns n values of *b, allocating it when it is too small. They hold whatever was last written there.
++func sized(b *[]float32, n int) []float32 {
++	if cap(*b) < n {
++		*b = make([]float32, n)
++	}
++	return (*b)[:n]
++}
++
+ // walkBlock runs one block's program over h [n][D] in place, each op through the encoder's own operation (layerNormEps on
+ // a copy of its input, linear, attend, geluInto, the residual add). x is h: an op writing x writes into it. Every other
+-// register is a slice the op that writes it allocates; one read before it is written is zeros. An op that does not fit its kind (vision.TowerOp.CheckRegs), its
++// register is a slice of bufs, and one read before this block has written it is zeros. An op that does not fit its kind (vision.TowerOp.CheckRegs), its
+ // weight (vision.TowerOp.CheckShape) or this encoder is an error before anything is computed for it. The planted defects
+ // act at their ops: no scale at attention, the tanh GELU in geluInto, a window for attention.
+-func (e *WhisperEncoder) walkBlock(prog vision.TowerBlock, ly *whisperLayer, h []float32, n, window int) error {
++func (e *WhisperEncoder) walkBlock(prog vision.TowerBlock, ly *whisperLayer, h []float32, n, window int, bufs *whisperBuffers) error {
+ 	c := e.Cfg
+ 	D, F := c.DModel, c.FFN
+-	regs := map[vision.TowerReg][]float32{vision.TowerX: h}
+-	set := func(r vision.TowerReg, v []float32) { // x is h, written in place; the others take the op's own slice
++	if bufs.regs == nil {
++		bufs.regs = map[vision.TowerReg][]float32{}
++	}
++	written := map[vision.TowerReg]bool{vision.TowerX: true}
++	dst := func(r vision.TowerReg) []float32 { // the register to overwrite whole
++		written[r] = true
+ 		if r == vision.TowerX {
+-			copy(h, v)
+-			return
++			return h
+ 		}
+-		regs[r] = v
++		b := bufs.regs[r]
++		out := sized(&b, n*vision.TowerRegWidth(r, D, F))
++		bufs.regs[r] = b
++		return out
+ 	}
+-	reg := func(r vision.TowerReg) []float32 {
+-		if b := regs[r]; b != nil {
+-			return b
++	reg := func(r vision.TowerReg) []float32 { // the register's value
++		fresh := !written[r]
++		b := dst(r)
++		if fresh {
++			clear(b)
+ 		}
+-		b := make([]float32, n*vision.TowerRegWidth(r, D, F))
+-		regs[r] = b
+ 		return b
+ 	}
+ 	for i, op := range prog {
+@@ -88,20 +108,27 @@ func (e *WhisperEncoder) walkBlock(prog vision.TowerBlock, ly *whisperLayer, h [
+ 		switch op.Kind {
+ 		case vision.TowerNorm:
+ 			w, b, _ := ly.towerNorm(op.W)
+-			x := slices.Clone(in)
+-			layerNormEps(x, w, b, n, D, op.Eps)
+-			set(op.Out, x)
++			out := dst(op.Out)
++			if op.Out != op.In {
++				copy(out, in)
++			}
++			layerNormEps(out, w, b, n, D, op.Eps)
+ 		case vision.TowerLinear, vision.TowerLinearAdd:
+-			w, b, out, in2, _ := ly.towerLinear(op.W, D, F)
+-			y := linear(in, w, b, n, in2, out)
++			w, b, rows, cols, _ := ly.towerLinear(op.W, D, F)
++			if op.Kind == vision.TowerLinear && op.Out != op.In {
++				linearInto(dst(op.Out), in, w, b, n, cols, rows)
++				continue
++			}
++			y := sized(&bufs.lin, n*rows)
++			linearInto(y, in, w, b, n, cols, rows)
+ 			if op.Kind == vision.TowerLinear {
+-				set(op.Out, y)
++				copy(dst(op.Out), y)
+ 				continue
+ 			}
+-			dst := reg(op.Out)
++			sum := reg(op.Out)
+ 			parallelRows(n, func(r0, r1 int) {
+-				for j := r0 * len(dst) / n; j < r1*len(dst)/n; j++ {
+-					dst[j] += y[j]
++				for j := r0 * len(sum) / n; j < r1*len(sum)/n; j++ {
++					sum[j] += y[j]
+ 				}
+ 			})
+ 		case vision.TowerAttention:
+@@ -109,7 +136,8 @@ func (e *WhisperEncoder) walkBlock(prog vision.TowerBlock, ly *whisperLayer, h [
+ 			if e.defect == whisperEncDefectNoScale {
+ 				scale = 1
+ 			}
+-			set(op.Out, e.attend(reg(vision.TowerQ), reg(vision.TowerK), reg(vision.TowerV), n, window, scale))
++			q, k, v := reg(vision.TowerQ), reg(vision.TowerK), reg(vision.TowerV)
++			e.attend(dst(op.Out), q, k, v, n, window, scale, bufs)
+ 		case vision.TowerGELUErf:
+ 			e.geluInto(reg(op.Out))
+ 		}
+diff --git a/internal/audio/whisper_program_test.go b/internal/audio/whisper_program_test.go
+index 8c8fc61d1..dfab43837 100644
+--- a/internal/audio/whisper_program_test.go
++++ b/internal/audio/whisper_program_test.go
+@@ -28,7 +28,7 @@ func TestWhisperWalkBlock_refusesMisroutedOps(t *testing.T) {
+ 					err = errRan
+ 				}
+ 			}()
+-			return e.walkBlock(vision.TowerBlock{c.Op}, ly, make([]float32, 4*hidden), 4, 4)
++			return e.walkBlock(vision.TowerBlock{c.Op}, ly, make([]float32, 4*hidden), 4, 4, new(whisperBuffers))
+ 		}()
+ 		switch {
+ 		case errors.Is(err, errRan):
+@@ -97,7 +97,8 @@ func TestWhisperWalkBlock_postNormMatchesReference(t *testing.T) {
+ 	q := linear(want, ly.qW, ly.qB, n, D, D)
+ 	k := linear(want, ly.kW, make([]float32, D), n, D, D)
+ 	v := linear(want, ly.vW, ly.vB, n, D, D)
+-	att := e.attend(q, k, v, n, n, float32(1/math.Sqrt(float64(D/heads))))
++	att := make([]float32, n*D)
++	e.attend(att, q, k, v, n, n, float32(1/math.Sqrt(float64(D/heads))), new(whisperBuffers))
+ 	a := linear(att, ly.oW, ly.oB, n, D, D)
+ 	for i := range want {
+ 		want[i] += a[i]
+@@ -112,7 +113,7 @@ func TestWhisperWalkBlock_postNormMatchesReference(t *testing.T) {
+ 	layerNorm(want, ly.ln2W, ly.ln2B, n, D)
+ 
+ 	got := slices.Clone(h0)
+-	if err := e.walkBlock(whisperPostNormProgram(e.Cfg), ly, got, n, n); err != nil {
++	if err := e.walkBlock(whisperPostNormProgram(e.Cfg), ly, got, n, n, new(whisperBuffers)); err != nil {
+ 		t.Fatal(err)
+ 	}
+ 	for i := range want {
+@@ -121,3 +122,64 @@ func TestWhisperWalkBlock_postNormMatchesReference(t *testing.T) {
+ 		}
+ 	}
+ }
++
++// TestWhisperWalkBlock_usedBuffersChangeNothing: a layer walked over buffers that an earlier, longer input left full of other values gives the bits it gives over
++// new ones, and a register the block reads before writing it is zeros in both.
++func TestWhisperWalkBlock_usedBuffersChangeNothing(t *testing.T) {
++	const D, F, heads = 8, 16, 2
++	e := &WhisperEncoder{Cfg: WhisperEncoderConfig{DModel: D, FFN: F, Heads: heads}}
++	r := rand.New(rand.NewPCG(51, 5))
++	rnd := func(k int) []float32 {
++		v := make([]float32, k)
++		for i := range v {
++			v[i] = r.Float32()*2 - 1
++		}
++		return v
++	}
++	ly := &whisperLayer{ln1W: rnd(D), ln1B: rnd(D), ln2W: rnd(D), ln2B: rnd(D), qW: rnd(D * D), qB: rnd(D), kW: rnd(D * D), vW: rnd(D * D), vB: rnd(D),
++		oW: rnd(D * D), oB: rnd(D), fc1W: rnd(F * D), fc1B: rnd(F), fc2W: rnd(D * F), fc2B: rnd(D)}
++	noValues := vision.TowerBlock{ // attention with q, k and v never written: zeros, so x gains only the output projection's bias
++		{Kind: vision.TowerAttention, Out: vision.TowerCtx, Scale: 0.5},
++		{Kind: vision.TowerLinearAdd, In: vision.TowerCtx, Out: vision.TowerX, W: vision.TowerWO},
++	}
++	sameReg := vision.TowerBlock{ // a projection and a norm over the register they read
++		{Kind: vision.TowerNorm, In: vision.TowerX, Out: vision.TowerX, W: vision.TowerNorm1, Form: vision.TowerLayerNorm, Eps: whisperLayerNormEps},
++		{Kind: vision.TowerLinear, In: vision.TowerX, Out: vision.TowerX, W: vision.TowerWQ},
++	}
++	for _, c := range []struct {
++		name string
++		prog vision.TowerBlock
++	}{{"the encoder's program", WhisperProgram(e.Cfg)}, {"the post-norm program", whisperPostNormProgram(e.Cfg)}, {"registers never written", noValues}, {"one register in and out", sameReg}} {
++		const n = 6
++		h := rnd(n * D)
++		used := new(whisperBuffers)
++		if err := e.walkBlock(WhisperProgram(e.Cfg), ly, rnd(2*n*D), 2*n, 2*n, used); err != nil {
++			t.Fatal(err)
++		}
++		got, want := slices.Clone(h), slices.Clone(h)
++		if err := e.walkBlock(c.prog, ly, want, n, n, new(whisperBuffers)); err != nil {
++			t.Fatal(err)
++		}
++		if err := e.walkBlock(c.prog, ly, got, n, n, used); err != nil {
++			t.Fatal(err)
++		}
++		for i := range want {
++			if math.Float32bits(got[i]) != math.Float32bits(want[i]) {
++				t.Fatalf("%s: value %d: %v over used buffers, %v over new ones", c.name, i, got[i], want[i])
++			}
++		}
++		if c.name == "one register in and out" {
++			layerNorm(h, ly.ln1W, ly.ln1B, n, D)
++			if by := linear(h, ly.qW, ly.qB, n, D, D); !slices.Equal(want, by) {
++				t.Fatalf("%s: %v, want %v", c.name, want, by)
++			}
++		}
++		if c.name == "registers never written" {
++			for i := range want {
++				if want[i] != h[i]+ly.oB[i%D] {
++					t.Fatalf("%s: value %d: %v, want %v plus the bias %v", c.name, i, want[i], h[i], ly.oB[i%D])
++				}
++			}
++		}
++	}
++}

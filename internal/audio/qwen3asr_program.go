@@ -29,9 +29,11 @@ func QwenASRProgram(c QwenASRConfig) vision.TowerBlock {
 }
 
 // qwenASRRegs are the walker's registers: x is the residual stream [n, d_model]; mid is [n, ffn]; the others are
-// [n, d_model].
+// [n, d_model]. lin is not a register: it holds each projection's result before the op stores or adds it. One call of the
+// encoder owns them all, since requests run the encoder at the same time.
 type qwenASRRegs struct {
 	x, xn, q, k, v, ctx, mid []float32
+	lin                      []float32
 }
 
 func (r *qwenASRRegs) reg(n vision.TowerReg) []float32 {
@@ -106,7 +108,11 @@ func (e *QwenASREncoder) walkBlock(prog vision.TowerBlock, ly *qwenASRLayer, r *
 			if err := op.CheckShape(rows, cols, D, F); err != nil {
 				return fmt.Errorf("op %d: %w", i, err)
 			}
-			y := linear(in, w, b, n, cols, rows)
+			if cap(r.lin) < n*rows {
+				r.lin = make([]float32, n*max(D, F))
+			}
+			y := r.lin[:n*rows]
+			linearInto(y, in, w, b, n, cols, rows)
 			if op.Kind == vision.TowerLinear {
 				copy(out, y)
 				break

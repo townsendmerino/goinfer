@@ -1,0 +1,32 @@
+--- PASS: TestGemma4AudioWalkBlock_refusesMisroutedOps (0.00s)
+--- PASS: TestQwenASREncoder_coresKeepTheBits (0.05s)
+--- PASS: TestQwenASRWalkBlock_concurrentCallsShareNothing (0.01s)
+--- PASS: TestQwenASRWalkBlock_refusesMisroutedOps (0.00s)
+--- PASS: TestWhisperWalkBlock_coresKeepTheBits (0.01s)
+--- PASS: TestWhisperWalkBlock_concurrentCallsShareNothing (0.05s)
+--- PASS: TestEncoders_concurrentForwardsMatchAlone (0.35s)
+--- PASS: TestWhisperWalkBlock_refusesMisroutedOps (0.00s)
+--- PASS: TestWhisperWalkBlock_usedBuffersChangeNothing (0.00s)
+PASS
+ok  	github.com/townsendmerino/goinfer/internal/audio	0.477s
+ok  	github.com/townsendmerino/goinfer/internal/audio	4.056s
+ok  	github.com/townsendmerino/goinfer/internal/audio	1.061s
+	dep	github.com/townsendmerino/aikit/v2	v2.3.0	h1:YeKpLbQ04+npREQ4qlTlRaK/xCtDhBSTN+bqmVzXMsc=
+	build	vcs.revision=c80ccc264c3816999a9e8c631ec1a59ebcbba521
+	build	vcs.modified=false
+	dep	github.com/townsendmerino/aikit/v2	v2.3.0	h1:YeKpLbQ04+npREQ4qlTlRaK/xCtDhBSTN+bqmVzXMsc=
+	build	vcs.revision=5ac117a6bc2395df380adf3a53f5eb6bce60798b
+	build	vcs.modified=false
+b36609f4c1f6c67056bf7fb36bac65872502b7ef3949bb117b27ea9d0c892e2f  /home/francis/goinfer-work/is-p51/serve-m-after
+d0a620b3f9fe2be2c5bd99c2b7efe40ddaa17ab794012a3697de2aa52cdc8364  /home/francis/goinfer-work/is-p51/serve-m-before
+VOXTRAL IDENTICAL 73
+== whisper-large-v3-turbo
+clips compared 73 equal 73 ; passes that differ 0
+== whisper-small
+clips compared 73 equal 73 ; passes that differ 0
+== qwen3-asr-0.6b
+clips compared 73 equal 73 ; passes that differ 0
+CONCURRENT whisper-small equal 24 of 24
+CONCURRENT whisper-large-v3-turbo equal 24 of 24
+CONCURRENT qwen3-asr-0.6b equal 24 of 24
+RECHECKDONE
