@@ -821,8 +821,7 @@ goinfer v0.27.0 (`3e61316ee`), Ollama 0.40.24, llama.cpp v1.2.0, Ollama 0.32.5 o
 
 - **A first start at 13:45 PST stopped after 4 seconds, before any cell.** The script cleared the variable by which the suite knows that its own job holds the
   timing lock, so the suite refused. One line was changed; nothing it measures. Log: `job-1-lock-fault.log`.
-- **Phi-3 mini: all eight rows are VOID.** System swap grew during both peers' sessions (+10.3 MB in Ollama's, +0.04 MB in llama.cpp's; the registered limit is 0), with over
-  59 GB available. goinfer's own session is valid. The kernel's page-out counter did not move across either session. The figures are shown and claim nothing.
+- **Phi-3 mini: the harness marked all eight rows void, wrongly; they are valid.** See "The void marks on Phi-3 mini" below. Corrected on 2026-12-19, after the figures were seen.
 - **Starts above the load cap** (a 1-minute load over 8, left by the server before) were re-taken in place 17 times, two of them for the bridge; every graded session then started at 2.9 to 7.8.
 
 **Decode, tokens a second** (three runs an arm; pairs are goinfer ÷ peer):
@@ -839,10 +838,10 @@ goinfer v0.27.0 (`3e61316ee`), Ollama 0.40.24, llama.cpp v1.2.0, Ollama 0.32.5 o
 | 1.5B | 128 | llama.cpp | 23.9 | 28.0 | 0.848, 0.851, 0.852 | BEHIND | 1,916 / 2,705 (LOWER) |
 | 1.5B | 3,900 | Ollama | 19.2 | 23.3 | 0.819, 0.823, 0.825 | BEHIND | 1,916 / 2,169 (LEVEL) |
 | 1.5B | 3,900 | llama.cpp | 19.2 | 18.5 | 1.034, 1.041, 1.041 | AHEAD | 1,916 / 2,705 (LOWER) |
-| phi3-mini | 128 | Ollama | 10.1 | 12.0 | 0.846, 0.845, 0.846 | VOID | 8,381 / 12,206 (VOID) |
-| phi3-mini | 128 | llama.cpp | 10.1 | 12.0 | 0.848, 0.848, 0.847 | VOID | 8,381 / 13,347 (VOID) |
-| phi3-mini | 3,900 | Ollama | 6.2 | 6.9 | 0.897, 0.898, 0.899 | VOID | 8,381 / 12,206 (VOID) |
-| phi3-mini | 3,900 | llama.cpp | 6.2 | 6.7 | 0.929, 0.927, 0.929 | VOID | 8,381 / 13,347 (VOID) |
+| phi3-mini | 128 | Ollama | 10.1 | 12.0 | 0.846, 0.845, 0.846 | BEHIND | 8,381 / 12,206 (LEVEL) |
+| phi3-mini | 128 | llama.cpp | 10.1 | 12.0 | 0.848, 0.848, 0.847 | BEHIND | 8,381 / 13,347 (LOWER) |
+| phi3-mini | 3,900 | Ollama | 6.2 | 6.9 | 0.897, 0.898, 0.899 | BEHIND | 8,381 / 12,206 (LEVEL) |
+| phi3-mini | 3,900 | llama.cpp | 6.2 | 6.7 | 0.929, 0.927, 0.929 | BEHIND | 8,381 / 13,347 (LOWER) |
 
 **First token, milliseconds** (six requests an arm; pairs are peer ÷ goinfer):
 
@@ -856,28 +855,40 @@ goinfer v0.27.0 (`3e61316ee`), Ollama 0.40.24, llama.cpp v1.2.0, Ollama 0.32.5 o
 | 1.5B | 512 | llama.cpp | 1,400 | 1,244 | 0.890 | BEHIND | 1,916 / 2,705 (LOWER) |
 | 1.5B | 3,900 | Ollama | 11,859 | 10,153 | 0.855 | BEHIND | 1,916 / 2,169 (LEVEL) |
 | 1.5B | 3,900 | llama.cpp | 11,859 | 10,495 | 0.885 | BEHIND | 1,916 / 2,705 (LOWER) |
-| phi3-mini | 512 | Ollama | 3,485 | 2,861 | 0.825 | VOID | 8,381 / 12,206 (VOID) |
-| phi3-mini | 512 | llama.cpp | 3,485 | 2,977 | 0.857 | VOID | 8,381 / 13,347 (VOID) |
-| phi3-mini | 3,900 | Ollama | 31,732 | 25,607 | 0.809 | VOID | 8,381 / 12,206 (VOID) |
-| phi3-mini | 3,900 | llama.cpp | 31,732 | 26,115 | 0.822 | VOID | 8,381 / 13,347 (VOID) |
+| phi3-mini | 512 | Ollama | 3,485 | 2,861 | 0.825 | BEHIND | 8,381 / 12,206 (LEVEL) |
+| phi3-mini | 512 | llama.cpp | 3,485 | 2,977 | 0.857 | BEHIND | 8,381 / 13,347 (LOWER) |
+| phi3-mini | 3,900 | Ollama | 31,732 | 25,607 | 0.809 | BEHIND | 8,381 / 12,206 (LEVEL) |
+| phi3-mini | 3,900 | llama.cpp | 31,732 | 26,115 | 0.822 | BEHIND | 8,381 / 13,347 (LOWER) |
 
 - Sampled is temperature 0.8, top-k 40, top-p 0.9; the grader reads it on the 0.5B only. Memory is the server's peak over the whole session, both depths together.
 - Phi-3 mini at 3,900 tokens: full attention; the file omits the 2,047-token window, and replies break down at this length.
 - **The bridge** (1.5B decode at 128, reported, not graded): Ollama 0.32.5 read 26.5 tok/s beside 28.1 for 0.40.24 in the same job, so Ollama's releases moved this cell by about 6%.
 
-**Phi-3 mini once more, 14:36 to 15:06 PST** (`RETRY=1 bash run-x86.sh`, the same pins, options and lock; a maintainer decision of 2026-12-19; boost 0 at all 358 readings). **Void again:**
-system swap grew by 48.4 MB in Ollama's session and 21.8 MB in llama.cpp's, with over 59 GB available. goinfer's session was clean again. Which process was paged out was not recorded.
-No third run was made, and the limit is unchanged. The two runs' median pairs (above 1, goinfer is faster), which claim nothing:
+**The void marks on Phi-3 mini: a harness fault, found after the figures were seen.**
 
-| | tokens | peer | 13:47 run | 14:36 run | outcome |
+- **The rule,** written on 2026-12-14, before the run: on Linux a session is void when the server's own `VmSwap` rose above 0, and system swap is recorded as context.
+- **What was read.** The server's process tree was read every second, child processes included: peak `VmSwap` 0 in every session of both runs. System swap grew by 10.3 MB in
+  Ollama's session and 0.04 MB in llama.cpp's, with over 59 GB available.
+- **The fault.** `bench-peer-suite` at `362ed3afb` ran in process scope, and its end-of-session check applied the rule. But its swap watch had already written a void from system
+  swap, whatever the scope, and nothing cleared it. The earlier version of this section repeated that mark as if it were the rule.
+- **The correction.** The rows above are the first run, graded by the same grader with the registered rule. The void marks stay in the raw files; [`regrade.py`](results-x86-2026-12-19/regrade/regrade.py)
+  applies the rule to copies of them, and no other model's row changes. As the harness marked them, all eight were VOID; by the rule, all eight are BEHIND.
+
+**A second run, 14:36 to 15:06 PST,** was made because of those marks (`RETRY=1 bash run-x86.sh`, the same pins, options and lock; boost 0 at all 358 readings). The harness marked it void the same
+way (system swap +48.4 and +21.8 MB, the servers' own 0). The first run is the registered result; the second is reported beside it and replaces nothing. Median pairs (above 1, goinfer is faster):
+
+| | tokens | peer | first run (registered) | second run | outcome, first / second |
 |---|---|---|---|---|---|
-| decode | 128 | Ollama | 0.846 | 0.845 | VOID |
-| decode | 128 | llama.cpp | 0.848 | 0.845 | VOID |
-| decode | 3,900 | Ollama | 0.898 | 0.898 | VOID |
-| decode | 3,900 | llama.cpp | 0.929 | 0.939 | VOID |
-| first token | 512 | Ollama | 0.825 | 0.832 | VOID |
-| first token | 512 | llama.cpp | 0.857 | 0.868 | VOID |
-| first token | 3,900 | Ollama | 0.809 | 0.806 | VOID |
-| first token | 3,900 | llama.cpp | 0.822 | 0.823 | VOID |
+| decode | 128 | Ollama | 0.846 | 0.845 | BEHIND / BEHIND |
+| decode | 128 | llama.cpp | 0.848 | 0.845 | BEHIND / BEHIND |
+| decode | 3,900 | Ollama | 0.898 | 0.898 | BEHIND / BEHIND |
+| decode | 3,900 | llama.cpp | 0.929 | 0.939 | BEHIND / BEHIND |
+| first token | 512 | Ollama | 0.825 | 0.832 | BEHIND / BEHIND |
+| first token | 512 | llama.cpp | 0.857 | 0.868 | BEHIND / BEHIND |
+| first token | 3,900 | Ollama | 0.809 | 0.806 | BEHIND / BEHIND |
+| first token | 3,900 | llama.cpp | 0.822 | 0.823 | BEHIND / BEHIND |
 
-**Still owed for this machine:** a valid Phi-3 mini row, and the registration's 7B and gpt-oss 20B cells, which were not in this job.
+**This campaign's other Linux voids.** No other session ran under process scope and was marked void: 0.5B, 1.5B and the bridge carry no mark. The CUDA rows of 2026-12-13 voided on system swap under the
+rule in force for them then, system-wide growth, so they stand: Phi-3 mini's first token at 512 against llama.cpp, the 26B's decode against llama.cpp, and the 26B's first token against llama.cpp (twice).
+
+**Still owed for this machine:** the registration's 7B and gpt-oss 20B cells, which were not in this job.
