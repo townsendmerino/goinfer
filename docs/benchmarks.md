@@ -39,6 +39,11 @@ not re-anchored against a peer (no vision peer harness exists either).
 > stay beside them as measurements of `--embed-int4=true`. Not affected: the 0.5B and gemma3-1b (under 1B parameters), phi3-mini at
 > `q4k` (int8 head whatever the flag), and the 26B (a prebuilt `.giw`).
 
+> **Note, 2026-12-19: phi3-mini at 3,900 tokens.** Phi-3-mini figures at prompts past 2,047 tokens were measured with full attention, on a file that omits the model's
+> 2,047-token window and whose replies break down at that length; they have not been re-measured with the window.
+> It covers goinfer's phi3-mini figures at 3,900 tokens in this table and in the one-line reading under it. Record:
+> [`measurements/pf10-steel-vs-fused-gate-2026-12-18/README.md`](measurements/pf10-steel-vs-fused-gate-2026-12-18/README.md).
+
 | | verdict | source |
 |---|---|---|
 | **CUDA decode, short context** (≤512 tok) | **Re-anchored 2026-11-19/20 at driver `595.112.07`** (pre-registered; goinfer `e29da447`, Ollama 0.32.5, llama.cpp `a37cc46`, depth 128, 3 pairs per cell, every arm sent the same seed, context and sampling fields, matched 4-bit quants; cells a and f): **against Ollama, greedy 0.5B AHEAD 1.94×; the 1.5B / 7B at the int8-head default (re-measured 2026-11-20, `48d15271c`) AHEAD 1.42× / 1.14× (259.8 / 82.1 tok/s; with `--embed-int4=true` 1.51× / 1.19×); on 0.5B / gemma3-1b / phi3-mini, greedy 1.95× / 1.91× / 0.91×, the shared preset (0.8 / 40 / 0.9) 1.89× / 1.84× / 0.90×, no truncation 2.40× / 2.36× / 0.93×, and top-p 0.95 (re-graded after the 09-30 fix) 2.89× on the 0.5B and 0.95× on phi3-mini; phi3-mini is BEHIND in every config. Against llama.cpp `a37cc46`: greedy 0.5B AHEAD 1.36×, the 1.5B / 7B at the int8-head default AHEAD 1.12× / 1.04× (with `--embed-int4=true` 1.20× / 1.09×), gemma3-1b AHEAD in every config (1.32–1.88×), phi3-mini BEHIND (0.88–0.91×).** *Earlier readings, each superseded by the next:* **Like for like, 2026-10-17 (§B11; every arm got the same seed, context and sampling fields, with matched 4-bit quants; depth 128, 0.5B / gemma3-1b / phi3-mini): greedy 1.33× / 1.33× / 0.90× against Ollama and 0.94× / 0.95× / 0.89× against llama.cpp; the shared preset (0.8 / 40 / 0.9) 1.31× / 1.27× / 0.90× and 0.92× / 0.91× / 0.88×; no truncation 1.65× / 1.64× / 0.92× and 0.98× / 0.97× / 0.89×.** **Pre-registered peer sweep, re-run 2026-09-29 at `754f12d3` (cell a, Ollama v0.32.5 at its defaults, 3 pairs per cell): goinfer AHEAD at depth 128 on all three — 0.5B 1.40×, 1.5B 1.47×, 7B 1.18×.** Against llama.cpp `427291b`: 1.5B ahead 1.19×, 7B ahead 1.09×, 0.5B level 0.98×. **Sampled (cell f):** 0.5B at t=0.8 / top-p 0.95 is BEHIND 0.92× (was AHEAD 1.19× on 09-25): a regression in goinfer's top-p path from `7a44a58e` (MC3 on CUDA switched the device top-K path off for every top-p request), bisected and **fixed 2026-09-30**: the fix decodes 347.0 against the regressed build's 246.0 tok/s and 351.2 against `411e7fc4`'s 319.7, with the same output text ([`measurements/topp-regression-2026-09-30.md`](measurements/topp-regression-2026-09-30.md)). The cell itself is re-graded at the next sweep. Supersedes 09-25's 1.27× / 1.30× / 7B void and §B8's 1.24× / 1.13× / 1.00× | [`measurements/peer-reanchor-2026-11-19/README.md`](measurements/peer-reanchor-2026-11-19/README.md) cells a, f; earlier: [`measurements/peer-sweep-2026-09-29.md`](measurements/peer-sweep-2026-09-29.md) cells a, f; §B8 |
@@ -1162,6 +1167,9 @@ Question (`docs/measurements/f16-speed-2026-11/registration.md`): does CUDA's `a
 | 7B | 128 | 85.7 | 85.6 | 1.001 |
 | **7B** | **8000** | **68.1** | **70.1** | **0.972** (the cost) |
 
+> **Note, 2026-12-19, for goinfer's 3,900-token phi3-mini figures above.** Phi-3-mini figures at prompts past 2,047 tokens were measured with full attention, on a file that omits the model's
+> 2,047-token window and whose replies break down at that length; they have not been re-measured with the window.
+
 VERDICT PARKED (worst cell 0.972 in the 0.95-0.98 band); 13 of 14 cells at or above 1.0. The prediction (7B at 8000 at least 1.10) missed. Owner decision, 2026-11-10: the 0.98 bar was too strict for this trade, the cost is accepted for f16's halved KV memory, `auto` stays f16 with no per-family rule, and no follow-up cells run. This is an owner decision, not a pass.
 
 ### B3. cgo-free Metal (darwin, `--backend metal`) vs Ollama-Metal — 4-bit both sides
@@ -1676,6 +1684,9 @@ BEHIND 0.763 ([`measurements/peer-vetted-2026-10-07-nobara-pc.md`](measurements/
 | 2048 | 78.3 | 92.2 (Ollama 1.18×) | **159.0** | 147.3 (goinfer 1.08×) |
 | 3900 | 56.2 | 73.3 (Ollama 1.30×) | **165.1** | 147.9 (goinfer 1.12×) |
 
+> **Note, 2026-12-19, for goinfer's 3,900-token phi3-mini figure above.** Phi-3-mini figures at prompts past 2,047 tokens were measured with full attention, on a file that omits the model's
+> 2,047-token window and whose replies break down at that length; they have not been re-measured with the window.
+
 phi3-mini degrades with depth exactly as §B8 records for the dense qwen models — parity at 512,
 then 1.18× and 1.30× behind. **gemma3-1b does not degrade at all**: 164 / 159 / 165, ahead at every
 depth. Its sliding window is 512, so attention stops growing past it and the decode-depth penalty
@@ -1710,6 +1721,9 @@ yields a table of 1.000s that looks like a null result.
 | qwen2.5-coder-1.5b | 0.933 | 0.943 | 0.948 | 1.080 | 1.189 | 1.282 |
 | gemma3-1b (win 512) | 0.915 | 0.888 | 0.900 | 0.935 | 0.959 | 1.090 |
 | phi3-mini (MHA) | 0.990 | 0.992 | 0.968 | 0.915 | 0.814 | 0.746 |
+
+> **Note, 2026-12-19, for goinfer's 3,900-token phi3-mini cells in this section.** Phi-3-mini figures at prompts past 2,047 tokens were measured with full attention, on a file that omits the model's
+> 2,047-token window and whose replies break down at that length; they have not been re-measured with the window.
 
 Against 2026-08-09, cell by cell at 256+: 0.5B `0.843/0.824/0.825/0.967/1.111` vs
 `0.839/0.819/0.869/0.955/1.197`; 1.5B `0.943/0.948/1.080/1.189/1.282` vs
@@ -2169,6 +2183,9 @@ the pairs is in brackets.
 | first token, 3,900 tokens, ms | 24,726 | 11,341 | 0.46 (0.453–0.483), **NO GRADED CLAIM** | 11,667 | 0.47 (0.467–0.497), **NO GRADED CLAIM** |
 | decode at 128, tok/s | 38.1 | 42.9 | 0.89 (0.889–0.891) **BEHIND** | 42.9 | 0.89 (0.890–0.891) **BEHIND** |
 | decode at 3,900, tok/s | 27.2 | 31.7 | 0.86 (0.854–0.859) **BEHIND** | 31.5 | 0.87 (0.861–0.867) **BEHIND** |
+
+> **Note, 2026-12-19, for goinfer's 3,900-token phi3-mini figures above.** Phi-3-mini figures at prompts past 2,047 tokens were measured with full attention, on a file that omits the model's
+> 2,047-token window and whose replies break down at that length; they have not been re-measured with the window.
 
 - **Why 3,900 tokens has no graded claim on the first token:** goinfer's own six readings spread 7.0% ((max − min) ÷ mean), over the
   registered 5% cap, so the grader returns AMBIGUOUS-LOW whatever the pairs say. Every pair has goinfer taking about twice as long.

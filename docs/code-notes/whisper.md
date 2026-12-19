@@ -58,3 +58,13 @@ spans nothing changes.
 no floor on it (`docs/measurements/is-c1-vad-keep-2026-12/USED-SETS.md`).
 
 **The price is wrong text in place of none.** What comes back is speech Whisper was unsure of, and some of it is wrong.
+
+## The language comes from the uncut clip
+
+Cutting a clip to its VAD spans changes its first window, and on accented speech that was enough for Whisper to detect another language: four of the six clips that got the most worse in
+`docs/measurements/is-c1-vad-final-2026-12/RESULTS.md`. So `Transcriber.languageWindow` detects it, once, from the window the loop would decode first with no spans, features and silence guard included. Both paths
+then hear the same audio and name the same language, right or wrong.
+
+The exception is a first window with under 1 s of the VAD's speech, such as a long stretch of noise. Detecting a language in that is a guess, so the first uncut window that starts at a span and holds 1 s is used instead.
+
+It costs the whole clip's features and one encoder pass more than decoding the spans alone, and nothing when the request or the checkpoint names the language.

@@ -45,9 +45,8 @@ func phi3Architecture(cfg *Config) (*darch.Architecture, *archparts.TensorSchema
 	if base <= 0 {
 		return nil, nil, fmt.Errorf("decoder(phi3): rope_theta must be >0, got %v", base)
 	}
-	// Sliding-window attention. Phi-3-mini-4k's config.json declares sliding_window: 2047
-	// (Phi-4 omits it, and the released GGUF conversions drop the key entirely ⇒ 0 = full
-	// attention, which is what that file honestly declares). All layers are local when a
+	// Sliding-window attention. The 4k releases declare sliding_window: 2047 (Phi-4 has none); a GGUF that lost the key gets it
+	// back in its reader (config.DefaultPhi3Window). A value below 1 is full attention. All layers are local when a
 	// window is set, mirroring mistralArchitecture. layerIsGlobal MUST be set alongside
 	// SlidingWindow: isGlobalLayer defaults to TRUE (global) when the hook is nil, which
 	// would leave the window silently inert.
@@ -74,9 +73,9 @@ func phi3Architecture(cfg *Config) (*darch.Architecture, *archparts.TensorSchema
 		AttnScale:       math.Pow(float64(hd), -0.5),
 		RoPELocalBase:   base,
 		RoPEGlobalBase:  base,
-		RotaryDim:       rotaryDim,         // partial_rotary_factor · head_dim; 0 = full
-		SlidingWindow:   cfg.SlidingWindow, // 0 ⇒ full attention (Phi-4, and the GGUFs)
-		LayerIsGlobal:   layerIsGlobal,     // all-local when windowed
+		RotaryDim:       rotaryDim,                 // partial_rotary_factor · head_dim; 0 = full
+		SlidingWindow:   max(cfg.SlidingWindow, 0), // 0 ⇒ full attention
+		LayerIsGlobal:   layerIsGlobal,             // all-local when windowed
 		RoPEScaling:     scaling,
 		EmbedScale:      0,
 		TiedLMHead:      false, // finalized from lm_head.weight presence at load

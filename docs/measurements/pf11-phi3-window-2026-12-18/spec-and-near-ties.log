@@ -1,0 +1,35 @@
+lock Fri Dec 18 21:23:20 PST 2026
+decoder: Phi-3-mini-4k-instruct-q4.q4k.cpu-arm64.v19.giw is not in memory: reading its 2.8 GB once before the load
+phi3: this file does not declare the 2,047-token sliding window its model was trained with; using 2,047, as the released config does
+    phi3_window_real_test.go:55: 2595 prompt tokens: greedy token 3 is 5353, the reference's is 8128, 0.000 below it
+    phi3_window_real_test.go:55: 2595 prompt tokens: greedy token 30 is 3438, the reference's is 5993, 0.052 below it
+    phi3_window_real_test.go:61: 2595 prompt tokens: 46 of 48 next tokens agree with the reference
+    phi3_window_real_test.go:55: 3244 prompt tokens: greedy token 21 is 10808, the reference's is 1602, 0.096 below it
+    phi3_window_real_test.go:55: 3244 prompt tokens: greedy token 24 is 373, the reference's is 4822, 0.126 below it
+    phi3_window_real_test.go:61: 3244 prompt tokens: 46 of 48 next tokens agree with the reference
+--- PASS: TestPhi3GGUFWindow_real (66.10s)
+PASS
+ok  	github.com/townsendmerino/goinfer/decoder	66.773s
+a1 prompt 2448 cached 0 9.8s ' The text above discusses an exploratory analysis of a forward-arch baseline architecture for tokenizing an ag'
+1
+4:phi3: this file does not declare the 2,047-token sliding window its model was trained with; using 2,047, as the released config does
+=== spec
+A prompt 297 tokens, seconds: [(281, 8.84), (281, 8.01), (281, 7.86)]
+     features: tools: parse-only (a named tool_choice cannot be constrained on this template) · structured output · speculative: n-gram
+   request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=297 completion_tokens=281 ttft=1058ms total=8843ms reused=0 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-b6e4ae95da7b713b50e503fe984cef30 spec=287/240
+   request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=297 completion_tokens=281 ttft=86ms total=8007ms reused=296 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-8932407a24424fd965114bdcf4526d1d spec=287/240
+   request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=297 completion_tokens=281 ttft=91ms total=7859ms reused=296 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-61974a7a1ced8730e462150efd370d4c spec=287/240
+
+B prompt 297 tokens, seconds: [(281, 8.88), (281, 8.04), (281, 7.98)]
+     features: tools: parse-only (a named tool_choice cannot be constrained on this template) · structured output · speculative: n-gram
+
+B prompt 297 tokens, seconds: [(281, 8.96), (281, 7.9), (281, 7.93)]
+     features: tools: parse-only (a named tool_choice cannot be constrained on this template) · structured output · speculative: n-gram
+
+A prompt 297 tokens, seconds: [(281, 8.93), (281, 7.89), (281, 7.87)]
+     features: tools: parse-only (a named tool_choice cannot be constrained on this template) · structured output · speculative: n-gram
+   request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=297 completion_tokens=281 ttft=1088ms total=8930ms reused=0 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-5bc29b4886f53a194cca5bf8c8fd0a1d spec=287/240
+   request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=297 completion_tokens=281 ttft=86ms total=7884ms reused=296 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-a50add20593d73cafed5be1053a14043 spec=287/240
+   request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=297 completion_tokens=281 ttft=87ms total=7874ms reused=296 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-176c50c7c2a9c9b07bdd14854ededaed spec=287/240
+
+done Fri Dec 18 21:26:34 PST 2026

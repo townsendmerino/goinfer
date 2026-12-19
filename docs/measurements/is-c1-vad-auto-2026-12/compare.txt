@@ -1,0 +1,41 @@
+test-clean clean difference     bar    0.100  was    0.015  now    0.015  met
+test-clean clean interval end   bar    0.200  was    0.079  now    0.079  met
+test-clean edge words %         bar    0.500  was    0.191  now    0.191  met
+test-clean clean clips not in English: VAD on 1 of 2620
+           ['61-70968-0038']
+test-clean quiet invented runs  bar   19.000  was    0.000  now    0.000  met
+test-clean quiet lost words     bar   34.100  was   27.000  now   27.000  met
+test-clean quiet clips not in English: VAD on 0 of 192
+dev-clean  clean difference     bar    0.100  was    0.231  now    0.108  missed
+dev-clean  clean interval end   bar    0.200  was    0.568  now    0.228  missed
+dev-clean  edge words %         bar    0.500  was    0.158  now    0.079  met
+dev-clean  clean clips not in English: VAD on 2 of 2536
+           ['8842-304647-0001', '8842-304647-0005']
+dev-clean  quiet invented runs  bar   30.500  was    1.000  now    1.000  met
+dev-clean  quiet lost words     bar   86.900  was   75.000  now   74.000  met
+dev-clean  quiet clips not in English: VAD on 1 of 384
+test-other clean difference     bar    0.100  was   -0.065  now    0.052  met  UP
+test-other clean interval end   bar    0.200  was    0.148  now    0.205  missed  UP  NEWLY MISSED
+test-other edge words %         bar    0.500  was    0.340  now    0.272  met
+test-other clean clips not in English: VAD on 56 of 2939
+           ['1998-29455-0008', '2033-164914-0001', '2033-164914-0019', '2033-164915-0014', '2033-164915-0017', '2414-128291-0008', '2414-128291-0015', '2414-128292-0023', '533-131556-0009', '533-131556-0015', '5764-299665-0003', '5764-299665-0016', '5764-299665-0018', '5764-299665-0021', '5764-299665-0022', '5764-299665-0024', '5764-299665-0025', '5764-299665-0029', '5764-299665-0039', '5764-299665-0045', '5764-299665-0047', '5764-299665-0048', '5764-299665-0063', '5764-299665-0067', '5764-299665-0075', '5764-299665-0084', '5764-299665-0085', '5764-299665-0089', '5764-299665-0093', '6070-86745-0006', '6128-63240-0009', '6128-63240-0010', '6128-63240-0013', '6128-63240-0015', '6128-63240-0017', '6128-63240-0026', '6128-63240-0027', '6128-63241-0007', '7105-2330-0004', '7105-2330-0006']
+test-other quiet invented runs  bar   36.000  was   10.000  now   10.000  met
+test-other quiet lost words     bar  138.600  was  133.000  now  139.000  missed  UP  NEWLY MISSED
+test-other quiet clips not in English: VAD on 7 of 384
+dev-other  clean difference     bar    0.100  was   -0.185  now   -0.213  met
+dev-other  clean interval end   bar    0.200  was    0.036  now    0.035  met
+dev-other  edge words %         bar    0.500  was    0.205  now    0.164  met
+dev-other  clean clips not in English: VAD on 40 of 2435, off 40; off texts identical to the saved: 2435/2435; same language in both arms: 2435
+           ['1701-141760-0000', '1701-141760-0001', '1701-141760-0003', '1701-141760-0004', '1701-141760-0005', '1701-141760-0011', '1701-141760-0012', '1701-141760-0014', '1701-141760-0025', '1701-141760-0032', '1701-141760-0040', '1701-141760-0044', '1701-141760-0045', '1701-141760-0053', '2506-13150-0005', '3663-172528-0002', '3663-172528-0003', '3663-172528-0005', '3663-172528-0008', '3663-172528-0015', '3663-172528-0016', '3663-172528-0026', '3663-172528-0027', '3663-172528-0028', '3663-172528-0032', '3663-172528-0034', '3663-172528-0036', '3663-172528-0039', '3663-172528-0040', '3663-172528-0041', '3663-172528-0043', '3663-172528-0046', '3663-172528-0047', '3663-172528-0048', '3663-172528-0052', '3663-172528-0054', '6267-53049-0015', '6267-53049-0025', '6455-67803-0015', '6467-94831-0017']
+  1701-141760-0031: errors off 0, was 14, now 0, language now <|en|>
+    now 'Well, he stormed at me as the saying is, stormed and stormed and stormed.'
+  1701-141760-0051: errors off 1, was 12, now 1, language now <|en|>
+    now 'and he was still more angry at having omitted to see it.'
+  3663-172528-0023: errors off 2, was 24, now 2, language now <|en|>
+    now 'That day, many friends came to see me, among others Pierre Landy, who was the best and dearest friend I ever had.'
+  3663-172528-0053: errors off 3, was 30, now 3, language now <|en|>
+    now 'I never used to shoot with more than one ball and was usually able to hit my mark at 200 qubits, which cannot be done by other ways of loading.'
+dev-other  quiet invented runs  bar   30.000  was    2.000  now    2.000  met
+dev-other  quiet lost words     bar  125.400  was  109.000  now  108.000  met
+dev-other  quiet clips not in English: VAD on 7 of 384, off 7; off texts identical to the saved: 384/384; same language in both arms: 384
+A BAR GOT WORSE, OR OFF CHANGED

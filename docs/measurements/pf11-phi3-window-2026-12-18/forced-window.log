@@ -1,0 +1,20 @@
+start Fri Dec 18 20:33:27 PST 2026 load 20:33  up 3 days, 16 mins, 1 user, load averages: 6.21 6.09 4.23
+## forced 2047, default pass
+864 ' The text above provides an analysis of the tokenizing costs associated with a forward-architecture baseline, specifically focusing on the tokenization process within a s'
+1583 ' The text provides an exploratory analysis of the tokenizing costs associated with a forward-architecture baseline, specifically focusing on the tokenizer used in the Qwe'
+1771 ' The text above discusses an exploratory analysis of the tokenizing costs and CPU decoding reasons for different families in a forward-architecture baseline, specifically'
+1909 ' The provided text outlines an exploratory analysis of the computational costs associated with tokenizing prompts in a forward-architecture baseline system, specifically '
+2052 ' The text above discusses an exploratory analysis of the tokenizing costs and CPU decoding reasons for different families in a forward-arch baseline architecture, as of O'
+2247 " The document outlines an exploratory analysis of the forward-architecture baseline tokenizer's performance and the rationale behind each family decoding on the CPU rathe"
+2595 ' The text above provides an exploratory analysis of the forward-architecture baseline for a tokenizer in a multi-GPU environment. It discusses the cost of tokenizing an a'
+3244 ' The text above discusses the forward-architecture baseline for a token decoder, focusing on the CPU-only decoding process across different GPU backends (CUDA, Metal, and'
+## forced 2047, --exact-prefill
+864 ' The text above provides an analysis of the tokenizing costs associated with a forward-architecture baseline, specifically focusing on the tokenization process within a s'
+1583 ' The text provides an exploratory analysis of the tokenizing costs associated with a forward-architecture baseline, specifically focusing on the tokenizer used in the Qwe'
+1771 ' The text above discusses an exploratory analysis of the tokenizing costs and CPU decoding reasons for different families in a forward-architecture baseline, specifically'
+1909 ' The provided text outlines an exploratory analysis of the computational costs associated with tokenizing prompts in a forward-architecture baseline system, specifically '
+2052 ' The text above discusses an exploratory analysis of the tokenizing costs and CPU decoding reasons for different families in a forward-arch baseline architecture, as of O'
+2247 " The document outlines an exploratory analysis of the forward-architecture baseline tokenizer's performance and the rationale behind each family decoding on the CPU rathe"
+2595 ' The text above provides an exploratory analysis of the forward-architecture baseline for a tokenizer in a multi-GPU environment. It discusses the cost of tokenizing an a'
+3244 ' The text above discusses the forward-architecture baseline for a token decoder, focusing on the CPU-only decoding process across different GPU backends (CUDA, Metal, and'
+end Fri Dec 18 20:43:34 PST 2026

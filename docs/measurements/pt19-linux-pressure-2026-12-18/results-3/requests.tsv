@@ -1,0 +1,240 @@
+n	start_epoch	end_epoch	step	status	prompt_tokens	completion_tokens	ms	error
+1	1797663680.599	1797663689.336	control	200	212	62	8737	
+2	1797663689.336	1797663698.171	control	200	212	64	8835	
+3	1797663698.171	1797663706.335	control	200	212	61	8164	
+4	1797663706.335	1797663714.722	control	200	212	64	8386	
+5	1797663714.722	1797663721.183	control	200	212	15	6461	
+6	1797663721.183	1797663727.759	control	200	212	21	6576	
+7	1797663727.759	1797663736.484	control	200	212	64	8725	
+8	1797663736.484	1797663742.604	control	200	212	21	6119	
+9	1797663742.604	1797663751.189	fit	200	212	60	8586	
+10	1797663751.190	1797663757.575	fit	200	213	22	6386	
+11	1797663757.575	1797663765.424	fit	200	213	64	7849	
+12	1797663765.424	1797663773.342	fit	200	213	64	7918	
+13	1797663773.342	1797663779.528	fit	200	213	22	6186	
+14	1797663779.528	1797663786.817	fit	200	213	64	7289	
+15	1797663786.817	1797663794.510	fit	200	213	64	7693	
+16	1797663794.510	1797663800.909	fit	200	213	64	6399	
+17	1797663800.909	1797663806.599	fit	200	213	20	5690	
+18	1797663806.599	1797663812.635	fit	200	213	15	6037	
+19	1797663812.635	1797663820.209	fit	200	213	62	7573	
+20	1797663820.209	1797663828.633	fit	200	213	62	8424	
+21	1797663828.633	1797663836.286	fit	200	213	64	7654	
+22	1797663836.287	1797663840.835	swapout	200	213	22	4548	
+23	1797663840.835	1797663846.574	swapout	200	213	20	5739	
+24	1797663846.574	1797663852.539	swapout	200	213	21	5966	
+25	1797663852.540	1797663859.043	swapout	200	213	20	6503	
+26	1797663859.043	1797663865.394	swapout	200	213	21	6351	
+27	1797663865.394	1797663871.844	swapout	200	213	25	6450	
+28	1797663871.844	1797663879.604	swapout	200	213	64	7760	
+29	1797663879.604	1797663887.745	swapout	200	213	64	8140	
+30	1797663887.745	1797663896.133	swapout	200	213	64	8389	
+31	1797663896.134	1797663902.152	swapout	200	213	26	6018	
+32	1797663902.152	1797663907.956	swapout	200	213	20	5804	
+33	1797663907.956	1797663914.408	swapout	200	213	22	6452	
+34	1797663914.408	1797663920.455	swapout	200	213	21	6047	
+35	1797663920.455	1797663926.474	swapout	200	213	20	6019	
+36	1797663926.474	1797663931.742	swapout	200	213	22	5268	
+37	1797663931.742	1797663937.157	swapout	200	213	20	5415	
+38	1797663937.157	1797663942.989	swapout	200	213	26	5833	
+39	1797663942.990	1797663949.288	swapout	200	213	21	6298	
+40	1797663949.288	1797663957.421	swapout	200	213	64	8133	
+41	1797663957.421	1797663963.165	swapout	200	213	21	5744	
+42	1797663963.165	1797663971.071	swapin	200	213	64	7906	
+43	1797663971.072	1797663976.979	swapin	200	213	20	5908	
+44	1797663976.979	1797663983.394	swapin	200	213	22	6415	
+45	1797663983.394	1797663989.534	swapin	200	213	22	6140	
+46	1797663989.534	1797663995.720	swapin	200	213	29	6186	
+47	1797663995.720	1797664002.848	swapin	200	213	64	7128	
+48	1797664002.848	1797664010.887	swapin	200	213	64	8038	
+49	1797664010.887	1797664017.162	swapin	200	213	21	6275	
+50	1797664017.162	1797664025.957	swapin	200	213	64	8795	
+51	1797664025.957	1797664033.857	swapin	200	213	64	7901	
+52	1797664033.858	1797664039.796	swapin	200	213	20	5938	
+53	1797664039.796	1797664045.541	swapin	200	213	22	5745	
+54	1797664045.541	1797664051.679	swapin	200	213	64	6138	
+55	1797664051.679	1797664057.529	swapin	200	213	21	5849	
+56	1797664057.529	1797664064.867	swapin	200	213	64	7338	
+57	1797664064.867	1797664071.451	swapin	200	213	29	6584	
+58	1797664071.451	1797664078.839	swapin	200	213	59	7387	
+59	1797664078.839	1797664085.702	swapin	200	213	64	6863	
+60	1797664085.702	1797664093.289	psi	200	213	64	7587	
+61	1797664093.289	1797664101.426	psi	200	213	64	8137	
+62	1797664101.426	1797664130.179	psi	200	213	22	28753	
+63	1797664130.180	1797664130.180	psi	503			0	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+64	1797664131.180	1797664131.181	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+65	1797664132.181	1797664132.182	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+66	1797664133.182	1797664133.183	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+67	1797664134.183	1797664134.184	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+68	1797664135.184	1797664135.185	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+69	1797664136.186	1797664136.187	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+70	1797664137.187	1797664137.188	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+71	1797664138.188	1797664138.189	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+72	1797664139.190	1797664139.191	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+73	1797664140.191	1797664140.192	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+74	1797664141.192	1797664141.193	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+75	1797664142.193	1797664142.194	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+76	1797664143.194	1797664143.195	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+77	1797664144.195	1797664144.196	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+78	1797664145.197	1797664145.198	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+79	1797664146.198	1797664146.199	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+80	1797664147.199	1797664147.200	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+81	1797664148.200	1797664148.201	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+82	1797664149.202	1797664149.203	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+83	1797664150.203	1797664150.204	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+84	1797664151.204	1797664151.205	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+85	1797664152.206	1797664152.207	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+86	1797664153.207	1797664153.208	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+87	1797664154.208	1797664154.209	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+88	1797664155.209	1797664155.210	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+89	1797664156.210	1797664156.211	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+90	1797664157.211	1797664157.212	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+91	1797664158.212	1797664158.213	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+92	1797664159.213	1797664159.214	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+93	1797664160.214	1797664160.215	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+94	1797664161.215	1797664161.216	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+95	1797664162.217	1797664162.218	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+96	1797664163.218	1797664163.219	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+97	1797664164.219	1797664164.220	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+98	1797664165.221	1797664165.222	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+99	1797664166.222	1797664166.223	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+100	1797664167.224	1797664167.224	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+101	1797664168.225	1797664168.226	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+102	1797664169.226	1797664169.227	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+103	1797664170.228	1797664170.228	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+104	1797664171.229	1797664171.229	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+105	1797664172.230	1797664172.231	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+106	1797664173.231	1797664173.232	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+107	1797664174.232	1797664174.233	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+108	1797664175.233	1797664175.234	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+109	1797664176.234	1797664176.235	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+110	1797664177.236	1797664177.237	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+111	1797664178.237	1797664178.238	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+112	1797664179.238	1797664179.239	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+113	1797664180.239	1797664180.240	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+114	1797664181.241	1797664181.242	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+115	1797664182.242	1797664182.243	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+116	1797664183.243	1797664183.244	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+117	1797664184.245	1797664184.246	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+118	1797664185.246	1797664185.247	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+119	1797664186.247	1797664186.248	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+120	1797664187.248	1797664187.249	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+121	1797664188.249	1797664188.250	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+122	1797664189.251	1797664189.252	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+123	1797664190.252	1797664190.253	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+124	1797664191.253	1797664191.254	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+125	1797664192.254	1797664192.255	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+126	1797664193.255	1797664193.256	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+127	1797664194.257	1797664194.258	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+128	1797664195.258	1797664195.259	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+129	1797664196.259	1797664196.260	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+130	1797664197.260	1797664197.261	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+131	1797664198.261	1797664198.262	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+132	1797664199.262	1797664199.263	psi	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=16.5%, full avg10=16.3%); refusing new requests until it recovers"} 
+133	1797664200.263	1797664208.696	psi	200	214	64	8433	
+134	1797664208.696	1797664214.255	psi	200	214	22	5559	
+135	1797664214.255	1797664222.073	psi	200	214	64	7819	
+136	1797664222.073	1797664227.996	psi	200	214	19	5923	
+137	1797664227.996	1797664235.079	psi	200	214	64	7083	
+138	1797664235.079	1797664241.131	psi	200	214	21	6052	
+139	1797664241.131	1797664246.816	psi	200	214	20	5685	
+140	1797664246.816	1797664254.822	thrash	200	214	64	8006	
+141	1797664254.822	1797664267.079	thrash	200	214	64	12257	
+142	1797664267.079	1797664267.080	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+143	1797664268.080	1797664268.080	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+144	1797664269.081	1797664269.081	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+145	1797664270.081	1797664270.082	thrash	503			0	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+146	1797664271.082	1797664271.083	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+147	1797664272.083	1797664272.083	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+148	1797664273.084	1797664273.084	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+149	1797664274.084	1797664274.085	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+150	1797664275.085	1797664275.087	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+151	1797664276.087	1797664276.088	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+152	1797664277.088	1797664277.089	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+153	1797664278.089	1797664278.090	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+154	1797664279.090	1797664279.091	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+155	1797664280.091	1797664280.092	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+156	1797664281.092	1797664281.093	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+157	1797664282.093	1797664282.957	thrash	503			865	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+158	1797664283.958	1797664283.958	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+159	1797664284.959	1797664284.959	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+160	1797664285.959	1797664285.961	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+161	1797664286.961	1797664286.962	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+162	1797664287.962	1797664287.963	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+163	1797664288.963	1797664288.964	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+164	1797664289.965	1797664289.966	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+165	1797664290.966	1797664290.967	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+166	1797664291.967	1797664291.968	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+167	1797664292.968	1797664292.969	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+168	1797664293.969	1797664293.970	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+169	1797664294.971	1797664294.972	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+170	1797664295.972	1797664295.973	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+171	1797664296.973	1797664296.974	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+172	1797664297.974	1797664297.975	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+173	1797664298.975	1797664298.976	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+174	1797664299.976	1797664299.977	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+175	1797664300.977	1797664300.978	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+176	1797664301.978	1797664301.979	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+177	1797664302.979	1797664302.980	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+178	1797664303.980	1797664303.981	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+179	1797664304.982	1797664304.983	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+180	1797664305.983	1797664305.984	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+181	1797664306.985	1797664306.986	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+182	1797664307.986	1797664307.987	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+183	1797664308.987	1797664308.988	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+184	1797664309.988	1797664309.989	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+185	1797664310.989	1797664310.990	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+186	1797664311.990	1797664311.991	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+187	1797664312.991	1797664312.992	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+188	1797664313.992	1797664313.993	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+189	1797664314.994	1797664314.994	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+190	1797664315.995	1797664315.996	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+191	1797664316.996	1797664316.997	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+192	1797664317.998	1797664317.999	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+193	1797664318.999	1797664318.999	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+194	1797664320.000	1797664320.001	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+195	1797664321.001	1797664321.002	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+196	1797664322.002	1797664322.002	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+197	1797664323.003	1797664323.003	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+198	1797664324.003	1797664324.004	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+199	1797664325.004	1797664325.005	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+200	1797664326.005	1797664326.006	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+201	1797664327.006	1797664327.006	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+202	1797664328.007	1797664328.007	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+203	1797664329.007	1797664329.008	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+204	1797664330.008	1797664330.009	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+205	1797664331.009	1797664331.010	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+206	1797664332.010	1797664332.010	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+207	1797664333.011	1797664333.011	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+208	1797664334.011	1797664334.012	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+209	1797664335.012	1797664335.013	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+210	1797664336.013	1797664336.013	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+211	1797664337.014	1797664337.014	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+212	1797664338.014	1797664338.015	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+213	1797664339.015	1797664339.016	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+214	1797664340.016	1797664340.017	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+215	1797664341.017	1797664341.018	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+216	1797664342.018	1797664342.019	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+217	1797664343.019	1797664343.020	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+218	1797664344.021	1797664344.022	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+219	1797664345.022	1797664345.022	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+220	1797664346.023	1797664346.024	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+221	1797664347.024	1797664347.025	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+222	1797664348.025	1797664348.026	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+223	1797664349.026	1797664349.027	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+224	1797664350.027	1797664350.028	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+225	1797664351.028	1797664351.029	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+226	1797664352.029	1797664352.030	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+227	1797664353.030	1797664353.031	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+228	1797664354.032	1797664354.033	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+229	1797664355.033	1797664355.034	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+230	1797664356.034	1797664356.035	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+231	1797664357.035	1797664357.036	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+232	1797664358.037	1797664358.038	thrash	503			1	{"error":"halted","reason":"swap guard tripped: kernel memory pressure critical (PSI some avg10=14.9%, full avg10=14.7%); refusing new requests until it recovers"} 
+233	1797664359.038	1797664365.343	thrash	200	214	64	6305	
+234	1797664365.343	1797664371.251	thrash	200	214	20	5908	
+235	1797664371.251	1797664378.636	thrash	200	214	60	7385	
+236	1797664378.636	1797664384.525	thrash	200	214	25	5890	
+237	1797664384.526	1797664390.615	thrash	200	214	20	6090	
+238	1797664390.615	1797664396.570	thrash	200	214	20	5954	
+239	1797664396.570	1797664402.427	done	200	214	22	5857	

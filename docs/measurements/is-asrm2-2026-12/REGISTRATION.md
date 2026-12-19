@@ -20,6 +20,10 @@ binary from the head of `main` just before it starts, and every row names its co
   2026-12-19 without it. The results say whether it is in. The build is untagged. **Amended 2026-12-19, 03:25 PST, after session A and before any CPU cell ran:** this read "or from 09:00 PST". The fix is
   built and measured and waits for a decision on its peak memory, and starting at 09:00 could measure the CPU cells just before it lands.
 
+**Amended 2026-12-19, 05:43 PST, still before any CPU cell ran:** the fix that will merge is a later build of that change, in which Whisper's encoder also reuses one set of buffers a call. At this box's default 32 threads its
+author measured it slower than the code before the change (large-v3-turbo 0.950x, small 0.848x) and 2.4 GB lower in turbo's peak host memory. So the expected r below changes for two cells, and each CPU ratio is
+reported with both engines' peak host memory beside it. No graded setting, band or rule changes.
+
 Each cell's four passes stay in one session. Session A may be graded and published first.
 
 ## The six graded cells, each goinfer, peer, peer, goinfer, in this order
@@ -29,9 +33,9 @@ Each cell's four passes stay in one session. Session A may be graded and publish
 | CUDA | Whisper small | float32 | f16 | 0.35 |
 | CUDA | Whisper large-v3-turbo | **f16**, encoder and decoder | f16 | 0.5 |
 | CUDA | Qwen3-ASR 0.6B, **`--ctx 4096`** | int4 decoder, int8 head, float32 encoder | BF16 | 1.4 or more |
-| CPU | Whisper small | float32 | f16, 4 threads | 0.63 |
+| CPU | Whisper small | float32 | f16, 4 threads | 0.53 with that build (0.63 as first registered) |
 | CPU | Qwen3-ASR 0.6B, `--ctx 4096` | int4 decoder, float32 encoder; its head is read from the log | BF16, 16 threads | 0.98 |
-| CPU | Whisper large-v3-turbo | float32 | f16, 4 threads | 1.4 with the second CPU fix, 0.92 without |
+| CPU | Whisper large-v3-turbo | float32 | f16, 4 threads | 0.87 with that build (first registered: 1.4 with the fix, 0.92 without) |
 
 **`--ctx 4096` is needed on this 8 GB card**, as in the earlier rows: at goinfer's default context the KV pool leaves Qwen3-ASR's encoder no room and it runs on the CPU. The published row says so.
 
