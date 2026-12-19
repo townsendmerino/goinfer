@@ -1,0 +1,92 @@
+lock taken Fri Dec 18 20:50:22 PST 2026
+20:50  up 3 days, 33 mins, 1 user, load averages: 7.84 7.42 5.43
+=== reply-by-depth, B
+864 ' The text above provides an analysis of the tokenizing costs associated with a forward-architecture baseline, specifically focusing on the tokenization process within a s'
+1583 ' The text provides an exploratory analysis of the tokenizing costs associated with a forward-architecture baseline, specifically focusing on the tokenizer used in the Qwe'
+1771 ' The text above discusses an exploratory analysis of the tokenizing costs and CPU decoding reasons for different families in a forward-architecture baseline, specifically'
+1909 ' The provided text outlines an exploratory analysis of the computational costs associated with tokenizing prompts in a forward-architecture baseline system, specifically '
+2052 ' The text above discusses an exploratory analysis of the tokenizing costs and CPU decoding reasons for different families in a forward-arch baseline architecture, as of O'
+2247 " The document outlines an exploratory analysis of the forward-architecture baseline tokenizer's performance and the rationale behind each family decoding on the CPU rathe"
+2595 ' The text above provides an exploratory analysis of the forward-architecture baseline for a tokenizer in a multi-GPU environment. It discusses the cost of tokenizing an a'
+3244 ' The text above discusses the forward-architecture baseline for a token decoder, focusing on the CPU-only decoding process across different GPU backends (CUDA, Metal, and'
+=== served-abba
+20:51:35 [    4s] calibrated document 0 512 -> 510
+20:51:36 [    6s] calibrated document 1 512 -> 513
+20:51:38 [    8s] calibrated document 2 512 -> 514
+20:51:52 [   21s] calibrated document 3 3900 -> 3889
+20:52:05 [   35s] calibrated document 4 3900 -> 3893
+20:52:19 [   48s] calibrated document 5 3900 -> 3884
+20:52:19 [   48s] cell 1 arm A load1 3.13 reclaimable 10.48 GiB
+20:52:25 [   55s]   512 doc 0: prompt 510 cached 0 ttft 1.507 s decode 35.30 tok/s, 64 tokens
+20:52:29 [   58s]   512 doc 1: prompt 513 cached 0 ttft 1.501 s decode 35.02 tok/s, 64 tokens
+20:52:32 [   62s]   512 doc 2: prompt 514 cached 0 ttft 1.537 s decode 35.40 tok/s, 64 tokens
+20:52:48 [   77s]   3900 doc 3: prompt 3889 cached 0 ttft 13.227 s decode 27.09 tok/s, 64 tokens
+20:53:04 [   93s]   3900 doc 4: prompt 3893 cached 0 ttft 13.549 s decode 27.10 tok/s, 64 tokens
+20:53:19 [  109s]   3900 doc 5: prompt 3884 cached 0 ttft 13.155 s decode 26.87 tok/s, 64 tokens
+20:53:19 [  109s]   peak 7471 MB load1 at end 2.73
+20:53:19 [  109s] cell 2 arm B load1 2.73 reclaimable 11.48 GiB
+20:53:26 [  115s]   512 doc 0: prompt 510 cached 0 ttft 1.454 s decode 35.23 tok/s, 64 tokens
+20:53:29 [  119s]   512 doc 1: prompt 513 cached 0 ttft 1.605 s decode 36.40 tok/s, 64 tokens
+20:53:33 [  122s]   512 doc 2: prompt 514 cached 0 ttft 1.605 s decode 36.51 tok/s, 64 tokens
+20:53:47 [  136s]   3900 doc 3: prompt 3889 cached 0 ttft 11.840 s decode 26.55 tok/s, 64 tokens
+20:54:02 [  152s]   3900 doc 4: prompt 3893 cached 0 ttft 12.804 s decode 26.62 tok/s, 64 tokens
+20:54:17 [  167s]   3900 doc 5: prompt 3884 cached 0 ttft 12.691 s decode 27.10 tok/s, 64 tokens
+20:54:17 [  167s]   peak 5905 MB load1 at end 2.6
+20:54:17 [  167s] cell 3 arm B load1 2.6 reclaimable 10.31 GiB
+20:54:24 [  173s]   512 doc 0: prompt 510 cached 0 ttft 1.480 s decode 35.15 tok/s, 64 tokens
+20:54:27 [  177s]   512 doc 1: prompt 513 cached 0 ttft 1.701 s decode 35.63 tok/s, 64 tokens
+20:54:31 [  180s]   512 doc 2: prompt 514 cached 0 ttft 1.708 s decode 35.58 tok/s, 64 tokens
+20:54:46 [  196s]   3900 doc 3: prompt 3889 cached 0 ttft 12.707 s decode 27.06 tok/s, 64 tokens
+20:55:01 [  211s]   3900 doc 4: prompt 3893 cached 0 ttft 12.795 s decode 27.50 tok/s, 64 tokens
+20:55:17 [  226s]   3900 doc 5: prompt 3884 cached 0 ttft 13.174 s decode 27.54 tok/s, 64 tokens
+20:55:17 [  226s]   peak 5858 MB load1 at end 2.37
+20:55:17 [  226s] cell 4 arm A load1 2.37 reclaimable 9.91 GiB
+20:55:24 [  233s]   512 doc 0: prompt 510 cached 0 ttft 1.553 s decode 35.00 tok/s, 64 tokens
+20:55:27 [  236s]   512 doc 1: prompt 513 cached 0 ttft 1.540 s decode 35.42 tok/s, 64 tokens
+20:55:30 [  240s]   512 doc 2: prompt 514 cached 0 ttft 1.547 s decode 35.66 tok/s, 64 tokens
+20:55:46 [  255s]   3900 doc 3: prompt 3889 cached 0 ttft 13.224 s decode 26.97 tok/s, 64 tokens
+20:56:01 [  271s]   3900 doc 4: prompt 3893 cached 0 ttft 12.999 s decode 27.72 tok/s, 64 tokens
+20:56:17 [  286s]   3900 doc 5: prompt 3884 cached 0 ttft 13.223 s decode 27.12 tok/s, 64 tokens
+20:56:17 [  286s]   peak 7328 MB load1 at end 1.72
+  512 ttft_s        main    1.539 change    1.605 change/main 1.043 | change lower in 2/6 pairs
+  512 decode_tok_s  main   35.350 change   35.602 change/main 1.007 | change lower in 2/6 pairs
+ 3900 ttft_s        main   13.224 change   12.751 change/main 0.964 | change lower in 6/6 pairs
+ 3900 decode_tok_s  main   27.092 change   27.079 change/main 1.000 | change lower in 3/6 pairs
+same 64-token text on both arms: 3 of 6
+peak footprint: [('A', '7471 MB'), ('B', '5905 MB'), ('B', '5858 MB'), ('A', '7328 MB')] void cells: 0
+=== conc-abba
+20:56:17 [    0s] cell 0 arm A load1 1.72 reclaimable 11.07 GiB
+20:56:29 [   12s]   two clients: 256 tokens in 9.41 s, 27.2 tok/s, first tokens 1.62 and 2.89 s
+20:56:39 [   22s]   two clients: 256 tokens in 9.47 s, 27.0 tok/s, first tokens 2.95 and 1.49 s
+20:56:48 [   31s]   two clients: 256 tokens in 9.08 s, 28.2 tok/s, first tokens 1.26 and 2.57 s
+20:56:52 [   35s]   sampled alone: 128 tokens, decode 36.8 tok/s
+20:56:57 [   40s]   sampled alone: 128 tokens, decode 35.4 tok/s
+20:57:02 [   45s]   sampled alone: 128 tokens, decode 35.9 tok/s
+20:57:02 [   45s] VOID start arm B load1 2.14 reclaimable 5.48 GiB; waiting 60 s
+20:58:02 [  105s] cell 1 arm B load1 2.26 reclaimable 10.39 GiB
+20:58:15 [  118s]   two clients: 256 tokens in 10.10 s, 25.3 tok/s, first tokens 1.62 and 6.48 s
+20:58:25 [  128s]   two clients: 256 tokens in 10.19 s, 25.1 tok/s, first tokens 6.55 and 1.46 s
+20:58:35 [  138s]   two clients: 256 tokens in 9.81 s, 26.1 tok/s, first tokens 6.18 and 1.26 s
+20:58:40 [  142s]   sampled alone: 128 tokens, decode 36.4 tok/s
+20:58:44 [  147s]   sampled alone: 128 tokens, decode 36.7 tok/s
+20:58:49 [  152s]   sampled alone: 128 tokens, decode 36.7 tok/s
+20:58:49 [  152s] VOID start arm B load1 1.45 reclaimable 5.11 GiB; waiting 60 s
+20:59:49 [  212s] cell 2 arm B load1 1.53 reclaimable 9.31 GiB
+21:00:02 [  225s]   two clients: 256 tokens in 10.11 s, 25.3 tok/s, first tokens 1.60 and 6.60 s
+21:00:12 [  235s]   two clients: 256 tokens in 10.15 s, 25.2 tok/s, first tokens 1.49 and 6.62 s
+21:00:22 [  244s]   two clients: 256 tokens in 9.79 s, 26.1 tok/s, first tokens 1.35 and 6.27 s
+21:00:26 [  249s]   sampled alone: 128 tokens, decode 36.7 tok/s
+21:00:31 [  254s]   sampled alone: 128 tokens, decode 35.4 tok/s
+21:00:36 [  259s]   sampled alone: 128 tokens, decode 35.8 tok/s
+21:00:36 [  259s] VOID start arm A load1 1.32 reclaimable 4.19 GiB; waiting 60 s
+21:01:36 [  319s] cell 3 arm A load1 1.65 reclaimable 9.14 GiB
+21:01:48 [  331s]   two clients: 256 tokens in 9.56 s, 26.8 tok/s, first tokens 3.03 and 1.35 s
+21:01:58 [  341s]   two clients: 256 tokens in 9.57 s, 26.7 tok/s, first tokens 3.05 and 1.53 s
+21:02:07 [  350s]   two clients: 256 tokens in 9.16 s, 27.9 tok/s, first tokens 2.68 and 1.35 s
+21:02:12 [  355s]   sampled alone: 128 tokens, decode 35.8 tok/s
+21:02:17 [  360s]   sampled alone: 128 tokens, decode 35.6 tok/s
+21:02:21 [  364s]   sampled alone: 128 tokens, decode 36.5 tok/s
+two clients tok/s            A   27.12 B   25.33 B/A 0.934 | B higher in 0/6
+second client first token s  A    2.92 B    6.52 B/A 2.232 | B higher in 6/6
+sampled decode tok/s         A   35.85 B   36.57 B/A 1.020 | B higher in 3/6
+done Fri Dec 18 21:02:22 PST 2026

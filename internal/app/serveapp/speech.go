@@ -249,10 +249,10 @@ type transcriptionWord struct {
 }
 
 // streamField reads stream ("true" or "false", empty is false) and, on the translations route, refuses the transcription
-// fields OpenAI does not document for it (and stream itself).
+// fields OpenAI does not document for it (and stream itself), except chunking_strategy, which it takes as the other route does.
 func streamField(form map[string][]string, v, task string) (bool, error) {
 	if task == "translate" {
-		for _, k := range []string{"language", "timestamp_granularities[]", "timestamp_granularities", "chunking_strategy"} {
+		for _, k := range []string{"language", "timestamp_granularities[]", "timestamp_granularities"} {
 			if len(form[k]) > 0 {
 				return false, errors.New(k + " is not a field of /v1/audio/translations: the text is English, and the language spoken is detected")
 			}
@@ -437,10 +437,11 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 	samples := wav.Decode()
 	opts := transcriptionPolicy(temperature)
 	if chunking != nil {
-		if opts.Speech, err = speechSpans(samples, *chunking); err != nil {
+		if opts.Speech, err = speechSpans(samples, chunking.vad); err != nil {
 			writeErr(w, http.StatusInternalServerError, "chunking_strategy: "+err.Error())
 			return
 		}
+		opts.SpeechGap = chunking.gap
 		opts.SpeechSplit, opts.SpeechResume, opts.SpeechKeep = whisper.SpeechSplitPause, whisper.SpeechResumeLeft, whisper.SpeechKeepOver
 	}
 	opts.Language, opts.Task, opts.Seed, opts.Prompt, opts.Words = language, task, uint64(time.Now().UnixNano()), prompt, words

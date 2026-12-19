@@ -40,6 +40,13 @@ func ggufConfig(g *gguf.GGUFFile) (*Config, error) {
 	return cfg, err
 }
 
+// noteLoad logs what a load has to say, if anything.
+func noteLoad(text string) {
+	if text != "" {
+		logs.Infof("%s", text)
+	}
+}
+
 // loadGGUFWeights parses a .gguf file and builds the weight bundle, mapping
 // llama.cpp tensor names to the descriptor and un-permuting q/k.
 func loadGGUFWeights(path string, quant quantMode, embedInt4, needCanonical, skipRow4, native, nativeDense, widenQ8_0, amd64Row4 bool, abort <-chan struct{}, seams *loadSeams) (*darch.Weights, error) {
@@ -104,6 +111,7 @@ func buildGGUFWeights(g *gguf.GGUFFile, quant quantMode, embedInt4, needCanonica
 	if err != nil {
 		return nil, err
 	}
+	noteLoad(ggufconfig.Phi3WindowNote(g, cfg))
 	if err := ggufconfig.ValidateDims(cfg); err != nil {
 		return nil, err
 	}
@@ -147,6 +155,7 @@ func StreamTranscodeGGUF(ctx context.Context, path string, out io.Writer, quant 
 	// dropping any extra stop id from a sibling generation_config.json, and the stream would diverge from the resident bundle
 	// (TestStreamTranscodeMatchesResident byte-diffs the two).
 	giwcodec.FoldGenerationConfig(filepath.Dir(path), cfg)
+	noteLoad(ggufconfig.Phi3WindowNote(g, cfg))
 	if err := ggufconfig.ValidateDims(cfg); err != nil {
 		return 0, err
 	}

@@ -44,6 +44,9 @@ const SpeechResumeLeft = 3 * SampleRate
 // padding on each side (docs/code-notes/whisper.md, "Keeping speech the no-speech rule would drop").
 const SpeechKeepOver = SampleRate
 
+// languageMin is how much of the spans' speech a window needs for the language to be detected from it.
+const languageMin = SampleRate
+
 // resumeMin is the least a resumed window advances, in feature frames: it bounds the windows a clip can take.
 const resumeMin = 100
 
@@ -70,6 +73,45 @@ func splitSpeech(samples []float32, spans []Span, gap, split int) []speechPart {
 		spans = spans[n:]
 	}
 	return parts
+}
+
+// languageWindow encodes the window of the whole clip that o.Speech's language is detected from. It is the one the loop would decode
+// first without spans, so cutting the clip does not change the language, unless that holds too little speech: then the first that
+// starts at a span and holds enough, if any does.
+func (t *Transcriber) languageWindow(samples []float32, o TranscribeOptions) ([]float32, error) {
+	feats, T, err := t.clipFeatures(samples)
+	if err != nil {
+		return nil, err
+	}
+	var sound *soundMap
+	if o.SkipSilence {
+		sound = newSoundMap(samples)
+	}
+	first := 0
+	for first < T {
+		skip := sound.window(first, min(T-first, WindowFrames)).skip
+		if skip == 0 {
+			break
+		}
+		first += skip
+	}
+	if first >= T {
+		first = 0
+	}
+	clip := &speechMap{}
+	starts := []int{first}
+	for _, s := range o.Speech {
+		clip.starts, clip.ends = append(clip.starts, max(s.Start, 0)), append(clip.ends, min(s.End, len(samples)))
+		starts = append(starts, min(max(s.Start, 0)/hop, T-1))
+	}
+	at := first
+	for _, s := range starts {
+		if clip.within(s, min(s+WindowFrames, T)) >= languageMin {
+			at = s
+			break
+		}
+	}
+	return t.Enc.Forward(Window(feats, t.Mels, T, at, min(T-at, WindowFrames)))
 }
 
 // frame is the clip's feature frame of seek, one in the joined audio; a nil map leaves it.

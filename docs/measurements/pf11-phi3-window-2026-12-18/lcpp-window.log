@@ -1,0 +1,4 @@
+864 864 8 s ' The text above provides an analysis of the tokenizing costs associated with a forward-architecture baseline, specifically focusing on the tokenization process within an agent-sized prompt. It details the performance metrics of a '
+2247 2247 26 s " The document outlines an exploratory analysis of the forward-architecture baseline tokenizer's performance on an agent-sized prompt, specifically focusing on the decoding process's hardware and software aspects. Here's a"
+2595 2595 23 s ' The text above provides an overview of the forward-architecture baseline for a tokenizer in a multi-GPU environment. It discusses the tokenization process on an agent-sized prompt, the cost of tokenizing, and'
+3244 3244 29 s ' The text above discusses the forward-architecture baseline for a token decoder, focusing on the decoding process across different hardware backends (CUDA, Metal, and WebGPU) and the reasons for declining certain'
