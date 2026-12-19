@@ -44,3 +44,12 @@ one 18% worse at only one depth range is always AMBIGUOUS; one 50% worse, 4 poin
 References: an amd64 Linux box, 62 GB, `run-refs.sh`, about 3 hours.
 
 **After a pass, read only, no bar:** served time to first token at 512 and 3,900 (A B B A), decode after a long prompt, peak memory.
+
+## Addendum, 2026-12-18 18:00 PST, before any reading: the run moves to the night, for memory
+
+- **What happened.** The run started by day at 17:20 PST and the fit guard refused the load before either kernel ran: the GGUF load needs 6.42 GiB, so about 9.2 GiB available, and 8.21 GiB was
+  (`attempt1-fit-refused.log`). Available memory stayed under 8.2 GiB until 17:57. No score exists from it.
+- **The change.** The maintainer moved the run to the night queue, from 22:00 PST. The gate scores outputs, not time, so the hour does not bear on it. Kernels, prompts, references, criteria, bands and the one-run rule are unchanged,
+  and so are the guard and its threshold. `run-gate-night.sh` retries a refusal made before the model is loaded, and never starts the gate again after one has loaded.
+- **References.** `run-refs.sh` built the three short depths; `run-deep-queued.sh` built 3,900 with the same binary, prompts and settings, waiting in the timing lock's queue instead of polling. Its first start (15:49 PST) failed for
+  lack of `go` on the path and wrote nothing; the 16:33 start built all 20, done 17:19. All 80 carry one source hash (`367264ec…`), and the copies match `p3m-setc-refs.sha256`.
