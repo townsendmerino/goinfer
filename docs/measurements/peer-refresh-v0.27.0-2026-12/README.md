@@ -865,4 +865,19 @@ goinfer v0.27.0 (`3e61316ee`), Ollama 0.40.24, llama.cpp v1.2.0, Ollama 0.32.5 o
 - Phi-3 mini at 3,900 tokens: full attention; the file omits the 2,047-token window, and replies break down at this length.
 - **The bridge** (1.5B decode at 128, reported, not graded): Ollama 0.32.5 read 26.5 tok/s beside 28.1 for 0.40.24 in the same job, so Ollama's releases moved this cell by about 6%.
 
-**Still owed for this machine:** Phi-3 mini again with boost off, and the registration's 7B and gpt-oss 20B cells, which were not in this job.
+**Phi-3 mini once more, 14:36 to 15:06 PST** (`RETRY=1 bash run-x86.sh`, the same pins, options and lock; a maintainer decision of 2026-12-19; boost 0 at all 358 readings). **Void again:**
+system swap grew by 48.4 MB in Ollama's session and 21.8 MB in llama.cpp's, with over 59 GB available. goinfer's session was clean again. Which process was paged out was not recorded.
+No third run was made, and the limit is unchanged. The two runs' median pairs (above 1, goinfer is faster), which claim nothing:
+
+| | tokens | peer | 13:47 run | 14:36 run | outcome |
+|---|---|---|---|---|---|
+| decode | 128 | Ollama | 0.846 | 0.845 | VOID |
+| decode | 128 | llama.cpp | 0.848 | 0.845 | VOID |
+| decode | 3,900 | Ollama | 0.898 | 0.898 | VOID |
+| decode | 3,900 | llama.cpp | 0.929 | 0.939 | VOID |
+| first token | 512 | Ollama | 0.825 | 0.832 | VOID |
+| first token | 512 | llama.cpp | 0.857 | 0.868 | VOID |
+| first token | 3,900 | Ollama | 0.809 | 0.806 | VOID |
+| first token | 3,900 | llama.cpp | 0.822 | 0.823 | VOID |
+
+**Still owed for this machine:** a valid Phi-3 mini row, and the registration's 7B and gpt-oss 20B cells, which were not in this job.
