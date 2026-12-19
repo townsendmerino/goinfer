@@ -46,3 +46,15 @@ above, which comes back whole. In the other (`6345-93306-0022`) Whisper had skip
 its last 20 words twice.
 
 **The least advance is 1 s** (`resumeMin`), which bounds the windows a clip can take. A text that ends sooner is passed over as before.
+
+## Keeping speech the no-speech rule would drop
+
+Whisper's own guard against writing text for silence drops a decoded window when its average log-probability is under −1 and its no-speech probability over
+0.6. After a long cut pause a short part that is hard to make out can fall under both, and its text was thrown away though the VAD had found speech there: 57 lost words in six clips of
+`docs/measurements/is-c1-vad-resume-2026-12/RESULTS.md`. `TranscribeOptions.SpeechKeep` leaves such a window to the fallback ladder, like any other Whisper is unsure of. Without
+spans nothing changes.
+
+**`SpeechKeepOver` is 1 s of the VAD's speech.** The windows that lost speech held 1.16 s or more, the leftovers after a complete text 0.84 s or less. The log-probability does not tell them apart, so there is
+no floor on it (`docs/measurements/is-c1-vad-keep-2026-12/USED-SETS.md`).
+
+**The price is wrong text in place of none.** What comes back is speech Whisper was unsure of, and some of it is wrong.
