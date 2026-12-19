@@ -90,23 +90,30 @@ func ggufRowFiltered(h *Hooks, name string, into func(start int, dst []float32) 
 // q4kMat builds the native K-quant WeightMat for QuantQ4K: output rows [0, out) of tensor name, where
 // rowSrc(r) is destination row r's element offset in the tensor (a permutation for RoPE-permuted
 // q/k, an offset for a fused split). A Q4_K tensor is always kept as Q4_K; a Q5_K or Q6_K one only
-// when native56 is set (q4kNative56). ok is false, with a nil error, for any other tensor; the
-// caller then loads it at int8 W8A8.
+// when keep.k56 is set (q4kNative56), and a Q8_0 one only when keep.q80 is (q4kNativeQ8_0). ok is false, with a nil error,
+// for any other tensor; the caller then loads it at int8 W8A8.
 //
 // When alias allows it and the rows are contiguous and in file order, the WeightMat is a
 // read-only slice of the file's mapping; otherwise the super-blocks are copied. Layer workers
 // call it concurrently.
-func q4kMat(alias *ggufAlias, name string, out, in int, rowSrc func(r int) int, native56 bool) (wm linalg.WeightMat, ok bool, err error) {
+func q4kMat(alias *ggufAlias, name string, out, in int, rowSrc func(r int) int, keep q4kKeeps) (wm linalg.WeightMat, ok bool, err error) {
 	g := alias.g
 	wrap, rowBytes := linalg.WrapQ4K, linalg.Q4KRowBytes
 	dims, raw, ok, err := g.Q4KRaw(name)
-	if err == nil && !ok && native56 {
+	if err == nil && !ok && keep.k56 {
 		if dims, raw, ok, err = g.Q5KRaw(name); err == nil && ok {
 			wrap, rowBytes = linalg.WrapQ5K, linalg.Q5KRowBytes
 		} else if err == nil {
 			dims, raw, ok, err = g.Q6KRaw(name)
 			wrap, rowBytes = linalg.WrapQ6K, linalg.Q6KRowBytes
 		}
+	}
+	if err == nil && !ok && keep.q80 {
+		if dims, raw, ok, err = g.Q8_0Raw(name); err != nil || !ok || len(dims) != 2 || dims[0] != in || in%32 != 0 {
+			return linalg.WeightMat{}, false, err
+		}
+		wm, err = wrapGGUFRows(alias, name, raw, dims[1], linalg.Q8_0RowBytes(in), out, in, rowSrc, linalg.WrapQ8_0)
+		return wm, err == nil, err
 	}
 	if err != nil || !ok {
 		return linalg.WeightMat{}, false, err
@@ -165,6 +172,19 @@ func q4kNative56(h *Hooks, needCanonical bool, sink *StreamWriter) bool {
 	return !needCanonical
 }
 
+// q4kKeeps is which tensors other than Q4_K ones a q4k load keeps as the file's blocks: Q5_K and Q6_K, and Q8_0.
+type q4kKeeps struct{ k56, q80 bool }
+
+func newQ4KKeeps(h *Hooks, needCanonical bool, sink *StreamWriter) q4kKeeps {
+	return q4kKeeps{k56: q4kNative56(h, needCanonical, sink), q80: q4kNativeQ8_0(h, needCanonical, sink)}
+}
+
+// q4kNativeQ8_0 is q4kNative56 for Q8_0 projections: only where linalg has an arch kernel for them, and only on a heap load
+// with no GPU lane. No .giw kind holds the blocks, so a load that writes or stands in for one takes int8.
+func q4kNativeQ8_0(h *Hooks, needCanonical bool, sink *StreamWriter) bool {
+	return linalg.Q8_0Native() && !h.WidenQ8_0 && sink == nil && !needCanonical
+}
+
 // BuildWeightsFromGGUF dequantizes the GGUF tensors into the weight bundle. When quant is set, each matmul tensor is
 // re-quantized (per-row int8 or group-wise int4) right after it is dequantized (and un-permuted) and its f32 is freed, so
 // a Q4/Q8 GGUF lands resident as int8/int4 (about 1/4 and 1/8 of f32) without ever materializing the whole model in f32
@@ -185,8 +205,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 	alias := &ggufAlias{g: g, allowed: h.AliasGGUF && sink == nil}
 	skipRow4 = skipRow4 || !RepackForDecode(sink) // every closure and family branch below takes it from here
 	sc := newGGUFScales(g)
-	native56 := q4kNative56(&h, needCanonical, sink)
-	stored := &storedMats{alias: alias, scales: sc, dense: h.NativeDense && sink == nil, kq56: native56}
+	stored := &storedMats{alias: alias, scales: sc, dense: h.NativeDense && sink == nil, keep: newQ4KKeeps(&h, needCanonical, sink)}
 
 	// streamMat builds a [out, in] linalg.WeightMat by streaming the tensor's rows through
 	// the GGUF dequantizer and quantizing each row directly into the resident

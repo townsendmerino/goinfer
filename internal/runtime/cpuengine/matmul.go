@@ -209,9 +209,9 @@ func MatmulWS(be Backend, own *linalg.Workspace, w *linalg.WeightMat, a, dst []f
 		w.MatmulBTInto(ws, a, dst, M)
 		return
 	}
-	if k := w.Kind(); k == "q4k" || k == "q5k" || k == "q6k" || linalg.IsGGMLKind(k) {
-		// Native K-quants (quantQ4K) and the native low-bit kinds (Options.NativeExperts, NativeDense) run on the CPU here: there is
-		// no staged-backend consult for them. Per-32 activations are built into the K-quant kinds; the low-bit kinds take f32
+	if k := w.Kind(); k == "q4k" || k == "q5k" || k == "q6k" || k == linalg.KindQ8_0 || linalg.IsGGMLKind(k) {
+		// Native K-quants and Q8_0 (quantQ4K) and the native low-bit kinds (Options.NativeExperts, NativeDense) run on the CPU here: there is
+		// no staged-backend consult for them. Per-32 activations are built into the K-quant and Q8_0 kinds; the low-bit kinds take f32
 		// activations.
 		ws, pooled := MatmulWorkspace(own)
 		if pooled {
