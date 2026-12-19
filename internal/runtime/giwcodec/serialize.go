@@ -17,7 +17,6 @@ import (
 	"github.com/townsendmerino/goinfer/decoder/config"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/families"
-	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 )
 
 // This file defines the binary format of an already-quantized *Weights bundle (a ".giw", goinfer weights), so the
@@ -498,9 +497,6 @@ func WalkSerializedWeights(data []byte, crcAlreadyVerified bool, beforeWalk func
 	arch, _, err := families.Resolve(&cfg)
 	if err != nil {
 		return nil, &SerializeError{"arch: " + err.Error()}
-	}
-	if r.Phi3WindowDefaulted && !scan {
-		logs.Infof("%s", config.Phi3WindowNote)
 	}
 	r.Arch = arch // gates the gemma4 model-level inputs and per-layer tail
 	if beforeWalk != nil {

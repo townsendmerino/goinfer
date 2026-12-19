@@ -14,7 +14,8 @@ import (
 // TestPhi3GGUFWindow_real: past its 2,047-token window the Phi-3-mini-4k GGUF, which lost the window's key, continues a prompt as an
 // engine that applies the window does on the same file. The reference is llama.cpp at 7eb23840e, the commit that gave such a file the
 // window; later releases dropped it, and break down on these prompts as full attention does here. Agreement is teacher-forced on the
-// reference's 48 greedy tokens, so one near-tie does not end the comparison.
+// reference's 48 greedy tokens, so one near-tie does not end the comparison. The asset may be the file's .giw sidecar, which loads where
+// the fit guard refuses the .gguf build beside it.
 func TestPhi3GGUFWindow_real(t *testing.T) {
 	testgate.RequireHeavy(t)
 	gguf := assetPath(t, "GOINFER_PHI3_GGUF")
