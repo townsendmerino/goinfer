@@ -1,0 +1,25 @@
+== turbo-longform before 2026-12-18 15:36:05 pressure=1 total = 2048.00M  used = 1213.50M  free = 834.50M  (encrypted) swapouts=4092454. load={ 6.61 4.54 4.72 }
+=== RUN   TestWhisperTurbo_longFormOnMetal
+    towers_real_test.go:365: on the CPU: 379 tokens, 24 segments, 4 windows in 43.154s (exploratory, one run)
+stopped: memory pressure level 2
+    towers_real_test.go:370: the decoder is not on Metal: registered false, it needs 0.74 GiB of device memory, over this machine's budget of -0.05 GiB
+time: command terminated abnormally
+       46.22 real       210.95 user         2.82 sys
+         10409508864  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              671646  page reclaims
+                 170  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                3629  signals received
+                1942  voluntary context switches
+              190869  involuntary context switches
+       2550729613601  instructions retired
+        611398498166  cycles elapsed
+          9271796184  peak memory footprint
+== turbo-longform after rc=143 2026-12-18 15:36:52 pressure=1 total = 2048.00M  used = 1205.50M  free = 842.50M  (encrypted) swapouts=4092454. load={ 6.75 4.86 4.83 }

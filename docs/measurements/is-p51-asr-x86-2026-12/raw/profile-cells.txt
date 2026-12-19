@@ -1,0 +1,48 @@
+built
+built-cli
+cell small-gdef 2026-12-18 12:17:14 PST load 7.58 16.83 15.57 MemAvailable:   60438920 kB
+  exit 0
+cell small-p4 2026-12-18 12:18:31 PST load 7.56 15.24 15.14 MemAvailable:   60387956 kB
+  exit 0
+cell qwen-gdef 2026-12-18 12:19:02 PST load 6.03 14.01 14.73 MemAvailable:   60414808 kB
+  exit 0
+cell qwen-p16 2026-12-18 12:20:57 PST load 7.66 12.93 14.30 MemAvailable:   60394820 kB
+  exit 0
+cell turbo-gdef 2026-12-18 12:22:07 PST load 7.97 12.21 13.96 MemAvailable:   60426212 kB
+  exit 0
+cell turbo-p4 2026-12-18 12:23:27 PST load 7.66 11.52 13.60 MemAvailable:   60443368 kB
+  exit 0
+cell small-g16 2026-12-18 12:23:58 PST load 5.89 10.64 13.23 MemAvailable:   60449360 kB
+  exit 0
+cell small3-p16 2026-12-18 12:24:11 PST load 5.14 10.32 13.10 MemAvailable:   60410276 kB
+  exit 0
+cell qwen-g16 2026-12-18 12:24:14 PST load 6.01 10.42 13.11 MemAvailable:   60373372 kB
+  exit 0
+cell qwen3-p16 2026-12-18 12:24:25 PST load 5.32 10.12 12.99 MemAvailable:   60312972 kB
+  exit 0
+cell small-g8 2026-12-18 12:24:35 PST load 7.12 10.35 13.03 MemAvailable:   60369952 kB
+  exit 0
+cell small3-p8 2026-12-18 12:24:47 PST load 7.26 10.27 12.98 MemAvailable:   60327280 kB
+  exit 0
+cell qwen-g8 2026-12-18 12:24:51 PST load 7.32 10.24 12.95 MemAvailable:   60353444 kB
+  exit 0
+cell qwen3-p8 2026-12-18 12:25:01 PST load 6.86 10.04 12.86 MemAvailable:   60280696 kB
+  exit 0
+cell small-g4 2026-12-18 12:25:09 PST load 7.04 9.98 12.80 MemAvailable:   60370120 kB
+  exit 0
+cell small3-p4 2026-12-18 12:25:23 PST load 6.12 9.63 12.65 MemAvailable:   60383148 kB
+  exit 0
+cell qwen-g4 2026-12-18 12:25:29 PST load 5.95 9.54 12.60 MemAvailable:   60388796 kB
+  exit 0
+cell qwen3-p4 2026-12-18 12:25:38 PST load 5.50 9.32 12.50 MemAvailable:   60336824 kB
+  exit 0
+cell small-g1 2026-12-18 12:25:47 PST load 5.38 9.24 12.45 MemAvailable:   60340404 kB
+  exit 0
+cell small3-p1 2026-12-18 12:26:17 PST load 3.44 8.32 12.03 MemAvailable:   60370924 kB
+  exit 0
+cell qwen-g1 2026-12-18 12:26:38 PST load 2.75 7.85 11.79 MemAvailable:   60414356 kB
+  exit 0
+cell qwen3-p1 2026-12-18 12:26:55 PST load 2.36 7.51 11.62 MemAvailable:   60360696 kB
+  exit 0
+cell end 2026-12-18 12:27:13 PST load 1.97 7.09 11.39 MemAvailable:   60389540 kB
+ALLDONE

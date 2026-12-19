@@ -1,0 +1,32 @@
+== turbo-second before 2026-12-18 15:35:14 pressure=1 total = 2048.00M  used = 1213.50M  free = 834.50M  (encrypted) swapouts=4092454. load={ 5.27 3.97 4.54 }
+=== RUN   TestWhisperTurbo_tokensOnMetal
+=== RUN   TestWhisperTurbo_tokensOnMetal/second
+[turbo cpu     9s, ~38s left] 1/5 1272-128104-0005: <|en|> " It is obviously unnecessary for us to point out how luminous these criticisms are, how delicate an expression."
+[turbo cpu    19s, ~28s left] 2/5 1272-128104-0006: <|en|> " On the general principles of art, Mr. Quilter writes with equal lucidity."
+[turbo cpu    28s, ~19s left] 3/5 1272-128104-0007: <|en|> " Painting, he tells us, is of a different quality to mathematics and Finnish in art is adding more fact."
+[turbo cpu    37s, ~9s left] 4/5 1272-128104-0008: <|en|> " As for etchings, they are of two kinds, British and foreign."
+[turbo cpu    47s, ~0s left] 5/5 1272-128104-0009: <|en|> " he laments most bitterly the divorce that has been made between decorative art and what we usually call pictures makes a customary appeal to the last judgment and reminds us that in the great days of art michelangelo was the furnishing upholsterer"
+    towers_real_test.go:310: the decoder is not on Metal: registered false, it needs 0.74 GiB of device memory, over this machine's budget of 0.23 GiB
+--- FAIL: TestWhisperTurbo_tokensOnMetal (49.84s)
+    --- FAIL: TestWhisperTurbo_tokensOnMetal/second (49.83s)
+FAIL
+ledger: 3 device(s) released in this run
+       50.02 real       252.77 user         3.09 sys
+         10412621824  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              663925  page reclaims
+                  11  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                4450  signals received
+                2331  voluntary context switches
+              243927  involuntary context switches
+       3163310145063  instructions retired
+        729659194320  cycles elapsed
+          9232589224  peak memory footprint
+== turbo-second after rc=1 2026-12-18 15:36:05 pressure=1 total = 2048.00M  used = 1213.50M  free = 834.50M  (encrypted) swapouts=4092454. load={ 6.61 4.54 4.72 }
