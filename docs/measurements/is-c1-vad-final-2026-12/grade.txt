@@ -1,0 +1,32 @@
+(1) clean: 2435 clips, 33 speakers, 42208 reference words
+  WER off 10.105%  on 9.920%  (4265 and 4187 edits)
+  difference -0.185 pts (bar <= +0.10); 95% interval by speaker [-0.476, +0.036] (upper end, bar <= +0.20)
+  clips losing a first or last reference word: off 83  on 88  difference +0.21% of clips (bar <= +0.50%); with VAD on only 14, off only 9
+  texts byte-identical between arms: 1725/2435
+  clips with no text: off 0  on 0
+  the 20 clips that got the most worse (edits off, on): 3663-172528-0053 3,30, 3663-172528-0023 2,24, 1701-141760-0031 0,14, 1585-131718-0029 4,15, 1701-141760-0051 1,12, 1701-141760-0038 3,10, 6455-67804-0023 4,9, 1651-136854-0011 0,4, 1701-141760-0017 6,10, 1701-141760-0025 45,49, 2506-11278-0022 4,8, 4153-186223-0006 1,5, 7697-105815-0021 0,4, 2506-11278-0009 0,3, 2506-11278-0026 6,9, 4572-64670-0007 1,4, 4572-64670-0010 6,9, 4831-18525-0011 0,3, 4831-25894-0016 3,6, 6123-59150-0018 0,3
+
+(2) quiet: 384 clips, 9811 reference words
+  clips with an invented run of 3 words or more: off 60  on 2 (bar: on <= off / 2)
+  lost reference words: off 114  on 109 (bar: on <= off x 1.10)
+  inserted words: off 2833  on 78
+  clips with the run, VAD on: ['f174-7697-245712-0019+5543-27761-0069-60s-noise0.01', 'f338-116-288047-0010+1585-157660-0008-30s-noise0.01']
+  clips with an invented run, off/on, by gap and fill:
+    30s noise0.003   0/0 of 32
+    30s noise0.01    3/1 of 32
+    30s noise0.03    2/0 of 32
+    30s zeros        1/0 of 32
+    60s noise0.003   2/0 of 32
+    60s noise0.01    7/1 of 32
+    60s noise0.03    10/0 of 32
+    60s zeros        0/0 of 32
+    120s noise0.003  12/0 of 32
+    120s noise0.01   11/0 of 32
+    120s noise0.03   12/0 of 32
+    120s zeros       0/0 of 32
+met     clean difference
+met     clean interval
+met     clean edge words
+met     quiet invented runs
+met     quiet lost words
+VERDICT (whisper-small, CUDA, greedy): RECOMMEND DEFAULT ON
