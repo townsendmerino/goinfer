@@ -693,6 +693,9 @@ type bpSwapWatch struct {
 	killed     string
 	pgid       int
 	killMB     *float64
+	// contextOnly keeps system swap as a recorded reading that voids nothing (process scope). A BENCH_SWAP_KILL_MB kill
+	// still voids.
+	contextOnly bool
 
 	mu      sync.Mutex
 	started bool
@@ -795,6 +798,9 @@ func (w *bpSwapWatch) VoidReason() string {
 	w.mu.Unlock()
 	if killed != "" {
 		return killed
+	}
+	if w.contextOnly {
+		return ""
 	}
 	var growthPtr *float64
 	if !unreadable {
