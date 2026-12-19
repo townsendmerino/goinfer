@@ -34,13 +34,13 @@ func liveMachine(t *testing.T, free, drop int64) {
 
 // TestCkptFits_liveMemoryCountsTheWeightsOnce: a load whose need, checkpoint and batched step fit what is free to the byte keeps its
 // checkpoint, though the weights have left the live reading by the time the checkpoint is judged. One byte less keeps none, and the
-// step it keeps does not change. Through decoder.Load, on each recurrent family's fixture.
+// slots and the step it keeps do not change. Through decoder.Load, on each recurrent family's fixture.
 func TestCkptFits_liveMemoryCountsTheWeightsOnce(t *testing.T) {
 	requireMetal(t)
 	for _, fx := range kv8aFixtures {
 		t.Run(fx, func(t *testing.T) {
 			load := func() (*metalResident, *decoder.Model) {
-				m, err := decoder.Load(filepath.Join("../../testdata", fx), decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 4096})
+				m, err := decoder.Load(filepath.Join("../../testdata", fx), decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 4096, ResidentKVSlots: 2})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -62,17 +62,26 @@ func TestCkptFits_liveMemoryCountsTheWeightsOnce(t *testing.T) {
 			u := led.Usage()
 			weights := u.ByLine[mem.LineDense] + u.ByLine[mem.LineExperts]
 			m.Close()
-			if weights <= 0 || ckpt <= 0 {
-				t.Fatalf("VOID: %d bytes of weights, %d of checkpoint", weights, ckpt)
+			if weights <= 0 || ckpt <= 0 || step <= 0 || slots != 2 {
+				t.Fatalf("VOID: %d bytes of weights, %d of checkpoint, %d of step, %d slots", weights, ckpt, step, slots)
 			}
-			for _, short := range []int64{0, 1} {
-				liveMachine(t, build+ckpt+step-short, weights)
+			free, unwritten := build+ckpt+step, residentKVBytes(m, plan)+metalSlotBytes(m, plan)
+			for _, c := range []struct {
+				name       string
+				free, drop int64
+				keeps      bool
+			}{
+				{"fits to the byte", free, weights, true},
+				{"one byte short", free - 1, weights, false},
+				{"something else took the memory during the load", free, free - (unwritten + ckpt + step - 1), false},
+			} {
+				liveMachine(t, c.free, c.drop)
 				a, m := load()
 				if a.r.kvSlotCount() != slots || (a.r.batch != nil) != (step > 0) {
-					t.Errorf("%d bytes short: %d slots, batched step %v; want %d and %v", short, a.r.kvSlotCount(), a.r.batch != nil, slots, step > 0)
+					t.Errorf("%s: %d slots, batched step %v; want %d and %v", c.name, a.r.kvSlotCount(), a.r.batch != nil, slots, step > 0)
 				}
-				if kept := a.RecurrentCheckpointBytes() > 0; kept != (short == 0) {
-					t.Errorf("%d bytes short of the load and its checkpoint: kept %v (%s)", short, kept, a.r.ckptDeclined)
+				if kept := a.RecurrentCheckpointBytes() > 0; kept != c.keeps {
+					t.Errorf("%s: kept %v (%s)", c.name, kept, a.r.ckptDeclined)
 				}
 				m.Close()
 			}
@@ -97,17 +106,22 @@ func blockOnMachine(t *testing.T, weights, rest, left, dropped int64) *metalResi
 // of them off it again, and the pass still fits what is free beside the model however much of them the reading has fallen by, from
 // half (inactive pages) to all.
 func TestPrefillBlock_liveMemoryCountsTheWeightsOnce(t *testing.T) {
-	const weights, rest, left = int64(256 << 20), int64(64 << 20), int64(192 << 20)
-	for _, dropped := range []int64{weights, weights * 3 / 4, weights / 2} {
-		a := blockOnMachine(t, weights, rest, left, dropped)
-		B := a.PrefillBlockRows()
-		got, live := a.PrefillScratchBytes(B), metalLiveAvailable()
-		t.Logf("%d of the weights gone from the reading: block %d rows, %d bytes", dropped, B, got)
-		if B <= prefillBlockRowsMin {
-			t.Errorf("%d gone: a block of %d rows, the minimum, with %d bytes free beside the model", dropped, B, left)
-		}
-		if got > left || got > live/2 {
-			t.Errorf("%d gone: a block of %d rows takes %d bytes, over the %d free beside the model or half of the %d read", dropped, B, got, left, live)
+	const weights = int64(256 << 20)
+	for _, c := range []struct{ rest, left int64 }{
+		{64 << 20, 160 << 20}, // all of the weights credited would pass left
+		{1 << 20, 400 << 20},  // half of them credited would pass half of what is free
+	} {
+		for _, dropped := range []int64{weights, weights * 3 / 4, weights / 2} {
+			a := blockOnMachine(t, weights, c.rest, c.left, dropped)
+			B := a.PrefillBlockRows()
+			got, live := a.PrefillScratchBytes(B), metalLiveAvailable()
+			t.Logf("%d free beside the model, %d of its weights gone from the reading: block %d rows, %d bytes", c.left, dropped, B, got)
+			if B <= prefillBlockRowsMin {
+				t.Errorf("%d gone: a block of %d rows, the minimum, with %d bytes free beside the model", dropped, B, c.left)
+			}
+			if uncredited := live - weights - c.rest; got > c.left || got > max(live/2, uncredited) {
+				t.Errorf("%d gone: a block of %d rows takes %d bytes, over the %d free beside the model or half of the %d read", dropped, B, got, c.left, live)
+			}
 		}
 	}
 }
