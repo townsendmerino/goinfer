@@ -48,7 +48,7 @@ Run on 2026-12-18, 17:26–17:36 PT: whisper-small, greedy, encoder and decoder 
 
 \* Before a long pause started a new window; only that change moved test-clean's count. Every dev-clean text is unchanged.
 
-**The caution: a word that is no longer lost is not always right.** The new rule changed five test-other texts. In two the speech came back about as spoken. In `r199` and `r251` it came back as mostly wrong words, and
+**The caution: a word that is no longer lost is not always right.** The new rule changed five test-other texts. Only in `r241` did the speech come back as spoken. In `r199`, `r251` and `r295` it came back as mostly wrong words ("What is this kind?" for "but behold these kine"), and
 `r227` is Danish text, because the language was detected wrongly before the pause. "Lost words" does not count a wrong word, so part of the gain is errors of another kind.
 Over the three sets the inserted words rose from 174 to 206, 24 of those 32 in the five texts. The invented-runs bar is the one that watches this, and it moved from 8 clips to 11.
 
