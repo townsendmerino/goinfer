@@ -182,7 +182,7 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 | GLM-4 | `glm4` | dense | none | no | partial | RMSNorm, sandwich | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/0.99956 |
 | GLM-4 Chat | `glm` | dense | none | no | partial | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
 | GLM-4.5/4.6 | `glm4_moe` | sparse +shared | none | yes | partial | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
-| GLM-OCR | `glm_ocr`, `glm_ocr_text` | dense | none | no | m-RoPE | RMSNorm, sandwich | SwiGLU | no | safetensors | text (+ vision tower, CPU) | yes | experimental: tiny-oracle 100.0%/1.00000 |
+| GLM-OCR | `glm_ocr`, `glm_ocr_text` | dense | none | no | m-RoPE | RMSNorm, sandwich | SwiGLU | no | safetensors | text (+ vision tower, CPU) | yes | full-oracle 100.0%/1.00000 |
 | GPT-2 | `gpt2` | dense | none | no | learned/none | LayerNorm, pre-norm | GELU-tanh (non-gated) | yes | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
 | Gemma | `gemma` | dense | none | no | full | RMSNorm, pre-norm | GeGLU | yes | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
 | Gemma 2 | `gemma2` | dense | interleave | no | full | RMSNorm, sandwich | GeGLU | yes | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
