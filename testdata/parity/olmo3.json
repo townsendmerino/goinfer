@@ -11,7 +11,7 @@
   "programs": [
     "testdata/olmo3-tiny"
   ],
-  "deps_hash": "sha256:2f538d9199be2e074dbccadb78a0a0c0f7d0dd46b8861b0834984954d9b0414b",
+  "deps_hash": "sha256:caa456580a472c9137b3a238d78f105a26fe6dc1b319e1c2da7d693beec8bce5",
   "status": "validated",
   "validated_at": "47e6915f0",
   "date": "2026-12-04",
