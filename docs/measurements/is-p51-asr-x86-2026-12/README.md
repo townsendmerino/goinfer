@@ -4,7 +4,8 @@
 Exploratory profile, 2026-12-18, 12:17 to 12:27 PST, not registered: it ranks causes and publishes no peer ratio. Ryzen 9 5900XT (16 cores,
 32 threads), boost on, power profile "balanced". goinfer is `34fdbbc0e` with the log-mel fix of #1910 and a phase clock
 ([`instrument.patch`](instrument.patch)), in process. It follows [IS-B6](../is-b6-audio-peers-2026-12/RESULTS.md), whose CPU rows were
-0.62 (Whisper small), 0.92 (large-v3-turbo) and 0.64 (Qwen3-ASR 0.6B) of the peer's speed. The first fix is in [`fix1-qwen-encoder.md`](fix1-qwen-encoder.md).
+0.62 (Whisper small), 0.92 (large-v3-turbo) and 0.64 (Qwen3-ASR 0.6B) of the peer's speed. The fixes are in [`fix1-qwen-encoder.md`](fix1-qwen-encoder.md) and
+[`fix2-whisper-encoder.md`](fix2-whisper-encoder.md).
 
 **Answer.** Three causes, in this order:
 
@@ -12,8 +13,8 @@ Exploratory profile, 2026-12-18, 12:17 to 12:27 PST, not registered: it ranks ca
    should gain is lost. goinfer is faster here at 4 to 8 threads than at its default of 32 on every model tried. This is a property of the
    box (below), so the default stays.
 2. **Steps that run on one core.** About 38% of Qwen3-ASR's time at the default was encoder work on a single core (GELU, attention, copying the
-   convolution's patches). In Whisper's encoder the layer norms and the attention's copies are 14% (small) and 20% (turbo). The slow clock
-   hits exactly these steps hardest.
+   convolution's patches). In Whisper's encoder the layer norms, the attention's copies and the biases are about 19% (small) and 30% (turbo): the table below counts the
+   biases with the projections, and a later profile split them out ([`fix2-whisper-encoder.md`](fix2-whisper-encoder.md)). The slow clock hits exactly these steps hardest.
 3. **Qwen3-ASR's prompt pass**, 35% at 32 threads against 10% at 8. It is the clock again.
 
 ## The split, at each engine's default threads
@@ -54,6 +55,8 @@ Seconds for the same three clips (28.2 s of audio), goinfer / peer:
 
 On one core goinfer is level or ahead on both models. The gap is in what more cores add. The two 32-thread cells are the three clips' share of the 15-clip pass.
 
+At 12 threads (18:21 to 18:23 PST, the same build) the whole sets took 44.7 s on Whisper small, 37.3 s on Qwen3-ASR and 26.1 s on turbo, against 52.0, 64.7 and 32.2 s at 32.
+
 **Why more threads do not help.** A fixed integer loop of two million steps on one goroutine, run beside each encoder norm (72 times a pass, 14:37 to 14:38 PST):
 
 | threads | the loop | user time in it | kernel time | the encoder's norms, one core |
@@ -80,8 +83,14 @@ It would also keep turbo's decoder at about half its memory, since that checkpoi
 
 ## What is left
 
-- **Whisper's one-core encoder steps**, 14% to 20% of the time at the default.
-- **Qwen3-ASR's prompt pass and the thread count on a box that cannot hold its clock.** Not a code change to make blind: see above.
+Against whisper.cpp, after both fixes, on Whisper small:
+
+- **The encoder's scaling.** One 30 s window took whisper.cpp 1.62 s at 4 threads and 0.60 s at 16; goinfer takes 1.07 s at 12 after fix 2 (1.54 s before). On one core the two are level.
+  goinfer starts and joins goroutines for every product and runs the attention's heads one after the other; whisper.cpp keeps its threads running through a window. Matching it would
+  be worth up to about a fifth of small's time at 12 threads. That is a bound and not an estimate, and the change belongs in aikit's matrix products.
+- **The decoder's steps**, 28 to 30 ms each at any thread count from 4 up, against 11 to 15 ms. Most of it is the one-row products, limited by memory. 16-bit weights would take about 5 ms off.
+
+On Qwen3-ASR after fix 1: the prompt pass and the remaining encoder work, both held back by the clock.
 
 ## Run conditions
 

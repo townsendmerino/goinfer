@@ -1,0 +1,901 @@
+diff --git a/decoder/p51_profile_test.go b/decoder/p51_profile_test.go
+new file mode 100644
+index 000000000..755c64572
+--- /dev/null
++++ b/decoder/p51_profile_test.go
+@@ -0,0 +1,113 @@
++//go:build realckpt
++
++package decoder
++
++import (
++	"context"
++	"encoding/json"
++	"fmt"
++	"os"
++	"path/filepath"
++	"runtime"
++	"runtime/pprof"
++	"slices"
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/townsendmerino/goinfer/internal/audio"
++	"github.com/townsendmerino/goinfer/multimodal"
++	"github.com/townsendmerino/goinfer/tokenizer"
++)
++
++func TestP51Qwen(t *testing.T) {
++	dir, clips, out := os.Getenv("P51_DIR"), os.Getenv("P51_CLIPS"), os.Getenv("P51_OUT")
++	if dir == "" {
++		t.Skip("P51_DIR")
++	}
++	files := strings.Fields(clips)
++	if len(files) == 1 {
++		files, _ = filepath.Glob(filepath.Join(clips, "*.wav"))
++	}
++	slices.Sort(files)
++	tk, err := tokenizer.Load(filepath.Join(dir, "tokenizer.json"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	enc, err := audio.LoadQwenASREncoder(dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	m, err := Load(dir, Options{Backend: "cpu", Quant: "int4", EmbedInt4: true})
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer m.Close()
++	fmt.Fprintf(os.Stderr, "decode path %s, head %s\n", m.DecodePath(), m.HeadTable())
++	f, err := os.Create(out)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer f.Close()
++	ms := func(d time.Duration) float64 { return float64(d.Microseconds()) / 1000 }
++	audio.P51.On = true
++	T0 := time.Now()
++	for i := -1; i < len(files); i++ {
++		raw, err := os.ReadFile(files[max(i, 0)])
++		if err != nil {
++			t.Fatal(err)
++		}
++		if i == 0 {
++			if p := os.Getenv("P51_PROF"); p != "" {
++				pf, _ := os.Create(p)
++				defer pf.Close()
++				pprof.StartCPUProfile(pf)
++				defer pprof.StopCPUProfile()
++			}
++		}
++		samples, err := multimodal.DecodeWAVAnyRate(raw)
++		if err != nil {
++			t.Fatal(err)
++		}
++		audio.P51.Acc = map[string]time.Duration{}
++		t0 := time.Now()
++		ft, err := audio.QwenASRFeatures(samples)
++		if err != nil {
++			t.Fatal(err)
++		}
++		mel := time.Since(t0)
++		t1 := time.Now()
++		emb, n, err := enc.Forward(ft.Data, ft.T, ft.Valid)
++		if err != nil {
++			t.Fatal(err)
++		}
++		encT := time.Since(t1)
++		pids, pos, err := multimodal.QwenASRPrompt(tk, "", n, "")
++		if err != nil {
++			t.Fatal(err)
++		}
++		t1 = time.Now()
++		ch, g := m.GenerateAudio(context.Background(), pids, pos, n, func() ([]float32, error) { return emb, nil }, 448, SamplingParams{})
++		var toks []int
++		var first time.Time
++		for tok := range ch {
++			if first.IsZero() {
++				first = time.Now()
++			}
++			toks = append(toks, tok)
++		}
++		end := time.Now()
++		if err := g.Err(); err != nil {
++			t.Fatal(err)
++		}
++		ph := map[string]float64{}
++		for k, v := range audio.P51.Acc {
++			ph[k] = ms(v)
++		}
++		txt, _ := tk.Decode(toks)
++		j, _ := json.Marshal(map[string]any{"clip": filepath.Base(files[max(i, 0)]), "warm": i < 0, "procs": runtime.GOMAXPROCS(0), "sec": float64(len(samples)) / 16000, "total": ms(end.Sub(t0)),
++			"mel": ms(mel), "enc": ms(encT), "prefill": ms(first.Sub(t1)), "steps": ms(end.Sub(first)), "n_prompt": len(pids), "n_audio": n, "n_tok": len(toks), "phases": ph, "text": txt})
++		fmt.Fprintln(f, string(j))
++		fmt.Fprintf(os.Stderr, "[p51 %4.0fs] %d/%d %s %.0f ms\n", time.Since(T0).Seconds(), i+1, len(files), filepath.Base(files[max(i, 0)]), ms(end.Sub(t0)))
++	}
++}
+diff --git a/internal/audio/p51_clock.go b/internal/audio/p51_clock.go
+new file mode 100644
+index 000000000..90f6a1efe
+--- /dev/null
++++ b/internal/audio/p51_clock.go
+@@ -0,0 +1,18 @@
++package audio
++
++import "time"
++
++// P51 is the profile's phase clock: single-goroutine wall time by name. Not for commit.
++var P51 = struct {
++	On  bool
++	Acc map[string]time.Duration
++}{Acc: map[string]time.Duration{}}
++
++// P51Mark charges the time since t0 to name and returns now.
++func P51Mark(name string, t0 time.Time) time.Time {
++	now := time.Now()
++	if P51.On {
++		P51.Acc[name] += now.Sub(t0)
++	}
++	return now
++}
+diff --git a/internal/audio/p51_light.go b/internal/audio/p51_light.go
+new file mode 100644
+index 000000000..f16b5a88f
+--- /dev/null
++++ b/internal/audio/p51_light.go
+@@ -0,0 +1,28 @@
++package audio
++
++import (
++	"os"
++	"runtime"
++	"strconv"
++	"sync"
++)
++
++var p51Cap, _ = strconv.Atoi(os.Getenv("P51_CAP"))
++
++// p51LightRows is parallelRows over at most P51_CAP blocks (0: no cap).
++func p51LightRows(n int, fn func(lo, hi int)) {
++	w := min(runtime.GOMAXPROCS(0), n)
++	if p51Cap > 0 {
++		w = min(w, p51Cap)
++	}
++	if w <= 1 {
++		fn(0, n)
++		return
++	}
++	var wg sync.WaitGroup
++	for k := range w {
++		lo, hi := k*n/w, (k+1)*n/w
++		wg.Go(func() { fn(lo, hi) })
++	}
++	wg.Wait()
++}
+diff --git a/internal/audio/p51_rusage.go b/internal/audio/p51_rusage.go
+new file mode 100644
+index 000000000..675211d44
+--- /dev/null
++++ b/internal/audio/p51_rusage.go
+@@ -0,0 +1,46 @@
++package audio
++
++import (
++	"runtime"
++	"syscall"
++	"time"
++)
++
++type p51RU struct {
++	t time.Time
++	u syscall.Rusage
++}
++
++var p51Sink uint64
++
++// p51Spin is 2 million dependent integer steps: the core's speed, free of memory and floating point.
++func p51Spin() {
++	s := uint64(1)
++	for i := range uint64(2_000_000) {
++		s = s*6364136223846793005 + i
++	}
++	p51Sink = s
++}
++
++func p51Rusage() *p51RU {
++	runtime.LockOSThread()
++	r := &p51RU{}
++	syscall.Getrusage(1, &r.u) // RUSAGE_THREAD
++	r.t = time.Now()
++	return r
++}
++
++func (r *p51RU) done(n string) {
++	d := time.Since(r.t)
++	var v syscall.Rusage
++	syscall.Getrusage(1, &v)
++	runtime.UnlockOSThread()
++	if P51.On {
++		P51.Acc[n+".wall"] += d
++		P51.Acc[n+".user"] += time.Duration(v.Utime.Nano() - r.u.Utime.Nano())
++		P51.Acc[n+".sys"] += time.Duration(v.Stime.Nano() - r.u.Stime.Nano())
++		P51.Acc[n+".minflt"] += time.Duration(v.Minflt-r.u.Minflt) * time.Millisecond
++		P51.Acc[n+".ctx"] += time.Duration(v.Nivcsw+v.Nvcsw-r.u.Nivcsw-r.u.Nvcsw) * time.Millisecond
++		P51.Acc[n+".n"] += time.Millisecond
++	}
++}
+diff --git a/internal/audio/p51_slow_test.go b/internal/audio/p51_slow_test.go
+new file mode 100644
+index 000000000..e9677e8a2
+--- /dev/null
++++ b/internal/audio/p51_slow_test.go
+@@ -0,0 +1,73 @@
++package audio
++
++import (
++	"fmt"
++	"os"
++	"runtime"
++	"testing"
++	"time"
++
++	"github.com/townsendmerino/aikit/v2/linalg"
++)
++
++func TestP51Slow(t *testing.T) {
++	const n, D = 1500, 768
++	a, w, y := make([]float32, n*D), make([]float32, D*D), make([]float32, n*D)
++	for i := range a {
++		a[i] = float32(i%97) * 0.01
++	}
++	for i := range w {
++		w[i] = float32(i%89) * 0.001
++	}
++	x := make([]float32, n*D)
++	ones, zeros := make([]float32, D), make([]float32, D)
++	for i := range ones {
++		ones[i] = 1
++	}
++	tsc := func() time.Duration { // an integer loop of fixed work: the core's speed without floating point
++		t0 := time.Now()
++		s := uint64(1)
++		for i := range uint64(20_000_000) {
++			s = s*6364136223846793005 + i
++		}
++		if s == 42 {
++			fmt.Println()
++		}
++		return time.Since(t0)
++	}
++	for _, p := range []int{1, 4, 8, 16, 32} {
++		runtime.GOMAXPROCS(p)
++		for _, v := range []string{"alone", "after matmul", "after matmul+5ms sleep", "after matmul+one Dot here", "int loop after matmul", "int loop alone", "after locked-thread matmul"} {
++			var best, sum time.Duration
++			best = time.Hour
++			for range 12 {
++				if v == "after locked-thread matmul" {
++					runtime.LockOSThread()
++				}
++				if v != "alone" && v != "int loop alone" {
++					linalg.MatmulBT(a, w, y, n, D, D)
++				}
++				copy(x, a)
++				if v == "after matmul+5ms sleep" {
++					time.Sleep(5 * time.Millisecond)
++				}
++				if v == "after matmul+one Dot here" {
++					x[0] += linalg.Dot(a[:64], w[:64]) * 0
++				}
++				t0 := time.Now()
++				var d time.Duration
++				if v == "int loop after matmul" || v == "int loop alone" {
++					d = tsc()
++				} else {
++					layerNormEps(x, ones, zeros, n, D, 1e-5)
++					d = time.Since(t0)
++				}
++				if v == "after locked-thread matmul" {
++					runtime.UnlockOSThread()
++				}
++				best, sum = min(best, d), sum+d
++			}
++			fmt.Fprintf(os.Stderr, "P=%2d %-28s best %7.2f ms mean %7.2f ms\n", p, v, best.Seconds()*1e3, sum.Seconds()*1e3/12)
++		}
++	}
++}
+diff --git a/internal/audio/qwen3asr_encoder.go b/internal/audio/qwen3asr_encoder.go
+index 3bb20b503..d27006931 100644
+--- a/internal/audio/qwen3asr_encoder.go
++++ b/internal/audio/qwen3asr_encoder.go
+@@ -6,6 +6,7 @@ import (
+ 	"math"
+ 	"os"
+ 	"path/filepath"
++	"time"
+ 
+ 	"github.com/townsendmerino/aikit/v2/linalg"
+ 	"github.com/townsendmerino/aikit/v2/safetensors"
+@@ -201,7 +202,10 @@ func (e *QwenASREncoder) Forward(feats []float32, T, valid int) ([]float32, int,
+ 	if err != nil {
+ 		return nil, 0, err
+ 	}
+-	return e.project(h, n), n, nil
++	tp := time.Now()
++	pr := e.project(h, n)
++	P51Mark("enc.project", tp)
++	return pr, n, nil
+ }
+ 
+ // Tower is the encoder without the projector (the reference's audio_tower output): [n][DModel].
+@@ -221,6 +225,7 @@ func (e *QwenASREncoder) Tower(feats []float32, T, valid int) ([]float32, int, e
+ 	}
+ 	D := c.DModel
+ 	nChunks := T / chunk
++	tp := time.Now()
+ 	steps := postCNN(chunk) // 13
+ 	var packed []float32
+ 	n := 0
+@@ -274,6 +279,7 @@ func (e *QwenASREncoder) Tower(feats []float32, T, valid int) ([]float32, int, e
+ 	if n == 0 {
+ 		return nil, 0, fmt.Errorf("audio: no audio positions")
+ 	}
++	P51Mark("enc.convstack", tp)
+ 	// Attention windows over the packed sequence.
+ 	window := maxLen * (c.NWindowInfer / chunk)
+ 	if e.defect == qwenASREncDefectFullAttention || window <= 0 {
+@@ -312,6 +318,7 @@ func (e *QwenASREncoder) conv3x3s2(x []float32, cin, H, W, i int) ([]float32, in
+ 	cout := e.Cfg.Downsample
+ 	Ho, Wo := (H+1)/2, (W+1)/2
+ 	K := cin * 9
++	tp := time.Now()
+ 	col := make([]float32, Ho*Wo*K)
+ 	parallelRows(Ho*Wo, func(r0, r1 int) {
+ 		for r := r0; r < r1; r++ {
+@@ -335,8 +342,10 @@ func (e *QwenASREncoder) conv3x3s2(x []float32, cin, H, W, i int) ([]float32, in
+ 			}
+ 		}
+ 	})
++	tp = P51Mark("conv.im2col", tp)
+ 	out := make([]float32, Ho*Wo*cout)
+ 	linalg.MatmulBT(col, e.conv[i].w, out, Ho*Wo, K, cout)
++	tp = P51Mark("conv.matmul", tp)
+ 	b := e.conv[i].b
+ 	parallelRows(Ho*Wo, func(r0, r1 int) {
+ 		for r := r0; r < r1; r++ {
+@@ -346,6 +355,7 @@ func (e *QwenASREncoder) conv3x3s2(x []float32, cin, H, W, i int) ([]float32, in
+ 			}
+ 		}
+ 	})
++	P51Mark("conv.gelu", tp)
+ 	return out, Ho, Wo
+ }
+ 
+@@ -367,7 +377,7 @@ func layerNorm(x, w, b []float32, rows, dim int) { layerNormEps(x, w, b, rows, d
+ 
+ // layerNormEps is layerNorm in place at epsilon eps, the rows spread over the cores.
+ func layerNormEps(x, w, b []float32, rows, dim int, eps float64) {
+-	parallelRows(rows, func(r0, r1 int) { layerNormRows(x[r0*dim:r1*dim], w, b, r1-r0, dim, eps) })
++	p51LightRows(rows, func(r0, r1 int) { layerNormRows(x[r0*dim:r1*dim], w, b, r1-r0, dim, eps) })
+ }
+ 
+ func layerNormRows(x, w, b []float32, rows, dim int, eps float64) {
+@@ -391,9 +401,12 @@ func layerNormRows(x, w, b []float32, rows, dim int, eps float64) {
+ }
+ 
+ func linear(x, w, b []float32, rows, in, out int) []float32 {
++	ts := time.Now()
+ 	y := make([]float32, rows*out)
++	ts = P51Mark("sub.alloc", ts)
+ 	linalg.MatmulBT(x, w, y, rows, in, out)
+-	parallelRows(rows, func(r0, r1 int) {
++	ts = P51Mark("sub.matmul", ts)
++	p51LightRows(rows, func(r0, r1 int) {
+ 		for r := r0; r < r1; r++ {
+ 			row := y[r*out : (r+1)*out]
+ 			for j := range row {
+@@ -401,6 +414,7 @@ func linear(x, w, b []float32, rows, in, out int) []float32 {
+ 			}
+ 		}
+ 	})
++	P51Mark("sub.bias", ts)
+ 	return y
+ }
+ 
+diff --git a/internal/audio/qwen3asr_program.go b/internal/audio/qwen3asr_program.go
+index fb3c51f51..4d3fb6cd4 100644
+--- a/internal/audio/qwen3asr_program.go
++++ b/internal/audio/qwen3asr_program.go
+@@ -4,6 +4,7 @@ import (
+ 	"errors"
+ 	"fmt"
+ 	"math"
++	"time"
+ 
+ 	"github.com/townsendmerino/goinfer/internal/vision"
+ )
+@@ -88,6 +89,7 @@ func (e *QwenASREncoder) walkBlock(prog vision.TowerBlock, ly *qwenASRLayer, r *
+ 		if out, err = view(op.Out); err != nil {
+ 			return fmt.Errorf("op %d (%s): %w", i, op.Kind, err)
+ 		}
++		tp := time.Now()
+ 		switch op.Kind {
+ 		case vision.TowerNorm:
+ 			w, b, ok := ly.towerNorm(op.W)
+@@ -127,6 +129,7 @@ func (e *QwenASREncoder) walkBlock(prog vision.TowerBlock, ly *qwenASRLayer, r *
+ 		default:
+ 			return fmt.Errorf("op %d: kind %s not implemented on the Qwen3-ASR encoder", i, op.Kind)
+ 		}
++		P51Mark(map[vision.TowerOpKind]string{vision.TowerNorm: "enc.norm", vision.TowerLinear: "enc.linear", vision.TowerLinearAdd: "enc.linear", vision.TowerGELUErf: "enc.gelu", vision.TowerAttention: "enc.attn"}[op.Kind], tp)
+ 	}
+ 	return nil
+ }
+diff --git a/internal/audio/whisper_encoder.go b/internal/audio/whisper_encoder.go
+index fbb52dd55..6d16e967e 100644
+--- a/internal/audio/whisper_encoder.go
++++ b/internal/audio/whisper_encoder.go
+@@ -9,6 +9,7 @@ import (
+ 	"path/filepath"
+ 	"runtime"
+ 	"sync"
++	"time"
+ 
+ 	"github.com/townsendmerino/aikit/v2/linalg"
+ 	"github.com/townsendmerino/aikit/v2/linalg/elem"
+@@ -268,6 +269,7 @@ func (e *WhisperEncoder) Forward(feats []float32) ([]float32, error) {
+ 		return e.device.Forward(feats)
+ 	}
+ 	D := c.DModel
++	tp := time.Now()
+ 	// conv1: [mels][3000] -> [3000][D], k3 p1 s1
+ 	col := make([]float32, T*c.MelBins*3)
+ 	for t := range T {
+@@ -328,6 +330,7 @@ func (e *WhisperEncoder) Forward(feats []float32) ([]float32, error) {
+ 			h[i] += e.pos[i]
+ 		}
+ 	}
++	tp = P51Mark("enc.conv", tp)
+ 	window := N
+ 	if e.defect == whisperEncDefectWindowed {
+ 		window = 400 // 8 s of 20 ms frames
+@@ -341,9 +344,11 @@ func (e *WhisperEncoder) Forward(feats []float32) ([]float32, error) {
+ 			return nil, fmt.Errorf("audio: Whisper layer %d: %w", i, err)
+ 		}
+ 	}
++	tp = time.Now()
+ 	if e.defect != whisperEncDefectNoFinalNorm {
+ 		layerNorm(h, e.lnW, e.lnB, N, D)
+ 	}
++	P51Mark("enc.norm", tp)
+ 	return h, nil
+ }
+ 
+@@ -356,10 +361,11 @@ func (e *WhisperEncoder) attend(q, k, v []float32, n, window int, scale float32)
+ 	hd := D / c.Heads
+ 	att := make([]float32, n*D)
+ 	qh, kh, vt := make([]float32, n*hd), make([]float32, n*hd), make([]float32, hd*n)
++	tp := time.Now()
+ 	scBuf := make([]float32, min(window, n)*min(window, n)) // one score block, reused by every head and window
+ 	for hh := range c.Heads {
+ 		off := hh * hd
+-		parallelRows(n, func(r0, r1 int) {
++		p51LightRows(n, func(r0, r1 int) {
+ 			for i := r0; i < r1; i++ {
+ 				copy(qh[i*hd:(i+1)*hd], q[i*D+off:i*D+off+hd])
+ 				copy(kh[i*hd:(i+1)*hd], k[i*D+off:i*D+off+hd])
+@@ -368,11 +374,13 @@ func (e *WhisperEncoder) attend(q, k, v []float32, n, window int, scale float32)
+ 				}
+ 			}
+ 		})
++		tp = P51Mark("enc.attn.copy", tp)
+ 		for lo := 0; lo < n; lo += window {
+ 			hi := min(lo+window, n)
+ 			m := hi - lo
+ 			sc := scBuf[:m*m]
+ 			linalg.MatmulBT(qh[lo*hd:hi*hd], kh[lo*hd:hi*hd], sc, m, hd, m)
++			tp = P51Mark("enc.attn.matmul", tp)
+ 			// The scale and the row softmax in one contract kernel (SoftmaxRowScaledContractInto), the rows independent and spread over the cores.
+ 			parallelRows(m, func(r0, r1 int) {
+ 				for i := r0; i < r1; i++ {
+@@ -380,19 +388,23 @@ func (e *WhisperEncoder) attend(q, k, v []float32, n, window int, scale float32)
+ 					elem.SoftmaxRowScaledContractInto(row, row, scale)
+ 				}
+ 			})
++			tp = P51Mark("enc.attn.softmax", tp)
+ 			// out[i][d] = sum_j sc[i][j] * v[lo+j][d]: with vt [hd][n], take the window's columns
+ 			vtw := make([]float32, hd*m)
+ 			for d := range hd {
+ 				copy(vtw[d*m:(d+1)*m], vt[d*n+lo:d*n+hi])
+ 			}
+ 			ctx := make([]float32, m*hd)
++			tp = P51Mark("enc.attn.copy", tp)
+ 			linalg.MatmulBT(sc, vtw, ctx, m, m, hd)
+-			parallelRows(m, func(r0, r1 int) {
++			tp = P51Mark("enc.attn.matmul", tp)
++			p51LightRows(m, func(r0, r1 int) {
+ 				for i := r0; i < r1; i++ {
+ 					copy(att[(lo+i)*D+off:(lo+i)*D+off+hd], ctx[i*hd:(i+1)*hd])
+ 				}
+ 			})
+ 		}
+ 	}
++	P51Mark("enc.attn.copy", tp)
+ 	return att
+ }
+diff --git a/internal/audio/whisper_program.go b/internal/audio/whisper_program.go
+index 4b5f425cb..1f18fff6d 100644
+--- a/internal/audio/whisper_program.go
++++ b/internal/audio/whisper_program.go
+@@ -4,6 +4,7 @@ import (
+ 	"fmt"
+ 	"math"
+ 	"slices"
++	"time"
+ 
+ 	"github.com/townsendmerino/goinfer/internal/vision"
+ )
+@@ -85,6 +86,8 @@ func (e *WhisperEncoder) walkBlock(prog vision.TowerBlock, ly *whisperLayer, h [
+ 		if op.ReadsIn() {
+ 			in = reg(op.In)
+ 		}
++		tp := time.Now()
++		name := map[vision.TowerOpKind]string{vision.TowerNorm: "enc.norm", vision.TowerLinear: "enc.linear", vision.TowerLinearAdd: "enc.linear", vision.TowerGELUErf: "enc.gelu"}[op.Kind]
+ 		switch op.Kind {
+ 		case vision.TowerNorm:
+ 			w, b, _ := ly.towerNorm(op.W)
+@@ -96,14 +99,17 @@ func (e *WhisperEncoder) walkBlock(prog vision.TowerBlock, ly *whisperLayer, h [
+ 			y := linear(in, w, b, n, in2, out)
+ 			if op.Kind == vision.TowerLinear {
+ 				set(op.Out, y)
++				P51Mark(name, tp)
+ 				continue
+ 			}
++			tr := time.Now()
+ 			dst := reg(op.Out)
+-			parallelRows(n, func(r0, r1 int) {
++			p51LightRows(n, func(r0, r1 int) {
+ 				for j := r0 * len(dst) / n; j < r1*len(dst)/n; j++ {
+ 					dst[j] += y[j]
+ 				}
+ 			})
++			P51Mark("sub.residual", tr)
+ 		case vision.TowerAttention:
+ 			scale := float32(op.Scale)
+ 			if e.defect == whisperEncDefectNoScale {
+@@ -113,6 +119,9 @@ func (e *WhisperEncoder) walkBlock(prog vision.TowerBlock, ly *whisperLayer, h [
+ 		case vision.TowerGELUErf:
+ 			e.geluInto(reg(op.Out))
+ 		}
++		if name != "" {
++			P51Mark(name, tp)
++		}
+ 	}
+ 	return nil
+ }
+diff --git a/internal/runtime/whisper/decoder.go b/internal/runtime/whisper/decoder.go
+index ca7004a42..2360b015f 100644
+--- a/internal/runtime/whisper/decoder.go
++++ b/internal/runtime/whisper/decoder.go
+@@ -6,12 +6,14 @@ import (
+ 	"encoding/json"
+ 	"errors"
+ 	"fmt"
++	p51 "github.com/townsendmerino/goinfer/internal/audio"
+ 	"math"
+ 	"os"
+ 	"path/filepath"
+ 	"runtime"
+ 	"slices"
+ 	"sync"
++	"time"
+ 
+ 	"github.com/townsendmerino/aikit/v2/linalg"
+ 	"github.com/townsendmerino/aikit/v2/linalg/elem"
+@@ -272,6 +274,8 @@ func (s *State) forwardEmbedded(x []float32, all bool) ([][]float32, error) {
+ 	m := len(x) / D
+ 	hd := D / c.Heads
+ 	scale := float32(1 / math.Sqrt(float64(hd)))
++	tp := time.Now()
++	mk := func(n string) { tp = p51.P51Mark("dec."+n, tp) }
+ 	if d.defect == defectNoScale {
+ 		scale = 1
+ 	}
+@@ -280,31 +284,43 @@ func (s *State) forwardEmbedded(x []float32, all bool) ([][]float32, error) {
+ 		// causal self-attention over every token so far, this request's included
+ 		h := slices.Clone(x)
+ 		layerNorm(h, l.saLnW, l.saLnB, m, D)
++		mk("norm")
+ 		q := linear(h, l.qW, l.qB, m, D, D)
+ 		k, v := linear(h, l.kW, nil, m, D, D), linear(h, l.vW, l.vB, m, D, D)
+ 		s.selfK[li], s.selfV[li] = append(s.selfK[li], k...), append(s.selfV[li], v...)
+ 		scaleRows(q, scale)
++		mk("linear")
+ 		att := attend(q, s.selfK[li], s.selfV[li], m, s.pos+m, c.Heads, hd, s.pos, d.defect != defectNonCausal)
++		mk("selfattn")
+ 		add(x, linear(att, l.oW, l.oB, m, D, D))
++		mk("linear")
+ 		// cross-attention over the encoder's frames: no mask
+ 		h = append(h[:0], x...)
+ 		layerNorm(h, l.caLnW, l.caLnB, m, D)
++		mk("norm")
+ 		q = linear(h, l.cqW, l.cqB, m, D, D)
+ 		scaleRows(q, scale)
++		mk("linear")
+ 		if d.defect == defectCrossFromX {
+ 			att = attend(q, linear(h, l.ckW, nil, m, D, D), linear(h, l.cvW, l.cvB, m, D, D), m, m, c.Heads, hd, 0, false)
+ 		} else {
+ 			att = attendCross(q, s.crossKh[li], s.crossVt[li], m, s.nSrc, c.Heads, hd, nil)
+ 		}
++		mk("crossattn")
+ 		add(x, linear(att, l.coW, l.coB, m, D, D))
++		mk("linear")
+ 		// feed-forward
+ 		h = append(h[:0], x...)
+ 		layerNorm(h, l.fLnW, l.fLnB, m, D)
++		mk("norm")
+ 		f := linear(h, l.fc1W, l.fc1B, m, D, c.FFN)
++		mk("linear")
+ 		for i := range f {
+ 			f[i] = gelu(f[i])
+ 		}
++		mk("gelu")
+ 		add(x, linear(f, l.fc2W, l.fc2B, m, c.FFN, D))
++		mk("linear")
+ 	}
+ 	if d.defect != defectNoFinalNorm {
+ 		layerNorm(x, d.lnW, d.lnB, m, D)
+@@ -320,8 +336,10 @@ func (s *State) forwardEmbedded(x []float32, all bool) ([][]float32, error) {
+ 		head = d.pos // a different matrix of the wrong size: only the shape-compatible rows are read, so the test sees it
+ 		head = append(slices.Clone(head), make([]float32, len(d.embed)-len(head))...)
+ 	}
++	mk("norm")
+ 	flat := make([]float32, nOut*c.Vocab)
+ 	linalg.MatmulBT(rows, head, flat, nOut, D, c.Vocab)
++	mk("head")
+ 	return rowsOf(flat, c.Vocab), nil
+ }
+ 
+diff --git a/internal/runtime/whisper/generate.go b/internal/runtime/whisper/generate.go
+index 033e58f21..419977acc 100644
+--- a/internal/runtime/whisper/generate.go
++++ b/internal/runtime/whisper/generate.go
+@@ -5,6 +5,7 @@ import (
+ 	"context"
+ 	"encoding/json"
+ 	"fmt"
++	p51 "github.com/townsendmerino/goinfer/internal/audio"
+ 	"maps"
+ 	"math"
+ 	"math/rand/v2"
+@@ -12,6 +13,7 @@ import (
+ 	"path/filepath"
+ 	"slices"
+ 	"strings"
++	"time"
+ )
+ 
+ // GenConfig is the checkpoint's generation_config.json: the special-token ids, the language and task tables and the two suppression lists transformers' generate applies.
+@@ -196,7 +198,9 @@ const topK = 50
+ // at the first generated token after ctx is done.
+ func (d *Decoder) generate(ctx context.Context, enc []float32, g GenConfig, prompt []int, timestamps bool, temperature float64, rng *rand.Rand, sotAt int) (attempt, error) {
+ 	var out attempt
++	tp := time.Now()
+ 	st, err := d.NewState(enc)
++	tp = p51.P51Mark("d.crosskv", tp)
+ 	if err != nil {
+ 		return out, err
+ 	}
+@@ -218,6 +222,7 @@ func (d *Decoder) generate(ctx context.Context, enc []float32, g GenConfig, prom
+ 	} else if logits, err = st.Forward(prompt, false); err != nil {
+ 		return out, err
+ 	}
++	tp = p51.P51Mark("d.prompt", tp)
+ 	maxLen := d.maxLength(g, len(prompt))
+ 	for len(prompt)+len(out.ids) < maxLen {
+ 		if err := ctx.Err(); err != nil {
+@@ -242,6 +247,7 @@ func (d *Decoder) generate(ctx context.Context, enc []float32, g GenConfig, prom
+ 			}
+ 		}
+ 		lp := logSoftmaxAt(l, best)
++		tp = p51.P51Mark("d.rules", tp)
+ 		out.lps = append(out.lps, lp)
+ 		if !(best == g.EOS && d.condDefect == polAvgNoStop) {
+ 			out.sumLogprob += lp
+@@ -254,6 +260,7 @@ func (d *Decoder) generate(ctx context.Context, enc []float32, g GenConfig, prom
+ 		if logits, err = st.Forward([]int{best}, false); err != nil {
+ 			return out, err
+ 		}
++		tp = p51.P51Mark("d.step", tp)
+ 	}
+ 	return out, nil
+ }
+diff --git a/internal/runtime/whisper/p51_half16_test.go b/internal/runtime/whisper/p51_half16_test.go
+new file mode 100644
+index 000000000..1db59fcfd
+--- /dev/null
++++ b/internal/runtime/whisper/p51_half16_test.go
+@@ -0,0 +1,77 @@
++package whisper
++
++import (
++	"fmt"
++	"os"
++	"slices"
++	"testing"
++	"time"
++
++	"github.com/townsendmerino/aikit/v2/linalg"
++)
++
++// TestP51Half16 times one decode step's matrix products (every layer's, then the head), one row each, with the weights held as float32 and as float16, interleaved A B B A, and compares the bits.
++func TestP51Half16(t *testing.T) {
++	d, err := Load(os.Getenv("P51_DIR"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer d.Close()
++	D, F := d.Cfg.D, d.Cfg.FFN
++	type mat struct{ a, b linalg.WeightMat }
++	var ms []mat
++	addm := func(w []float32, out, in int) {
++		h := linalg.QuantizeF16(w, out, in)
++		u, _, _ := h.Half16()
++		back := make([]float32, len(w))
++		linalg.F16ToF32Slice(back, u)
++		if !slices.Equal(back, w) {
++			t.Fatal("not exact in float16")
++		}
++		ms = append(ms, mat{linalg.WrapF32(slices.Clone(w), out, in), h})
++	}
++	for i := range d.layers {
++		l := &d.layers[i]
++		for _, w := range [][]float32{l.qW, l.kW, l.vW, l.oW, l.cqW, l.coW} {
++			addm(w, D, D)
++		}
++		addm(l.fc1W, F, D)
++		addm(l.fc2W, D, F)
++	}
++	addm(d.embed, d.Cfg.Vocab, D)
++	x := make([]float32, max(D, F))
++	for i := range x {
++		x[i] = float32(i%17)/17 - 0.4
++	}
++	y, z := make([]float32, d.Cfg.Vocab), make([]float32, d.Cfg.Vocab)
++	run := func(half bool) float64 {
++		t0 := time.Now()
++		for i := range ms {
++			w, dst := &ms[i].a, y
++			if half {
++				w, dst = &ms[i].b, z
++			}
++			w.MatmulBT(x[:w.Cols()], dst[:w.Rows()], 1)
++		}
++		return time.Since(t0).Seconds() * 1e3
++	}
++	run(false)
++	run(true)
++	if !slices.Equal(y, z) {
++		t.Fatal("bits differ")
++	}
++	var a, b []float64
++	for range 40 {
++		a, b = append(a, run(false)), append(b, run(true))
++		b, a = append(b, run(true)), append(a, run(false))
++	}
++	faster := 0
++	for i := range a {
++		if b[i] < a[i] {
++			faster++
++		}
++	}
++	slices.Sort(a)
++	slices.Sort(b)
++	fmt.Fprintf(os.Stderr, "f32 %.2f ms, f16 %.2f ms a step (median of %d), ratio %.3f, f16 faster in %d\n", a[len(a)/2], b[len(b)/2], len(a), a[len(a)/2]/b[len(b)/2], faster)
++}
+diff --git a/internal/runtime/whisper/p51_profile_test.go b/internal/runtime/whisper/p51_profile_test.go
+new file mode 100644
+index 000000000..d1e9cda8c
+--- /dev/null
++++ b/internal/runtime/whisper/p51_profile_test.go
+@@ -0,0 +1,99 @@
++//go:build realckpt
++
++package whisper
++
++import (
++	"encoding/json"
++	"fmt"
++	"os"
++	"path/filepath"
++	"runtime"
++	"runtime/pprof"
++	"slices"
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/townsendmerino/goinfer/internal/audio"
++	"github.com/townsendmerino/goinfer/multimodal"
++)
++
++func TestP51Profile(t *testing.T) {
++	dir, clips, out := os.Getenv("P51_DIR"), os.Getenv("P51_CLIPS"), os.Getenv("P51_OUT")
++	if dir == "" {
++		t.Skip("P51_DIR")
++	}
++	files := strings.Fields(clips)
++	if len(files) == 1 {
++		files, _ = filepath.Glob(filepath.Join(clips, "*.wav"))
++	}
++	slices.Sort(files)
++	tr, err := LoadTranscriber(dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer tr.Close()
++	f, err := os.Create(out)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer f.Close()
++	one := func(v float64) *float64 { return &v }
++	ms := func(d time.Duration) float64 { return float64(d.Microseconds()) / 1000 }
++	audio.P51.On = true
++	T0 := time.Now()
++	for i := -1; i < len(files); i++ {
++		raw, err := os.ReadFile(files[max(i, 0)])
++		if err != nil {
++			t.Fatal(err)
++		}
++		if i == 0 {
++			if p := os.Getenv("P51_PROF"); p != "" {
++				pf, _ := os.Create(p)
++				defer pf.Close()
++				pprof.StartCPUProfile(pf)
++				defer pprof.StopCPUProfile()
++			}
++		}
++		wav, err := multimodal.ParseAudio(raw)
++		if err != nil {
++			t.Fatal(err)
++		}
++		samples := wav.Decode()
++		t0 := time.Now()
++		if _, _, err := audio.WhisperFeatures(samples, tr.Mels); err != nil {
++			t.Fatal(err)
++		}
++		mel := time.Since(t0)
++		audio.P51.Acc = map[string]time.Duration{}
++		t0 = time.Now()
++		res, err := tr.TranscribeWith(samples, TranscribeOptions{Language: "en", Task: "transcribe", ConditionOnPrev: true, SkipSilence: true,
++			CompressionRatioThreshold: one(2.4), LogprobThreshold: one(-1), NoSpeechThreshold: one(0.6), Temperatures: []float64{0, .2, .4, .6, .8, 1}, Seed: 1})
++		total := time.Since(t0)
++		if err != nil {
++			t.Fatal(err)
++		}
++		att := 0
++		for _, w := range res.Windows {
++			att += len(w.Attempts)
++		}
++		ph := map[string]float64{}
++		for k, v := range audio.P51.Acc {
++			ph[k] = ms(v)
++		}
++		lang := 0.0
++		if i == 0 && os.Getenv("P51_DETECT") == "1" {
++			feats, _, _ := audio.WhisperFeatures(samples, tr.Mels)
++			enc, _ := tr.Enc.Forward(feats)
++			t0 = time.Now()
++			if _, _, err := tr.Dec.Detect(enc, tr.Gen); err != nil {
++				t.Fatal(err)
++			}
++			lang = ms(time.Since(t0))
++		}
++		j, _ := json.Marshal(map[string]any{"clip": filepath.Base(files[max(i, 0)]), "warm": i < 0, "procs": runtime.GOMAXPROCS(0), "sec": float64(len(samples)) / 16000, "total": ms(total),
++			"mel": ms(mel), "phases": ph, "windows": len(res.Windows), "attempts": att, "tokens": res.Tokens, "detect": lang})
++		fmt.Fprintln(f, string(j))
++		fmt.Fprintf(os.Stderr, "[p51 %4.0fs] %d/%d %s %.0f ms\n", time.Since(T0).Seconds(), i+1, len(files), filepath.Base(files[max(i, 0)]), ms(total))
++	}
++}

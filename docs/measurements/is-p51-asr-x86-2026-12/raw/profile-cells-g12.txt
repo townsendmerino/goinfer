@@ -1,0 +1,9 @@
+start 2026-12-18 18:21:23 PST
+cell small-g12 18:21:23 load 5.27 8.07 10.08 1/1735 32058
+  exit 0
+cell qwen-g12 18:22:11 load 7.03 8.15 10.01 1/1744 32694
+  exit 0
+cell turbo-g12 18:22:51 load 5.78 7.70 9.78 1/1739 32922
+  exit 0
+end 2026-12-18 18:23:27 PST
+ALLDONE
