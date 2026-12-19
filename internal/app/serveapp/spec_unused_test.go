@@ -11,97 +11,11 @@ import (
 	"reflect"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
-	"time"
 
-	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/engine"
 	"github.com/townsendmerino/goinfer/internal/app/loadflags"
 )
-
-// batchResident is a fakeResident that batches its decode on as many KV slots as the model's load asked for. Every forward's argmax is
-// the token whose id is its position, so a reply does not depend on what else runs. It counts the widest step it served.
-type batchResident struct {
-	fakeResident
-	slots      int
-	sequential bool // a verify costs as many steps as it checks tokens
-	maxStep    atomic.Int32
-}
-
-func (f *batchResident) ResidentSubsystems() decoder.ResidentSubsystems {
-	return decoder.ResidentSubsystems{Decode: batchDecode{f: f}, Prefill: decoder.NoopResidentPrefill{}, KV: batchKV{f: f}, Runtime: f}
-}
-
-func (f *batchResident) VerifyPathInfo() (bool, string, bool) { return !f.sequential, "", true }
-
-func (f *batchResident) Forward(emb []float32, pos int) ([]float32, error) {
-	time.Sleep(2 * time.Millisecond) // long enough that two requests sent together overlap
-	return f.fakeResident.Forward(emb, pos)
-}
-
-type batchDecode struct {
-	decoder.NoopResidentDecode
-	f *batchResident
-}
-
-func (d batchDecode) BatchStepperAvailable() bool { return true }
-func (d batchDecode) BatchStepRange() (int, int)  { return 2, d.f.slots }
-func (d batchDecode) StepBatch(seqs []decoder.ResidentBatchSeq) ([]decoder.ResidentBatchOut, error) {
-	d.f.maxStep.Store(max(d.f.maxStep.Load(), int32(len(seqs))))
-	out := make([]decoder.ResidentBatchOut, len(seqs))
-	for i, q := range seqs {
-		lg, err := d.f.Forward(q.Emb, q.Pos)
-		if err != nil {
-			return nil, err
-		}
-		out[i] = decoder.ResidentBatchOut{Logits: lg, ID: -1}
-	}
-	return out, nil
-}
-
-type batchKV struct {
-	decoder.NoopResidentKV
-	f *batchResident
-}
-
-func (k batchKV) KVSlotterAvailable() bool { return true }
-func (k batchKV) KVSlots() int             { return k.f.slots }
-func (k batchKV) UseKVSlot(int) error      { return nil }
-
-// batchBackend builds a batchResident, with the KV slots a Metal load of the model would ask for, and records what the load asked of it.
-type batchBackend struct {
-	decoder.Backend
-	sequential bool
-	rf         *batchResident
-	asked      loadPlan
-}
-
-// loadPlan is what a load asks of its backend and what the planner makes of the model: the KV slots, the context, the memory kept for
-// companions, and the placement with its KV and decode scratch on each GPU backend.
-type loadPlan struct {
-	slots, ctx      int
-	pinned          bool
-	extra, extraPos int64
-	scratch         int64
-	plans           map[string]decoder.Plan
-}
-
-func (b *batchBackend) BuildResident(m *decoder.Model) (decoder.ResidentForward, bool, error) {
-	_, _, _, _, _, _, vocab := m.Dims()
-	b.asked = loadPlan{slots: m.ResidentKVSlotsRequestFor("metal"), ctx: m.ResidentContextRequest(), pinned: m.ResidentContextPinned(),
-		extra: m.ExtraResidentBytes(), extraPos: m.ExtraResidentKVPerPosition(), scratch: m.MetalDecodeScratchBytes(0), plans: map[string]decoder.Plan{}}
-	for _, be := range []string{"metal", "cuda", "webgpu"} {
-		b.asked.plans[be] = m.Plan(be, 8<<30, decoder.PlanRequest{Ctx: b.asked.ctx})
-	}
-	b.rf = &batchResident{fakeResident: fakeResident{vocab: vocab}, slots: b.asked.slots, sequential: b.sequential}
-	return b.rf, true, nil
-}
-
-func (b *batchBackend) Close() error { return nil }
-
-// Name is the backend whose operation table the decoder reads: Metal's keeps a recurrent model's state once per KV slot.
-func (b *batchBackend) Name() string { return "metal" }
 
 // thinkingCheckpointOf is tinyChatCheckpointOf with a template whose prompt opens a <think> block, and a tokenizer that has the tags.
 func thinkingCheckpointOf(t *testing.T, fixture string) string {
@@ -159,7 +73,7 @@ type specServer struct {
 	*server
 	be      *batchBackend // nil on the CPU
 	startup []string      // what it printed, a line each
-	opts    decoder.Options
+	opts    any           // the decoder options the load resolved to
 }
 
 func loadSpecServer(t *testing.T, dir, backend, spec string, adaptive bool) *specServer {
@@ -168,13 +82,7 @@ func loadSpecServer(t *testing.T, dir, backend, spec string, adaptive bool) *spe
 	name := "cpu"
 	if backend != "cpu" {
 		out.be = &batchBackend{sequential: backend == "batches, sequential verify"}
-		name = "webgpu" // a name the load accepts that this test binary does not link, and that -backend auto never tries
-		decoder.RegisterBackend(name, func() (decoder.Backend, error) {
-			cpu, err := decoder.NewBackend("cpu")
-			out.be.Backend = cpu
-			return out.be, err
-		})
-		defer decoder.RegisterBackend(name, nil) // the registry reads a nil factory as a backend that is not linked
+		name = linkBatchBackend(t, out.be)
 	}
 	cfg := config{models: modelFlag{{name: "tiny", path: dir}}, kvSessions: 4, kvSessionsSet: true, maxConcurrent: 4, spec: spec,
 		specAdaptive: adaptive, thinking: "template", load: loadflags.Flags{Backend: name, Quant: "int8int8", WindowedKV: true, DirectLoad: true}}
