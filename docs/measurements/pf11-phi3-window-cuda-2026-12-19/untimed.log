@@ -1,0 +1,52 @@
+07:09:49 [   13s] A auto served {'vram_mib': 5582, 'vmhwm_mib': 2552, 'vmswap_kb': 0}
+      cuda: 2 resident KV slots of 4 requested — one slot's pools cost 1664 MB at the resident context 4096, and free VRAM beside the weights (4877 MB, less 246 MB reserved) allows 2
+        decode path: cuda-resident (q4k)
+        prefill path: batched (weight-stationary CUDA passes of up to 2048 rows); attention: attn_fused (L2, head dim 64/96/128/256, M>=16) else attn_batched (exact)
+        context: 4096 tokens (model maximum) · KV f16 (requested auto: auto is f16 on CUDA for this family)
+        harness: 4096 tokens is short for a coding agent — its first request is about 11k tokens (opencode: 11137) and will be refused (context_length_exceeded); the model's own maximum is 4096, so --ctx cannot raise it to 16384
+        fit: 2 KV slots at a 4096-token cap hold 3.13 GiB KV (weights 2.29 GiB, budget 36.30 GiB, 33.18 GiB left for a request's own prefill)
+        KV plan: 2 conversations x 4096 positions (4 asked for; --ctx 4096)
+        KV pool: 8,192 tokens in blocks of 64 (f16, 3.13 GiB; group: full); a prompt can take another conversation's KV rows; one conversation can use up to 4,096 of them.
+        session reuse: on the GPU cache, 2 conversations kept resident — each reuses its own prefix; a further one takes the least recently used slot and re-prefills (--kv-sessions not given: the default asks for 4 and the memory guard allowed 2; --kv-sessions 4 asks for 4)
+      "Phi-3-mini-4k-instruct-q4" concurrency: one generation at a time — -max-concurrent 4 needs a resident that batches decode (a dense family on 2+ resident KV slots, no speculation or adapter)
+      request body cap: 4.0 MiB (text) / 36.0 MiB (vision) / 64.0 MiB (embeddings) / 64.0 MiB (batch files) [derived from context window]
+07:09:56 [   20s] B auto served {'vram_mib': 6478, 'vmhwm_mib': 2558, 'vmswap_kb': 0}
+      phi3: this file does not declare the 2,047-token sliding window its model was trained with; using 2,047, as the released config does
+      cuda: windowed KV: sliding-window layers hold 2559 positions (window 2047 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 4096
+      cuda: 2 resident KV slots of 4 requested — one slot's pools cost 2048 MB at the resident context 4096, and free VRAM beside the weights (4877 MB, less 246 MB reserved) allows 2
+        decode path: cuda-resident (q4k)
+        prefill path: batched (weight-stationary CUDA passes of up to 512 rows); attention: attn_fused (L2, head dim 64/96/128/256, M>=16) else attn_batched (exact)
+        context: 4096 tokens (model maximum) · KV f32 (requested auto: f16 KV is delivered on request (--kv f16); auto keeps f32: the sliding-window quality gate did not pass at 8,000 keys (mean KL 1.16x f32's over ten prompts, against a 1.10x bar; a passing K=8,000 cell would clear it))
+        harness: 4096 tokens is short for a coding agent — its first request is about 11k tokens (opencode: 11137) and will be refused (context_length_exceeded); the model's own maximum is 4096, so --ctx cannot raise it to 16384
+        fit: 2 KV slots at a 4096-token cap hold 4.00 GiB KV (weights 2.29 GiB, budget 36.28 GiB, 32.28 GiB left for a request's own prefill)
+        KV plan: 2 conversations x 4096 positions (4 asked for; --ctx 4096)
+        KV pool: 8,192 tokens in blocks of 64 (f32, 4.00 GiB; group: sliding window, whose sliding-window layers keep a conversation's newest 2,624 rows); a prompt can take another conversation's KV rows; one conversation can use up to 4,096 of them.
+        session reuse: on the GPU cache, 2 conversations kept resident — each reuses its own prefix; a further one takes the least recently used slot and re-prefills (--kv-sessions not given: the default asks for 4 and the memory guard allowed 2; --kv-sessions 4 asks for 4)
+      "Phi-3-mini-4k-instruct-q4" concurrency: one generation at a time — -max-concurrent 4 needs a resident that batches decode (a dense family on 2+ resident KV slots, no speculation or adapter)
+      request body cap: 4.0 MiB (text) / 36.0 MiB (vision) / 64.0 MiB (embeddings) / 64.0 MiB (batch files) [derived from context window]
+07:09:57 [   21s] A int8 REFUSED {'vram_mib': 0, 'vmhwm_mib': 0, 'vmswap_kb': 0}
+      --model "~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf": decoder: invalid -kv "int8" (auto | f32 | f16 | i8)
+07:09:57 [   21s] B int8 REFUSED {'vram_mib': 0, 'vmhwm_mib': 0, 'vmswap_kb': 0}
+      --model "~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf": decoder: invalid -kv "int8" (auto | f32 | f16 | i8)
+07:10:06 [   29s] B f16 served {'vram_mib': 6362, 'vmhwm_mib': 2537, 'vmswap_kb': 0}
+      phi3: this file does not declare the 2,047-token sliding window its model was trained with; using 2,047, as the released config does
+      cuda: windowed KV: sliding-window layers hold 2559 positions (window 2047 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 4096
+        decode path: cuda-resident (q4k)
+        prefill path: batched (weight-stationary CUDA passes of up to 512 rows); attention: attn_fused (L2, head dim 64/96/128/256, M>=16) else attn_batched (exact)
+        context: 4096 tokens (model maximum) · KV f16 (requested f16, lossy)
+        harness: 4096 tokens is short for a coding agent — its first request is about 11k tokens (opencode: 11137) and will be refused (context_length_exceeded); the model's own maximum is 4096, so --ctx cannot raise it to 16384
+        fit: 4 KV slots at a 4096-token cap hold 3.88 GiB KV (weights 2.29 GiB, budget 36.33 GiB, 32.46 GiB left for a request's own prefill)
+        KV plan: 4 conversations x 4096 positions (--ctx 4096)
+        KV pool: 16,384 tokens in blocks of 64 (f16, 3.88 GiB; group: sliding window, whose sliding-window layers keep a conversation's newest 2,624 rows); a prompt can take another conversation's KV rows; one conversation can use up to 4,096 of them.
+        session reuse: on the GPU cache, 4 conversations kept resident — each reuses its own prefix; a further one takes the least recently used slot and re-prefills
+      "Phi-3-mini-4k-instruct-q4" concurrency: one generation at a time — -max-concurrent 4 needs a resident that batches decode (a dense family on 2+ resident KV slots, no speculation or adapter)
+      request body cap: 4.0 MiB (text) / 36.0 MiB (vision) / 64.0 MiB (embeddings) / 64.0 MiB (batch files) [derived from context window]
+07:10:11 [   35s] A 864 ' The text above provides an analysis of the tokenizing costs associated with a forward-architecture baseline, specifically focusing on the tokenization process within a system that decodes on the CPU. It details an exploratory exp'
+07:10:14 [   38s] A 2595 '\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n'
+07:10:18 [   42s] A 3244 '000s.10.00.100001001.1.1.00s001000000s (100s,\n10s'
+07:10:24 [   48s] A 3843 '1.1.1210000.00.10.\n\n\n\n\n\n\n\n\n\n\n\n000.0.0.1.00.10.00'
+07:10:33 [   57s] B 864 ' The text above provides an analysis of the tokenizing costs associated with a forward-architecture baseline, specifically focusing on the tokenization process within a system that decodes on the CPU. It details an exploratory exp'
+07:10:36 [   60s] B 2595 ' The text above provides an overview of the forward-architecture baseline for a tokenizer in a multi-GPU environment. It discusses the tokenization process on an agent-sized prompt, the cost of tokenizing, and'
+07:10:42 [   66s] B 3244 " The text above discusses the forward-architecture baseline for a token decoder, focusing on the decoding process on different GPU backends (CUDA, Metal, and WebGPU) and the reasons behind each backend'"
+07:10:51 [   75s] B 3843 ' The forward-architecture baseline for `decoder/fwd.go` shows that most models run on GPUs, but some models run on CPUs or WebGPU. The models that run on CPUs or WebGPU'
+07:10:54 [   78s] DONE
