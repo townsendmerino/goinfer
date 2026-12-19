@@ -1,0 +1,84 @@
+to clean: 20 texts changed, 13 not English now; errors off 124, was 66, now 127; lost off 15, was 18, now 2; worse 9 (+93), better 5 (-32)
+   English now: 2883 clips, errors off 4128, now 4169; lost off 444, was 468, now 451
+   not English now: 56 clips, errors off 566, now 552; lost off 148, was 112, now 113
+   7105-2340-0007 [<|tl|>] errors off 36, was 2, now 36; lost 0/0/0
+      was 'From his late school days onward, he had been possessed by an acute and obstinate form of kleptomania. He had '
+      now 'At sabagal, sa lalaman ay sabagal doon, hindi nabang maipunong tiba at nagpalapakala para pewa sa taman. He ba'
+   6128-63240-0027 [<|cy|>] errors off 26, was 3, now 32; lost 4/0/0
+      was "Mrs. Louie's familiarity extended even to her sister. She remarked to Miss Chan's Louie that she looked as if "
+      now "Ymdind yn ymdindol i'r gweledd i'r ddulliant lle hwn yn llwyfeddol. Bydd yw yw oedd I'r rhif er mwais hwn, sy'"
+   5764-299665-0063 [<|sv|>] errors off 13, was 0, now 13; lost 0/0/0
+      was 'Are Christians more temperate, nearer virtuous, nearer honest than savages?'
+      now 'Är Kristian små temperat, nere virtuös, nere hållig än säviges?'
+   2033-164916-0004 [<|en|>] errors off 2, was 14, now 2; lost 0/14/0
+      was 'ثم يضعه يا أمي كيف يجب أن أفعل مع أخي شاركان؟'
+      now 'Then he added, Oh my uncle, how shall I do with my brother Sharkan?'
+   5764-299665-0094 [<|en|>] errors off 0, was 8, now 0; lost 0/3/0
+      was 'To je scega vzgovaja vzgradu.'
+      now 'This is the solution of the whole question.'
+   5764-299665-0047 [<|pl|>] errors off 9, was 14, now 8; lost 0/0/1
+      was 'Ne o hükümetli olan mı foranların çok önemli olan haberi mi?'
+      now 'Co ma religią na angielskiej i ostryjczych?'
+   5764-299665-0025 [<|pl|>] errors off 5, was 0, now 5; lost 0/0/0
+      was 'What is this power?'
+      now 'Co to jest ta moja?'
+   5764-299665-0067 [<|cy|>] errors off 2, was 2, now 7; lost 0/0/0
+      was 'We must have corn the stones.'
+      now 'Mae gennydd yn ddim ystod o bernach.'
+to quiet: 6 texts changed, 4 not English now; errors off 116, was 68, now 110; lost off 3, was 0, now 6; worse 3 (+87), better 2 (-45)
+   English now: 377 clips, errors off 4128, now 926; lost off 125, was 133, now 134
+   not English now: 7 clips, errors off 170, now 124; lost off 1, was 0, now 5
+   r317-6128-63244-0005+4294-9934-0027-60s-noise0.003 [<|cy|>] errors off 62, was 5, now 57; lost 0/0/4
+      was 'All sorts of inferior people lived there, and so brilliant a woman as Mrs. Farrender, who lived at Bruxbury, o'
+      now "Mae'r ddwylo'r cyfnod yn fwy o'ch cyfnod i'r ddwylo, ac yn ddwylo'r gwybod i'r ddwylo sy'n ddwylo'r ddwylo yn "
+   r227-2609-157645-0008+1688-142285-0030-120s-noise0.03 [<|en|>] errors off 10, was 53, now 9; lost 2/0/1
+      was 'Dem synes jeg ikke, at der ikke er nogen, der kører. Tillykke Dixon aldrig holdende prøver ind i et bød. Som f'
+      now 'them singing and other songs, like the curate. She and Dixon held mysterious consultations in a bedroom, from '
+   r092-7105-2340-0007-120s-zeros [<|tl|>] errors off 36, was 2, now 36; lost 0/0/0
+      was 'From his late school days onward, he had been possessed by an acute and obstinate form of kleptomania. He had '
+      now 'At sabagal, sa lalaman ay sabagal doon, hindi nabang maipunong tiba at nagpalapakala para pewa sa taman. He ba'
+   r192-533-131556-0015+2609-157645-0003-30s-zeros [<|zh|>] errors off 2, was 1, now 2; lost 1/0/1
+      was 'Yes, yes. Backburn, Archbishop of York, was a great smoker.'
+      now 'Yes YesBatburn Archbishop of York was a great smoker'
+   r266-2414-128291-0008+3764-168671-0043-30s-noise0.01 [<|en|>] errors off 6, was 6, now 5; lost 0/0/0
+      was 'Da walsu. Da walsu. Fushin mefong thought. I am lost.'
+      now 'Dawolsu. First you have all thought, I am lost.'
+   r188-5764-299665-0003-120s-zeros [<|la|>] errors off 0, was 1, now 1; lost 0/0/0
+      was 'Why did he create the Intellectual Inferior?'
+      now 'Why did he create the intellectual inferior?'
+deo clean: 9 texts changed, 4 not English now; errors off 83, was 94, now 82; lost off 15, was 12, now 16; worse 3 (+66), better 5 (-78)
+   English now: 2395 clips, errors off 3331, now 3312; lost off 376, was 358, now 349
+   not English now: 40 clips, errors off 934, now 863; lost off 115, was 103, now 116
+   3663-172528-0046 [<|ms|>] errors off 27, was 0, now 28; lost 2/0/0
+      was 'I responded that he had done well to tell me so, and that I would take such care of them, that he should never'
+      now 'Saya berkata bahawa dia telah melakukan baik untuk beritahu saya. Dan bahawa saya akan ambil soalan yang begit'
+   3663-172528-0053 [<|en|>] errors off 3, was 30, now 3; lost 1/7/1
+      was 'Saya tak pernah menggunakan lebih daripada satu balon dan biasanya dapat menggunakan mark saya di 200 kubit ya'
+      now 'I never used to shoot with more than one ball and was usually able to hit my mark at 200 qubits, which cannot '
+   3663-172528-0023 [<|en|>] errors off 2, was 24, now 2; lost 0/0/0
+      was 'Hari itu, banyak teman-teman datang melihat saya. Sebelum orang lain, Pierre Landy, yang adalah teman-teman ya'
+      now 'That day, many friends came to see me, among others Pierre Landy, who was the best and dearest friend I ever h'
+   3663-172528-0016 [<|ms|>] errors off 21, was 0, now 21; lost 5/0/6
+      was 'If you knew that his recovery depended upon his drinking two flasks of water, why did you not say so before?'
+      now 'Jika anda tahu bahawa kebebasannya mempunyai dua pembentangan air, kenapa anda tidak beritahu begitu sebelumny'
+   1701-141760-0003 [<|cy|>] errors off 19, was 0, now 17; lost 3/0/5
+      was 'Boris had been quartered and had marched all the way with Berg, who was already in command of a company.'
+      now "Boris wedi'i gwasanaeth a wedi'i gweithio all y wneud gyda Berg, yn ymgyrch yn ymgyrch."
+   1701-141760-0031 [<|en|>] errors off 0, was 14, now 0; lost 0/0/0
+      was "Wel, rydyn ni'n ddweud i mi, fel y cyfnodd, ddweud i ddweud i ddweud."
+      now 'Well, he stormed at me as the saying is, stormed and stormed and stormed.'
+   1701-141760-0051 [<|en|>] errors off 1, was 12, now 1; lost 0/2/0
+      was 'i, bod nid i wneud ddweud sydd gwneud ein myt.'
+      now 'and he was still more angry at having omitted to see it.'
+   1701-141760-0017 [<|en|>] errors off 6, was 10, now 6; lost 0/1/0
+      was "O, yw'r gard, sef rost of, I say, sef yw'r wain."
+      now 'Oh you guard said rust off, I say serve us a wine.'
+deo quiet: 2 texts changed, 0 not English now; errors off 50, was 17, now 10; lost off 1, was 2, now 1; worse 0 (+0), better 2 (-7)
+   English now: 377 clips, errors off 3436, now 750; lost off 97, was 85, now 84
+   not English now: 7 clips, errors off 320, now 209; lost off 17, was 24, now 24
+   f321-1701-141760-0045+116-288047-0016-120s-noise0.003 [<|en|>] errors off 45, was 10, now 5; lost 0/1/0
+      was "I was there, said Rustaf angrily, as if intending to insult the aid the camp. Mae'r hwn yn ymddiol yn ymddiol."
+      now 'I was there, said Rustoff angrily, as if intending to insult the aid to camp. This school was the birthplace o'
+   f279-1701-141760-0000-30s-noise0.03 [<|en|>] errors off 5, was 7, now 5; lost 1/1/1
+      was 'The Pavlov Grads held feasts after feasts celebrating awards they had received for the campaign and made exped'
+      now 'The Plovlov grads held feast after feast, celebrating awards they had received for the campaign, and made expe'
