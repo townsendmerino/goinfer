@@ -1,0 +1,14 @@
+A served
+     context: 4096 tokens (model maximum) · KV i8 (requested i8, lossy: about f16's quality on a 7B at 8K keys, a measurable loss on a 1.5B; decode up to 28% slower than f16 at short context, prefill near f16's)
+     fit: 4 KV slots at a 4096-token cap hold 3.38 GiB KV (weights 2.29 GiB, budget 36.48 GiB, 33.11 GiB left for a request's own prefill)
+     KV plan: 4 conversations x 4096 positions (--ctx 4096)
+     KV pool: 16,384 tokens in blocks of 64 (i8, 3.38 GiB; group: full); a prompt can take another conversation's KV rows; one conversation can use up to 4,096 of them.
+   "Phi-3-mini-4k-instruct-q4" concurrency: one generation at a time — -max-concurrent 4 needs a resident that batches decode (a dense family on 2+ resident KV slots, no speculation or adapter)
+   request body cap: 4.0 MiB (text) / 36.0 MiB (vision) / 64.0 MiB (embeddings) / 64.0 MiB (batch files) [derived from context window]
+
+B REFUSED rc=1
+   phi3: this file does not declare the 2,047-token sliding window its model was trained with; using 2,047, as the released config does
+   cuda: windowed KV: sliding-window layers hold 2559 positions (window 2047 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 4096
+   cuda: 2 resident KV slots of 4 requested — one slot's pools cost 2048 MB at the resident context 4096, and free VRAM beside the weights (4877 MB, less 246 MB reserved) allows 2
+   load model (~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.q4k.k56.cuda.v19.giw): --kv i8 cannot be delivered on the cuda KV cache: int8 KV on CUDA does not cover sliding-window layers yet (the windowed ring and its rollback carry no scales)
+

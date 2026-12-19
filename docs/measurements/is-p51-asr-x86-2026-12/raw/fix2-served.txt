@@ -1,0 +1,61 @@
+# turbo
+start 2026-12-18 17:36:13 PST boost 1 max 4981510
+0 before 32.071 s, host 7938.9 MiB, threads 38, load 1.56, same output True
+0 after 20.955 s, host 7933.6 MiB, threads 38, load 7.44, same output True
+1 after 20.334 s, host 7907.2 MiB, threads 38, load 7.88, same output True
+1 before 31.876 s, host 7951.0 MiB, threads 38, load 7.56, same output True
+2 before 31.887 s, host 7937.0 MiB, threads 38, load 7.91, same output True
+2 after 20.908 s, host 7905.3 MiB, threads 37, load 7.55, same output True
+3 after 20.725 s, host 7921.1 MiB, threads 38, load 7.83, same output True
+3 before 31.877 s, host 7953.1 MiB, threads 38, load 7.29, same output True
+4 before 32.007 s, host 7943.1 MiB, threads 38, load 7.97, same output True
+4 after 20.714 s, host 7910.9 MiB, threads 38, load 7.43, same output True
+5 after 20.754 s, host 7919.4 MiB, threads 38, load 7.66, same output True
+5 before 31.704 s, host 7932.9 MiB, threads 37, load 7.43, same output True
+6 before 31.909 s, host 7953.0 MiB, threads 37, load 7.44, same output True
+6 after 20.692 s, host 7903.2 MiB, threads 38, load 7.81, same output True
+7 after 21.407 s, host 7891.1 MiB, threads 37, load 7.99, same output True
+7 before 32.031 s, host 7931.2 MiB, threads 37, load 7.46, same output True
+8 before 31.858 s, host 7930.9 MiB, threads 38, load 7.84, same output True
+8 after 20.920 s, host 7897.1 MiB, threads 38, load 7.65, same output True
+9 after 21.127 s, host 7923.2 MiB, threads 38, load 7.88, same output True
+9 before 31.920 s, host 7930.9 MiB, threads 38, load 7.36, same output True
+clips compared 73 equal 73 ; passes that differ 0
+before / after by pair 1.531 1.568 1.525 1.538 1.545 1.528 1.542 1.496 1.523 1.511 ; median 1.529 ; after faster in 10 of 10
+host MiB, after - before, by pair -5.4 -43.7 -31.7 -32.0 -32.2 -13.4 -49.8 -40.1 -33.9 -7.7 ; median -32.1
+end 2026-12-18 18:17:28 PST
+ALLDONE
+# small, then Qwen3-ASR at 12 threads
+start 2026-12-18 18:29:35 PST boost 1 max 4981510
+0 before 53.087 s, host 1235.4 MiB, threads 39, load 1.65, same output True
+0 after 51.897 s, host 1240.5 MiB, threads 38, load 7.69, same output True
+1 after 49.768 s, host 1229.0 MiB, threads 38, load 7.93, same output True
+1 before 52.840 s, host 1242.2 MiB, threads 38, load 7.99, same output True
+2 before 53.234 s, host 1224.9 MiB, threads 38, load 7.77, same output True
+2 after 52.265 s, host 1245.8 MiB, threads 38, load 5.67, same output True
+3 after 48.328 s, host 1244.3 MiB, threads 38, load 7.39, same output True
+3 before 53.510 s, host 1243.9 MiB, threads 38, load 7.59, same output True
+4 before 52.926 s, host 1246.6 MiB, threads 38, load 7.42, same output True
+4 after 52.697 s, host 1237.6 MiB, threads 38, load 7.85, same output True
+5 after 52.498 s, host 1252.9 MiB, threads 38, load 7.38, same output True
+5 before 52.591 s, host 1239.6 MiB, threads 38, load 7.88, same output True
+6 before 53.832 s, host 1236.6 MiB, threads 38, load 7.79, same output True
+6 after 50.353 s, host 1232.5 MiB, threads 38, load 7.43, same output True
+7 after 52.646 s, host 1233.1 MiB, threads 38, load 7.83, same output True
+7 before 53.196 s, host 1221.1 MiB, threads 38, load 7.72, same output True
+8 before 53.234 s, host 1236.9 MiB, threads 38, load 7.39, same output True
+8 after 52.626 s, host 1241.3 MiB, threads 39, load 7.53, same output True
+9 after 51.015 s, host 1229.1 MiB, threads 38, load 7.80, same output True
+9 before 52.722 s, host 1235.0 MiB, threads 38, load 7.66, same output True
+clips compared 73 equal 73 ; passes that differ 0
+before / after by pair 1.023 1.062 1.019 1.107 1.004 1.002 1.069 1.010 1.012 1.033 ; median 1.021 ; after faster in 10 of 10
+host MiB, after - before, by pair +5.1 -13.2 +20.9 +0.4 -9.0 +13.2 -4.1 +11.9 +4.3 -5.9 ; median +2.4
+0 before 3.348 s, host 2184.6 MiB, threads 18, load 7.60, same output True
+0 after 3.326 s, host 2277.9 MiB, threads 18, load 6.96, same output True
+1 after 3.184 s, host 2261.9 MiB, threads 18, load 7.16, same output True
+1 before 3.341 s, host 2250.0 MiB, threads 17, load 6.67, same output True
+clips compared 73 equal 73 ; passes that differ 0
+before / after by pair 1.007 1.049 ; median 1.028 ; after faster in 2 of 2
+host MiB, after - before, by pair +93.2 +12.0 ; median +52.6
+end 2026-12-18 19:04:33 PST
+ALLDONE

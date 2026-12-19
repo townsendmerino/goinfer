@@ -1,0 +1,36 @@
+== before
+ALLOC whisper-small                P32 bytes 928244096 objects 23933 stack +294912
+ALLOC whisper-small                P32 bytes 928247456 objects 23940 stack +98304
+ALLOC whisper-small                P32 bytes 928259088 objects 23965 stack +0
+ALLOC whisper-small                P32 bytes 928244096 objects 23933 stack +0
+ALLOC whisper-large-v3-turbo       P32 bytes 3822829584 objects 99316 stack +131072
+ALLOC whisper-large-v3-turbo       P32 bytes 3822829360 objects 99314 stack +0
+ALLOC whisper-large-v3-turbo       P32 bytes 3822829584 objects 99316 stack +0
+ALLOC whisper-large-v3-turbo       P32 bytes 3822829248 objects 99313 stack +131072
+== after
+ALLOC whisper-small                P32 bytes 929033696 objects 50928 stack +229376
+ALLOC whisper-small                P32 bytes 929036096 objects 50933 stack +131072
+ALLOC whisper-small                P32 bytes 929034544 objects 50929 stack +0
+ALLOC whisper-small                P32 bytes 929040896 objects 50943 stack +0
+ALLOC whisper-large-v3-turbo       P32 bytes 3825941584 objects 205003 stack +65536
+ALLOC whisper-large-v3-turbo       P32 bytes 3825930800 objects 204979 stack +0
+ALLOC whisper-large-v3-turbo       P32 bytes 3825939440 objects 204997 stack +65536
+ALLOC whisper-large-v3-turbo       P32 bytes 3825930912 objects 204980 stack +0
+== before
+ALLOC whisper-small                P12 bytes 927719728 objects 10374 stack +98304
+ALLOC whisper-small                P12 bytes 927725856 objects 10386 stack +0
+ALLOC whisper-small                P12 bytes 927719632 objects 10374 stack +0
+ALLOC whisper-small                P12 bytes 927719728 objects 10374 stack +0
+ALLOC whisper-large-v3-turbo       P12 bytes 3820660880 objects 42877 stack +0
+ALLOC whisper-large-v3-turbo       P12 bytes 3820664128 objects 42883 stack +32768
+ALLOC whisper-large-v3-turbo       P12 bytes 3820659440 objects 42874 stack +32768
+ALLOC whisper-large-v3-turbo       P12 bytes 3820659440 objects 42874 stack +0
+== after
+ALLOC whisper-small                P12 bytes 928054384 objects 21014 stack +131072
+ALLOC whisper-small                P12 bytes 928056896 objects 21020 stack +0
+ALLOC whisper-small                P12 bytes 928051024 objects 21007 stack +65536
+ALLOC whisper-small                P12 bytes 928055456 objects 21017 stack +0
+ALLOC whisper-large-v3-turbo       P12 bytes 3821970272 objects 84505 stack +65536
+ALLOC whisper-large-v3-turbo       P12 bytes 3821968720 objects 84501 stack +0
+ALLOC whisper-large-v3-turbo       P12 bytes 3821967760 objects 84499 stack +0
+ALLOC whisper-large-v3-turbo       P12 bytes 3821967872 objects 84500 stack +0

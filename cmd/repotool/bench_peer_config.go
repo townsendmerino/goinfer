@@ -137,6 +137,7 @@ type bpConfig struct {
 	QuantOverride       map[string]string
 	LoadTimeoutS        int
 	IdleGate            string
+	LoadCap             float64 // the start void's 1-minute load cap; 0 means half the logical CPUs
 	BusyCap             float64
 	BusyWindowS         float64
 	NGen                int

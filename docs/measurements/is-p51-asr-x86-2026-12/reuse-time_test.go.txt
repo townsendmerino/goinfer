@@ -1,0 +1,35 @@
+package audio
+
+import (
+	"fmt"
+	"os"
+	"runtime"
+	"testing"
+	"time"
+)
+
+// TestP51Time times encoder passes one after another, as the server runs them, and prints the collections run.
+func TestP51Time(t *testing.T) {
+	e, err := LoadWhisperEncoder(os.Getenv("HOME") + "/models/" + os.Getenv("P51_MODEL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	f := make([]float32, e.Cfg.MelBins*WhisperFrames)
+	for i := range f {
+		f[i] = float32(i%13)/13 - 0.5
+	}
+	var a, b runtime.MemStats
+	for i := range 12 {
+		if i == 2 {
+			runtime.ReadMemStats(&a)
+		}
+		t0 := time.Now()
+		if _, err := e.Forward(f); err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprintf(os.Stderr, "%.2f ", time.Since(t0).Seconds())
+	}
+	runtime.ReadMemStats(&b)
+	fmt.Fprintf(os.Stderr, "gcs %d pause %.1f ms sys %d MiB\n", b.NumGC-a.NumGC, float64(b.PauseTotalNs-a.PauseTotalNs)/1e6, b.Sys>>20)
+}

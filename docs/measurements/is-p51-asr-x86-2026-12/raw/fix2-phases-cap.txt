@@ -1,0 +1,41 @@
+cell whisper-small P32 1 before 19:37:44 load 1.66
+cell whisper-small P32 2 cap4 19:37:58 load 4.24
+cell whisper-small P32 3 cap8 19:38:10 load 3.96
+cell whisper-small P32 4 cap0 19:38:23 load 5.59
+cell whisper-small P32 5 cap0 19:38:36 load 7.17
+cell whisper-small P32 6 cap8 19:39:09 load 7.57
+cell whisper-small P32 7 cap4 19:39:21 load 7.15
+cell whisper-small P32 8 before 19:39:53 load 7.38
+cell whisper-small P32 9 before 19:40:06 load 6.40
+cell whisper-small P32 10 cap4 19:40:19 load 6.84
+cell whisper-small P32 11 cap8 19:40:32 load 5.94
+cell whisper-small P32 12 cap0 19:40:54 load 7.88
+cell whisper-small P32 13 cap0 19:41:08 load 6.88
+cell whisper-small P32 14 cap8 19:41:35 load 7.50
+cell whisper-small P32 15 cap4 19:41:48 load 7.09
+cell whisper-small P32 16 before 19:42:10 load 7.96
+cell whisper-small P12 1 before 19:42:34 load 7.42
+cell whisper-small P12 2 cap8 19:42:45 load 7.83
+cell whisper-small P12 3 cap0 19:42:55 load 7.66
+cell whisper-small P12 4 cap0 19:43:04 load 7.63
+cell whisper-small P12 5 cap8 19:43:13 load 6.69
+cell whisper-small P12 6 before 19:43:23 load 5.89
+cell whisper-large-v3-turbo P32 1 cap4 19:43:34 load 6.10
+cell whisper-large-v3-turbo P32 2 cap8 19:44:38 load 7.82
+cell whisper-large-v3-turbo P32 3 cap0 19:45:29 load 7.89
+cell whisper-large-v3-turbo P32 4 cap0 19:46:18 load 7.95
+cell whisper-large-v3-turbo P32 5 cap8 19:46:58 load 7.73
+cell whisper-large-v3-turbo P32 6 cap4 19:47:29 load 7.81
+whisper-small P 32
+  before  total  10128  10179   9906  10265 | mean  10120 | light  1910 | proj matmul  1812 attn  1255 softmax   365 step  3052 crosskv  905
+  cap4    total   9577   8823   9561   9467 | mean   9357 | light   714 | proj matmul  2554 attn  1086 softmax   316 step  3061 crosskv  860
+  cap8    total  10268   8733   9562   9705 | mean   9567 | light   546 | proj matmul  2903 attn  1050 softmax   306 step  3035 crosskv  934
+  cap0    total   8700  10198   9908   9303 | mean   9527 | light   458 | proj matmul  2984 attn  1044 softmax   305 step  3034 crosskv  912
+whisper-small P 12
+  before  total   8539   8586 | mean   8563 | light  1271 | proj matmul  1525 attn  1111 softmax   423 step  2986 crosskv  578
+  cap8    total   7142   7251 | mean   7197 | light   314 | proj matmul  1201 attn  1023 softmax   387 step  2985 crosskv  675
+  cap0    total   7069   7306 | mean   7188 | light   303 | proj matmul  1246 attn  1027 softmax   388 step  2991 crosskv  616
+whisper-large-v3-turbo P 32
+  cap4    total  23907  23893 | mean  23900 | light  2277 | proj matmul 10395 attn  5146 softmax  1523 step  2540 crosskv  577
+  cap8    total  22116  22193 | mean  22155 | light  1428 | proj matmul  9763 attn  5014 softmax  1485 step  2546 crosskv  561
+  cap0    total  21093  20982 | mean  21038 | light  1201 | proj matmul  9314 attn  4766 softmax  1390 step  2544 crosskv  537

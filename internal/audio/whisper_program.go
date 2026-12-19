@@ -3,7 +3,6 @@ package audio
 import (
 	"fmt"
 	"math"
-	"slices"
 
 	"github.com/townsendmerino/goinfer/internal/vision"
 )
@@ -50,28 +49,49 @@ func WhisperPostNormProgramForTest(c WhisperEncoderConfig) vision.TowerBlock {
 	}
 }
 
+// whisperBuffers is the memory one call of the encoder reuses from layer to layer: the registers other than x, a projection's result, and the attention's
+// per-head blocks. Each call has its own, since requests run the encoder at the same time.
+type whisperBuffers struct {
+	regs                          map[vision.TowerReg][]float32
+	lin, qh, kh, vt, sc, vtw, ctx []float32
+}
+
+// sized returns n values of *b, allocating it when it is too small. They hold whatever was last written there.
+func sized(b *[]float32, n int) []float32 {
+	if cap(*b) < n {
+		*b = make([]float32, n)
+	}
+	return (*b)[:n]
+}
+
 // walkBlock runs one block's program over h [n][D] in place, each op through the encoder's own operation (layerNormEps on
 // a copy of its input, linear, attend, geluInto, the residual add). x is h: an op writing x writes into it. Every other
-// register is a slice the op that writes it allocates; one read before it is written is zeros. An op that does not fit its kind (vision.TowerOp.CheckRegs), its
+// register is a slice of bufs, and one read before this block has written it is zeros. An op that does not fit its kind (vision.TowerOp.CheckRegs), its
 // weight (vision.TowerOp.CheckShape) or this encoder is an error before anything is computed for it. The planted defects
 // act at their ops: no scale at attention, the tanh GELU in geluInto, a window for attention.
-func (e *WhisperEncoder) walkBlock(prog vision.TowerBlock, ly *whisperLayer, h []float32, n, window int) error {
+func (e *WhisperEncoder) walkBlock(prog vision.TowerBlock, ly *whisperLayer, h []float32, n, window int, bufs *whisperBuffers) error {
 	c := e.Cfg
 	D, F := c.DModel, c.FFN
-	regs := map[vision.TowerReg][]float32{vision.TowerX: h}
-	set := func(r vision.TowerReg, v []float32) { // x is h, written in place; the others take the op's own slice
-		if r == vision.TowerX {
-			copy(h, v)
-			return
-		}
-		regs[r] = v
+	if bufs.regs == nil {
+		bufs.regs = map[vision.TowerReg][]float32{}
 	}
-	reg := func(r vision.TowerReg) []float32 {
-		if b := regs[r]; b != nil {
-			return b
+	written := map[vision.TowerReg]bool{vision.TowerX: true}
+	dst := func(r vision.TowerReg) []float32 { // the register to overwrite whole
+		written[r] = true
+		if r == vision.TowerX {
+			return h
 		}
-		b := make([]float32, n*vision.TowerRegWidth(r, D, F))
-		regs[r] = b
+		b := bufs.regs[r]
+		out := sized(&b, n*vision.TowerRegWidth(r, D, F))
+		bufs.regs[r] = b
+		return out
+	}
+	reg := func(r vision.TowerReg) []float32 { // the register's value
+		fresh := !written[r]
+		b := dst(r)
+		if fresh {
+			clear(b)
+		}
 		return b
 	}
 	for i, op := range prog {
@@ -88,26 +108,36 @@ func (e *WhisperEncoder) walkBlock(prog vision.TowerBlock, ly *whisperLayer, h [
 		switch op.Kind {
 		case vision.TowerNorm:
 			w, b, _ := ly.towerNorm(op.W)
-			x := slices.Clone(in)
-			layerNormEps(x, w, b, n, D, op.Eps)
-			set(op.Out, x)
+			out := dst(op.Out)
+			if op.Out != op.In {
+				copy(out, in)
+			}
+			layerNormEps(out, w, b, n, D, op.Eps)
 		case vision.TowerLinear, vision.TowerLinearAdd:
-			w, b, out, in2, _ := ly.towerLinear(op.W, D, F)
-			y := linear(in, w, b, n, in2, out)
-			if op.Kind == vision.TowerLinear {
-				set(op.Out, y)
+			w, b, rows, cols, _ := ly.towerLinear(op.W, D, F)
+			if op.Kind == vision.TowerLinear && op.Out != op.In {
+				linearInto(dst(op.Out), in, w, b, n, cols, rows)
 				continue
 			}
-			dst := reg(op.Out)
-			for j := range dst {
-				dst[j] += y[j]
+			y := sized(&bufs.lin, n*rows)
+			linearInto(y, in, w, b, n, cols, rows)
+			if op.Kind == vision.TowerLinear {
+				copy(dst(op.Out), y)
+				continue
 			}
+			sum := reg(op.Out)
+			parallelRows(n, func(r0, r1 int) {
+				for j := r0 * len(sum) / n; j < r1*len(sum)/n; j++ {
+					sum[j] += y[j]
+				}
+			})
 		case vision.TowerAttention:
 			scale := float32(op.Scale)
 			if e.defect == whisperEncDefectNoScale {
 				scale = 1
 			}
-			set(op.Out, e.attend(reg(vision.TowerQ), reg(vision.TowerK), reg(vision.TowerV), n, window, scale))
+			q, k, v := reg(vision.TowerQ), reg(vision.TowerK), reg(vision.TowerV)
+			e.attend(dst(op.Out), q, k, v, n, window, scale, bufs)
 		case vision.TowerGELUErf:
 			e.geluInto(reg(op.Out))
 		}

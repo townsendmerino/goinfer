@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"runtime"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/townsendmerino/aikit/v2/linalg"
@@ -116,4 +117,55 @@ func TestQwenASREncoder_coresKeepTheBits(t *testing.T) {
 			same("convolution", got, serialConv3x3s2(e, x, w, b, cin, cout, H, W, Ho, Wo))
 		}
 	}
+}
+
+// TestQwenASRWalkBlock_concurrentCallsShareNothing walks one layer for several clips at once, each with its own registers, as the server does when requests
+// run beside each other, and holds each result to the bits of the same clip walked alone on one core.
+func TestQwenASRWalkBlock_concurrentCallsShareNothing(t *testing.T) {
+	const n, window, calls, rounds = 131, 13, 8, 20
+	r := rand.New(rand.NewPCG(51, 4))
+	e, ly := tinyQwenASRLayer()
+	for _, w := range [][]float32{ly.ln1W, ly.ln1B, ly.ln2W, ly.ln2B, ly.qW, ly.qB, ly.kW, ly.kB, ly.vW, ly.vB, ly.oW, ly.oB, ly.fc1W, ly.fc1B, ly.fc2W, ly.fc2B} {
+		for i := range w {
+			w[i] = r.Float32()*2 - 1
+		}
+	}
+	walk := func(x []float32) ([]float32, error) {
+		regs := tinyQwenASRRegs(n)
+		copy(regs.x, x)
+		err := e.walkBlock(QwenASRProgram(e.Cfg), ly, regs, n, window)
+		return regs.x, err
+	}
+	in, want := make([][]float32, calls), make([][]float32, calls)
+	procs := runtime.GOMAXPROCS(1)
+	for c := range calls {
+		in[c] = make([]float32, n*e.Cfg.DModel)
+		for i := range in[c] {
+			in[c][i] = r.Float32()*2 - 1
+		}
+		var err error
+		if want[c], err = walk(in[c]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runtime.GOMAXPROCS(procs)
+	var wg sync.WaitGroup
+	for c := range calls {
+		wg.Go(func() {
+			for range rounds {
+				got, err := walk(in[c])
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				for i, v := range got {
+					if math.Float32bits(v) != math.Float32bits(want[c][i]) {
+						t.Errorf("clip %d: value %d: %v beside the others, %v alone", c, i, v, want[c][i])
+						return
+					}
+				}
+			}
+		})
+	}
+	wg.Wait()
 }

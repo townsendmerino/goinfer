@@ -19,7 +19,7 @@ func (target *Model) GenerateNgramSpeculativeAdaptive(ctx context.Context, promp
 		ad.Cost = target.resRuntime().VerifyCost()
 	}
 	specdecode.EnsureAdaptive(ad)
-	if ad.Theta >= 1 {
+	if verifyNeverPays(ad.Theta) {
 		if err := validateNgramSpec(target, drafter, sp); err != nil {
 			return nil, nil, err
 		}
