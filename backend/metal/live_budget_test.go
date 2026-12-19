@@ -4,7 +4,10 @@ package metal
 
 import (
 	"path/filepath"
+	"runtime"
 	"testing"
+	"time"
+	"unsafe"
 
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
@@ -77,23 +80,76 @@ func TestCkptFits_liveMemoryCountsTheWeightsOnce(t *testing.T) {
 	}
 }
 
-// TestPrefillBlock_liveMemoryCountsTheWeightsOnce: once the weights have left the live reading, the block is sized without taking all
-// of them off it again, and the pass it sizes still fits what is free.
-func TestPrefillBlock_liveMemoryCountsTheWeightsOnce(t *testing.T) {
+// blockOnMachine is a resident whose weights a larger model would hold, on a machine with left free beside it: the live reading has
+// fallen by dropped of its weights, and rest of its need is still to be written.
+func blockOnMachine(t *testing.T, weights, rest, left, dropped int64) *metalResident {
 	_, r := mc3FixtureResident(t, 2, 2048)
-	const weights, rest, left = int64(256 << 20), int64(64 << 20), int64(128 << 20)
-	r.d.NewBufferBytesOn(mem.LineDense, int(weights)) // the weights of a larger model
-	a := &metalResident{r: r, hidden: r.H, need: func() int64 { return weights + rest }}
-	// What is free beside the model is left: the reading has fallen by the weights, and the rest is still to be written.
+	r.d.NewBufferBytesOn(mem.LineDense, int(weights))
+	r.credit = newLiveCredit(r, 0)
+	r.credit.built = r.credit.built.Add(-time.Minute)
 	prev := metalLiveAvailable
-	defer func() { metalLiveAvailable = prev }()
-	metalLiveAvailable = func() int64 { return rest + left }
-	B := a.PrefillBlockRows()
-	t.Logf("block %d rows, %d bytes of scratch, %d free beside the model", B, a.PrefillScratchBytes(B), left)
-	if B <= prefillBlockRowsMin {
-		t.Errorf("a block of %d rows, the minimum, with %d bytes free beside the model", B, left)
+	t.Cleanup(func() { metalLiveAvailable = prev })
+	metalLiveAvailable = func() int64 { return weights + rest + left - dropped }
+	return &metalResident{r: r, hidden: r.H, need: func() int64 { return weights + rest }}
+}
+
+// TestPrefillBlock_liveMemoryCountsTheWeightsOnce: once the weights have left the live reading, the block is sized without taking all
+// of them off it again, and the pass still fits what is free beside the model however much of them the reading has fallen by, from
+// half (inactive pages) to all.
+func TestPrefillBlock_liveMemoryCountsTheWeightsOnce(t *testing.T) {
+	const weights, rest, left = int64(256 << 20), int64(64 << 20), int64(192 << 20)
+	for _, dropped := range []int64{weights, weights * 3 / 4, weights / 2} {
+		a := blockOnMachine(t, weights, rest, left, dropped)
+		B := a.PrefillBlockRows()
+		got, live := a.PrefillScratchBytes(B), metalLiveAvailable()
+		t.Logf("%d of the weights gone from the reading: block %d rows, %d bytes", dropped, B, got)
+		if B <= prefillBlockRowsMin {
+			t.Errorf("%d gone: a block of %d rows, the minimum, with %d bytes free beside the model", dropped, B, left)
+		}
+		if got > left || got > live/2 {
+			t.Errorf("%d gone: a block of %d rows takes %d bytes, over the %d free beside the model or half of the %d read", dropped, B, got, left, live)
+		}
 	}
-	if got := a.PrefillScratchBytes(B); got > left {
-		t.Errorf("a block of %d rows takes %d bytes, over the %d free beside the model", B, got, left)
+}
+
+// TestPrefillBlock_noCreditYet: a reading that can predate the build excludes none of the weights, so the block keeps the size it has
+// without credit. The fixed share of RAM never takes credit.
+func TestPrefillBlock_noCreditYet(t *testing.T) {
+	const weights, rest, left = int64(256 << 20), int64(64 << 20), int64(192 << 20)
+	a := blockOnMachine(t, weights, rest, left, weights)
+	defer func(c int64) { metalMemoryCeilingForTest = c }(metalMemoryCeilingForTest)
+	metalMemoryCeilingForTest = weights + rest + 1<<20
+	if B := a.PrefillBlockRows(); B != prefillBlockRowsMin {
+		t.Errorf("the fixed share leaves 1 MiB: a block of %d rows, want the minimum", B)
 	}
+	metalMemoryCeilingForTest = 0
+	a.r.credit.built = time.Now()
+	if B := a.PrefillBlockRows(); B != prefillBlockRowsMin {
+		t.Errorf("just built: a block of %d rows, want the minimum", B)
+	}
+}
+
+// TestLiveCredit_isWhatTheBuildWrote: a loaded model's credit is its own weight buffers, and nothing aliased from its file.
+func TestLiveCredit_isWhatTheBuildWrote(t *testing.T) {
+	_, r := mc3FixtureResident(t, 1, 2048)
+	led, _ := r.d.Leaser().(*deviceLedger)
+	var want int64
+	for _, l := range led.OpenLeases() {
+		if l.Line == mem.LineDense || l.Line == mem.LineExperts {
+			want += l.Requested
+		}
+	}
+	if u := led.Usage(); u.ByTier[mem.FileMapped] != 0 {
+		t.Fatalf("VOID: the fixture aliases %d bytes", u.ByTier[mem.FileMapped])
+	}
+	if r.credit.written != want || want <= 0 {
+		t.Errorf("credit for %d bytes, the build wrote %d", r.credit.written, want)
+	}
+	page := make([]byte, 2<<14)
+	off := (1<<14 - int(uintptr(unsafe.Pointer(&page[0]))%(1<<14))) % (1 << 14)
+	r.d.NewBufferNoCopyOn(mem.LineDense, unsafe.Pointer(&page[off]), 1<<14)
+	if got := newLiveCredit(r, 0).written; got != want {
+		t.Errorf("an aliased buffer took the credit from %d to %d", want, got)
+	}
+	runtime.KeepAlive(page)
 }
