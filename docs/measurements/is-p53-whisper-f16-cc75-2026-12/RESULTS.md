@@ -1,4 +1,4 @@
-# IS-P53: results (2026-12-18, Ryzen 7 3700X, RTX 2070 SUPER, compute 7.5)
+# IS-P53: results (2026-12-18, Ryzen 9 5900XT, RTX 2070 SUPER, compute 7.5)
 
 Whisper large-v3-turbo and large-v3 now run their encoder and decoder in float16 on a compute 7.5 card. **Both gates PASS** by the rule registered before each run ([turbo](REGISTRATION.md),
 [large-v3](REGISTRATION-large-v3.md)). This is the first time the f16 path ran on a card here (gap IS-D3): the earlier gates were on this same card, where the kernels did not load.
