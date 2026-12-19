@@ -320,6 +320,14 @@ func TestBenchPeer_HeavyAndSwapVoid(t *testing.T) {
 	if why := bpHeavyVoid(cfg, map[string]any{"loadavg": []float64{5.0}, "ncores": 8, "available_mb": 16000.0}, 4000, &out); why == "" {
 		t.Fatalf("expected heavy load void")
 	}
+	// A set load cap replaces half of the logical CPUs, which counts SMT threads as cores.
+	smt := map[string]any{"loadavg": []float64{9.0}, "ncores": 32, "available_mb": 16000.0}
+	if why := bpHeavyVoid(cfg, smt, 4000, &out); why != "" {
+		t.Fatalf("load 9 under half of 32 CPUs voided: %s", why)
+	}
+	if why := bpHeavyVoid(&bpConfig{LoadCap: 8}, smt, 4000, &out); !strings.Contains(why, "above the cap 8") {
+		t.Fatalf("load 9 over -load-cap 8 = %q, want a void", why)
+	}
 	// Available memory under need voids.
 	if why := bpHeavyVoid(cfg, map[string]any{"loadavg": []float64{0.5}, "ncores": 8, "available_mb": 2000.0}, 4000, &out); why == "" {
 		t.Fatalf("expected low memory void")
