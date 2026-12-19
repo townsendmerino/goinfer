@@ -36,7 +36,7 @@ func (w *Weights) QuantLabel() string {
 			continue
 		}
 		switch m.Kind() {
-		case "q4k", "q5k", "q6k":
+		case "q4k", "q5k", "q6k", "q8_0":
 			hasQ4K = true
 		case "int4":
 			hasInt4 = true
@@ -50,7 +50,7 @@ func (w *Weights) QuantLabel() string {
 	}
 	switch {
 	case hasQ4K:
-		return "q4k" // its other tensors are the file's Q5_K/Q6_K blocks or int8 W8A8 by construction (matmulQuant, q4kNative56)
+		return "q4k" // its other tensors are the file's Q5_K/Q6_K/Q8_0 blocks or int8 W8A8 by construction (matmulQuant, q4kKeeps)
 	case hasInt4 && (hasInt8I8 || hasInt8):
 		return "int4mix"
 	case hasInt4:
