@@ -358,8 +358,8 @@ func nativeGGUFDefault(src string, opts decoder.Options, explicitQuant string, d
 
 // sidecarFitsInstead reports whether the direct q4k load of the .gguf at src would be refused for memory now while the
 // sidecar load under opts passes the checks it makes before the sidecar is written (decoder.PreflightSidecarLoad, which a
-// build repeats). A direct load holds int8 copies of the tensors that are not Q4_K and the guard prices the whole file beside
-// the weights; a sidecar's weights are evictable file pages. Anything that cannot be priced leaves the direct load.
+// build repeats). A direct load holds int8 copies of the tensors that are not Q4_K, beside the file they are read from; a
+// sidecar's weights are evictable file pages. Anything that cannot be priced leaves the direct load.
 func sidecarFitsInstead(src string, opts decoder.Options) bool {
 	// Resolved as Load resolves them for the route it then takes; unresolved, NativeExperts alone makes the route direct.
 	opts.EmbedInt4, opts.EmbedInt4Default = decoder.EmbedInt4For(src, opts), false
