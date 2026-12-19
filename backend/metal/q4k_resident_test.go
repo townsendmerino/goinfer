@@ -690,3 +690,64 @@ func TestMetalDirectQ4K_pricesWhatTheBuildCopies(t *testing.T) {
 		})
 	}
 }
+
+// TestMetalDirectQ4K_slotCheckPricesTheLoad: for a q4k load built straight from its .gguf, the need metalKVSlots starts from
+// (residentNeedBytes) covers the loader's heap weights, every weight byte the build copied and every one it bound in the file,
+// beside one slot's KV; and a build through decoder.Load grants the default second slot only where live memory has room for it.
+func TestMetalDirectQ4K_slotCheckPricesTheLoad(t *testing.T) {
+	requireMetal(t)
+	if os.Getenv("GOINFER_NO_RESIDENT_MEM_GUARD") != "" {
+		t.Skip("GOINFER_NO_RESIDENT_MEM_GUARD is set: the slot check is off")
+	}
+	live := metalLiveAvailable
+	t.Cleanup(func() { metalLiveAvailable = live })
+	for _, tc := range []struct {
+		name  string
+		write func(string) error
+	}{
+		{"phi3_fused", decoder.WritePhi3Q4KTinyGGUFForTest},
+		{"phi3_kmix", decoder.WritePhi3KMixTinyGGUFForTest},
+		{"llama_split", decoder.WriteLlamaQ4KTinyGGUFForTest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), tc.name+".gguf")
+			if err := tc.write(path); err != nil {
+				t.Fatal(err)
+			}
+			load := func(free int64) (*decoder.Model, *resident) {
+				t.Helper()
+				metalLiveAvailable = func() int64 { return free }
+				m, err := decoder.Load(path, decoder.Options{Backend: "metal", Quant: "q4k", DirectLoad: true, ResidentContext: 64,
+					ResidentKVSlots: 4, ResidentKVSlotsDefault: true})
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { m.Close() })
+				mr, ok := m.ResidentForwardForTest().(*metalResident)
+				if !ok {
+					t.Fatalf("not resident on Metal: %q", m.DecodePath())
+				}
+				return m, mr.r
+			}
+			m, r := load(0) // 0: no live reading, so the static ceiling
+			if got := r.kvSlotCount(); got != metalDefaultKVSlots {
+				t.Fatalf("with room, %d slots, want %d", got, metalDefaultKVSlots)
+			}
+			plan := metalCtxPlan{}
+			need, slot := residentNeedBytes(m, plan), metalSlotBytes(m, plan)
+			a := r.alias
+			held := m.ResidentHostCopyBytes(0) + a.copyB + a.q4kBytes + a.q5kBytes + residentKVBytes(m, plan)
+			t.Logf("need %d, held %d (heap %d, copied %d, bound %d), slot %d", need, held, m.ResidentHostCopyBytes(0), a.copyB, a.q4kBytes+a.q5kBytes, slot)
+			if need < held {
+				t.Errorf("the slot check prices %d bytes, the build holds %d", need, held)
+			}
+			need += metalRaisedTableBytes(m, plan, metalDefaultKVSlots)
+			if _, r := load(need + slot - 1); r.kvSlotCount() != 1 {
+				t.Errorf("one byte short of a second slot: %d slots, want 1", r.kvSlotCount())
+			}
+			if _, r := load(need + slot + metalStepScratchReserve(m, plan)); r.kvSlotCount() != metalDefaultKVSlots {
+				t.Errorf("with room for a second slot: %d slots, want %d", r.kvSlotCount(), metalDefaultKVSlots)
+			}
+		})
+	}
+}
