@@ -347,7 +347,7 @@
   {
    "name": "spec",
    "group": "Speculative decoding",
-   "summary": "Lossless n-gram (prompt-lookup) speculative decoding. Wins on copy-heavy traffic such as code edits, RAG and agent loops. Serves one generation at a time unless `--spec-adaptive` is also set.",
+   "summary": "Lossless n-gram (prompt-lookup) speculative decoding. Wins on copy-heavy traffic such as code edits, RAG and agent loops. Serves one generation at a time unless `--spec-adaptive` is also set. A model or backend that cannot use it decodes plainly, and the startup features line says why.",
    "type": "ngram",
    "see": "docs/spec/02-cache-ngram.md"
   },
