@@ -41,6 +41,7 @@ func testPTX() PTX {
 			GemvW8Batched:  must("gemv_w8a8_batched.ptx"),
 			LayernormQuant: must("layernorm_quant.ptx"),
 			PrefillBatched: must("prefill_batched.ptx"),
+			QwenASRFront:   must("qwenasr_front.ptx"),
 		}
 	})
 	return cachedPTX

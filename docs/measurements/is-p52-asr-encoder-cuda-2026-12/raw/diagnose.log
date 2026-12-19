@@ -1,0 +1,30 @@
+=== RUN   TestP52Diagnose
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 6978 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6980 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 6980 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6846 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6980 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows
+cuda: prefill width 2048 rows (118 MiB of scratch; 5586 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[P52-D] cuda-resident (int4), head int8
+[P52-D] before against after: 73 clips, worst row cosine 0.999999995133 (1272-141231-0026.wav), largest relative difference of a clip 1.67e-05
+[P52-D] CPU against before: 73 clips, worst row cosine 0.999999999022 (1272-141231-0010.wav), largest relative difference of a clip 7.22e-06
+[P52-D] CPU against after: 73 clips, worst row cosine 0.999999998034 (1272-141231-0012.wav), largest relative difference of a clip 1.19e-05
+[P52-D] before decoded
+[P52-D] after decoded
+[P52-D] cpu decoded
+[P52-D] before against noise seed 0: 73 clips, worst row cosine 0.999999999761 (1272-141231-0026.wav), largest relative difference of a clip 1.66e-05
+[P52-D] noise0 decoded
+[P52-D] noise1 decoded
+[P52-D] noise2 decoded
+[P52-D] noise3 decoded
+[P52-D] noise4 decoded
+[P52-D] noise5 decoded
+[P52-D] noise6 decoded
+[P52-D] noise7 decoded
+[P52-D] noise8 decoded
+[P52-D] noise9 decoded
+--- PASS: TestP52Diagnose (245.23s)
+PASS
+ledger: 8 device(s) released in this run
