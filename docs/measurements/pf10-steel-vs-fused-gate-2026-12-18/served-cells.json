@@ -1,0 +1,286 @@
+[
+ {
+  "arm": "A",
+  "start": "19:31:50",
+  "load1": 1.56,
+  "reclaimable": 11522392064,
+  "void": false,
+  "runs": [
+   {
+    "size": 512,
+    "doc": 0,
+    "prompt_tokens": 510,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 1.7193354170012753,
+    "decode_tok_s": 35.667780953602,
+    "text": " 1. docs/measurements/ks6-arm64-prompt-tiles-2026-12-04/README.md - Measurement data for KS6 ARM64 prompt tiles on December 4, 2026.\n"
+   },
+   {
+    "size": 512,
+    "doc": 1,
+    "prompt_tokens": 513,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 1.7233882499858737,
+    "decode_tok_s": 35.51511051160661,
+    "text": " The document discusses the performance of four-row by two-column NEON tiles (`ks6-arm64-prompt-tiles`, `34681dc`) on the Apple M1 Pro (2026-12-04) for speeding up Phi"
+   },
+   {
+    "size": 512,
+    "doc": 2,
+    "prompt_tokens": 514,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 1.7256844580115285,
+    "decode_tok_s": 35.34076514083709,
+    "text": " The document is an archived record detailing the completion of various updates and features for a project, specifically file-backed weights by default, a firm cap, and a tripwire mechanism, all implemented by S0-S6 builds up to September 2026. It emphasizes that the document is"
+   },
+   {
+    "size": 3900,
+    "doc": 3,
+    "prompt_tokens": 3889,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 24.154705749999266,
+    "decode_tok_s": 28.062106117794386,
+    "text": "20000-1-00-4\n20-009-0-\n\n\n-\n\n\n\n\n\n\n\n\n\n\n\n\n20-\n \n\n\n\n\n\n\n\n\n\n\n2-1 2- 20"
+   },
+   {
+    "size": 3900,
+    "doc": 4,
+    "prompt_tokens": 3893,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 24.517322792002233,
+    "decode_tok_s": 27.345126264528254,
+    "text": "s \n \n \n \n \n \n 1 0 \n301 15 0 0 3 3 1 1  -- 13 3  --s 3 3 3.3.3.3 3  --s"
+   },
+   {
+    "size": 3900,
+    "doc": 5,
+    "prompt_tokens": 3884,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 24.380175165977562,
+    "decode_tok_s": 26.621337610564797,
+    "text": "s [166s \u2014-110, \u2705s, \ufffdo, like, and\n\nto [to-\n\n\n\n\n\n96, 0.\n\n|s, and | \ufffds \ufffdo-  | 10 |s \ufffd"
+   }
+  ],
+  "footprint_peak": "7424 MB",
+  "load1_end": 1.9
+ },
+ {
+  "arm": "B",
+  "start": "19:33:25",
+  "load1": 1.9,
+  "reclaimable": 12032606208,
+  "void": false,
+  "runs": [
+   {
+    "size": 512,
+    "doc": 0,
+    "prompt_tokens": 510,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 1.481312916992465,
+    "decode_tok_s": 36.10300358117365,
+    "text": " 1. docs/measurements/ks6-arm64-prompt-tiles-2026-12-04/README.md - Measurement data for KS6 ARM64 prompt tiles on December 4, 2026.\n"
+   },
+   {
+    "size": 512,
+    "doc": 1,
+    "prompt_tokens": 513,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 1.4764803340076469,
+    "decode_tok_s": 36.431373484062306,
+    "text": " The document discusses the performance of four-row by two-column NEON tiles (`ks6-arm64-prompt-tiles`, `34681dc`) on the Apple M1 Pro (2026-12-04) for speeding up Phi"
+   },
+   {
+    "size": 512,
+    "doc": 2,
+    "prompt_tokens": 514,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 1.46776604099432,
+    "decode_tok_s": 35.25363275020841,
+    "text": " The document is an archived record detailing the completion of various updates and features for a project, specifically file-backed weights by default, a firm cap, and a tripwire mechanism, all implemented by S0-S6 builds up to September 2026. It emphasizes that the document is"
+   },
+   {
+    "size": 3900,
+    "doc": 3,
+    "prompt_tokens": 3889,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 12.248035915981745,
+    "decode_tok_s": 28.035546468594127,
+    "text": "20000-1-00-4\n20-009-0-\n\n\n-\n\n\n\n\n\n\n\n\n\n\n\n\n20-\n \n\n\n\n\n\n\n\n\n\n\n2-1 2- 20"
+   },
+   {
+    "size": 3900,
+    "doc": 4,
+    "prompt_tokens": 3893,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 12.897956124972552,
+    "decode_tok_s": 28.142140221457428,
+    "text": "s \n \n \n \n \n \n 1 0 \n301 15 0 0 3 3 1 1  -- 13 3  --s 3 3 3.3.3.3 3  --s"
+   },
+   {
+    "size": 3900,
+    "doc": 5,
+    "prompt_tokens": 3884,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 13.43281462500454,
+    "decode_tok_s": 27.247367168937984,
+    "text": "s [166s \u2014-110, \u2705s, \ufffdo, like, and\n\nto [to-\n\n\n\n\n\n96, 0.\n\n|s, and | \ufffds \ufffdo-  | 10 |s \ufffd"
+   }
+  ],
+  "footprint_peak": "7400 MB",
+  "load1_end": 1.78
+ },
+ {
+  "arm": "B",
+  "start": "19:34:23",
+  "load1": 1.78,
+  "reclaimable": 11952799744,
+  "void": false,
+  "runs": [
+   {
+    "size": 512,
+    "doc": 0,
+    "prompt_tokens": 510,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 1.452311415981967,
+    "decode_tok_s": 36.18925688844491,
+    "text": " 1. docs/measurements/ks6-arm64-prompt-tiles-2026-12-04/README.md - Measurement data for KS6 ARM64 prompt tiles on December 4, 2026.\n"
+   },
+   {
+    "size": 512,
+    "doc": 1,
+    "prompt_tokens": 513,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 1.454044584010262,
+    "decode_tok_s": 36.40984481737664,
+    "text": " The document discusses the performance of four-row by two-column NEON tiles (`ks6-arm64-prompt-tiles`, `34681dc`) on the Apple M1 Pro (2026-12-04) for speeding up Phi"
+   },
+   {
+    "size": 512,
+    "doc": 2,
+    "prompt_tokens": 514,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 1.4586856249952689,
+    "decode_tok_s": 35.34334504632269,
+    "text": " The document is an archived record detailing the completion of various updates and features for a project, specifically file-backed weights by default, a firm cap, and a tripwire mechanism, all implemented by S0-S6 builds up to September 2026. It emphasizes that the document is"
+   },
+   {
+    "size": 3900,
+    "doc": 3,
+    "prompt_tokens": 3889,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 12.07905858301092,
+    "decode_tok_s": 27.632509120689352,
+    "text": "20000-1-00-4\n20-009-0-\n\n\n-\n\n\n\n\n\n\n\n\n\n\n\n\n20-\n \n\n\n\n\n\n\n\n\n\n\n2-1 2- 20"
+   },
+   {
+    "size": 3900,
+    "doc": 4,
+    "prompt_tokens": 3893,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 12.810509125003591,
+    "decode_tok_s": 27.602494937117797,
+    "text": "s \n \n \n \n \n \n 1 0 \n301 15 0 0 3 3 1 1  -- 13 3  --s 3 3 3.3.3.3 3  --s"
+   },
+   {
+    "size": 3900,
+    "doc": 5,
+    "prompt_tokens": 3884,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 13.162967249983922,
+    "decode_tok_s": 27.317712805095873,
+    "text": "s [166s \u2014-110, \u2705s, \ufffdo, like, and\n\nto [to-\n\n\n\n\n\n96, 0.\n\n|s, and | \ufffds \ufffdo-  | 10 |s \ufffd"
+   }
+  ],
+  "footprint_peak": "7302 MB",
+  "load1_end": 1.44
+ },
+ {
+  "arm": "A",
+  "start": "19:35:21",
+  "load1": 1.44,
+  "reclaimable": 12231081984,
+  "void": false,
+  "runs": [
+   {
+    "size": 512,
+    "doc": 0,
+    "prompt_tokens": 510,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 1.6595904999994673,
+    "decode_tok_s": 36.410623406531,
+    "text": " 1. docs/measurements/ks6-arm64-prompt-tiles-2026-12-04/README.md - Measurement data for KS6 ARM64 prompt tiles on December 4, 2026.\n"
+   },
+   {
+    "size": 512,
+    "doc": 1,
+    "prompt_tokens": 513,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 1.678822667017812,
+    "decode_tok_s": 35.231217095301545,
+    "text": " The document discusses the performance of four-row by two-column NEON tiles (`ks6-arm64-prompt-tiles`, `34681dc`) on the Apple M1 Pro (2026-12-04) for speeding up Phi"
+   },
+   {
+    "size": 512,
+    "doc": 2,
+    "prompt_tokens": 514,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 1.665718709002249,
+    "decode_tok_s": 35.947117517750655,
+    "text": " The document is an archived record detailing the completion of various updates and features for a project, specifically file-backed weights by default, a firm cap, and a tripwire mechanism, all implemented by S0-S6 builds up to September 2026. It emphasizes that the document is"
+   },
+   {
+    "size": 3900,
+    "doc": 3,
+    "prompt_tokens": 3889,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 22.659957249998115,
+    "decode_tok_s": 27.8539816907663,
+    "text": "20000-1-00-4\n20-009-0-\n\n\n-\n\n\n\n\n\n\n\n\n\n\n\n\n20-\n \n\n\n\n\n\n\n\n\n\n\n2-1 2- 20"
+   },
+   {
+    "size": 3900,
+    "doc": 4,
+    "prompt_tokens": 3893,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 23.984458459017333,
+    "decode_tok_s": 28.159344871818654,
+    "text": "s \n \n \n \n \n \n 1 0 \n301 15 0 0 3 3 1 1  -- 13 3  --s 3 3 3.3.3.3 3  --s"
+   },
+   {
+    "size": 3900,
+    "doc": 5,
+    "prompt_tokens": 3884,
+    "cached": 0,
+    "completion_tokens": 64,
+    "ttft_s": 24.077186250011437,
+    "decode_tok_s": 27.381165388116113,
+    "text": "s [166s \u2014-110, \u2705s, \ufffdo, like, and\n\nto [to-\n\n\n\n\n\n96, 0.\n\n|s, and | \ufffds \ufffdo-  | 10 |s \ufffd"
+   }
+  ],
+  "footprint_peak": "7243 MB",
+  "load1_end": 1.04
+ }
+]
