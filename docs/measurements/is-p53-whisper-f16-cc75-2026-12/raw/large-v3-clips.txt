@@ -1,0 +1,5 @@
+    p53_holds_test.go:52: f16: encoder weights resident, f16, decoder weights resident, f16, 4391 MiB
+    p53_holds_test.go:57: f16: byte-equal texts 73/73 (bar >= 70.0), |WER diff| 0.00 pts (transformers 4.00%, goinfer 4.00%; bar <= 0.30), ids equal 73/73, language differs 0/73: PASS
+    p53_holds_test.go:46: f32 decoder: cuda: vision tower upload: cuda: executor job panicked: cuda: device allocation failed (typed, 26214400 bytes): cuMemAlloc_v2: CUDA_ERROR_OUT_OF_MEMORY
+--- PASS: TestP53_largeV3 (72.66s)
+PASS

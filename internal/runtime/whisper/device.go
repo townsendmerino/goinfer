@@ -35,11 +35,12 @@ type DecoderWeights struct {
 	Layers       []DecoderLayerWeights
 	LNW, LNB     []float32
 	LayerNormEps float32
+	StoredF16    bool // the checkpoint stores every tensor of the decoder as F16
 }
 
 // Weights exports the loaded tensors.
 func (d *Decoder) Weights() DecoderWeights {
-	w := DecoderWeights{Cfg: d.Cfg, Embed: d.embed, LNW: d.lnW, LNB: d.lnB, LayerNormEps: layerNormEps}
+	w := DecoderWeights{Cfg: d.Cfg, Embed: d.embed, LNW: d.lnW, LNB: d.lnB, LayerNormEps: layerNormEps, StoredF16: d.storedF16}
 	for i := range d.layers {
 		l := &d.layers[i]
 		w.Layers = append(w.Layers, DecoderLayerWeights{

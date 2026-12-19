@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"runtime"
 
+	"github.com/townsendmerino/aikit/v2/linalg"
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
@@ -30,10 +31,11 @@ type towerOps struct {
 
 	gemmWide Pipeline // gemm_f32_wide.cu's: the f32 projections in tiles of gemmWideTile, where gemmWideTakes says so
 	sms      int      // the device's multiprocessors, 0 when it does not say
-	gemmHalf Pipeline // gemm_f16_tc80.cu's, when loadHalf found the device runs it: the projections whose weights are f16
+	gemmHalf Pipeline // gemm_f16_tc80.cu's, when loadHalf found a build the device runs: the projections whose weights are f16
 	attnHalf Pipeline // the same module's attention at head dim 64, taken once half is set
 	rowsHalf Pipeline // the same module's one-row projection over f16 weights, for the Whisper decoder
 	half     bool
+	halfBuf  []uint16 // putHalf's
 
 	zeroBias Buffer // zeros, as long as the widest bias-free projection: lets gemm run the register-blocked bias kernel at any M
 
@@ -135,6 +137,33 @@ func (t *towerOps) up(x []float32) Buffer {
 		return Buffer{}
 	}
 	return gpu.NewBufferOfOn(t.dev, mem.LineCompanion, x)
+}
+
+// halfChunk is how many values putHalf converts at a time.
+const halfChunk = 1 << 20
+
+// upHalf uploads weights as f16, a persistent buffer.
+func (t *towerOps) upHalf(x []float32) Buffer {
+	b := gpu.NewBufferLenOfOn[uint16](t.dev, mem.LineCompanion, len(x))
+	if err := t.putHalf(b, x); err != nil {
+		panic(fmt.Sprintf("cuda tower: f16 weight upload: %v", err))
+	}
+	return b
+}
+
+// putHalf fills dst with x as f16, a chunk at a time through one host buffer, so a load makes no second host copy of the weights.
+func (t *towerOps) putHalf(dst Buffer, x []float32) error {
+	if t.halfBuf == nil {
+		t.halfBuf = make([]uint16, halfChunk)
+	}
+	for at := 0; at < len(x); at += halfChunk {
+		c := x[at:min(at+halfChunk, len(x))]
+		linalg.F32ToF16Slice(t.halfBuf[:len(c)], c)
+		if err := gpu.Upload(dst.At(at*2), t.halfBuf[:len(c)]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // af allocates a float32 scratch buffer of n elements, released by releaseScratch.
@@ -257,12 +286,19 @@ func (t *towerOps) gemmBiasAdd(a, w, bias, resid, tmp Buffer, M, N, K int) {
 	t.addVec(resid, tmp, M*N)
 }
 
-// loadHalf binds the f16 module's kernels and reports whether this device runs it (its PTX targets compute_80, which an older device's JIT refuses).
-func (t *towerOps) loadHalf(ptx []byte) bool {
-	if len(ptx) == 0 {
+// loadHalf binds the f16 kernels for weights f16 holds exactly and reports whether this device runs them: the compute_80 build, which an older device's JIT
+// refuses, else the compute_75 one. The older device takes it only for a checkpoint stored as F16 (stored): another whose values happen to fit, as
+// whisper-small's and Voxtral's do, stays f32 there until its transcripts are gated (docs/measurements/is-p53-whisper-f16-cc75-2026-12/).
+func (t *towerOps) loadHalf(ptx PTX, stored bool) bool {
+	t.half = t.bindHalf(ptx.GemmF16TC80) || stored && t.bindHalf(ptx.GemmF16SM75)
+	return t.half
+}
+
+func (t *towerOps) bindHalf(mod []byte) bool {
+	if len(mod) == 0 {
 		return false
 	}
-	lib, err := t.dev.CompileLibrary(ptx)
+	lib, err := t.dev.CompileLibrary(mod)
 	if err != nil {
 		return false
 	}
@@ -273,8 +309,7 @@ func (t *towerOps) loadHalf(ptx []byte) bool {
 		return false
 	}
 	t.attnHalf, err = t.dev.NewComputePipeline(lib, "attn_f16_hd64_tc80")
-	t.half = err == nil
-	return t.half
+	return err == nil
 }
 
 // gemmHalfTo is out[M,N] = a[M,K] · w[N,K]ᵀ + bias[N] over f16 weights, each activation rounded to f16 and every product accumulated in f32; with add set it

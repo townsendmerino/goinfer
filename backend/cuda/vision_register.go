@@ -23,6 +23,7 @@ func towerPTX() towers.PTX {
 		WhisperDecoder: whisperDecoderPTX,
 		GeluQuant:      geluQuantPTX,
 		GemmF16TC80:    gemmF16TC80PTX,
+		GemmF16SM75:    gemmF16SM75PTX,
 		GemmF32Wide:    gemmF32WidePTX,
 		GemvW8Batched:  gemvW8BatchedPTX,
 		LayernormQuant: layernormQuantPTX,
