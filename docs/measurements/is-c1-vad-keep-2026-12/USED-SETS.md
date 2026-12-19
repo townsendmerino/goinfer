@@ -34,3 +34,22 @@ If either is missed, this stops and dev-other stays unused.
 
 **What is run:** the VAD arm on the three quiet sets. The off arm, and the VAD arm on the clean sets, are taken from the saved transcripts: no window
 there meets the new rule. For the test-clean utterances with no saved windows, no transcript stops more than 1.9 s of speech short, so at most a few words could differ.
+
+## Result: looks good, with a caution
+
+Run on 2026-12-18, 17:26–17:36 PT: whisper-small, greedy, encoder and decoder on CUDA, an RTX 2070 SUPER, 8 GB, driver 620.70.06, Linux. The binary was built at 2e40335c2, sha256 `e78cf05b…f631`.
+
+| quiet | lost words, off | VAD, last check | VAD now | bar | clips with an invented run, off | last check | now | bar |
+|---|---|---|---|---|---|---|---|---|
+| test-clean | 31 | 507 * | 27 | 34.1 | 38 | 0 * | 0 | 19 |
+| dev-clean | 79 | 75 | 75 | 86.9 | 61 | 1 | 1 | 30.5 |
+| test-other | 126 | 190 | 133 | 138.6 | 72 | 7 | 10 | 36 |
+| **pooled** | 236 | 772 | **235** | 259.6: met | 171 | 8 | **11** | 85.5: met |
+
+\* Before a long pause started a new window; only that change moved test-clean's count. Every dev-clean text is unchanged.
+
+**The caution: a word that is no longer lost is not always right.** The new rule changed five test-other texts. In two the speech came back about as spoken. In `r199` and `r251` it came back as mostly wrong words, and
+`r227` is Danish text, because the language was detected wrongly before the pause. "Lost words" does not count a wrong word, so part of the gain is errors of another kind.
+Over the three sets the inserted words rose from 174 to 206, 24 of those 32 in the five texts. The invented-runs bar is the one that watches this, and it moved from 8 clips to 11.
+
+`quiet-grade.txt` is `quiet_grade.py`'s output with every changed text; on the committed copies in `quiet-out/` it is byte-identical.
