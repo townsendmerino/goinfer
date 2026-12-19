@@ -7,7 +7,6 @@ import (
 	"github.com/townsendmerino/aikit/v2/gguf"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
-	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
 )
 
 // MetalDirectBytes is what a Metal resident built straight from a .gguf at --quant q4k does with the weights, beyond their size
@@ -26,15 +25,13 @@ var offMetalQ4KLane = []darch.ResidentFeature{darch.FeatQKNorm, darch.FeatQKNorm
 	darch.FeatAttnSink, darch.FeatSSM, darch.FeatDeltaNet, darch.FeatShortConv, darch.FeatKDA, darch.FeatGemma4EModel,
 	darch.FeatInkling2, darch.FeatQwen4}
 
-// MetalDirectQ4K prices a direct q4k load of g, a model of arch, on Metal. binds says whether the build can bind the file's
+// MetalDirectQ4K prices a direct q4k load of g, a model of arch, on Metal. isProj names the tensors the loader takes as dense
+// projections, and permuted says whether it un-permutes the file's q and k (wbuild's IsDenseProj and GGUFQKPermuted). binds says whether the build can bind the file's
 // mapping; kvF16 whether the KV is f16, the only one the q4k lane runs. It follows the build tensor by tensor: wbuild's
 // wrapGGUFRows for what is sliced, the q4k lane's uploads (q4kLaneProjOn, uploadHead) for what is copied.
 // TestMetalDirectQ4K_pricesWhatTheBuildCopies, in backend/metal, holds it equal to a build's own count.
-func MetalDirectQ4K(g *gguf.GGUFFile, arch *darch.Architecture, binds, kvF16 bool) MetalDirectBytes {
+func MetalDirectQ4K(g *gguf.GGUFFile, arch *darch.Architecture, isProj func(name string) bool, permuted, binds, kvF16 bool) MetalDirectBytes {
 	var b MetalDirectBytes
-	// A llama-ordered q or k is un-permuted into the heap. A v of the same kind is uploaded in one run with them.
-	permuted := wbuild.GGUFQKPermuted(arch.Name)
-
 	head := "token_embd.weight"
 	if g.Has("output.weight") {
 		head = "output.weight"
@@ -42,7 +39,7 @@ func MetalDirectQ4K(g *gguf.GGUFFile, arch *darch.Architecture, binds, kvF16 boo
 	var q5k int64 // Q5_K blocks, bound in place only when a Q4_K slice keeps the mapping open (ContiguousQ5KRaw)
 	for _, name := range g.Names() {
 		dims, ok := g.Dims(name)
-		if !ok || len(dims) != 2 || !wbuild.IsDenseProj(name) && name != head {
+		if !ok || len(dims) != 2 || !isProj(name) && name != head {
 			continue
 		}
 		int8Bytes := int64(dims[0])*int64(dims[1]) + 4*int64(dims[1]) // codes and one f32 scale a row

@@ -4,6 +4,7 @@ import (
 	"github.com/townsendmerino/aikit/v2/gguf"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
+	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
 )
 
 // metalDirectQ4K is memprice.MetalDirectQ4K for a load of g, the .gguf at path, under opts: zero for any load but a q4k one that
@@ -21,5 +22,5 @@ func metalDirectQ4K(path string, g *gguf.GGUFFile, cfg *Config, quant quantMode,
 	// A split file has no shared mapping to bind (openGGUFForWeights), and the knob turns binding off.
 	shards, err := GGUFShards(path)
 	binds := err == nil && len(shards) == 1 && loadKnob(opts, "GOINFER_METAL_ALIAS") != "0"
-	return memprice.MetalDirectQ4K(g, arch, binds, kv == kvPrecF16)
+	return memprice.MetalDirectQ4K(g, arch, wbuild.IsDenseProj, wbuild.GGUFQKPermuted(arch.Name), binds, kv == kvPrecF16)
 }
