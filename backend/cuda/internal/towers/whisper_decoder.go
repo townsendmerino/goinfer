@@ -14,7 +14,7 @@ import (
 )
 
 // The Whisper decoder on CUDA (whisper.DecoderDevice): the layer walk of whisper.State.Forward in float32 over the tower base, with the two one-row kernels of
-// whisper_decoder.cu. When f16 holds every projection weight and the embedding exactly, and the device runs gemm_f16_tc80.cu, they are kept as f16: a step
+// whisper_decoder.cu. When f16 holds every projection weight and the embedding exactly, and towerOps.loadHalf binds the f16 kernels, they are kept as f16: a step
 // computes the same bits from half the memory, and the cross keys and a long prompt run on the tensor cores. Nothing is quantized: it is held to the CPU decoder by its logits' cosine and by the tokens of a whole transcription, not by bits.
 
 // whisper_decoder.cu's shared-memory ceilings (WD_MAX_KEYS, WD_MAX_HD).
@@ -70,12 +70,12 @@ func NewWhisperDecoder(dec *whisper.Decoder, ptx PTX) (*WhisperDecoder, error) {
 	return t, nil
 }
 
-// Placement says how the weights are held, for the line serve prints.
+// Placement says how the weights are held and in which precision, for the line serve prints.
 func (t *WhisperDecoder) Placement() string {
 	if t.half {
 		return "weights resident, f16"
 	}
-	return "weights resident"
+	return "weights resident, f32"
 }
 
 func whisperDecHalfHolds(w whisper.DecoderWeights) bool {
@@ -120,10 +120,10 @@ func whisperDecoderFrom(w whisper.DecoderWeights, ptx PTX) (*WhisperDecoder, err
 		}
 		D := c.D
 		buf := func(n int) Buffer { return gpu.NewBufferLenOfOn[float32](o.dev, mem.LineCompanion, n) }
-		t.half = whisperDecHalfHolds(w) && o.loadHalf(ptx.GemmF16TC80)
+		t.half = whisperDecHalfHolds(w) && o.loadHalf(ptx, w.StoredF16)
 		up := o.up
 		if t.half {
-			up = func(x []float32) Buffer { return gpu.NewBufferOfOn(o.dev, mem.LineCompanion, toHalf(x)) }
+			up = o.upHalf
 		}
 		p := func(wt, b []float32, out, in int) gridProj {
 			return gridProj{w: up(wt), b: o.up(b), out: out, in: in, half: t.half}

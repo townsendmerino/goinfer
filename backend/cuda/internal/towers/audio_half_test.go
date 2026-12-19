@@ -15,7 +15,14 @@ import (
 )
 
 // The f16 projections of the Whisper encoder: the kernel against a host product at every edge of its tiles, and the whole tower on weights f16 holds against
-// the f32 tower on the same weights. Needs a CUDA device with tensor cores for f16 (sm_80); skips without one.
+// the f32 tower on the same weights. Needs a CUDA device; a compute 7.5 one runs the _sm75 build, a newer one the
+// compute_80 build.
+
+func toHalf(x []float32) []uint16 {
+	h := make([]uint16, len(x))
+	linalg.F32ToF16Slice(h, x)
+	return h
+}
 
 func halfRounded(x []float32) []float32 {
 	out := make([]float32, len(x))
@@ -56,13 +63,30 @@ func halfTestOps(t *testing.T) *towerOps {
 	t.Helper()
 	ops := newTestTower(t, 16)
 	ok := false
-	if err := ops.do(func() error { ok = ops.loadHalf(testPTX().GemmF16TC80); return nil }); err != nil {
+	if err := ops.do(func() error { ok = ops.loadHalf(testPTX(), true); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if !ok {
-		t.Skip("gemm_f16f32_tc80 targets compute_80; this device is older")
+		t.Fatal("this device runs neither build of gemm_f16_tc80.cu, and it ran tower_base.ptx, which targets compute_75 too")
 	}
 	return ops
+}
+
+// TestUpHalf_chunks: weights longer than one chunk arrive whole, in order, at a length that ends inside a chunk.
+func TestUpHalf_chunks(t *testing.T) {
+	ops := halfTestOps(t)
+	x := randEnc(2*halfChunk+7, 9)
+	got := make([]uint16, len(x))
+	if err := ops.do(func() error {
+		b := ops.upHalf(x)
+		defer ops.dev.ReleaseBuf(b)
+		return gpu.Download(b, got)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, toHalf(x)) {
+		t.Error("the uploaded f16 values are not the weights'")
+	}
 }
 
 func TestGemmHalf_matchesHostProduct(t *testing.T) {
@@ -185,7 +209,10 @@ func TestAudioEncoder_halfMatchesF32(t *testing.T) {
 	if halfHolds(w.Layers) {
 		t.Fatal("f16 is said to hold the fixture's f32 weights exactly")
 	}
-	w.Layers = slices.Clone(w.Layers)
+	if w.StoredF16 {
+		t.Fatal("the fixture's F32 file is said to store F16")
+	}
+	w.Layers, w.StoredF16 = slices.Clone(w.Layers), true
 	for i := range w.Layers {
 		l := &w.Layers[i]
 		for _, p := range []*[]float32{&l.QW, &l.KW, &l.VW, &l.OW, &l.FC1W, &l.FC2W} {
@@ -210,7 +237,7 @@ func TestAudioEncoder_halfMatchesF32(t *testing.T) {
 		return out
 	}
 	f32only := testPTX()
-	f32only.GemmF16TC80 = nil
+	f32only.GemmF16TC80, f32only.GemmF16SM75 = nil, nil
 	want, got := run(false, f32only, false, feats), run(false, testPTX(), true, feats)
 	// Attention makes a few positions of any Whisper encoder move far on a small change, so no fixed limit on the worst one holds. What f16 may cost is
 	// what the f32 tower's own output moves when its input is changed by f16's rounding step, at the 100th worst position and in the middle.
@@ -229,5 +256,15 @@ func TestAudioEncoder_halfMatchesF32(t *testing.T) {
 	}
 	if !slices.Equal(run(true, testPTX(), true, feats), got) {
 		t.Error("the streamed f16 tower differs from the resident one")
+	}
+	// Values f16 holds in a file stored as another type: f16 where the compute_80 build runs, f32 on an older device.
+	probe, tc80 := newTestTower(t, 16), false
+	if err := probe.do(func() error { tc80 = probe.bindHalf(testPTX().GemmF16TC80); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	w.StoredF16 = false
+	out := run(false, testPTX(), tc80, feats)
+	if !tc80 && !slices.Equal(out, want) {
+		t.Error("a checkpoint not stored as F16 does not give the f32 tower's bits on a device older than compute 8.0")
 	}
 }

@@ -25,11 +25,12 @@ type WhisperWeights struct {
 	Layers             []WhisperLayerWeights
 	FinalLNW, FinalLNB []float32
 	LayerNormEps       float32
+	StoredF16          bool // the checkpoint stores every tensor of the encoder as F16
 }
 
 // Weights exports the loaded tensors.
 func (e *WhisperEncoder) Weights() WhisperWeights {
-	w := WhisperWeights{Cfg: e.Cfg, Conv1W: e.conv1W, Conv1B: e.conv1B, Conv2W: e.conv2W, Conv2B: e.conv2B, Pos: e.pos, FinalLNW: e.lnW, FinalLNB: e.lnB, LayerNormEps: whisperLayerNormEps}
+	w := WhisperWeights{Cfg: e.Cfg, Conv1W: e.conv1W, Conv1B: e.conv1B, Conv2W: e.conv2W, Conv2B: e.conv2B, Pos: e.pos, FinalLNW: e.lnW, FinalLNB: e.lnB, LayerNormEps: whisperLayerNormEps, StoredF16: e.storedF16}
 	for i := range e.layers {
 		l := &e.layers[i]
 		w.Layers = append(w.Layers, WhisperLayerWeights{LN1W: l.ln1W, LN1B: l.ln1B, LN2W: l.ln2W, LN2B: l.ln2B,

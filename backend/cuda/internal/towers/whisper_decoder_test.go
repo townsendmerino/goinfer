@@ -252,8 +252,19 @@ func TestWhisperDecoder_halfSameBits(t *testing.T) {
 			*p = halfRounded(*p)
 		}
 	}
+	if w.StoredF16 {
+		t.Fatal("the fixture's F32 file is said to store F16")
+	}
 	f32only := testPTX()
-	f32only.GemmF16TC80 = nil
+	f32only.GemmF16TC80, f32only.GemmF16SM75 = nil, nil
+	sm75only := testPTX()
+	sm75only.GemmF16TC80 = nil
+	if d, err := whisperDecoderFrom(w, sm75only); err != nil {
+		t.Fatal(err)
+	} else if d.Close(); d.half {
+		t.Error("the compute_75 build took a checkpoint not stored as F16")
+	}
+	w.StoredF16 = true
 	var devs []*WhisperDecoder
 	for i, ptx := range []PTX{f32only, testPTX()} {
 		d, err := whisperDecoderFrom(w, ptx)
