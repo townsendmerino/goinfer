@@ -145,6 +145,8 @@ type Weights struct {
 	PerLayerModelProj  linalg.WeightMat // [NumLayers*HiddenSizePerLayerInput, HiddenDim] (per_layer_model_proj)
 	PerLayerProjNorm   []float32        // [HiddenSizePerLayerInput] (per_layer_proj_norm)
 
+	embedMap []byte // the mapping Embed's codes live in after MapEmbed (darwin), nil otherwise
+
 	ST      *safetensors.SafetensorsFile // retained so alias-backed slices stay valid
 	Backing []byte                       // mapped file bytes aliased by weights (.giw weights blob, or darwin's MAP_SHARED .gguf when GGUFPath != "")
 
