@@ -25,6 +25,10 @@ type HostLoad struct {
 	// DeviceCopyBytes is what a unified-memory device build copies of the weights into its own buffers: host memory beside
 	// WeightBytes from the build on.
 	DeviceCopyBytes int64
+	// PromptBytes is the scratch a unified-memory device takes for the longest prompt Ctx allows, beside the weights and the KV; Prompt is
+	// that figure at a smaller context, nil where none is priced.
+	PromptBytes int64
+	Prompt      KVCurve
 	// SnapshotBytes is the prefix-snapshot store's budget (-kv-host-bytes), 0 where the load keeps no store. The store fills after the build, beside what
 	// stays on the host once the server is up: the weights and KV of a load that is not device-resident, the pinned expert copy of one that is.
 	SnapshotBytes int64
@@ -69,9 +73,9 @@ func HeapSlackBytes(weights, source int64) int64 {
 }
 
 // loadTerm is the load's own peak: the weights and a device's copy of them, the KV, the mapped source and the heap slack beside
-// them (HeapSlackBytes).
+// them (HeapSlackBytes), and a device's prompt scratch.
 func (c HostCheck) loadTerm() int64 {
-	return c.WeightBytes + c.DeviceCopyBytes + c.KVBytes + c.SourceBytes + HeapSlackBytes(c.WeightBytes, c.SourceBytes)
+	return c.WeightBytes + c.DeviceCopyBytes + c.KVBytes + c.PromptBytes + c.SourceBytes + HeapSlackBytes(c.WeightBytes, c.SourceBytes)
 }
 
 // Need is the host memory the load takes at its peak: the build's, or the serving state's with the snapshot store full, whichever is larger.
@@ -96,7 +100,7 @@ func (c HostCheck) servingNeed() int64 {
 	if c.DeviceKV {
 		return c.ExpertBytes + c.SnapshotBytes
 	}
-	return c.WeightBytes + c.DeviceCopyBytes + c.KVBytes + c.SnapshotBytes
+	return c.WeightBytes + c.DeviceCopyBytes + c.KVBytes + c.PromptBytes + c.SnapshotBytes
 }
 
 // snapshotBinds reports whether the snapshot store, not the build, sets Need: the case whose refusal names -kv-host-bytes.
@@ -162,6 +166,9 @@ func (c HostCheck) Arithmetic() string {
 	if c.KVBytes > 0 {
 		fmt.Fprintf(&b, " + %s KV", GiB(c.KVBytes))
 	}
+	if c.PromptBytes > 0 {
+		b.WriteString(" + " + c.promptPart())
+	}
 	if c.SourceBytes > 0 {
 		// The source pages the build holds mapped beside the weights it builds (the whole file, or one tensor per worker where
 		// the build releases them), named so this does not read as a doubled weight estimate.
@@ -181,6 +188,11 @@ func (c HostCheck) copiedPart() string {
 	return GiB(c.DeviceCopyBytes) + " of weights copied into GPU buffers"
 }
 
+// promptPart names PromptBytes in a line's sum.
+func (c HostCheck) promptPart() string {
+	return GiB(c.PromptBytes) + " of GPU scratch for a prompt that fills the context"
+}
+
 // stays names what the serving state holds beside the snapshot store.
 func (c HostCheck) stays() string {
 	switch {
@@ -195,6 +207,9 @@ func (c HostCheck) stays() string {
 	}
 	if c.KVBytes > 0 {
 		s += fmt.Sprintf(" + %s KV", GiB(c.KVBytes))
+	}
+	if c.PromptBytes > 0 {
+		s += " + " + c.promptPart()
 	}
 	return s
 }
@@ -315,7 +330,13 @@ func (c HostCheck) SmallerFittingContext() (int, bool) {
 	if room <= 0 {
 		return 0, false
 	}
-	fits := func(ctx int) bool { return c.KV(ctx) <= room }
+	fits := func(ctx int) bool {
+		n := c.KV(ctx)
+		if c.Prompt != nil {
+			n += c.Prompt(ctx)
+		}
+		return n <= room
+	}
 	floor := c.Policy.CtxFloor
 	if !fits(floor) {
 		return 0, false

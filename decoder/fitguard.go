@@ -100,6 +100,8 @@ type fitCheck struct {
 	// deviceCopyBytes is what a Metal build of a direct q4k .gguf copies into Metal buffers beside weightBytes (metalDirectQ4K). Where the whole
 	// source is priced, srcFileBytes leaves out the Q4_K blocks such a load slices from the file, which weightBytes counts.
 	deviceCopyBytes int64
+	// promptBytes prices the prompt scratch of that build at a context (MetalDirectBytes.Prompt); nil for any other load.
+	promptBytes func(ctx int) int64
 
 	// snapshotBytes is the prefix-snapshot store's budget (Options.KVHostBytes) where the load will keep one: host memory the server holds once it is
 	// serving, beside what stays on the host (snapshotStoreBytes). 0 for a load with no store.
@@ -152,6 +154,9 @@ func (f *fitCheck) check() mem.HostCheck {
 		Ctx: f.effCtx, Pinned: f.pinned, NoGuard: f.noGuard, GGUF: f.isGGUF, DenseStreamable: f.denseStreamable, CPUMoE: f.cpuMoE}
 	if f.quant != "int4" && f.quant != "int4mix" {
 		l.Int4Smaller = quantBytesPerElemFor(quantInt4, f.needCanonical) < quantBytesPerElem(quantInt8)
+	}
+	if f.promptBytes != nil {
+		l.PromptBytes, l.Prompt = f.promptBytes(f.effCtx), f.promptBytes
 	}
 	if f.cfg != nil {
 		l.MaxCtx = f.cfg.MaxPositions
@@ -640,7 +645,7 @@ func fitCheckForAt(path, quantName string, quant quantMode, opts Options, read f
 			return f
 		}
 		direct := metalDirectQ4K(path, g, cfg, quant, opts)
-		f.deviceCopyBytes = direct.Copied
+		f.deviceCopyBytes, f.promptBytes = direct.Copied, direct.Prompt
 		if wholeFile {
 			f.srcFileBytes -= direct.InPlace
 		}

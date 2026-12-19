@@ -67,7 +67,10 @@ func TestFitGuard_metalDirectQ4KCountsEachByteOnce(t *testing.T) {
 			if f.srcFileBytes != size-c.inPlace || f.deviceCopyBytes != c.copied {
 				t.Errorf("file term %d, copy %d; want the file less its %d sliced bytes = %d, and %d", f.srcFileBytes, f.deviceCopyBytes, c.inPlace, size-c.inPlace, c.copied)
 			}
-			if got, want := f.need(), f.weightBytes+f.weightBytes/100+f.kvBytes+size-c.inPlace+c.copied; got != want {
+			// A 64-position context is one pass of 64 rows: 2 bytes a float for two hidden rows, q|k|v, the attention output
+			// and three feed-forward rows, and a 4-byte position.
+			const prompt = 64 * (2*(2*256+(256+2*128)+256+3*512) + 4)
+			if got, want := f.need(), f.weightBytes+f.weightBytes/100+f.kvBytes+prompt+size-c.inPlace+c.copied; got != want {
 				t.Errorf("need %d, want %d", got, want)
 			}
 

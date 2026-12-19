@@ -632,7 +632,8 @@ func TestWeightAlias_directQ4KGGUF(t *testing.T) {
 
 // TestMetalDirectQ4K_pricesWhatTheBuildCopies: for a direct q4k load, the bytes the fit guard takes as sliced from the file and
 // as copied into Metal buffers are the ones the build's aliaser counts, with binding on and off, over Phi-3's fused tensors, its
-// Q4_K_M mix of Q5_K and Q6_K, and llama's separate ones, whose q and k are un-permuted into the heap.
+// Q4_K_M mix of Q5_K and Q6_K, and llama's separate ones, whose q and k are un-permuted into the heap. The prompt scratch priced is
+// the build's own figure for the most rows it passes at once when memory is not short, at a context of one pass and of many.
 func TestMetalDirectQ4K_pricesWhatTheBuildCopies(t *testing.T) {
 	requireMetal(t)
 	for _, tc := range []struct {
@@ -649,7 +650,7 @@ func TestMetalDirectQ4K_pricesWhatTheBuildCopies(t *testing.T) {
 				t.Fatal(err)
 			}
 			opts := decoder.Options{Backend: "metal", Quant: "q4k", DirectLoad: true, ResidentContext: 64, ResidentKVSlots: 1}
-			inPlace, copied, err := decoder.MetalDirectQ4KBytesForTest(path, opts)
+			inPlace, copied, _, err := decoder.MetalDirectQ4KBytesForTest(path, opts)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -682,8 +683,22 @@ func TestMetalDirectQ4K_pricesWhatTheBuildCopies(t *testing.T) {
 				t.Errorf("priced %d Q4_K bytes as sliced from the file, the load sliced %d", inPlace, sliced)
 			}
 
+			full := &metalResident{r: mr.r} // no need function: prefillBlockBudget is the whole budget
+			rows := full.PrefillBlockRows()
+			if rows == 0 || full.PrefillScratchBytes(rows) > prefillBlockScratch || full.PrefillScratchBytes(rows+64) <= prefillBlockScratch {
+				t.Fatalf("VOID: %d rows is not the block that fills the budget", rows)
+			}
+			for _, ctx := range []int{64, 1000, rows - 1, rows, rows + 64, 4 * rows} {
+				o := opts
+				o.ResidentContext = ctx
+				_, _, prompt, err := decoder.MetalDirectQ4KBytesForTest(path, o)
+				if want := full.PrefillScratchBytes(min(ctx, rows)); err != nil || prompt != want || want == 0 {
+					t.Errorf("context %d: priced %d bytes of prompt scratch (%v), the build takes %d", ctx, prompt, err, want)
+				}
+			}
+
 			opts.Knobs = &decoder.Knobs{"GOINFER_METAL_ALIAS": "0"}
-			_, off, err := decoder.MetalDirectQ4KBytesForTest(path, opts)
+			_, off, _, err := decoder.MetalDirectQ4KBytesForTest(path, opts)
 			if want := a.copyB + a.q4kBytes + a.q5kBytes; err != nil || off != want {
 				t.Errorf("with binding off: priced %d bytes copied (%v), want the copied and the bound together, %d", off, err, want)
 			}

@@ -334,6 +334,33 @@ func TestHostCheck_heapSlackBesideTheSource(t *testing.T) {
 	}
 }
 
+// TestHostCheck_promptScratchCounts: a device's prompt scratch counts in the build's peak and in the serving state beside a full
+// snapshot store, both lines name it, and a smaller context is chosen with the scratch it would take, not the one asked for.
+func TestHostCheck_promptScratchCounts(t *testing.T) {
+	const GB = int64(1) << 30
+	l := HostLoad{Name: "m", Quant: "q4k", GGUF: true, WeightBytes: 100 * GB, SourceBytes: 50 * GB, PromptBytes: 3 * GB}
+	for snapshots, want := range map[int64]int64{0: 154 * GB, 80 * GB: 183 * GB} {
+		l.SnapshotBytes = snapshots
+		c := NewHostCheck(l, HostMachine(400*GB), DefaultPolicy())
+		if c.Need() != want {
+			t.Errorf("snapshots %d: need %d, want %d", snapshots, c.Need(), want)
+		}
+		if !strings.Contains(c.Arithmetic(), "3.00 GiB of GPU scratch for a prompt") {
+			t.Errorf("snapshots %d: the arithmetic does not name the scratch: %q", snapshots, c.Arithmetic())
+		}
+	}
+	l.SnapshotBytes, l.PromptBytes, l.Ctx = 0, 0, 1<<20
+	l.KV = func(ctx int) int64 { return int64(ctx) }
+	l.Prompt = func(ctx int) int64 { return 3 * int64(min(ctx, 200)) }
+	c := HostCheck{HostLoad: l, Policy: Policy{WeightsFraction: 1, CtxFloor: 1}}
+	for room, want := range map[int64]int{400: 100, 1600: 1000} { // inside one block, and past it
+		c.Available = c.WeightBytes + c.SourceBytes + c.WeightBytes/100 + room
+		if got, ok := c.SmallerFittingContext(); !ok || got != want {
+			t.Errorf("%d bytes left: context %d, %v; want %d", room, got, ok, want)
+		}
+	}
+}
+
 // TestHostCheck_deviceCopyIsHeldFromTheBuildOn: the weight bytes a unified-memory build copies count in the build's peak, in the
 // serving state beside a full snapshot store, in the arithmetic both lines print, and against the context an auto-pin leaves.
 func TestHostCheck_deviceCopyIsHeldFromTheBuildOn(t *testing.T) {

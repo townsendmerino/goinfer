@@ -15,6 +15,8 @@ import (
 type MetalDirectBytes struct {
 	InPlace int64 // Q4_K blocks the weights slice from the mapped file: the weight estimate and the file's size both count them
 	Copied  int64 // weight bytes the build copies into Metal buffers beside the loader's own, for as long as the model is loaded
+	// Prompt is the scratch the longest prompt of a context takes (MetalQ4KPromptBytes); nil for a load the lane declines.
+	Prompt func(ctx int) int64
 }
 
 // offMetalQ4KLane are the features whose models Metal's q4k lane declines (backend/metal's q4kLaneShapeOK): such a load
@@ -74,7 +76,9 @@ func MetalDirectQ4K(g *gguf.GGUFFile, arch *darch.Architecture, binds, kvF16 boo
 	}
 	if !kvF16 || slices.ContainsFunc(arch.ResidentFeatures(), func(f darch.ResidentFeature) bool { return slices.Contains(offMetalQ4KLane, f) }) {
 		b.Copied = 0
+		return b
 	}
+	b.Prompt = func(ctx int) int64 { return MetalQ4KPromptBytes(arch, ctx) }
 	return b
 }
 
