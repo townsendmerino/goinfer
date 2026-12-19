@@ -457,7 +457,9 @@ that conversation alone. *(Established per decode step and on 4x3-turn tests. En
   - Replies are unchanged, because Metal's prefill is chunk-invariant (`measurements/chunked-prefill-2026-09-27.md`).
   - `0` prefills whole.
 - A newcomer's prefill runs between steps, in chunks when it is long (below).
-- A model serving `--spec`, a `--drafter` or an adapter keeps one generation at a time, as does any non-dense family.
+- A model that uses `--spec`, a `--drafter` or an adapter keeps one generation at a time, as does any non-dense family. Where the
+  startup features line says `n-gram asked for, not used`, `--spec` changes nothing else: the model batches, and has its reasoning
+  budget, as without the flag.
   - On Metal, `--spec ngram` verifies its drafts on the batched step's kernels (since 2026-09-27), bit-identically.
     A lone greedy request measured 2.08× plain decode on verbatim-copy requests and 1.07× on chat (1.5B); the 7B
     measured 1.85× and 1.01× (`measurements/metal-spec-step-verify-2026-09-27.md`).
@@ -1238,7 +1240,7 @@ to ignore.**
   `template`, as serve; `/think <mode>` changes it mid-session) and `--show-thinking` (default true): the reasoning prints dimmed
   before the answer, the answer in cyan, and only the answer enters the conversation history; `--show-thinking=false` prints a
   `(thinking…)` marker instead. The reasoning budget applies (three quarters of `--max`), except under `--schema` / JSON mode (whose
-  prompt is rendered thinking-off), `--draft` and `--spec ngram`. The demo agent takes the same `-thinking` flag; its DECIDE phase
+  prompt is rendered thinking-off), `--draft`, and `--spec ngram` on a model that uses it. The demo agent takes the same `-thinking` flag; its DECIDE phase
   (a JSON grammar) is always thinking-off; `stdlib-agent` prints the reasoning dimmed, `agent-web` drops it (its page keeps its own
   "Thinking…" indicator).
 - **Jobs and batches** apply the same split; a job's result and a batch line's `content` are the clean answer.
@@ -1258,7 +1260,7 @@ to ignore.**
   `thinking_token_budget`, on by default): once the analysis has used its share, serve forces `<|end|><|start|>assistant<|channel|>
   final<|message|>` — the whole sequence, not one token, or the model could open another channel and still never answer — so a
   small `max_tokens` returns an answer instead of an empty `content`. For gpt-oss the budget counts the channel headers too (about
-  nine tokens), because the answer starts only after them. It is off under speculative decoding and JSON grammars, as for the
+  nine tokens), because the answer starts only after them. It is off where speculative decoding is in use and under JSON grammars, as for the
   others. `-reasoning-format none` restores the raw text, markers included. A conversation's earlier
   assistant turns are replayed on the `final` channel, as the model's own template does, with their reasoning dropped.
 - **gpt-oss tool calls** work on `/v1/chat/completions`, `/v1/responses` and `/v1/messages` with the same request and response shapes as

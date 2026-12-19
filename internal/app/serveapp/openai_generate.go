@@ -90,10 +90,28 @@ type modelIdentity struct {
 // modelSpecConfig groups speculative decoding flags, attached block drafter, and
 // checkpoint-recommended sampling defaults on a loadedModel.
 type modelSpecConfig struct {
-	spec         bool
+	spec         bool   // n-gram speculation is in use: asked for, and this load can use it (decideSpec)
+	specAsked    bool   // the operator asked for n-gram speculation
+	specDecline  string // why it is not in use although asked for; "" when it is
+	grammarSpec  bool   // grammar-fused speculation is in use on a session, which needs less of the model than n-gram does
 	specAdaptive bool
 	blockSpec    blockDrafter
 	sampling     *decoder.RecommendedSampling
+}
+
+// decideSpec sets, once at load, whether the n-gram speculation asked for is in use. Everything that gives way to speculation (the
+// concurrency, the reasoning budget, the tool-auto turn) reads lm.spec, so a flag the model cannot use changes only the banner. Call it
+// after the block drafter is attached.
+func (lm *loadedModel) decideSpec(asked bool) {
+	lm.specAsked, lm.spec, lm.grammarSpec, lm.specDecline = asked, false, false, ""
+	switch {
+	case !asked:
+	case lm.blockSpec != nil: // engine.Local drafts with it whenever one is attached
+		lm.specDecline = "the block drafter drafts instead"
+	default:
+		lm.specDecline = lm.model.NgramSpecDecline()
+		lm.spec, lm.grammarSpec = lm.specDecline == "", lm.model.DraftSpecDecline() == ""
+	}
 }
 
 // modelConcurrency groups CPU session KV reuse, FIFO decode-turn admission, and

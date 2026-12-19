@@ -53,6 +53,10 @@ type Local struct {
 	AdapterBound bool               // a compute-time LoRA adapter is bound, so generation goes through a session
 	Encode       func(string) []int // the tokenizer, for the grammar drafter's forced runs
 
+	// GrammarSpeculative is grammar-fused speculation without the n-gram kind, for a constrained greedy request on a session: the
+	// grammar's forced tokens can pay for a verify that n-gram drafts do not. Speculative includes it.
+	GrammarSpeculative bool
+
 	media mediaModel // a test's fake for Media requests; nil means Model
 }
 
@@ -173,7 +177,7 @@ func (d Local) generate(ctx context.Context, req Request) (stream <-chan int, ge
 		// Process (grammar-fused) or batch verify positions past what is accepted (n-gram), and the capture records
 		// in Process, one call per emitted position.
 		stream, gen = sess.Generate(ctx, req.PromptIDs, req.MaxTokens, req.Sampling)
-	case d.Speculative && req.Masker != nil && req.Sampling.Temperature == 0:
+	case (d.Speculative || d.GrammarSpeculative) && req.Masker != nil && req.Sampling.Temperature == 0:
 		// Constrained request (response_format or tool grammar), greedy: grammar-fused speculative decode. A
 		// RouterDrafter fuses the grammar's forced byte-run (structural tokens) with an n-gram copy of free values
 		// that echo the context; the masked verify keeps output identical to constrained Generate, and a miss costs

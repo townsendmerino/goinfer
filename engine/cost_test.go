@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/townsendmerino/goinfer/constrain"
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/cost"
 )
@@ -40,6 +41,35 @@ func TestLocal_costReachesOnlyThePlainPaths(t *testing.T) {
 	}
 	if r := run(Local{Model: m, Pool: freshPool{m}, Speculative: true}); r.Prefill != nil || r.Decode != nil {
 		t.Errorf("the speculative path counted %+v, want an empty report", r)
+	}
+
+	// Grammar-fused speculation alone is for a constrained request, and leaves an unconstrained one on the plain path.
+	runMasked := func(d Local) cost.Report {
+		g, err := constrain.ToolCallsGrammar("a", "b", "arguments", false, []constrain.ToolSpec{{Name: "g", Parameters: []byte(`{"type":"object"}`)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		mk := constrain.NewMasker(g, toyTokenBytes()[:256], nil)
+		c := cost.New()
+		d.Encode = toyIDs
+		st := d.Start(cost.WithCounter(context.Background(), c), Request{PromptIDs: []int{1, 2, 3}, MaxTokens: 4, Masker: mk,
+			Sampling: decoder.SamplingParams{LogitProcessor: mk.Process}})
+		for range st.Tokens() {
+		}
+		if r := st.Report(); r != nil && r.Err != nil {
+			t.Fatal(r.Err)
+		}
+		st.Close()
+		return c.Report()
+	}
+	if r := runMasked(Local{Model: m, Pool: freshPool{m}}); r.Decode == nil {
+		t.Errorf("a constrained request without speculation counted %+v, want a decode phase", r)
+	}
+	if r := runMasked(Local{Model: m, Pool: freshPool{m}, GrammarSpeculative: true}); r.Prefill != nil || r.Decode != nil {
+		t.Errorf("a constrained request with GrammarSpeculative counted %+v, want the speculative path's empty report", r)
+	}
+	if r := run(Local{Model: m, Pool: freshPool{m}, GrammarSpeculative: true}); r.Decode == nil {
+		t.Errorf("an unconstrained request with GrammarSpeculative counted %+v, want the plain path's decode phase", r)
 	}
 
 	f := &fakeMedia{hidden: 2}

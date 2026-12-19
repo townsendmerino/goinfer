@@ -107,7 +107,7 @@ type session struct {
 
 	draft *decoder.Model // optional speculative-decoding draft model (--draft)
 	specK int            // speculative draft length per verify pass
-	ngram bool           // --spec ngram: lossless n-gram (prompt-lookup) drafting, adaptive depth
+	ngram bool           // --spec ngram is in use: lossless n-gram (prompt-lookup) drafting, adaptive depth
 }
 
 // chatFlags is goinfer-chat's command line: the model-loading flags it shares with goinfer-serve
@@ -559,8 +559,9 @@ func configureSpeculation(s *session, cf *chatFlags, opts decoder.Options) {
 			fmt.Fprintln(os.Stderr, "error: --spec ngram and --draft are two ways to speculate; pick one")
 			os.Exit(2)
 		}
-		s.ngram = true
-		if why := s.model.NgramSpecDecline(); why != "" {
+		why := s.model.NgramSpecDecline()
+		s.ngram = why == "" // a model that cannot use it keeps its reasoning budget
+		if why != "" {
 			fmt.Fprintf(os.Stderr, "speculative decoding: n-gram asked for, not used (%s); using plain decode\n", why)
 		} else {
 			fmt.Fprintln(os.Stderr, "speculative decoding on (n-gram prompt lookup, adaptive depth) — output identical to plain decode")
