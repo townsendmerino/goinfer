@@ -1,0 +1,27 @@
+== turbo-longform before 2026-12-18 15:39:22 pressure=1 total = 2048.00M  used = 1205.50M  free = 842.50M  (encrypted) swapouts=4092454. load={ 4.61 4.65 4.73 }
+=== RUN   TestWhisperTurbo_longFormOnMetal
+    towers_real_test.go:368: on the CPU: 379 tokens, 24 segments, 4 windows in 43.249s (exploratory, one run)
+    towers_real_test.go:373: on Metal: the encoder's weights 2540195840 bytes, 2676899840 with its activations; the decoder 791370344 bytes
+    towers_real_test.go:368: on Metal: 379 tokens, 24 segments, 4 windows in 7.547s (exploratory, one run)
+--- PASS: TestWhisperTurbo_longFormOnMetal (52.92s)
+PASS
+ledger: 4 device(s) released in this run
+       52.96 real       214.40 user         2.83 sys
+         10650042368  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              723304  page reclaims
+                  17  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                3834  signals received
+                2033  voluntary context switches
+              196125  involuntary context switches
+       2566276894512  instructions retired
+        617037371776  cycles elapsed
+          6986163248  peak memory footprint
+== turbo-longform after rc=0 2026-12-18 15:40:16 pressure=1 total = 2048.00M  used = 1205.50M  free = 842.50M  (encrypted) swapouts=4092454. load={ 4.66 4.70 4.75 }
