@@ -133,9 +133,6 @@ func TestPrefillGateVsReference(t *testing.T) {
 		// Q05, Qwen2.5-Coder-0.5B (head dim 64): KS-D2's grade of the steel kernel at head dim 64, run only when
 		// GOINFER_METAL_GATE_MODELS names it; its references are TestPrefillGateReference's Q05 cell.
 		{"Q05", "GOINFER_METAL_MODEL_Q05", "$HOME/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf"},
-		// P3M, Phi-3 mini (head dim 96): the steel kernel's grade there, run at GOINFER_METAL_GATE_QUANT=q4k (int4 Phi-3 is not resident).
-		// Its confirmation cell is set B's K = 3900, whose references exist (docs/measurements/pf10-steel-hd96-gate-2026-12-18/README.md).
-		{"P3M", "GOINFER_METAL_MODEL_P3M", "$HOME/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf"},
 	}
 	// GOINFER_METAL_GATE_MODELS (comma-separated cell names) picks the models; unset runs S and D7, as before Q35.
 	gateModels := map[string]bool{"S": true, "D7": true}
@@ -147,11 +144,10 @@ func TestPrefillGateVsReference(t *testing.T) {
 	}
 	decisionKs := metalGateDecisionKs([]int{256, 512, 1024})
 	confirmKsByModel := map[string][]int{"S": {3900}, "Q05": {3900}}
-	confirmSetBKs := map[string][]int{"P3M": {3900}}
 	// GOINFER_METAL_GATE_CONFIRM=0 drops the confirmation cells, which never gate: a run deciding a short-K floor (A-P02)
 	// pools several candidate sets, one invocation each, and K = 3900's cell would cost minutes in every one of them.
 	if os.Getenv("GOINFER_METAL_GATE_CONFIRM") == "0" {
-		confirmKsByModel, confirmSetBKs = map[string][]int{}, map[string][]int{}
+		confirmKsByModel = map[string][]int{}
 	}
 
 	for _, mc := range models {
@@ -187,8 +183,6 @@ func TestPrefillGateVsReference(t *testing.T) {
 				prevMix := nativeInt4Mix
 				nativeInt4Mix = true
 				t.Cleanup(func() { nativeInt4Mix = prevMix })
-			case "q4k":
-				quant = q
 			}
 			m, err := decoder.Load(path, decoder.Options{Backend: "metal", Quant: quant, ResidentContext: metalCtxCapDefault})
 			if err != nil {
@@ -199,8 +193,8 @@ func TestPrefillGateVsReference(t *testing.T) {
 			if !ok {
 				t.Skipf("metal resident not built for this model")
 			}
-			if (quant == "int8int8") != rf.r.w8 || (quant == "int4mix") != rf.r.w8Attn || (quant == "q4k") != rf.r.q4kLane || !rf.r.prefillOK {
-				t.Fatalf("%s: native int8 %v, q4k lane %v, prefillOK %v: not the arm asked for", quant, rf.r.w8, rf.r.q4kLane, rf.r.prefillOK)
+			if (quant == "int8int8") != rf.r.w8 || (quant == "int4mix") != rf.r.w8Attn || !rf.r.prefillOK {
+				t.Fatalf("%s: native int8 %v, prefillOK %v: not the arm asked for", quant, rf.r.w8, rf.r.prefillOK)
 			}
 			// A .giw bundle carries no tokenizer: <pathEnv>_TOKENIZER names the .gguf it came from (default: the model path).
 			tokPath := os.Getenv(mc.pathEnv + "_TOKENIZER")
@@ -229,10 +223,6 @@ func TestPrefillGateVsReference(t *testing.T) {
 				aFiles := decoder.PrefillGatePromptSetFor("a")
 				runPrefillGateSet(t, rf, m, tk, mc.name, "a", aFiles,
 					refDirFor(home, "a"), []int{256, 1024}, confirmKsByModel[mc.name], false)
-			}
-
-			if ks := confirmSetBKs[mc.name]; len(ks) > 0 && primaryLabel != "b" {
-				runPrefillGateSet(t, rf, m, tk, mc.name, "b", decoder.PrefillGatePromptSetFor("b"), refDirFor(home, "b"), ks, nil, false)
 			}
 
 			if !shipped {
@@ -335,7 +325,7 @@ func runPrefillGateSet(t *testing.T, rf *metalResident, m *decoder.Model, tk *to
 		"critA(hardFlips fast<=exact+2*sqrt(exact))=%v (exact=%d fast=%d) "+
 		"critB(agree fast>=exact-2*sqrt(d)/N)=%v (exactAgree=%.2f%% fastAgree=%.2f%% d=%d N=%d) "+
 		"critC(KL pooled fast<=exact & fast lower on >=half prompts & no cell >1.1x)=%v "+
-		"(exactMeanKL=%.8f fastMeanKL=%.8f fastLowerPrompts=%d/%d ceilingOK=%v) — %s ===\n",
+		"(exactMeanKL=%.4f fastMeanKL=%.4f fastLowerPrompts=%d/%d ceilingOK=%v) — %s ===\n",
 		modelName, setLabel, role, decisionKs, len(decisionCells), pooled.n,
 		pooled.critA, pooled.exactHF, pooled.fastHF,
 		pooled.critB, pooled.exactAgreeRate*100, pooled.fastAgreeRate*100, pooled.d, pooled.n,
@@ -439,8 +429,8 @@ func runPrefillRefGateCellK(t *testing.T, rf *metalResident, m *decoder.Model, m
 				mismatch += " (" + refWhy + ")"
 			}
 		}
-		fmt.Printf("[ref-gate] %s set %q K=%d prompt %2d/%2d exact(agree=%.1f%% HF=%d/%d KL=%.8f) "+
-			"fast(agree=%.1f%% HF=%d/%d KL=%.8f) diff(agree=%+.1fpt KL=%+.8f) seedKL=%.4f%s elapsed=%s\n",
+		fmt.Printf("[ref-gate] %s set %q K=%d prompt %2d/%2d exact(agree=%.1f%% HF=%d/%d KL=%.4f) "+
+			"fast(agree=%.1f%% HF=%d/%d KL=%.4f) diff(agree=%+.1fpt KL=%+.4f) seedKL=%.4f%s elapsed=%s\n",
 			modelName, setLabel, K, pi+1, len(prompts),
 			res.exactMatchRate()*100, res.exactHF, res.contN, res.exactMeanKL,
 			res.fastMatchRate()*100, res.fastHF, res.contN, res.fastMeanKL,
@@ -454,8 +444,8 @@ func runPrefillRefGateCellK(t *testing.T, rf *metalResident, m *decoder.Model, m
 	cs.fastAgreeRate = float64(cs.fastMatch) / total
 
 	fmt.Printf("=== %s set %q K=%d cell SUMMARY (n=%d prompts, %d positions each, %d total): "+
-		"exact(agree=%.1f%% HF=%d meanKL=%.8f worstGap=%.3f%%) "+
-		"fast(agree=%.1f%% HF=%d meanKL=%.8f worstGap=%.3f%%) — reported, no per-cell veto\n",
+		"exact(agree=%.1f%% HF=%d meanKL=%.4f worstGap=%.3f%%) "+
+		"fast(agree=%.1f%% HF=%d meanKL=%.4f worstGap=%.3f%%) — reported, no per-cell veto\n",
 		modelName, setLabel, K, cs.n, cs.contN, int(total),
 		cs.exactAgreeRate*100, cs.exactHF, cs.exactMeanKL, cs.worstExactGap*100,
 		cs.fastAgreeRate*100, cs.fastHF, cs.fastMeanKL, cs.worstFastGap*100)
@@ -517,21 +507,6 @@ func poolCells(cells []*cellSummary) pooledStats {
 	return p
 }
 
-// checkFastArmKernel fails a q4k cell whose batched pass ran any attention kernel but the arm's on any layer.
-func checkFastArmKernel(t *testing.T, r *resident, ran map[string]int) {
-	t.Helper()
-	if !r.q4kLane {
-		return
-	}
-	want := "attention_prefill_fused"
-	if !prefillSteelAttnOff {
-		want = steelName(r.prefillGeom().hd)
-	}
-	if len(ran) != 1 || ran[want] < r.nL || ran[want]%r.nL != 0 {
-		t.Fatalf("VOID: the fast arm's attention launches are %v, want only %s, a multiple of %d layers", ran, want, r.nL)
-	}
-}
-
 type prefillRefCellResult struct {
 	seedKL                      float64 // KL(reference row 0 || prefill seed): the decode gate's prompt-identity check
 	contN                       int
@@ -588,14 +563,10 @@ func runPrefillRefCell(t *testing.T, rf *metalResident, m *decoder.Model, ids []
 	}
 	exactCont := teacherForceOnRef(t, rf, m, exactSeed, refTokens, K)
 
-	prefillAttnRanForTest = map[string]int{}
 	fastSeed, err := rf.PrefillLast(ctx, embs, 0)
-	ran := prefillAttnRanForTest
-	prefillAttnRanForTest = nil
 	if err != nil {
 		t.Fatalf("fast PrefillLast: %v", err)
 	}
-	checkFastArmKernel(t, rf.r, ran)
 	fastSeed = cloneF32(fastSeed)
 	fastCont := teacherForceOnRef(t, rf, m, fastSeed, refTokens, K)
 

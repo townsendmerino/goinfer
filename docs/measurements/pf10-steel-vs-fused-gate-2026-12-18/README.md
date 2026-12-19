@@ -98,3 +98,8 @@ nonsense at 3,244. With `--exact-prefill`, which reads the prompt one token at a
 - **What it does to this gate.** The CPU references load the same file and run full attention too, so the deep condition compared the kernels on output that is already broken (mean entropy 3.2 nats against about 1.6 at the short
   depths). It does show the fast kernel follows the reference arithmetic at that length about as well as today's. It does not show that sensible replies at 3,900 tokens are unharmed. The short condition is unaffected.
 - **What it does to the speed figure.** The time to first token at 3,890 tokens is real, but no one gets a usable reply from this file there. With a window applied, the prompt pass does different work and would need timing again.
+
+## Files
+
+`harness.patch` (the gate test, prompt set C and the reference test's Phi-3 cell; applies to `c5ea06b04`, and is not in the tree), `run-refs.sh`, `run-deep-queued.sh`, `run-gate.sh`, `run-gate-night.sh`, `p3m-setc-refs.sha256`
+(the references stay out of the repository), and the logs named above.
