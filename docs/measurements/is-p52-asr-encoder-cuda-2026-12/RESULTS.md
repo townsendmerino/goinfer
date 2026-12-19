@@ -4,7 +4,9 @@
 is. The diagnosis below finds the front end right and the bar unlucky; whether to merge over the failed gate is the maintainer's decision.
 
 RTX 2070 SUPER 8 GB, driver 620.70.06, Ryzen 9 5900XT (16 cores), 62 GB. `qwen3-asr-0.6b` from local disk, int4 decoder with an int8 head, float32 encoder, greedy. 73 LibriSpeech
-clips, 481 s of audio. Before is `main` at `bb8cbd991`.
+clips, 481 s of audio. Before is `main` at `bb8cbd991`, and `9976fc9d7` in the repeat.
+
+**The speed to quote is the repeat's:** 15 clips in 2.51 s instead of 9.32 s, against a `main` whose CPU encoder had become faster while this change was open.
 
 ## The profile: the CPU's conv front end was the encoder step
 
@@ -31,7 +33,7 @@ only its layers there, and it gives the front end's memory back if a long clip n
 **Batch size, chosen first by the registered rule:** 4 chunks. 73 clips took 2,631, 2,340, 2,057 and 2,003 ms at 1, 2, 4 and 8, the same in both orders; 4 is the smallest within 5% of
 the fastest. It holds 156 MB on the card (8 would hold 260).
 
-## The served run
+## The first served run
 
 `served_ab.py`, 10 pairs, A B B A, 15 clips a pass. No pass was void.
 
@@ -48,6 +50,22 @@ the fastest. It holds 156 MB on the card (8 would hold 260).
 `--ctx 4096`. Changing that is a change of default and is not made here.
 
 After this run the notice printed when a long clip sends the front end back to the CPU moved from the tower to the server. No computation changed.
+
+## The repeat against the newer `main` (Amendment 2)
+
+#1921 spread this encoder's CPU side over the cores, so the same 10 pairs ran again, this change merged with it. Loads were 3.4 to 7.3 at the passes' starts, under the void line of 8.0; no pass was void.
+
+| gate | before | after | read |
+|---|---|---|---|
+| G1 encoder step, median (range) | 7.33 s (7.17-7.40) | 0.543 s (0.540-0.547) | |
+| G1 whole pass, median (range) | 9.32 s (9.17-9.43) | 2.51 s (2.50-2.51) | 10 of 10 pairs faster: **met** |
+| G2 word errors of 1,150, not regraded | 51 | 58 | stays **FAILED** |
+| G3 default flags | 4 KV slots | 4 KV slots | **met** |
+| device memory, peak | 5,030 MiB | 5,186 MiB | reported |
+| host memory, peak (median) | 2,648 MiB | 2,083 MiB | reported |
+
+**The byte golden.** `TestTowerGolden_cuda` pins each tower's output bytes on this GPU and driver, and went red on Qwen3-ASR's one case, as it must when three stages move to the device. That one hash was recorded
+again; the other 20 are unchanged, and the same test reads the case at cosine 1.000000000 against the CPU, its largest difference 2.2e-6 of the RMS.
 
 ## The diagnosis (Amendment 1)
 
