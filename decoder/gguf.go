@@ -15,6 +15,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/decoder/config"
 	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
 )
 
@@ -38,6 +39,13 @@ func ggufConfig(g *gguf.GGUFFile) (*Config, error) {
 		return nil, errorOfKind(ErrUnsupportedModel, "%s", err)
 	}
 	return cfg, err
+}
+
+// notePhi3Window says that g lost its sliding window and cfg carries the released one.
+func notePhi3Window(g *gguf.GGUFFile, cfg *Config) {
+	if ggufconfig.Phi3WindowDefaulted(g, cfg) {
+		logs.Infof("%s", config.Phi3WindowNote)
+	}
 }
 
 // loadGGUFWeights parses a .gguf file and builds the weight bundle, mapping
@@ -104,6 +112,7 @@ func buildGGUFWeights(g *gguf.GGUFFile, quant quantMode, embedInt4, needCanonica
 	if err != nil {
 		return nil, err
 	}
+	notePhi3Window(g, cfg)
 	if err := ggufconfig.ValidateDims(cfg); err != nil {
 		return nil, err
 	}
@@ -147,6 +156,7 @@ func StreamTranscodeGGUF(ctx context.Context, path string, out io.Writer, quant 
 	// dropping any extra stop id from a sibling generation_config.json, and the stream would diverge from the resident bundle
 	// (TestStreamTranscodeMatchesResident byte-diffs the two).
 	giwcodec.FoldGenerationConfig(filepath.Dir(path), cfg)
+	notePhi3Window(g, cfg)
 	if err := ggufconfig.ValidateDims(cfg); err != nil {
 		return 0, err
 	}

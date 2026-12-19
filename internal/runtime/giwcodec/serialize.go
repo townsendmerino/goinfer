@@ -1,6 +1,7 @@
 package giwcodec
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -10,11 +11,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/decoder/config"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/families"
+	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 )
 
 // This file defines the binary format of an already-quantized *Weights bundle (a ".giw", goinfer weights), so the
@@ -334,14 +337,34 @@ func ReadHeadReader(data []byte) (*Reader, []byte, string, error) {
 		return nil, nil, "", &SerializeError{fmt.Sprintf("format v%d, this build reads v%d — delete the sidecar (it rebuilds) "+
 			"or rebuild with `go run ./cmd/prequant …`", v, Version)}
 	}
-	_ = r.Str() // id — stored for tooling, not validated here
+	id := r.Str() // the source's base name, stored for tooling and not validated
 	cfgJSON := r.BytesField()
 	bakedQuant := r.Str()
 	r.AlignHead()
 	if r.Err != nil {
 		return nil, nil, "", &SerializeError{"truncated header"}
 	}
+	cfgJSON, r.Phi3WindowDefaulted = phi3WindowConfig(id, cfgJSON)
 	return r, cfgJSON, bakedQuant, nil
+}
+
+// phi3WindowConfig is the Config JSON of a bundle whose source was id, with the sliding window of a Phi-3 4k GGUF filled in, and
+// whether it filled it. A bundle written before the GGUF reader read the window records 0 for it, so without this an existing
+// sidecar would keep full attention, and every reader of a head would need the same correction. Only a GGUF source
+// qualifies: a config.json that records no window has none.
+func phi3WindowConfig(id string, cfgJSON []byte) ([]byte, bool) {
+	if !strings.HasSuffix(strings.ToLower(id), ".gguf") || !bytes.Contains(cfgJSON, []byte(`"model_type":"phi3"`)) {
+		return cfgJSON, false
+	}
+	var cfg config.Config
+	if err := json.Unmarshal(cfgJSON, &cfg); err != nil || !config.DefaultPhi3Window(&cfg) {
+		return cfgJSON, false // a config that does not parse is the caller's error to report
+	}
+	fixed, err := json.Marshal(cfg)
+	if err != nil {
+		return cfgJSON, false
+	}
+	return fixed, true
 }
 
 // FoldGenerationConfig resolves cfg's EOS set against dir's generation_config.json (config.ResolveEOSIDs), writes it back into
@@ -475,6 +498,9 @@ func WalkSerializedWeights(data []byte, crcAlreadyVerified bool, beforeWalk func
 	arch, _, err := families.Resolve(&cfg)
 	if err != nil {
 		return nil, &SerializeError{"arch: " + err.Error()}
+	}
+	if r.Phi3WindowDefaulted && !scan {
+		logs.Infof("%s", config.Phi3WindowNote)
 	}
 	r.Arch = arch // gates the gemma4 model-level inputs and per-layer tail
 	if beforeWalk != nil {
