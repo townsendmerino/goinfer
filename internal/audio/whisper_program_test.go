@@ -28,7 +28,7 @@ func TestWhisperWalkBlock_refusesMisroutedOps(t *testing.T) {
 					err = errRan
 				}
 			}()
-			return e.walkBlock(vision.TowerBlock{c.Op}, ly, make([]float32, 4*hidden), 4, 4, new(whisperBuffers))
+			return e.walkBlock(vision.TowerBlock{c.Op}, ly, make([]float32, 4*hidden), 4, 4)
 		}()
 		switch {
 		case errors.Is(err, errRan):
@@ -97,8 +97,7 @@ func TestWhisperWalkBlock_postNormMatchesReference(t *testing.T) {
 	q := linear(want, ly.qW, ly.qB, n, D, D)
 	k := linear(want, ly.kW, make([]float32, D), n, D, D)
 	v := linear(want, ly.vW, ly.vB, n, D, D)
-	att := make([]float32, n*D)
-	e.attend(att, q, k, v, n, n, float32(1/math.Sqrt(float64(D/heads))), new(whisperBuffers))
+	att := e.attend(q, k, v, n, n, float32(1/math.Sqrt(float64(D/heads))))
 	a := linear(att, ly.oW, ly.oB, n, D, D)
 	for i := range want {
 		want[i] += a[i]
@@ -113,73 +112,12 @@ func TestWhisperWalkBlock_postNormMatchesReference(t *testing.T) {
 	layerNorm(want, ly.ln2W, ly.ln2B, n, D)
 
 	got := slices.Clone(h0)
-	if err := e.walkBlock(whisperPostNormProgram(e.Cfg), ly, got, n, n, new(whisperBuffers)); err != nil {
+	if err := e.walkBlock(whisperPostNormProgram(e.Cfg), ly, got, n, n); err != nil {
 		t.Fatal(err)
 	}
 	for i := range want {
 		if math.Float32bits(got[i]) != math.Float32bits(want[i]) {
 			t.Fatalf("value %d: walked %v, reference %v (and the rest may differ)", i, got[i], want[i])
-		}
-	}
-}
-
-// TestWhisperWalkBlock_usedBuffersChangeNothing: a layer walked over buffers that an earlier, longer input left full of other values gives the bits it gives over
-// new ones, and a register the block reads before writing it is zeros in both.
-func TestWhisperWalkBlock_usedBuffersChangeNothing(t *testing.T) {
-	const D, F, heads = 8, 16, 2
-	e := &WhisperEncoder{Cfg: WhisperEncoderConfig{DModel: D, FFN: F, Heads: heads}}
-	r := rand.New(rand.NewPCG(51, 5))
-	rnd := func(k int) []float32 {
-		v := make([]float32, k)
-		for i := range v {
-			v[i] = r.Float32()*2 - 1
-		}
-		return v
-	}
-	ly := &whisperLayer{ln1W: rnd(D), ln1B: rnd(D), ln2W: rnd(D), ln2B: rnd(D), qW: rnd(D * D), qB: rnd(D), kW: rnd(D * D), vW: rnd(D * D), vB: rnd(D),
-		oW: rnd(D * D), oB: rnd(D), fc1W: rnd(F * D), fc1B: rnd(F), fc2W: rnd(D * F), fc2B: rnd(D)}
-	noValues := vision.TowerBlock{ // attention with q, k and v never written: zeros, so x gains only the output projection's bias
-		{Kind: vision.TowerAttention, Out: vision.TowerCtx, Scale: 0.5},
-		{Kind: vision.TowerLinearAdd, In: vision.TowerCtx, Out: vision.TowerX, W: vision.TowerWO},
-	}
-	sameReg := vision.TowerBlock{ // a projection and a norm over the register they read
-		{Kind: vision.TowerNorm, In: vision.TowerX, Out: vision.TowerX, W: vision.TowerNorm1, Form: vision.TowerLayerNorm, Eps: whisperLayerNormEps},
-		{Kind: vision.TowerLinear, In: vision.TowerX, Out: vision.TowerX, W: vision.TowerWQ},
-	}
-	for _, c := range []struct {
-		name string
-		prog vision.TowerBlock
-	}{{"the encoder's program", WhisperProgram(e.Cfg)}, {"the post-norm program", whisperPostNormProgram(e.Cfg)}, {"registers never written", noValues}, {"one register in and out", sameReg}} {
-		const n = 6
-		h := rnd(n * D)
-		used := new(whisperBuffers)
-		if err := e.walkBlock(WhisperProgram(e.Cfg), ly, rnd(2*n*D), 2*n, 2*n, used); err != nil {
-			t.Fatal(err)
-		}
-		got, want := slices.Clone(h), slices.Clone(h)
-		if err := e.walkBlock(c.prog, ly, want, n, n, new(whisperBuffers)); err != nil {
-			t.Fatal(err)
-		}
-		if err := e.walkBlock(c.prog, ly, got, n, n, used); err != nil {
-			t.Fatal(err)
-		}
-		for i := range want {
-			if math.Float32bits(got[i]) != math.Float32bits(want[i]) {
-				t.Fatalf("%s: value %d: %v over used buffers, %v over new ones", c.name, i, got[i], want[i])
-			}
-		}
-		if c.name == "one register in and out" {
-			layerNorm(h, ly.ln1W, ly.ln1B, n, D)
-			if by := linear(h, ly.qW, ly.qB, n, D, D); !slices.Equal(want, by) {
-				t.Fatalf("%s: %v, want %v", c.name, want, by)
-			}
-		}
-		if c.name == "registers never written" {
-			for i := range want {
-				if want[i] != h[i]+ly.oB[i%D] {
-					t.Fatalf("%s: value %d: %v, want %v plus the bias %v", c.name, i, want[i], h[i], ly.oB[i%D])
-				}
-			}
 		}
 	}
 }
