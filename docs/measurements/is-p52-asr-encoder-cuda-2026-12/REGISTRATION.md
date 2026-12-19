@@ -40,3 +40,13 @@ decoder, and the 51 is one draw from the same spread. If 58 is above all ten, th
 failed G2 is the maintainer's decision.
 
 **Cost.** About 5 minutes under the exclusive lock.
+
+## Amendment 2, 2026-12-18, before its run
+
+**Why.** Before this change merged, `main` took #1921, which spreads Qwen3-ASR's CPU encoder over the cores with the same bits. The front end this change replaces is faster than the one measured above, so
+the speed is read again against `main` at `9976fc9d7`, with this change merged on top of it.
+
+**The run.** `served_ab.py` unchanged, the same 10 pairs. G1 and G3 are graded as registered, and this reading is the one quoted. G2's verdict stays FAIL: the word errors are printed again and reported,
+not regraded. If G1 fails here, the change does not merge.
+
+**Cost.** About 5 minutes under the exclusive lock.
