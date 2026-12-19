@@ -8,11 +8,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"testing"
 	"unsafe"
 
+	"github.com/townsendmerino/aikit/v2/linalg"
 	"github.com/townsendmerino/goinfer/backend/metal/internal/gpudev"
 	"github.com/townsendmerino/goinfer/decoder"
 )
@@ -347,16 +347,18 @@ func TestChainEmbed_metalHoldsNoSecondTable(t *testing.T) {
 			if b := greedyForTest(t, m2, prompt, n); !slices.Equal(b, got) {
 				t.Errorf("a second model's tokens %v, want %v", b, got)
 			}
-			w := m.Weights()
-			mapped := func() bool { return !reflect.ValueOf(w).Elem().FieldByName("embedMap").IsNil() }
-			if !mapped() {
+			if r.chainEmbPages == nil {
 				t.Error("the table has no mapping of its own while the model is open")
 			}
+			w, codes := m.Weights(), slices.Clone(q8)
 			if err := m.Close(); err != nil {
 				t.Fatal(err)
 			}
-			if mapped() {
+			if r.chainEmbPages != nil {
 				t.Error("Close left the table mapped")
+			}
+			if back, _, _, ok := w.Embed.Int8(); !ok || !slices.Equal(back, codes) || unsafe.Pointer(&back[0]) == unsafe.Pointer(&q8[0]) {
+				t.Error("Close did not put the table back on the heap unchanged")
 			}
 			if err := exec.Command("/usr/bin/true").Run(); err != nil {
 				t.Fatalf("a child process with the table bound: %v", err)
@@ -404,5 +406,43 @@ func TestChainEmbed_closeWhileGenerating(t *testing.T) {
 		if a.r.chainServed == 0 {
 			t.Fatal("the greedy chain served no token before Close")
 		}
+	}
+}
+
+// TestMapInt8_movesTheTableAndBack: the codes, scales and shape are unchanged by the move and by the way back, the mapped codes
+// start whole pages, and a matrix of another kind is left alone.
+func TestMapInt8_movesTheTableAndBack(t *testing.T) {
+	const rows, cols = 301, 64 // not a whole number of pages
+	q8, scales := make([]int8, rows*cols), make([]float32, rows)
+	for i := range q8 {
+		q8[i] = int8(i*7 + i/251)
+	}
+	for i := range scales {
+		scales[i] = float32(i) / 3
+	}
+	want := slices.Clone(q8)
+	w := linalg.WrapInt8(q8, scales, rows, cols, true)
+	same := func(when string) {
+		t.Helper()
+		got, sc, w8a8, ok := w.Int8()
+		if !ok || !w8a8 || !slices.Equal(got, want) || !slices.Equal(sc, scales) || w.Rows() != rows || w.Cols() != cols {
+			t.Errorf("%s the table is not the loader's", when)
+		}
+	}
+	pages, err := mapInt8(&w)
+	if err != nil || pages == nil {
+		t.Fatalf("mapInt8: %d bytes, %v", len(pages), err)
+	}
+	same("mapped,")
+	got, _, _, _ := w.Int8()
+	if p := os.Getpagesize(); unsafe.Pointer(&got[0]) != unsafe.Pointer(&pages[0]) || uintptr(unsafe.Pointer(&pages[0]))%uintptr(p) != 0 || len(pages)%p != 0 {
+		t.Errorf("the codes do not start whole pages: %p in %p + %d", &got[0], &pages[0], len(pages))
+	}
+	unmapInt8(&w, pages)
+	same("unmapped,")
+
+	f := linalg.WrapF32(make([]float32, 8), 2, 4)
+	if pages, err := mapInt8(&f); pages != nil || err != nil {
+		t.Errorf("an f32 table was mapped: %d bytes, %v", len(pages), err)
 	}
 }

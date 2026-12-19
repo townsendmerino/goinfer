@@ -145,19 +145,16 @@ func (r *resident) chainEmbedTable() (Buffer, Buffer, string) {
 
 // shareChainEmbed gives an untied model's int8 embedding table a mapping of its own, so chainEmbedTable binds the table the host
 // reads rather than copying it. A table in .giw bytes is left there: it binds from the file's mapping, and moving it would add its
-// bytes to the process. GOINFER_METAL_ALIAS=0 keeps the copy. It replaces the model's table, so only the build calls it, before
-// the resident is published.
+// bytes to the process. GOINFER_METAL_ALIAS=0 keeps the copy. It replaces the model's table, so only the build calls it, as its
+// last step; Close puts the table back.
 func (r *resident) shareChainEmbed(m residentModel) {
 	w := m.Weights()
 	if giw := len(w.Backing) > 0 && !w.HasSharedGGUFMap(); giw || r.lmTied || m.GiwPath() != "" || modelKnob(m, "GOINFER_METAL_ALIAS") == "0" || r.greedyChainWhyNot() != "" {
 		return
 	}
-	pages, ok, err := w.MapEmbed()
-	if err != nil {
+	var err error
+	if r.chainEmbPages, err = mapInt8(r.embed); err != nil {
 		logs.Warnf("metal: the greedy chain will copy the embedding table: %v", err)
-	}
-	if ok {
-		r.chainEmbPages = pages
 	}
 }
 

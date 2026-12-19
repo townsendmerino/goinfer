@@ -692,7 +692,6 @@ func (m *Model) Close() error {
 		_ = m.resident.Close()
 		m.resident = nil
 	}
-	m.w.UnmapEmbed() // after the resident, whose buffers may be over it
 	m.releaseKQuantFile()
 	if m.w != nil && m.w.GGUF != nil { // the native experts' or direct K-quant mapping: unmapped only here, after every reader has ended
 		_ = m.w.GGUF.Close()
