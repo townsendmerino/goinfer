@@ -1,0 +1,1 @@
+2026-12-18 ~19:57 PST, llama.cpp 0.3.0 build 10621 c1d0e7a00, same GGUF, -c 4096, greedy, same questions (p05): 864 and 2,247 tokens sensible; 2,595 = 48 newlines; 3,244 = '000s.100s.\n-10001001.1.1.000001000000s \n0, \n\n100'. Same break points as goinfer.

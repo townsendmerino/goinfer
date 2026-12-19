@@ -1,0 +1,44 @@
+19:30:31 [    4s] calibrated document 0 512 -> 510
+19:30:32 [    6s] calibrated document 1 512 -> 513
+19:30:35 [    8s] calibrated document 2 512 -> 514
+19:30:59 [   32s] calibrated document 3 3900 -> 3889
+19:31:24 [   58s] calibrated document 4 3900 -> 3893
+19:31:50 [   83s] calibrated document 5 3900 -> 3884
+19:31:50 [   83s] cell 1 arm A load1 1.56 reclaimable 10.73 GiB
+19:31:57 [   90s]   512 doc 0: prompt 510 cached 0 ttft 1.719 s decode 35.67 tok/s, 64 tokens
+19:32:01 [   94s]   512 doc 1: prompt 513 cached 0 ttft 1.723 s decode 35.52 tok/s, 64 tokens
+19:32:04 [   97s]   512 doc 2: prompt 514 cached 0 ttft 1.726 s decode 35.34 tok/s, 64 tokens
+19:32:31 [  124s]   3900 doc 3: prompt 3889 cached 0 ttft 24.155 s decode 28.06 tok/s, 64 tokens
+19:32:58 [  151s]   3900 doc 4: prompt 3893 cached 0 ttft 24.517 s decode 27.35 tok/s, 64 tokens
+19:33:24 [  177s]   3900 doc 5: prompt 3884 cached 0 ttft 24.380 s decode 26.62 tok/s, 64 tokens
+19:33:24 [  178s]   peak 7424 MB load1 at end 1.9
+19:33:25 [  178s] cell 2 arm B load1 1.9 reclaimable 11.21 GiB
+19:33:31 [  184s]   512 doc 0: prompt 510 cached 0 ttft 1.481 s decode 36.10 tok/s, 64 tokens
+19:33:34 [  187s]   512 doc 1: prompt 513 cached 0 ttft 1.476 s decode 36.43 tok/s, 64 tokens
+19:33:38 [  191s]   512 doc 2: prompt 514 cached 0 ttft 1.468 s decode 35.25 tok/s, 64 tokens
+19:33:52 [  205s]   3900 doc 3: prompt 3889 cached 0 ttft 12.248 s decode 28.04 tok/s, 64 tokens
+19:34:07 [  220s]   3900 doc 4: prompt 3893 cached 0 ttft 12.898 s decode 28.14 tok/s, 64 tokens
+19:34:23 [  236s]   3900 doc 5: prompt 3884 cached 0 ttft 13.433 s decode 27.25 tok/s, 64 tokens
+19:34:23 [  236s]   peak 7400 MB load1 at end 1.78
+19:34:23 [  236s] cell 3 arm B load1 1.78 reclaimable 11.13 GiB
+19:34:30 [  243s]   512 doc 0: prompt 510 cached 0 ttft 1.452 s decode 36.19 tok/s, 64 tokens
+19:34:33 [  246s]   512 doc 1: prompt 513 cached 0 ttft 1.454 s decode 36.41 tok/s, 64 tokens
+19:34:36 [  249s]   512 doc 2: prompt 514 cached 0 ttft 1.459 s decode 35.34 tok/s, 64 tokens
+19:34:51 [  264s]   3900 doc 3: prompt 3889 cached 0 ttft 12.079 s decode 27.63 tok/s, 64 tokens
+19:35:06 [  279s]   3900 doc 4: prompt 3893 cached 0 ttft 12.811 s decode 27.60 tok/s, 64 tokens
+19:35:21 [  294s]   3900 doc 5: prompt 3884 cached 0 ttft 13.163 s decode 27.32 tok/s, 64 tokens
+19:35:21 [  294s]   peak 7302 MB load1 at end 1.44
+19:35:21 [  295s] cell 4 arm A load1 1.44 reclaimable 11.39 GiB
+19:35:28 [  301s]   512 doc 0: prompt 510 cached 0 ttft 1.660 s decode 36.41 tok/s, 64 tokens
+19:35:32 [  305s]   512 doc 1: prompt 513 cached 0 ttft 1.679 s decode 35.23 tok/s, 64 tokens
+19:35:35 [  308s]   512 doc 2: prompt 514 cached 0 ttft 1.666 s decode 35.95 tok/s, 64 tokens
+19:36:00 [  333s]   3900 doc 3: prompt 3889 cached 0 ttft 22.660 s decode 27.85 tok/s, 64 tokens
+19:36:26 [  360s]   3900 doc 4: prompt 3893 cached 0 ttft 23.984 s decode 28.16 tok/s, 64 tokens
+19:36:53 [  386s]   3900 doc 5: prompt 3884 cached 0 ttft 24.077 s decode 27.38 tok/s, 64 tokens
+19:36:53 [  386s]   peak 7243 MB load1 at end 1.04
+  512 ttft_s        main    1.699 change    1.463 change/main 0.861 | change lower in 6/6 pairs
+  512 decode_tok_s  main   35.591 change   36.146 change/main 1.016 | change lower in 3/6 pairs
+ 3900 ttft_s        main   24.116 change   12.854 change/main 0.533 | change lower in 6/6 pairs
+ 3900 decode_tok_s  main   27.618 change   27.618 change/main 1.000 | change lower in 4/6 pairs
+same 64-token text on both arms: 6 of 6
+peak footprint: [('A', '7424 MB'), ('B', '7400 MB'), ('B', '7302 MB'), ('A', '7243 MB')] void cells: 0
