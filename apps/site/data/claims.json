@@ -506,7 +506,7 @@
       "ratio_raw": "0.490",
       "ratio": "0.49\u00d7",
       "verdict": "behind",
-      "why": "",
+      "why": "Phi-3-mini figures at prompts past 2,047 tokens were measured with full attention, on a file that omits the model's 2,047-token window and whose replies break down at that length; they have not been re-measured with the window.",
       "date": "2026-12-04",
       "source": {
         "path": "docs/measurements/ks13-x86-peers-2026-12-04/README.md",
