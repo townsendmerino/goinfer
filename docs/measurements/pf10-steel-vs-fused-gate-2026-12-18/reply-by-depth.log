@@ -1,0 +1,18 @@
+## unchanged build, default prompt pass: prompt tokens, start of the greedy reply
+864 ' The text above provides an analysis of the tokenizing costs associated with a forward-architecture baseline, specifically focusing on the tokenization process within a s'
+1583 ' The text provides an exploratory analysis of the tokenizing costs associated with a forward-architecture baseline, specifically focusing on the tokenizer used in the Qwe'
+1771 ' The text above discusses an exploratory analysis of the tokenizing costs and CPU decoding reasons for different families in a forward-architecture baseline, specifically'
+1909 ' The provided text outlines an exploratory analysis of the computational costs associated with tokenizing prompts in a forward-architecture baseline system, specifically '
+2052 ' The text above discusses an exploratory analysis of the forward-architecture baseline for tokenizing prompts, focusing on the cost of tokenization and the reasons why ea'
+2247 " The text above provides an overview of the forward-arch baseline architecture, discussing the tokenizer's performance on an agent-sized prompt, and the reasons why each "
+2595 '\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n'
+3244 '000s.100s.\n [10001001.1.1.000001000000s (10s, but10s.'
+## unchanged build, --exact-prefill
+864 ' The text above provides an analysis of the tokenizing costs associated with a forward-architecture baseline, specifically focusing on the tokenization process within a s'
+1583 ' The text provides an exploratory analysis of the tokenizing costs associated with a forward-architecture baseline, specifically focusing on the tokenizer used in the Qwe'
+1771 ' The text above discusses an exploratory analysis of the tokenizing costs and CPU decoding reasons for different families in a forward-architecture baseline, specifically'
+1909 ' The provided text outlines an exploratory analysis of the computational costs associated with tokenizing prompts in a forward-architecture baseline system, specifically '
+2052 ' The text above discusses an exploratory analysis of the forward-architecture baseline for tokenizing prompts, focusing on the cost of tokenization and the reasons why ea'
+2247 " The text above provides an overview of the forward-arch baseline architecture, discussing the tokenizer's performance on an agent-sized prompt, and the reasons why each "
+2595 '\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n'
+3244 '000s.100s.\n [10001001.1.1.000001000000s (10s, but10s.'

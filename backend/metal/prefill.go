@@ -440,7 +440,9 @@ func (r *resident) prefillAttnKernels() (fused, steel bool) {
 }
 
 // steelHeadDim reports whether attention_prefill_steel runs a layer of head dim hd. The kernel is built at 64, 80, 96 and
-// 128, but a head dim is admitted only after a model at it passes set A's pooled gate, as 128, 96 and 64 have.
+// 128, but a head dim is admitted only after a model at it passes a fidelity gate: set A's pooled gate for 128 and 64
+// (docs/measurements/metal-prefill-attn-2026-09-27.md, ks-night-2026-10/README.md), and for 96 the direct gate against
+// attention_prefill_fused (pf10-steel-vs-fused-gate-2026-12-18/README.md).
 func steelHeadDim(hd int) bool { return hd == 128 || hd == 96 || hd == 64 }
 
 // steelName is steelFor's kernel name.
