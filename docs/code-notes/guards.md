@@ -93,7 +93,7 @@ an idle disk partition): the serving guard tripped on each of PSI, swap-out and 
 cleared by itself after about 30 s of calm and the next request got a 200; with no hog, or one that fitted, there was no trip. All of that swap went to
 zram, so the I/O-rate trips were shown on RAM-backed swap, not on disk
 (`docs/measurements/pt19-linux-pressure-2026-12-18/README.md`, which also records two findings: a neighbour's swapping to
-zram closed a healthy server, since fixed ("What trips"), and a server slowed about 8x read only 6.9% PSI, not acted on).
+zram closed a healthy server, since fixed and shown fixed in its run 3 ("What trips"), and a server slowed about 8x read only 6.9% PSI, not acted on).
 
 ## History
 
