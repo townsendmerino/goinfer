@@ -667,6 +667,26 @@ var suite = []kernel{
 		}
 	}},
 
+	{"linalg.WeightMat(q8_0).MatmulBTInto", func(s *sink, g *gen) {
+		q8_0 := ggmlTypeByName("Q8_0")
+		for _, thr := range thresholds {
+			for _, K := range []int{32, 96, 256, 2304} {
+				for _, M := range mLarge {
+					for _, N := range []int{1, 2, 3, 4, 5, 8, 9, 17} {
+						wm, err := linalg.WrapQ8_0(g.blocks(q8_0, N*K/32), N, K)
+						if err != nil {
+							panic(err)
+						}
+						a, dst := g.vec(M*K, 1), make([]float32, M*N)
+						wm.MatmulBTInto(workspace(thr, 0), a, dst, M)
+						s.tag("mm", thr, M, K, N)
+						s.f32(dst)
+					}
+				}
+			}
+		}
+	}},
+
 	// attention
 	{"linalg.MatmulQKAcc64", func(s *sink, g *gen) {
 		for _, hd := range headDims() {

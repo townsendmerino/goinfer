@@ -39,9 +39,10 @@ func lowBitRows(g *gguf.GGUFFile, name string) (kind linalg.Kind, dims []int, ra
 
 // storedMats builds the projections a load keeps as the file's blocks.
 type storedMats struct {
-	alias       *ggufAlias
-	scales      *ggufScales
-	dense, kq56 bool // Options.NativeDense; q4kNative56
+	alias  *ggufAlias
+	scales *ggufScales
+	dense  bool // Options.NativeDense
+	keep   q4kKeeps
 }
 
 // storedMat is tensor name's output rows [0, out) as stored, with ok set, or ok false when the caller is to quantize them at mode.
@@ -53,7 +54,7 @@ func (s *storedMats) storedMat(name string, out, in int, m QuantMode, rowSrc fun
 	if wm, ok, err = nativeDenseMat(s.dense, s.alias, name, out, in, rowSrc); ok || err != nil || m != QuantQ4K {
 		return wm, m, false, ok, err
 	}
-	wm, ok, err = q4kMat(s.alias, name, out, in, rowSrc, s.kq56)
+	wm, ok, err = q4kMat(s.alias, name, out, in, rowSrc, s.keep)
 	return wm, QuantInt8I8, true, ok, err
 }
 
@@ -115,4 +116,20 @@ func checkNativeDenseLoad(src, backend string, stream, on bool) error {
 		return errors.New("decoder: NativeDense does not combine with StreamWeights, which pages a .giw's int8 and int4 weights")
 	}
 	return nil
+}
+
+// Q4KKeptBytes is a dense projection's resident bytes under q4k when the GGUF stores it as Q4_K, or as Q8_0 and the load
+// keeps that (q80): its blocks as they are. ok is false for any other tensor. It only slices the mapping, so no tensor data is read.
+func Q4KKeptBytes(g *gguf.GGUFFile, name string, dims []int, q80 bool) (float64, bool) {
+	if len(dims) != 2 || dims[0]%32 != 0 || !IsDenseProj(name) {
+		return 0, false
+	}
+	_, raw, ok, err := g.Q4KRaw(name)
+	if err == nil && !ok && q80 {
+		_, raw, ok, err = g.Q8_0Raw(name)
+	}
+	if err != nil || !ok {
+		return 0, false
+	}
+	return float64(len(raw)), true
 }
