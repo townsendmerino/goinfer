@@ -11,9 +11,15 @@ that harness's own loop; it adds the ungraded passes, reads where each pass ran,
 
 ## The build
 
-Two binaries (`-tags cuda`, and untagged for the CPU) built from the head of `main` just before the run. **It must contain #1927 (Whisper turbo in float16 on this card) and #1929
-(Qwen3-ASR's whole encoder on CUDA)**; #1898, #1910, #1907 and #1921 are already in. A second CPU fix, which spreads the one-core steps of Whisper's encoder over the cores, is included
-if it has merged by 01:00 PST; the results say whether it is in.
+**Amended 2026-12-18, 23:05 PST, before any cell ran: two sessions, split by backend,** so that the CPU cells are measured once, after a CPU fix that is about to merge. Each session builds its own
+binary from the head of `main` just before it starts, and every row names its commit.
+
+- **Session A, the CUDA cells, then Voxtral:** the night of 2026-12-18/19. Its build (`-tags cuda`) **must contain #1927 (Whisper turbo in float16 on this card) and #1929 (Qwen3-ASR's whole
+  encoder on CUDA)**; both are merged.
+- **Session B, the CPU cells, then the 8-thread passes:** once the second CPU fix has merged (it spreads the one-core steps of Whisper's encoder over the cores), or from 09:00 PST on 2026-12-19 without it. The
+  results say whether it is in. The build is untagged.
+
+Each cell's four passes stay in one session. Session A may be graded and published first.
 
 ## The six graded cells, each goinfer, peer, peer, goinfer, in this order
 
@@ -41,8 +47,8 @@ no band and don't replace a graded row.
   fails. If a graded pass fails it, the cell is published as what it was and is not re-run with other flags.
 - **Void** (IS-B6's): a 1-minute load over 8.0, `MemAvailable` under the fit need plus 2 GB, over 2.0 cores of outside load, or the swap guard halting the server. A void pass runs once more after
   its cell; both are listed, and it is never averaged.
-- **Stopping rule.** One session of the passes above; no re-run to move a band. A crash or an error is recorded as such. If the harness or the box fails before any graded pass is read, the run may
-  start again, and the lost one is listed. If it would pass 06:30 PST it splits by backend, each cell's four passes whole.
+- **Stopping rule.** One run of each session; no re-run to move a band. A crash or an error is recorded as such. If the harness or the box fails before any graded pass of a session is read, that session
+  may start again, and the lost one is listed.
 
 ## What each outcome means
 
@@ -51,7 +57,7 @@ opens nothing. No default and no guard changes.
 
 ## Cost and tier
 
-- **Tier:** testing tier 2, because the numbers are published and only a served run against the peers gives them. At night, because the box is in use by day.
+- **Tier:** testing tier 2, because the numbers are published and only a served run against the peers gives them. Session A at night, session B by night or day; the void rule is the same for both.
 - **Instrument:** IS-B6's served harness. **Stopping rule:** above.
-- **Expected wall time: about 100 minutes** from IS-B6's pass times and the fixes' records: preflight 3; CUDA cells 6; CPU cells 65 (turbo 45 of it); ungraded 17; waits for the load to settle 10. Budget 150. A one-clip
-  dry run goes first.
+- **Expected wall time,** from IS-B6's pass times and the fixes' records: session A about 15 minutes (preflight 2, graded cells 6, Voxtral 3, settling 4), budget 40; session B about 90 (preflight 1, graded cells 65, of
+  which turbo is 45, the 8-thread passes 14, settling 10), budget 140. A one-clip dry run goes before each.
