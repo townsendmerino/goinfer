@@ -1,5 +1,7 @@
 # Voxtral's real encoder and whisper-large-v3-turbo on Metal
 
+<!-- citations-at: c5ea06b04 -->
+
 **Read 2026-12-18: every check passes.** Voxtral's real encoder matches the CPU's at worst cosine 0.999999594, and turbo with
 both halves on Metal gives the CPU's tokens on ten clips and on about 100 s of speech. The weights stayed on the device. Two earlier
 tries did not fit and are below, with one thing they showed about the memory guard.
