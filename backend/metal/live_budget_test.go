@@ -87,7 +87,10 @@ func TestCkptRoom_countsSlotsAndStep(t *testing.T) {
 	requireMetal(t)
 	var got ckptRoom
 	saved := ckptFits
-	ckptFits = func(_ residentModel, _ metalCtxPlan, _ int64, room ckptRoom) (bool, string) { got = room; return true, "" }
+	ckptFits = func(_ residentModel, _ metalCtxPlan, _ int64, room ckptRoom) (bool, string) {
+		got = room
+		return true, ""
+	}
 	defer func() { ckptFits = saved }()
 	const free = int64(1 << 30)
 	liveMachine(t, free, 1<<20)
