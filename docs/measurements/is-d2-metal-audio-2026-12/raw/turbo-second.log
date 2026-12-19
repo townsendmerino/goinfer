@@ -1,0 +1,38 @@
+== turbo-second before 2026-12-18 15:38:25 pressure=1 total = 2048.00M  used = 1205.50M  free = 842.50M  (encrypted) swapouts=4092454. load={ 4.35 4.58 4.72 }
+=== RUN   TestWhisperTurbo_tokensOnMetal
+=== RUN   TestWhisperTurbo_tokensOnMetal/second
+[turbo cpu     9s, ~38s left] 1/5 1272-128104-0005: <|en|> " It is obviously unnecessary for us to point out how luminous these criticisms are, how delicate an expression."
+[turbo cpu    19s, ~28s left] 2/5 1272-128104-0006: <|en|> " On the general principles of art, Mr. Quilter writes with equal lucidity."
+[turbo cpu    28s, ~19s left] 3/5 1272-128104-0007: <|en|> " Painting, he tells us, is of a different quality to mathematics and Finnish in art is adding more fact."
+[turbo cpu    37s, ~9s left] 4/5 1272-128104-0008: <|en|> " As for etchings, they are of two kinds, British and foreign."
+[turbo cpu    47s, ~0s left] 5/5 1272-128104-0009: <|en|> " he laments most bitterly the divorce that has been made between decorative art and what we usually call pictures makes a customary appeal to the last judgment and reminds us that in the great days of art michelangelo was the furnishing upholsterer"
+    towers_real_test.go:313: on Metal: the encoder's weights 2540195840 bytes, 2676899840 with its activations; the decoder 791370344 bytes
+[turbo metal     1s, ~6s left] 1/5 1272-128104-0005: <|en|> " It is obviously unnecessary for us to point out how luminous these criticisms are, how delicate an expression."
+[turbo metal     3s, ~4s left] 2/5 1272-128104-0006: <|en|> " On the general principles of art, Mr. Quilter writes with equal lucidity."
+[turbo metal     4s, ~3s left] 3/5 1272-128104-0007: <|en|> " Painting, he tells us, is of a different quality to mathematics and Finnish in art is adding more fact."
+[turbo metal     6s, ~1s left] 4/5 1272-128104-0008: <|en|> " As for etchings, they are of two kinds, British and foreign."
+[turbo metal     7s, ~0s left] 5/5 1272-128104-0009: <|en|> " he laments most bitterly the divorce that has been made between decorative art and what we usually call pictures makes a customary appeal to the last judgment and reminds us that in the great days of art michelangelo was the furnishing upholsterer"
+    towers_real_test.go:326: turbo, both halves on Metal: the CPU's tokens on 5 of 5 clips
+--- PASS: TestWhisperTurbo_tokensOnMetal (56.40s)
+    --- PASS: TestWhisperTurbo_tokensOnMetal/second (56.40s)
+PASS
+ledger: 4 device(s) released in this run
+       56.45 real       256.65 user         3.06 sys
+         10663297024  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              719547  page reclaims
+                  17  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                4560  signals received
+                2408  voluntary context switches
+              217833  involuntary context switches
+       3171027542125  instructions retired
+        728864488479  cycles elapsed
+          6897099848  peak memory footprint
+== turbo-second after rc=0 2026-12-18 15:39:22 pressure=1 total = 2048.00M  used = 1205.50M  free = 842.50M  (encrypted) swapouts=4092454. load={ 4.61 4.65 4.73 }

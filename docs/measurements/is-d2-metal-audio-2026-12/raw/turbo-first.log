@@ -1,0 +1,38 @@
+== turbo-first before 2026-12-18 15:37:27 pressure=1 total = 2048.00M  used = 1205.50M  free = 842.50M  (encrypted) swapouts=4092454. load={ 4.47 4.50 4.70 }
+=== RUN   TestWhisperTurbo_tokensOnMetal
+=== RUN   TestWhisperTurbo_tokensOnMetal/first
+[turbo cpu     9s, ~37s left] 1/5 1272-128104-0000: <|en|> " Mr. Quilter is the apostle of the middle classes, and we are glad to welcome his gospel."
+[turbo cpu    18s, ~27s left] 2/5 1272-128104-0001: <|en|> " Nor is Mr. Quilter's manner less interesting than his matter."
+[turbo cpu    28s, ~18s left] 3/5 1272-128104-0002: <|en|> " He tells us that at this festive season of the year, with Christmas and roast beef looming before us, similes drawn from eating and its results occur most readily to the mind."
+[turbo cpu    37s, ~9s left] 4/5 1272-128104-0003: <|en|> " He has grave doubts whether Sir Frederick Layton's work is really Greek after all, and can discover in it but little of rocky Ithaca."
+[turbo cpu    48s, ~0s left] 5/5 1272-128104-0004: <|en|> " Linnell's pictures are a sort of Up Guards and Adam paintings, and Mason's exquisite idles are as national as a jingo poem. Mr. Birkett Foster's landscapes smile at one much in the same way that Mr. Carker used to flash his teeth, and Mr. John Collier gives his sitter a cheerful slap on the back before he says, like a shampooer in a Turkish bath, Next man!"
+    towers_real_test.go:313: on Metal: the encoder's weights 2540195840 bytes, 2676899840 with its activations; the decoder 791370344 bytes
+[turbo metal     1s, ~6s left] 1/5 1272-128104-0000: <|en|> " Mr. Quilter is the apostle of the middle classes, and we are glad to welcome his gospel."
+[turbo metal     3s, ~4s left] 2/5 1272-128104-0001: <|en|> " Nor is Mr. Quilter's manner less interesting than his matter."
+[turbo metal     4s, ~3s left] 3/5 1272-128104-0002: <|en|> " He tells us that at this festive season of the year, with Christmas and roast beef looming before us, similes drawn from eating and its results occur most readily to the mind."
+[turbo metal     6s, ~1s left] 4/5 1272-128104-0003: <|en|> " He has grave doubts whether Sir Frederick Layton's work is really Greek after all, and can discover in it but little of rocky Ithaca."
+[turbo metal     8s, ~0s left] 5/5 1272-128104-0004: <|en|> " Linnell's pictures are a sort of Up Guards and Adam paintings, and Mason's exquisite idles are as national as a jingo poem. Mr. Birkett Foster's landscapes smile at one much in the same way that Mr. Carker used to flash his teeth, and Mr. John Collier gives his sitter a cheerful slap on the back before he says, like a shampooer in a Turkish bath, Next man!"
+    towers_real_test.go:326: turbo, both halves on Metal: the CPU's tokens on 5 of 5 clips
+--- PASS: TestWhisperTurbo_tokensOnMetal (57.48s)
+    --- PASS: TestWhisperTurbo_tokensOnMetal/first (57.48s)
+PASS
+ledger: 4 device(s) released in this run
+       58.18 real       254.68 user         3.20 sys
+         10687365120  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              752881  page reclaims
+                  41  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                4581  signals received
+                2369  voluntary context switches
+              219363  involuntary context switches
+       3183803114377  instructions retired
+        738464614515  cycles elapsed
+          6957048880  peak memory footprint
+== turbo-first after rc=0 2026-12-18 15:38:25 pressure=1 total = 2048.00M  used = 1205.50M  free = 842.50M  (encrypted) swapouts=4092454. load={ 4.35 4.58 4.72 }

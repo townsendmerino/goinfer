@@ -396,3 +396,65 @@ func logPixelDiff(t *testing.T, got, want []float32) {
 	t.Logf("pixel_values vs HF (%d floats): bit-identical %.4f%%, differ %d, > 1 level %d (%.4f%%), max|diff| %.4f (%.1f levels), mean|diff| %.2e, p99 (sampled) %.4f",
 		len(got), 100*float64(len(got)-differ)/float64(len(got)), differ, over1, 100*float64(over1)/float64(len(got)), maxd, maxd/level, sum/float64(len(got)), diffs[len(diffs)*99/100])
 }
+
+// TestGlmOcrReal_gate is the T3 full-forward-oracle gate for zai-org/GLM-OCR's text decoder
+// against refforward v0.17.0 float64 (go generate -tags realckpt -run refforward ./decoder/).
+func TestGlmOcrReal_gate(t *testing.T) {
+	testgate.RequireHeavy(t)
+	ckpt := assetPath(t, "GOINFER_GLM_OCR")
+	const golden = "../testdata/glm_ocr_real_golden.json.gz"
+	raw, err := readGolden(golden)
+	if err != nil {
+		t.Skipf("no golden (%v) — go generate -tags realckpt -run refforward ./decoder/", err)
+	}
+	var g struct {
+		PromptIDs       []int     `json:"prompt_ids"`
+		Argmax          int       `json:"argmax"`
+		LastLogits      []float32 `json:"last_logits"`
+		NNew            int       `json:"n_new"`
+		ContinuationIDs []int     `json:"continuation_ids"`
+	}
+	if err := json.Unmarshal(raw, &g); err != nil {
+		t.Fatalf("parse golden: %v", err)
+	}
+	m, err := Load(ckpt, Options{ResidentContext: len(g.PromptIDs) + g.NNew + 8})
+	if err != nil {
+		t.Fatalf("Load(%s): %v", ckpt, err)
+	}
+	defer m.Close()
+	if m.w.Arch.Name != "glm_ocr" {
+		t.Fatalf("arch = %q, want glm_ocr", m.w.Arch.Name)
+	}
+	cache := m.NewCache(len(g.PromptIDs) + g.NNew)
+	var logits []float32
+	for _, id := range g.PromptIDs {
+		if logits, err = m.forward(id, cache); err != nil {
+			t.Fatalf("forward: %v", err)
+		}
+	}
+	gotArg := sampling.Argmax(logits)
+	cos := logitCosine(logits, g.LastLogits)
+	t.Logf("glm-ocr real parity: argmax got=%d want=%d | logit cosine=%.6f", gotArg, g.Argmax, cos)
+	if gotArg != g.Argmax {
+		t.Errorf("last argmax = %d, want %d", gotArg, g.Argmax)
+	}
+	if cos < 0.9999 {
+		t.Errorf("last-logit cosine %.6f < 0.9999", cos)
+	}
+	got := make([]int, 0, g.NNew)
+	for range g.NNew {
+		id := sampling.Argmax(logits)
+		got = append(got, id)
+		if logits, err = m.forward(id, cache); err != nil {
+			t.Fatalf("continuation forward: %v", err)
+		}
+	}
+	t.Logf("glm-ocr real continuation got=%v want=%v", got, g.ContinuationIDs)
+	for i := range g.ContinuationIDs {
+		if got[i] != g.ContinuationIDs[i] {
+			t.Errorf("continuation[%d] = %d, want %d", i, got[i], g.ContinuationIDs[i])
+			break
+		}
+	}
+	emitParityRow(t, "glm_ocr", "full-forward-oracle", "refforward v0.17.0 float64 (zai-org/GLM-OCR, GlmOcrForConditionalGeneration text decoder)", 100.0, float64(cos), float64(cos))
+}

@@ -139,6 +139,9 @@ type TranscribeOptions struct {
 	// passed over. With more than that left, the next window starts at the timestamp: the model stopped early. 0 always passes over
 	// it, as transformers does.
 	SpeechResume int
+	// SpeechKeep, when over 0, keeps Whisper's no-speech rule (NoSpeechThreshold) from dropping a window that holds more than this much of
+	// Speech, in samples: the spans already say it is speech. Such a window is one that needs a fallback. 0 leaves the rule alone.
+	SpeechKeep int
 	// OnSegments, when set, is called on the decoding goroutine with each window's kept segments as that window finishes,
 	// before the next one starts; a window that keeps none makes no call. The calls together carry the result's Segments, in
 	// order. segs is the caller's to keep. A run that ends in an error may already have made calls.
@@ -204,8 +207,8 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 	if o.Words && len(g.AlignmentHeads) == 0 {
 		return nil, ErrNoAlignmentHeads
 	}
-	if o.SpeechGap < 0 || o.SpeechSplit < 0 || o.SpeechResume < 0 {
-		return nil, fmt.Errorf("whisper: SpeechGap %d, SpeechSplit %d or SpeechResume %d is negative", o.SpeechGap, o.SpeechSplit, o.SpeechResume)
+	if o.SpeechGap < 0 || o.SpeechSplit < 0 || o.SpeechResume < 0 || o.SpeechKeep < 0 {
+		return nil, fmt.Errorf("whisper: SpeechGap %d, SpeechSplit %d, SpeechResume %d or SpeechKeep %d is negative", o.SpeechGap, o.SpeechSplit, o.SpeechResume, o.SpeechKeep)
 	}
 	parts := []speechPart{{samples: samples}}
 	if o.Speech != nil {
@@ -279,6 +282,7 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 			var kept attempt
 			var needs, skip bool
 			var lastTemp float64
+			voiced := o.SpeechKeep > 0 && part.speech.within(seek, seek+num) > o.SpeechKeep
 			for i, temp := range temps {
 				a, err := d.generate(ctx, enc, g, prompt, true, temp, rng, sotAt)
 				if err != nil {
@@ -289,6 +293,9 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 					ratio = compressionRatio(a.ids, d.Cfg.Vocab)
 				}
 				needs, skip = needFallback(a, ratio, o)
+				if skip && voiced {
+					needs, skip = true, false
+				}
 				if d.condDefect == polSkipIgnored {
 					skip = false
 				}

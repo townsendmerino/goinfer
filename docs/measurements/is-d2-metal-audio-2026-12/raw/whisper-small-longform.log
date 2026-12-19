@@ -1,0 +1,27 @@
+== whisper-small-longform before 2026-12-18 15:33:16 pressure=1 total = 2048.00M  used = 1213.50M  free = 834.50M  (encrypted) swapouts=4092454. load={ 2.39 3.31 4.44 }
+=== RUN   TestWhisperSmall_longFormOnMetal
+    towers_real_test.go:365: on the CPU: 373 tokens, 22 segments, 4 windows in 17.269s (exploratory, one run)
+    towers_real_test.go:370: on Metal: the encoder's weights 348008448 bytes, 430184448 with its activations; the decoder 772394596 bytes
+    towers_real_test.go:365: on Metal: 373 tokens, 22 segments, 4 windows in 4.519s (exploratory, one run)
+--- PASS: TestWhisperSmall_longFormOnMetal (22.37s)
+PASS
+ledger: 4 device(s) released in this run
+       22.41 real        48.64 user         1.45 sys
+          2271805440  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               80334  page reclaims
+               59538  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                4037  signals received
+                2862  voluntary context switches
+              122839  involuntary context switches
+        523552465304  instructions retired
+        148601025670  cycles elapsed
+          1506134680  peak memory footprint
+== whisper-small-longform after rc=0 2026-12-18 15:33:39 pressure=1 total = 2048.00M  used = 1213.50M  free = 834.50M  (encrypted) swapouts=4092454. load={ 2.79 3.34 4.42 }
