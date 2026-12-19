@@ -16,8 +16,9 @@ binary from the head of `main` just before it starts, and every row names its co
 
 - **Session A, the CUDA cells, then Voxtral:** the night of 2026-12-18/19. Its build (`-tags cuda`) **must contain #1927 (Whisper turbo in float16 on this card) and #1929 (Qwen3-ASR's whole
   encoder on CUDA)**; both are merged.
-- **Session B, the CPU cells, then the 8-thread passes:** once the second CPU fix has merged (it spreads the one-core steps of Whisper's encoder over the cores), or from 09:00 PST on 2026-12-19 without it. The
-  results say whether it is in. The build is untagged.
+- **Session B, the CPU cells, then the 8-thread passes:** once the second CPU fix has merged (it spreads the one-core steps of Whisper's encoder over the cores), or is known not to be merging, or from 13:00 PST on
+  2026-12-19 without it. The results say whether it is in. The build is untagged. **Amended 2026-12-19, 03:25 PST, after session A and before any CPU cell ran:** this read "or from 09:00 PST". The fix is
+  built and measured and waits for a decision on its peak memory, and starting at 09:00 could measure the CPU cells just before it lands.
 
 Each cell's four passes stay in one session. Session A may be graded and published first.
 

@@ -3,9 +3,9 @@
 Run under [`REGISTRATION.md`](REGISTRATION.md), graded by IS-B6's `grade.py`, unchanged; every pass is in [`raw/grade.txt`](raw/grade.txt).
 
 **Answer, CUDA (session A, goinfer `a7ab2d1e3`, 2026-12-18, 23:25 to 23:31 PST).** On an RTX 2070 SUPER goinfer transcribes 55 seconds of audio a second with Qwen3-ASR 0.6B against llama.cpp's 32:
-r = 1.720, **AHEAD**, with a quantized int4 decoder against llama.cpp's BF16. Whisper small reads 0.369 and large-v3-turbo 0.680 of whisper.cpp's speed, both **BEHIND**.
+r = 1.720, **AHEAD**. That is an int4 decoder against llama.cpp's BF16, with a WER of 5.04% against 4.17% and 5.2 GB of device memory against 2.7, and on this 8 GB card it needs `--ctx 4096`. Whisper small reads 0.369 and large-v3-turbo 0.680 of whisper.cpp's speed, both **BEHIND**.
 
-**The CPU cells (session B) are not in this version.**
+**The CPU cells (session B) have not run yet.** IS-B6's CPU rows stay the current ones until they do.
 
 ## The graded rows
 
