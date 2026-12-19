@@ -1,0 +1,72 @@
+lock Fri Dec 18 21:18:49 PST 2026
+=== TestPhi3GGUFWindow_real wt Fri Dec 18 21:18:49 PST 2026
+decoder: Phi-3-mini-4k-instruct-q4.q4k.cpu-arm64.v19.giw is not in memory: reading its 2.8 GB once before the load
+phi3: this file does not declare the 2,047-token sliding window its model was trained with; using 2,047, as the released config does
+    phi3_window_real_test.go:55: 2595 prompt tokens: greedy token 3 is 5353, the reference's is 8128
+    phi3_window_real_test.go:61: 2595 prompt tokens: 46 of 48 next tokens agree with the reference
+    phi3_window_real_test.go:61: 3244 prompt tokens: 46 of 48 next tokens agree with the reference
+--- FAIL: TestPhi3GGUFWindow_real (66.95s)
+FAIL
+FAIL	github.com/townsendmerino/goinfer/decoder	67.601s
+FAIL
+=== TestPhi3GGUFWindow_real base Fri Dec 18 21:20:04 PST 2026
+    phi3_window_real_test.go:55: 2595 prompt tokens: greedy token 0 is 13, the reference's is 450
+    phi3_window_real_test.go:55: 2595 prompt tokens: greedy token 1 is 29900, the reference's is 1426
+    phi3_window_real_test.go:55: 2595 prompt tokens: greedy token 2 is 13, the reference's is 2038
+    phi3_window_real_test.go:55: 2595 prompt tokens: greedy token 3 is 13, the reference's is 8128
+    phi3_window_real_test.go:61: 2595 prompt tokens: 2 of 48 next tokens agree with the reference
+    phi3_window_real_test.go:63: 2595 prompt tokens: 2 of 48 next tokens agree with the reference, want at least three quarters
+    phi3_window_real_test.go:55: 3244 prompt tokens: greedy token 0 is 29900, the reference's is 450
+    phi3_window_real_test.go:55: 3244 prompt tokens: greedy token 1 is 1021, the reference's is 1426
+    phi3_window_real_test.go:55: 3244 prompt tokens: greedy token 2 is 292, the reference's is 2038
+    phi3_window_real_test.go:55: 3244 prompt tokens: greedy token 3 is 29889, the reference's is 5353
+    phi3_window_real_test.go:61: 3244 prompt tokens: 1 of 48 next tokens agree with the reference
+    phi3_window_real_test.go:63: 3244 prompt tokens: 1 of 48 next tokens agree with the reference, want at least three quarters
+--- FAIL: TestPhi3GGUFWindow_real (68.53s)
+FAIL
+FAIL	github.com/townsendmerino/goinfer/decoder	69.204s
+FAIL
+=== reuse2 A Fri Dec 18 21:21:20 PST 2026
+a1 prompt 2448 cached 0 9.4s '\n\n\n20\n\n\n\n\n20.\n\n\n11026:10:12\n\n\n\n200\n\n\n\n10:10\n\n\n\n\n'
+a2 prompt 2506 cached 0 2.0s '11:10\n\n\n\n\n110\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n'
+a3 prompt 2567 cached 0 1.8s '\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n'
+b1 prompt 2454 cached 0 9.7s '32-30.\n\n\n3a.\n\n\n3.\n\n3b.\n\n330.\n\n\n\n30.30-30.\n30.\n30'
+b2 prompt 2515 cached 0 2.0s '3a.\n\n30.\n30\n\n330-10-30.\n30.\n3003a603a6030\n30-306'
+a4 prompt 2579 cached 0 1.9s '\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n'
+  session reuse: on the GPU cache, 2 conversations kept resident — each reuses its own prefix; a further one takes the least recently used slot and re-prefills (--kv-sessions not given: Metal keeps 2 by default, and a 
+kv snapshot: took 2432 rows (912 MiB host) from slot 0 in 157.0 ms; 912 of 1638 MiB held
+request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2448 completion_tokens=48 ttft=7677ms total=9385ms reused=0 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-0b87416
+request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2506 completion_tokens=48 ttft=274ms total=1962ms reused=2448 slot=2496 div=2448 canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl
+request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2567 completion_tokens=48 ttft=273ms total=1845ms reused=2506 slot=2554 div=2506 canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl
+kv snapshot: took 2432 rows (912 MiB host) from slot 1 in 161.3 ms; 912 of 1638 MiB held
+request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2454 completion_tokens=48 ttft=7968ms total=9740ms reused=0 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-d57e385
+request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2515 completion_tokens=48 ttft=283ms total=2022ms reused=2454 slot=2502 div=2454 canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl
+kv snapshot: took 2560 rows (960 MiB host) from slot 0 in 152.2 ms; 960 of 1638 MiB held
+request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2579 completion_tokens=48 ttft=257ms total=1857ms reused=2567 slot=2615 div=2567 canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl
+=== reuse2 B Fri Dec 18 21:21:49 PST 2026
+a1 prompt 2448 cached 0 9.7s ' The text above discusses an exploratory analysis of a forward-arch baseline architecture for tokenizing an ag'
+a2 prompt 2508 cached 0 1.9s ' One specific detail from the text is that the tokenizer on the agent-sized prompt takes approximately 8.99 ms'
+a3 prompt 2568 cached 0 1.5s ' One specific detail from the text is that tokenizing costs about 0.09% of that per token, indicating the rela'
+b1 prompt 2454 cached 0 10.0s ' The text describes the testing and verification process of a recurrent neural network (RNN) model named Qwen3'
+b2 prompt 2514 cached 0 1.9s " One specific detail from the text is that the Qwen3.5-9B model's state after the fold in the scan (G1c) was b"
+a4 prompt 2618 cached 0 1.9s ' One specific detail from the text is that the rendering of the chat template and parsing the request JSON are'
+  session reuse: on the GPU cache, 2 conversations kept resident — each reuses its own prefix; a further one takes the least recently used slot and re-prefills (--kv-sessions not given: Metal keeps 2 by default, and a 
+kv snapshot: took 2432 rows (912 MiB host) from slot 0 in 148.5 ms; 912 of 1638 MiB held
+request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2448 completion_tokens=48 ttft=7881ms total=9677ms reused=0 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-bea5b5e
+request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2508 completion_tokens=48 ttft=102ms total=1937ms reused=2496 slot=2496 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-04
+request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2568 completion_tokens=38 ttft=104ms total=1535ms reused=2556 slot=2556 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-25
+kv snapshot: took 2432 rows (912 MiB host) from slot 1 in 152.3 ms; 912 of 1638 MiB held
+request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2454 completion_tokens=48 ttft=8132ms total=9975ms reused=0 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-c4ab28b
+request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2514 completion_tokens=48 ttft=100ms total=1889ms reused=2502 slot=2502 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-d9
+kv snapshot: took 2560 rows (936 MiB host) from slot 0 in 208.7 ms; 936 of 1638 MiB held
+request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2618 completion_tokens=44 ttft=311ms total=1926ms reused=2606 slot=2606 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-1c
+=== spec
+A --spec ngram: serves
+  features: tools: parse-only (a named tool_choice cannot be constrained on this template) · structured output · speculative: n-gram
+"Phi-3-mini-4k-instruct-q4" concurrency: one generation at a time — -max-concurrent 4 needs a resident that batches decode (a dense family on 2+ resident KV slots, no speculation or adapter)
+
+B --spec ngram: serves
+  features: tools: parse-only (a named tool_choice cannot be constrained on this template) · structured output · speculative: n-gram
+"Phi-3-mini-4k-instruct-q4" concurrency: one generation at a time — -max-concurrent 4 needs a resident that batches decode (a dense family on 2+ resident KV slots, no speculation or adapter)
+
+done Fri Dec 18 21:22:18 PST 2026

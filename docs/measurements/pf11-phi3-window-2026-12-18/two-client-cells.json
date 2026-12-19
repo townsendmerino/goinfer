@@ -1,0 +1,442 @@
+[
+ {
+  "arm": "A",
+  "load1": 1.7216796875,
+  "pairs": [
+   {
+    "wall": 9.413256416999502,
+    "tok_s": 27.195689638039266,
+    "ttft": [
+     1.6219278749777004,
+     2.889224667014787
+    ],
+    "res": [
+     {
+      "prompt": 520,
+      "n": 128,
+      "ttft": 1.6219278749777004,
+      "end": 9.359244457999012,
+      "decode": 16.413959366569994,
+      "text": " The NEON tiles for Q4_K and per-32 int8 weights, specifically designed for the Apple M1 Pro (2026-12 Written in arm64 architecture, these tiles are optimized to accelerate the performance of Phi3-mini's prompt at `q4k` (Quintupled Q (Q4K) benchmark). The `ks6-arm64-prompt-tiles` tool, with the specific tile ID `34681dc`, is used to generate these tiles.\n\nThe NEON tiles"
+     },
+     {
+      "prompt": 434,
+      "n": 128,
+      "ttft": 2.889224667014787,
+      "end": 9.358996458002366,
+      "decode": 19.629749565032814,
+      "text": " The document provided appears to be an archived record detailing the development and implementation of a system or feature, specifically focusing on the \"never swap\" approach for file-backed weights, which was completed by September 2026. This approach involves three key components:\n\n1. File-backed weights by default: This means that the system uses files to store weights, rather than relying on swap space. This approach ensures that weights are always available and not subject to swapping out to disk, which can lead to performance degradation.\n\n2. A firm cap where one is possible"
+     }
+    ]
+   },
+   {
+    "wall": 9.467128040996613,
+    "tok_s": 27.040935634483155,
+    "ttft": [
+     2.952337458002148,
+     1.4857509580033366
+    ],
+    "res": [
+     {
+      "prompt": 469,
+      "n": 128,
+      "ttft": 2.952337458002148,
+      "end": 9.415479707997292,
+      "decode": 19.64988469812736,
+      "text": " The `v0.24.0` release checklist for the project outlines the key milestones and requirements that need to be met before the target tag date, which is set for either Thursday, 2026-11-05 or Friday, 2 Written in Markdown format, the document details the following:\n\n1. **Release Tag Date**: The release tag date is scheduled for either Thursday, 2026-11-05 or Friday, 2026-11-06. However, it's important"
+     },
+     {
+      "prompt": 469,
+      "n": 128,
+      "ttft": 1.4857509580033366,
+      "end": 9.415189499995904,
+      "decode": 16.01626638852623,
+      "text": " The document titled \"Audit findings by class \u2014 option-path admission, step 1 (2026-10-08)\" provides an analysis of the results from an audit process related to the option-path admission step in a specific task. The audit findings are categorized into different classes, and the document discusses the verdict and implications of these findings.\n\nThe task, \"task-option-path-admission-2026-10.md,\" is a reference to a specific task document that outlines the counting rules for the aud"
+     }
+    ]
+   },
+   {
+    "wall": 9.077511625015177,
+    "tok_s": 28.201561240035534,
+    "ttft": [
+     1.262418083002558,
+     2.5739037499879487
+    ],
+    "res": [
+     {
+      "prompt": 411,
+      "n": 128,
+      "ttft": 1.262418083002558,
+      "end": 8.995129207993159,
+      "decode": 16.423735213586472,
+      "text": " The document titled \"Model family: DeepSeek-V4 / Kimi-K3 (the 2026 trillion-scale MoE wave)\" appears to be an archived record that provides an analysis and verdict on the DeepSeek-V4 and Kimi-K3 models, which are part of a significant advancement in the field of machine learning, specifically in the context of the MoE (Mixture of Experts) wave. The document is dated August 9, 2026, and it addresses the outcomes of Phase 0 evaluations for these models"
+     },
+     {
+      "prompt": 448,
+      "n": 128,
+      "ttft": 2.5739037499879487,
+      "end": 9.046783416997641,
+      "decode": 19.620324574745386,
+      "text": " The document titled \"Forward-architecture baseline: what tokenizing costs, and why each family decodes on the CPU (2026-10-13)\" provides an exploratory analysis of the tokenization process within a forward-architecture system. The focus is on understanding the computational costs associated with tokenizing input data and the rationale behind decoding tasks being performed on the CPU rather than the GPU. The analysis is based on a specific experiment conducted on October 13, 2026, using a MacBook (Apple M1 Pro, 16 GB) running go1."
+     }
+    ]
+   }
+  ],
+  "solo": [
+   {
+    "prompt": 387,
+    "n": 128,
+    "ttft": 1.1242563750129193,
+    "end": 4.574734374997206,
+    "decode": 36.80649463656292,
+    "text": " ## 1. Product Wedge and Competitor Landscape\n\nThe goinfer platform by go-turing, Inc. is a cutting-edge and innovative large language model (LLM) inference engine designed specifically for the Go programming language environment. It targets in-process open-weight LLM inference, enabling efficient and high-performance applications with a focus on Go (`CGO_ENABLED=0`) and zero-dependency single-file local binaries. The product wedge is identified by its unique selling points:\n\n- **cgo-free GPU drivers (CUDA"
+   },
+   {
+    "prompt": 443,
+    "n": 128,
+    "ttft": 1.297764625021955,
+    "end": 4.884264667023672,
+    "decode": 35.41056699085331,
+    "text": " Document 9 is an archived record for a project or system update titled \"M26 on the Mac,\" dated October 2026. This document provides insights into the archival process and the status of certain project components as of November 9, 2026. Let's break down the key points mentioned in this document to understand its contents and implications in detail.\n\n### Archival Purpose and Document Structure\n\nThe primary purpose of the document is to serve as a historical record, containing information about the project's development and the state of its components at the time of"
+   },
+   {
+    "prompt": 380,
+    "n": 128,
+    "ttft": 1.1233810830162838,
+    "end": 4.660064708004938,
+    "decode": 35.90934713602137,
+    "text": " One class of audit finding, referred to as a \"mechanical gate,\" involving options \u00d7 paths and fail closed (2026-10), can be understood and analyzed within the context of software audits, particularly those focusing on code quality, security, and maintainability. This conceptual framework is crucial for ensuring that software systems remain robust, secure, and efficient over time. In the realm of software audits, a \"mechanical gate\" serves as a systematic approach to identifying, addressing, and verifying issues related to the handling of options and paths within a code"
+   }
+  ]
+ },
+ {
+  "arm": "B",
+  "load1": 2.25927734375,
+  "pairs": [
+   {
+    "wall": 10.102885999978753,
+    "tok_s": 25.339294138381685,
+    "ttft": [
+     1.6190268749778625,
+     6.481779166992055
+    ],
+    "res": [
+     {
+      "prompt": 520,
+      "n": 128,
+      "ttft": 1.6190268749778625,
+      "end": 5.16182741697412,
+      "decode": 35.84734689253476,
+      "text": " The NEON tiles for Q4_K and per-32 int8 weights, specifically designed for the Apple M1 Pro (2026-12 Written in arm64 architecture, these tiles are optimized to accelerate the performance of Phi3-mini's prompt at `q4k` (Quintupled Q (Q4K) benchmark). The `ks6-arm64-prompt-tiles` tool, with the specific tile ID `34681dc`, is used to generate these tiles.\n\nThe NEON tiles"
+     },
+     {
+      "prompt": 434,
+      "n": 128,
+      "ttft": 6.481779166992055,
+      "end": 10.044732957991073,
+      "decode": 35.6445824026223,
+      "text": " The document provided appears to be an archived record detailing the development and implementation of a system or feature, specifically focusing on the \"never swap\" approach for file-backed weights, which was completed by September 2026. This approach involves three key components:\n\n1. File-backed weights by default: This means that the system uses files to store weights, rather than relying on swap space. This approach ensures that weights are always available and not subject to swapping out to disk, which can lead to performance degradation.\n\n2. A firm cap where one is possible"
+     }
+    ]
+   },
+   {
+    "wall": 10.193177292007022,
+    "tok_s": 25.114838353762604,
+    "ttft": [
+     6.554390542005422,
+     1.4586858749971725
+    ],
+    "res": [
+     {
+      "prompt": 469,
+      "n": 128,
+      "ttft": 6.554390542005422,
+      "end": 10.13402283299365,
+      "decode": 35.47850440385292,
+      "text": " The `v0.24.0` release checklist for the project outlines the key milestones and requirements that need to be met before the target tag date, which is set for either Thursday, 2026-11-05 or Friday, 2 Written in Markdown format, the document details the following:\n\n1. **Release Tag Date**: The release tag date is scheduled for either Thursday, 2026-11-05 or Friday, 2026-11-06. However, it's important"
+     },
+     {
+      "prompt": 469,
+      "n": 128,
+      "ttft": 1.4586858749971725,
+      "end": 5.043181624991121,
+      "decode": 35.43036701890759,
+      "text": " The document titled \"Audit findings by class \u2014 option-path admission, step 1 (2026-10-08)\" provides an analysis of the results from an audit process related to the option-path admission step in a specific task. The audit findings are categorized into different classes, and the document discusses the verdict and implications of these findings.\n\nThe task, \"task-option-path-admission-2026-10.md,\" is a reference to a specific task document that outlines the counting rules for the aud"
+     }
+    ]
+   },
+   {
+    "wall": 9.80591908300994,
+    "tok_s": 26.10668085601013,
+    "ttft": [
+     6.180305124988081,
+     1.262508332991274
+    ],
+    "res": [
+     {
+      "prompt": 411,
+      "n": 128,
+      "ttft": 6.180305124988081,
+      "end": 9.74843300000066,
+      "decode": 35.59289477526146,
+      "text": " The document titled \"Model family: DeepSeek-V4 / Kimi-K3 (the 2026 trillion-scale MoE wave)\" appears to be an archived record that provides an analysis and verdict on the DeepSeek-V4 and Kimi-K3 models, which are part of a significant advancement in the field of machine learning, specifically in the context of the MoE (Mixture of Experts) wave. The document is dated August 9, 2026, and it addresses the outcomes of Phase 0 evaluations for these models"
+     },
+     {
+      "prompt": 448,
+      "n": 128,
+      "ttft": 1.262508332991274,
+      "end": 4.859142083005281,
+      "decode": 35.31079582387431,
+      "text": " The document titled \"Forward-architecture baseline: what tokenizing costs, and why each family decodes on the CPU (2026-10-13)\" provides an exploratory analysis of the tokenization process within a forward-architecture system. The focus is on understanding the computational costs associated with tokenizing input data and the rationale behind decoding tasks being performed on the CPU rather than the GPU. The analysis is based on a specific experiment conducted on October 13, 2026, using a MacBook (Apple M1 Pro, 16 GB) running go1."
+     }
+    ]
+   }
+  ],
+  "solo": [
+   {
+    "prompt": 387,
+    "n": 128,
+    "ttft": 1.2589297080121469,
+    "end": 4.745034625026165,
+    "decode": 36.430343613634086,
+    "text": " ## 1. Product Wedge and Competitor Landscape\n\nThe goinfer platform by go-turing, Inc. is a cutting-edge and innovative large language model (LLM) inference engine designed specifically for the Go programming language environment. It targets in-process open-weight LLM inference, enabling efficient and high-performance applications with a focus on Go (`CGO_ENABLED=0`) and zero-dependency single-file local binaries. The product wedge is identified by its unique selling points:\n\n- **cgo-free GPU drivers (CUDA"
+   },
+   {
+    "prompt": 443,
+    "n": 128,
+    "ttft": 1.2660262499994133,
+    "end": 4.725101125019137,
+    "decode": 36.715019069737785,
+    "text": " Document 9 is an archived record for a project or system update titled \"M26 on the Mac,\" dated October 2026. This document provides insights into the archival process and the status of certain project components as of November 9, 2026. Let's break down the key points mentioned in this document to understand its contents and implications in detail.\n\n### Archival Purpose and Document Structure\n\nThe primary purpose of the document is to serve as a historical record, containing information about the project's development and the state of its components at the time of"
+   },
+   {
+    "prompt": 380,
+    "n": 128,
+    "ttft": 1.1003720000153407,
+    "end": 4.556490457995096,
+    "decode": 36.7464256633833,
+    "text": " One class of audit finding, referred to as a \"mechanical gate,\" involving options \u00d7 paths and fail closed (2026-10), can be understood and analyzed within the context of software audits, particularly those focusing on code quality, security, and maintainability. This conceptual framework is crucial for ensuring that software systems remain robust, secure, and efficient over time. In the realm of software audits, a \"mechanical gate\" serves as a systematic approach to identifying, addressing, and verifying issues related to the handling of options and paths within a code"
+   }
+  ]
+ },
+ {
+  "arm": "B",
+  "load1": 1.52783203125,
+  "pairs": [
+   {
+    "wall": 10.107411958015291,
+    "tok_s": 25.32794755604961,
+    "ttft": [
+     1.6028079999960028,
+     6.6016823340032715
+    ],
+    "res": [
+     {
+      "prompt": 520,
+      "n": 128,
+      "ttft": 1.6028079999960028,
+      "end": 5.219802499981597,
+      "decode": 35.11202463827518,
+      "text": " The NEON tiles for Q4_K and per-32 int8 weights, specifically designed for the Apple M1 Pro (2026-12 Written in arm64 architecture, these tiles are optimized to accelerate the performance of Phi3-mini's prompt at `q4k` (Quintupled Q (Q4K) benchmark). The `ks6-arm64-prompt-tiles` tool, with the specific tile ID `34681dc`, is used to generate these tiles.\n\nThe NEON tiles"
+     },
+     {
+      "prompt": 434,
+      "n": 128,
+      "ttft": 6.6016823340032715,
+      "end": 10.050957958999788,
+      "decode": 36.81932492713691,
+      "text": " The document provided appears to be an archived record detailing the development and implementation of a system or feature, specifically focusing on the \"never swap\" approach for file-backed weights, which was completed by September 2026. This approach involves three key components:\n\n1. File-backed weights by default: This means that the system uses files to store weights, rather than relying on swap space. This approach ensures that weights are always available and not subject to swapping out to disk, which can lead to performance degradation.\n\n2. A firm cap where one is possible"
+     }
+    ]
+   },
+   {
+    "wall": 10.154531792009948,
+    "tok_s": 25.21041887932564,
+    "ttft": [
+     1.4930624999979045,
+     6.617935667018173
+    ],
+    "res": [
+     {
+      "prompt": 469,
+      "n": 128,
+      "ttft": 1.4930624999979045,
+      "end": 5.072761499992339,
+      "decode": 35.47784324888698,
+      "text": " The `v0.24.0` release checklist for the project outlines the key milestones and requirements that need to be met before the target tag date, which is set for either Thursday, 2026-11-05 or Friday, 2 Written in Markdown format, the document details the following:\n\n1. **Release Tag Date**: The release tag date is scheduled for either Thursday, 2026-11-05 or Friday, 2026-11-06. However, it's important"
+     },
+     {
+      "prompt": 469,
+      "n": 128,
+      "ttft": 6.617935667018173,
+      "end": 10.095487500017043,
+      "decode": 36.51994451811849,
+      "text": " The document titled \"Audit findings by class \u2014 option-path admission, step 1 (2026-10-08)\" provides an analysis of the results from an audit process related to the option-path admission step in a specific task. The audit findings are categorized into different classes, and the document discusses the verdict and implications of these findings.\n\nThe task, \"task-option-path-admission-2026-10.md,\" is a reference to a specific task document that outlines the counting rules for the aud"
+     }
+    ]
+   },
+   {
+    "wall": 9.79447333299322,
+    "tok_s": 26.137188932624888,
+    "ttft": [
+     1.3494713749969378,
+     6.2693257500068285
+    ],
+    "res": [
+     {
+      "prompt": 411,
+      "n": 128,
+      "ttft": 1.3494713749969378,
+      "end": 4.886043292004615,
+      "decode": 35.910481387143896,
+      "text": " The document titled \"Model family: DeepSeek-V4 / Kimi-K3 (the 2026 trillion-scale MoE wave)\" appears to be an archived record that provides an analysis and verdict on the DeepSeek-V4 and Kimi-K3 models, which are part of a significant advancement in the field of machine learning, specifically in the context of the MoE (Mixture of Experts) wave. The document is dated August 9, 2026, and it addresses the outcomes of Phase 0 evaluations for these models"
+     },
+     {
+      "prompt": 448,
+      "n": 128,
+      "ttft": 6.2693257500068285,
+      "end": 9.737139083998045,
+      "decode": 36.62250178092246,
+      "text": " The document titled \"Forward-architecture baseline: what tokenizing costs, and why each family decodes on the CPU (2026-10-13)\" provides an exploratory analysis of the tokenization process within a forward-architecture system. The focus is on understanding the computational costs associated with tokenizing input data and the rationale behind decoding tasks being performed on the CPU rather than the GPU. The analysis is based on a specific experiment conducted on October 13, 2026, using a MacBook (Apple M1 Pro, 16 GB) running go1."
+     }
+    ]
+   }
+  ],
+  "solo": [
+   {
+    "prompt": 387,
+    "n": 128,
+    "ttft": 1.3160095420025755,
+    "end": 4.773586208000779,
+    "decode": 36.730928123421684,
+    "text": " ## 1. Product Wedge and Competitor Landscape\n\nThe goinfer platform by go-turing, Inc. is a cutting-edge and innovative large language model (LLM) inference engine designed specifically for the Go programming language environment. It targets in-process open-weight LLM inference, enabling efficient and high-performance applications with a focus on Go (`CGO_ENABLED=0`) and zero-dependency single-file local binaries. The product wedge is identified by its unique selling points:\n\n- **cgo-free GPU drivers (CUDA"
+   },
+   {
+    "prompt": 443,
+    "n": 128,
+    "ttft": 1.3568849170114845,
+    "end": 4.947228875011206,
+    "decode": 35.37265551313785,
+    "text": " Document 9 is an archived record for a project or system update titled \"M26 on the Mac,\" dated October 2026. This document provides insights into the archival process and the status of certain project components as of November 9, 2026. Let's break down the key points mentioned in this document to understand its contents and implications in detail.\n\n### Archival Purpose and Document Structure\n\nThe primary purpose of the document is to serve as a historical record, containing information about the project's development and the state of its components at the time of"
+   },
+   {
+    "prompt": 380,
+    "n": 128,
+    "ttft": 1.1492439169960562,
+    "end": 4.692443333013216,
+    "decode": 35.843311394185704,
+    "text": " One class of audit finding, referred to as a \"mechanical gate,\" involving options \u00d7 paths and fail closed (2026-10), can be understood and analyzed within the context of software audits, particularly those focusing on code quality, security, and maintainability. This conceptual framework is crucial for ensuring that software systems remain robust, secure, and efficient over time. In the realm of software audits, a \"mechanical gate\" serves as a systematic approach to identifying, addressing, and verifying issues related to the handling of options and paths within a code"
+   }
+  ]
+ },
+ {
+  "arm": "A",
+  "load1": 1.6474609375,
+  "pairs": [
+   {
+    "wall": 9.555072334012948,
+    "tok_s": 26.792052540379345,
+    "ttft": [
+     3.02853408298688,
+     1.348330916982377
+    ],
+    "res": [
+     {
+      "prompt": 520,
+      "n": 128,
+      "ttft": 3.02853408298688,
+      "end": 9.502037500002189,
+      "decode": 19.61843407175569,
+      "text": " The NEON tiles for Q4_K and per-32 int8 weights, specifically designed for the Apple M1 Pro (2026-12 Written in arm64 architecture, these tiles are optimized to accelerate the performance of Phi3-mini's prompt at `q4k` (Quintupled Q (Q4K) benchmark). The `ks6-arm64-prompt-tiles` tool, with the specific tile ID `34681dc`, is used to generate these tiles.\n\nThe NEON tiles"
+     },
+     {
+      "prompt": 434,
+      "n": 128,
+      "ttft": 1.348330916982377,
+      "end": 9.502010791999055,
+      "decode": 15.575789330304096,
+      "text": " The document provided appears to be an archived record detailing the development and implementation of a system or feature, specifically focusing on the \"never swap\" approach for file-backed weights, which was completed by September 2026. This approach involves three key components:\n\n1. File-backed weights by default: This means that the system uses files to store weights, rather than relying on swap space. This approach ensures that weights are always available and not subject to swapping out to disk, which can lead to performance degradation.\n\n2. A firm cap where one is possible"
+     }
+    ]
+   },
+   {
+    "wall": 9.571114374994067,
+    "tok_s": 26.74714667174361,
+    "ttft": [
+     3.050730916991597,
+     1.533698084007483
+    ],
+    "res": [
+     {
+      "prompt": 469,
+      "n": 128,
+      "ttft": 3.050730916991597,
+      "end": 9.51887541700853,
+      "decode": 19.63468812418577,
+      "text": " The `v0.24.0` release checklist for the project outlines the key milestones and requirements that need to be met before the target tag date, which is set for either Thursday, 2026-11-05 or Friday, 2 Written in Markdown format, the document details the following:\n\n1. **Release Tag Date**: The release tag date is scheduled for either Thursday, 2026-11-05 or Friday, 2026-11-06. However, it's important"
+     },
+     {
+      "prompt": 469,
+      "n": 128,
+      "ttft": 1.533698084007483,
+      "end": 9.51870533399051,
+      "decode": 15.904807099614086,
+      "text": " The document titled \"Audit findings by class \u2014 option-path admission, step 1 (2026-10-08)\" provides an analysis of the results from an audit process related to the option-path admission step in a specific task. The audit findings are categorized into different classes, and the document discusses the verdict and implications of these findings.\n\nThe task, \"task-option-path-admission-2026-10.md,\" is a reference to a specific task document that outlines the counting rules for the aud"
+     }
+    ]
+   },
+   {
+    "wall": 9.160183500003768,
+    "tok_s": 27.947038397199652,
+    "ttft": [
+     2.67966104100924,
+     1.3451190829800908
+    ],
+    "res": [
+     {
+      "prompt": 411,
+      "n": 128,
+      "ttft": 2.67966104100924,
+      "end": 9.108023457985837,
+      "decode": 19.756197887133276,
+      "text": " The document titled \"Model family: DeepSeek-V4 / Kimi-K3 (the 2026 trillion-scale MoE wave)\" appears to be an archived record that provides an analysis and verdict on the DeepSeek-V4 and Kimi-K3 models, which are part of a significant advancement in the field of machine learning, specifically in the context of the MoE (Mixture of Experts) wave. The document is dated August 9, 2026, and it addresses the outcomes of Phase 0 evaluations for these models"
+     },
+     {
+      "prompt": 448,
+      "n": 128,
+      "ttft": 1.3451190829800908,
+      "end": 9.107893707987387,
+      "decode": 16.36012973903395,
+      "text": " The document titled \"Forward-architecture baseline: what tokenizing costs, and why each family decodes on the CPU (2026-10-13)\" provides an exploratory analysis of the tokenization process within a forward-architecture system. The focus is on understanding the computational costs associated with tokenizing input data and the rationale behind decoding tasks being performed on the CPU rather than the GPU. The analysis is based on a specific experiment conducted on October 13, 2026, using a MacBook (Apple M1 Pro, 16 GB) running go1."
+     }
+    ]
+   }
+  ],
+  "solo": [
+   {
+    "prompt": 387,
+    "n": 128,
+    "ttft": 1.1472686670022085,
+    "end": 4.69496995798545,
+    "decode": 35.7978278280588,
+    "text": " ## 1. Product Wedge and Competitor Landscape\n\nThe goinfer platform by go-turing, Inc. is a cutting-edge and innovative large language model (LLM) inference engine designed specifically for the Go programming language environment. It targets in-process open-weight LLM inference, enabling efficient and high-performance applications with a focus on Go (`CGO_ENABLED=0`) and zero-dependency single-file local binaries. The product wedge is identified by its unique selling points:\n\n- **cgo-free GPU drivers (CUDA"
+   },
+   {
+    "prompt": 443,
+    "n": 128,
+    "ttft": 1.3379169999971054,
+    "end": 4.90291445798357,
+    "decode": 35.62414882386213,
+    "text": " Document 9 is an archived record for a project or system update titled \"M26 on the Mac,\" dated October 2026. This document provides insights into the archival process and the status of certain project components as of November 9, 2026. Let's break down the key points mentioned in this document to understand its contents and implications in detail.\n\n### Archival Purpose and Document Structure\n\nThe primary purpose of the document is to serve as a historical record, containing information about the project's development and the state of its components at the time of"
+   },
+   {
+    "prompt": 380,
+    "n": 128,
+    "ttft": 1.1475047089916188,
+    "end": 4.623986084014177,
+    "decode": 36.53118952756533,
+    "text": " One class of audit finding, referred to as a \"mechanical gate,\" involving options \u00d7 paths and fail closed (2026-10), can be understood and analyzed within the context of software audits, particularly those focusing on code quality, security, and maintainability. This conceptual framework is crucial for ensuring that software systems remain robust, secure, and efficient over time. In the realm of software audits, a \"mechanical gate\" serves as a systematic approach to identifying, addressing, and verifying issues related to the handling of options and paths within a code"
+   }
+  ]
+ }
+]
