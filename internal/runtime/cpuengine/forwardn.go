@@ -337,7 +337,12 @@ func AttendBatchedHeadsKV(q, ctx, keys, vals []float32, keysH, valsH []uint16, r
 		return
 	}
 
-	// The acc64 path (the one every live caller takes): the nH query heads are independent (disjoint ctx writes, no shared mutable
+	if K > 1 && cache.TreeMask == nil {
+		a.exactTiles(pool)
+		return
+	}
+
+	// One row, or a tree verify's rows: the nH query heads are independent (disjoint ctx writes, no shared mutable
 	// state; kh/vt are unused here). Below the fan-out floor, or with one pool slot or one head, run serially through pool[0]: a
 	// fork-join costs real time the per-head kernels have already shrunk to a few microseconds a head at shallow depth.
 	if len(pool) <= 1 || nH <= 1 || K*a.nKeys < attnHeadsParThreshold {
@@ -415,9 +420,8 @@ func (a *kvAttend) attendRange(pos int) (loP, hiP int) {
 // softmaxRow is query head qh's scaled, soft-capped softmax over one score row's columns [loP, hiP], with the out-of-range entries
 // zeroed so they contribute nothing to the scores·V Matmul.
 func (a *kvAttend) softmaxRow(qh int, rowS []float32, loP, hiP int) {
-	nKeys := a.nKeys
 	if loP > hiP {
-		clear(rowS[:nKeys])
+		clear(rowS)
 		return
 	}
 	active := rowS[loP : hiP+1]
@@ -438,7 +442,7 @@ func (a *kvAttend) softmaxRow(qh int, rowS []float32, loP, hiP int) {
 	for s, v := range active {
 		active[s] = float32(float64(v) * inv)
 	}
-	clear(rowS[hiP+1 : nKeys])
+	clear(rowS[hiP+1:])
 }
 
 // softmaxTreeRow is softmaxRow for TREE attention (05): global row gi at position pos attends to the whole committed prefix
@@ -539,6 +543,9 @@ func (a *kvAttend) oneHeadTile(qhead, t0, kt int, kvWS, ws *HeadWorkerScratch, m
 			return
 		}
 	}
+	if a.useAcc64 && a.K > 1 && a.cache.TreeMask == nil { // an exactTiles unit
+		nKeys = a.tileKeys(t0, kt)
+	}
 	// QKᵀ: scores[kt,nKeys] = Q_head[kt,hd] · K_head[nKeys,hd]ᵀ. Acc64 reads keys directly (row stride kvDim, element stride 1),
 	// skipping the kh gather. MatmulQKAcc64 interleaves 8 keys' dot products as concurrent f64 accumulator chains to hide FMA latency;
 	// each key's own d-order fold is unchanged, so the result is bit-identical to the plain strided reduction
@@ -594,6 +601,47 @@ func (a *kvAttend) oneHeadTile(qhead, t0, kt int, kvWS, ws *HeadWorkerScratch, m
 			copy(a.ctx[b:b+hd], ch[i*hd:i*hd+hd])
 		}
 	}
+}
+
+// attnKeyBlock is the key block of the acc64 QK kernels' assembly; a shorter remainder goes through their Go tail.
+const attnKeyBlock = 16
+
+// tileKeys is how many leading keys query rows [t0, t0+kt) need: through the last one any of them attends, rounded up to a
+// whole attnKeyBlock. A key past it has weight 0 in every row of the tile, so leaving it out of QKᵀ and scores·V changes no
+// bit of a finite result.
+func (a *kvAttend) tileKeys(t0, kt int) int {
+	last := 0
+	for i := range kt {
+		_, hiP := a.attendRange(a.startPos + t0 + i)
+		last = max(last, hiP)
+	}
+	return min(a.nKeys, (last/attnKeyBlock+1)*attnKeyBlock)
+}
+
+// exactTiles is the acc64 path for a multi-row causal sweep: the pool's workers claim (query head, row tile) units one at a
+// time, as f32Heads's do, so no worker idles for the head count's sake and each tile reads only its own keys (tileKeys). The
+// acc64 kernels work row by row, so the tile is short whatever the pool's size: a longer one only reads more masked keys. A
+// unit's result does not depend on its worker or its tile (TestExactHeads_batchMatchesOneRowAtATime).
+func (a *kvAttend) exactTiles(pool []HeadWorkerScratch) {
+	tile := attnStealMinTile
+	for w := range pool {
+		tile = min(tile, AttendTileForK(a.cache.Knobs, &pool[w], a.K, a.nKeys, a.hd))
+	}
+	nTiles := (a.K + tile - 1) / tile
+	total := a.nH * nTiles
+	var next atomic.Int64
+	runWorker := func(ws *HeadWorkerScratch) {
+		for idx := int(next.Add(1) - 1); idx < total; idx = int(next.Add(1) - 1) {
+			t0 := (nTiles - 1 - idx/a.nH) * tile // the last tile first: its rows read the most keys
+			a.oneHeadTile(idx%a.nH, t0, min(tile, a.K-t0), ws, ws, nil)
+		}
+	}
+	var wg sync.WaitGroup
+	for w := 1; w < min(len(pool), total); w++ {
+		wg.Go(func() { runWorker(&pool[w]) })
+	}
+	runWorker(&pool[0])
+	wg.Wait()
 }
 
 // groupedHeads is the grouped-kernel path: one MatmulQKAcc64Group/MatmulAVAcc64Group pair covers all AttnGroupedNEONSize query

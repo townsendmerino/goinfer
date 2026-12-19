@@ -47,7 +47,8 @@ go run ./cmd/serve --model ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
 ### Running in a container
 
 The [`Dockerfile`](../Dockerfile) at the repository root builds the CPU `goinfer-serve` and `goinfer-chat` as static binaries and runs
-the server as an unprivileged user. No image is published: build it from a checkout.
+the server as an unprivileged user. Releases after v0.27.0 publish it as `ghcr.io/townsendmerino/goinfer:<tag>`, for linux on amd64
+and arm64; use that name in place of `goinfer` below and skip the build. To build it from a checkout:
 
 ```bash
 docker build -t goinfer --build-arg VERSION="$(git describe --tags)" .
@@ -1316,7 +1317,7 @@ the replies are identical, line for line.
 **Speech to text.** Point `--model` at an OpenAI Whisper checkpoint in Hugging Face's layout (`config.json` with `model_type: whisper`, `tokenizer.json`, `generation_config.json`, the safetensors: `openai/whisper-small` and its siblings; the 128-mel
 large ones load the same way) and the server answers OpenAI's `POST /v1/audio/transcriptions` and `POST /v1/audio/translations`. It is a pure-Go Whisper in float32, held on the CPU to transformers' own generation token for
 token (docs/completed/task-multimodal-support-2026-10.md, G-S14f to G-S14i). Checked against transformers on 73 LibriSpeech clips, texts byte-equal on all 73: `whisper-small`,
-`whisper-large-v3-turbo`, `whisper-large-v3` and `distil-large-v3` on the CPU, and turbo with both halves on CUDA (docs/measurements/is-b3-whisper-2026-12/RESULTS.md); other checkpoints load but are not checked.
+`whisper-large-v3-turbo`, `whisper-large-v3` and `distil-large-v3` on the CPU, and turbo with both halves on CUDA (docs/measurements/is-b3-whisper-2026-12/RESULTS.md); turbo with both halves on Metal gives the CPU's tokens on ten of those clips and one long one (docs/measurements/is-d2-metal-audio-2026-12/README.md); other checkpoints load but are not checked.
 When a request names no `language`, the checkpoint's `generation_config.json` `language` is used if it sets one (distil-large-v3 sets English), as transformers does, and the language is detected otherwise. A Whisper model is served beside decoders, listed in `GET /v1/models` with `"capabilities": ["audio.transcriptions", "audio.translations"]` (an English-only checkpoint, which has no translate task, lists only the first), and has no chat route.
 Under `--backend cuda` the encoder and the decoder both run on the GPU, also in float32, except that weights float16 holds exactly (large-v3-turbo's) are kept in float16 where the card has the tensor cores for it; each falls back to the CPU on its own if the card has no room, and the load line says where each one is. `--vision-device cpu` keeps both on the CPU.
 

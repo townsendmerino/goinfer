@@ -1,6 +1,6 @@
 # IS-P49 results, 2026-12-18: Qwen3-ASR and Voxtral write their text on the GPU
 
-Rules: `REGISTRATION.md` and its two amendments. Box: RTX 2070 SUPER 8 GB (driver 620.70.06), Ryzen 9 5900XT, 62 GB. Builds: `a5ef6a542` for G2 to G4 and
+Rules: `REGISTRATION.md` and its amendments. Box: RTX 2070 SUPER 8 GB (driver 620.70.06), Ryzen 9 5900XT, 62 GB. Builds: `a5ef6a542` for G2 to G4 and
 G5's first run, `c5b0b0651` for the diagnosis, `2128d03d2` for G5's second and the split below, `f68c8e542` for "before the change". Checkpoints from local NVMe, greedy.
 **Nothing here is a benchmark row.**
 
@@ -52,6 +52,24 @@ So where the encoder fits, the server's defaults read 0.78 points worse with the
 removes it. The logits agree: against f32 on audio, CUDA and the CPU are equally far with an int8 head (mean 0.958 and 0.959) and CUDA is farther
 with an int4 one (0.946 against 0.953). The int4 head is the default below 1B parameters and is not part of this change. This is one
 pass over 73 clips, looked at after the gates, so it names the likely cause and does not settle the size.
+
+## Amendment 3: the int8 head as Qwen3-ASR's default on CUDA, 2026-12-18
+
+Build `6d7f52d2e`, no head flag given (`raw/g3b.log`). **PASS on every condition,** so the default moves, for Qwen3-ASR on CUDA only.
+
+| condition | reading |
+|---|---|
+| the cell counts: int8 head, encoder on the GPU, every request on the resident | yes (`--ctx 4096`) |
+| word errors at most 0.25 points over the CPU path's 54 of 1,150 | 51, −0.26 points |
+| the int8 head's GPU memory, at most 150 MiB over the int4 one's | 66 MiB (5,005 against 4,939 at `--ctx 4096` after one clip) |
+| the default flags load and keep 4 KV slots | yes; the KV pool is 29,440 positions, against 29,696 with the int4 head |
+
+As the registration says, the 51 repeats the run with the flag given by hand; it is not a second sample. Reported, not conditions:
+
+- **Default flags, where the encoder runs on the CPU:** 56 errors, against 58 with the int4 head on either decoder.
+- **`TestAudioTurn_realLogits` at cosine 0.99:** Qwen3-ASR with an int8 head on both sides is under on 1 clip of 10 (0.9893; the rest 0.9907 to 0.9940), where the int4
+  head was under on 8, and the argmax is equal on all 10. Voxtral is unchanged, under on 2 of 3. **The test stays red for both, and its bar is unchanged.**
+  The diagnosis above read all 10 at 0.99 with the cited gates' options, which also leave the server's other defaults out.
 
 ## Speed, exploratory
 

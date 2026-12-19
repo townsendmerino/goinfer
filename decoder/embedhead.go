@@ -15,11 +15,17 @@ var embedInt4DefaultMaxParams int64 = 1e9
 
 // EmbedInt4For is the head precision a load of src takes under opts: opts.EmbedInt4, except that when it is the caller's
 // default (EmbedInt4Default) and src has embedInt4DefaultMaxParams parameters or more, the default int4 head becomes the
-// int8 one. A size it cannot read (a .giw, whose head is baked, or an unreadable file) keeps opts.EmbedInt4. It reads only
+// int8 one, and so does Qwen3-ASR's on CUDA, where the int4 head costs word errors (docs/quantization.md, "--embed-int4"). A
+// size it cannot read (a .giw, whose head is baked, or an unreadable file) keeps opts.EmbedInt4. It reads only the config and
 // the file's tensor directory.
 func EmbedInt4For(src string, opts Options) bool {
 	if !opts.EmbedInt4 || !opts.EmbedInt4Default {
 		return opts.EmbedInt4
+	}
+	if opts.withAutoBackend().Backend == "cuda" {
+		if cfg, err := loadConfig(os.DirFS(src), "config.json"); err == nil && cfg.ModelType == "qwen3_asr" {
+			return false
+		}
 	}
 	n := PeekParamCount(src)
 	return n == 0 || n < embedInt4DefaultMaxParams

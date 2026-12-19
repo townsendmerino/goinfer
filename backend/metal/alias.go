@@ -43,6 +43,8 @@ type weightAlias struct {
 	int8Bytes   int64 // int8 code bytes served from the mapping
 	q4kTensors  int   // Q4_K tensors/runs whose super-blocks are wrapped in place
 	q4kBytes    int64 // Q4_K super-block bytes served from the mapping
+	q5kTensors  int   // Q5_K tensors/runs whose super-blocks are wrapped in place
+	q5kBytes    int64 // Q5_K super-block bytes served from the mapping
 	copied      int   // eligible int4 tensors that were not in the mapping (heap-backed) and took the copy path
 	copiedB     int64
 	declined    int // in the mapping but not 16-byte-aligned, so copied
@@ -253,8 +255,83 @@ func (a *weightAlias) concatQ4KOn(line string, d *Device, wms []*linalg.WeightMa
 	return d.NewBufferNoCopyOn(line, base, n).At(off), true
 }
 
+// q5kSingleOn binds one un-permuted Q5_K WeightMat's raw super-blocks in place from the shared GGUF mapping.
+func (a *weightAlias) q5kSingleOn(line string, d *Device, kq *decoder.KQuantReader, w *linalg.WeightMat) (Buffer, bool) {
+	if a == nil || kq == nil {
+		return Buffer{}, false
+	}
+	raw, ok := kq.ContiguousQ5KRaw(w)
+	if !ok || len(raw) == 0 {
+		return Buffer{}, false
+	}
+	base, n, off, in := a.aliasWindow(raw, a.page)
+	if !in {
+		a.copied++
+		a.copiedB += int64(len(raw))
+		return Buffer{}, false
+	}
+	if off%16 != 0 {
+		a.declined++
+		return Buffer{}, false
+	}
+	a.q5kTensors++
+	a.q5kBytes += int64(len(raw))
+	return d.NewBufferNoCopyOn(line, base, n).At(off), true
+}
+
+// canAliasQ5K reports whether w's verbatim Q5_K blocks sit in the shared GGUF mapping at a 16-byte aligned offset.
+func (a *weightAlias) canAliasQ5K(kq *decoder.KQuantReader, w *linalg.WeightMat) bool {
+	if a == nil || kq == nil {
+		return false
+	}
+	raw, ok := kq.ContiguousQ5KRaw(w)
+	if !ok || len(raw) == 0 {
+		return false
+	}
+	_, _, off, in := a.aliasWindow(raw, a.page)
+	return in && off%16 == 0
+}
+
+// concatQ5KOn binds wms's verbatim Q5_K super-blocks as ONE no-copy buffer when they form a single contiguous,
+// 16-byte-aligned run in the shared GGUF mapping (such as Phi-3's fused attn_qkv).
+func (a *weightAlias) concatQ5KOn(line string, d *Device, kq *decoder.KQuantReader, wms []*linalg.WeightMat) (Buffer, bool) {
+	if a == nil || kq == nil || len(wms) == 0 {
+		return Buffer{}, false
+	}
+	if len(wms) == 1 {
+		return a.q5kSingleOn(line, d, kq, wms[0])
+	}
+	parts := make([][]byte, len(wms))
+	total := 0
+	for i, w := range wms {
+		raw, ok := kq.ContiguousQ5KRaw(w)
+		if !ok || len(raw) == 0 {
+			return Buffer{}, false
+		}
+		if _, in := a.byteOffset(raw); !in {
+			return Buffer{}, false
+		}
+		if i > 0 {
+			prev := parts[i-1]
+			if uintptr(unsafe.Pointer(&prev[0]))+uintptr(len(prev)) != uintptr(unsafe.Pointer(&raw[0])) {
+				return Buffer{}, false
+			}
+		}
+		parts[i] = raw
+		total += len(raw)
+	}
+	run := unsafe.Slice(&parts[0][0], total)
+	base, n, off, ok := a.aliasWindow(run, a.page)
+	if !ok || off%16 != 0 {
+		return Buffer{}, false
+	}
+	a.q5kTensors += len(wms)
+	a.q5kBytes += int64(total)
+	return d.NewBufferNoCopyOn(line, base, n).At(off), true
+}
+
 // concatInt8CodesOn binds wms's int8 codes as ONE no-copy buffer when they form a single contiguous, 16-byte-aligned run
-// in the .giw mapping.
+// in the .giw mapping, as a metal-target file lays out q|k|v and gate|up (giwcodec.Writer.FusedGroup).
 func (a *weightAlias) concatInt8CodesOn(line string, d *Device, wms []*linalg.WeightMat) (Buffer, bool) {
 	if a == nil || len(wms) == 0 {
 		return Buffer{}, false
@@ -276,6 +353,7 @@ func (a *weightAlias) concatInt8CodesOn(line string, d *Device, wms []*linalg.We
 		if i > 0 {
 			prev := parts[i-1]
 			if uintptr(unsafe.Pointer(&prev[0]))+uintptr(len(prev)) != uintptr(unsafe.Pointer(&raw[0])) {
+				a.nonAdjacent++
 				return Buffer{}, false
 			}
 		}
@@ -287,6 +365,7 @@ func (a *weightAlias) concatInt8CodesOn(line string, d *Device, wms []*linalg.We
 	if !ok || off%16 != 0 {
 		return Buffer{}, false
 	}
+	a.groups++
 	a.int8Tensors += len(wms)
 	a.int8Bytes += int64(total)
 	return d.NewBufferNoCopyOn(line, base, n).At(off), true
@@ -454,17 +533,20 @@ func (a *weightAlias) summary() string {
 	}
 	q4kPart := ""
 	if a.q4kBytes > 0 {
-		q4kPart = fmt.Sprintf(" + %.0f MB q4k (%d tensors)", float64(a.q4kBytes)/(1<<20), a.q4kTensors)
+		q4kPart += fmt.Sprintf(" + %.0f MB q4k (%d tensors)", float64(a.q4kBytes)/(1<<20), a.q4kTensors)
+	}
+	if a.q5kBytes > 0 {
+		q4kPart += fmt.Sprintf(" + %.0f MB q5k (%d tensors)", float64(a.q5kBytes)/(1<<20), a.q5kTensors)
 	}
 	line := fmt.Sprintf("[metal] weights aliased from %s (GOINFER_METAL_ALIAS=0 to copy instead): %.0f MB bound in place, %.0f MB copied (anonymous) — "+
 		"%.0f MB int4 nibbles (%d single tensors + %d fused groups = %.0f MB) + %.0f MB int8 codes (%d matrices) + %.0f MB f16 scales%s; "+
 		"copied: %d heap-backed, %d unaligned, %d fused groups not adjacent, %d scale sets converted\n",
-		filepath.Base(a.sourcePath()), float64(a.aliased+a.int8Bytes+a.scaleBytes+a.q4kBytes)/(1<<20), float64(a.copyB)/(1<<20),
+		filepath.Base(a.sourcePath()), float64(a.aliased+a.int8Bytes+a.scaleBytes+a.q4kBytes+a.q5kBytes)/(1<<20), float64(a.copyB)/(1<<20),
 		float64(a.aliased)/(1<<20), a.tensors, a.groups, float64(a.groupBytes)/(1<<20), float64(a.int8Bytes)/(1<<20), a.int8Tensors,
 		float64(a.scaleBytes)/(1<<20), q4kPart, a.copied, a.declined, a.nonAdjacent, a.f16Converted)
 	if a.groups == 0 && a.nonAdjacent > 0 {
 		line += fmt.Sprintf("[metal] note: %s's fused weight groups are not in the layout Metal binds (a file not written with "+
-			"-target metal), so they were copied at load — rebuild it with prequant -target metal to alias them too\n",
+			"-target metal, or an int8 one from before its groups were laid out), so they were copied at load — rebuild it with prequant -target metal to alias them too\n",
 			filepath.Base(a.sourcePath()))
 	}
 	return line

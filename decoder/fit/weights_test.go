@@ -138,6 +138,30 @@ func TestTensorNameClassifiers(t *testing.T) {
 	}
 }
 
+// TestGGUFWeightBytes_head: Head prices output.weight, or the token embedding of a file without one, and no other table; 0 leaves both
+// at Embedding.
+func TestGGUFWeightBytes_head(t *testing.T) {
+	dims := map[string][]int{"token_embd.weight": {2, 3}, "output.weight": {2, 5}, "blk.0.attn_output.weight": {2, 2}}
+	get := func(n string) ([]int, bool) { d, ok := dims[n]; return d, ok }
+	tied, untied := []string{"token_embd.weight", "blk.0.attn_output.weight"}, []string{"token_embd.weight", "output.weight", "blk.0.attn_output.weight"}
+	withHead := rates
+	withHead.Head = 7
+	for _, c := range []struct {
+		name  string
+		names []string
+		r     Rates
+		want  int64
+	}{
+		{"tied", tied, withHead, 6*7 + 2},
+		{"untied", untied, withHead, 6*2 + 10*7 + 2},
+		{"untied, no head rate", untied, rates, 6*2 + 10*2 + 2},
+	} {
+		if got, _ := GGUFWeightBytes(c.names, get, "llama", c.r); got != c.want {
+			t.Errorf("%s: %d bytes, want %d", c.name, got, c.want)
+		}
+	}
+}
+
 // TestGGUFWeightBytes_sums checks that total and the expert share accumulate across tensors, with distinct counts.
 func TestGGUFWeightBytes_sums(t *testing.T) {
 	dims := map[string][]int{

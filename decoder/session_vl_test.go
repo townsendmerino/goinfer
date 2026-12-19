@@ -279,9 +279,9 @@ func runVLSpans(t *testing.T, m *Model, s *Session, c vlSpansCase, ids []int, sp
 }
 
 // TestSessionVLSpans_reuse is IS-B1's gate for the 1-D image generators on a CPU session, on Gemma 3 (bidirectional blocks),
-// Ministral 3 (Pixtral's causal spans) and LFM2 (causal, with conv windows, a recurrent kind the session keeps no checkpoint
-// of). A cold session turn matches the whole-prompt path bit for bit; a resend reuses all but the last row on an attention
-// family, and on LFM2 nothing (no checkpoint), with the same tokens; a text turn extending prompt and reply reuses all of it
+// Ministral 3 (Pixtral's causal spans) and LFM2 (causal, with conv windows, whose checkpoint the session keeps at the
+// prompt's end). A cold session turn matches the whole-prompt path bit for bit; a resend reuses all but the last row on an attention
+// family and the whole prompt on LFM2, with the same tokens; a text turn extending prompt and reply reuses all of it
 // with no tower call; the same ids under another image's hash reuse nothing past that image's start.
 func TestSessionVLSpans_reuse(t *testing.T) {
 	for _, c := range []vlSpansCase{
@@ -310,16 +310,27 @@ func TestSessionVLSpans_reuse(t *testing.T) {
 			checkReuse(t, "cold", cold, 0, 0, 1)
 
 			resend := runVLSpans(t, m, s, c, c.ids, c.spans, feats, maxTokens)
-			wantReuse, wantTowers := len(c.ids)-1, 0
-			if recurrent {
-				wantReuse, wantTowers = 0, 1
+			wantReuse, wantRestored := len(c.ids)-1, 0
+			if recurrent { // from the checkpoint at the prompt's end, with that row's logits
+				wantReuse, wantRestored = len(c.ids), len(c.ids)
 			}
-			checkReuse(t, "resend", resend, wantReuse, 0, wantTowers)
+			checkReuse(t, "resend", resend, wantReuse, wantRestored, 0)
 			if !slices.Equal(resend.tokens, cold.tokens) {
 				t.Errorf("resend streamed %v, the cold turn %v", resend.tokens, cold.tokens)
 			}
 			eq, _ := bitEqual(resend.logits, cold.logits)
 			t.Logf("resend logits bit-identical to the cold turn's: %v (cosine %.9f)", eq, logitCosine(resend.logits, cold.logits))
+			if recurrent { // a later turn parting after the prompt continues from the restored windows, not from the reply's
+				part := slices.Concat(c.ids, []int{11, 12, 13})
+				got := runVLSpans(t, m, s, c, part, c.spans, feats, maxTokens)
+				checkReuse(t, "parting at the checkpoint", got, len(c.ids), len(c.ids), 0)
+				want := runVLSpans(t, m, m.NewSession(0), c, part, c.spans, feats, maxTokens)
+				checkBitEqual(t, "a turn resumed at the checkpoint against a cold one", got.logits, want.logits)
+				if !slices.Equal(got.tokens, want.tokens) {
+					t.Errorf("a turn resumed at the checkpoint streamed %v, a cold session %v", got.tokens, want.tokens)
+				}
+				resend = runVLSpans(t, m, s, c, c.ids, c.spans, feats, maxTokens) // the strict extension below starts at the prompt
+			}
 
 			ext := slices.Concat(c.ids, resend.tokens, []int{11, 12})
 			got := runVLSpans(t, m, s, c, ext, c.spans, feats, maxTokens)

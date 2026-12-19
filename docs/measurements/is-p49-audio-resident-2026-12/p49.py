@@ -3,6 +3,7 @@
 
 Usage: p49.py wer   OUT SERVE_CUDA SERVE_CPU        G3 and G4
        p49.py serve OUT SERVE_CUDA SERVE_CUDA_OLD   G5
+       p49.py head  OUT SERVE_CUDA                  G3b: Qwen3-ASR at the head the build picks
        p49.py check                                 the grader against the IS-B6 record; starts nothing
 Writes OUT/<mode>.json (every text) and one server log per process; exits 1 when a gate does not pass."""
 import base64, json, os, re, subprocess, sys, time, urllib.request, wave
@@ -68,12 +69,12 @@ def seconds(i):
 class Server:
     """One goinfer server at its default flags but the model, address and backend; killed on exit."""
 
-    def __init__(s, binary, model, backend, log):
+    def __init__(s, binary, model, backend, log, flags=()):
         s.dir, s.log = MODELS[model][0], log
         env = dict(os.environ)
         if backend == "cpu":
             env["CUDA_VISIBLE_DEVICES"] = ""
-        s.p = subprocess.Popen([binary, "--model", f"{HOME}/models/{s.dir}", "--addr", f"127.0.0.1:{PORT}", "--backend", backend],
+        s.p = subprocess.Popen([binary, "--model", f"{HOME}/models/{s.dir}", "--addr", f"127.0.0.1:{PORT}", "--backend", backend, *flags],
                                stdout=open(log, "w"), stderr=subprocess.STDOUT, env=env)
         t0 = time.time()
         while True:
@@ -191,17 +192,59 @@ def serve(out, new, old):
     return ok, rec
 
 
+def gpu_used():
+    return int(subprocess.run(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"], capture_output=True, text=True).stdout)
+
+
+def head(out, cuda):
+    """G3b: the 73 clips with no head flag, with the encoder on the GPU (the condition) and at the default flags (reported); the cost of the head."""
+    rec, m, checks = {}, "qwen3-asr-0.6b", {}
+
+    def ask(name, flags, ids):
+        log, idle = f"{out}/head-{name}.log", gpu_used()
+        with Server(cuda, m, "cuda", log, flags) as s:
+            s.clip(IDS[-1])  # loads the encoder
+            r = {i: s.clip(i) for i in ids}
+            mib, lines = gpu_used() - idle, s.lines()
+        time.sleep(3)
+        text = open(log).read()
+        slots, pool = re.search(r"fit: (\d+) KV slots at", text), re.search(r"KV pool: ([\d,]+) tokens", text)
+        one = {"texts": {i: t for i, (t, _) in r.items()}, "wall_s": sum(w for _, w in r.values()), "gpu_mib": mib, "kv_positions": int(pool[1].replace(",", "")), "kv_slots": int(slots[1]),
+               "head": re.search(r"head table: (\w+)", text)[1], "encoder_on_cuda": "(layers on cuda)" in text, "on_resident": on_resident(lines, len(ids) + 1)}
+        if len(ids) == len(IDS):
+            one["errors"], words = errors(one["texts"])
+        rec[name] = one
+        print(name, {k: v for k, v in one.items() if k != "texts"}, flush=True)
+        return one
+
+    c = ask("ctx4096-default-head", ("--ctx", "4096"), IDS)
+    words = errors(c["texts"])[1]
+    points = 100 * (c["errors"] - 54) / words
+    checks["counts: int8 head, encoder on cuda, every request on the resident"] = c["head"] == "int8" and c["encoder_on_cuda"] and c["on_resident"]
+    checks[f"{c['errors']} errors against the CPU path's 54, {points:+.2f} points, at most +0.25"] = points <= 0.25
+    d = ask("default-flags", (), IDS)
+    checks["default flags: loads an int8 head on the resident with 4 KV slots"] = d["head"] == "int8" and d["on_resident"] and d["kv_slots"] == 4
+    ask("default-flags-int4-head", ("--embed-int4=true",), IDS[:1])
+    a, b = ask("ctx4096-int4-head", ("--ctx", "4096", "--embed-int4=true"), IDS[:1]), ask("ctx4096-int8-head", ("--ctx", "4096", "--embed-int4=false"), IDS[:1])
+    cost = b["gpu_mib"] - a["gpu_mib"]
+    checks[f"the int8 head costs {cost} MiB of GPU memory, at most 150"] = cost <= 150
+    for k, v in checks.items():
+        print("PASS" if v else "STOP", k, flush=True)
+    rec["checks"] = checks
+    return all(checks.values()), rec
+
+
 if sys.argv[1:] == ["check"]:
     for m in MODELS:
         for be in ("cpu", "cuda"):
             texts, walls = recorded(m, be)
             print(m, be, "errors, words:", errors(texts), "wall s:", walls)
     sys.exit()
-if len(sys.argv) != 5 or sys.argv[1] not in ("wer", "serve"):
+if len(sys.argv) != {"wer": 5, "serve": 5, "head": 4}.get(sys.argv[1] if sys.argv[1:] else "", 0):
     sys.exit(__doc__)
 mode, out = sys.argv[1], sys.argv[2]
 os.makedirs(out, exist_ok=True)
-ok, rec = {"wer": wer, "serve": serve}[mode](out, *sys.argv[3:])
+ok, rec = {"wer": wer, "serve": serve, "head": head}[mode](out, *sys.argv[3:])
 with open(f"{out}/{mode}.json", "w") as f:
     json.dump(rec, f, indent=1, ensure_ascii=False)
 print(f"{mode}: {'PASS' if ok else 'NOT PASSED'}")

@@ -1,0 +1,17 @@
+control: 120 samples, requests 15 (200: 15, 503: 0, no answer: 0); highest PSI avg10 some/full: judged 0.0/0.0, slice 0.0/0.0, server's own 0.0/0.0, system 0.0/0.0; highest 10 s swap-in 0.0 MiB, swap-out 0.0 MiB; server VmSwap 0 MiB
+  ok
+fit: 95 samples, requests 14 (200: 14, 503: 0, no answer: 0); highest PSI avg10 some/full: judged 0.0/0.0, slice 0.0/0.0, server's own 0.0/0.0, system 0.0/0.0; highest 10 s swap-in 0.0 MiB, swap-out 0.0 MiB; server VmSwap 0 MiB
+  ok
+swapout: 129 samples, requests 67 (200: 12, 503: 55, no answer: 0); highest PSI avg10 some/full: judged 2.8/2.8, slice 2.8/2.8, server's own 0.0/0.0, system 1.9/1.8; highest 10 s swap-in 130.1 MiB, swap-out 211.4 MiB; server VmSwap 0 MiB
+  trip 10:00:18, cleared 10:01:13 by itself, 40 s after the trip and the kill, after 30 s of calm; 200 after clear: True: swap guard tripped: active disk swap-in thrashing (+63.2 MiB in 10s); refusing new requests until it recovers
+  first trip by 'in', aimed at 'out'; readers past a threshold within 10 s of it: ['in', 'out', 'warn']
+  pass-other-reader
+swapin: 166 samples, requests 67 (200: 15, 503: 52, no answer: 0); highest PSI avg10 some/full: judged 1.1/1.1, slice 0.9/0.9, server's own 0.0/0.0, system 1.1/1.1; highest 10 s swap-in 51.0 MiB, swap-out 109.6 MiB; server VmSwap 0 MiB
+  trip 10:03:03, cleared 10:03:57 by itself, 38 s after the trip and the kill, after 28 s of calm; 200 after clear: True: swap guard tripped: active disk swap-in thrashing (+38.3 MiB in 10s); refusing new requests until it recovers
+  first trip by 'in', aimed at 'in'; readers past a threshold within 10 s of it: ['in']
+  pass
+psi: 126 samples, requests 29 (200: 6, 503: 0, no answer: 0); highest PSI avg10 some/full: judged 6.9/6.9, slice 6.7/6.7, server's own 6.9/6.9, system 6.9/6.9; highest 10 s swap-in 0.3 MiB, swap-out 0.0 MiB; server VmSwap 0 MiB
+  no trip: not-reached
+thrash: 126 samples, requests 17 (200: 17, 503: 0, no answer: 0); highest PSI avg10 some/full: judged 8.8/8.8, slice 8.8/8.8, server's own 6.6/6.6, system 6.9/6.8; highest 10 s swap-in 0.3 MiB, swap-out 9.4 MiB; server VmSwap 80 MiB
+  no trip: not-reached
+PT19 GRADE: PARTIAL ok, ok, pass-other-reader, pass, not-reached, not-reached
