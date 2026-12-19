@@ -43,9 +43,9 @@ func deviceHeld() (int64, bool) {
 }
 
 // budget is what a tower may take beside all the process holds on the GPU. The fixed share covers the whole process, so everything
-// held comes off it. The live reading already excludes the pages that have been written, so inLive, the part of held known to be
-// written, does not come off it again. The rest does: an unwritten buffer, such as a decoder's KV before its first token, and
-// weights aliased from a mapped file still read as available.
+// held comes off it. The live reading already excludes part of what is held; inLive is how much of that is certain, and does not
+// come off it again. The rest does: an unwritten buffer, such as a decoder's KV before its first token, and weights aliased from a
+// mapped file still read as available.
 func (a *Admission) budget(inLive int64) (int64, bool) {
 	fixed, live, ok := a.limits()
 	if !ok {
@@ -79,7 +79,7 @@ func (a *Admission) admit(need int64) error {
 			return CheckBudget(need, b, ok)
 		}
 		if wait <= 0 {
-			b, ok = a.budget(uploaded)
+			b, ok = a.budget(uploaded / 2) // the reading counts an inactive app page at half (probe.Reading), and these can be inactive
 			return CheckBudget(need, b, ok)
 		}
 		a.sleep(wait) // then look again: a tower may have opened or closed meanwhile

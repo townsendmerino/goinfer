@@ -61,16 +61,15 @@ func loadedEncoder(t *testing.T, a *Admission, enc *audio.WhisperEncoder) (dev a
 	return dev, dev.(interface{ WeightBytes() int64 }).WeightBytes(), held
 }
 
-// TestAdmission_liveMemoryCountsATowerOnce: with the live reading the ceiling, an encoder's weights, which that reading already
-// excludes, do not come off it again. The decoder is admitted up to the byte, through the function the registry calls.
-func TestAdmission_liveMemoryCountsATowerOnce(t *testing.T) {
+// TestAdmission_liveMemoryCreditsALoadedTower: with the live reading the ceiling, the half of an encoder's weights that reading is
+// sure to exclude does not come off it again. The decoder is admitted up to the byte, through the function the registry calls.
+func TestAdmission_liveMemoryCreditsALoadedTower(t *testing.T) {
 	fixed, live := plenty, plenty
 	a := testAdmission(t, &fixed, &live)
 	enc, dec := tinyWhisper(t)
 	_, weights, held := loadedEncoder(t, a, enc)
 	need := WhisperDecoderBytes(dec)
-	// The encoder's activations are allocated and not yet written, so the reading has fallen by the weights alone.
-	fits := need + held - weights
+	fits := need + held - weights/2
 	live = fits - 1
 	if d, err := a.WhisperDecoder(dec); err == nil {
 		d.Close()
@@ -79,9 +78,25 @@ func TestAdmission_liveMemoryCountsATowerOnce(t *testing.T) {
 	live = fits
 	d, err := a.WhisperDecoder(dec)
 	if err != nil {
-		t.Fatalf("the decoder needs %d bytes and %d are free, %d of them for the encoder's unwritten activations, but: %v", need, live, held-weights, err)
+		t.Fatalf("the decoder needs %d bytes and %d read as free beside an encoder of %d, but: %v", need, live, held, err)
 	}
 	d.Close()
+}
+
+// TestAdmission_neverOverWhatIsFree: however much of the encoder's weights the live reading has dropped by, from half (inactive
+// pages) to all of them, nothing is admitted that did not fit beside the whole encoder.
+func TestAdmission_neverOverWhatIsFree(t *testing.T) {
+	fixed, live := plenty, plenty
+	a := testAdmission(t, &fixed, &live)
+	enc, _ := tinyWhisper(t)
+	_, weights, held := loadedEncoder(t, a, enc)
+	const left = 8 << 20 // what is free beside the encoder, its activations written
+	for _, dropped := range []int64{weights / 2, weights * 3 / 4, weights} {
+		live = held + left - dropped
+		if err := a.admit(left + 1); err == nil {
+			t.Errorf("the reading fell by %d of %d: admitted one byte over the %d free", dropped, weights, left)
+		}
+	}
 }
 
 // TestAdmission_fixedCapSubtractsWhatIsHeld: with the fixed share of RAM the ceiling, all the process holds comes off it.
@@ -141,11 +156,11 @@ func TestAdmission_waitsOutAStaleReading(t *testing.T) {
 	enc, dec := tinyWhisper(t)
 	_, weights, held := loadedEncoder(t, a, enc)
 	need := WhisperDecoderBytes(dec)
-	fresh := need + held - weights - 1 // one byte too few
+	fresh := need + held - weights/2 - 1 // one byte too few
 	uploadedAt := a.now()
 	a.limits = func() (int64, int64, bool) {
 		if a.now().Sub(uploadedAt) <= time.Second {
-			return fixed, fresh + weights, true
+			return fixed, fresh + weights/2, true
 		}
 		return fixed, fresh, true
 	}
