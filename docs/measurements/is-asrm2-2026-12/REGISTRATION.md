@@ -35,6 +35,8 @@ maintainer decided to go back from the encoder that session B measured (#1942's,
 - **Build:** the head of `main` after that change merges, with `whisper_encoder.go` and `whisper_program.go` in `internal/audio/` as they are at `7f6315eac`; the runner stops if they differ.
 - **Expected r:** small 0.64 and turbo 1.4: IS-B6's 0.621 and 0.921 times that build's measured 1.034x and 1.521x. Expected peak host memory: about 1.25 GB and 8.0 GB.
 - **What is published:** session C's two rows become the current Whisper CPU rows whatever they read. Session B's stay beside them, marked with their build.
+- **CPU boost (added 2026-12-19, 13:02 PST, before any cell of session C ran):** every pass needs the kernel's boost setting at 1, as it was in sessions A and B, because another measurement on this box turns it off. The runner only
+  reads the setting: at 0 it does not start. It is recorded before, during and after each pass, and a pass that sees any other value is void and runs once more under the void rule.
 - **Qwen3-ASR is not repeated.** Its row stays session B's if the diff between the two builds leaves its path unchanged; the results say what the diff shows.
 - **Wall time:** about 65 minutes (graded cells 50, 8-thread passes 10, the rest settling), budget 100.
 
