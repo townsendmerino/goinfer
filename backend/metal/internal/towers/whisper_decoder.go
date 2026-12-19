@@ -271,3 +271,11 @@ func (t *WhisperDecoder) step(e *Encoder, m, pos int) {
 
 // Close frees the decoder's device memory; a Begin or Forward after it is an error.
 func (t *WhisperDecoder) Close() error { return t.g.Close() }
+
+// Uploaded is the bytes the constructor wrote to the device, and onClose runs once when Close has freed them.
+func (t *WhisperDecoder) Uploaded(onClose func()) int64 {
+	t.g.mu.Lock()
+	defer t.g.mu.Unlock()
+	t.g.onClose = onClose
+	return t.g.uploaded
+}

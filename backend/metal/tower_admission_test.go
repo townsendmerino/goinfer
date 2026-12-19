@@ -4,6 +4,7 @@ package metal
 
 import (
 	"testing"
+	"time"
 
 	gpu "github.com/townsendmerino/goinfer/backend/metal/internal/gpudev"
 	"github.com/townsendmerino/goinfer/backend/metal/internal/towers"
@@ -27,6 +28,9 @@ func testAdmission(t *testing.T, fixed, live *int64) *towerAdmission {
 		return h - base, ok
 	}
 	a.limits = func() (int64, int64, bool) { return *fixed, *live, true }
+	clock := time.Now()
+	a.now = func() time.Time { return clock }
+	a.sleep = func(d time.Duration) { clock = clock.Add(d) }
 	return a
 }
 
@@ -129,5 +133,49 @@ func TestTowerAdmission_countsWhatIsLoaded(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 		*limit = plenty
+	}
+}
+
+// TestTowerAdmission_waitsOutAStaleReading: a live reading taken before the encoder's upload does not exclude it, so the decoder is
+// judged only on one that cannot be that old, and refused when that one has no room.
+func TestTowerAdmission_waitsOutAStaleReading(t *testing.T) {
+	fixed, live := plenty, plenty
+	a := testAdmission(t, &fixed, &live)
+	enc, dec := tinyWhisper(t)
+	_, weights, held := loadedEncoder(t, a, enc)
+	need := towers.WhisperDecoderBytes(dec)
+	fresh := need + held - weights - 1 // one byte too few
+	uploadedAt := a.now()
+	a.limits = func() (int64, int64, bool) {
+		if a.now().Sub(uploadedAt) <= time.Second {
+			return fixed, fresh + weights, true
+		}
+		return fixed, fresh, true
+	}
+	if d, err := a.whisperDecoder(dec); err == nil {
+		d.Close()
+		t.Errorf("a decoder of %d bytes was admitted on a reading from before the encoder", need)
+	}
+	if waited := a.now().Sub(uploadedAt); waited <= time.Second || waited > 2*time.Second {
+		t.Errorf("waited %v for a reading that is at most a second old", waited)
+	}
+}
+
+// TestTowerAdmission_closeEndsTheCredit: a closed tower's bytes are no longer counted as in the live reading, and only once.
+func TestTowerAdmission_closeEndsTheCredit(t *testing.T) {
+	fixed, live := plenty, plenty
+	a := testAdmission(t, &fixed, &live)
+	enc, _ := tinyWhisper(t)
+	dev, weights, _ := loadedEncoder(t, a, enc)
+	if a.uploaded != weights || weights == 0 {
+		t.Fatalf("%d bytes counted for an encoder of %d", a.uploaded, weights)
+	}
+	for range 2 {
+		if err := dev.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if a.uploaded != 0 {
+			t.Fatalf("%d bytes still counted after Close", a.uploaded)
+		}
 	}
 }

@@ -222,3 +222,11 @@ func (t *AudioTower) Forward(feats []float32) (out []float32, err error) {
 
 // Close frees the encoder's device memory; a Forward after it is an error.
 func (t *AudioTower) Close() error { return t.g.Close() }
+
+// Uploaded is the bytes the constructor wrote to the device, and onClose runs once when Close has freed them.
+func (t *AudioTower) Uploaded(onClose func()) int64 {
+	t.g.mu.Lock()
+	defer t.g.mu.Unlock()
+	t.g.onClose = onClose
+	return t.g.uploaded
+}
