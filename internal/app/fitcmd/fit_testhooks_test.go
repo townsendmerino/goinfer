@@ -34,7 +34,7 @@ func TestSourceFor_opensWhatTheLoadOpens(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, be := range []string{"cpu", "cuda", "metal", "webgpu"} {
-		s, err := sourceFor(src, "int4", "", be, false)
+		s, err := sourceFor(src, "int4", "", be, 0, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -51,7 +51,7 @@ func TestSourceFor_opensWhatTheLoadOpens(t *testing.T) {
 	if err := decoder.TranscodeGIW(context.Background(), src, sidecar, "q4k", false, decoder.GIWTargetForBackend("metal")); err != nil {
 		t.Fatal(err)
 	}
-	s, err := sourceFor(src, "q4k", "q4k", "metal", false)
+	s, err := sourceFor(src, "q4k", "q4k", "metal", 0, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestPlanFor_metalPricesASourceAsItsSidecarRoute(t *testing.T) {
 	}
 	plan := func(t *testing.T, path string) (fit.Plan, string) {
 		t.Helper()
-		s, err := sourceFor(path, "int4", "int4", "metal", false)
+		s, err := sourceFor(path, "int4", "int4", "metal", 0, false)
 		if err != nil {
 			t.Fatal(err)
 		}

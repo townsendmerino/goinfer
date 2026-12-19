@@ -300,7 +300,7 @@ func testFreshSidecar(t *testing.T, embedInt4 bool) {
 	if err := os.Chtimes(src, old, old); err != nil {
 		t.Fatal(err)
 	}
-	if s, err := sourceFor(src, "int4", "", "cpu", false); err != nil || s.path != src {
+	if s, err := sourceFor(src, "int4", "", "cpu", 0, false); err != nil || s.path != src {
 		t.Fatalf("before a sidecar was built fit opens %s (%v), want the .gguf", s.path, err)
 	}
 	// Backend "" keeps canonical int4 bytes in RAM, which the .giw writer needs to emit any target (the
@@ -327,7 +327,7 @@ func testFreshSidecar(t *testing.T, embedInt4 bool) {
 	if err := os.WriteFile(cpuSidecar, giw.Write(blob, nil), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s, err := sourceFor(src, "int4", "", "cpu", false)
+	s, err := sourceFor(src, "int4", "", "cpu", 0, false)
 	if err != nil || s.path != cpuSidecar {
 		t.Fatalf("the cpu line opens %q (%v); want the cpu-target sidecar %s a default chat/serve load builds", s.path, err, filepath.Base(cpuSidecar))
 	}
@@ -340,7 +340,7 @@ func testFreshSidecar(t *testing.T, embedInt4 bool) {
 	// A load on another backend reads that backend's own sidecar, never the CPU's: a cuda or webgpu load would not open it, and
 	// -measure loads the source on the backend itself, which cannot read a row4-only file.
 	for _, be := range []string{"cuda", "webgpu", "metal"} {
-		if o, err := sourceFor(src, "int4", "", be, false); err != nil || o.path != src {
+		if o, err := sourceFor(src, "int4", "", be, 0, false); err != nil || o.path != src {
 			t.Errorf("the %s line opens %s (%v); want the .gguf, since no %s sidecar is built", be, o.path, err, be)
 		}
 	}

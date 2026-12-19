@@ -1,0 +1,21 @@
+13:14:15 load 13.16
+BATCH 1: front 77187712 bytes, build 267 ms, laps of 73 clips [2630 2630 2631 2630 2633] ms; drained by class: gemm 2598 attention 53 norm 109 elementwise 31
+13:14:36 load 9.85
+BATCH 2: front 103336064 bytes, build 266 ms, laps of 73 clips [2340 2340 2338 2339 2340] ms; drained by class: gemm 2303 attention 53 norm 108 elementwise 16
+13:14:55 load 7.34
+BATCH 4: front 155632768 bytes, build 265 ms, laps of 73 clips [2057 2057 2058 2059 2056] ms; drained by class: gemm 2021 attention 54 norm 109 elementwise 9
+13:15:12 load 5.93
+BATCH 8: front 260226176 bytes, build 266 ms, laps of 73 clips [2007 2003 2002 2003 2003] ms; drained by class: gemm 1965 attention 53 norm 107 elementwise 5
+13:15:28 load 4.77
+BATCH 8: front 260226176 bytes, build 270 ms, laps of 73 clips [2004 2006 2005 2003 2003] ms; drained by class: gemm 1964 attention 54 norm 108 elementwise 4
+13:15:45 load 4.02
+BATCH 4: front 155632768 bytes, build 262 ms, laps of 73 clips [2056 2058 2058 2055 2058] ms; drained by class: gemm 2019 attention 53 norm 109 elementwise 9
+13:16:02 load 3.35
+BATCH 2: front 103336064 bytes, build 264 ms, laps of 73 clips [2341 2340 2338 2340 2340] ms; drained by class: gemm 2304 attention 53 norm 108 elementwise 16
+13:16:21 load 2.75
+BATCH 1: front 77187712 bytes, build 258 ms, laps of 73 clips [2631 2631 2631 2631 2631] ms; drained by class: gemm 2599 attention 53 norm 107 elementwise 31
+13:16:41 load 2.26
+GEMMA4 lap 0: 15 clips 145.2 s; host log-mel 1248 ms, host subsample 483 ms, device blocks 833 ms, host tail 117 ms
+GEMMA4 lap 1: 15 clips 145.2 s; host log-mel 1241 ms, host subsample 472 ms, device blocks 829 ms, host tail 124 ms
+GEMMA4 lap 2: 15 clips 145.2 s; host log-mel 1202 ms, host subsample 491 ms, device blocks 832 ms, host tail 90 ms
+exit 0

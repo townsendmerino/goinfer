@@ -1,0 +1,66 @@
+//go:build cuda && realckpt
+
+package towers
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/townsendmerino/goinfer/internal/audio"
+	"github.com/townsendmerino/goinfer/multimodal"
+)
+
+// The host's share of the Gemma 4 E2B audio tower on CUDA, over the first 15 clips, twice.
+func TestP52Gemma4(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	files, _ := filepath.Glob(filepath.Join(os.Getenv("P52_CLIPS"), "*.wav"))
+	slices.Sort(files)
+	enc, err := audio.LoadGemma4AudioEncoder(filepath.Join(home, "models", "gemma-4-E2B-unq"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := NewG4ATower(enc, testPTX())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	for lap := range 3 {
+		var mel, sub, blk, fin time.Duration
+		var sec float64
+		for _, f := range files[:15] {
+			raw, _ := os.ReadFile(f)
+			wav, err := multimodal.ParseAudio(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := wav.Decode()
+			sec += float64(len(s)) / 16000
+			t0 := time.Now()
+			m, T, err := audio.Gemma4Features(s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t1 := time.Now()
+			h, n, err := enc.Subsample(m, T)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t2 := time.Now()
+			hb, err := a.Blocks(h, n)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t3 := time.Now()
+			if _, err := enc.FinishBlocks(hb, n); err != nil {
+				t.Fatal(err)
+			}
+			t4 := time.Now()
+			mel, sub, blk, fin = mel+t1.Sub(t0), sub+t2.Sub(t1), blk+t3.Sub(t2), fin+t4.Sub(t3)
+		}
+		fmt.Printf("GEMMA4 lap %d: 15 clips %.1f s; host log-mel %d ms, host subsample %d ms, device blocks %d ms, host tail %d ms\n", lap, sec, mel.Milliseconds(), sub.Milliseconds(), blk.Milliseconds(), fin.Milliseconds())
+	}
+}

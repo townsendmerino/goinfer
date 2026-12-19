@@ -1,0 +1,42 @@
+
+known: 73 inputs, 1150 words; f32 / enc / f16: 73 / 73 / 73 windows, 0 / 0 / 0 fell back
+  f32    50 word errors, WER 4.348%
+  enc    50 word errors, WER 4.348%
+  f16    50 word errors, WER 4.348%
+  enc - f32: +0.000 points, one-sided 95% upper bound +0.000; texts equal 73/73, tokens equal 73/73
+  f16 - f32: +0.000 points, one-sided 95% upper bound +0.000; texts equal 73/73, tokens equal 73/73
+
+fresh: 330 inputs, 7093 words; f32 / enc / f16: 331 / 331 / 331 windows, 0 / 0 / 0 fell back
+  f32   306 word errors, WER 4.314%
+  enc   306 word errors, WER 4.314%
+  f16   306 word errors, WER 4.314%
+  enc - f32: +0.000 points, one-sided 95% upper bound +0.000; texts equal 330/330, tokens equal 330/330
+  f16 - f32: +0.000 points, one-sided 95% upper bound +0.000; texts equal 330/330, tokens equal 330/330
+
+long: 6 inputs, 1647 words; f32 / enc / f16: 37 / 37 / 37 windows, 0 / 0 / 0 fell back
+  f32    97 word errors, WER 5.889%
+  enc    97 word errors, WER 5.889%
+  f16    97 word errors, WER 5.889%
+  enc - f32: +0.000 points, one-sided 95% upper bound +0.000; texts equal 6/6, tokens equal 5/6
+  f16 - f32: +0.000 points, one-sided 95% upper bound +0.000; texts equal 6/6, tokens equal 5/6
+
+encoder, f16 against f32, cosine by position: the lowest over the windows of each window's worst / 100th worst / median
+  known: 73 windows: 0.889325 (1272-128104-0004) / 0.999805 / 0.99999514
+    f32 against itself with the input moved by f16's rounding step: -0.147759 / 0.682708
+  fresh: 335 windows: 0.483405 (4153-185072-0000) / 0.999680 / 0.99999373
+  long: 111 windows: 0.418478 (long-1650) / 0.999914 / 0.99999565
+    largest activation (22.22730827331543, 'long-1630', 'layer 20 mid') of 65504
+  stress: 6 windows: 0.983449 (zeros-10s) / 0.999894 / 0.99999595
+    largest activation (22.657224655151367, 'speech-times-4', 'layer 20 mid') of 65504
+
+stress inputs:
+  zeros-10s: f32: 'Thank you.' | enc: 'Thank you.' | f16: 'Thank you.'
+  one-bit-noise-10s: f32: '.' | enc: '.' | f16: '.'
+  speech-times-4: f32: 'mr quilter is the apostle of the middle classes and we are glad to wel' | enc: 'mr quilter is the apostle of the middle classes and we are glad to wel' | f16: 'mr quilter is the apostle of the middle classes and we are glad to wel'
+  speech-times-1000-clipped: f32: 'Mr. Crowder is the apostle of the middle classes, and we are glad to w' | enc: 'Mr. Crowder is the apostle of the middle classes, and we are glad to w' | f16: 'Mr. Crowder is the apostle of the middle classes, and we are glad to w'
+  full-scale-noise-30s: f32: 'so' | enc: 'so' | f16: 'so'
+  full-scale-square-440hz-30s: f32: 'so' | enc: 'so' | f16: 'so'
+
+texts that differ from f32's:
+
+VERDICT: PASS 

@@ -1,0 +1,159 @@
+//go:build cuda && goinfer_testhooks
+
+package cuda
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"math"
+	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/audio"
+	"github.com/townsendmerino/goinfer/internal/testgate"
+	"github.com/townsendmerino/goinfer/multimodal"
+	"github.com/townsendmerino/goinfer/tokenizer"
+)
+
+type p52LayersOnly struct{ audio.QwenASRDevice } // hides Encode: the encoder before the change
+
+// TestP52Diagnose: REGISTRATION.md, "Amendment 1". A measurement, not a gate.
+func TestP52Diagnose(t *testing.T) {
+	testgate.RequireHeavy(t)
+	home, _ := os.UserHomeDir()
+	dir := filepath.Join(home, "models", "qwen3-asr-0.6b")
+	wavs, _ := filepath.Glob(filepath.Join(home, "goinfer-bench/librispeech-dummy", "*.wav"))
+	slices.Sort(wavs)
+	out, err := os.Create(os.Getenv("P52_OUT"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer out.Close()
+	enc, err := audio.LoadQwenASREncoder(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer enc.Close()
+	opts := decoder.DefaultOptions()
+	opts.Backend = "cuda"
+	delete(*opts.Knobs, "GOINFER_AMD64_ROW4")
+	opts.ResidentContext = 4096
+	m, err := decoder.Load(dir, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	fmt.Fprintf(os.Stderr, "[P52-D] %s, head %s\n", m.DecodePath(), m.HeadTable())
+	tk, err := tokenizer.Load(filepath.Join(dir, "tokenizer.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dev, err := multimodal.UseQwenASRDevice("cuda", enc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dev.Close()
+	var fs []*audio.QwenASRFeats
+	for _, w := range wavs {
+		raw, err := os.ReadFile(w)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a, err := multimodal.ParseAudio(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, err := audio.QwenASRFeatures(a.Decode())
+		if err != nil {
+			t.Fatal(err)
+		}
+		fs = append(fs, f)
+	}
+	encode := func(d audio.QwenASRDevice) [][]float32 {
+		enc.SetDevice(d)
+		var r [][]float32
+		for _, f := range fs {
+			e, _, err := enc.Forward(f.Data, f.T, f.Valid)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r = append(r, e)
+		}
+		return r
+	}
+	say := func(arm string, emb [][]float32) {
+		var texts [][2]string
+		for i, e := range emb {
+			n := len(e) / enc.Cfg.OutputDim
+			ids, pos, err := multimodal.QwenASRPromptOpenLanguage(tk, "", n)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ch, g := m.GenerateAudio(context.Background(), ids, pos, n, func() ([]float32, error) { return e, nil }, 448, decoder.SamplingParams{})
+			var got []int
+			for id := range ch {
+				got = append(got, id)
+			}
+			if err := g.Err(); err != nil {
+				t.Fatal(err)
+			}
+			s, _ := tk.Decode(got)
+			texts = append(texts, [2]string{filepath.Base(wavs[i][:len(wavs[i])-4]), "language" + s})
+		}
+		j, _ := json.Marshal(map[string]any{"arm": arm, "texts": texts})
+		fmt.Fprintln(out, string(j))
+		fmt.Fprintf(os.Stderr, "[P52-D] %s decoded\n", arm)
+	}
+	D := enc.Cfg.OutputDim
+	// diff prints the worst row cosine and the size of b-a relative to a, and returns the difference's RMS per clip.
+	diff := func(name string, a, b [][]float32) []float64 {
+		var rms []float64
+		worst, at, rel := 1.0, 0, 0.0
+		for i := range a {
+			var dd, aa float64
+			for r := 0; r < len(a[i]); r += D {
+				x, y := a[i][r:r+D], b[i][r:r+D]
+				var dot, na, nb float64
+				for j := range x {
+					p, q := float64(x[j]), float64(y[j])
+					dot, na, nb, dd = dot+p*q, na+p*p, nb+q*q, dd+(p-q)*(p-q)
+				}
+				aa += na
+				if c := dot / math.Sqrt(na*nb); c < worst {
+					worst, at = c, i
+				}
+			}
+			rms = append(rms, math.Sqrt(dd/float64(len(a[i]))))
+			rel = max(rel, math.Sqrt(dd/aa))
+		}
+		fmt.Fprintf(os.Stderr, "[P52-D] %s: %d clips, worst row cosine %.12f (%s), largest relative difference of a clip %.3g\n", name, len(a), worst, filepath.Base(wavs[at]), rel)
+		return rms
+	}
+	before, after, cpu := encode(p52LayersOnly{dev}), encode(dev), encode(nil)
+	rms := diff("before against after", before, after)
+	diff("CPU against before", cpu, before)
+	diff("CPU against after", cpu, after)
+	say("before", before)
+	say("after", after)
+	say("cpu", cpu)
+	for seed := range 10 {
+		r := rand.New(rand.NewPCG(52, uint64(seed)))
+		var noisy [][]float32
+		for i, e := range before {
+			x := slices.Clone(e)
+			for j := range x {
+				x[j] += float32(r.NormFloat64() * rms[i])
+			}
+			noisy = append(noisy, x)
+		}
+		if seed == 0 {
+			diff("before against noise seed 0", before, noisy)
+		}
+		say(fmt.Sprintf("noise%d", seed), noisy)
+	}
+}
