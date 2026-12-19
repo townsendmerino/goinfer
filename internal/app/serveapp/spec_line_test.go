@@ -94,7 +94,8 @@ func TestSpecLine_saysWhatRequestsDo(t *testing.T) {
 // TestSpecLine_blockDrafterTakesOver: a model serving both -spec ngram and -drafter drafts with the block drafter only, and says so.
 func TestSpecLine_blockDrafterTakesOver(t *testing.T) {
 	_, lm := tinyServed(t)
-	lm.spec, lm.blockSpec = true, &fakeDrafter{}
+	lm.blockSpec = &fakeDrafter{}
+	lm.decideSpec(true)
 	got := bannerLine(modelBanner(lm, config{}), "features:")
 	if !strings.Contains(got, "speculative: n-gram asked for, not used (the block drafter drafts instead)") ||
 		!strings.Contains(got, "speculative: block drafter") {

@@ -39,14 +39,9 @@ func factsOf(lm *loadedModel) bannerFacts {
 		Resident:     lm.model.ResidentActive(),
 		Snapshots:    lm.model.KVSnapshotsSupported(),
 		HasTemplate:  lm.tmpl != nil,
-		Spec:         lm.spec,
+		Spec:         lm.specAsked,
+		SpecDecline:  lm.specDecline,
 		BlockDrafter: lm.blockSpec != nil,
-	}
-	if f.Spec {
-		f.SpecDecline = lm.model.NgramSpecDecline()
-		if f.BlockDrafter { // engine.Local drafts with it whenever one is attached
-			f.SpecDecline = "the block drafter drafts instead"
-		}
 	}
 	if lm.tmpl != nil {
 		_, _, _, _, f.ToolCallForm = lm.tmpl.ToolCallWrapper()

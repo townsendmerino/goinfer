@@ -266,7 +266,7 @@
   {
    "name": "max-concurrent",
    "group": "Concurrency and queues",
-   "summary": "How many generations of one model run at once, capped by `--kv-sessions`. GPU-resident models run several only where the backend can batch their decode; vision models, and `--spec` without `--spec-adaptive`, run one."
+   "summary": "How many generations of one model run at once, capped by `--kv-sessions`. GPU-resident models run several only where the backend can batch their decode; vision models, and a model that uses `--spec` without `--spec-adaptive`, run one."
   },
   {
    "name": "max-queue",
@@ -347,7 +347,7 @@
   {
    "name": "spec",
    "group": "Speculative decoding",
-   "summary": "Lossless n-gram (prompt-lookup) speculative decoding. Wins on copy-heavy traffic such as code edits, RAG and agent loops. Serves one generation at a time unless `--spec-adaptive` is also set. A model or backend that cannot use it decodes plainly, and the startup features line says why.",
+   "summary": "Lossless n-gram (prompt-lookup) speculative decoding. Wins on copy-heavy traffic such as code edits, RAG and agent loops. Serves one generation at a time unless `--spec-adaptive` is also set. A model or backend that cannot use it runs as if the flag were not given, and the startup features line says why.",
    "type": "ngram",
    "see": "docs/spec/02-cache-ngram.md"
   },
@@ -461,7 +461,7 @@
   {
    "name": "reasoning-budget",
    "group": "Reasoning models",
-   "summary": "A ceiling on how long a thinking reply may think before serve forces the block closed, so the reply always has room to answer: `auto` (the default: at most three quarters of the request's `max_tokens`), `unlimited`, or `N` tokens. A request's `thinking_token_budget` / Anthropic `budget_tokens` applies too. Off under `-spec` / `-drafter`.",
+   "summary": "A ceiling on how long a thinking reply may think before serve forces the block closed, so the reply always has room to answer: `auto` (the default: at most three quarters of the request's `max_tokens`), `unlimited`, or `N` tokens. A request's `thinking_token_budget` / Anthropic `budget_tokens` applies too. Off where `--spec` is in use and under `--drafter`.",
    "type": "auto | unlimited | N"
   },
   {
