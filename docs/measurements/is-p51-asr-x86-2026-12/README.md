@@ -88,6 +88,7 @@ Against whisper.cpp, after both fixes, on Whisper small:
 - **The encoder's scaling.** One 30 s window took whisper.cpp 1.62 s at 4 threads and 0.60 s at 16; goinfer takes 1.07 s at 12 after fix 2 (1.54 s before). On one core the two are level.
   goinfer starts and joins goroutines for every product and runs the attention's heads one after the other; whisper.cpp keeps its threads running through a window. Matching it would
   be worth up to about a fifth of small's time at 12 threads. That is a bound and not an estimate, and the change belongs in aikit's matrix products.
+- **The encoder's memory.** Reusing one set of buffers takes 2.4 GB off large-v3-turbo's peak, and is slower at 32 threads on this box ([`reuse-negative.md`](reuse-negative.md)).
 - **The decoder's steps**, 28 to 30 ms each at any thread count from 4 up, against 11 to 15 ms. Most of it is the one-row products, limited by memory. 16-bit weights would take about 5 ms off.
 
 On Qwen3-ASR after fix 1: the prompt pass and the remaining encoder work, both held back by the clock.
