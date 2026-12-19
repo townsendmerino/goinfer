@@ -12,6 +12,7 @@ import (
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/decoder/fit"
 	"github.com/townsendmerino/goinfer/internal/runtime/prequant"
+	"github.com/townsendmerino/goinfer/internal/testassets"
 	"github.com/townsendmerino/goinfer/internal/testpath"
 	"github.com/townsendmerino/goinfer/tokenizer"
 )
@@ -147,6 +148,47 @@ func TestLoad_safetensorsDirGoesThroughSidecar(t *testing.T) {
 	for _, o := range []decoder.Options{{Quant: "int4", LoRA: "/an/adapter"}, {Quant: "q4k"}, {Quant: "bf16"}, {Quant: "f16"}, {Quant: "int4", StreamWeights: true}} {
 		if decoder.DirSidecarApplies(src, o) {
 			t.Errorf("DirSidecarApplies(%+v) = true, want false", o)
+		}
+	}
+}
+
+// TestNativeGGUFDefault_onlyAQ4KGGUFOnAGPUAtTheDefaultQuant pins the 2026-12-18 default: a .gguf with Q4_K layers loads
+// directly at q4k on Metal and CUDA when nothing asked otherwise, and every other load keeps its route.
+func TestNativeGGUFDefault_onlyAQ4KGGUFOnAGPUAtTheDefaultQuant(t *testing.T) {
+	noQ4K := testpath.Testdata(t, "gemma1-tiny.gguf")
+	keep := []struct {
+		name     string
+		src      string
+		opts     decoder.Options
+		explicit string
+		direct   bool
+	}{
+		{"cpu", "m.gguf", decoder.Options{Backend: "cpu", Quant: "int4"}, "", false},
+		{"webgpu", "m.gguf", decoder.Options{Backend: "webgpu", Quant: "int4"}, "", false},
+		{"explicit quant", "m.gguf", decoder.Options{Backend: "metal", Quant: "int4"}, "int4", false},
+		{"other default quant", "m.gguf", decoder.Options{Backend: "cuda", Quant: "int8int8"}, "", false},
+		{"a directory", "dir", decoder.Options{Backend: "cuda", Quant: "int4"}, "", false},
+		{"a .giw", "m.giw", decoder.Options{Backend: "metal", Quant: "int4"}, "", false},
+		{"stream-weights", "m.gguf", decoder.Options{Backend: "cuda", Quant: "int4", StreamWeights: true}, "", false},
+		{"native-dense", "m.gguf", decoder.Options{Backend: "metal", Quant: "int4", NativeDense: true}, "", false},
+		{"native-experts", "m.gguf", decoder.Options{Backend: "cuda", Quant: "int4", NativeExperts: true}, "", false},
+		{"already direct", "m.gguf", decoder.Options{Backend: "metal", Quant: "int4"}, "", true},
+		{"no Q4_K tensors", noQ4K, decoder.Options{Backend: "metal", Quant: "int4"}, "", false},
+	}
+	for _, c := range keep {
+		q, direct, msg := nativeGGUFDefault(c.src, c.opts, c.explicit, c.direct)
+		if q != c.opts.Quant || direct != c.direct || msg != "" {
+			t.Errorf("%s: got (%q, %v, %q), want the load unchanged", c.name, q, direct, msg)
+		}
+	}
+	src, err := testassets.Lookup("GOINFER_PREQUANT_GGUF")
+	if err != nil {
+		t.Skipf("no Q4_K_M .gguf for the positive case: %v", err)
+	}
+	for _, backend := range []string{"metal", "cuda"} {
+		q, direct, msg := nativeGGUFDefault(src, decoder.Options{Backend: backend, Quant: "int4"}, "", false)
+		if q != "q4k" || !direct || msg == "" {
+			t.Errorf("%s, Q4_K_M .gguf at the default quant: got (%q, %v, %q), want q4k, direct, a note", backend, q, direct, msg)
 		}
 	}
 }

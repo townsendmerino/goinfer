@@ -57,7 +57,10 @@ All 12 cells valid (load average 1.97–3.28, 57.9–59.6 GiB available; 0 void)
 - Not measured: larger models, other quant types, other GPUs, and the first load after a cold page cache (every cell ran
   with the files already in the page cache).
 
-## Decision this informs
+## Decision
 
-Whether direct GGUF becomes the default for native-block GGUF loads is the owner's. This record and the Metal record are
-the evidence; neither changes a default.
+On 2026-12-18 the owner made direct loading the default for a `.gguf` with Q4_K layers on Metal and CUDA, on this
+record and the Metal one: no sidecar on disk and a 2-3x faster start were judged worth 0.88x (CUDA) and 0.73x (Metal) of
+the int4 sidecar's decode speed. `--quant int4` keeps the sidecar; the CPU, which neither record measured, safetensors
+directories, `--stream-weights` and any explicit `--quant` are unchanged
+(`internal/runtime/modelload/modelload.go:nativeGGUFDefault`).
