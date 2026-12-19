@@ -9,17 +9,27 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
 )
 
+// speechChunking is how a request's clip is cut to its speech: the VAD's parameters, and the silence kept between two
+// stretches of speech (whisper.TranscribeOptions.SpeechGap).
+type speechChunking struct {
+	vad vad.Params
+	gap int
+}
+
+// autoChunking is chunking_strategy "auto": the settings docs/measurements/is-c1-vad-final-2026-12/RESULTS.md checked.
+var autoChunking = speechChunking{vad: vad.Params{Threshold: 0.5, MinSpeechMs: 250, MinSilenceMs: 100, SpeechPadMs: 300}, gap: whisper.SampleRate}
+
 // parseChunking reads OpenAI's chunking_strategy form field: empty is none (the whole clip is transcribed), "auto" is
-// Silero VAD at its own defaults, and a JSON object {"type": "server_vad", "threshold", "prefix_padding_ms",
+// autoChunking, and a JSON object {"type": "server_vad", "threshold", "prefix_padding_ms",
 // "silence_duration_ms"} sets the threshold, the padding kept before and after speech, and the silence that ends it,
-// each absent field taking OpenAI's documented default (0.5, 300 ms, 200 ms).
-func parseChunking(v string) (*vad.Params, error) {
+// each absent field taking OpenAI's documented default (0.5, 300 ms, 200 ms), with no silence kept between stretches.
+func parseChunking(v string) (*speechChunking, error) {
 	switch v {
 	case "":
 		return nil, nil
 	case "auto":
-		p := vad.Defaults
-		return &p, nil
+		c := autoChunking
+		return &c, nil
 	}
 	var c struct {
 		Type              string   `json:"type"`
@@ -52,7 +62,7 @@ func parseChunking(v string) (*vad.Params, error) {
 			*f.dst = *f.v
 		}
 	}
-	return &p, nil
+	return &speechChunking{vad: p}, nil
 }
 
 // speechSpans runs Silero VAD over samples (16 kHz) and returns the speech it finds as Whisper's spans; an empty, non-nil

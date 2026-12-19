@@ -124,7 +124,8 @@ type TranscribeOptions struct {
 	Words bool
 	// Speech, when not nil, is the only audio transcribed: these sample spans of the clip (a VAD's speech segments, in
 	// order, not overlapping) joined, every time mapped back to the clip's. An empty, non-nil Speech is a clip
-	// with no speech: the result has no segments.
+	// with no speech: the result has no segments. With no Language given it is detected from the clip as it is, not from the
+	// joined spans (Transcriber.languageWindow).
 	Speech []Span
 	// SpeechGap is the silence (zeros) put between two of Speech's spans, in samples, but never more than the clip had
 	// between them, so spans that touch stay joined. 0 lays them end to end.
@@ -233,6 +234,15 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 	}
 	res := &LongResult{}
 	var init []int
+	if o.Speech != nil && o.Language == "" && g.Language == "" {
+		enc, err := t.languageWindow(samples, o)
+		if err != nil {
+			return nil, err
+		}
+		if init, res.Language, err = d.promptFor(enc, g, "", o.Task, true); err != nil {
+			return nil, err
+		}
+	}
 	doCond := o.ConditionOnPrev
 	// the text a window may be preceded by: the caller's prompt, then the segments so far. The prompt is a segment like the others, so it leaves as they push it out.
 	var earlier []Segment
