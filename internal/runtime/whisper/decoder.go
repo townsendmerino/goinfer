@@ -66,6 +66,7 @@ type Decoder struct {
 	layers     []layer
 	lnW        []float32
 	lnB        []float32
+	storedF16  bool // DecoderWeights.StoredF16
 	defect     int
 	tsDefect   int // a planted timestamp or long-form defect (timestamps_test.go)
 	condDefect int // a planted conditioning defect (policy_test.go)
@@ -130,15 +131,18 @@ func Load(dir string) (*Decoder, error) {
 		}
 	}
 	D := cfg.D
+	d := &Decoder{Cfg: cfg, storedF16: true}
 	get := func(name string, want ...int) []float32 {
 		if err != nil {
 			return nil
 		}
 		var t []float32
 		t, err = st.TensorF32(prefix+name, want...)
+		if raw, terr := st.Tensor(prefix + name); terr != nil || raw.DType != "F16" {
+			d.storedF16 = false
+		}
 		return t
 	}
-	d := &Decoder{Cfg: cfg}
 	d.embed, d.pos = get("embed_tokens.weight", cfg.Vocab, D), get("embed_positions.weight", cfg.MaxTarget, D)
 	for i := range cfg.Layers {
 		p := fmt.Sprintf("layers.%d.", i)

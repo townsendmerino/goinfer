@@ -96,6 +96,10 @@ for k in "${targets[@]}"; do
 	gemm_w4a8_tc80 | gemm_f16_tc80) karch=compute_80 ;; # mma.sync m16n8k32 s8
 	esac
 	nvrtc "$src" "out/${k%.cu}.ptx" "$karch" "$CUDA_INC"
+	# The f16 towers' module again for a compute_75 card, where its tensor-core product is two m16n8k8 instead of one m16n8k16.
+	if [ "${k%.cu}" = gemm_f16_tc80 ]; then
+		nvrtc "$src" "out/${k%.cu}_sm75.ptx" "$ARCH" "$CUDA_INC"
+	fi
 	# A source that includes kvtype.cuh is also built with the KV cache as f16: <name>_kv16.ptx, the twin module the resident loads
 	# for an f16 KV build (docs/completed/task-cuda-f16-kv-2026-10.md). The module above is built WITHOUT the define and must not change.
 	if grep -q 'kvtype.cuh' "$src"; then

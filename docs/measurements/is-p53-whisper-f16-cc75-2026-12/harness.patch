@@ -1,0 +1,430 @@
+diff --git a/backend/cuda/internal/towers/p53_arms_test.go b/backend/cuda/internal/towers/p53_arms_test.go
+new file mode 100644
+index 000000000..1bb9aa8c8
+--- /dev/null
++++ b/backend/cuda/internal/towers/p53_arms_test.go
+@@ -0,0 +1,424 @@
++//go:build cuda && realckpt
++
++package towers
++
++import (
++	"bufio"
++	"encoding/json"
++	"flag"
++	"fmt"
++	"math"
++	"os"
++	"slices"
++	"strings"
++	"testing"
++	"time"
++
++	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
++	"github.com/townsendmerino/goinfer/internal/audio"
++	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
++	"github.com/townsendmerino/goinfer/internal/vision"
++	"github.com/townsendmerino/goinfer/multimodal"
++)
++
++// IS-P53's instrument: one Whisper checkpoint with its encoder and decoder on the device twice, in f32 and in f16, and three arms over them: f32 (both f32), enc
++// (the encoder f16, the decoder f32) and f16 (both f16, what a serve of the checkpoint runs).
++
++var (
++	p53Arms     = flag.String("p53.arms", "f32,enc,f16", "the arms, in order; only their decoders are loaded")
++	p53Stream   = flag.Bool("p53.stream", false, "stream both encoders' layers from the host (the same bits), for a checkpoint too large to hold twice")
++	p53Model    = flag.String("p53.model", "", "the checkpoint directory")
++	p53Manifest = flag.String("p53.manifest", "", "inputs, one JSON object a line (build_sets.py)")
++	p53Out      = flag.String("p53.out", "", "rows, one JSON object a line")
++	p53Rounds   = flag.Int("p53.rounds", 0, "over 0: time this many pairs over the manifest instead of reading transcripts")
++)
++
++type p53Item struct {
++	Name    string   `json:"name"`
++	Set     string   `json:"set"`
++	Wavs    []string `json:"wavs"`
++	Gain    float32  `json:"gain"`    // over 0: the samples times this, clamped to [-1, 1]
++	Silence bool     `json:"silence"` // leave the energy guard off, so a quiet window reaches the encoder
++	Probe   bool     `json:"probe"`   // record the largest activation
++	Nudge   bool     `json:"nudge"`   // record the f32 encoder's own move on a nudged input
++}
++
++// p53Enc is the encoder device: it answers with the arm's tower. With cache set it runs both towers on each new window and records how far they are apart.
++type p53Enc struct {
++	tw    [2]*AudioTower // f32, f16
++	half  bool
++	cache bool
++	nudge bool
++	probe bool
++	feats []float32
++	out   [2][]float32
++	wins  []p53Win
++	d     time.Duration
++}
++
++type p53Win struct {
++	Worst     float64 `json:"worst"`  // per-position cosine of f16 against f32: the lowest
++	Low100    float64 `json:"low100"` // the 100th lowest of 1500
++	Median    float64 `json:"median"`
++	NudgeW    float64 `json:"nudge_worst,omitempty"`
++	NudgeL    float64 `json:"nudge_low100,omitempty"`
++	MaxOut    float64 `json:"max_out"` // the f16 tower's largest output
++	BadF32    int     `json:"bad_f32"` // values that are NaN or infinite
++	BadF16    int     `json:"bad_f16"`
++	MaxAct    float64 `json:"max_act,omitempty"` // the f32 tower's largest activation among those the f16 one rounds
++	MaxActReg string  `json:"max_act_reg,omitempty"`
++}
++
++func p53Bad(x []float32) (bad int, biggest float64) {
++	for _, v := range x {
++		f := math.Abs(float64(v))
++		if math.IsNaN(f) || math.IsInf(f, 0) {
++			bad++
++		} else {
++			biggest = max(biggest, f)
++		}
++	}
++	return bad, biggest
++}
++
++func p53Cos(a, b []float32, d int) (worst, low, mid float64) {
++	var cs []float64
++	for r := 0; r+d <= len(a); r += d {
++		var dot, na, nb float64
++		for i := r; i < r+d; i++ {
++			x, y := float64(a[i]), float64(b[i])
++			dot, na, nb = dot+x*y, na+x*x, nb+y*y
++		}
++		c := dot / math.Sqrt(na*nb)
++		if math.IsNaN(c) {
++			c = -2
++		}
++		cs = append(cs, c)
++	}
++	slices.Sort(cs)
++	return cs[0], cs[len(cs)/15], cs[len(cs)/2]
++}
++
++func (e *p53Enc) Close() error { return nil }
++
++func (e *p53Enc) Forward(feats []float32) ([]float32, error) {
++	i := 0
++	if e.half {
++		i = 1
++	}
++	if !e.cache {
++		t0 := time.Now()
++		out, err := e.tw[i].Forward(feats)
++		e.d += time.Since(t0)
++		return out, err
++	}
++	if !slices.Equal(feats, e.feats) {
++		for j, tw := range e.tw {
++			out, err := tw.Forward(feats)
++			if err != nil {
++				return nil, err
++			}
++			e.out[j] = out
++		}
++		e.feats = slices.Clone(feats)
++		D := e.tw[0].cfg.DModel
++		var w p53Win
++		w.Worst, w.Low100, w.Median = p53Cos(e.out[1], e.out[0], D)
++		w.BadF32, _ = p53Bad(e.out[0])
++		w.BadF16, w.MaxOut = p53Bad(e.out[1])
++		if e.nudge {
++			n := slices.Clone(feats)
++			for k := range n {
++				n[k] *= 1 + float32((k*7919)%3-1)/2048
++			}
++			out, err := e.tw[0].Forward(n)
++			if err != nil {
++				return nil, err
++			}
++			w.NudgeW, w.NudgeL, _ = p53Cos(out, e.out[0], D)
++		}
++		if e.probe {
++			var err error
++			if w.MaxAct, w.MaxActReg, err = p53MaxAct(e.tw[0], feats); err != nil {
++				return nil, err
++			}
++			e.probe = false // the input's first window only: a probe reads every register back after every op
++		}
++		e.wins = append(e.wins, w)
++	}
++	return slices.Clone(e.out[i]), nil
++}
++
++// p53MaxAct is AudioTower.Forward on an f32 resident tower, one op at a time, reading every register but the residual stream after each op: the largest
++// magnitude in any buffer an f16 tower would round, or an upper bound on it (the MLP's values before their GELU are read too).
++func p53MaxAct(t *AudioTower, feats []float32) (biggest float64, where string, err error) {
++	t.mu.Lock()
++	defer t.mu.Unlock()
++	c := t.cfg
++	const T = audio.WhisperFrames
++	D, N, F := c.DModel, c.MaxPositions, c.FFN
++	err = t.g.ops.do(func() error {
++		defer t.g.ops.releaseScratch()
++		o, a := t.g.ops, t.g
++		fb, col1, x1 := o.af(c.MelBins*T), o.af(T*c.MelBins*3), o.af(T*D)
++		if e := gpu.Upload(fb, feats); e != nil {
++			return e
++		}
++		t.conv(fb, col1, x1, &t.conv1, T, T, 1, T, 1)
++		t.gelu(x1, T*D)
++		col2, x, xn := o.af(N*D*3), o.af(N*D), o.af(N*D)
++		t.conv(x1, col2, x, &t.conv2, T, N, 2, 1, D)
++		t.gelu(x, N*D)
++		o.addVec(x, t.posB, N*D)
++		q, k, v, ctx, tmp, f1 := o.af(N*D), o.af(N*D), o.af(N*D), o.af(N*D), o.af(N*D), o.af(N*F)
++		zero := make([]float32, N*F)
++		for _, b := range []Buffer{q, k, v, ctx, xn} {
++			if e := gpu.Upload(b, zero[:N*D]); e != nil {
++				return e
++			}
++		}
++		if e := gpu.Upload(f1, zero); e != nil {
++			return e
++		}
++		regs := &towerRegs{x: x, xn: xn, q: q, k: k, v: v, ctx: ctx, mid: f1, tmp: tmp}
++		host := make([]float32, N*F)
++		for li := range t.host {
++			b := t.layers[min(li, len(t.layers)-1)].block()
++			if t.streamed {
++				if e := t.fillLayer(&t.layers[0], &t.host[li]); e != nil {
++					return e
++				}
++			}
++			for _, op := range audio.WhisperProgram(c) {
++				if e := a.walkBlock(vision.TowerBlock{op}, &b, regs, N, &towerWalkEnv{geluErf: t.gelu}); e != nil {
++					return e
++				}
++				if e := o.finish(); e != nil {
++					return e
++				}
++				for _, r := range []struct {
++					n string
++					b Buffer
++					l int
++				}{{"xn", xn, N * D}, {"q", q, N * D}, {"k", k, N * D}, {"v", v, N * D}, {"ctx", ctx, N * D}, {"mid", f1, N * F}} {
++					if e := gpu.Download(r.b, host[:r.l]); e != nil {
++						return e
++					}
++					if bad, m := p53Bad(host[:r.l]); bad > 0 {
++						return fmt.Errorf("layer %d, %s: %d values not finite in f32", li, r.n, bad)
++					} else if m > biggest {
++						biggest, where = m, fmt.Sprintf("layer %d %s", li, r.n)
++					}
++				}
++			}
++		}
++		return nil
++	})
++	return biggest, where, err
++}
++
++type p53Dec struct {
++	dev     [2]*WhisperDecoder
++	half    bool
++	bad     int
++	begin   time.Duration
++	forward time.Duration
++}
++
++func (d *p53Dec) at() *WhisperDecoder {
++	if d.half {
++		return d.dev[1]
++	}
++	return d.dev[0]
++}
++func (d *p53Dec) Begin(enc []float32) error {
++	t0 := time.Now()
++	err := d.at().Begin(enc)
++	d.begin += time.Since(t0)
++	return err
++}
++func (d *p53Dec) Forward(x []float32, pos int, all bool) ([]float32, error) {
++	t0 := time.Now()
++	out, err := d.at().Forward(x, pos, all)
++	d.forward += time.Since(t0)
++	n, _ := p53Bad(out)
++	d.bad += n
++	return out, err
++}
++func (d *p53Dec) Close() error { return nil }
++
++type p53Row struct {
++	Name     string   `json:"name"`
++	Set      string   `json:"set"`
++	Arm      string   `json:"arm"`
++	Text     string   `json:"text"`
++	Tokens   []int    `json:"tokens"`
++	Windows  int      `json:"windows"`
++	Fallback int      `json:"fallback"` // windows that tried more than one temperature
++	Skipped  int      `json:"skipped"`
++	BadLogit int      `json:"bad_logits"`
++	Enc      []p53Win `json:"enc,omitempty"` // of the windows this arm was the first to see
++	Seconds  float64  `json:"seconds"`
++}
++
++func TestP53_arms(t *testing.T) {
++	if *p53Model == "" || *p53Manifest == "" || *p53Out == "" {
++		t.Skip("-p53.model, .manifest and .out are needed: nothing was run (a skip, not a pass)")
++	}
++	tr, err := whisper.LoadTranscriber(*p53Model)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer tr.Close()
++	f32only := testPTX()
++	f32only.GemmF16TC80, f32only.GemmF16SM75 = nil, nil
++	arms := strings.Split(*p53Arms, ",")
++	enc, dec := &p53Enc{cache: *p53Rounds == 0}, &p53Dec{}
++	for i, ptx := range []PTX{f32only, testPTX()} {
++		before := gpuMemUsedMiB()
++		if enc.tw[i], err = NewAudioTowerMode(tr.Enc, *p53Stream, ptx); err != nil {
++			t.Fatal(err)
++		}
++		defer enc.tw[i].Close()
++		mid := gpuMemUsedMiB()
++		if i == 0 && !slices.ContainsFunc(arms, func(a string) bool { return a != "f16" }) || i == 1 && !slices.Contains(arms, "f16") {
++			if enc.tw[i].half != (i == 1) {
++				t.Fatalf("encoder %d: %s", i, enc.tw[i].Placement())
++			}
++			fmt.Fprintf(os.Stderr, "[p53] encoder: %s, %d MiB; no arm needs its decoder\n", enc.tw[i].Placement(), mid-before)
++			continue
++		}
++		if dec.dev[i], err = NewWhisperDecoder(tr.Dec, ptx); err != nil {
++			t.Fatal(err)
++		}
++		defer dec.dev[i].Close()
++		if enc.tw[i].half != (i == 1) || dec.dev[i].half != (i == 1) {
++			t.Fatalf("tower pair %d: encoder %s, decoder %s", i, enc.tw[i].Placement(), dec.dev[i].Placement())
++		}
++		fmt.Fprintf(os.Stderr, "[p53] encoder: %s, %d MiB; decoder: %s, %d MiB\n", enc.tw[i].Placement(), mid-before, dec.dev[i].Placement(), gpuMemUsedMiB()-mid)
++	}
++	tr.Enc.SetDevice(enc)
++	if err := tr.Dec.SetDevice(dec); err != nil {
++		t.Fatal(err)
++	}
++	arm := func(a string) { enc.half, dec.half = a != "f32", a == "f16" }
++
++	in, err := os.Open(*p53Manifest)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer in.Close()
++	var items []p53Item
++	var clips [][]float32
++	for sc := bufio.NewScanner(in); sc.Scan(); {
++		var it p53Item
++		if err := json.Unmarshal(sc.Bytes(), &it); err != nil {
++			t.Fatal(err)
++		}
++		var x []float32
++		for i, p := range it.Wavs {
++			b, err := os.ReadFile(p)
++			if err != nil {
++				t.Fatal(err)
++			}
++			s, err := multimodal.DecodeWAVAnyRate(b)
++			if err != nil {
++				t.Fatal(err)
++			}
++			if i > 0 {
++				x = append(x, make([]float32, whisper.SampleRate/2)...)
++			}
++			x = append(x, s...)
++		}
++		if it.Gain > 0 {
++			for i := range x {
++				x[i] = min(1, max(-1, x[i]*it.Gain))
++			}
++		}
++		items, clips = append(items, it), append(clips, x)
++	}
++	out, err := os.Create(*p53Out)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer out.Close()
++	rows := json.NewEncoder(out)
++	one := func(v float64) *float64 { return &v }
++	// the server's policy for a request at temperature 0 (internal/app/serveapp/speech.go:transcriptionPolicy), English given
++	policy := func(it p53Item) whisper.TranscribeOptions {
++		return whisper.TranscribeOptions{Language: "en", Task: "transcribe", ConditionOnPrev: true, SkipSilence: !it.Silence, Temperatures: []float64{0, 0.2, 0.4, 0.6, 0.8, 1.0},
++			CompressionRatioThreshold: one(2.4), LogprobThreshold: one(-1), NoSpeechThreshold: one(0.6)}
++	}
++
++	if *p53Rounds > 0 {
++		pass := func(a string) map[string]any {
++			arm(a)
++			enc.d, dec.begin, dec.forward = 0, 0, 0
++			load, _ := os.ReadFile("/proc/loadavg")
++			t0 := time.Now()
++			wins := 0
++			for i, x := range clips {
++				r, err := tr.TranscribeWith(x, policy(items[i]))
++				if err != nil {
++					t.Fatal(err)
++				}
++				wins += len(r.Windows)
++			}
++			return map[string]any{"arm": a, "wall_s": time.Since(t0).Seconds(), "encoder_s": enc.d.Seconds(), "begin_s": dec.begin.Seconds(), "steps_s": dec.forward.Seconds(),
++				"windows": wins, "load": strings.Fields(string(load))[0]}
++		}
++		for _, a := range []string{"f32", "enc", "f16"} {
++			pass(a) // warm
++		}
++		for p := range *p53Rounds {
++			for _, pair := range [][2]string{{"f32", "enc"}, {"f32", "f16"}} {
++				if p%2 == 1 {
++					pair[0], pair[1] = pair[1], pair[0]
++				}
++				for _, a := range pair {
++					r := pass(a)
++					r["pair"], r["of"] = p, strings.Trim(strings.Replace(pair[0]+pair[1], "f32", "", 1), " ")
++					if err := rows.Encode(r); err != nil {
++						t.Fatal(err)
++					}
++					fmt.Fprintf(os.Stderr, "[p53] pair %d %v\n", p, r)
++				}
++			}
++		}
++		return
++	}
++
++	t0 := time.Now()
++	bad := 0
++	for i, it := range items {
++		enc.nudge, enc.probe = it.Nudge, it.Probe
++		for _, a := range arms {
++			arm(a)
++			enc.wins, dec.bad = nil, 0
++			s := time.Now()
++			r, err := tr.TranscribeWith(clips[i], policy(it))
++			if err != nil {
++				t.Fatalf("%s, %s: %v", it.Name, a, err)
++			}
++			row := p53Row{Name: it.Name, Set: it.Set, Arm: a, Text: strings.TrimSpace(tr.Text(r.Tokens)), Tokens: r.Tokens, Windows: len(r.Windows), BadLogit: dec.bad, Enc: enc.wins, Seconds: time.Since(s).Seconds()}
++			for _, w := range r.Windows {
++				if len(w.Attempts) > 1 {
++					row.Fallback++
++				}
++				if w.Skipped {
++					row.Skipped++
++				}
++			}
++			for _, w := range enc.wins {
++				bad += w.BadF16 + w.BadF32
++			}
++			bad += dec.bad
++			if err := rows.Encode(row); err != nil {
++				t.Fatal(err)
++			}
++		}
++		if (i+1)%20 == 0 || i+1 == len(items) {
++			fmt.Fprintf(os.Stderr, "[p53 %5.0fs] %d/%d inputs, %d values not finite\n", time.Since(t0).Seconds(), i+1, len(items), bad)
++		}
++	}
++}

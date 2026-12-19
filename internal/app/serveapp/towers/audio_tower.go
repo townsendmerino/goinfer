@@ -169,7 +169,7 @@ func (q *QwenASRAudio) Close() {
 	}
 }
 
-// Encoder lazily loads the Qwen3-ASR audio encoder and attaches any available device for its layers.
+// Encoder lazily loads the Qwen3-ASR audio encoder and attaches a device encoder when this binary has one.
 func (q *QwenASRAudio) Encoder() (*audio.QwenASREncoder, error) {
 	q.once.Do(func() {
 		q.Enc, q.err = audio.LoadQwenASREncoder(q.Dir)
@@ -203,9 +203,13 @@ func (q *QwenASRAudio) ClipPrompt(m AudioModel, system string, clip media.ImageR
 		if err != nil {
 			return nil, fmt.Errorf("qwen3-asr audio encoder: %w", err)
 		}
+		held := towerfit.Placement(q.Device)
 		emb, got, err := enc.Forward(f.Data, f.T, f.Valid)
 		if err != nil {
 			return nil, fmt.Errorf("qwen3-asr audio encoder: %w", err)
+		}
+		if now := towerfit.Placement(q.Device); now != held {
+			fmt.Fprintf(os.Stderr, "audio: the Qwen3-ASR audio encoder now has its layers on %s%s\n", q.Backend, now)
 		}
 		if got != n || len(emb) != n*hiddenDim {
 			return nil, fmt.Errorf("qwen3-asr audio encoder emitted %d tokens (%d values), want %d x %d", got, len(emb), n, hiddenDim)

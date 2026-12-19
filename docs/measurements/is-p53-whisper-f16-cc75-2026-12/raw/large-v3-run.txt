@@ -1,0 +1,15 @@
+7821799ec48be39effa430b675216aa7ffd4a72a3fba8c744f8d59350511d710
+pass f32,enc 2026-12-18 15:51:38 PST load 5.60 3.64 4.57 MemAvailable:   50549476 kB gpu 535 MiB
+=== RUN   TestP53_arms
+[p53] encoder: layers streamed from host, one at a time, f32, 219 MiB; decoder: weights resident, f32, 4764 MiB
+[p53] encoder: layers streamed from host, one at a time, f16, 76 MiB; no arm needs its decoder
+--- PASS: TestP53_arms (2232.90s)
+PASS
+pass f16 2026-12-18 16:28:51 PST load 1.02 1.32 2.66 MemAvailable:   60666872 kB gpu 535 MiB
+=== RUN   TestP53_arms
+[p53] encoder: layers streamed from host, one at a time, f32, 219 MiB; no arm needs its decoder
+[p53] encoder: layers streamed from host, one at a time, f16, 74 MiB; decoder: weights resident, f16, 2848 MiB
+--- PASS: TestP53_arms (3503.08s)
+PASS
+end 2026-12-18 17:27:14 PST
+exit 0

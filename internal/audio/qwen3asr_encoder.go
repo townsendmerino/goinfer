@@ -197,6 +197,19 @@ func postCNN(l int) int {
 
 // Forward runs the encoder and projector over feats [128][T] (T a multiple of 100) with `valid` real frames, and returns the audio embeddings [n][OutputDim] and n.
 func (e *QwenASREncoder) Forward(feats []float32, T, valid int) ([]float32, int, error) {
+	if d, ok := e.device.(QwenASRClipDevice); ok && d.WholeClip() && e.defect == qwenASREncDefectNone {
+		if err := e.checkClip(feats, T, valid); err != nil {
+			return nil, 0, err
+		}
+		n, window := e.Cfg.packing(valid)
+		h, err := d.Encode(feats, T, n, window)
+		if err == nil {
+			return h, n, nil
+		}
+		if d.WholeClip() {
+			return nil, 0, err
+		}
+	}
 	h, n, err := e.Tower(feats, T, valid)
 	if err != nil {
 		return nil, 0, err
@@ -204,21 +217,38 @@ func (e *QwenASREncoder) Forward(feats []float32, T, valid int) ([]float32, int,
 	return e.project(h, n), n, nil
 }
 
-// Tower is the encoder without the projector (the reference's audio_tower output): [n][DModel].
-func (e *QwenASREncoder) Tower(feats []float32, T, valid int) ([]float32, int, error) {
-	if e.closed {
-		return nil, 0, errEncoderClosed
-	}
+// packing is the number of positions a clip of valid real frames packs, and the attention window over them. Only the last chunk with a real frame can
+// be short, so the packed rows are the first n of the chunks' rows in order.
+func (c QwenASRConfig) packing(valid int) (n, window int) {
+	chunk := 2 * c.NWindow
+	n = valid/chunk*postCNN(chunk) + postCNN(valid%chunk)
+	return n, postCNN(min(valid, chunk)) * (c.NWindowInfer / chunk)
+}
+
+// checkClip refuses a closed encoder and a clip whose shape the encoder does not take.
+func (e *QwenASREncoder) checkClip(feats []float32, T, valid int) error {
 	c := e.Cfg
 	chunk := 2 * c.NWindow
 	switch {
+	case e.closed:
+		return errEncoderClosed
 	case T <= 0 || T%chunk != 0:
-		return nil, 0, fmt.Errorf("audio: %d frames is not a positive multiple of %d", T, chunk)
+		return fmt.Errorf("audio: %d frames is not a positive multiple of %d", T, chunk)
 	case len(feats) != c.MelBins*T:
-		return nil, 0, fmt.Errorf("audio: %d feature values for %d mels x %d frames", len(feats), c.MelBins, T)
+		return fmt.Errorf("audio: %d feature values for %d mels x %d frames", len(feats), c.MelBins, T)
 	case valid <= 0 || valid > T:
-		return nil, 0, fmt.Errorf("audio: %d valid frames of %d", valid, T)
+		return fmt.Errorf("audio: %d valid frames of %d", valid, T)
 	}
+	return nil
+}
+
+// Tower is the encoder without the projector (the reference's audio_tower output): [n][DModel].
+func (e *QwenASREncoder) Tower(feats []float32, T, valid int) ([]float32, int, error) {
+	if err := e.checkClip(feats, T, valid); err != nil {
+		return nil, 0, err
+	}
+	c := e.Cfg
+	chunk := 2 * c.NWindow
 	D := c.DModel
 	nChunks := T / chunk
 	steps := postCNN(chunk) // 13

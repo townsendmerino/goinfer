@@ -350,6 +350,7 @@ type resident struct {
 	encNKeys           int
 	encLayer           int
 	stepHeadroom       int64
+	credit             liveCredit // what the live reading already excludes of this build
 	stepDecline        string
 	finalSoftcap       float32
 	attnSoftcap        float32
@@ -575,7 +576,7 @@ func buildResident(m residentModel, plan metalCtxPlan) (res *resident, err error
 		return nil, fmt.Errorf("metal: %w", err)
 	}
 	kvSlots := metalKVSlots(m, plan)
-	stepHeadroom := metalStepHeadroom(m, plan, kvSlots)
+	stepHeadroom, ckptBefore := metalStepHeadroom(m, plan, kvSlots), metalCkptRoomBefore(m, plan, kvSlots)
 	d, err := CreateSystemDefaultDevice()
 	if err != nil {
 		return nil, err
@@ -591,7 +592,7 @@ func buildResident(m residentModel, plan metalCtxPlan) (res *resident, err error
 			d.ReleaseObjects()
 		}
 	}()
-	b := &residentBuild{m: m, plan: plan, d: d, shape: shape, kvSlots: kvSlots, stepHeadroom: stepHeadroom}
+	b := &residentBuild{m: m, plan: plan, d: d, shape: shape, kvSlots: kvSlots, stepHeadroom: stepHeadroom, ckptBefore: ckptBefore}
 	defer func() { _ = b.kq.Close() }() // nil-safe: only the q4k lane opens one
 	if err := b.compileKernels(); err != nil {
 		return nil, err

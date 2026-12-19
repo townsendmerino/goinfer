@@ -1,0 +1,40 @@
+immich_server
+immich_machine_learning
+immich_redis Up 5 days (healthy)
+immich_postgres Up 5 days
+e147b419337e82e339adfea90e8f29a922fbe558e42cad25214819439f57896e
+start 2026-12-18 12:43:19 PST load 27.40 25.89 21.70 MemAvailable:   44217752 kB gpu 535 MiB, 55.66, 300 MHz
+=== RUN   TestP53_arms
+[p53] encoder: weights resident, f32, 2825 MiB; decoder: weights resident, f32, 842 MiB
+[p53] encoder: weights resident, f16, 1442 MiB; decoder: weights resident, f16, 490 MiB
+[p53    62s] 20/415 inputs, 0 values not finite
+[p53   111s] 40/415 inputs, 0 values not finite
+[p53   162s] 60/415 inputs, 0 values not finite
+[p53   212s] 80/415 inputs, 0 values not finite
+[p53   261s] 100/415 inputs, 0 values not finite
+[p53   307s] 120/415 inputs, 0 values not finite
+[p53   351s] 140/415 inputs, 0 values not finite
+[p53   401s] 160/415 inputs, 0 values not finite
+[p53   449s] 180/415 inputs, 0 values not finite
+[p53   496s] 200/415 inputs, 0 values not finite
+[p53   545s] 220/415 inputs, 0 values not finite
+[p53   598s] 240/415 inputs, 0 values not finite
+[p53   649s] 260/415 inputs, 0 values not finite
+[p53   695s] 280/415 inputs, 0 values not finite
+[p53   739s] 300/415 inputs, 0 values not finite
+[p53   795s] 320/415 inputs, 0 values not finite
+[p53   844s] 340/415 inputs, 0 values not finite
+[p53   900s] 360/415 inputs, 0 values not finite
+[p53   948s] 380/415 inputs, 0 values not finite
+[p53  1004s] 400/415 inputs, 0 values not finite
+[p53  1627s] 415/415 inputs, 0 values not finite
+--- PASS: TestP53_arms (1658.80s)
+PASS
+end 2026-12-18 13:10:58 PST load 28.03 27.37 26.73 MemAvailable:   42448308 kB gpu 535 MiB, 53.69, 1605 MHz
+exit 0
+immich_server
+immich_machine_learning
+immich_machine_learning Up 4 days
+immich_redis Up 5 days (healthy)
+immich_postgres Up 5 days
+immich_server Up 4 days
