@@ -1,7 +1,8 @@
 # Metal prefill attention at head dim 96, the fast kernel against today's (PF10): gate registered 2026-12-18
 
-**Status: PASS by the registered rule, 2026-12-18, with a problem in the deep condition found afterwards: this model file answers prompts beyond about 2,250 tokens with nonsense on every kernel
-(§ "Found after the gate"). The default has not changed; that waits for the maintainer.** Everything down to the addendum is the registration.
+**Status: PASS by the registered rule, 2026-12-18. The fast kernel becomes the default at head dim 96, decided by the maintainer the same day with the weak evidence at 3,900 tokens known.** The long-prompt half of this
+gate was read on nonsense output: this model file's replies break down past about 2,250 tokens, with or without the change (§ "Found after the gate"). Long prompts are to be rechecked once the sliding window is fixed.
+Everything down to the addendum is the registration.
 
 **Question.** On Phi-3-mini (`q4k`), is `attention_prefill_steel_hd96` no further from the CPU f32 reference than `attention_prefill_fused`, today's kernel, within a small
 allowance? The [first gate](../pf10-steel-hd96-gate-2026-12-18/README.md) asked whether either matches the one-token path, and read ambiguous. The maintainer chose this test on 2026-12-18.
@@ -93,6 +94,8 @@ Apple M1 Pro, 16 GB, 19:31 to 19:37 PST, exclusive timing lock, load 1.4 to 1.9 
 Reading the served replies showed nonsense after every 3,890-token prompt, on both builds. One question over growing prompts on the unchanged build (`reply-by-depth.py`): sensible at 2,247 tokens and below, blank lines at 2,595,
 nonsense at 3,244. With `--exact-prefill`, which reads the prompt one token at a time and runs neither fast kernel, it breaks at the same 2,595. Output: `reply-by-depth.log`.
 
+- **Another engine does the same with this file.** llama.cpp 0.3.0 (build 10621, `c1d0e7a00`), asked four of the same questions: sensible at 864 and 2,247 tokens, 48 newlines at 2,595, gibberish at 3,244
+  (`lcpp-depth.py`, outcome noted in `lcpp-depth-result.txt`). So the breakdown comes with the model file, not from goinfer's kernels.
 - **Likely cause, not yet tested by a fix.** Phi-3-mini-4k was trained with a 2,047-token sliding window. The safetensors configuration declares it and goinfer applies it; this GGUF conversion dropped the key, so goinfer runs full
   attention (`decoder/metal_coverage_flags_test.go` pins that difference). Past the window the model sees distances it never trained on.
 - **What it does to this gate.** The CPU references load the same file and run full attention too, so the deep condition compared the kernels on output that is already broken (mean entropy 3.2 nats against about 1.6 at the short
