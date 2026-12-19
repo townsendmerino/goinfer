@@ -276,7 +276,7 @@ backend does not count is listed in that operation's `unmeasured`, never reporte
   cached prefix at token `match`.
 
 **The server refuses new work while the machine is short of memory.** At startup it prints `swap guard: armed — …`
-with what it watches: kernel memory pressure (PSI on Linux), the rate of disk swap I/O, a Linux swap device that is nearly
+with what it watches: kernel memory pressure (PSI on Linux), the rate of disk swap I/O (swap to zram is not counted), a Linux swap device that is nearly
 full and still filling, and system disk swap growing 4 GB past its baseline. While one of those holds, every generation
 route answers **503** with `{"error":"halted","reason":"swap guard tripped: …"}` (the same shape as an admin halt; the
 reason is what tripped it);
