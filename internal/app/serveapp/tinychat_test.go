@@ -45,7 +45,13 @@ func tinyChatTokenizer(t *testing.T) []byte {
 // template run on it in CI. The tiny GGUFs carry no tokenizer, and no committed checkpoint carries one.
 func tinyChatCheckpoint(t *testing.T) string {
 	t.Helper()
-	src := filepath.Join("../../../testdata/llama-tiny")
+	return tinyChatCheckpointOf(t, "llama-tiny")
+}
+
+// tinyChatCheckpointOf is tinyChatCheckpoint on another committed 256-id fixture of testdata.
+func tinyChatCheckpointOf(t *testing.T, fixture string) string {
+	t.Helper()
+	src := filepath.Join("../../../testdata", fixture)
 	dir := t.TempDir()
 	for _, name := range []string{"config.json", "generation_config.json", "model.safetensors"} {
 		b, err := os.ReadFile(filepath.Join(src, name))

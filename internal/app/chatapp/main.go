@@ -560,7 +560,11 @@ func configureSpeculation(s *session, cf *chatFlags, opts decoder.Options) {
 			os.Exit(2)
 		}
 		s.ngram = true
-		fmt.Fprintln(os.Stderr, "speculative decoding on (n-gram prompt lookup, adaptive depth) — output identical to plain decode")
+		if why := s.model.NgramSpecDecline(); why != "" {
+			fmt.Fprintf(os.Stderr, "speculative decoding: n-gram asked for, not used (%s); using plain decode\n", why)
+		} else {
+			fmt.Fprintln(os.Stderr, "speculative decoding on (n-gram prompt lookup, adaptive depth) — output identical to plain decode")
+		}
 	default:
 		fmt.Fprintf(os.Stderr, "error: --spec must be \"\" or \"ngram\" (got %q)\n", *cf.spec)
 		os.Exit(2)
@@ -579,6 +583,10 @@ func configureSpeculation(s *session, cf *chatFlags, opts decoder.Options) {
 		}
 		s.draft = dm
 		s.specK = *cf.specK
+		if why := s.model.DraftSpecDecline(); why != "" {
+			fmt.Fprintf(os.Stderr, "speculative decoding: --draft asked for, not used (%s); using plain decode\n", why)
+			return
+		}
 		fmt.Fprintf(os.Stderr, "speculative decoding on (draft=%s, K=%d) — greedy only\n", *cf.draft, *cf.specK)
 		if *cf.temp != 0 {
 			fmt.Fprintf(os.Stderr, "  note: --temp %.2g is not greedy; set --temp 0 to use the draft (else plain decode)\n", *cf.temp)
