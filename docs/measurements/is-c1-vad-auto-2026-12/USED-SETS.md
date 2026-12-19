@@ -11,7 +11,7 @@ Both arms run on dev-other. The other off arms are taken from the saved transcri
 
 **Read as:**
 - **Off is unchanged:** every dev-other off text is identical to the saved one. Anything else is a defect and stops this.
-- **Language:** on no set are there more clips in a language other than English with the VAD on than off. The four clips that changed language on dev-other (3663-172528-0053, 3663-172528-0023, 1701-141760-0031,
+- **Language:** on dev-other there are no more clips in a language other than English with the VAD on than off. The other sets' saved off arms do not record the language, so there only the count with the VAD on is shown. The four clips that changed language on dev-other (3663-172528-0053, 3663-172528-0023, 1701-141760-0031,
   1701-141760-0051) are shown.
 - **No bar gets worse:** of the five bars on each of the four sets, none that was met with the VAD arm as last saved is now missed. Every figure that went up is listed, met or not.
 - **If it misses,** the pull request waits and the maintainer is told.
