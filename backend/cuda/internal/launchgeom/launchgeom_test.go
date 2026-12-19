@@ -144,7 +144,8 @@ func TestPTXSourceName_theFourForms(t *testing.T) {
 	for _, c := range []struct {
 		mod, src string
 		capped   bool
-	}{{"attn_fused", "attn_fused", false}, {"attn_fused_kv16", "attn_fused", false}, {"attn_fused_cap", "attn_fused", true}, {"attn_fused_kv16_cap", "attn_fused", true}} {
+	}{{"attn_fused", "attn_fused", false}, {"attn_fused_kv16", "attn_fused", false}, {"attn_fused_cap", "attn_fused", true}, {"attn_fused_kv16_cap", "attn_fused", true},
+		{"attn_fused_kv8", "attn_fused", false}, {"gemm_f16_tc80_sm75", "gemm_f16_tc80", false}} {
 		if src, capped := PTXSourceName(c.mod); src != c.src || capped != c.capped {
 			t.Errorf("PTXSourceName(%q) = %q, %v; want %q, %v", c.mod, src, capped, c.src, c.capped)
 		}

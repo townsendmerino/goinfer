@@ -62,7 +62,7 @@ func profileAnswer(path string, opts decoder.Options, r profileRoute, avail int6
 	if opts.Backend != "" && opts.Backend != "cpu" {
 		return decoder.FitQueryAvailable(path, opts, avail)
 	}
-	src, err := sourceFor(path, opts.Quant, r.explicitQuant, "cpu", r.directLoad && !opts.StreamWeights)
+	src, err := sourceFor(path, opts.Quant, r.explicitQuant, "cpu", opts.ResidentContext, r.directLoad && !opts.StreamWeights)
 	if err != nil {
 		return fit.FitAnswer{}, err
 	}

@@ -64,7 +64,13 @@ Build `6d7f52d2e`, no head flag given (`raw/g3b.log`). **PASS on every condition
 | the int8 head's GPU memory, at most 150 MiB over the int4 one's | 66 MiB (5,005 against 4,939 at `--ctx 4096` after one clip) |
 | the default flags load and keep 4 KV slots | yes; the KV pool is 29,440 positions, against 29,696 with the int4 head |
 
-As the registration says, the 51 repeats the run with the flag given by hand; it is not a second sample. Reported, not conditions:
+As the registration says, the 51 repeats the run with the flag given by hand; it is not a second sample.
+
+**One pass overstated the gain (added 2026-12-18).** With the int8 head, noise of relative size about 1e-5 on the encoder's output reads 56 to 59 errors over ten seeds, and the CPU
+encoder reads 56, so 51 was a low draw and 51 against 63 is not the size of the gain (`docs/measurements/is-p52-asr-encoder-cuda-2026-12/RESULTS.md`, "The diagnosis"). The int4
+head's 63 is one pass too, and was not repeated with noise. The default is unchanged.
+
+Reported, not conditions:
 
 - **Default flags, where the encoder runs on the CPU:** 56 errors, against 58 with the int4 head on either decoder.
 - **`TestAudioTurn_realLogits` at cosine 0.99:** Qwen3-ASR with an int8 head on both sides is under on 1 clip of 10 (0.9893; the rest 0.9907 to 0.9940), where the int4

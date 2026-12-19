@@ -55,6 +55,7 @@ type WhisperEncoder struct {
 	pos            []float32 // [1500][d]
 	layers         []whisperLayer
 	lnW, lnB       []float32
+	storedF16      bool // WhisperWeights.StoredF16
 	defect         int
 	device         WhisperDevice
 	// st is the checkpoint the weights came from. An F32 tensor is a view into its mapping, so the encoder holds the file until Close, the mapping's only release (see
@@ -166,7 +167,7 @@ func LoadWhisperEncoder(dir string) (*WhisperEncoder, error) {
 	if err != nil {
 		return nil, fmt.Errorf("audio: %s/config.json: %w", dir, err)
 	}
-	e := &WhisperEncoder{Cfg: cfg}
+	e := &WhisperEncoder{Cfg: cfg, storedF16: true}
 	if err := e.Cfg.validate(); err != nil {
 		return nil, err
 	}
@@ -189,6 +190,9 @@ func LoadWhisperEncoder(dir string) (*WhisperEncoder, error) {
 		}
 		var t []float32
 		t, err = st.TensorF32(prefix+name, want...)
+		if raw, terr := st.Tensor(prefix + name); terr != nil || raw.DType != "F16" {
+			e.storedF16 = false
+		}
 		return t
 	}
 	e.conv1W, e.conv1B = get("conv1.weight", D, c.MelBins, 3), get("conv1.bias", D)

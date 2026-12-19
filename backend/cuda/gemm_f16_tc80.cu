@@ -1,4 +1,4 @@
-// gemm_f16_tc80.cu — the towers' W16A32 projection on sm_80+ tensor cores: dst[M][N] (+)= A[M][K] · W[N][K]ᵀ + bias, W f16, A f32. It is
+// gemm_f16_tc80.cu — the towers' W16A32 projection on f16 tensor cores: dst[M][N] (+)= A[M][K] · W[N][K]ᵀ + bias, W f16, A f32. It is
 // gemm_bf16_tc80.cu with IEEE half operands, for a checkpoint whose weights f16 holds exactly (Whisper large-v3-turbo's are published in it). Each
 // activation is rounded to f16 (nearest-even) for the MMA and every product accumulates in f32 (mma.sync m16n8k16 f16 -> f32), so a row's result differs
 // from the f32 GEMM's by the activation rounding and the summation order, and does not depend on the other rows or on M. An activation past f16's 65504
@@ -6,8 +6,10 @@
 //
 // A 256-thread block computes a 128x128 tile of dst, each of its eight warps a 64x32 part of it (four m16 by four n8 MMA tiles); the K loop stages 32 columns
 // of both operands a step, as gemm_bf16_tc80.cu does for its 64x64 tile. An operand row is read once per tile along the other side, and at the towers' shapes
-// that reading is what takes the time: twice the side halves it. Built at compute_80; a tower loads it only where the device runs it and keeps its f32 weights
-// and GEMM otherwise.
+// that reading is what takes the time: twice the side halves it.
+//
+// Built twice: gemm_f16_tc80.ptx at compute_80, and gemm_f16_tc80_sm75.ptx at compute_75 for a card without m16n8k16, the same kernels but for mma_f16. A
+// tower loads the first the device runs and keeps its f32 weights and GEMM when it runs neither.
 //
 // Regenerate with:  ./build_ptx.sh gemm_f16_tc80
 
@@ -19,10 +21,20 @@
 #define TB_LD 40 // TB_K plus 8 halves of padding: rows stay 4-byte aligned and the fragment loads spread over the banks
 
 __device__ __forceinline__ void mma_f16(float* c, const unsigned int* a, const unsigned int* b) {
+#if __CUDA_ARCH__ >= 800
     asm volatile(
         "mma.sync.aligned.m16n8k16.row.col.f32.f16.f16.f32 {%0,%1,%2,%3}, {%4,%5,%6,%7}, {%8,%9}, {%0,%1,%2,%3};\n"
         : "+f"(c[0]), "+f"(c[1]), "+f"(c[2]), "+f"(c[3])
         : "r"(a[0]), "r"(a[1]), "r"(a[2]), "r"(a[3]), "r"(b[0]), "r"(b[1]));
+#else
+    // m16n8k16 needs sm_80. Its operands hold columns 0-7 in a[0], a[1], b[0] and 8-15 in the rest, so it is two of sm_75's m16n8k8.
+    #pragma unroll
+    for (int h = 0; h < 2; h++)
+        asm volatile(
+            "mma.sync.aligned.m16n8k8.row.col.f32.f16.f16.f32 {%0,%1,%2,%3}, {%4,%5}, {%6}, {%0,%1,%2,%3};\n"
+            : "+f"(c[0]), "+f"(c[1]), "+f"(c[2]), "+f"(c[3])
+            : "r"(a[2*h]), "r"(a[2*h + 1]), "r"(b[h]));
+#endif
 }
 
 #define AH_T 64  // queries of a block, keys of a tile, and the head dim

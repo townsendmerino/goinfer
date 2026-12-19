@@ -1,0 +1,90 @@
+=== RUN   TestSteelVsFusedGate
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 1.52 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 6.42 GiB; this machine currently has 9.19 GiB of memory available (budget 6.43 GiB = 70% of that) (100% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+[metal] weights aliased from model.gguf (GOINFER_METAL_ALIAS=0 to copy instead): 0 MB bound in place, 0 MB copied (anonymous) — 0 MB int4 nibbles (0 single tensors + 0 fused groups = 0 MB) + 0 MB int8 codes (0 matrices) + 0 MB f16 scales + 0 MB q4k (8 tensors); copied: 1 heap-backed, 0 unaligned, 0 fused groups not adjacent, 0 scale sets converted
+[metal] weights aliased from Phi-3-mini-4k-instruct-q4.gguf (GOINFER_METAL_ALIAS=0 to copy instead): 1836 MB bound in place, 409 MB copied (anonymous) — 0 MB int4 nibbles (0 single tensors + 0 fused groups = 0 MB) + 0 MB int8 codes (0 matrices) + 0 MB f16 scales + 1242 MB q4k (112 tensors) + 594 MB q5k (96 tensors); copied: 1 heap-backed, 0 unaligned, 0 fused groups not adjacent, 0 scale sets converted
+[kernel-gate] document 1/20 K=256 done, elapsed 7s
+[kernel-gate] document 1/20 K=512 done, elapsed 15s
+[kernel-gate] document 1/20 K=1024 done, elapsed 30s
+[kernel-gate] document 1/20 K=3900 done, elapsed 1m36s
+[kernel-gate] document 2/20 K=256 done, elapsed 1m41s
+[kernel-gate] document 2/20 K=512 done, elapsed 1m48s
+[kernel-gate] document 2/20 K=1024 done, elapsed 1m59s
+[kernel-gate] document 2/20 K=3900 done, elapsed 2m41s
+[kernel-gate] document 3/20 K=256 done, elapsed 2m46s
+[kernel-gate] document 3/20 K=512 done, elapsed 2m53s
+[kernel-gate] document 3/20 K=1024 done, elapsed 3m4s
+[kernel-gate] document 3/20 K=3900 done, elapsed 3m46s
+[kernel-gate] document 4/20 K=256 done, elapsed 3m51s
+[kernel-gate] document 4/20 K=512 done, elapsed 3m58s
+[kernel-gate] document 4/20 K=1024 done, elapsed 4m9s
+[kernel-gate] document 4/20 K=3900 done, elapsed 4m51s
+[kernel-gate] document 5/20 K=256 done, elapsed 4m56s
+[kernel-gate] document 5/20 K=512 done, elapsed 5m3s
+[kernel-gate] document 5/20 K=1024 done, elapsed 5m14s
+[kernel-gate] document 5/20 K=3900 done, elapsed 5m56s
+[kernel-gate] document 6/20 K=256 done, elapsed 6m1s
+[kernel-gate] document 6/20 K=512 done, elapsed 6m8s
+[kernel-gate] document 6/20 K=1024 done, elapsed 6m19s
+[kernel-gate] document 6/20 K=3900 done, elapsed 7m1s
+[kernel-gate] document 7/20 K=256 done, elapsed 7m6s
+[kernel-gate] document 7/20 K=512 done, elapsed 7m13s
+[kernel-gate] document 7/20 K=1024 done, elapsed 7m24s
+[kernel-gate] document 7/20 K=3900 done, elapsed 8m6s
+[kernel-gate] document 8/20 K=256 done, elapsed 8m11s
+[kernel-gate] document 8/20 K=512 done, elapsed 8m18s
+[kernel-gate] document 8/20 K=1024 done, elapsed 8m29s
+[kernel-gate] document 8/20 K=3900 done, elapsed 9m11s
+[kernel-gate] document 9/20 K=256 done, elapsed 9m16s
+[kernel-gate] document 9/20 K=512 done, elapsed 9m23s
+[kernel-gate] document 9/20 K=1024 done, elapsed 9m34s
+[kernel-gate] document 9/20 K=3900 done, elapsed 10m16s
+[kernel-gate] document 10/20 K=256 done, elapsed 10m21s
+[kernel-gate] document 10/20 K=512 done, elapsed 10m28s
+[kernel-gate] document 10/20 K=1024 done, elapsed 10m39s
+[kernel-gate] document 10/20 K=3900 done, elapsed 11m21s
+[kernel-gate] document 11/20 K=256 done, elapsed 11m26s
+[kernel-gate] document 11/20 K=512 done, elapsed 11m33s
+[kernel-gate] document 11/20 K=1024 done, elapsed 11m44s
+[kernel-gate] document 11/20 K=3900 done, elapsed 12m26s
+[kernel-gate] document 12/20 K=256 done, elapsed 12m31s
+[kernel-gate] document 12/20 K=512 done, elapsed 12m38s
+[kernel-gate] document 12/20 K=1024 done, elapsed 12m49s
+[kernel-gate] document 12/20 K=3900 done, elapsed 13m31s
+[kernel-gate] document 13/20 K=256 done, elapsed 13m36s
+[kernel-gate] document 13/20 K=512 done, elapsed 13m43s
+[kernel-gate] document 13/20 K=1024 done, elapsed 13m54s
+[kernel-gate] document 13/20 K=3900 done, elapsed 14m36s
+[kernel-gate] document 14/20 K=256 done, elapsed 14m41s
+[kernel-gate] document 14/20 K=512 done, elapsed 14m48s
+[kernel-gate] document 14/20 K=1024 done, elapsed 14m59s
+[kernel-gate] document 14/20 K=3900 done, elapsed 15m40s
+[kernel-gate] document 15/20 K=256 done, elapsed 15m45s
+[kernel-gate] document 15/20 K=512 done, elapsed 15m52s
+[kernel-gate] document 15/20 K=1024 done, elapsed 16m2s
+[kernel-gate] document 15/20 K=3900 done, elapsed 16m44s
+[kernel-gate] document 16/20 K=256 done, elapsed 16m49s
+[kernel-gate] document 16/20 K=512 done, elapsed 16m56s
+[kernel-gate] document 16/20 K=1024 done, elapsed 17m7s
+[kernel-gate] document 16/20 K=3900 done, elapsed 17m49s
+[kernel-gate] document 17/20 K=256 done, elapsed 17m53s
+[kernel-gate] document 17/20 K=512 done, elapsed 18m0s
+[kernel-gate] document 17/20 K=1024 done, elapsed 18m11s
+[kernel-gate] document 17/20 K=3900 done, elapsed 18m53s
+[kernel-gate] document 18/20 K=256 done, elapsed 18m57s
+[kernel-gate] document 18/20 K=512 done, elapsed 19m4s
+[kernel-gate] document 18/20 K=1024 done, elapsed 19m15s
+[kernel-gate] document 18/20 K=3900 done, elapsed 19m56s
+[kernel-gate] document 19/20 K=256 done, elapsed 20m1s
+[kernel-gate] document 19/20 K=512 done, elapsed 20m8s
+[kernel-gate] document 19/20 K=1024 done, elapsed 20m19s
+[kernel-gate] document 19/20 K=3900 done, elapsed 21m0s
+[kernel-gate] document 20/20 K=256 done, elapsed 21m5s
+[kernel-gate] document 20/20 K=512 done, elapsed 21m12s
+[kernel-gate] document 20/20 K=1024 done, elapsed 21m23s
+[kernel-gate] document 20/20 K=3900 done, elapsed 22m4s
+[kernel-gate] short: 20 documents, 3840 positions: agreement steel 99.66% fused 99.66%, diff +0.000 pts (LCB -0.062, 2 discordant); mean KL steel 0.00005610 fused 0.00005739, ratio 0.9775 (UCB 1.0122); hard flips steel 0 fused 0; pass true []
+[kernel-gate] deep: 20 documents, 1280 positions: agreement steel 98.98% fused 99.38%, diff -0.391 pts (LCB -0.646, 5 discordant); mean KL steel 0.00020841 fused 0.00020597, ratio 1.0119 (UCB 1.0551); hard flips steel 0 fused 0; pass true []
+=== kernel gate verdict: PASS ===
+--- PASS: TestSteelVsFusedGate (1327.95s)
+PASS
+ledger: 2 device(s) released in this run
