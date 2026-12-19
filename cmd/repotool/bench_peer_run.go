@@ -104,7 +104,11 @@ func bpHeavyVoid(cfg *bpConfig, state map[string]any, needMB float64, out io.Wri
 		cfg.MemSkipSaid = true
 		fmt.Fprintln(out, "# BENCH_ALLOW_NO_FREE_MEM=1: no available-memory reading, so the heavy-load void's memory term is skipped for this run")
 	}
-	return vrStartVoid(snap, needMB, nil, allow)
+	var loadCap *float64
+	if cfg.LoadCap > 0 {
+		loadCap = &cfg.LoadCap
+	}
+	return vrStartVoid(snap, needMB, loadCap, allow)
 }
 
 func bpStartClean(
