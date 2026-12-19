@@ -1,0 +1,75 @@
+== A specauto --spec ngram
+   reply (107, 0, 97)
+      prefix snapshots: budget 6.27 GiB (auto: 1/10 of 62.70 GiB of RAM, at most 8.00 GiB), 0 B held; host memory is held only while a snapshot is (taken after a cold first prefill of 2048 ids or more; /admin/status reports the use)
+      features: tools: parse-only (a named tool_choice cannot be constrained on this template) · structured output · speculative: n-gram
+    "Phi-3-mini-4k-instruct-q4" concurrency: one generation at a time — -max-concurrent 4 needs a resident that batches decode (a dense family on 2+ resident KV slots, no speculation or adapter)
+      routes: /v1/chat/completions /v1/completions /v1/responses /v1/messages /v1/embeddings
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=107 completion_tokens=97 ttft=267ms total=657ms reused=0 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-92ef1433f56afbe04bee55a4066f932e spec=102/80
+== A talkauto
+   conversation 0 turn 0: prompt 2475, 0 reused; '\n\n\n\n\n\n\n\n\n\n11\n\n\n2\n11:11:110\n2.\n\n2.10.11.\n'
+   conversation 1 turn 0: prompt 2494, 0 reused; '370.\n37037-337.\n337-30-37037-37-37.\n37:1'
+   conversation 0 turn 1: prompt 2521, 0 reused; '\n\n\n\n\n\n\n\n\n\n\n\n\n11.110.\n\n\n\n1101.\n\n\n\n2\n2\n\n\n\n'
+   conversation 1 turn 1: prompt 2550, 0 reused; '3760-3770-3767-3767-37-30-37-330-3073737'
+   conversation 0 turn 2: prompt 2564, 0 reused; '\n The CPU.\n\n\n20.111:1\n\n\n2\n3.2\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n'
+   conversation 1 turn 2: prompt 2606, 0 reused; '30 the20-37-0-37-10-37-1-37-37-3030. The07-30:'
+      prefix snapshots: budget 6.27 GiB (auto: 1/10 of 62.70 GiB of RAM, at most 8.00 GiB), 0 B held; host memory is held only while a snapshot is (taken after a cold first prefill of 2048 ids or more; /admin/status reports the use)
+    "Phi-3-mini-4k-instruct-q4" concurrency: one generation at a time — -max-concurrent 4 needs a resident that batches decode (a dense family on 2+ resident KV slots, no speculation or adapter)
+      routes: /v1/chat/completions /v1/completions /v1/responses /v1/messages /v1/embeddings
+    kv snapshot: took 2432 rows (912 MiB host) from slot 0 in 138.1 ms; 912 of 6420 MiB held
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2475 completion_tokens=40 ttft=1328ms total=1795ms reused=0 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-f4584dfec3c442c9c5a8a5bd3b0a0ef3
+    kv snapshot: took 2432 rows (912 MiB host) from slot 1 in 254.8 ms; 1824 of 6420 MiB held
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2494 completion_tokens=40 ttft=1521ms total=2073ms reused=0 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-3e898ceb01777dc583ed2fc27232fa52
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2521 completion_tokens=40 ttft=89ms total=663ms reused=2475 slot=2515 div=2475 canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-08be7f183ae6940ba8c92df1c7dbbeea
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2550 completion_tokens=40 ttft=98ms total=596ms reused=2494 slot=2534 div=2494 canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-d2c8826ed944ae55e8ba1920ca484188
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2564 completion_tokens=40 ttft=77ms total=564ms reused=2521 slot=2561 div=2521 canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-4bf931671a1e743ba47b722ce0ebef08
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2606 completion_tokens=40 ttft=83ms total=572ms reused=2550 slot=2590 div=2550 canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-d1f0d50402b790c49cf53833942e26fd
+== B specauto --spec ngram
+   reply (107, 0, 97)
+      prefix snapshots: budget 6.27 GiB (auto: 1/10 of 62.70 GiB of RAM, at most 8.00 GiB), 0 B held; host memory is held only while a snapshot is (taken after a cold first prefill of 2048 ids or more; /admin/status reports the use)
+      features: tools: parse-only (a named tool_choice cannot be constrained on this template) · structured output · speculative: n-gram
+    "Phi-3-mini-4k-instruct-q4" concurrency: one generation at a time — -max-concurrent 4 needs a resident that batches decode (a dense family on 2+ resident KV slots, no speculation or adapter)
+      routes: /v1/chat/completions /v1/completions /v1/responses /v1/messages /v1/embeddings
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=107 completion_tokens=97 ttft=246ms total=1016ms reused=0 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f32 id=chatcmpl-5c1650ffac5ddbf7cc9d88144c864982
+== B talkauto
+   conversation 0 turn 0: prompt 2475, 0 reused; ' The document explores the baseline cost of a tokenizer in a forward-architected system, f'
+   conversation 1 turn 0: prompt 2494, 0 reused; ' The document appears to be a technical report or a log entry discussing a specific recurr'
+   conversation 0 turn 1: prompt 2530, 0 reused; ' The second main point of the document is an exploration of the reasons why each family de'
+   conversation 1 turn 1: prompt 2549, 0 reused; ' The second main point of the document is a speculation on a recurrent hybrid architecture'
+   conversation 0 turn 2: prompt 2574, 0 reused; " The document investigates the rationale behind each family' Writes:\n- The registry has 52"
+   conversation 1 turn 2: prompt 2604, 0 reused; ' The document speculates on the recurrent hybrid architecture Qwen3-5 Written in a formal '
+      prefix snapshots: budget 6.27 GiB (auto: 1/10 of 62.70 GiB of RAM, at most 8.00 GiB), 0 B held; host memory is held only while a snapshot is (taken after a cold first prefill of 2048 ids or more; /admin/status reports the use)
+    "Phi-3-mini-4k-instruct-q4" concurrency: one generation at a time — -max-concurrent 4 needs a resident that batches decode (a dense family on 2+ resident KV slots, no speculation or adapter)
+      routes: /v1/chat/completions /v1/completions /v1/responses /v1/messages /v1/embeddings
+    kv snapshot: took 2432 rows (1824 MiB host) from slot 0 in 459.1 ms; 1824 of 6420 MiB held
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2475 completion_tokens=40 ttft=1768ms total=2341ms reused=0 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f32 id=chatcmpl-c91b713cf46704ee820afc9ef324aa9f
+    kv snapshot: took 2432 rows (1824 MiB host) from slot 1 in 470.9 ms; 3648 of 6420 MiB held
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2494 completion_tokens=40 ttft=1747ms total=2262ms reused=0 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f32 id=chatcmpl-db10d332644d783e491f39d9eaa029dc
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2530 completion_tokens=29 ttft=129ms total=506ms reused=2515 slot=2515 div=- canon=0 ids=- ids_fallback=- kv=f32 id=chatcmpl-750323dd9c4b8bf4729a74c97711aa7b
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2549 completion_tokens=40 ttft=136ms total=647ms reused=2534 slot=2534 div=- canon=0 ids=- ids_fallback=- kv=f32 id=chatcmpl-a81279888171d6e38aa078535d1af41e
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2574 completion_tokens=40 ttft=130ms total=644ms reused=2559 slot=2559 div=- canon=0 ids=- ids_fallback=- kv=f32 id=chatcmpl-6b4996fe9bc076811d44921b3481feaf
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2604 completion_tokens=40 ttft=129ms total=682ms reused=2589 slot=2589 div=- canon=0 ids=- ids_fallback=- kv=f32 id=chatcmpl-efa17c860031a991b5f1045fed3af058
+== B specf16 --spec ngram --kv f16
+   reply (107, 0, 97)
+      prefix snapshots: budget 6.27 GiB (auto: 1/10 of 62.70 GiB of RAM, at most 8.00 GiB), 0 B held; host memory is held only while a snapshot is (taken after a cold first prefill of 2048 ids or more; /admin/status reports the use)
+      features: tools: parse-only (a named tool_choice cannot be constrained on this template) · structured output · speculative: n-gram
+    "Phi-3-mini-4k-instruct-q4" concurrency: one generation at a time — -max-concurrent 4 needs a resident that batches decode (a dense family on 2+ resident KV slots, no speculation or adapter)
+      routes: /v1/chat/completions /v1/completions /v1/responses /v1/messages /v1/embeddings
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=107 completion_tokens=97 ttft=273ms total=1091ms reused=0 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-b2e64ae8b8e46442565cfcb3b5cf8e8c
+== B talkf16 --kv f16
+   conversation 0 turn 0: prompt 2475, 0 reused; ' The document explores the baseline cost of a forward-architected tokenizer on an agent-si'
+   conversation 1 turn 0: prompt 2494, 0 reused; ' The document appears to be a technical report or a log entry discussing a specific recurr'
+   conversation 0 turn 1: prompt 2530, 0 reused; ' The second main point of the document is an exploration of the reasons why each family de'
+   conversation 1 turn 1: prompt 2549, 0 reused; ' The second main point of the document is a speculation on a recurrent speculation on a hy'
+   conversation 0 turn 2: prompt 2585, 0 reused; " The second main point delves into the rationale behind each family's CPU-only decoding, a"
+   conversation 1 turn 2: prompt 2604, 0 reused; ' The second main point of the document is a speculation on a recurrent hybrid architecture'
+      prefix snapshots: budget 6.27 GiB (auto: 1/10 of 62.70 GiB of RAM, at most 8.00 GiB), 0 B held; host memory is held only while a snapshot is (taken after a cold first prefill of 2048 ids or more; /admin/status reports the use)
+    "Phi-3-mini-4k-instruct-q4" concurrency: one generation at a time — -max-concurrent 4 needs a resident that batches decode (a dense family on 2+ resident KV slots, no speculation or adapter)
+      routes: /v1/chat/completions /v1/completions /v1/responses /v1/messages /v1/embeddings
+    kv snapshot: took 2432 rows (912 MiB host) from slot 0 in 199.4 ms; 912 of 6420 MiB held
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2475 completion_tokens=40 ttft=1470ms total=1945ms reused=0 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-1ed653ebbe354dcf123823e032f6dd6c
+    kv snapshot: took 2432 rows (912 MiB host) from slot 1 in 242.1 ms; 1824 of 6420 MiB held
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2494 completion_tokens=40 ttft=1499ms total=1980ms reused=0 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-180d51ebada2cfe4305a1be9c1b7cf66
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2530 completion_tokens=40 ttft=104ms total=596ms reused=2515 slot=2515 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-78f5f1c6b008e951a9b2471c4c4e05fe
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2549 completion_tokens=40 ttft=107ms total=576ms reused=2534 slot=2534 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-c181e9037bfed4cb87626b9104e690ea
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2585 completion_tokens=40 ttft=98ms total=567ms reused=2570 slot=2570 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-46e5b35bafd9c1bc6a90ff897e99cb90
+    request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=2604 completion_tokens=40 ttft=100ms total=587ms reused=2589 slot=2589 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-12c4c0cf786c227dfd4a4df56f7a7592

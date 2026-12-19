@@ -1,0 +1,46 @@
+goinfer 0.5B 128 prompt 150 out 1 of 1 'The'
+goinfer 0.5B 3900 prompt 3952 out 64 of 64 ' the pressimportance of the press of the press the press the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the'
+   pid 816411 VmHWM 605 MiB VmSwap 0 kB
+goinfer 1.5B 128 prompt 150 out 1 of 1 'The'
+goinfer 1.5B 3900 prompt 3952 out 64 of 64 '```\nThe press release is a document that outlines the history of the press press the history of the press press the history of the history of the the0. The history of the history of the the0. The history of the history o'
+   pid 816596 VmHWM 1547 MiB VmSwap 0 kB
+goinfer phi3-mini 128 prompt 129 out 1 of 1 ' The'
+goinfer phi3-mini 3900 prompt 3930 out 64 of 64 "\nllotal'llve Transfer TransferveveAhlatotal value value''ll ratio ratio of pricerolled'll' ratio of ratiootal aggregate aggregateotal value priceaver ratio Sales''ligaterventionatings ratio value value values value value"
+goinfer phi3-mini real3244 prompt 3244 out 48 of 48 '000s.10.00.100001001.1.1.00s001000000s (10s, but10s ('
+   pid 817074 VmHWM 7035 MiB VmSwap 0 kB
+llamacpp 0.5B 128 prompt 150 out 1 of 1 'The'
+llamacpp 0.5B 3900 prompt 3952 out 64 of 64 'The the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the '
+   pid 823143 VmHWM 679 MiB VmSwap 0 kB
+llamacpp 1.5B 128 prompt 150 out 1 of 1 'The'
+llamacpp 1.5B 3900 prompt 3952 out 64 of 64 'The0\n,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,'
+   pid 823400 VmHWM 1937 MiB VmSwap 0 kB
+llamacpp phi3-mini 128 prompt 129 out 1 of 1 ' The'
+llamacpp phi3-mini 3900 prompt 3930 out 64 of 64 '\n\n ofotalotalotalotalotalAotalotalotalotalotal\n\n\n_otalotalotal\n\nveotalotalotalotalotalotalotalotalotalotalotalotalotalotalotalotalotalotalotalotalotaletalitageotalotaltotal\n of of\nveotalotal1 ratioiqu titleveveotal'
+llamacpp phi3-mini real3244 prompt 3244 out 48 of 48 '000s.10s.\n \n100010.1, but1.1.10010000000s (100s,\n\n10'
+   pid 823922 VmHWM 6732 MiB VmSwap 0 kB
+ollama 0.5B 128 prompt 150 out 1 of 1 'The'
+ollama 0.5B 3900 prompt 3952 out 64 of 64 'The the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the the '
+   pid 825794 VmHWM 61 MiB VmSwap 0 kB
+   pid 826101 VmHWM 643 MiB VmSwap 0 kB
+ollama 1.5B 128 prompt 150 out 1 of 1 'The'
+ollama 1.5B 3900 prompt 3952 out 64 of 64 'The0\n,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,'
+   pid 827145 VmHWM 59 MiB VmSwap 0 kB
+   pid 827429 VmHWM 1337 MiB VmSwap 0 kB
+ollama phi3-mini 128 prompt 129 out 1 of 1 ' The'
+ollama phi3-mini 3900 prompt 3930 out 64 of 64 '\n\n ofotalotalotalotalotalotalotalotalotalotalotal\n\n\n_otalotalotal\n\nveotalotalotalotalotalotalotalotalotalotalotalotalotalotal\nvenotalotalotalotalotaletalitageotalotaltotal\n of of\nveotalotal1 ratioiqu titleveveotal'
+ollama phi3-mini real3244 prompt 3244 out 48 of 48 '000s.10s.\n \n100010.1, but1.1.100100000010s (00s,\n\n10'
+   pid 828010 VmHWM 49 MiB VmSwap 0 kB
+   pid 828158 VmHWM 5515 MiB VmSwap 0 kB
+ollama_old 0.5B 128 prompt 150 out 1 of 1 'The'
+ollama_old 0.5B 3900 prompt 3952 out 64 of 64 'I\'m sorry,import pandas as pd\nfrom sqlalchemy import create_engine\n\n# Connect to the database\nengine = create_engine(\'sqlite:///your_database.db\')\n\n## Define the table schema\nschema = """\nCREATE TABLE IF NOT EXISTS your_'
+   pid 830270 VmHWM 64 MiB VmSwap 0 kB
+   pid 830403 VmHWM 625 MiB VmSwap 0 kB
+ollama_old 1.5B 128 prompt 150 out 1 of 1 'The'
+ollama_old 1.5B 3900 prompt 3952 out 64 of 64 '---\n\n**Question:**\nThe text "The text you provided does not contain any information about the history of the press press press press press press press press press press press press press press press press press press pre'
+   pid 831740 VmHWM 66 MiB VmSwap 0 kB
+   pid 831883 VmHWM 1321 MiB VmSwap 0 kB
+ollama_old phi3-mini 128 prompt 129 out 1 of 1 ' The'
+ollama_old phi3-mini 3900 prompt 3930 out 64 of 64 'otalimeterotalotalotalotalotalALotalotalotalotalicketitageetraotalotalotalotalotaḷ\nveotalotalotalotalotalotalotalotalotalotalentialotalotal populationotalotalotalotalotalotaletaletalitageotalALestaurimeteretalrat ratioi'
+ollama_old phi3-mini real3244 prompt None out None of 48 '00s. 10. The last10000016. '
+   pid 833662 VmHWM 46 MiB VmSwap 0 kB
+   pid 833802 VmHWM 5500 MiB VmSwap 0 kB

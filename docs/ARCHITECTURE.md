@@ -316,6 +316,9 @@ Speculation is refused where it could not be exact:
 - any other `LogitProcessor`;
 - configurations whose decode and verify would run different kernels (`SpecDecodeConflict`).
 
+When a loaded model can never use the speculation asked for, serve and chat say so at startup, with the reason
+(`Model.NgramSpecDecline`, `Model.DraftSpecDecline`).
+
 A DSpark drafter (`internal/runtime/blockdraft/dspark.go`) is in the tree with no caller. Two drafter heads were removed
 because they did not pay, and their records stay:
 - EAGLE-3 on 2026-09-24 (`be9aeea8`; `docs/spec/05-eagle3-head.md`);

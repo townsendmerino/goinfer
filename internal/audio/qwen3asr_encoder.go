@@ -395,8 +395,12 @@ func sinusoid(pos, channels int) []float32 {
 
 func layerNorm(x, w, b []float32, rows, dim int) { layerNormEps(x, w, b, rows, dim, 1e-5) }
 
-// layerNormEps is layerNorm in place at epsilon eps.
+// layerNormEps is layerNorm in place at epsilon eps, the rows spread over the cores.
 func layerNormEps(x, w, b []float32, rows, dim int, eps float64) {
+	parallelRows(rows, func(r0, r1 int) { layerNormRows(x[r0*dim:r1*dim], w, b, r1-r0, dim, eps) })
+}
+
+func layerNormRows(x, w, b []float32, rows, dim int, eps float64) {
 	for r := range rows {
 		row := x[r*dim : (r+1)*dim]
 		var mean float64
@@ -418,14 +422,21 @@ func layerNormEps(x, w, b []float32, rows, dim int, eps float64) {
 
 func linear(x, w, b []float32, rows, in, out int) []float32 {
 	y := make([]float32, rows*out)
-	linalg.MatmulBT(x, w, y, rows, in, out)
-	for r := range rows {
-		row := y[r*out : (r+1)*out]
-		for j := range row {
-			row[j] += b[j]
-		}
-	}
+	linearInto(y, x, w, b, rows, in, out)
 	return y
+}
+
+// linearInto is linear into y [rows][out], which it overwrites and which must not overlap x.
+func linearInto(y, x, w, b []float32, rows, in, out int) {
+	linalg.MatmulBT(x, w, y, rows, in, out)
+	parallelRows(rows, func(r0, r1 int) {
+		for r := r0; r < r1; r++ {
+			row := y[r*out : (r+1)*out]
+			for j := range row {
+				row[j] += b[j]
+			}
+		}
+	})
 }
 
 // attendWindowed is the encoder's attention over q, k and v [n][D] into att: each query attends to the keys of its own

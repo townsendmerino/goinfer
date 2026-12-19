@@ -27,6 +27,7 @@ type Facts struct {
 	HasTemplate  bool
 	ToolCallForm bool
 	Spec         bool
+	SpecDecline  string // why this load never uses the n-gram speculation Spec asks for; "" = it can
 	BlockDrafter bool
 
 	FitKnown       bool
@@ -221,7 +222,10 @@ func ModelLines(f Facts, cfg Config) []string {
 		feats = append(feats, "tools: parse-only (a named tool_choice cannot be constrained on this template)")
 	}
 	feats = append(feats, "structured output")
-	if f.Spec {
+	switch {
+	case f.Spec && f.SpecDecline != "":
+		feats = append(feats, "speculative: n-gram asked for, not used ("+f.SpecDecline+")")
+	case f.Spec:
 		feats = append(feats, "speculative: n-gram")
 	}
 	if f.BlockDrafter {
@@ -288,7 +292,7 @@ func ConcurrencyLine(f Facts, cfg Config) string {
 		return line
 	case cfg.MaxConcurrent > 1 && f.Resident:
 		return fmt.Sprintf("concurrency: one generation at a time — -max-concurrent %d needs a resident that "+
-			"batches decode (a dense family on 2+ resident KV slots, no speculation or adapter)", cfg.MaxConcurrent)
+			"batches decode (a dense family on 2+ resident KV slots, no --spec, --drafter or adapter)", cfg.MaxConcurrent)
 	case cfg.MaxConcurrent > 1:
 		return fmt.Sprintf("concurrency: one generation at a time — -max-concurrent %d applies to CPU models "+
 			"and to GPU-resident models that batch decode (a vision model runs one)", cfg.MaxConcurrent)

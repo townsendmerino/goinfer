@@ -388,6 +388,10 @@ On Metal it is behind mlx-lm's single-request path, 0.67× on the 1.5B and 0.75�
 Metal, because that path does not take an int4 embedding table yet
 ([docs/quantization.md](docs/quantization.md)).
 
+Phi-3-mini figures at prompts past 2,047 tokens were measured with full attention, on a file that omits the model's
+2,047-token window and whose replies break down at that length; they have not been re-measured with the window. In this section that is goinfer's
+CUDA decode at 0.79× Ollama, its Metal decode at 0.86× Ollama and 0.87× llama.cpp, and its x86 first token at 3,900 tokens.
+
 Steady-state results are mixed and machine-dependent. Every figure names its machine, checkpoint,
 quant and date in [docs/benchmarks.md](docs/benchmarks.md). To measure on your own hardware:
 `scripts/bench_peer.py` — same weights both sides, decode-only, interleaved, server restarted per

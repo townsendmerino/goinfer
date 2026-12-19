@@ -202,7 +202,7 @@ func (s *Session) GenerateNgramSpeculativeAdaptive(ctx context.Context, prompt [
 		ad.Theta = s.m.verifyTheta()
 	}
 	specdecode.EnsureAdaptive(ad)
-	if ad.Theta >= 1 {
+	if verifyNeverPays(ad.Theta) {
 		// Theta >= 1 means Depth() would always return 0 (see Model.GenerateNgramSpeculativeAdaptive), so every round would pay
 		// to draft and verify nothing: run plain Session.Generate, which reuses the warm prefix the same way.
 		if err := validateNgramSpec(s.m, drafter, sp); err != nil {
