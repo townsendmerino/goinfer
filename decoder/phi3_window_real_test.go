@@ -14,7 +14,7 @@ import (
 // TestPhi3GGUFWindow_real: past its 2,047-token window the Phi-3-mini-4k GGUF, which lost the window's key, continues a prompt as an
 // engine that applies the window does on the same file. The reference is llama.cpp at 7eb23840e, the commit that gave such a file the
 // window; later releases dropped it, and break down on these prompts as full attention does here. Agreement is teacher-forced on the
-// reference's 48 greedy tokens, so one near-tie does not end the comparison. The asset may be the file's .giw sidecar, which loads where
+// reference's 48 greedy tokens: at least three quarters must match, and any other must be a near-tie. The asset may be the file's .giw sidecar, which loads where
 // the fit guard refuses the .gguf build beside it.
 func TestPhi3GGUFWindow_real(t *testing.T) {
 	testgate.RequireHeavy(t)
@@ -51,8 +51,10 @@ func TestPhi3GGUFWindow_real(t *testing.T) {
 			got := sampling.Argmax(logits)
 			if got == want {
 				same++
-			} else if i < 4 {
-				t.Errorf("%d prompt tokens: greedy token %d is %d, the reference's is %d", len(c.PromptIDs), i, got, want)
+			} else if gap := logits[got] - logits[want]; gap > 0.5 {
+				t.Errorf("%d prompt tokens: greedy token %d is %d, the reference's is %d, %.3f below it: not a near-tie", len(c.PromptIDs), i, got, want, gap)
+			} else {
+				t.Logf("%d prompt tokens: greedy token %d is %d, the reference's is %d, %.3f below it", len(c.PromptIDs), i, got, want, gap)
 			}
 			if logits, err = m.forward(want, cache); err != nil {
 				t.Fatal(err)
