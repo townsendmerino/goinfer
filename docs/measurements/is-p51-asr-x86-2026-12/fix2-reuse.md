@@ -11,9 +11,18 @@ Exploratory, 2026-12-19, 01:32 to 03:29 PST, Ryzen 9 5900XT, boost on. This buil
 | large-v3-turbo on the CPU, host peak | clips before the reading | before | this build |
 |---|---:|---:|---:|
 | the served A B B A below, medians | 3 | 7,933 MiB | 5,542 MiB |
-| full passes in two other sessions ([IS-B6](../is-b6-audio-peers-2026-12/RESULTS.md) before, IS-ASRM2 after) | 73 | 7,958 and 7,952 MiB | 7,970 and 7,946 MiB |
+| full passes in two other sessions ([IS-B6](../is-b6-audio-peers-2026-12/RESULTS.md) before, [IS-ASRM2](../is-asrm2-2026-12/RESULTS.md) after) | 73 | 7,958 and 7,952 MiB | 7,970 and 7,946 MiB |
 
-TRACE_PENDING
+**Why, shown by a trace.** An untimed run on 2026-12-19 read the peak after every one of the 73 clips, with Go's collector trace on ([`memory-trace.py`](memory-trace.py),
+[`raw/memory-trace.txt`](raw/memory-trace.txt)), for this build and for `7f6315eac`'s encoder:
+
+| large-v3-turbo, host peak in MiB after | 1 clip | 3 | 5 | 8 | 12 | 73 | collections |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| this build | 5,535 | 5,537 | 6,081 | 6,979 | 7,905 | 7,920 | 15 |
+| `7f6315eac`'s encoder | 7,833 | 7,981 | 7,981 | 7,982 | 7,982 | 7,994 | 87 |
+
+The live heap is about 3.1 GB on both, and the collector lets the heap grow to twice that, 6.2 to 6.3 GB, before it collects. Fewer allocations only take longer to get there: this build reached it at
+about the twelfth clip. On small the peaks after 73 clips were 1,231 and 1,241 MiB.
 
 **The decisions.** The maintainer chose to merge this build on 2026-12-19, partly for that saving, and later that day to go back to `7f6315eac`'s encoder: the saving is not there over 73 clips, and
 `7f6315eac` is faster on this box. [`reuse.patch`](reuse.patch) applies this build again on top of `7f6315eac`'s encoder, so it can be tried on another x86 machine.

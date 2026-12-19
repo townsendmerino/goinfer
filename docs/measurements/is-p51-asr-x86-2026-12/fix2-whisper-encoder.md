@@ -8,7 +8,8 @@ Whisper small is 1.034x faster and its peak is 16 MiB higher, on 1.24 GB. Both g
 **This is the build in use, by the maintainer's decision of 2026-12-19.** A later build that also reused the encoder's other buffers merged first and was reversed the same day: it is slower on this box at
 its default threads, and the turbo memory saving it was partly chosen for is not there over 73 clips ([`fix2-reuse.md`](fix2-reuse.md)).
 
-**The peaks here were read after the timed clips:** 3 on turbo, 15 on small and 3 on Qwen3-ASR, not after 73.
+**The peaks here were read after the timed clips:** 3 on turbo, 15 on small and 3 on Qwen3-ASR, not after 73. An untimed trace over all 73 read 7,994 MiB on turbo and 1,241 on small for this encoder, against 7,920 and 1,231 for the
+buffer-reuse build ([`fix2-reuse.md`](fix2-reuse.md)).
 
 **The change.** In the encoder that Whisper and Voxtral share, the layer norms, the attention's copies of each head, the bias added after each product and the residual sums ran on one
 core. They now run over all the cores, in separate blocks of rows. The attention allocates its score, value and result blocks once a call instead of once a head, and each call of
@@ -65,7 +66,8 @@ fits the clock collapse in [`README.md`](README.md): the one-core stretches were
 **Fewer cores for the light steps did not help.** With at most 4 or 8 of them, small's means were 9,357 and 9,567 ms, inside the spread of single passes (8,700 to 10,268), and turbo
 lost: 23,900 and 22,155 ms against 21,038 with no limit. So there is no limit.
 
-CHECKS_PENDING
+**The checks on the tree it came back in** (2026-12-19, `701d92370` against main at `6c28808c9`, untimed): the text was the same on 73 of 73 clips on large-v3-turbo, small and Qwen3-ASR, and Voxtral's
+encoder output the same to the bit on 73 of 73 ([`raw/memory-trace.txt`](raw/memory-trace.txt)). The concurrency tests pass under the race detector. The speed was not timed again.
 
 **Allocating almost nothing made it slower at 32 threads and faster at 12:** [`fix2-reuse.md`](fix2-reuse.md).
 
