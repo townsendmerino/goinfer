@@ -360,7 +360,9 @@ func (e *WhisperEncoder) attend(q, k, v []float32, n, window int, scale float32)
 	hd := D / c.Heads
 	att := make([]float32, n*D)
 	qh, kh, vt := make([]float32, n*hd), make([]float32, n*hd), make([]float32, hd*n)
-	scBuf := make([]float32, min(window, n)*min(window, n)) // one score block, reused by every head and window
+	// One score block, value block and result block, reused by every head and window of this call. They belong to the call: requests run the encoder at the same time.
+	mMax := min(window, n)
+	scBuf, vtwBuf, ctxBuf := make([]float32, mMax*mMax), make([]float32, hd*mMax), make([]float32, mMax*hd)
 	for hh := range c.Heads {
 		off := hh * hd
 		parallelRows(n, func(r0, r1 int) {
@@ -385,11 +387,11 @@ func (e *WhisperEncoder) attend(q, k, v []float32, n, window int, scale float32)
 				}
 			})
 			// out[i][d] = sum_j sc[i][j] * v[lo+j][d]: with vt [hd][n], take the window's columns
-			vtw := make([]float32, hd*m)
+			vtw := vtwBuf[:hd*m]
 			for d := range hd {
 				copy(vtw[d*m:(d+1)*m], vt[d*n+lo:d*n+hi])
 			}
-			ctx := make([]float32, m*hd)
+			ctx := ctxBuf[:m*hd]
 			linalg.MatmulBT(sc, vtw, ctx, m, m, hd)
 			parallelRows(m, func(r0, r1 int) {
 				for i := r0; i < r1; i++ {

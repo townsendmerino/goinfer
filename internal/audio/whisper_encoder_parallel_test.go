@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 	"runtime"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 )
@@ -95,5 +96,51 @@ func TestWhisperWalkBlock_coresKeepTheBits(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestWhisperWalkBlock_concurrentCallsShareNothing runs one encoder layer for several requests at once, each over its own input, as the server does when it
+// transcribes more than one clip at a time, and holds each result to the bits of the same input run alone.
+func TestWhisperWalkBlock_concurrentCallsShareNothing(t *testing.T) {
+	const D, F, heads, n, calls, rounds = 24, 96, 3, 131, 8, 20
+	r := rand.New(rand.NewPCG(51, 3))
+	rnd := func(k int) []float32 {
+		v := make([]float32, k)
+		for i := range v {
+			v[i] = r.Float32()*2 - 1
+		}
+		return v
+	}
+	e := &WhisperEncoder{Cfg: WhisperEncoderConfig{DModel: D, FFN: F, Heads: heads}}
+	ly := &whisperLayer{ln1W: rnd(D), ln1B: rnd(D), ln2W: rnd(D), ln2B: rnd(D), qW: rnd(D * D), qB: rnd(D), kW: rnd(D * D), vW: rnd(D * D), vB: rnd(D),
+		oW: rnd(D * D), oB: rnd(D), fc1W: rnd(F * D), fc1B: rnd(F), fc2W: rnd(D * F), fc2B: rnd(D)}
+	for _, window := range []int{n, 13} {
+		in, want := make([][]float32, calls), make([][]float32, calls)
+		for c := range calls {
+			in[c] = rnd(n * D)
+			want[c] = slices.Clone(in[c])
+			if err := e.walkBlock(WhisperProgram(e.Cfg), ly, want[c], n, window); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var wg sync.WaitGroup
+		for c := range calls {
+			wg.Go(func() {
+				for range rounds {
+					got := slices.Clone(in[c])
+					if err := e.walkBlock(WhisperProgram(e.Cfg), ly, got, n, window); err != nil {
+						t.Error(err)
+						return
+					}
+					for i, v := range got {
+						if math.Float32bits(v) != math.Float32bits(want[c][i]) {
+							t.Errorf("window %d, request %d: value %d: %v beside the others, %v alone", window, c, i, v, want[c][i])
+							return
+						}
+					}
+				}
+			})
+		}
+		wg.Wait()
 	}
 }
