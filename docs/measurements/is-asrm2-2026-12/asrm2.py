@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The six-cell re-measure (REGISTRATION.md beside this file), on IS-B6's harness and grader, both imported unchanged.
 
-Usage: asrm2.py preflight OUTDIR [cuda|cpu|all] | run OUTDIR [cuda|cpu|all] [--clips N] | report OUTDIR...
+Usage: asrm2.py preflight OUTDIR [cuda|cpu|cpu-whisper|all] | run OUTDIR [cuda|cpu|cpu-whisper|all] [--clips N] | report OUTDIR...
   preflight  each goinfer arm's load once and one clip: the fit check, and where each CUDA arm ran; exit 75 if the fit guard refuses a
              load, 1 if a graded CUDA arm is not where the registration says
   run        IS-B6's own loop over the graded cells, then the ungraded passes: goinfer at 8 threads on each CPU cell, Voxtral on CUDA.
@@ -21,8 +21,10 @@ import asrm  # its log readers for the chat arms
 SMALL, TURBO, QWEN, VOX = "whisper-small", "whisper-large-v3-turbo", "qwen3-asr-0.6b", "voxtral-mini-3b"
 GRADED = {"cuda": [("cuda", SMALL), ("cuda", TURBO), ("cuda", QWEN)], "cpu": [("cpu", SMALL), ("cpu", QWEN), ("cpu", TURBO)]}
 # (tag, backend, model, GOMAXPROCS or None)
+GRADED["cpu-whisper"] = [("cpu", SMALL), ("cpu", TURBO)]  # session C
 UNGRADED = {"cuda": [(f"{VOX}-cuda-V1", "cuda", VOX, None)],
-            "cpu": [(f"{m}-cpu-T8", "cpu", m, 8) for m in (SMALL, QWEN, TURBO)]}
+            "cpu": [(f"{m}-cpu-T8", "cpu", m, 8) for m in (SMALL, QWEN, TURBO)],
+            "cpu-whisper": [(f"{m}-cpu-T8", "cpu", m, 8) for m in (SMALL, TURBO)]}
 
 THREADS = None
 _env, _pass = ap.server_env, ap.run_pass
