@@ -139,6 +139,12 @@ var gemma4AudioPTX []byte
 //go:embed testdata/whisper_decoder.ptx
 var whisperDecoderPTX []byte
 
+// qwenASRFrontPTX: qwenasr_im2col_k3s2 and qwenasr_flatten, the data movement of Qwen3-ASR's three Conv2d as GEMMs. See
+// cuda/qwenasr_front.cu.
+//
+//go:embed testdata/qwenasr_front.ptx
+var qwenASRFrontPTX []byte
+
 // topkPTX: topk_compact / topk_finish / topk_z, the device-side bounded top-K the sampled-decode fast path reads instead of the full logits row.
 // Built at the ambient NVRTC (12.9.86). See cuda/topk.cu.
 //
@@ -310,10 +316,15 @@ var gemvW4F32PTX []byte
 var gemmF32WidePTX []byte
 
 // gemmF16TC80PTX: gemm_f16f32_tc80 and attn_f16_hd64_tc80, the towers' projection and attention in f16, for the Whisper encoder of a checkpoint that f16 holds exactly.
-// compute_80 PTX: an older device fails to load it and the tower keeps its f32 weights and GEMM. See cuda/gemm_f16_tc80.cu.
+// compute_80 PTX: an older device fails to load it and takes gemmF16SM75PTX. See cuda/gemm_f16_tc80.cu.
 //
 //go:embed testdata/gemm_f16_tc80.ptx
 var gemmF16TC80PTX []byte
+
+// gemmF16SM75PTX: gemm_f16_tc80.cu built at compute_75, where its tensor-core product is two m16n8k8.
+//
+//go:embed testdata/gemm_f16_tc80_sm75.ptx
+var gemmF16SM75PTX []byte
 
 // fusedQKVPTX: the fused QKV super-kernel: rmsnorm+quant folded into the Q/K/V GEMV by redundant per-block recompute, removing
 // a GridX:1 glue kernel and 3 launches.

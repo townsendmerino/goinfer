@@ -10,13 +10,13 @@ import (
 	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
-// TestQ4KDirectLoad_everyKQuantAliases: a q4k CPU load of a Llama-family .gguf keeps its Q5_K and Q6_K projections as
+// TestQ4KDirectLoad_everyKQuantAliases: a q4k CPU load of a Llama-family .gguf keeps its Q5_K, Q6_K and Q8_0 projections as
 // slices of the file's mapping, q and k included, as it does Q4_K ones: no block is copied to the heap. Its logits are those
-// of a copying, half-split load bit for bit, and HalfSplitQK gives that load's q and k. A Q8_0 projection, for which linalg has no
-// matrix kind, loads at int8; q and k of that type are in the file's order when another layer's are kept as stored.
+// of a copying, half-split load bit for bit, and HalfSplitQK gives that load's q and k. A Q4_0 projection loads at int8; q and k
+// of that type are in the file's order when another layer's are kept as stored.
 func TestQ4KDirectLoad_everyKQuantAliases(t *testing.T) {
-	if !linalg.KQuantNative() {
-		t.Skip("no K-quant kernel on this CPU: a q4k load widens Q5_K and Q6_K to int8")
+	if !linalg.KQuantNative() || !linalg.Q8_0Native() {
+		t.Skip("no kernel for these kinds on this CPU: a q4k load widens them to int8")
 	}
 	every := func(typ string) func(int, string) string { return func(int, string) string { return typ } }
 	for _, c := range []struct {
@@ -26,10 +26,13 @@ func TestQ4KDirectLoad_everyKQuantAliases(t *testing.T) {
 	}{
 		{"Q5_K", every("Q5_K"), true},
 		{"Q6_K", every("Q6_K"), true},
-		{"Q8_0", every("Q8_0"), false},
+		{"Q8_0", every("Q8_0"), true},
+		{"Q4_0", every("Q4_0"), false},
 		{"mixed", func(l int, name string) string {
 			switch {
-			case l == 0 && name == "attn_q", l == 1 && name == "attn_k", name == "ffn_up":
+			case l == 0 && name == "attn_q", name == "ffn_up":
+				return "Q4_0"
+			case l == 1 && name == "attn_k", name == "ffn_gate":
 				return "Q8_0"
 			case name == "attn_v", name == "attn_q":
 				return "Q6_K"
@@ -66,9 +69,9 @@ func TestQ4KDirectLoad_everyKQuantAliases(t *testing.T) {
 				for name, w := range map[string]*linalg.WeightMat{"attn_q": &lw.QProj, "attn_k": &lw.KProj, "attn_v": &lw.VProj,
 					"attn_output": &lw.OProj, "ffn_gate": &lw.GateProj, "ffn_up": &lw.UpProj, "ffn_down": &lw.DownProj} {
 					typ := c.typeOf(l, name)
-					if typ == "Q8_0" {
+					if typ == "Q4_0" {
 						if w.Kind() != "int8" {
-							t.Errorf("layer %d %s: a Q8_0 tensor is held as %s", l, name, w.Kind())
+							t.Errorf("layer %d %s: a Q4_0 tensor is held as %s", l, name, w.Kind())
 						}
 						continue
 					}
@@ -78,6 +81,8 @@ func TestQ4KDirectLoad_everyKQuantAliases(t *testing.T) {
 						held, stored = w.Q5K, m.w.GGUF.Q5KRaw
 					case "Q6_K":
 						held, stored = w.Q6K, m.w.GGUF.Q6KRaw
+					case "Q8_0":
+						held, stored = w.Q8_0, m.w.GGUF.Q8_0Raw
 					}
 					blocks, ok := held()
 					_, file, inFile, err := stored(fmt.Sprintf("blk.%d.%s.weight", l, name))

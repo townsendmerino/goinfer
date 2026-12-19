@@ -1,0 +1,530 @@
+diff --git a/backend/metal/pf10_steel_vs_fused_test.go b/backend/metal/pf10_steel_vs_fused_test.go
+new file mode 100644
+index 000000000..d3eac9fea
+--- /dev/null
++++ b/backend/metal/pf10_steel_vs_fused_test.go
+@@ -0,0 +1,317 @@
++//go:build darwin && goinfer_testhooks
++
++package metal
++
++import (
++	"context"
++	"fmt"
++	"math"
++	"math/rand/v2"
++	"os"
++	"path/filepath"
++	"slices"
++	"testing"
++	"time"
++
++	"github.com/townsendmerino/goinfer/decoder"
++	"github.com/townsendmerino/goinfer/internal/fidelity"
++	"github.com/townsendmerino/goinfer/tokenizer"
++)
++
++// The registered criteria of docs/measurements/pf10-steel-vs-fused-gate-2026-12-18/README.md: attention_prefill_steel_hd96 (candidate)
++// against attention_prefill_fused (the "exact" arm of package fidelity), each scored against the CPU f32 reference.
++var (
++	kernelGateCrit      = fidelity.Criteria{AgreeMarginPts: 1, KLMargin: 0.10, Alpha: 0.05}
++	kernelGateAmbiguous = fidelity.Criteria{AgreeMarginPts: 2, KLMargin: 0.25, Alpha: 0.05}
++	kernelGateShortKs   = []int{256, 512, 1024}
++)
++
++const kernelGateDeepK = 3900
++
++// kernelGateArms is one document at one depth: the reference's logits and each kernel's, position by position.
++type kernelGateArms struct{ ref, steel, fused [][]float32 }
++
++// scorePositions scores an arm's logits against the reference's, position by position.
++func scorePositions(ref, got [][]float32) []fidelity.Position {
++	ps := make([]fidelity.Position, len(got))
++	for i := range got {
++		agree, _, hard := decoder.NearTieArgmaxForTest(ref[i], got[i])
++		ps[i] = fidelity.Position{Agree: agree, HardFlip: hard, KL: decoder.KLDivergenceForTest(ref[i], got[i])}
++	}
++	return ps
++}
++
++// addArms appends one depth's positions to a document's prompt. The document is the sampling unit: its short depths are nested
++// prefixes of one text, so they are one prompt, not three.
++func addArms(p *fidelity.Prompt, a kernelGateArms) {
++	p.Candidate = append(p.Candidate, scorePositions(a.ref, a.steel)...)
++	p.Exact = append(p.Exact, scorePositions(a.ref, a.fused)...)
++}
++
++// gradeKernelGate is the registered rule. Each condition is graded on its own and both must pass, so neither depth range can average the
++// other's loss away. AMBIGUOUS is a miss with hard flips inside their bound and every other bound inside kernelGateAmbiguous.
++func gradeKernelGate(short, deep fidelity.Cell) (verdict string, vs map[string]fidelity.Verdict, err error) {
++	vs = map[string]fidelity.Verdict{}
++	pass, near := true, true
++	for _, c := range []fidelity.Cell{short, deep} {
++		v, err := fidelity.NonInferior([]fidelity.Cell{c}, kernelGateCrit)
++		if err != nil {
++			return "", nil, err
++		}
++		w, err := fidelity.NonInferior([]fidelity.Cell{c}, kernelGateAmbiguous)
++		if err != nil {
++			return "", nil, err
++		}
++		vs[c.Name] = v
++		pass, near = pass && v.Pass, near && w.Pass
++	}
++	switch {
++	case pass:
++		return "PASS", vs, nil
++	case near:
++		return "AMBIGUOUS", vs, nil
++	}
++	return "FAIL", vs, nil
++}
++
++// TestKernelGate_selfCheck runs the gate's own scoring and rule on made-up logits, 20 documents at the registered position counts: a kernel
++// as good as today's passes, and a worse one does not, whether it is worse at both depth ranges or at only one.
++func TestKernelGate_selfCheck(t *testing.T) {
++	const docs, pos, vocab, trials = 20, 64, 48, 20
++	rng := rand.New(rand.NewPCG(10, 96))
++	row := func(sd float64) []float32 {
++		v := make([]float32, vocab)
++		for i := range v {
++			v[i] = float32(sd * rng.NormFloat64())
++		}
++		return v
++	}
++	plus := func(a, b []float32, k float64) []float32 {
++		v := slices.Clone(a)
++		for i := range v {
++			v[i] += float32(k * float64(b[i]))
++		}
++		return v
++	}
++	// arms makes both kernels err from the reference mostly in common, as the first gate's did; klScale is the steel arm's KL over the fused arm's.
++	arms := func(klScale float64) kernelGateArms {
++		var a kernelGateArms
++		sd := 0.03 * math.Exp(0.3*rng.NormFloat64()) // documents differ in difficulty
++		for range pos {
++			ref, common := row(3), row(sd)
++			ref[rng.IntN(vocab)] += 12 // a clear top token at most positions
++			a.ref = append(a.ref, ref)
++			a.fused = append(a.fused, plus(plus(ref, common, 1), row(sd), 0.1))
++			a.steel = append(a.steel, plus(plus(ref, common, math.Sqrt(klScale)), row(sd), 0.1*math.Sqrt(klScale)))
++		}
++		return a
++	}
++	// lost is the share of the steel arm's positions at 3,900 whose agreement is dropped; flip marks one of them a hard flip.
++	gate := func(shortKL, deepKL, lost float64, flip bool) string {
++		short, deep := fidelity.Cell{Name: "short"}, fidelity.Cell{Name: "deep"}
++		for d := range docs {
++			var ps, pd fidelity.Prompt
++			for range kernelGateShortKs {
++				addArms(&ps, arms(shortKL))
++			}
++			addArms(&pd, arms(deepKL))
++			for i := range pd.Candidate {
++				if rng.Float64() < lost {
++					pd.Candidate[i].Agree = false
++				}
++			}
++			if flip && d == 0 {
++				pd.Candidate[0].HardFlip = true
++			}
++			short.Prompts, deep.Prompts = append(short.Prompts, ps), append(deep.Prompts, pd)
++		}
++		v, vs, err := gradeKernelGate(short, deep)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if testing.Verbose() {
++			t.Logf("KL short %.2fx deep %.2fx lost %.2f flip %v: %s (short %.3f, UCB %.3f; deep %.3f, UCB %.3f)", shortKL, deepKL, lost, flip, v,
++				vs["short"].Pooled.KLRatio, vs["short"].Pooled.KLRatioUCB, vs["deep"].Pooled.KLRatio, vs["deep"].Pooled.KLRatioUCB)
++		}
++		return v
++	}
++	for _, c := range []struct {
++		name        string
++		short, deep float64
++		lost        float64
++		flip        bool
++		want        string
++	}{
++		{"equal", 1, 1, 0, false, "PASS"},
++		{"better", 0.8, 0.8, 0, false, "PASS"},
++		{"worse only at 3,900", 1, 1.18, 0, false, "AMBIGUOUS"},
++		{"worse only at the short depths", 1.18, 1, 0, false, "AMBIGUOUS"},
++		{"much worse only at 3,900", 1, 1.5, 0, false, "FAIL"},
++		{"much worse everywhere", 1.5, 1.5, 0, false, "FAIL"},
++		{"4 points less agreement only at 3,900", 1, 1, 0.04, false, "FAIL"},
++		{"one hard flip today's kernel does not make", 1, 1, 0, true, "FAIL"},
++	} {
++		t.Run(c.name, func(t *testing.T) {
++			got := map[string]int{}
++			for range trials {
++				got[gate(c.short, c.deep, c.lost, c.flip)]++
++			}
++			if got[c.want] != trials {
++				t.Errorf("verdicts %v over %d gates, want all %s", got, trials, c.want)
++			}
++		})
++	}
++}
++
++// TestKernelGate_promptsLongEnough checks that every set C document reaches the deepest prompt without repeating its text.
++func TestKernelGate_promptsLongEnough(t *testing.T) {
++	tk, err := tokenizer.LoadGGUF(phi3GatePath(t))
++	if err != nil {
++		t.Fatal(err)
++	}
++	files := decoder.PrefillGatePromptSetFor("c")
++	for _, f := range files {
++		if n := len(decoder.PrefillGateProseIDsForTest(t, tk, f, 1)); n < kernelGateDeepK {
++			t.Errorf("%s: %d tokens, want at least %d", f, n, kernelGateDeepK)
++		}
++	}
++	if len(files) != 20 {
++		t.Errorf("%d documents, want 20", len(files))
++	}
++}
++
++func phi3GatePath(t *testing.T) string {
++	t.Helper()
++	path := os.ExpandEnv("$HOME/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf")
++	if _, err := os.Stat(path); err != nil {
++		t.Skipf("no checkpoint at %s", path)
++	}
++	return path
++}
++
++// TestSteelVsFusedGate is the registered run (the README named at the top of this file). It prints no score before every prompt has run, and
++// writes each position's score to $PF10_POSITIONS. References come from TestPrefillGateReference with GOINFER_PREFILL_GATE_PROMPTS=c.
++//
++//	GOINFER_HEAVY_TESTS=1 PF10_POSITIONS=... go test -tags goinfer_testhooks -run '^TestSteelVsFusedGate$' -v -timeout 2h ./backend/metal/
++func TestSteelVsFusedGate(t *testing.T) {
++	if os.Getenv("GOINFER_HEAVY_TESTS") == "" {
++		t.Skip("set GOINFER_HEAVY_TESTS=1 (Phi-3 mini on Metal, and the set C references)")
++	}
++	posPath := os.Getenv("PF10_POSITIONS")
++	if posPath == "" {
++		t.Fatal("set PF10_POSITIONS to the file the scores are written to")
++	}
++	t.Setenv("GOINFER_METAL_FAST_PREFILL_FLOOR", "0")
++	t.Setenv("GOINFER_METAL_ATTN_FA", "0") // decode after the prompt on the plain kernel in both arms, as in the first gate
++	path := phi3GatePath(t)
++	home, err := os.UserHomeDir()
++	if err != nil {
++		t.Fatal(err)
++	}
++	tk, err := tokenizer.LoadGGUF(path)
++	if err != nil {
++		t.Fatal(err)
++	}
++	files := decoder.PrefillGatePromptSetFor("c")
++	prompts := make([][]int, len(files))
++	for i, f := range files {
++		prompts[i] = decoder.PrefillGateProseIDsForTest(t, tk, f, kernelGateDeepK)[:kernelGateDeepK]
++	}
++	depths := append(slices.Clone(kernelGateShortKs), kernelGateDeepK)
++	refPath := func(K, d int) string {
++		return filepath.Join(refDirFor(home, "c"), fmt.Sprintf("P3M-K%d-p%d.bin", K, d))
++	}
++	for _, K := range depths { // every reference is checked before either kernel runs
++		for d := range prompts {
++			if id, why := decoder.PrefillRefIdentityForTest(refPath(K, d), prompts[d][:K]); id != decoder.RefIdentityVerified {
++				t.Fatalf("VOID: reference %s does not vouch for its prompt: %v %s", refPath(K, d), id, why)
++			}
++		}
++	}
++	m, err := decoder.Load(path, decoder.Options{Backend: "metal", Quant: "q4k", ResidentContext: metalCtxCapDefault})
++	if err != nil {
++		t.Fatalf("load: %v", err)
++	}
++	defer m.Close()
++	rf, ok := m.ResidentForwardForTest().(*metalResident)
++	if !ok || !rf.r.q4kLane || !rf.r.prefillOK || rf.r.prefillGeom().hd != 96 {
++		t.Fatal("VOID: not Phi-3 mini resident on the q4k lane with the batched pass")
++	}
++	prev := prefillSteelAttnOff
++	t.Cleanup(func() { prefillSteelAttnOff = prev })
++	// seed is the batched pass over ids on one kernel, every layer's launch checked.
++	seed := func(ids []int, steel bool) []float32 {
++		prefillSteelAttnOff = !steel
++		embs := make([][]float32, len(ids))
++		for i, id := range ids {
++			embs[i] = m.EmbedResidentForTest(id)
++		}
++		prefillAttnRanForTest = map[string]int{}
++		lg, err := rf.PrefillLast(context.Background(), embs, 0)
++		ran := prefillAttnRanForTest
++		prefillAttnRanForTest = nil
++		if err != nil {
++			t.Fatalf("PrefillLast (steel %v): %v", steel, err)
++		}
++		checkFastArmKernel(t, rf.r, ran)
++		return cloneF32(lg)
++	}
++	short, deep := fidelity.Cell{Name: "short"}, fidelity.Cell{Name: "deep"}
++	start := time.Now()
++	for d, ids := range prompts {
++		name := fmt.Sprintf("p%02d", d)
++		ps, pd := fidelity.Prompt{ID: name}, fidelity.Prompt{ID: name}
++		for ki, K := range depths {
++			_, _, ref, err := decoder.ReadPrefillReferenceForTest(refPath(K, d))
++			if err != nil {
++				t.Fatal(err)
++			}
++			toks := make([]int, len(ref))
++			for i := range ref {
++				toks[i] = argmaxF(ref[i])
++			}
++			arm := func(steel bool) [][]float32 {
++				return teacherForceOnRef(t, rf, m, seed(ids[:K], steel), toks, K)
++			}
++			a := kernelGateArms{ref: ref}
++			if (d+ki)%2 == 0 {
++				a.steel, a.fused = arm(true), arm(false)
++			} else {
++				a.fused, a.steel = arm(false), arm(true)
++			}
++			if d == 0 && !slices.Equal(seed(ids[:K], false), a.fused[0]) {
++				t.Fatalf("VOID: today's kernel does not repeat itself at K = %d", K)
++			}
++			if K == kernelGateDeepK {
++				addArms(&pd, a)
++			} else {
++				addArms(&ps, a)
++			}
++			fmt.Printf("[kernel-gate] document %d/%d K=%d done, elapsed %s\n", d+1, len(prompts), K, time.Since(start).Round(time.Second))
++		}
++		short.Prompts, deep.Prompts = append(short.Prompts, ps), append(deep.Prompts, pd)
++	}
++	f, err := os.Create(posPath)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer f.Close()
++	if err := fidelity.WritePositions(f, []fidelity.Cell{short, deep}); err != nil {
++		t.Fatal(err)
++	}
++	verdict, vs, err := gradeKernelGate(short, deep)
++	if err != nil {
++		t.Fatal(err)
++	}
++	for _, c := range []string{"short", "deep"} {
++		s := vs[c].Pooled
++		fmt.Printf("[kernel-gate] %s: %d documents, %d positions: agreement steel %.2f%% fused %.2f%%, diff %+.3f pts (LCB %+.3f, %d discordant); "+
++			"mean KL steel %.8f fused %.8f, ratio %.4f (UCB %.4f); hard flips steel %d fused %d; pass %v %v\n", c, s.Prompts, s.Positions,
++			s.AgreeCandPct, s.AgreeExactPct, s.AgreeDiffPts, s.AgreeDiffLCB, s.DiscordantPositions, s.MeanKLCand, s.MeanKLExact,
++			s.KLRatio, s.KLRatioUCB, s.FlipsCand, s.FlipsExact, vs[c].Pass, vs[c].Reasons)
++	}
++	fmt.Printf("=== kernel gate verdict: %s ===\n", verdict)
++	if verdict != "PASS" {
++		t.Errorf("verdict %s", verdict)
++	}
++}
+diff --git a/backend/metal/prefill_gate_ref_test.go b/backend/metal/prefill_gate_ref_test.go
+index 09dfc09d9..d2ec119fc 100644
+--- a/backend/metal/prefill_gate_ref_test.go
++++ b/backend/metal/prefill_gate_ref_test.go
+@@ -133,6 +133,9 @@ func TestPrefillGateVsReference(t *testing.T) {
+ 		// Q05, Qwen2.5-Coder-0.5B (head dim 64): KS-D2's grade of the steel kernel at head dim 64, run only when
+ 		// GOINFER_METAL_GATE_MODELS names it; its references are TestPrefillGateReference's Q05 cell.
+ 		{"Q05", "GOINFER_METAL_MODEL_Q05", "$HOME/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf"},
++		// P3M, Phi-3 mini (head dim 96): the steel kernel's grade there, run at GOINFER_METAL_GATE_QUANT=q4k (int4 Phi-3 is not resident).
++		// Its confirmation cell is set B's K = 3900, whose references exist (docs/measurements/pf10-steel-hd96-gate-2026-12-18/README.md).
++		{"P3M", "GOINFER_METAL_MODEL_P3M", "$HOME/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf"},
+ 	}
+ 	// GOINFER_METAL_GATE_MODELS (comma-separated cell names) picks the models; unset runs S and D7, as before Q35.
+ 	gateModels := map[string]bool{"S": true, "D7": true}
+@@ -144,10 +147,11 @@ func TestPrefillGateVsReference(t *testing.T) {
+ 	}
+ 	decisionKs := metalGateDecisionKs([]int{256, 512, 1024})
+ 	confirmKsByModel := map[string][]int{"S": {3900}, "Q05": {3900}}
++	confirmSetBKs := map[string][]int{"P3M": {3900}}
+ 	// GOINFER_METAL_GATE_CONFIRM=0 drops the confirmation cells, which never gate: a run deciding a short-K floor (A-P02)
+ 	// pools several candidate sets, one invocation each, and K = 3900's cell would cost minutes in every one of them.
+ 	if os.Getenv("GOINFER_METAL_GATE_CONFIRM") == "0" {
+-		confirmKsByModel = map[string][]int{}
++		confirmKsByModel, confirmSetBKs = map[string][]int{}, map[string][]int{}
+ 	}
+ 
+ 	for _, mc := range models {
+@@ -183,6 +187,8 @@ func TestPrefillGateVsReference(t *testing.T) {
+ 				prevMix := nativeInt4Mix
+ 				nativeInt4Mix = true
+ 				t.Cleanup(func() { nativeInt4Mix = prevMix })
++			case "q4k":
++				quant = q
+ 			}
+ 			m, err := decoder.Load(path, decoder.Options{Backend: "metal", Quant: quant, ResidentContext: metalCtxCapDefault})
+ 			if err != nil {
+@@ -193,8 +199,8 @@ func TestPrefillGateVsReference(t *testing.T) {
+ 			if !ok {
+ 				t.Skipf("metal resident not built for this model")
+ 			}
+-			if (quant == "int8int8") != rf.r.w8 || (quant == "int4mix") != rf.r.w8Attn || !rf.r.prefillOK {
+-				t.Fatalf("%s: native int8 %v, prefillOK %v: not the arm asked for", quant, rf.r.w8, rf.r.prefillOK)
++			if (quant == "int8int8") != rf.r.w8 || (quant == "int4mix") != rf.r.w8Attn || (quant == "q4k") != rf.r.q4kLane || !rf.r.prefillOK {
++				t.Fatalf("%s: native int8 %v, q4k lane %v, prefillOK %v: not the arm asked for", quant, rf.r.w8, rf.r.q4kLane, rf.r.prefillOK)
+ 			}
+ 			// A .giw bundle carries no tokenizer: <pathEnv>_TOKENIZER names the .gguf it came from (default: the model path).
+ 			tokPath := os.Getenv(mc.pathEnv + "_TOKENIZER")
+@@ -225,6 +231,10 @@ func TestPrefillGateVsReference(t *testing.T) {
+ 					refDirFor(home, "a"), []int{256, 1024}, confirmKsByModel[mc.name], false)
+ 			}
+ 
++			if ks := confirmSetBKs[mc.name]; len(ks) > 0 && primaryLabel != "b" {
++				runPrefillGateSet(t, rf, m, tk, mc.name, "b", decoder.PrefillGatePromptSetFor("b"), refDirFor(home, "b"), ks, nil, false)
++			}
++
+ 			if !shipped {
+ 				t.Fatalf("§3 gate: model %s does not ship on the %q decision set — see log above for which criterion", mc.name, primaryLabel)
+ 			}
+@@ -325,7 +335,7 @@ func runPrefillGateSet(t *testing.T, rf *metalResident, m *decoder.Model, tk *to
+ 		"critA(hardFlips fast<=exact+2*sqrt(exact))=%v (exact=%d fast=%d) "+
+ 		"critB(agree fast>=exact-2*sqrt(d)/N)=%v (exactAgree=%.2f%% fastAgree=%.2f%% d=%d N=%d) "+
+ 		"critC(KL pooled fast<=exact & fast lower on >=half prompts & no cell >1.1x)=%v "+
+-		"(exactMeanKL=%.4f fastMeanKL=%.4f fastLowerPrompts=%d/%d ceilingOK=%v) — %s ===\n",
++		"(exactMeanKL=%.8f fastMeanKL=%.8f fastLowerPrompts=%d/%d ceilingOK=%v) — %s ===\n",
+ 		modelName, setLabel, role, decisionKs, len(decisionCells), pooled.n,
+ 		pooled.critA, pooled.exactHF, pooled.fastHF,
+ 		pooled.critB, pooled.exactAgreeRate*100, pooled.fastAgreeRate*100, pooled.d, pooled.n,
+@@ -429,8 +439,8 @@ func runPrefillRefGateCellK(t *testing.T, rf *metalResident, m *decoder.Model, m
+ 				mismatch += " (" + refWhy + ")"
+ 			}
+ 		}
+-		fmt.Printf("[ref-gate] %s set %q K=%d prompt %2d/%2d exact(agree=%.1f%% HF=%d/%d KL=%.4f) "+
+-			"fast(agree=%.1f%% HF=%d/%d KL=%.4f) diff(agree=%+.1fpt KL=%+.4f) seedKL=%.4f%s elapsed=%s\n",
++		fmt.Printf("[ref-gate] %s set %q K=%d prompt %2d/%2d exact(agree=%.1f%% HF=%d/%d KL=%.8f) "+
++			"fast(agree=%.1f%% HF=%d/%d KL=%.8f) diff(agree=%+.1fpt KL=%+.8f) seedKL=%.4f%s elapsed=%s\n",
+ 			modelName, setLabel, K, pi+1, len(prompts),
+ 			res.exactMatchRate()*100, res.exactHF, res.contN, res.exactMeanKL,
+ 			res.fastMatchRate()*100, res.fastHF, res.contN, res.fastMeanKL,
+@@ -444,8 +454,8 @@ func runPrefillRefGateCellK(t *testing.T, rf *metalResident, m *decoder.Model, m
+ 	cs.fastAgreeRate = float64(cs.fastMatch) / total
+ 
+ 	fmt.Printf("=== %s set %q K=%d cell SUMMARY (n=%d prompts, %d positions each, %d total): "+
+-		"exact(agree=%.1f%% HF=%d meanKL=%.4f worstGap=%.3f%%) "+
+-		"fast(agree=%.1f%% HF=%d meanKL=%.4f worstGap=%.3f%%) — reported, no per-cell veto\n",
++		"exact(agree=%.1f%% HF=%d meanKL=%.8f worstGap=%.3f%%) "+
++		"fast(agree=%.1f%% HF=%d meanKL=%.8f worstGap=%.3f%%) — reported, no per-cell veto\n",
+ 		modelName, setLabel, K, cs.n, cs.contN, int(total),
+ 		cs.exactAgreeRate*100, cs.exactHF, cs.exactMeanKL, cs.worstExactGap*100,
+ 		cs.fastAgreeRate*100, cs.fastHF, cs.fastMeanKL, cs.worstFastGap*100)
+@@ -507,6 +517,21 @@ func poolCells(cells []*cellSummary) pooledStats {
+ 	return p
+ }
+ 
++// checkFastArmKernel fails a q4k cell whose batched pass ran any attention kernel but the arm's on any layer.
++func checkFastArmKernel(t *testing.T, r *resident, ran map[string]int) {
++	t.Helper()
++	if !r.q4kLane {
++		return
++	}
++	want := "attention_prefill_fused"
++	if !prefillSteelAttnOff {
++		want = steelName(r.prefillGeom().hd)
++	}
++	if len(ran) != 1 || ran[want] < r.nL || ran[want]%r.nL != 0 {
++		t.Fatalf("VOID: the fast arm's attention launches are %v, want only %s, a multiple of %d layers", ran, want, r.nL)
++	}
++}
++
+ type prefillRefCellResult struct {
+ 	seedKL                      float64 // KL(reference row 0 || prefill seed): the decode gate's prompt-identity check
+ 	contN                       int
+@@ -563,10 +588,14 @@ func runPrefillRefCell(t *testing.T, rf *metalResident, m *decoder.Model, ids []
+ 	}
+ 	exactCont := teacherForceOnRef(t, rf, m, exactSeed, refTokens, K)
+ 
++	prefillAttnRanForTest = map[string]int{}
+ 	fastSeed, err := rf.PrefillLast(ctx, embs, 0)
++	ran := prefillAttnRanForTest
++	prefillAttnRanForTest = nil
+ 	if err != nil {
+ 		t.Fatalf("fast PrefillLast: %v", err)
+ 	}
++	checkFastArmKernel(t, rf.r, ran)
+ 	fastSeed = cloneF32(fastSeed)
+ 	fastCont := teacherForceOnRef(t, rf, m, fastSeed, refTokens, K)
+ 
+diff --git a/decoder/fidelity_testhook.go b/decoder/fidelity_testhook.go
+index 325fa2ed5..38b123d0b 100644
+--- a/decoder/fidelity_testhook.go
++++ b/decoder/fidelity_testhook.go
+@@ -9,6 +9,7 @@ package decoder
+ 
+ import (
+ 	"bufio"
++	"bytes"
+ 	"compress/gzip"
+ 	"context"
+ 	"encoding/binary"
+@@ -221,8 +222,15 @@ var PrefillGateProseFilesB = []string{
+ 	"audit-2026-08-05.md",
+ }
+ 
++// prefillGateSetC is prompt set C: twenty documents in neither set A nor set B, each its first 20,000 bytes, gzipped. The directory's
++// pick-prompts.py holds the rule that chose them and prompts/SOURCES.txt names them.
++const (
++	prefillGateSetC  = "../docs/measurements/pf10-steel-vs-fused-gate-2026-12-18/prompts/p%02d.txt.gz"
++	prefillGateSetCN = 20
++)
++
+ // PrefillGatePromptSet selects the snapshot prompt files for the prose prefill gate per GOINFER_PREFILL_GATE_PROMPTS ("" or "a" =
+-// set A, "b" = set B). It returns the set's label, so set A and set B outputs never collide, and the snapshot paths
++// set A, "b" = set B, "c" = set C). It returns the set's label, so set A and set B outputs never collide, and the snapshot paths
+ // testdata/prefill-gate-prose-<label>/<basename>, relative to a package directory one level under the repo root (the
+ // "../testdata/..." convention).
+ //
+@@ -230,7 +238,7 @@ var PrefillGateProseFilesB = []string{
+ // between the reference phase and a later re-run is not reproducible. Each set is snapshotted once.
+ func PrefillGatePromptSet() (label string, files []string) {
+ 	label = strings.ToLower(strings.TrimSpace(os.Getenv("GOINFER_PREFILL_GATE_PROMPTS")))
+-	if label != "b" {
++	if label != "b" && label != "c" {
+ 		label = "a"
+ 	}
+ 	return label, PrefillGatePromptSetFor(label)
+@@ -238,8 +246,15 @@ func PrefillGatePromptSet() (label string, files []string) {
+ 
+ // PrefillGatePromptSetFor returns the named set's snapshot files regardless of GOINFER_PREFILL_GATE_PROMPTS, for a
+ // caller that needs a specific set (for example re-scoring set A's stored results beside a set-B run). A label other
+-// than "b" means "a".
++// than "b" or "c" means "a".
+ func PrefillGatePromptSetFor(label string) (files []string) {
++	if label == "c" {
++		files = make([]string, prefillGateSetCN)
++		for i := range files {
++			files[i] = fmt.Sprintf(prefillGateSetC, i)
++		}
++		return files
++	}
+ 	live := PrefillGateProseFiles
+ 	if label == "b" {
+ 		live = PrefillGateProseFilesB
+@@ -272,7 +287,8 @@ func proseSeedAbove(f string) (string, bool) {
+ }
+ 
+ // PrefillGateProseIDsForTest reads f, encodes it with tk, and returns at least minTokens ids, repeating the same real
+-// content if the file is too short rather than padding with filler (a repeated real paragraph stays content-dependent).
++// content if the file is too short rather than padding with filler (a repeated real paragraph stays content-dependent). A .gz file is
++// read decompressed.
+ func PrefillGateProseIDsForTest(t *testing.T, tk *tokenizer.Tokenizer, f string, minTokens int) []int {
+ 	t.Helper()
+ 	raw, err := os.ReadFile(f)
+@@ -284,6 +300,15 @@ func PrefillGateProseIDsForTest(t *testing.T, tk *tokenizer.Tokenizer, f string,
+ 	if err != nil {
+ 		t.Fatalf("read prose seed %s: %v", f, err)
+ 	}
++	if strings.HasSuffix(f, ".gz") {
++		zr, err := gzip.NewReader(bytes.NewReader(raw))
++		if err != nil {
++			t.Fatalf("gunzip prose seed %s: %v", f, err)
++		}
++		if raw, err = io.ReadAll(zr); err != nil {
++			t.Fatalf("gunzip prose seed %s: %v", f, err)
++		}
++	}
+ 	text := string(raw)
+ 	ids, err := tk.Encode(text, true)
+ 	if err != nil {

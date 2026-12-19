@@ -26,7 +26,7 @@
     },
     {
       "Name": "direct-load",
-      "Usage": "load a plain .gguf straight into the heap instead of through its sidecar .giw cache. On darwin and linux a .gguf resolves to its sidecar by default — this opts back out to the direct-heap-dequant load, which is still the default on other platforms. Also via GOINFER_GGUF_DIRECT=1. Ignored with -stream-weights, which always needs the sidecar's mmap regardless of platform",
+      "Usage": "load a plain .gguf straight into the heap instead of through its sidecar .giw cache. On darwin and linux a .gguf resolves to its sidecar by default — this opts back out to the direct-heap-dequant load, which is still the default on other platforms. On Metal and CUDA a .gguf with Q4_K layers already loads directly at --quant q4k when no --quant is given (--quant int4 takes the int4 sidecar instead). Also via GOINFER_GGUF_DIRECT=1. Ignored with -stream-weights, which always needs the sidecar's mmap regardless of platform",
       "DefValue": "false",
       "Type": "*flag.boolValue"
     },
@@ -190,7 +190,7 @@
     },
     {
       "Name": "direct-load",
-      "Usage": "load a plain .gguf straight into the heap instead of through its sidecar .giw cache. On darwin and linux a .gguf resolves to its sidecar by default — this opts back out to the direct-heap-dequant load, which is still the default on other platforms. Also via GOINFER_GGUF_DIRECT=1. Ignored with -stream-weights, which always needs the sidecar's mmap regardless of platform",
+      "Usage": "load a plain .gguf straight into the heap instead of through its sidecar .giw cache. On darwin and linux a .gguf resolves to its sidecar by default — this opts back out to the direct-heap-dequant load, which is still the default on other platforms. On Metal and CUDA a .gguf with Q4_K layers already loads directly at --quant q4k when no --quant is given (--quant int4 takes the int4 sidecar instead). Also via GOINFER_GGUF_DIRECT=1. Ignored with -stream-weights, which always needs the sidecar's mmap regardless of platform",
       "DefValue": "false",
       "Type": "*flag.boolValue"
     },

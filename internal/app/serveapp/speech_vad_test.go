@@ -41,15 +41,15 @@ func TestParseChunking(t *testing.T) {
 func TestTranscriptions_chunking(t *testing.T) {
 	s, st := speechServer(t)
 	wav := wavBytes(16000, 16000)
-	if rec := post(t, s, map[string]string{}, nil, wav); rec.Code != 200 || st.got.Speech != nil || st.got.SpeechSplit != 0 || st.got.SpeechResume != 0 {
+	if rec := post(t, s, map[string]string{}, nil, wav); rec.Code != 200 || st.got.Speech != nil || st.got.SpeechSplit != 0 || st.got.SpeechResume != 0 || st.got.SpeechKeep != 0 {
 		t.Fatalf("no chunking_strategy: %d, speech %v, split %d, resume %d", rec.Code, st.got.Speech, st.got.SpeechSplit, st.got.SpeechResume)
 	}
 	if rec := post(t, s, map[string]string{"chunking_strategy": "auto"}, nil, wav); rec.Code != 200 || st.got.Speech == nil || len(st.got.Speech) != 0 {
 		t.Fatalf("auto on silence: %d, speech %v (want empty, not nil)", rec.Code, st.got.Speech)
 	}
 	for _, v := range []string{"auto", `{"type":"server_vad"}`} {
-		if rec := post(t, s, map[string]string{"chunking_strategy": v}, nil, wav); rec.Code != 200 || st.got.SpeechSplit != whisper.SpeechSplitPause || st.got.SpeechResume != whisper.SpeechResumeLeft {
-			t.Errorf("%s: %d, split %d, resume %d; want %d and %d", v, rec.Code, st.got.SpeechSplit, st.got.SpeechResume, whisper.SpeechSplitPause, whisper.SpeechResumeLeft)
+		if rec := post(t, s, map[string]string{"chunking_strategy": v}, nil, wav); rec.Code != 200 || st.got.SpeechSplit != whisper.SpeechSplitPause || st.got.SpeechResume != whisper.SpeechResumeLeft || st.got.SpeechKeep != whisper.SpeechKeepOver {
+			t.Errorf("%s: %d, split %d, resume %d, keep %d; want %d, %d and %d", v, rec.Code, st.got.SpeechSplit, st.got.SpeechResume, st.got.SpeechKeep, whisper.SpeechSplitPause, whisper.SpeechResumeLeft, whisper.SpeechKeepOver)
 		}
 	}
 	if rec := post(t, s, map[string]string{"chunking_strategy": "nope"}, nil, wav); rec.Code != 400 || !strings.Contains(rec.Body.String(), "chunking_strategy") {

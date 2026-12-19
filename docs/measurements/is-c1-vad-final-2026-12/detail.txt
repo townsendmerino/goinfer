@@ -1,0 +1,84 @@
+clean off: wrong 3376, lost 491, inserted 398; windows decoded 2445, with a fallback 25, decoded then dropped 0; 723 s
+clean on: wrong 3341, lost 461, inserted 385; windows decoded 2446, with a fallback 28, decoded then dropped 0; 728 s
+  kept under -1: 1701-141760-0005 at [0.28] s; wrong/lost/inserted off [25, 0, 2], on [26, 0, 2]
+    ref "RDAY'S MARCH WERE SITTING CLEAN AND NEATLY DRESSED AT A ROUND TABLE IN THE CLEAN QUARTERS ALLOTTED TO THEM PLAYING CHESS"
+    on  "n ddiddonion, gyda llwy o hyffrwynt a chondgenion i llwyda'i llwy yma yn y llwyach gyda'r plain bydd, nesglwysol a llwy."
+  kept under -1: 1701-141760-0014 at [0.02] s; wrong/lost/inserted off [24, 0, 0], on [15, 9, 0]
+    ref 'F COURSE THAT HIS IMPERIAL HIGHNESS RODE WITH OUR REGIMENT ALL THE TIME SO THAT WE HAD EVERY COMFORT AND EVERY ADVANTAGE'
+    on  "Dwi'n gobeithio y pwn yn oed yn maen i weithio gymweithio'r hollol i fynghaeddu hefyd."
+  kept under -1: 1701-141760-0025 at [0.24] s; wrong/lost/inserted off [38, 7, 0], on [45, 0, 4]
+    ref 'ICE HAD OBTAINED THROUGH AN ACQUAINTANCE AND SENT TO HER SON ASKING HIM TO TAKE IT TO ITS DESTINATION AND MAKE USE OF IT'
+    on  "d rhyddiant yw'r anodd mhei a gawr iawn i'r llif yn y gwasig i'n iawn i gweithio ar y dyfyniad ac ym ddigwyr o dyfyniad."
+  kept under -1: 1701-141760-0032 at [0.02] s; wrong/lost/inserted off [14, 1, 0], on [13, 2, 0]
+    ref 'IT WAS NOT A MATTER OF LIFE BUT RATHER OF DEATH AS THE SAYING IS'
+    on  'Ddiolch i ni dechewliau ei ffrddwys, ac oedd wedi ddau bod y ysgadwydd.'
+  kept under -1: 1701-141760-0051 at [0.05] s; wrong/lost/inserted off [1, 0, 0], on [10, 2, 0]
+    ref 'AND HE WAS STILL MORE ANGRY AT HAVING OMITTED TO SAY IT'
+    on  'i, bod nid i wneud ddweud sydd gwneud ein myt.'
+  kept under -1: 3663-172528-0052 at [0.05] s; wrong/lost/inserted off [23, 2, 0], on [20, 5, 0]
+    ref 'EFORE DISMOUNTED AT ONCE GOT MY FOWLING PIECE READY AND AT A VERY LONG RANGE BROUGHT TWO OF THEM DOWN WITH A SINGLE BALL'
+    on  'da sepeda, saya telah membutuhkan kegilaan dan dalam sederhana kecil mampu dua orang melakukannya dengan sebahaya-bahaya'
+  kept under -1: 6267-53049-0025 at [0.02] s; wrong/lost/inserted off [6, 1, 0], on [6, 1, 0]
+    ref 'THEN YOU ARE MY GRANDNIECE SHE SAID'
+    on  'Bayağı\'na katilir." Allah\'ın kendine.'
+  kept under -1: 8288-274162-0003 at [12.3] s; wrong/lost/inserted off [1, 1, 0], on [1, 0, 0]
+    ref "YOUNG MAN'S EARS WHO AS HE SEATED HIMSELF REPLIED UPON MY WORD I CANNOT TELL YOU ALL THAT I KNOW IS I HAVE COME BACK HUM"
+    on  'an\'s ears. Who, as he seated himself, replied, Upon my word I cannot tell you. All that I know is I have come back." hum'
+  worse: 3663-172528-0053, errors 3 -> 30
+    ref 'I NEVER USED TO SHOOT WITH MORE THAN ONE BALL AND WAS USUALLY ABLE TO HIT MY MARK AT TWO HUNDRED CUBITS WHICH CANNOT BE DONE BY OTHER WAYS OF LOADING'
+    off 'I never used to shoot with more than one ball and was usually able to hit my mark at 200 qubits, which cannot be done by other ways of loading.'
+    on  'Saya tak pernah menggunakan lebih daripada satu balon dan biasanya dapat menggunakan mark saya di 200 kubit yang tak boleh dibuat oleh cara lain.'
+  worse: 3663-172528-0023, errors 2 -> 24
+    ref 'THAT DAY MANY FRIENDS CAME TO SEE ME AMONG OTHERS PIER LANDI WHO WAS THE BEST AND DEAREST FRIEND I EVER HAD'
+    off 'That day, many friends came to see me, among others Pierre Landy, who was the best and dearest friend I ever had.'
+    on  'Hari itu, banyak teman-teman datang melihat saya. Sebelum orang lain, Pierre Landy, yang adalah teman-teman yang terbaik yang saya pernah pernah melihat.'
+  worse: 1701-141760-0031, errors 0 -> 14
+    ref 'WELL HE STORMED AT ME AS THE SAYING IS STORMED AND STORMED AND STORMED'
+    off 'Well, he stormed at me as the saying is, stormed and stormed and stormed.'
+    on  "Wel, rydyn ni'n ddweud i mi, fel y cyfnodd, ddweud i ddweud i ddweud."
+  worse: 1585-131718-0029, errors 4 -> 15
+    ref 'FOR MAKING THE DYNAMOS EDISON SECURED AS NOTED IN THE PRECEDING CHAPTER THE ROACH IRON WORKS ON GOERCK STREET NEW YORK AND THIS WAS ALSO EQUIPPED'
+    off 'For making the dynamos, Edison secured, as noted in the preceding chapter, the Roach Ironworks on Go Work Street, New York, and this was also equipped'
+    on  'For making the dynamos, Edison secured, as noted in the preceding chapter, the Roach Iron Works on Go Work Street, New York. And this was also equipped with a new design, which was designed to be a very unique design.'
+  worse: 1701-141760-0051, errors 1 -> 12
+    ref 'AND HE WAS STILL MORE ANGRY AT HAVING OMITTED TO SAY IT'
+    off 'and he was still more angry at having omitted to see it.'
+    on  'i, bod nid i wneud ddweud sydd gwneud ein myt.'
+  worse: 1701-141760-0038, errors 3 -> 10
+    ref 'ROSTOV WAS A TRUTHFUL YOUNG MAN AND WOULD ON NO ACCOUNT HAVE TOLD A DELIBERATE LIE'
+    off 'Rostock was a truthful young man and with no account have told a deliberate lie.'
+    on  "Rust off with a truthful young man and we don't know how to tell the deliberate lie."
+  clips with more errors with VAD on: 180 (+347); with fewer: 184 (-425)
+quiet off: wrong 809, lost 114, inserted 2833; windows decoded 1120, with a fallback 20, decoded then dropped 379; 322 s
+quiet on: wrong 779, lost 109, inserted 78; windows decoded 580, with a fallback 11, decoded then dropped 0; 173 s
+  kept under -1: f199-4323-18416-0000+700-122868-0014-60s-noise0.03 at [66.1] s; wrong/lost/inserted off [1, 0, 0], on [1, 4, 0]
+    ref 'THERE WAS NO ANSWER AND AFTER ONE OR TWO INEFFECTUAL ATTEMPTS PHRONSIE TURNED FEARFULLY AWAY LEFT BEHIND AT THE LANDING'
+    on  'There was no answer, and after one or two ineffectual attempts, Fronze turned fearfully away. The'
+  kept under -1: f340-8288-274162-0003+700-122867-0030-60s-zeros at [12.3] s; wrong/lost/inserted off [1, 1, 0], on [1, 0, 0]
+    ref 'IN ABOUT MY HAIR OF ALL THINGS BUT NOW I KNOW I WAS IN SPITE OF ITS BEING RED BECAUSE IT WAS SO LONG AND THICK AND CURLY'
+    on  'bout my hair of all things, but now I know I was, in spite of its being red, because it was so long and thick and curly.'
+  worse: f148-700-122867-0005+6455-67804-0033-60s-zeros, errors 3 -> 8
+    ref 'DEMANDED MARILLA ANXIOUSLY GOING OVER TO THE BED WHERE HE EJACULATED I SAY WHAT A NAME'
+    off 'Dermond and Marilla anxiously going over to the band. Where he ejaculated I say what a name.'
+    on  'Dermand and Marilla anxiously going over to the band. Where are you, Jackaladid? I say what I need.'
+  worse: f199-4323-18416-0000+700-122868-0014-60s-noise0.03, errors 1 -> 5
+    ref 'THERE WAS NO ANSWER AND AFTER ONE OR TWO INEFFECTUAL ATTEMPTS PHRONSIE TURNED FEARFULLY AWAY LEFT BEHIND AT THE LANDING'
+    off 'There was no answer, and after one or two ineffectual attempts, Fronzi turned fearfully away. Left behind at the landing.'
+    on  'There was no answer, and after one or two ineffectual attempts, Fronze turned fearfully away. The'
+  worse: f361-8254-84205-0047+4572-64670-0010-30s-noise0.003, errors 11 -> 15
+    ref " SOULED BHARAT'S MIND BUT HE UPON HIS DUTY BENT PLIED HIS PERSUASIVE ARGUMENT O HOW CAN SLUMBER CLOSE MINE EYES WHEN LOWLY COUCHED WITH SITA LIES THE ROYAL RAMA"
+    off " pirate's mind, but he, upon his duty bent, plied his persuasive argument. Oh, how can slumber close my eyes when lowly couched with sitar lies the royal drama?"
+    on  "ords like these I spoke, designed, to move the high-sold pirate's mind, but he, upon his duty bent, applied his persuasive argument. Oh, how can slumber close my eyes, when lowly counts to its sitar lies the royal drama?"
+  worse: f131-5543-27761-0042+4572-64670-0013-120s-noise0.03, errors 3 -> 6
+    ref "IT'S THE SUREST SIGN BUT AH FOR SAD KAUSALYA HOW FARE SHE AND MINE OWN MOTHER NOW HOW FARES THE KING"
+    off "It's the shearest sign. But ah, for said Kaushenlya, how? Fare she and mine own mother now. How fares the king?"
+    on  "It's the shearest sign. But ah, for said Kaushenlya, how? Fershy and my own mother now. How fares the king?"
+  worse: f172-6455-67804-0040+1686-142278-0079-60s-zeros, errors 1 -> 4
+    ref 'WN EYE FOR NOTHING OH SAID HER FATHER SOME OF THEM REALLY SEEM TO BE FINE FELLOWS CONSCIOUS OF THEIR OWN DEFICIENCIES WHICH IS MORE THAN MANY A MAN AT OXFORD IS'
+    off ' for nothing. Oh, said her father. Some of them really seem to be fine fellows, conscious of their own deficiencies, which is more than many a man at Oxford is.'
+    on  'She had not brought Lusha up under her own eye for nothing. Oh, said her father. Some of them really seem to be fine fellows, the conscience of their own deficiencies, which is more than manly a man at Oxford is.'
+  worse: f238-7697-105815-0021-120s-noise0.01, errors 1 -> 4
+    ref 'NOW WHEN CHRISTIAN GOT AS FAR AS THE SPRING OF LIFE HE DRANK OF IT AND THEN WENT UP THE HILL'
+    off 'Now when Christian got as far as the spraying of life he drank of it and then went up the hill.'
+    on  'Now when Christian got as far as the spring applied, he drank a bit and then went up the hill.'
+  clips with more errors with VAD on: 43 (+77); with fewer: 124 (-2867)

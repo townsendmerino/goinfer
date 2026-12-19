@@ -1,0 +1,6 @@
+0dc8bab01bd6b0ab68e8ebb607bf3c960ff1bc136644a23b3ad59f7c00e78d09  whisper-large-v3-turbo-ggml/ggml-model.bin
+cfd85d74dc730828cef4e13ae65898d9dc6f695fd00394f4399f7310e73cf505  whisper-small-ggml/ggml-model.bin
+234398dfc7198a9550ae12010fdb63534997a8602645f9c30f2f44750e5ba1ef  qwen3-asr-0.6b-gguf/mmproj-qwen3-asr-0.6b.gguf
+d7f616811d3a41004097957ee609113107d1a1d875e953f3fcb6873793768770  qwen3-asr-0.6b-gguf/qwen3-asr-0.6b.gguf
+c126cf46143c49b9c4ba94f923444318b5e43e9251d81834a38b5c595ec5b1c0  voxtral-mini-3b-2507-gguf/mmproj-voxtral-mini-3b-2507.gguf
+f2ad6b898a1c5ef25c269862503063522a79ad1390522f95e529263e3bf44d97  voxtral-mini-3b-2507-gguf/voxtral-mini-3b-2507.gguf

@@ -101,6 +101,8 @@ type gridVAccel struct {
 	sc, vt, ob     Buffer
 	ropeCos        Buffer
 	ropeSin        Buffer
+	uploaded       int64  // the bytes up has written to the device
+	onClose        func() // run once by Close, after the memory is freed; nil for none
 }
 
 // gvProfile is the per-class GPU profile: with it set, run ends its command
@@ -134,6 +136,10 @@ func (a *gridVAccel) Close() error {
 	a.cancelRelease()
 	a.closeDevice()
 	a.blocks, a.cap, a.segCap = nil, 0, 0
+	if f := a.onClose; f != nil {
+		a.onClose = nil
+		f()
+	}
 	return nil
 }
 
@@ -160,6 +166,7 @@ func (a *gridVAccel) up(v []float32) Buffer {
 	if len(v) == 0 {
 		return Buffer{}
 	}
+	a.uploaded += 4 * int64(len(v))
 	return gpu.NewBufferOfOn(a.d, mem.LineCompanion, v)
 }
 

@@ -40,6 +40,10 @@ const SpeechSplitPause = 2 * SampleRate
 // or two early (docs/code-notes/whisper.md, "Going on after an early stop").
 const SpeechResumeLeft = 3 * SampleRate
 
+// SpeechKeepOver is the TranscribeOptions.SpeechKeep for a VAD's spans, 1 s: more than the shortest sound the VAD keeps with 300 ms of
+// padding on each side (docs/code-notes/whisper.md, "Keeping speech the no-speech rule would drop").
+const SpeechKeepOver = SampleRate
+
 // resumeMin is the least a resumed window advances, in feature frames: it bounds the windows a clip can take.
 const resumeMin = 100
 
@@ -82,14 +86,21 @@ func (m *speechMap) resume(seek, num, end, left int) int {
 	if m == nil || end < resumeMin {
 		return num
 	}
-	from, to, speech := (seek+end)*hop, (seek+num)*hop, 0
-	for i := range m.starts {
-		speech += max(0, min(m.ends[i], to)-max(m.starts[i], from))
-	}
-	if speech <= left {
+	if m.within(seek+end, seek+num) <= left {
 		return num
 	}
 	return end
+}
+
+// within is the speech between two feature frames of the joined audio, in samples; none in a nil map.
+func (m *speechMap) within(from, to int) (speech int) {
+	if m == nil {
+		return 0
+	}
+	for i := range m.starts {
+		speech += max(0, min(m.ends[i], to*hop)-max(m.starts[i], from*hop))
+	}
+	return speech
 }
 
 // at is the clip's time of t, a time in the joined audio in seconds. A time between two spans, or on their boundary, is the

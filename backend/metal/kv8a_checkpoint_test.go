@@ -286,7 +286,7 @@ func TestKV8aMetal_saveRunsBeforeDecode(t *testing.T) {
 func TestKV8aMetal_noRoomKeepsNone(t *testing.T) {
 	requireMetal(t)
 	saved := ckptFits
-	ckptFits = func(residentModel, metalCtxPlan, int64) (bool, string) { return false, "no room (test)" }
+	ckptFits = func(residentModel, metalCtxPlan, int64, ckptRoom) (bool, string) { return false, "no room (test)" }
 	defer func() { ckptFits = saved }()
 	m, err := decoder.Load(filepath.Join("../../testdata/qwen3next-tiny"), decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 4096})
 	if err != nil {
@@ -894,5 +894,115 @@ func TestKV8Served_metalOffersMarksToRecurrentModelsOnly(t *testing.T) {
 	kv8ServedGen(t, m, kv8aIDs(1, n, vocab), decoder.KVScope{Boundary: 700, Keep: n - 4})
 	if held, want := kv8ServedHeld(m), []int{n / 64 * 64}; !slices.Equal(held, want) {
 		t.Fatalf("snapshots of %v rows, want the end-of-prompt one, %v", held, want)
+	}
+}
+
+// liveMachine makes the live reading what is free before anything is allocated, less drop once this process holds more on the GPU
+// than it does now: a machine whose reading falls by the weights a build writes.
+func liveMachine(t *testing.T, free, drop int64) {
+	t.Helper()
+	d, err := CreateSystemDefaultDevice()
+	if err != nil {
+		t.Skip(err)
+	}
+	t.Cleanup(d.ReleaseObjects)
+	prev, before := metalLiveAvailable, d.CurrentAllocatedSize()
+	metalLiveAvailable = func() int64 {
+		if d.CurrentAllocatedSize() > before {
+			return free - drop
+		}
+		return free
+	}
+	t.Cleanup(func() { metalLiveAvailable = prev })
+}
+
+func loadRecurrent(t *testing.T, fx string, o decoder.Options) (*metalResident, *decoder.Model) {
+	t.Helper()
+	o.Backend, o.Quant, o.ResidentContext = "metal", "int4", 4096
+	m, err := decoder.Load(filepath.Join("../../testdata", fx), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, ok := m.ResidentForwardForTest().(*metalResident)
+	if !ok {
+		t.Fatalf("not resident: %s", m.ResidentDecline())
+	}
+	return a, m
+}
+
+// TestCkptFits_liveMemoryCountsTheWeightsOnce: a load that fits with its checkpoint what is free, to the byte, keeps the checkpoint,
+// though the weights have left the live reading by the time it is judged. With one byte less, or with the memory taken by something
+// else during the load, it keeps none. Through decoder.Load, on each recurrent family's fixture.
+func TestCkptFits_liveMemoryCountsTheWeightsOnce(t *testing.T) {
+	requireMetal(t)
+	for _, fx := range kv8aFixtures {
+		t.Run(fx, func(t *testing.T) {
+			a, m := loadRecurrent(t, fx, decoder.Options{})
+			plan, ckpt, weights := a.r.ctxPlan(), metalRecurrentSlotBytes(m), a.r.credit.written
+			free := residentNeedBytes(m, plan) + metalRaisedTableBytes(m, plan, 1) + ckpt
+			if a.r.kvSlotCount() != 1 || a.r.batch != nil || weights <= 1 || ckpt <= 0 {
+				t.Fatalf("VOID: %d slots, step %v, %d bytes of weights, %d of checkpoint", a.r.kvSlotCount(), a.r.batch != nil, weights, ckpt)
+			}
+			unwritten := residentKVBytes(m, plan)
+			m.Close()
+			for _, c := range []struct {
+				name       string
+				free, drop int64
+				keeps      bool
+			}{
+				{"fits to the byte", free, weights, true},
+				{"one byte short", free - 1, weights, false},
+				{"taken during the load", free, free - (unwritten + ckpt - 1), false},
+			} {
+				liveMachine(t, c.free, c.drop)
+				a, m := loadRecurrent(t, fx, decoder.Options{})
+				if kept := a.RecurrentCheckpointBytes() > 0; kept != c.keeps {
+					t.Errorf("%s: kept %v (%s)", c.name, kept, a.r.ckptDeclined)
+				}
+				m.Close()
+			}
+		})
+	}
+}
+
+// TestCkptRoom_countsSlotsAndStep: the room a build hands the checkpoint is what was free before it, less the load with every KV slot,
+// and it names the batched step's scratch and the KV still to be written.
+func TestCkptRoom_countsSlotsAndStep(t *testing.T) {
+	requireMetal(t)
+	var got ckptRoom
+	saved := ckptFits
+	ckptFits = func(_ residentModel, _ metalCtxPlan, _ int64, room ckptRoom) (bool, string) {
+		got = room
+		return true, ""
+	}
+	defer func() { ckptFits = saved }()
+	const free = int64(1 << 30)
+	liveMachine(t, free, 1<<20)
+	for _, fx := range kv8aFixtures {
+		a, m := loadRecurrent(t, fx, decoder.Options{ResidentKVSlots: 2, ResidentMoEStep: true, ResidentRecurrentStep: true})
+		plan, slot := a.r.ctxPlan(), metalSlotBytes(m, a.r.ctxPlan())
+		want := ckptRoom{before: free - residentNeedBytes(m, plan) - metalRaisedTableBytes(m, plan, 2) - slot,
+			step: a.r.stepScratchBytes(), unwritten: residentKVBytes(m, plan) + slot}
+		if a.r.kvSlotCount() != 2 || a.r.batch == nil || slot <= 0 {
+			t.Fatalf("VOID: %s has %d slots, step %v, %d bytes a slot", fx, a.r.kvSlotCount(), a.r.batch != nil, slot)
+		}
+		if got != want {
+			t.Errorf("%s: the checkpoint is judged on %+v, want %+v", fx, got, want)
+		}
+		m.Close()
+	}
+}
+
+// TestCkptRoom_holds: the checkpoint and the step fit the room before the build, and with the unwritten KV the reading now, each to
+// the byte; an unknown reading leaves the first alone.
+func TestCkptRoom_holds(t *testing.T) {
+	const bytes, step, unwritten = 10, 20, 40
+	for _, c := range []struct {
+		before, live int64
+		want         bool
+	}{{30, 70, true}, {29, 70, false}, {30, 69, false}, {30, 0, true}, {29, 0, false}, {0, 0, false}, {-1, 1 << 40, false}} {
+		if got := (ckptRoom{before: c.before, step: step, unwritten: unwritten}).holds(bytes, c.live); got != c.want {
+			t.Errorf("before %d, live %d: %v, want %v", c.before, c.live, got, c.want)
+		}
 	}
 }

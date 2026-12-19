@@ -352,6 +352,19 @@ func metalMemoryCeiling(ram uint64) int64 {
 	return ceiling
 }
 
+// metalLimits is metalMemoryCeiling's two bounds, apart: what is already allocated comes off each differently (towers.Admission,
+// prefillBlockBudget).
+func metalLimits() (fixed, live int64, ok bool) {
+	ram, err := physicalRAM()
+	if err != nil || ram == 0 {
+		return 0, 0, false
+	}
+	if metalMemoryCeilingForTest > 0 {
+		return metalMemoryCeilingForTest, 0, true
+	}
+	return metalStaticCeiling(ram), metalLiveAvailable(), true
+}
+
 // metalMemoryCeilingForTest, when positive, is the ceiling metalMemoryCeiling returns, so a test can size a load against it to
 // the byte. Zero in production.
 var metalMemoryCeilingForTest int64

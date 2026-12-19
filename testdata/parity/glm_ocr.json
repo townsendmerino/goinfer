@@ -13,16 +13,16 @@
   "programs": [
     "testdata/glm-ocr-tiny"
   ],
-  "deps_hash": "sha256:ec3155362fa1d0417b54404b640e5c077f5a9c0e843d4026485aedad132cf0ee",
-  "status": "experimental",
-  "validated_at": "d626689cd",
-  "date": "2026-12-05",
-  "reference": "refforward float64 (glm-ocr-tiny seeded fixture: GlmOcrForConditionalGeneration text-only, head_dim 32 != hidden/heads, GQA, fused gate_up, pairwise m-RoPE config, MTP layer skipped)",
+  "deps_hash": "sha256:a56db6d7abf4d298d2a3b42f3197aacdd05e781443138027006df4aa1dc5eef3",
+  "status": "validated",
+  "validated_at": "da3db1962",
+  "date": "2026-12-18",
+  "reference": "refforward v0.17.0 float64 (zai-org/GLM-OCR, GlmOcrForConditionalGeneration text decoder)",
   "machine": "darwin-arm64",
-  "method": "tiny-golden",
+  "method": "full-forward-oracle",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 1.00000,
-    "cosine_mean": 1.00000
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
   }
 }

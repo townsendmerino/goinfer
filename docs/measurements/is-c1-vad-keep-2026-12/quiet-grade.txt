@@ -1,0 +1,239 @@
+test-clean  lost words: off 31, VAD as last checked 507, VAD now 27 (bar 34.1); clips with an invented run: off 38, 0, 0 (bar 19); inserted words, VAD: 12, 20
+  h000-1089-134686-0000+1580-141083-0023-30s-zeros: lost 1 -> 1, inserted 0 -> 0
+    was 'ieces to be ladled out in thick peppered flour-fattened sauce. One could hardly hope for any apanso dry a day.'
+    now 'ces to be ladled out in thick, peppered, flour-fattened sauce. One could hardly hope for any apanso dry a day.'
+  h001-4446-2271-0010+1089-134691-0024-30s-noise0.003: lost 2 -> 0, inserted 0 -> 0
+    was "He's another who's awfully keen about her. Let me introduce you."
+    now "He's another who's awfully keen about her. Let me introduce you. Stefano Steadloss"
+  h002-8455-210777-0055+7021-85628-0027-30s-noise0.01: lost 23 -> 0, inserted 0 -> 1
+    was ' inform your Excellency that you have been appointed Governor of the Crown colony, which is called Britannula.'
+    now 'la. If you dressed in silk and gold from top to toe, you could not look any nicer than in your little red cap.'
+  h003-672-122797-0033+2094-142345-0041-30s-noise0.03: lost 0 -> 0, inserted 0 -> 0
+    was 'A story. Direction.'
+    now 'A story? direction!'
+  h004-4507-16021-0050+5105-28240-0022-60s-zeros: lost 0 -> 0, inserted 0 -> 0
+    was ' small class who are happy? It was on the last day of January that the repairs of the schooner were completed.'
+    now ' small class who are happy? It was on the last day of January that the repairs of the schooner were completed.'
+  h005-7021-79759-0002+2094-142345-0044-60s-noise0.003: lost 7 -> 0, inserted 0 -> 0
+    was 'They are chiefly formed from combinations of the impressions made in childhood.'
+    now 'fly formed from combinations of the impressions made in childhood. said Mr. Irwin with his stately cordiality.'
+  h008-2830-3980-0046+2300-131720-0008-120s-zeros: lost 20 -> 0, inserted 0 -> 0
+    was 'Was it not enough to save from God the Father?'
+    now 's done has been aimed at the conservation of energy, the contraction of space, the intensification of culture.'
+  h009-3575-170457-0049+2830-3980-0049-120s-noise0.003: lost 9 -> 0, inserted 0 -> 0
+    was 'This decision was communicated to the girls.'
+    now 'This decision was communicated to the girls. Embrace him and forget about the nature of God.'
+  h010-260-123286-0000+237-134500-0014-120s-noise0.01: lost 0 -> 0, inserted 0 -> 0
+    was 'th. The sea unbroken all round, no land in sight. And Amiel mowed his way slowly down toward the cherry trees.'
+    now 'th. The sea unbroken all round. No land in sight. And Amiel mowed his way slowly down toward the cherry trees.'
+  h011-1089-134691-0014+2094-142345-0035-120s-noise0.03: lost 1 -> 1, inserted 0 -> 0
+    was "e phrase and the day and the scene harmonized in accord. But not more than what's in the Bible and, said Dina."
+    now "phrase and the day, and the scene, harmonized in accord. but not more than what's in the Bible and, said Dina."
+  h024-672-122797-0018+3729-6852-0007-30s-zeros: lost 31 -> 0, inserted 0 -> 1
+    was 'Rejoice in our presence, said the air and the sunlight.'
+    now 'f Mary Ann in the comedy of Marivaux, and in spite of her age and declining health, the illusion was complete.'
+  h025-1995-1826-0019+4077-13751-0010-30s-noise0.003: lost 0 -> 0, inserted 0 -> 0
+    was 'ly. To the fervent Latter-day Saint, a temple is not simply a church building, a house for religious assembly.'
+    now 'ly. To the fervent Latter-day Saint, a temple is not simply a church building, a house for religious assembly.'
+  h026-8455-210777-0046+5639-40744-0040-30s-noise0.01: lost 37 -> 0, inserted 0 -> 0
+    was ' Battleaxe, and that I can so use it as to half obliterate your town within two minutes of my return on board.'
+    now ' the celebration of a marriage, without any of the preliminary formalities which are now so properly required.'
+  h027-4992-41806-0005+1221-135767-0019-30s-noise0.03: lost 0 -> 0, inserted 0 -> 0
+    was "Next came Olive's turn to help in the ceremonies. Mother, cried she, I see you here. Look, look!"
+    now "Next came Olive's turn to help in the ceremonies. Mother cri-chi, I see you here. Look! Look!"
+  h028-5142-33396-0008+4077-13754-0005-60s-zeros: lost 0 -> 0, inserted 0 -> 0
+    was "the authority to which they had already once loyally responded, to furnish men in arms for the country's need."
+    now "he authority to which they had already once loyally responded, to furnish men and arms for the country's need."
+  h030-1320-122617-0035+672-122797-0005-60s-noise0.01: lost 6 -> 0, inserted 0 -> 0
+    was 'ut a cross of blood, though it is not always easy to deal with an Indian as you would with a fellow Christian.'
+    now 'it is not always easy to deal with an Indian as you would with a fellow Christian. Oh, that made him so angry.'
+  h032-2094-142345-0050+5683-32879-0014-120s-zeros: lost 0 -> 0, inserted 0 -> 0
+    was 'thing EVERYTHING, said Rachel, hurriedly looking frowningly at a flower which she was twirling in her fingers.'
+    now 'thing everything, said Rachel, hurriedly looking frowningly at a flower which she was twirling in her fingers.'
+  h033-3729-6852-0004+4077-13751-0018-120s-noise0.003: lost 1 -> 1, inserted 0 -> 0
+    was 'history of their own country, of scenes as terrible as these, in the exhibition of injustice and inhuman hate.'
+    now 'e history of their own country of scenes as terrible as these in the exhibition of injustice and inhuman hate.'
+  h035-6930-75918-0006+8455-210777-0051-120s-noise0.03: lost 1 -> 1, inserted 0 -> 0
+    was 'I would have crushed them both by my words had it been possible, my dislike centered itself on Sir Ferdinando.'
+    now 'I would have crushed them both by my words had it been possible, my dislike centered itself on Sir Ferdinando.'
+  h048-4970-29095-0012+7176-88083-0017-30s-zeros: lost 1 -> 0, inserted 0 -> 0
+    was 'besides, Siposti does learn medicine. But at this point in the Rapids, it was impossible for him to stay down.'
+    now 'des, supposed he does learn medicine. But at this point in the rapids, it was impossible for him to stay down.'
+  h049-7729-102255-0028+121-121726-0009-30s-noise0.003: lost 0 -> 1, inserted 0 -> 0
+    was 'the destruction of their property. Hotel. A place where a guest often gives up good dollars for poor quarters.'
+    now 'resent the destruction of their property. A place where a guest often gives up good dollars for poor quarters.'
+  h050-4507-16021-0022+1221-135767-0024-30s-noise0.01: lost 0 -> 0, inserted 1 -> 1
+    was 'as of the press users. Pearl, seeing the rose bushes, began to cry for her red rose and would not be pacified.'
+    now 'l as of the press users. Pearl, seeing the rose bushes, began to cry for a red rose and would not be pacified.'
+  h051-3570-5695-0001+7021-85628-0023-30s-noise0.03: lost 0 -> 0, inserted 0 -> 0
+    was "brother heard that he had refused to give his cap for a king's golden crown, he said that Anders was a stupid."
+    now "brother heard that he had refused to give his cap for a king's golden crown, he said that Anders was a stupid."
+  h052-5639-40744-0031+1580-141083-0029-60s-zeros: lost 0 -> 0, inserted 0 -> 0
+    was 'etreat. Very hurried, since he had not time to replace the papers which would tell you that he had been there.'
+    now 'etreat. Very hurried, since he had not time to replace the papers which would tell you that he had been there.'
+  h053-5142-36377-0021+2830-3980-0026-60s-noise0.003: lost 0 -> 0, inserted 0 -> 0
+    was 'ow and then surprised passing between her and Ambrose, I should never have sat through that supper. First two.'
+    now 'ow and then surprised passing between her and Ambrose, I should never have sat through that supper. First two.'
+  h054-2830-3980-0002+7729-102255-0005-60s-noise0.01: lost 0 -> 0, inserted 0 -> 0
+    was 's the last to turn to Christ. This was a formidable array of advantages. Slavery was playing with loaded dice.'
+    now 'was the last to turn to Christ. This was a formable array of advantages. Slavery was playing with loaded dice.'
+  h055-61-70968-0048+1320-122612-0004-60s-noise0.03: lost 15 -> 0, inserted 0 -> 0
+    was 'and Henry might return to England at any moment.'
+    now ' any moment. distrusting his own judgment, his appeals to the opinion of Chinggacuk were frequent and earnest.'
+  h056-2961-960-0014+1580-141084-0012-120s-zeros: lost 1 -> 0, inserted 0 -> 0
+    was ', but they have become types in nature, forms of men, animals, birds, fishes. The foulmouth fellow at the top.'
+    now 'ut they have become types in nature, forms of men, animals, birds, fishes. The foul mouthed fellow at the top.'
+  h057-260-123440-0007+8463-294828-0010-120s-noise0.003: lost 24 -> 0, inserted 0 -> 0
+    was 'I almost think I can remember feeling a little different.'
+    now 'object to buckling up his suitcase for any country whatever. China or the Congo, no matter how far off it was.'
+  h058-3575-170457-0056+2961-961-0019-120s-noise0.01: lost 34 -> 0, inserted 0 -> 0
+    was 'I doubt whether Branwell was maintaining himself at this time.'
+    now 'erted her, she repelled the invader, and of her own accord gave liberty to all the nations within the pillars.'
+  h059-260-123440-0005+5683-32879-0005-120s-noise0.03: lost 13 -> 0, inserted 0 -> 0
+    was 'And yesterday, things went on just as usual.'
+    now 'ings went on just as usual. This transit spring and lighting up are beautiful. A glamour beguiling our senses.'
+  h073-121-127105-0029+4992-41806-0003-30s-noise0.003: lost 26 -> 1, inserted 0 -> 0
+    was 'of people to help, but of course the young lady who should go down as governess would be in supreme authority.'
+    now ' as she recited some beautiful lines written for some such purpose as that which called them together tonight.'
+  h075-7176-92135-0030+6930-81414-0022-30s-noise0.03: lost 0 -> 0, inserted 0 -> 0
+    was "Enter Lord Arthur Fluffinose. I had again been acting under the influence of this man's power."
+    now "Enter Lord Arthur Fluffinos. I had again been acting under the influence of this man's power."
+  h076-4507-16021-0034+4446-2273-0027-60s-zeros: lost 10 -> 0, inserted 0 -> 0
+    was 'ers of facts which correspond to each other, which are always interlaced, and which often bring forth results.'
+    now ' interlaced, and which often bring forth results. When she finished, Alexander shook himself out of a reverie.'
+  h077-237-126133-0023+2830-3980-0007-60s-noise0.003: lost 1 -> 0, inserted 0 -> 0
+    was 'r his private person, so the minister of Christ should exalt his office, in order to gain authority among men.'
+    now 'r his private person, so the minister of Christ should exalt his office, in order to gain authority among men.'
+  h079-2830-3979-0011+1089-134691-0005-60s-noise0.03: lost 13 -> 0, inserted 0 -> 0
+    was 'he Lord who has given us power to teach and to hear. Let him also give us the power to serve and to do. Luke 2'
+    now 'the power to serve and to do. Luke 2 whose feet are as the feet of hearts and underneath the everlasting arms.'
+  h080-260-123288-0019+6930-81414-0004-120s-zeros: lost 0 -> 0, inserted 0 -> 0
+    was ' back to me and in my bewildered condition, I wondered whether there was not some truth in what had been said.'
+    now 'back to me, and in my bewildered condition, I wondered whether there was not some truth in what had been said.'
+  h081-61-70968-0019+4507-16021-0013-120s-noise0.003: lost 23 -> 0, inserted 0 -> 0
+    was 'It is enough, said George Gamelwell sharply as he turned upon the crowd.'
+    now 's than the contemplation thus in its nudity, in the broad light of thought, of the horrible swarming of slang.'
+  h083-1580-141084-0008+1089-134686-0028-120s-noise0.03: lost 18 -> 0, inserted 0 -> 0
+    was 'not allow the examination to be held if one of the papers has been tampered with. The situation must be faced.'
+    now 'ed. The retreat will begin on Wednesday afternoon in honor of St. Francis Xavier, whose feast day is Saturday.'
+  h096-260-123286-0014+61-70968-0042-30s-zeros: lost 0 -> 0, inserted 1 -> 0
+    was 'Truly, the sea is of infinite width. Mont-Fichet called out for Robin to give him an arm.'
+    now 'Truly, the sea is of infinite worth. Montfiché called out for Robin to give him an arm.'
+  h097-7176-92135-0036+8455-210777-0002-30s-noise0.003: lost 0 -> 0, inserted 0 -> 1
+    was 'an begin. On arriving at home at my own residence, I found that our salon was filled with a brilliant company.'
+    now 'an begin. On arriving at home at my own residence, I found that our salon was filled with a brilliant company.'
+  h098-1320-122617-0005+2094-142345-0032-30s-noise0.01: lost 0 -> 0, inserted 0 -> 0
+    was 'k his shaggy sides and then a well-known voice replied, I often heard her talk of you in the same sort of way.'
+    now ' his shaggy sides, and then a well-known voice replied, I often heard her talk of you in the same sort of way.'
+  h099-1995-1837-0015+6930-75918-0018-30s-noise0.03: lost 0 -> 0, inserted 0 -> 0
+    was 'est had passed away and the sweet influences of the evening had restored life, peace, and security everywhere.'
+    now 'pest had passed away and the sweet influences of the evening had restored life, peace and security everywhere.'
+  h101-8555-284447-0019+3729-6852-0037-60s-noise0.003: lost 0 -> 0, inserted 0 -> 0
+    was 'g and groaning. She introduced me to all her guests and gave me some particulars respecting every one of them.'
+    now 'g and groaning. She introduced me to all her guests and gave me some particulars respecting every one of them.'
+  h103-5639-40744-0004+8463-294828-0017-60s-noise0.03: lost 27 -> 0, inserted 0 -> 0
+    was 'ront of the little party, who had not yet done giving thanks to God for their escape from those audacious men.'
+    now "u can. My traveling kit, my suits, shirts and socks, don't bother counting, just squeeze it all in. And hurry!"
+  h104-4077-13754-0009+4970-29095-0001-120s-zeros: lost 0 -> 0, inserted 0 -> 0
+    was "ng in a sweet but slightly metallic voice, and then, seating herself by the open window, read Philip's letter."
+    now "ng in a sweet but slightly metallic voice, and then, seating herself by the open window, read Philip's letter."
+  h105-2961-960-0015+5105-28241-0019-120s-noise0.003: lost 16 -> 0, inserted 0 -> 0
+    was 'The style and plan of the Timeas differ greatly from that of any other of the Platonic dialogues.'
+    now 'he Platonic Dialogues. Nothing was to be done but to put about, and return in disappointment toward the North.'
+  h106-1188-133604-0011+908-31957-0003-120s-noise0.01: lost 0 -> 0, inserted 0 -> 0
+    was 'iefly out of grey paper. When called before, I told how hastily I dropped my flowers or break off from a game.'
+    now 'iefly out of gray paper. When called before, I told how hastily I dropped my flowers or break off from a game.'
+  h107-8455-210777-0003+8555-284449-0009-120s-noise0.03: lost 1 -> 0, inserted 0 -> 1
+    was ' by my mode of address that I did not bear any grudge as to my individual self. Bar, mate! replied the sailor.'
+    now 'y mode of address that I did not bear any grudge as to my individual self. You are a mate, replied the sailor.'
+  h120-1580-141083-0049+672-122797-0048-30s-zeros: lost 0 -> 0, inserted 0 -> 0
+    was 'Anyone in the room could get out? Yes, sir. If... It only were not so dark here, and so terribly lonely.'
+    now 'Anyone in the room could get out? Yes, sir. If it only were not so dark here and so terribly lonely...'
+  h121-237-134493-0008+8230-279154-0030-30s-noise0.003: lost 0 -> 0, inserted 0 -> 0
+    was ' up her reins. Simmons two books mentioned in an earlier lecture do not touch knowledge memory at all closely.'
+    now " her reins. Simmons' two books, mentioned in an earlier lecture, do not touch knowledge memory at all closely."
+  h122-61-70970-0020+8224-274384-0013-30s-noise0.01: lost 0 -> 0, inserted 0 -> 1
+    was 'red Robin, opening his door as he spoke, are you ready? His death in this conjuncture was a public misfortune.'
+    now ' Robin, opening his door as he spoke, "\'Are you ready?\' His death in this conjuncture was a public misfortune.'
+  h124-5142-33396-0060+2961-960-0003-60s-zeros: lost 0 -> 0, inserted 0 -> 0
+    was 'truly characteristic in him, his effort to realize and connect abstractions was not understood by them at all.'
+    now 'truly characteristic in him, his effort to realize and connect abstractions was not understood by them at all.'
+  h125-1284-1180-0003+121-127105-0002-60s-noise0.003: lost 27 -> 0, inserted 0 -> 0
+    was 'For a long time he had wished to explore the beautiful land of Oz in which they lived.'
+    now 'ne of the women. He took no notice of her. He looked at me, but as if, instead of me, he saw what he spoke of.'
+  h126-8555-292519-0012+5105-28240-0012-60s-noise0.01: lost 14 -> 0, inserted 0 -> 0
+    was 'Through the black night rain he sang to her window-bars.'
+    now ' night rain he sang to her window bars. Never mind now, interpose the captain. We will talk of that by and by.'
+  h127-1995-1837-0002+237-134493-0002-60s-noise0.03: lost 26 -> 1, inserted 0 -> 0
+    was 'Ah, the swamp, the cruel swamp.'
+    now 'e looks out over a vast checkerboard, marked off in squares of wheat and corn, light and dark, dark and light.'
+  h130-3729-6852-0017+237-126133-0008-120s-noise0.01: lost 0 -> 0, inserted 0 -> 1
+    was " and down a narrow staircase hidden under the foliage. Asked Franzi with her little face close to Polly's own."
+    now " down a narrow staircase hidden under the foliage. She asked Franzi with her little face close to Polly's own."
+  h131-2094-142345-0034+61-70968-0012-120s-noise0.03: lost 2 -> 1, inserted 0 -> 2
+    was " got lots of sheeting and table clothing and towelings isn't made up. F*** Crys of unnottingham, unnottingham!"
+    now " got lots of sheeting and table clothing and towelings isn't made up. Cries of a knotting ham, a knotting ham."
+  h144-7127-75947-0011+5683-32866-0004-30s-zeros: lost 1 -> 1, inserted 0 -> 0
+    was 'e Lord Chelford and Wilder returned, and, disgusted rather with myself, I ruminated on my want of generalship.'
+    now ', Lord Chelford and Wilder returned. And, disgusted rather with myself, I ruminated on my want of generalship.'
+  h146-1284-1181-0007+5105-28241-0010-30s-noise0.01: lost 0 -> 0, inserted 0 -> 0
+    was 'She poured into the dish a quantity from each of these bottles. Ocean Reigned Supreme'
+    now 'She poured into the dish a quantity from each of these bottles. Ocean Reigned Supreme.'
+  h147-2094-142345-0001+8230-279154-0007-30s-noise0.03: lost 0 -> 0, inserted 0 -> 0
+    was 'as habit, that can only be because he trusts his memory, when it assures him that there have been other times.'
+    now 'as habit, that can only be because he trusts his memory, when it assures him that there have been other times.'
+  h148-6829-68769-0039+4077-13751-0014-60s-zeros: lost 0 -> 0, inserted 0 -> 2
+    was 'f Clay County, and afterward established themselves in Caldwell County, therein founding the city of Far West.'
+    now 'ay County, and afterward established themselves in Caldwell County. They are in founding the city of Far West.'
+  h150-672-122797-0046+908-157963-0030-60s-noise0.01: lost 10 -> 0, inserted 1 -> 1
+    was 'It is now winter out of doors. Thought the tree.'
+    now 'It is now winter out of doors. Fought the tree. Why an ear, a whirlpool, fears to draw creations in?'
+  h151-7176-88083-0002+1188-133604-0024-60s-noise0.03: lost 0 -> 0, inserted 0 -> 0
+    was 'more and more every hour, of the way all things are bound together, little and great, in spirit and in matter.'
+    now 'more and more every hour, of the way all things are bound together, little and great, in spirit and in matter.'
+  h152-672-122797-0014+5142-33396-0030-120s-zeros: lost 0 -> 0, inserted 0 -> 0
+    was 'were I but already on the cart. The thralls were bringing in a great pot of meat.'
+    now 'Were I but already on the cart? The thralls were bringing in a great pot of meat.'
+  h154-237-134493-0007+3575-170457-0036-120s-noise0.01: lost 1 -> 1, inserted 0 -> 0
+    was 'iction that ghastly, Calvinistic doctrines are true, darkened in short by the very shadows of spiritual death.'
+    now 'viction that ghastly Calvinistic doctrines are true, darkened in short by the very shadows of spiritual death,'
+  h155-5142-36377-0016+5639-40744-0022-120s-noise0.03: lost 39 -> 0, inserted 0 -> 0
+    was 'For once in a way, I proved a true prophet.'
+    now 'mother taking upon her the office of Midwife, as she gave birth to a son, one of the most beautiful ever seen.'
+  h168-2830-3980-0036+7127-75946-0014-30s-zeros: lost 0 -> 0, inserted 0 -> 0
+    was 'ent dais or platform erected upon the borders of the lake, in a theater of wonderful elegance of construction.'
+    now 'ent dais or platform erected upon the borders of the lake, in a theater of wonderful elegance of construction.'
+  h169-5105-28240-0002+1284-1181-0020-30s-noise0.003: lost 0 -> 0, inserted 0 -> 0
+    was " me, what a chatterbox you're getting to be, Ankh! remarked the magician, who was pleased with the compliment."
+    now " me, what a chatterbox you're getting to be, Ankh! remarked the magician, who was pleased with the compliment."
+  h172-4970-29093-0017+6930-81414-0013-60s-zeros: lost 0 -> 0, inserted 1 -> 0
+    was 's. I had scarcely known what I had been saying or doing up to this time, but as he spoke, I looked at my hand.'
+    now 's. I had scarcely known what I had been saying or doing up to this time, but as he spoke, I looked at my hand.'
+  h175-2830-3980-0051+121-121726-0004-60s-noise0.03: lost 8 -> 0, inserted 0 -> 0
+    was 'ou argue about the nature of God apart from the question of justification, you may be as profound as you like.'
+    now 'from the question of justification, you may be as profound as you like. Heaven. A good place to be raised too.'
+  h176-6829-68771-0025+7021-85628-0010-120s-zeros: lost 0 -> 0, inserted 0 -> 0
+    was 'eth." On huge silver platters were pyramids of tarts and cakes, and red wine sparkled in glittering decanters.'
+    now 'Beth. On huge silver platters were pyramids of tarts and cakes, and red wine sparkled in glittering decanters.'
+  h179-1995-1837-0023+237-126133-0000-120s-noise0.03: lost 0 -> 0, inserted 0 -> 0
+    was "rner the gardener, who since Polly's first rapturous entrance had taken her into his good graces for all time."
+    now "rner the Gardener, who since Polly's first rapturous entrance had taken her into his good graces for all time."
+dev-clean   lost words: off 79, VAD as last checked 75, VAD now 75 (bar 86.9); clips with an invented run: off 61, 1, 1 (bar 30.5); inserted words, VAD: 41, 41
+test-other  lost words: off 126, VAD as last checked 190, VAD now 133 (bar 138.6); clips with an invented run: off 72, 7, 10 (bar 36); inserted words, VAD: 121, 145
+  r199-4294-9934-0010+2414-159411-0023-60s-noise0.03: lost 4 -> 0, inserted 0 -> 5
+    was 'They soon elbowed him abruptly.'
+    now 'They soon elbowed him abruptly. They soon hurried away to a place and left.'
+  r227-2609-157645-0008+1688-142285-0030-120s-noise0.03: lost 28 -> 0, inserted 0 -> 16
+    was 'Dem synes jeg ikke, at der ikke er nogen, der kører.'
+    now 'e fulgt om, når de var færdige. Altså så vise op i en nye distress af en mistræsfærd hjælp ud på sin hyggelig.'
+  r241-4198-12259-0001+2414-128292-0023-30s-noise0.003: lost 10 -> 0, inserted 0 -> 0
+    was ' friend, so whip me off this glass neatly. Bring me hither some claret, a full weeping glass till it run over.'
+    now 'ome claret, a full weeping glass till it run over. O eternal everywhere, O eternal nowhere, O eternal in vain.'
+  r251-1688-142285-0007+367-130732-0008-120s-noise0.03: lost 13 -> 2, inserted 0 -> 3
+    was 'I really was very much afraid of showing him how much shock I was at some part of what he said.'
+    now 'hock I was at some part of what he said. I just saw a text in a double boiler, and left it wearing constantly.'
+  r295-8461-258277-0010+2414-128291-0009-60s-noise0.03: lost 4 -> 0, inserted 0 -> 0
+    was 'efallen him, and added, if I know whether the rascal is gone, and where to find the nave, I would pay him out.'
+    now 'ded, if I know whether the rascal is gone, and where to find the nave, I would pay him out. What is this kind?'
+pooled      lost words: off 236, VAD as last checked 772, VAD now 235 (bar 259.6); clips with an invented run: off 171, 8, 11 (bar 85.5); inserted words, VAD: 174, 206
+LOOKS GOOD

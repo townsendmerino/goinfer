@@ -25,6 +25,9 @@ goinfer **reads** 15 ggml types — `F32`, `F16`, `Q4_0`, `Q4_K`, `Q5_0`, `Q5_K`
 `Q2_K`, `Q3_K`, `IQ2_S`, `IQ3_S`, `IQ4_NL`, `IQ4_XS`, `MXFP4` — and then **requantizes** to one of
 five resident precisions it actually computes in: `f32`, `int8`, `int8int8`, `int4`, `int4mix`.
 The on-disk type is a transport question; the resident precision is what the arithmetic runs at.
+`q4k` is the exception: it computes on the file's own Q4_K blocks, and on its Q5_K and Q6_K ones where the machine has a
+kernel for them. A CPU load straight from the file (`--direct-load`) also keeps Q8_0 projections, mapped in place: closer to
+the file than int8, and a little slower to decode.
 
 So the honest floor is set by **whichever of the two is lossier**, and reading a Q2_K file at
 `--quant int8int8` does not buy you int8 quality — it buys you Q2_K quality computed carefully.
