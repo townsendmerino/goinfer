@@ -225,8 +225,8 @@ func TestQwenASR_cudaLayersMatchTheCPU(t *testing.T) {
 
 // TestWhisperCheckpoints_clipsOnDevice is G-S14t5's gate with the decoder on the device too (IS-B3's G-B3b): large-v3-turbo's
 // encoder and decoder attached to CUDA the way serve attaches them, over the 73 LibriSpeech clips, against the committed
-// transformers float32 arm and the bars of whisperclips' CPU test. The weights are f16 where the device runs gemm_f16_tc80
-// (compute 8.0 or newer) and float32 otherwise; the log's placement line says which ran.
+// transformers float32 arm and the bars of whisperclips' CPU test. The weights are f16 where the device runs a build of
+// gemm_f16_tc80.cu and float32 otherwise; the log's placement line says which ran.
 //
 //	GOINFER_HEAVY_TESTS=1 go test -tags 'cuda goinfer_testhooks' . -run TestWhisperCheckpoints_clipsOnDevice -v -timeout 60m
 func TestWhisperCheckpoints_clipsOnDevice(t *testing.T) {
@@ -419,7 +419,7 @@ func TestVAD_heldoutArms(t *testing.T) {
 				CompressionRatioThreshold: one(2.4), LogprobThreshold: one(-1), NoSpeechThreshold: one(0.6)}
 			row := heldoutRow{Name: it.Name, Arm: arm, Segments: []heldoutSeg{}}
 			if arm != "off" {
-				o.Speech, o.SpeechGap, o.SpeechSplit, o.SpeechResume = []whisper.Span{}, whisper.SampleRate, whisper.SpeechSplitPause, whisper.SpeechResumeLeft
+				o.Speech, o.SpeechGap, o.SpeechSplit, o.SpeechResume, o.SpeechKeep = []whisper.Span{}, whisper.SampleRate, whisper.SpeechSplitPause, whisper.SpeechResumeLeft, whisper.SpeechKeepOver
 				switch arm {
 				case "joined":
 					o.SpeechSplit = 0

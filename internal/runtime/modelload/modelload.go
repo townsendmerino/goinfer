@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -138,6 +139,10 @@ func Load(ctx context.Context, req Request) (*Result, error) {
 	if opts.Quant, opts.ActQuantGroup, msg = activationSafeQuant(src, opts.Quant, opts.ActQuantGroup, req.ExplicitQuant, opts.Backend); msg != "" {
 		logs.Warnf("%s", msg)
 	}
+	directLoad := req.DirectLoad
+	if opts.Quant, directLoad, msg = nativeGGUFDefault(src, opts, req.ExplicitQuant, directLoad); msg != "" {
+		logs.Infof("%s", msg)
+	}
 	opts.EmbedInt4, opts.EmbedInt4Default = decoder.EmbedInt4For(src, opts), false // the sidecar's cache key carries the head
 	opts.NativeExperts, opts.NativeExpertsDefault = decoder.NativeExpertsFor(src, opts), false
 	// ensureGIW is the sidecar .giw of src, built first where it is missing or stale: the load's checks run on the source's
@@ -171,7 +176,7 @@ func Load(ctx context.Context, req Request) (*Result, error) {
 	// key keeps it distinct from a plain-head sidecar of the same source and quant) — it no longer
 	// forces a direct load.
 	loadPath := src
-	route, err := routeFor(src, opts, req.DirectLoad)
+	route, err := routeFor(src, opts, directLoad)
 	if err != nil {
 		return nil, err
 	}
@@ -325,6 +330,70 @@ func ggufNeedsDirectLoad(src string) bool {
 	return ok && fit.Qwen4GGUFNgramPaged(arch, "per_layer_token_embd.weight", dims)
 }
 
+// nativeGGUFDefault is the default load of a .gguf whose layers hold Q4_K tensors on Metal or CUDA: the file itself at
+// --quant q4k, with no sidecar .giw, instead of an int4 sidecar built first. The owner chose it on 2026-12-18 from
+// docs/measurements/gap-metal-gguf-vs-giw-2026-12-17 and gap-cuda-gguf-vs-giw-2026-12-18: no sidecar on disk and a 2-3x
+// faster start, for 0.73x (Metal) and 0.88x (CUDA) of the int4 sidecar's decode speed. An explicit --quant, weight
+// streaming, --native-dense or --native-experts keeps today's route, and so does the CPU, which neither record measured;
+// --quant int4 is the way back to the sidecar. Where the fit guard would refuse the direct load and not the sidecar's, the
+// load keeps its sidecar (sidecarFitsInstead). It returns the quant and -direct-load the load should use, and a note saying
+// which of the two it chose.
+func nativeGGUFDefault(src string, opts decoder.Options, explicitQuant string, directLoad bool) (string, bool, string) {
+	switch {
+	case directLoad, explicitQuant != "", !strings.HasSuffix(src, ".gguf"),
+		opts.Backend != "metal" && opts.Backend != "cuda",
+		opts.Quant != "int4" && opts.Quant != "q4k",
+		opts.StreamWeights, opts.NativeDense:
+		return opts.Quant, directLoad, ""
+	}
+	if decoder.NativeExpertsFor(src, opts) || !ggufHasQ4K(src) { // NativeExperts is still the flag's default here
+		return opts.Quant, directLoad, ""
+	}
+	if sidecarFitsInstead(src, opts) {
+		return opts.Quant, directLoad, fmt.Sprintf("note: loading %s through its --quant %s sidecar .giw: loading the file directly at --quant q4k needs more memory than is available now, and the sidecar's weights are mapped from disk",
+			filepath.Base(src), opts.Quant)
+	}
+	return "q4k", true, fmt.Sprintf("note: loading %s directly at --quant q4k (its Q4_K tensors as stored, no sidecar .giw); --quant int4 builds and loads the int4 sidecar instead", filepath.Base(src))
+}
+
+// sidecarFitsInstead reports whether the direct q4k load of the .gguf at src would be refused for memory now while the
+// sidecar load under opts passes the checks it makes before the sidecar is written (decoder.PreflightSidecarLoad, which a
+// build repeats). A direct load holds int8 copies of the tensors that are not Q4_K and the guard prices the whole file beside
+// the weights; a sidecar's weights are evictable file pages. Anything that cannot be priced leaves the direct load.
+func sidecarFitsInstead(src string, opts decoder.Options) bool {
+	// Resolved as Load resolves them for the route it then takes; unresolved, NativeExperts alone makes the route direct.
+	opts.EmbedInt4, opts.EmbedInt4Default = decoder.EmbedInt4For(src, opts), false
+	opts.NativeExperts, opts.NativeExpertsDefault = decoder.NativeExpertsFor(src, opts), false
+	if route, err := routeFor(src, opts, false); err != nil || route != routeSidecar {
+		return false
+	}
+	direct := opts
+	direct.Quant, direct.DirectLoad = "q4k", true
+	if a, err := decoder.FitQuery(src, direct); err != nil || a.Fits {
+		return false
+	}
+	pre := decoder.PreflightSidecarLoad(src, opts)
+	return pre.HeaderErr == nil && pre.Refusal == nil
+}
+
+// ggufHasQ4K reports whether a layer tensor of the .gguf at src is stored as Q4_K.
+func ggufHasQ4K(src string) bool {
+	g, err := decoder.OpenGGUFMmap(src)
+	if err != nil {
+		return false
+	}
+	defer g.Close()
+	for _, name := range g.Names() {
+		if !strings.HasPrefix(name, "blk.") {
+			continue
+		}
+		if _, _, ok, err := g.Q4KRaw(name); err == nil && ok {
+			return true
+		}
+	}
+	return false
+}
+
 // Planned is the file a Load of a Request would open and the options it would open it with, resolved without fetching a
 // reference or building a .giw (Plan).
 type Planned struct {
@@ -358,10 +427,14 @@ func Plan(req Request) (Planned, error) {
 	if opts.Quant, opts.ActQuantGroup, msg = activationSafeQuant(src, opts.Quant, opts.ActQuantGroup, req.ExplicitQuant, opts.Backend); msg != "" {
 		p.Notes = append(p.Notes, msg)
 	}
+	directLoad := req.DirectLoad
+	if opts.Quant, directLoad, msg = nativeGGUFDefault(src, opts, req.ExplicitQuant, directLoad); msg != "" {
+		p.Notes = append(p.Notes, msg)
+	}
 	opts.EmbedInt4, opts.EmbedInt4Default = decoder.EmbedInt4For(src, opts), false
 	opts.NativeExperts, opts.NativeExpertsDefault = decoder.NativeExpertsFor(src, opts), false
 	p.Opts = opts
-	route, err := routeFor(src, opts, req.DirectLoad)
+	route, err := routeFor(src, opts, directLoad)
 	if err != nil {
 		return p, err
 	}

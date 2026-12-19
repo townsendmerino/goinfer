@@ -1,0 +1,63 @@
+# Whisper and Qwen3-ASR against their peers again, after the speed work: registered 2026-12-18 before the run
+
+**Question.** How fast is goinfer's speech recognition now against whisper.cpp (Whisper small, large-v3-turbo) and llama.cpp (Qwen3-ASR 0.6B), on an RTX 2070 SUPER and
+on the Ryzen 9 5900XT's CPU? [IS-B6](../is-b6-audio-peers-2026-12/RESULTS.md) (build `1e7eb2e20`) read BEHIND in all six cells, and Qwen3-ASR on CUDA read 0.257 in
+[a later run](../is-asrm-2026-12/RESULTS.md) (`34fdbbc0e`). Those rows describe builds from before the changes below.
+
+**Reused unchanged** from IS-B6's [registration](../is-b6-audio-peers-2026-12/REGISTRATION.md) and [harness](../is-b6-audio-peers-2026-12/README.md): the 73 clips and
+their order, the checkpoints and the peers' conversions of them, both peers' builds (whisper.cpp v1.9.6 `96ec4d982`, llama.cpp v1.2.0 `7b923e60a`; `run.sh` refuses other binaries), every
+engine's flags and threads, the requests, the metric (served real-time factor, RTF, and WER), the warm-up, the void rule and its one re-run, the grader and its bands, and Immich paused. `asrm2.py` calls
+that harness's own loop; it adds the ungraded passes, reads where each pass ran, and records the CPU's clock and temperature.
+
+## The build
+
+**Amended 2026-12-18, 23:05 PST, before any cell ran: two sessions, split by backend,** so that the CPU cells are measured once, after a CPU fix that is about to merge. Each session builds its own
+binary from the head of `main` just before it starts, and every row names its commit.
+
+- **Session A, the CUDA cells, then Voxtral:** the night of 2026-12-18/19. Its build (`-tags cuda`) **must contain #1927 (Whisper turbo in float16 on this card) and #1929 (Qwen3-ASR's whole
+  encoder on CUDA)**; both are merged.
+- **Session B, the CPU cells, then the 8-thread passes:** once the second CPU fix has merged (it spreads the one-core steps of Whisper's encoder over the cores), or from 09:00 PST on 2026-12-19 without it. The
+  results say whether it is in. The build is untagged.
+
+Each cell's four passes stay in one session. Session A may be graded and published first.
+
+## The six graded cells, each goinfer, peer, peer, goinfer, in this order
+
+| backend | model | goinfer's precision | the peer's | expected r, from earlier records |
+|---|---|---|---|---|
+| CUDA | Whisper small | float32 | f16 | 0.35 |
+| CUDA | Whisper large-v3-turbo | **f16**, encoder and decoder | f16 | 0.5 |
+| CUDA | Qwen3-ASR 0.6B, **`--ctx 4096`** | int4 decoder, int8 head, float32 encoder | BF16 | 1.4 or more |
+| CPU | Whisper small | float32 | f16, 4 threads | 0.63 |
+| CPU | Qwen3-ASR 0.6B, `--ctx 4096` | int4 decoder, float32 encoder; its head is read from the log | BF16, 16 threads | 0.98 |
+| CPU | Whisper large-v3-turbo | float32 | f16, 4 threads | 1.4 with the second CPU fix, 0.92 without |
+
+**`--ctx 4096` is needed on this 8 GB card**, as in the earlier rows: at goinfer's default context the KV pool leaves Qwen3-ASR's encoder no room and it runs on the CPU. The published row says so.
+
+**Ungraded, one pass each, after the graded cells:** Voxtral Mini 3B on CUDA (goinfer only; llama.cpp refuses its audio at default settings), and goinfer at 8 threads (`GOMAXPROCS=8`) on each CPU
+model. This box's clock collapses with 32 busy threads, goinfer's default ([why](../is-p51-asr-x86-2026-12/README.md)), so these show what the default costs here. They get
+no band and don't replace a graded row.
+
+## Rules
+
+- **Band** (IS-B6's): r = goinfer RTF ÷ peer RTF, the median of the two pairs. **AHEAD** r ≥ 1.03, **BEHIND** r ≤ 0.97, otherwise **AMBIGUOUS**; also AMBIGUOUS if an engine's two
+  passes differ by more than 5%. A WER difference over 1.0 point is called out as an accuracy difference, whatever the band.
+- **Where it ran.** A graded CUDA cell counts only if both goinfer logs say so: for Whisper, encoder and decoder on `cuda` and nothing declined, with `f16` on both halves for turbo; for Qwen3-ASR, the
+  layers, front end and projector on `cuda` throughout and all 74 requests decoded "on the resident path (prefill resident)". The preflight checks this before any graded pass and stops the run if it
+  fails. If a graded pass fails it, the cell is published as what it was and is not re-run with other flags.
+- **Void** (IS-B6's): a 1-minute load over 8.0, `MemAvailable` under the fit need plus 2 GB, over 2.0 cores of outside load, or the swap guard halting the server. A void pass runs once more after
+  its cell; both are listed, and it is never averaged.
+- **Stopping rule.** One run of each session; no re-run to move a band. A crash or an error is recorded as such. If the harness or the box fails before any graded pass of a session is read, that session
+  may start again, and the lost one is listed.
+
+## What each outcome means
+
+Each graded row enters `docs/benchmarks.md` beside the old ones, whatever its band; the old rows stay, marked with their build. A cell still BEHIND stays open as performance work; AHEAD or AMBIGUOUS
+opens nothing. No default and no guard changes.
+
+## Cost and tier
+
+- **Tier:** testing tier 2, because the numbers are published and only a served run against the peers gives them. Session A at night, session B by night or day; the void rule is the same for both.
+- **Instrument:** IS-B6's served harness. **Stopping rule:** above.
+- **Expected wall time,** from IS-B6's pass times and the fixes' records: session A about 15 minutes (preflight 2, graded cells 6, Voxtral 3, settling 4), budget 40; session B about 90 (preflight 1, graded cells 65, of
+  which turbo is 45, the 8-thread passes 14, settling 10), budget 140. A one-clip dry run goes before each.

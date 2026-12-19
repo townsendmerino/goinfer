@@ -1,0 +1,47 @@
+== clean
+--- PASS: TestQwenASRTower_matchesCPU (0.71s)
+--- PASS: TestQwenASRTower_frontDoesNotFit (8.53s)
+ok  	github.com/townsendmerino/goinfer/backend/cuda/internal/towers	9.363s
+== plant: no positions
+    qwenasr_encoder_test.go:82: 300 frames, 250 real: worst row cosine 0.982831627, under 0.9999
+    qwenasr_encoder_test.go:82: 900 frames, 850 real: worst row cosine 0.954501261, under 0.9999
+    qwenasr_encoder_test.go:82: 800 frames, 800 real: worst row cosine 0.979747352, under 0.9999
+    qwenasr_encoder_test.go:82: 100 frames, 7 real: worst row cosine 0.997164493, under 0.9999
+    qwenasr_encoder_test.go:82: 400 frames, 150 real: worst row cosine 0.948263954, under 0.9999
+--- FAIL: TestQwenASRTower_matchesCPU (0.79s)
+== plant: every batch reads the first chunks
+    qwenasr_encoder_test.go:82: 900 frames, 850 real: worst row cosine 0.141271347, under 0.9999
+    qwenasr_encoder_test.go:82: 800 frames, 800 real: worst row cosine 0.161033119, under 0.9999
+--- FAIL: TestQwenASRTower_matchesCPU (0.72s)
+== plant: no GELU after the convolutions
+    qwenasr_encoder_test.go:82: 300 frames, 250 real: worst row cosine 0.216700972, under 0.9999
+    qwenasr_encoder_test.go:82: 900 frames, 850 real: worst row cosine 0.066360252, under 0.9999
+    qwenasr_encoder_test.go:82: 800 frames, 800 real: worst row cosine 0.187339618, under 0.9999
+    qwenasr_encoder_test.go:82: 100 frames, 7 real: worst row cosine 0.070651685, under 0.9999
+    qwenasr_encoder_test.go:82: 400 frames, 150 real: worst row cosine 0.250924051, under 0.9999
+--- FAIL: TestQwenASRTower_matchesCPU (0.77s)
+== plant: no GELU in the projector
+    qwenasr_encoder_test.go:82: 300 frames, 250 real: worst row cosine 0.572887565, under 0.9999
+    qwenasr_encoder_test.go:82: 900 frames, 850 real: worst row cosine 0.483513042, under 0.9999
+    qwenasr_encoder_test.go:82: 800 frames, 800 real: worst row cosine 0.568226543, under 0.9999
+    qwenasr_encoder_test.go:82: 100 frames, 7 real: worst row cosine 0.685948103, under 0.9999
+    qwenasr_encoder_test.go:82: 400 frames, 150 real: worst row cosine 0.633574276, under 0.9999
+--- FAIL: TestQwenASRTower_matchesCPU (0.78s)
+== plant: flatten with H and W swapped
+    qwenasr_encoder_test.go:82: 300 frames, 250 real: worst row cosine -0.174583972, under 0.9999
+    qwenasr_encoder_test.go:82: 900 frames, 850 real: worst row cosine 0.028800662, under 0.9999
+    qwenasr_encoder_test.go:82: 800 frames, 800 real: worst row cosine -0.025466693, under 0.9999
+    qwenasr_encoder_test.go:82: 100 frames, 7 real: worst row cosine 0.744229451, under 0.9999
+    qwenasr_encoder_test.go:82: 400 frames, 150 real: worst row cosine 0.184351669, under 0.9999
+--- FAIL: TestQwenASRTower_matchesCPU (0.75s)
+== plant: im2col H stride off by a row
+    qwenasr_encoder_test.go:82: 300 frames, 250 real: worst row cosine 0.055822277, under 0.9999
+    qwenasr_encoder_test.go:82: 900 frames, 850 real: worst row cosine 0.121184193, under 0.9999
+    qwenasr_encoder_test.go:82: 800 frames, 800 real: worst row cosine 0.154994785, under 0.9999
+    qwenasr_encoder_test.go:82: 100 frames, 7 real: worst row cosine 0.470931021, under 0.9999
+    qwenasr_encoder_test.go:82: 400 frames, 150 real: worst row cosine 0.164965745, under 0.9999
+--- FAIL: TestQwenASRTower_matchesCPU (0.75s)
+== restored
+--- PASS: TestQwenASRTower_matchesCPU (0.65s)
+--- PASS: TestQwenASRTower_frontDoesNotFit (9.41s)
+ok  	github.com/townsendmerino/goinfer/backend/cuda/internal/towers	10.167s

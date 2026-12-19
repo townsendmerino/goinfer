@@ -602,23 +602,26 @@ func (a *metalResident) PrefillBlockRows() int {
 	return B
 }
 
-// prefillBlockBudget is the scratch one blocked pass may take: prefillBlockScratch, or less when the memory guard's budget
-// (metalMemoryCeiling, the "metal" probe the fit plan reads) leaves less after this model's need, so the need and one pass
-// stay inside that budget together. An unknown need or budget leaves prefillBlockScratch.
+// prefillBlockBudget is the scratch one blocked pass may take: prefillBlockScratch, or less when the memory guard's two limits
+// (metalLimits) leave less beside this model's need. The weights the build wrote have already left the live reading, so the part of
+// them that is certain (liveCredit) does not come off it again. A budget that credit raises stays within half of what is free, so the
+// request check, which prices a pass of this size, refuses nothing for it. An unknown need or budget leaves prefillBlockScratch.
 func (a *metalResident) prefillBlockBudget() int64 {
 	budget := int64(prefillBlockScratch)
 	if a.need == nil {
 		return budget
 	}
 	need := a.need()
-	ram, err := physicalRAM()
-	if need <= 0 || err != nil || ram == 0 {
+	fixed, live, ok := metalLimits()
+	if need <= 0 || !ok {
 		return budget
 	}
-	if ceiling := metalMemoryCeiling(ram); ceiling > 0 {
-		budget = min(budget, max(ceiling-need, 0))
+	left := fixed - need
+	if live > 0 {
+		beside := live - need
+		left = min(left, max(beside, min(beside+a.r.credit.now(), live/2)))
 	}
-	return budget
+	return min(budget, max(left, 0))
 }
 
 // PrefillScratchBytes (decoder.ResidentPrefillSubsystem) is what one batched pass over rows rows allocates.

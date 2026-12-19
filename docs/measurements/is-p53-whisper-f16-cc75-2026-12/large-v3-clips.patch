@@ -1,0 +1,68 @@
+diff --git a/backend/cuda/internal/towers/p53_holds_test.go b/backend/cuda/internal/towers/p53_holds_test.go
+new file mode 100644
+index 000000000..1fa1993fb
+--- /dev/null
++++ b/backend/cuda/internal/towers/p53_holds_test.go
+@@ -0,0 +1,62 @@
++//go:build cuda && realckpt
++
++package towers
++
++import (
++	"os"
++	"path/filepath"
++	"testing"
++
++	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
++	"github.com/townsendmerino/goinfer/internal/runtime/whisper/whisperclips"
++)
++
++func TestP53_largeV3(t *testing.T) {
++	home, _ := os.UserHomeDir()
++	const name = "whisper-large-v3"
++	data := filepath.Join(home, "goinfer-bench", "librispeech-dummy")
++	ref, err := whisperclips.Load("../../../../internal/runtime/whisper/whisperclips/testdata/" + name + ".json")
++	if err != nil {
++		t.Fatal(err)
++	}
++	refs, err := whisperclips.Refs(data)
++	if err != nil {
++		t.Fatal(err)
++	}
++	tr, err := whisper.LoadTranscriber(filepath.Join(home, "models", name))
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer tr.Close()
++	f32only := testPTX()
++	f32only.GemmF16TC80, f32only.GemmF16SM75 = nil, nil
++	for _, c := range []struct {
++		arm string
++		ptx PTX
++	}{{"f16", testPTX()}, {"f32", f32only}} {
++		before := gpuMemUsedMiB()
++		enc, err := NewAudioTower(tr.Enc, c.ptx)
++		if err != nil {
++			t.Fatalf("%s encoder: %v", c.arm, err)
++		}
++		tr.Enc.SetDevice(enc)
++		dec, err := NewWhisperDecoder(tr.Dec, c.ptx)
++		if err != nil {
++			_ = enc.Close()
++			t.Logf("%s decoder: %v", c.arm, err)
++			continue
++		}
++		if err := tr.Dec.SetDevice(dec); err != nil {
++			t.Fatal(err)
++		}
++		t.Logf("%s: encoder %s, decoder %s, %d MiB", c.arm, enc.Placement(), dec.Placement(), gpuMemUsedMiB()-before)
++		got, err := whisperclips.Transcribe(tr, data, refs, name+" "+c.arm, os.Stderr)
++		if err != nil {
++			t.Fatal(err)
++		}
++		t.Logf("%s: %s", c.arm, whisperclips.Compare(refs, ref, got))
++		_ = tr.Dec.SetDevice(nil)
++		tr.Enc.SetDevice(nil)
++		_ = enc.Close()
++	}
++}

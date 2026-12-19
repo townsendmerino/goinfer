@@ -4,10 +4,10 @@ package metal
 
 import (
 	"fmt"
-	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 
 	gpu "github.com/townsendmerino/goinfer/backend/metal/internal/gpudev"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
+	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
 
 // The recurrent checkpoint on Metal (decoder.ResidentKVSubsystem; docs/measurements/kv8a-metal-2026-10/README.md): one copy
@@ -26,23 +26,46 @@ type recurrentCkpt struct {
 	ckptDeclined          string
 }
 
-// ckptFits reports whether the guard's budget holds the load's need plus the checkpoint's bytes (residentMemoryDecline's quantities,
-// not the OS's account of free memory), and why not. A variable so a test can stand in a machine with no room.
-var ckptFits = func(m residentModel, plan metalCtxPlan, bytes int64) (bool, string) {
+// ckptFits reports whether the guard's budget holds the load's need plus the checkpoint's bytes, and why not. It is judged after the
+// build, when the weights have left the live reading, so a load that fails on that reading is judged again on the room read before
+// any buffer existed (ckptRoom). A variable so a test can stand in a machine with no room.
+var ckptFits = func(m residentModel, plan metalCtxPlan, bytes int64, room ckptRoom) (bool, string) {
 	need := residentNeedBytes(m, plan)
 	budget, ok := residentBudget()
 	if need <= 0 || !ok {
 		return true, "" // nothing to compare against, as residentMemoryDecline
 	}
-	if need+bytes > budget {
+	if need+bytes > budget && !room.holds(bytes, metalLiveAvailable()) {
 		return false, fmt.Sprintf("%.1f MiB needed beside the load's %s, over the %s budget", mib(bytes), mem.GiB(need), mem.GiB(budget))
 	}
 	return true, ""
 }
 
+// ckptRoom is what the checkpoint is judged on once the build is up.
+type ckptRoom struct {
+	before    int64 // what the guard left beside the whole load, every KV slot included, read before any buffer existed; <= 0 for none
+	step      int64 // the batched step's scratch, allocated after the checkpoint
+	unwritten int64 // the KV the build allocated, which the live reading still counts as free
+}
+
+// metalCkptRoomBefore is ckptRoom.before. It must be read before the build allocates anything.
+func metalCkptRoomBefore(m residentModel, plan metalCtxPlan, slots int) int64 {
+	ram, err := physicalRAM()
+	if err != nil || ram == 0 {
+		return 0
+	}
+	return metalMemoryCeiling(ram) - residentNeedBytes(m, plan) - metalRaisedTableBytes(m, plan, slots) - int64(max(slots, 1)-1)*metalSlotBytes(m, plan)
+}
+
+// holds reports whether bytes fit beside the load and its batched step as it was before the build, and beside what is still to be
+// written as it is now: live, 0 when unknown.
+func (c ckptRoom) holds(bytes, live int64) bool {
+	return bytes+c.step <= c.before && (live <= 0 || bytes+c.step+c.unwritten <= live)
+}
+
 // allocRecurrentCheckpoint allocates the checkpoint once the resident is built. It keeps none, and says why on stderr, when the
 // memory guard's budget cannot also hold it.
-func (r *resident) allocRecurrentCheckpoint(m residentModel, plan metalCtxPlan) {
+func (r *resident) allocRecurrentCheckpoint(m residentModel, plan metalCtxPlan, before int64) {
 	// A model with a short-conv layer keeps none: memprice.RecurrentCheckpointBuffers prices no short-conv window, and a copy of the
 	// other layers' state alone would not restore the sequence.
 	if r.dnet == nil && r.mamba == nil || r.sconv != nil {
@@ -52,7 +75,11 @@ func (r *resident) allocRecurrentCheckpoint(m residentModel, plan metalCtxPlan) 
 	if bytes == 0 {
 		return
 	}
-	if ok, why := ckptFits(m, plan, bytes); !ok {
+	room := ckptRoom{before: before, unwritten: residentKVBytes(m, plan) + int64(r.kvSlotCount()-1)*metalSlotBytes(m, plan)}
+	if r.batchIneligible() == "" {
+		room.step = r.stepScratchBytes()
+	}
+	if ok, why := ckptFits(m, plan, bytes, room); !ok {
 		r.ckptDeclined = why
 		logs.Warnf("metal: recurrent checkpoint: none kept (%s); a reply rendered back differently re-prefills the whole prompt", why)
 		return
