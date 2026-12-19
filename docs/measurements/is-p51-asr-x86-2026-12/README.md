@@ -5,7 +5,7 @@ Exploratory profile, 2026-12-18, 12:17 to 12:27 PST, not registered: it ranks ca
 32 threads), boost on, power profile "balanced". goinfer is `34fdbbc0e` with the log-mel fix of #1910 and a phase clock
 ([`instrument.patch`](instrument.patch)), in process. It follows [IS-B6](../is-b6-audio-peers-2026-12/RESULTS.md), whose CPU rows were
 0.62 (Whisper small), 0.92 (large-v3-turbo) and 0.64 (Qwen3-ASR 0.6B) of the peer's speed. The fixes are in [`fix1-qwen-encoder.md`](fix1-qwen-encoder.md) and
-[`fix2-reuse.md`](fix2-reuse.md), with the build before it in [`fix2-whisper-encoder.md`](fix2-whisper-encoder.md).
+[`fix2-whisper-encoder.md`](fix2-whisper-encoder.md), with a build that was reversed in [`fix2-reuse.md`](fix2-reuse.md).
 
 **Answer.** Three causes, in this order:
 
@@ -85,11 +85,11 @@ It would also keep turbo's decoder at about half its memory, since that checkpoi
 
 Against whisper.cpp, after both fixes, on Whisper small:
 
-- **The encoder's scaling.** One 30 s window took whisper.cpp 1.62 s at 4 threads and 0.60 s at 16; goinfer takes about 1.0 s at 12 after fix 2 (1.54 s before). On one core the two are level.
+- **The encoder's scaling.** One 30 s window took whisper.cpp 1.62 s at 4 threads and 0.60 s at 16; goinfer takes 1.07 s at 12 after fix 2 (1.54 s before). On one core the two are level.
   goinfer starts and joins goroutines for every product and runs the attention's heads one after the other; whisper.cpp keeps its threads running through a window. Matching it would
   be worth up to about a fifth of small's time at 12 threads. That is a bound and not an estimate, and the change belongs in aikit's matrix products.
-- **The merged fix 2's speed on a machine that holds its clock.** It reuses one set of buffers a call, which takes 2.4 GB off large-v3-turbo's peak. At this box's 32 threads it is slower than the
-  code before it, and at 12 it is the fastest build tried ([`fix2-reuse.md`](fix2-reuse.md)).
+- **Reusing one set of buffers a call, on a machine that holds its clock.** At this box's 32 threads it is slower than the code before fix 2, and at 12 it is the fastest build tried. It merged on
+  2026-12-19 and was reversed the same day. Its 2.4 GB saving on large-v3-turbo's peak holds for 3 clips and not for 73 ([`fix2-reuse.md`](fix2-reuse.md)).
 - **The decoder's steps**, 28 to 30 ms each at any thread count from 4 up, against 11 to 15 ms. Most of it is the one-row products, limited by memory. 16-bit weights would take about 5 ms off.
 
 On Qwen3-ASR after fix 1: the prompt pass and the remaining encoder work, both held back by the clock.
