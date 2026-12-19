@@ -57,7 +57,17 @@ In process, turbo, 15 known clips, ten A B B A pairs each, medians. The encoder 
 
 f16 was faster in 10 of 10 pairs of each.
 
-SERVED
+Served, turbo, [`served_ab.py`](served_ab.py): ten pairs against main at `3abba979d`, each server started cold, medians. **15 clips are timed in each pass; text, tokens and segment times are compared on all 73 in the first
+pair and on the 15 in the others, and are equal in all 20 passes.** Only the average log-probabilities move, by at most 0.00073.
+
+| | main | f16 |
+|---|---|---|
+| 15 clips | 10.46 s | 5.46 s, 1.92x, faster in 10 of 10 |
+| device memory | 3,794 MiB | 2,164 MiB |
+| host memory, peak | 5,472 MiB | 5,482 MiB |
+
+The first served run (`raw/served-first.*`) read the same times, 1.915x, and a host peak of about 6,146 MiB: the load then made a second host copy of the weights, which the f16 upload no longer does. Its "equal False"
+is the log-probabilities, which that script compared as well; in the one pair whose outputs it kept, the 73 texts and tokens are equal.
 
 **large-v3 on this card:** in float32 the resident encoder and the decoder do not both fit in 8 GB (the decoder's load runs out of memory, and the server then runs it on the CPU). In f16 both are resident in 4,391 MiB. Its speed was not timed.
 

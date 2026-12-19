@@ -1,0 +1,32 @@
+immich_server
+immich_machine_learning
+immich_redis Up 5 days (healthy)
+immich_postgres Up 5 days
+0 main 10.465 s, host 5957 MiB, device 3794 MiB, load 5.56, same output True, log-probabilities within 0
+0 new 5.463 s, host 5963 MiB, device 2164 MiB, load 3.04, same output True, log-probabilities within 0.00073
+1 new 5.449 s, host 5487 MiB, device 2164 MiB, load 2.35, same output True, log-probabilities within 0.00044
+1 main 10.460 s, host 5472 MiB, device 3794 MiB, load 2.05, same output True, log-probabilities within 0
+2 main 10.460 s, host 5470 MiB, device 3794 MiB, load 1.82, same output True, log-probabilities within 0
+2 new 5.459 s, host 5483 MiB, device 2164 MiB, load 2.12, same output True, log-probabilities within 0.00044
+3 new 5.464 s, host 5487 MiB, device 2164 MiB, load 1.87, same output True, log-probabilities within 0.00044
+3 main 10.468 s, host 5472 MiB, device 3794 MiB, load 1.73, same output True, log-probabilities within 0
+4 main 10.468 s, host 5472 MiB, device 3794 MiB, load 1.61, same output True, log-probabilities within 0
+4 new 5.466 s, host 5483 MiB, device 2164 MiB, load 1.61, same output True, log-probabilities within 0.00044
+5 new 5.464 s, host 5481 MiB, device 2164 MiB, load 1.47, same output True, log-probabilities within 0.00044
+5 main 10.473 s, host 5474 MiB, device 3794 MiB, load 1.47, same output True, log-probabilities within 0
+6 main 10.462 s, host 5468 MiB, device 3794 MiB, load 1.37, same output True, log-probabilities within 0
+6 new 5.458 s, host 5479 MiB, device 2164 MiB, load 1.32, same output True, log-probabilities within 0.00044
+7 new 5.459 s, host 5477 MiB, device 2164 MiB, load 1.35, same output True, log-probabilities within 0.00044
+7 main 10.453 s, host 5472 MiB, device 3794 MiB, load 1.73, same output True, log-probabilities within 0
+8 main 10.465 s, host 5464 MiB, device 3794 MiB, load 1.57, same output True, log-probabilities within 0
+8 new 5.464 s, host 5479 MiB, device 2164 MiB, load 1.71, same output True, log-probabilities within 0.00044
+9 new 5.470 s, host 5477 MiB, device 2164 MiB, load 1.76, same output True, log-probabilities within 0.00044
+9 main 10.457 s, host 5470 MiB, device 3794 MiB, load 1.59, same output True, log-probabilities within 0
+clips compared 73 equal True ; passes that differ 0
+main / new by pair 1.915 1.920 1.916 1.916 1.915 1.917 1.917 1.915 1.915 1.912 ; median 1.916 ; new faster in 10 of 10
+immich_server
+immich_machine_learning
+immich_machine_learning Up 5 days
+immich_redis Up 5 days (healthy)
+immich_postgres Up 5 days
+immich_server Up 5 days
