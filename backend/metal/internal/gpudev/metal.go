@@ -14,6 +14,7 @@
 package gpudev
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"runtime"
@@ -501,6 +502,12 @@ func (e AllocFailure) Error() string {
 func (AllocFailure) DeviceAllocFailure() {}
 
 func (d *Device) mustBuf(line string, fileMapped bool, id objc.ID, n int, what string) Buffer {
+	return d.mustBufFor(line, fileMapped, id, n, 0, what)
+}
+
+// mustBufFor is mustBuf for a buffer longer than the bytes wanted of it: those are what the lease requests, 0 for its
+// whole length. The charge is Metal's allocatedSize either way.
+func (d *Device) mustBufFor(line string, fileMapped bool, id objc.ID, n, wanted int, what string) Buffer {
 	if id == 0 {
 		panic(AllocFailure{What: what, Bytes: n})
 	}
@@ -514,7 +521,7 @@ func (d *Device) mustBuf(line string, fileMapped bool, id objc.ID, n int, what s
 	l := d.Leaser()
 	if l != nil {
 		charged = allocated
-		release = l.Lease(fileMapped, line, length, charged)
+		release = l.Lease(fileMapped, line, cmp.Or(int64(wanted), length), charged)
 	}
 	if trace := AllocTraceForTest; trace != nil {
 		d.mu.Lock()
@@ -665,6 +672,13 @@ func (d *Device) NewBufferNoCopy(ptr unsafe.Pointer, nBytes int) Buffer {
 func (d *Device) NewBufferNoCopyOn(line string, ptr unsafe.Pointer, nBytes int) Buffer {
 	id := d.allocID(func() objc.ID { return d.id.Send(selNewBufferNoCopy, ptr, uintptr(nBytes), uintptr(0), uintptr(0)) })
 	return d.mustBuf(line, true, id, nBytes, "nocopy")
+}
+
+// NewBufferNoCopyPaddedOn is NewBufferNoCopyOn over the whole pages that hold wanted bytes from ptr: the lease requests wanted and
+// is charged the pages, as for a buffer Metal rounds up itself. The caller owns the last page to its end.
+func (d *Device) NewBufferNoCopyPaddedOn(line string, ptr unsafe.Pointer, nBytes, wanted int) Buffer {
+	id := d.allocID(func() objc.ID { return d.id.Send(selNewBufferNoCopy, ptr, uintptr(nBytes), uintptr(0), uintptr(0)) })
+	return d.mustBufFor(line, true, id, nBytes, wanted, "nocopy")
 }
 
 // ---- generic buffer verbs (any scalar element type) ----

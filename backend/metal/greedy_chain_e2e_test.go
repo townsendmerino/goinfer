@@ -6,10 +6,15 @@ import (
 	"context"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"unsafe"
 
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/goinfer/backend/metal/internal/gpudev"
 	"github.com/townsendmerino/goinfer/decoder"
 )
 
@@ -231,5 +236,266 @@ func hlrCell(t *testing.T, path string, prompt []int) {
 	// the chain serves exactly the closed steps
 	if want := len(got.ids) - got.calls; got.served != want {
 		t.Fatalf("the chain served %d forwards, want %d (%d emitted, %d open steps)", got.served, want, len(got.ids), got.calls)
+	}
+}
+
+// greedyForTest is m's greedy reply to prompt, n tokens at most.
+func greedyForTest(t *testing.T, m *decoder.Model, prompt []int, n int) []int {
+	t.Helper()
+	ch, g := m.Generate(context.Background(), prompt, n, decoder.SamplingParams{})
+	var ids []int
+	for id := range ch {
+		ids = append(ids, id)
+	}
+	if err := g.Err(); err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+	return ids
+}
+
+// TestChainEmbed_metalHoldsNoSecondTable: after a real load and its first greedy request, the greedy chain gathers from the
+// host's own int8 embedding table: the device buffer is over the table's bytes, and the request allocated no buffer its size.
+// With GOINFER_METAL_ALIAS=0 the chain copies the table, and both give the same tokens. Two models are loaded in turn and the
+// first closed while the second serves; a closed model answers with an error and a fork between requests changes nothing. A tied
+// head gathers from the LM head's buffers and its table is left where the loader put it.
+func TestChainEmbed_metalHoldsNoSecondTable(t *testing.T) {
+	requireMetal(t)
+	gguf := func(write func(string) error) func(*testing.T) string {
+		return func(t *testing.T) string {
+			p := filepath.Join(t.TempDir(), "tiny.gguf")
+			if err := write(p); err != nil {
+				t.Fatal(err)
+			}
+			return p
+		}
+	}
+	phi3, llama := gguf(decoder.WritePhi3Q4KTinyGGUFForTest), gguf(decoder.WriteLlamaQ4KTinyGGUFForTest)
+	dir := func(tied bool) func(*testing.T) string {
+		return func(t *testing.T) string { return writeMC3FixtureTied(t, 4096, tied) }
+	}
+	for _, c := range []struct {
+		name  string
+		path  func(*testing.T) string
+		quant string
+		tied  bool
+	}{
+		{"q4k gguf", phi3, "q4k", false},
+		{"q4k llama gguf", llama, "q4k", false},
+		{"int4 gguf", llama, "int4", false},
+		{"int8int8 gguf", llama, "int8int8", false},
+		{"int4 safetensors", dir(false), "int4", false},
+		{"int8int8 safetensors", dir(false), "int8int8", false},
+		{"int4 tied", dir(true), "int4", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			path := c.path(t)
+			load := func(knobs *decoder.Knobs) (*decoder.Model, *resident) {
+				t.Helper()
+				m, err := decoder.Load(path, decoder.Options{Backend: "metal", Quant: c.quant, DirectLoad: true, ResidentContext: 64,
+					ResidentKVSlots: 1, Knobs: knobs})
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { m.Close() })
+				a, ok := m.ResidentForwardForTest().(*metalResident)
+				if !ok {
+					t.Fatalf("not resident on Metal: %s", m.ResidentDecline())
+				}
+				return m, a.r
+			}
+			prompt := []int{1, 7, 3, 12, 5}
+			const n = 24
+
+			m, r := load(nil)
+			q8, _, _, ok := m.Weights().Embed.Int8()
+			if !ok {
+				t.Fatalf("the embedding table is %q, not int8", m.Weights().Embed.Kind())
+			}
+			if r.lmTied != c.tied {
+				t.Fatalf("lmTied %v, want %v", r.lmTied, c.tied)
+			}
+			var copies []gpudev.AllocTrace
+			gpudev.AllocTraceForTest = func(_ *gpudev.Device, a gpudev.AllocTrace) {
+				if !a.FileMapped && a.Length >= int64(len(q8)) && a.Length < int64(len(q8))+16384 {
+					copies = append(copies, a)
+				}
+			}
+			got := greedyForTest(t, m, prompt, n)
+			gpudev.AllocTraceForTest = nil
+			if r.chainServed == 0 {
+				t.Fatal("the greedy chain served no token, so nothing asked for the table")
+			}
+			if c.tied {
+				if r.chainEmbW != (Buffer{}) {
+					t.Error("a tied head made a gather table of its own")
+				}
+				return
+			}
+			if p := unsafe.Pointer(&r.chainEmbW.Int8s()[0]); p != unsafe.Pointer(&q8[0]) {
+				t.Errorf("the chain's table is at %p, the host's at %p: Metal holds a second copy", p, &q8[0])
+			}
+			if len(copies) != 0 {
+				t.Errorf("the first request allocated %d table-sized buffers: %+v", len(copies), copies)
+			}
+
+			off := decoder.Knobs{"GOINFER_METAL_ALIAS": "0"}
+			mc, rc := load(&off)
+			if want := greedyForTest(t, mc, prompt, n); !slices.Equal(got, want) || rc.chainServed == 0 {
+				t.Errorf("tokens %v over the shared table, %v over a copy (chain served %d)", got, want, rc.chainServed)
+			}
+
+			m2, _ := load(nil)
+			if b := greedyForTest(t, m2, prompt, n); !slices.Equal(b, got) {
+				t.Errorf("a second model's tokens %v, want %v", b, got)
+			}
+			if r.chainEmbPages == nil {
+				t.Error("the table has no mapping of its own while the model is open")
+			}
+			w, codes := m.Weights(), slices.Clone(q8)
+			if err := m.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if r.chainEmbPages != nil {
+				t.Error("Close left the table mapped")
+			}
+			if back, _, _, ok := w.Embed.Int8(); !ok || !slices.Equal(back, codes) || unsafe.Pointer(&back[0]) == unsafe.Pointer(&q8[0]) {
+				t.Error("Close did not put the table back on the heap unchanged")
+			}
+			if err := exec.Command("/usr/bin/true").Run(); err != nil {
+				t.Fatalf("a child process with the table bound: %v", err)
+			}
+			if b := greedyForTest(t, m2, prompt, n); !slices.Equal(b, got) {
+				t.Errorf("after the first model closed, the second's tokens are %v, want %v", b, got)
+			}
+			ch, g := m.Generate(context.Background(), prompt, n, decoder.SamplingParams{})
+			for range ch {
+			}
+			if g.Err() == nil {
+				t.Error("a closed model generated")
+			}
+		})
+	}
+}
+
+// TestChainEmbed_closeWhileGenerating: Close from another goroutine while the chain has command buffers in flight over the shared
+// table waits for them before the table is unmapped.
+func TestChainEmbed_closeWhileGenerating(t *testing.T) {
+	requireMetal(t)
+	path := writeMC3FixtureTied(t, 4096, false)
+	for i := range 12 {
+		m, err := decoder.Load(path, decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 1024, ResidentKVSlots: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		a, ok := m.ResidentForwardForTest().(*metalResident)
+		if !ok {
+			t.Fatalf("not resident on Metal: %s", m.ResidentDecline())
+		}
+		ch, _ := m.Generate(context.Background(), []int{1, 7, 3, 12, 5}, 900, decoder.SamplingParams{})
+		for range 2 + i { // into the chain, at a different token each time
+			if _, ok := <-ch; !ok {
+				t.Fatal("the generation ended before Close")
+			}
+		}
+		closed := make(chan error, 1)
+		go func() { closed <- m.Close() }()
+		for range ch {
+		}
+		if err := <-closed; err != nil {
+			t.Fatal(err)
+		}
+		if a.r.chainServed == 0 {
+			t.Fatal("the greedy chain served no token before Close")
+		}
+	}
+}
+
+// TestChainEmbed_cpuGoesOnAfterTheResidentCloses: -backend auto builds the resident for this load, sharing the table, then closes
+// it and serves on the CPU (autoMetalKeepsPrecision). The CPU's logits are the ones of a load that never had a resident, and a
+// model's CPU path reads the same table before and after its resident closes.
+func TestChainEmbed_cpuGoesOnAfterTheResidentCloses(t *testing.T) {
+	requireMetal(t)
+	const path = "../../testdata/deepseek-tiny" // Metal runs it at int4 whatever it is asked, which -backend auto refuses
+	load := func(backend string, auto bool) *decoder.Model {
+		t.Helper()
+		m, err := decoder.Load(path, decoder.Options{Backend: backend, BackendAuto: auto, Quant: "int8int8", DirectLoad: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { m.Close() })
+		return m
+	}
+	logits := func(m *decoder.Model) []float32 {
+		t.Helper()
+		c, out := m.NewCache(0), []float32(nil)
+		for _, id := range []int{1, 7, 3, 12, 5} {
+			var err error
+			if out, err = m.ForwardForTest(id, c); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return slices.Clone(out)
+	}
+	want := logits(load("cpu", false))
+
+	m := load("metal", false)
+	a, ok := m.ResidentForwardForTest().(*metalResident)
+	if !ok || a.r.chainEmbPages == nil {
+		t.Fatalf("this load builds no resident that shares the table (%s), so it cannot show the fallback", m.ResidentDecline())
+	}
+	if !slices.Equal(logits(m), want) {
+		t.Error("the CPU path over the shared table differs from a CPU load")
+	}
+	if err := a.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(logits(m), want) {
+		t.Error("the CPU path differs after the resident closed")
+	}
+
+	auto := load("metal", true)
+	if auto.ResidentForwardForTest() != nil || !strings.Contains(auto.ResidentDecline(), "re-quantize") {
+		t.Fatalf("-backend auto did not close a built resident: %q", auto.ResidentDecline())
+	}
+	if !slices.Equal(logits(auto), want) {
+		t.Error("the CPU path after -backend auto closed the resident differs from a CPU load")
+	}
+}
+
+// TestMapInt8_movesTheTableAndBack: the codes, scales and shape are unchanged by the move and by the way back, the mapped codes
+// start whole pages, and a matrix of another kind is left alone.
+func TestMapInt8_movesTheTableAndBack(t *testing.T) {
+	const rows, cols = 301, 64 // not a whole number of pages
+	q8, scales := make([]int8, rows*cols), make([]float32, rows)
+	for i := range q8 {
+		q8[i] = int8(i*7 + i/251)
+	}
+	for i := range scales {
+		scales[i] = float32(i) / 3
+	}
+	want := slices.Clone(q8)
+	w := linalg.WrapInt8(q8, scales, rows, cols, true)
+	same := func(when string) {
+		t.Helper()
+		got, sc, w8a8, ok := w.Int8()
+		if !ok || !w8a8 || !slices.Equal(got, want) || !slices.Equal(sc, scales) || w.Rows() != rows || w.Cols() != cols {
+			t.Errorf("%s the table is not the loader's", when)
+		}
+	}
+	pages, err := mapInt8(&w)
+	if err != nil || pages == nil {
+		t.Fatalf("mapInt8: %d bytes, %v", len(pages), err)
+	}
+	same("mapped,")
+	got, _, _, _ := w.Int8()
+	if p := os.Getpagesize(); unsafe.Pointer(&got[0]) != unsafe.Pointer(&pages[0]) || uintptr(unsafe.Pointer(&pages[0]))%uintptr(p) != 0 || len(pages)%p != 0 {
+		t.Errorf("the codes do not start whole pages: %p in %p + %d", &got[0], &pages[0], len(pages))
+	}
+	unmapInt8(&w, pages)
+	same("unmapped,")
+
+	f := linalg.WrapF32(make([]float32, 8), 2, 4)
+	if pages, err := mapInt8(&f); pages != nil || err != nil {
+		t.Errorf("an f32 table was mapped: %d bytes, %v", len(pages), err)
 	}
 }

@@ -800,6 +800,10 @@ func (r *resident) Close() error {
 		r.d.ReleaseAll()     // every MTLBuffer
 		r.d.ReleaseObjects() // command queue, ~40 pipelines, 1-2 libraries, and the MTLDevice
 	}
+	if r.chainEmbPages != nil { // after ReleaseAll: a buffer is over them
+		unmapInt8(r.embed, r.chainEmbPages)
+		r.chainEmbPages = nil
+	}
 	return nil
 }
 

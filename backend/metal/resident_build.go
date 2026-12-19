@@ -1469,5 +1469,6 @@ func (b *residentBuild) finish() error {
 	r.allocRecurrentCheckpoint(m, b.plan, b.ckptBefore) // the recurrent checkpoint, once the KV and scratch are up (recurrent_checkpoint.go)
 	r.buildBatch()                                      // the batched decode step, when this resident can run one (batch.go)
 	r.credit = newLiveCredit(r, metalMoESlotsFromEnv(m, b.plan))
+	r.shareChainEmbed(m) // last: nothing after it may fail the build
 	return nil
 }

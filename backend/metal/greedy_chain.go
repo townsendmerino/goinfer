@@ -7,6 +7,7 @@ import (
 	"math"
 	"runtime"
 	"sync"
+	"unsafe"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
@@ -26,12 +27,13 @@ type chainState struct {
 	// chainSlot is the open chain's KV slot; chainEnd, written by the chain's goroutine, is where its caller's sequence ends.
 	chainSlot, chainEnd int
 	// The untied head's gather table: the int8 embedding table on the device, made the first time a chain is asked for
-	// (chainEmbedTable), aliased from the .giw mapping where it can be.
+	// (chainEmbedTable), over the host's table where it can be.
 	chainEmbMu           sync.Mutex
 	chainEmbTried        bool
 	chainEmbW, chainEmbS Buffer
 	chainEmbWhy          string
 	chainEmbBase         int64
+	chainEmbPages        []byte // the host table's own mapping (shareChainEmbed), which chainEmbedTable binds; nil copies the table
 	chainEmbGuardOff     bool
 	chainGW, chainGS     Buffer
 	// The sampled chain's own gumbel uniforms and double-buffered logits rows.
@@ -48,7 +50,7 @@ type chainState struct {
 // for the host (completion, the logits, the decoder's argmax, the embedding, the commit). For greedy decoding the pick needs
 // no host: each chained command buffer ends with the fused argmax head ForwardArgmax uses (gemv_w8a8_amax then
 // argmax_finish, writing a 4-byte id) and starts with embed_gather_i8, which writes that id's embedding into r.x from the
-// int8 embedding table on the device (chainEmbedTable: the LM-head buffers for a tied head, else a copy made on first use).
+// int8 embedding table on the device (chainEmbedTable: the LM-head buffers for a tied head, else the host's table, bound on first use).
 // So t+1 can be committed before t finishes, and the queue runs it right after.
 //
 // In flight: chainNext commits the buffer after the newest before it waits for the oldest, so the next token is always
@@ -119,10 +121,12 @@ func (r *resident) greedyChainWhyNot() string {
 
 // chainEmbedTable is the int8 table and per-row scales the chain gathers the next token's embedding from, or why there
 // is none. A tied head's LM-head buffers are the embedding table. Otherwise the table is put on the device the first
-// time a chain is asked for (never for a resident that only samples) and kept until Close. It is priced first against
+// time a chain is asked for (never for a resident that only samples) and kept until Close: over the host's own bytes
+// where the build shared them (shareChainEmbed) or the .giw mapping holds them, else a copy. It is priced first against
 // the memory guard's budget, on top of the build's own price, and against the memory available now. The price is the
-// whole table even where it aliases the .giw mapping, because Metal wires the pages a command buffer touches, which is
-// why the guard counts every weight. A table that does not fit declines the chain, and decode keeps the full-logits path.
+// whole table in every case, because Metal wires the pages a command buffer touches; for a shared table that counts
+// twice what the build's price has as the host copy. A table that does not fit declines the chain, and decode keeps the
+// full-logits path.
 func (r *resident) chainEmbedTable() (Buffer, Buffer, string) {
 	if r.lmTied {
 		return r.lmW, r.lmS, ""
@@ -137,6 +141,21 @@ func (r *resident) chainEmbedTable() (Buffer, Buffer, string) {
 		}
 	}
 	return r.chainEmbW, r.chainEmbS, r.chainEmbWhy
+}
+
+// shareChainEmbed gives an untied model's int8 embedding table a mapping of its own, so chainEmbedTable binds the table the host
+// reads rather than copying it. A table in .giw bytes is left there: it binds from the file's mapping, and moving it would add its
+// bytes to the process. GOINFER_METAL_ALIAS=0 keeps the copy. It replaces the model's table, so only the build calls it, as its
+// last step; Close puts the table back.
+func (r *resident) shareChainEmbed(m residentModel) {
+	w := m.Weights()
+	if giw := len(w.Backing) > 0 && !w.HasSharedGGUFMap(); giw || r.lmTied || m.GiwPath() != "" || modelKnob(m, "GOINFER_METAL_ALIAS") == "0" || r.greedyChainWhyNot() != "" {
+		return
+	}
+	var err error
+	if r.chainEmbPages, err = mapInt8(r.embed); err != nil {
+		logs.Warnf("metal: the greedy chain will copy the embedding table: %v", err)
+	}
 }
 
 func (r *resident) buildChainEmbed() (w, s Buffer, why string) {
@@ -168,6 +187,10 @@ func (r *resident) buildChainEmbed() (w, s Buffer, why string) {
 			w, s, why = Buffer{}, Buffer{}, fmt.Sprintf("allocating the untied head's device embedding table failed: %v", p)
 		}
 	}()
+	if r.chainEmbPages != nil {
+		w = r.d.NewBufferNoCopyPaddedOn(mem.LineDense, unsafe.Pointer(&r.chainEmbPages[0]), len(r.chainEmbPages), len(q8))
+		return w, NewBufferFloatsOn(mem.LineDense, r.d, sc), ""
+	}
 	var err error
 	if w, s, err = int8BufAOn(mem.LineDense, r.d, r.alias, r.embed); err != nil {
 		return Buffer{}, Buffer{}, err.Error()
