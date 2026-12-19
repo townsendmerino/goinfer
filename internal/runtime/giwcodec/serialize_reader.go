@@ -20,6 +20,8 @@ type Reader struct {
 	Arch     *darch.Architecture
 	Scan     bool
 	F32Kind1 bool
+
+	Phi3WindowDefaulted bool // the head's config recorded no sliding window and got the released one (phi3WindowConfig)
 }
 
 // OpensCopiedF32 reports whether a bundle's first weight record, the embedding, is a kind-1 matrix. A quant bundle's embedding is

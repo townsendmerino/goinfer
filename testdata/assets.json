@@ -167,6 +167,7 @@
       ],
       "used_by": [
         "TestPhi3GGUFReal_gate",
+        "TestPhi3GGUFWindow_real",
         "TestQ4KLane_realPhi3NonInferiority"
       ]
     },

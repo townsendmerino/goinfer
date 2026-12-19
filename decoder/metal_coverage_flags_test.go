@@ -27,12 +27,9 @@ func TestMetalCoverageFlags(t *testing.T) {
 	}{
 		{"qwen3", os.ExpandEnv("$HOME/models/qwen3-1.7b-q8_0.gguf"), true, false, 0},
 		{"qwen3-safetensors", os.ExpandEnv("$HOME/models/qwen3-1.7b-bf16"), true, false, 0},
-		// Phi-3-mini-4k: the safetensors config.json declares sliding_window: 2047, which
-		// phi3Architecture now honours. The released GGUF conversion DROPS the
-		// phi3.attention.sliding_window key entirely (verified by reading the file's metadata:
-		// no key matching "sliding"), so that file honestly declares no window and stays
-		// full-attention. The two paths legitimately differ — this pins that asymmetry.
-		{"phi3", os.ExpandEnv("$HOME/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf"), false, false, 0},
+		// Phi-3-mini-4k was trained with a 2,047-token window. The safetensors config.json declares it; this GGUF
+		// conversion dropped the key, and the reader fills it back in (config.DefaultPhi3Window).
+		{"phi3", os.ExpandEnv("$HOME/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf"), false, false, 2047},
 		{"phi3-safetensors", os.ExpandEnv("$HOME/models/phi3-mini-4k"), false, false, 2047},
 	}
 	for _, c := range cases {
@@ -98,12 +95,6 @@ func TestMetalCoverageFlags(t *testing.T) {
 			}
 			if !elig {
 				t.Errorf("  DecodeRunnerEligible=false — Metal would NEVER build a resident for %s", c.family)
-			}
-			// The GGUF/safetensors window asymmetry is real, not a bug: the released GGUF
-			// conversion drops the sliding_window key, so each file gets what it declares.
-			if c.family == "phi3" {
-				t.Logf("  note: full attention because this GGUF carries no phi3.attention.sliding_window " +
-					"key (the conversion dropped it); the safetensors sibling declares 2047 and windows.")
 			}
 		})
 	}
