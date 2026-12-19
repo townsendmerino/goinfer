@@ -471,6 +471,69 @@ goinfer also saves prompt KV in host memory, and limits it to a tenth of RAM (1,
 - **goinfer runs again in the same session**, built from the queued tree's HEAD, because a ratio needs both sides from one session. No
   number from 2026-12-17 is paired with one from this run.
 
+### Amendment, 2026-12-19: the Ryzen 9 5900XT machine (the x86 CPU cells), before its first timed cell
+
+Written before any timed cell; nothing here changes a band, a bar or a guard. `run-x86.sh` is the job. It has not run: it needs clock
+boost off, which only the maintainer switches. The script reads `/sys/devices/system/cpu/cpufreq/boost`, refuses to start unless it
+is 0 (exit 78, nothing loaded), and never writes it. It also reads it every 5 seconds; one reading that is not 0 fails the job and voids every cell.
+
+**Cells.** 0.5B, 1.5B and Phi-3 mini (`q4k`); first token at 512 and 3,900 tokens, decode at 128 and 3,900; goinfer, Ollama, llama.cpp.
+Plus the bridge (1.5B decode at 128 on Ollama 0.32.5, reported, not graded). The table's 7B and gpt-oss 20B cells for this machine are not
+in this job and stay owed.
+
+**The machine.** AMD Ryzen 9 5900XT (16 cores, 32 threads), governor `powersave` (amd-pstate-epp), 64 GB of DDR4 at 2,133 MT/s, Linux
+7.3.4. The published x86 rows were read on a Ryzen 7 3700X, and this
+machine's own figures from before 2026-12-12 19:40 PST with the memory at 3,600 MT/s, so no figure here is set beside either.
+
+**Pins.** The script checks the sha256 of every binary and checkpoint and stops on any other.
+
+| what | version |
+|---|---|
+| goinfer | v0.27.0 (`3e61316ee`), aikit v2.2.1, `CGO_ENABLED=0`, the CPU server |
+| Ollama | 0.40.24, the release archive (its digest matches the published one) |
+| llama.cpp | v1.2.0 (`7b923e60a`), built here for the CPU only: `GGML_CUDA=OFF`, `GGML_NATIVE=ON`, OpenMP, GNU 16.2.1 |
+| bridge | Ollama 0.32.5 |
+| harness | `bench-peer-suite` at `362ed3afb` |
+
+- **Newer peers than the other machines' rows.** The registration takes each peer's latest release on the day a machine runs. The
+  CUDA and Metal rows used Ollama 0.40.22 and llama.cpp v1.1.1, so a peer's rows are not comparable across machines.
+- **Checkpoints:** the two Qwen2.5-Coder `Q4_K_M` files and Phi-3 mini's `q4` file, from local NVMe, the same to every engine (goinfer at
+  `int4`, Phi-3 mini at `q4k`). Ollama's stored copies hold the same metadata and tensors as those files: 291, 339 and 195 tensors
+  compared, none different.
+
+**How the cells run.** `bench-peer-suite` at its defaults (amendment of 2026-12-14), each engine at its default thread count, with three settings of this machine:
+
+- **`-load-cap 8`.** The registered rule voids a cell that starts above half the cores, 8.0 here. The harness took half the logical CPUs,
+  16 on this machine. The flag is new in `362ed3afb`; a start above the cap waits and is re-run in place.
+- **The GPU is hidden with two variables,** `CUDA_VISIBLE_DEVICES=-1` and `GGML_VK_VISIBLE_DEVICES=-1`. With the first alone Ollama 0.40.24 still
+  found the card through Vulkan. It placed nothing on it, because the harness also asks for zero GPU layers, and with both variables
+  each Ollama reports the CPU only. The job fails if any Ollama log names another device.
+- **The photo server on this machine is paused** for the job and resumed on any exit, as in the CUDA cells.
+
+**Fit checks** (context 4,096, by day, untimed, on a busy machine with boost on; their speeds are not recorded). Every load was admitted and answered at 128
+and 3,900 tokens (150 and 3,952 sent; Phi-3 mini 129 and 3,930), and no process swapped ([`x86-fit-checks/`](x86-fit-checks/)). Peak resident memory, one prompt of each depth:
+
+| | goinfer's plan (weights + KV) | goinfer | Ollama | llama.cpp |
+|---|---:|---:|---:|---:|
+| 0.5B | 0.33 + 0.05 GiB | 605 MiB | 643 MiB | 679 MiB |
+| 1.5B | 1.12 + 0.11 GiB | 1,547 MiB | 1,337 MiB | 1,937 MiB |
+| Phi-3 mini | 2.29 + 1.50 GiB | 7,035 MiB | 5,515 MiB | 6,732 MiB |
+
+goinfer's decode path reads `cpu` for all three. 62 GiB is installed, so no load is near its limit. The peers also save finished prompts'
+KV in host memory, up to 8,192 MiB; that fits here, so the limit set on the M1 Pro for Phi-3 mini is not used.
+
+**Phi-3 mini at 3,900 tokens: full attention on every engine.** The file omits the model's 2,047-token window. goinfer v0.27.0 therefore runs it
+with full attention; `main` applies the window since #1939, and the registered build is not changed. The peers do the same: Ollama's log reads
+`n_swa = 0`, and llama.cpp v1.2.0 sets no window without the metadata key. (A llama.cpp build of August 2024 did apply one by default; the two releases
+used in this campaign do not.) Asked about a real text of 3,244 tokens, all three engines return a string of digits. So the speed
+comparison is like for like and the cell stays, under these limits:
+
+- its rows are labelled "full attention; the file omits the 2,047-token window, and replies break down at this length";
+- none of them is set beside a figure from a goinfer build that applies the window.
+
+**Wall time and stopping.** About 55 minutes, at most 75: 32 minutes of cells (from the December boost-off runs of the same models),
+waits for the 1-minute load to fall under 8 between servers, the preflight and the bridge. A void cell is re-run in place and listed. The bands, bars and grader are the registration's.
+
 ## Results
 
 ### RTX 2070 SUPER (8 GB), CUDA, 2026-12-13 (driver 620.70.06, Ryzen 9 5900XT, memory at 2,133 MT/s, boost on)
