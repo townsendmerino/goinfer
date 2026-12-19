@@ -40,7 +40,8 @@ func TestCkptFits_liveMemoryCountsTheWeightsOnce(t *testing.T) {
 	for _, fx := range kv8aFixtures {
 		t.Run(fx, func(t *testing.T) {
 			load := func() (*metalResident, *decoder.Model) {
-				m, err := decoder.Load(filepath.Join("../../testdata", fx), decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 4096, ResidentKVSlots: 2})
+				m, err := decoder.Load(filepath.Join("../../testdata", fx), decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 4096, ResidentKVSlots: 2,
+					ResidentMoEStep: true, ResidentRecurrentStep: true})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -93,7 +94,7 @@ func TestCkptFits_liveMemoryCountsTheWeightsOnce(t *testing.T) {
 // fallen by dropped of its weights, and rest of its need is still to be written.
 func blockOnMachine(t *testing.T, weights, rest, left, dropped int64) *metalResident {
 	_, r := mc3FixtureResident(t, 2, 2048)
-	r.d.NewBufferBytesOn(mem.LineDense, int(weights))
+	r.d.NewBufferBytesOn(mem.LineDense, int(weights-r.credit.written)) // beside the fixture's own
 	r.credit = newLiveCredit(r, 0)
 	r.credit.built = r.credit.built.Add(-time.Minute)
 	prev := metalLiveAvailable
