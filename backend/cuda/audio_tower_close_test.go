@@ -309,6 +309,7 @@ type heldoutRow struct {
 	Name     string       `json:"name"`
 	Arm      string       `json:"arm"`
 	Text     string       `json:"text"`
+	Language string       `json:"language"` // the token, "<|en|>"
 	Segments []heldoutSeg `json:"segments"`
 	Spans    []vad.Span   `json:"spans,omitempty"`
 	Windows  []heldoutWin `json:"windows"`
@@ -322,6 +323,7 @@ type heldoutWin struct {
 	Skipped  bool    `json:"skipped,omitempty"`
 	Prompt   int     `json:"prompt"`
 	Logprob  float64 `json:"logprob"`
+	NoSpeech float64 `json:"no_speech"`
 }
 
 // samples builds it's audio. The noise is uniform in [-Amp, Amp] from the LCG x = x*1664525 + 1013904223.
@@ -439,9 +441,9 @@ func TestVAD_heldoutArms(t *testing.T) {
 			}
 			row.Ms = time.Since(start).Milliseconds()
 			for _, w := range r.Windows {
-				row.Windows = append(row.Windows, heldoutWin{w.Seek, len(w.Attempts), w.Skipped, w.PromptLen, w.AvgLogprob})
+				row.Windows = append(row.Windows, heldoutWin{w.Seek, len(w.Attempts), w.Skipped, w.PromptLen, w.AvgLogprob, w.NoSpeechProb})
 			}
-			row.Text = strings.TrimSpace(tr.Text(r.Tokens))
+			row.Text, row.Language = strings.TrimSpace(tr.Text(r.Tokens)), r.Language
 			for _, s := range r.Segments {
 				row.Segments = append(row.Segments, heldoutSeg{s.Start, s.End, strings.TrimSpace(tr.Text(s.Tokens)), s.Tokens})
 			}

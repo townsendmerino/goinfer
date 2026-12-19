@@ -308,3 +308,60 @@ func TestTranscribe_speechKeep(t *testing.T) {
 		t.Error("a negative SpeechKeep was accepted")
 	}
 }
+
+// Through TranscribeWith: with no language given, spans are decoded in the language of the uncut clip, detected once on the window
+// the loop starts with when it has no spans, or, when that holds no speech, on the uncut clip from the speech on.
+func TestTranscribe_speechLanguage(t *testing.T) {
+	const sec = SampleRate
+	tr, _ := tinyTS(t)
+	tr.Gen.LangToID = map[string]int{}
+	for i := range 40 {
+		tr.Gen.LangToID[LanguageToken(string([]rune{'a' + rune(i/26), 'a' + rune(i%26)}))] = 150 + i
+	}
+	run := func(x []float32, o TranscribeOptions) *LongResult {
+		t.Helper()
+		r, err := tr.TranscribeWith(x, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	x := noise(70*sec, -20, 3)
+	feats, T, err := tr.clipFeatures(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enc, err := tr.Enc.Forward(Window(feats, tr.Mels, T, 4000, WindowFrames))
+	if err != nil {
+		t.Fatal(err)
+	}
+	late, _, err := tr.Dec.Detect(enc, tr.Gen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	quiet := slices.Concat(make([]float32, 35*sec), x[:20*sec])
+	for _, c := range []struct {
+		name  string
+		x     []float32
+		spans []Span
+		want  string
+	}{
+		{"speech in the first window", x, []Span{{20 * sec, 22 * sec}, {45 * sec, 50 * sec}}, run(x, TranscribeOptions{SkipSilence: true}).Language},
+		{"silence first", quiet, []Span{{36 * sec, 37 * sec}, {50 * sec, 52 * sec}}, run(quiet, TranscribeOptions{SkipSilence: true}).Language},
+		{"no speech in the first window", x, []Span{{40 * sec, 42 * sec}}, late},
+	} {
+		o := TranscribeOptions{SkipSilence: true, Speech: c.spans, SpeechSplit: 2 * sec}
+		got := run(c.x, o)
+		joined := run(c.x[c.spans[0].Start:c.spans[0].End], TranscribeOptions{SkipSilence: true}).Language
+		if joined == c.want {
+			t.Errorf("%s: the cut speech is detected as %s too: the case shows nothing", c.name, joined)
+		}
+		if got.Language != c.want {
+			t.Errorf("%s: language %s, want the uncut clip's, %s", c.name, got.Language, c.want)
+		}
+		o.Language = c.want[2 : len(c.want)-2]
+		if named := run(c.x, o); !slices.Equal(got.Tokens, named.Tokens) {
+			t.Errorf("%s: tokens %v, want those with the language named, %v", c.name, got.Tokens, named.Tokens)
+		}
+	}
+}
