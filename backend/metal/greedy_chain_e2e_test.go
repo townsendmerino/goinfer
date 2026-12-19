@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"unsafe"
 
@@ -406,6 +407,58 @@ func TestChainEmbed_closeWhileGenerating(t *testing.T) {
 		if a.r.chainServed == 0 {
 			t.Fatal("the greedy chain served no token before Close")
 		}
+	}
+}
+
+// TestChainEmbed_cpuGoesOnAfterTheResidentCloses: -backend auto builds the resident for this load, sharing the table, then closes
+// it and serves on the CPU (autoMetalKeepsPrecision). The CPU's logits are the ones of a load that never had a resident, and a
+// model's CPU path reads the same table before and after its resident closes.
+func TestChainEmbed_cpuGoesOnAfterTheResidentCloses(t *testing.T) {
+	requireMetal(t)
+	const path = "../../testdata/deepseek-tiny" // Metal runs it at int4 whatever it is asked, which -backend auto refuses
+	load := func(backend string, auto bool) *decoder.Model {
+		t.Helper()
+		m, err := decoder.Load(path, decoder.Options{Backend: backend, BackendAuto: auto, Quant: "int8int8", DirectLoad: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { m.Close() })
+		return m
+	}
+	logits := func(m *decoder.Model) []float32 {
+		t.Helper()
+		c, out := m.NewCache(0), []float32(nil)
+		for _, id := range []int{1, 7, 3, 12, 5} {
+			var err error
+			if out, err = m.ForwardForTest(id, c); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return slices.Clone(out)
+	}
+	want := logits(load("cpu", false))
+
+	m := load("metal", false)
+	a, ok := m.ResidentForwardForTest().(*metalResident)
+	if !ok || a.r.chainEmbPages == nil {
+		t.Fatalf("this load builds no resident that shares the table (%s), so it cannot show the fallback", m.ResidentDecline())
+	}
+	if !slices.Equal(logits(m), want) {
+		t.Error("the CPU path over the shared table differs from a CPU load")
+	}
+	if err := a.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(logits(m), want) {
+		t.Error("the CPU path differs after the resident closed")
+	}
+
+	auto := load("metal", true)
+	if auto.ResidentForwardForTest() != nil || !strings.Contains(auto.ResidentDecline(), "re-quantize") {
+		t.Fatalf("-backend auto did not close a built resident: %q", auto.ResidentDecline())
+	}
+	if !slices.Equal(logits(auto), want) {
+		t.Error("the CPU path after -backend auto closed the resident differs from a CPU load")
 	}
 }
 

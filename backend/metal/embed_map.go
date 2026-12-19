@@ -42,7 +42,9 @@ func mapInt8(w *linalg.WeightMat) ([]byte, error) {
 }
 
 // unmapInt8 puts w's codes back on the heap and releases mapInt8's pages, so w outlives the resident that shared it: a model whose
-// resident closes may go on on the CPU.
+// resident closes may go on on the CPU. Nothing may be reading w: a resident closes only inside Load, before the model is handed
+// out, or in Model.Close, once every call in flight has ended. The heap copy follows the release of the resident's own buffers;
+// if even that cannot be had, the Go runtime ends the process, as for any other allocation.
 func unmapInt8(w *linalg.WeightMat, pages []byte) {
 	q8, scales, w8a8, _ := w.Int8()
 	*w = linalg.WrapInt8(slices.Clone(q8), scales, w.Rows(), w.Cols(), w8a8)
