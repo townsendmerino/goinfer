@@ -106,11 +106,3 @@ func (t *QwenASRTower) Layers(h []float32, n, window int) (out []float32, err er
 
 // Close frees the layers' device memory; a Layers after it is an error.
 func (t *QwenASRTower) Close() error { return t.g.Close() }
-
-// Uploaded is the bytes the constructor wrote to the device, and onClose runs once when Close has freed them.
-func (t *QwenASRTower) Uploaded(onClose func()) int64 {
-	t.g.mu.Lock()
-	defer t.g.mu.Unlock()
-	t.g.onClose = onClose
-	return t.g.uploaded
-}

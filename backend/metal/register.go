@@ -38,10 +38,10 @@ func init() {
 	embeddinggemma2.RegisterAudioAccelerator("metal", func(enc *audio.Gemma4AudioEncoder) (embeddinggemma2.AudioAccelerator, error) {
 		return towers.NewG4AAccel(enc)
 	})
-	admit := newTowerAdmission()
-	multimodal.RegisterWhisperDevice("metal", admit.whisperEncoder)
-	whisper.RegisterDevice("metal", admit.whisperDecoder)
-	multimodal.RegisterQwenASRDevice("metal", admit.qwenASREncoder)
+	admit := towers.NewAdmission(towerLimits)
+	multimodal.RegisterWhisperDevice("metal", admit.WhisperEncoder)
+	whisper.RegisterDevice("metal", admit.WhisperDecoder)
+	multimodal.RegisterQwenASRDevice("metal", admit.QwenASREncoder)
 	multimodal.RegisterGemma4Tower("metal", func(enc *vision.Gemma4Encoder) (multimodal.Gemma4TowerAccelerator, error) {
 		return towers.NewG4VAccel(enc)
 	})

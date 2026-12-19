@@ -1,20 +1,19 @@
 //go:build darwin
 
-package metal
+package towers
 
 import (
 	"testing"
 	"time"
 
 	gpu "github.com/townsendmerino/goinfer/backend/metal/internal/gpudev"
-	"github.com/townsendmerino/goinfer/backend/metal/internal/towers"
 	"github.com/townsendmerino/goinfer/internal/audio"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
 )
 
-// testAdmission is a towerAdmission over a stated fixed cap and live reading, counting what the process holds from here on.
-func testAdmission(t *testing.T, fixed, live *int64) *towerAdmission {
+// testAdmission is a Admission over a stated fixed cap and live reading, counting what the process holds from here on.
+func testAdmission(t *testing.T, fixed, live *int64) *Admission {
 	t.Helper()
 	d, err := gpu.CreateSystemDefaultDevice()
 	if err != nil {
@@ -22,12 +21,11 @@ func testAdmission(t *testing.T, fixed, live *int64) *towerAdmission {
 	}
 	d.ReleaseObjects()
 	base, _ := deviceHeld()
-	a := newTowerAdmission()
+	a := NewAdmission(func() (int64, int64, bool) { return *fixed, *live, true })
 	a.held = func() (int64, bool) {
 		h, ok := deviceHeld()
 		return h - base, ok
 	}
-	a.limits = func() (int64, int64, bool) { return *fixed, *live, true }
 	clock := time.Now()
 	a.now = func() time.Time { return clock }
 	a.sleep = func(d time.Duration) { clock = clock.Add(d) }
@@ -36,13 +34,12 @@ func testAdmission(t *testing.T, fixed, live *int64) *towerAdmission {
 
 func tinyWhisper(t *testing.T) (*audio.WhisperEncoder, *whisper.Decoder) {
 	t.Helper()
-	const dir = "../../testdata/whisper-tiny-rand"
-	enc, err := audio.LoadWhisperEncoder(dir)
+	enc, err := audio.LoadWhisperEncoder(tinyWhisperDir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { enc.Close() })
-	dec, err := whisper.Load(dir)
+	dec, err := whisper.Load(tinyWhisperDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,9 +50,9 @@ func tinyWhisper(t *testing.T) (*audio.WhisperEncoder, *whisper.Decoder) {
 const plenty = int64(1) << 40
 
 // loadedEncoder admits enc with memory to spare and returns its weights' bytes and what the process then holds.
-func loadedEncoder(t *testing.T, a *towerAdmission, enc *audio.WhisperEncoder) (dev audio.WhisperDevice, weights, held int64) {
+func loadedEncoder(t *testing.T, a *Admission, enc *audio.WhisperEncoder) (dev audio.WhisperDevice, weights, held int64) {
 	t.Helper()
-	dev, err := a.whisperEncoder(enc)
+	dev, err := a.WhisperEncoder(enc)
 	if err != nil {
 		t.Fatalf("the encoder: %v", err)
 	}
@@ -64,52 +61,52 @@ func loadedEncoder(t *testing.T, a *towerAdmission, enc *audio.WhisperEncoder) (
 	return dev, dev.(interface{ WeightBytes() int64 }).WeightBytes(), held
 }
 
-// TestTowerAdmission_liveMemoryCountsATowerOnce: with the live reading the ceiling, an encoder's weights, which that reading already
+// TestAdmission_liveMemoryCountsATowerOnce: with the live reading the ceiling, an encoder's weights, which that reading already
 // excludes, do not come off it again. The decoder is admitted up to the byte, through the function the registry calls.
-func TestTowerAdmission_liveMemoryCountsATowerOnce(t *testing.T) {
+func TestAdmission_liveMemoryCountsATowerOnce(t *testing.T) {
 	fixed, live := plenty, plenty
 	a := testAdmission(t, &fixed, &live)
 	enc, dec := tinyWhisper(t)
 	_, weights, held := loadedEncoder(t, a, enc)
-	need := towers.WhisperDecoderBytes(dec)
+	need := WhisperDecoderBytes(dec)
 	// The encoder's activations are allocated and not yet written, so the reading has fallen by the weights alone.
 	fits := need + held - weights
 	live = fits - 1
-	if d, err := a.whisperDecoder(dec); err == nil {
+	if d, err := a.WhisperDecoder(dec); err == nil {
 		d.Close()
 		t.Errorf("a decoder of %d bytes was admitted with one byte too few", need)
 	}
 	live = fits
-	d, err := a.whisperDecoder(dec)
+	d, err := a.WhisperDecoder(dec)
 	if err != nil {
 		t.Fatalf("the decoder needs %d bytes and %d are free, %d of them for the encoder's unwritten activations, but: %v", need, live, held-weights, err)
 	}
 	d.Close()
 }
 
-// TestTowerAdmission_fixedCapSubtractsWhatIsHeld: with the fixed share of RAM the ceiling, all the process holds comes off it.
-func TestTowerAdmission_fixedCapSubtractsWhatIsHeld(t *testing.T) {
+// TestAdmission_fixedCapSubtractsWhatIsHeld: with the fixed share of RAM the ceiling, all the process holds comes off it.
+func TestAdmission_fixedCapSubtractsWhatIsHeld(t *testing.T) {
 	fixed, live := plenty, plenty
 	a := testAdmission(t, &fixed, &live)
 	enc, dec := tinyWhisper(t)
 	_, _, held := loadedEncoder(t, a, enc)
-	need := towers.WhisperDecoderBytes(dec)
+	need := WhisperDecoderBytes(dec)
 	fixed = held + need - 1
-	if d, err := a.whisperDecoder(dec); err == nil {
+	if d, err := a.WhisperDecoder(dec); err == nil {
 		d.Close()
 		t.Errorf("a decoder of %d bytes was admitted beside %d held, over a cap of %d", need, held, fixed)
 	}
 	fixed = held + need
-	d, err := a.whisperDecoder(dec)
+	d, err := a.WhisperDecoder(dec)
 	if err != nil {
 		t.Fatalf("at the cap: %v", err)
 	}
 	d.Close()
 }
 
-// TestTowerAdmission_countsWhatIsLoaded: a buffer no tower uploaded comes off both limits. The live reading may not show it: its
+// TestAdmission_countsWhatIsLoaded: a buffer no tower uploaded comes off both limits. The live reading may not show it: its
 // pages are unwritten, as a decoder's KV is before its first token.
-func TestTowerAdmission_countsWhatIsLoaded(t *testing.T) {
+func TestAdmission_countsWhatIsLoaded(t *testing.T) {
 	fixed, live := plenty, plenty
 	a := testAdmission(t, &fixed, &live)
 	d, err := gpu.CreateSystemDefaultDevice()
@@ -136,14 +133,14 @@ func TestTowerAdmission_countsWhatIsLoaded(t *testing.T) {
 	}
 }
 
-// TestTowerAdmission_waitsOutAStaleReading: a live reading taken before the encoder's upload does not exclude it, so the decoder is
+// TestAdmission_waitsOutAStaleReading: a live reading taken before the encoder's upload does not exclude it, so the decoder is
 // judged only on one that cannot be that old, and refused when that one has no room.
-func TestTowerAdmission_waitsOutAStaleReading(t *testing.T) {
+func TestAdmission_waitsOutAStaleReading(t *testing.T) {
 	fixed, live := plenty, plenty
 	a := testAdmission(t, &fixed, &live)
 	enc, dec := tinyWhisper(t)
 	_, weights, held := loadedEncoder(t, a, enc)
-	need := towers.WhisperDecoderBytes(dec)
+	need := WhisperDecoderBytes(dec)
 	fresh := need + held - weights - 1 // one byte too few
 	uploadedAt := a.now()
 	a.limits = func() (int64, int64, bool) {
@@ -152,7 +149,7 @@ func TestTowerAdmission_waitsOutAStaleReading(t *testing.T) {
 		}
 		return fixed, fresh, true
 	}
-	if d, err := a.whisperDecoder(dec); err == nil {
+	if d, err := a.WhisperDecoder(dec); err == nil {
 		d.Close()
 		t.Errorf("a decoder of %d bytes was admitted on a reading from before the encoder", need)
 	}
@@ -161,8 +158,8 @@ func TestTowerAdmission_waitsOutAStaleReading(t *testing.T) {
 	}
 }
 
-// TestTowerAdmission_closeEndsTheCredit: a closed tower's bytes are no longer counted as in the live reading, and only once.
-func TestTowerAdmission_closeEndsTheCredit(t *testing.T) {
+// TestAdmission_closeEndsTheCredit: a closed tower's bytes are no longer counted as in the live reading, and only once.
+func TestAdmission_closeEndsTheCredit(t *testing.T) {
 	fixed, live := plenty, plenty
 	a := testAdmission(t, &fixed, &live)
 	enc, _ := tinyWhisper(t)
@@ -177,5 +174,35 @@ func TestTowerAdmission_closeEndsTheCredit(t *testing.T) {
 		if a.uploaded != 0 {
 			t.Fatalf("%d bytes still counted after Close", a.uploaded)
 		}
+	}
+}
+
+// TestAdmission_aTowerClosedDuringTheWait: the wait for a fresh reading does not keep the credit of a tower that closed in it.
+func TestAdmission_aTowerClosedDuringTheWait(t *testing.T) {
+	fixed, live := plenty, plenty
+	a := testAdmission(t, &fixed, &live)
+	enc, _ := tinyWhisper(t)
+	d, err := gpu.CreateSystemDefaultDevice()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { d.ReleaseAll(); d.ReleaseObjects() }()
+	d.NewBufferLenOn(mem.LineTest, 16<<20) // unwritten, so it comes off the live reading
+	other, _ := a.held()
+	dev, _, _ := loadedEncoder(t, a, enc)
+	sleep, closed := a.sleep, false
+	a.sleep = func(w time.Duration) {
+		sleep(w)
+		closed = true
+		if err := dev.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	live = other + 1<<20
+	if err := a.admit(live - other + 1); err == nil {
+		t.Error("one byte over what is free was admitted on the credit of a closed encoder")
+	}
+	if !closed {
+		t.Error("the encoder was not closed during a wait, so this checked nothing")
 	}
 }

@@ -1,13 +1,12 @@
 //go:build darwin
 
-package metal
+package towers
 
 import (
 	"sync"
 	"time"
 
 	gpu "github.com/townsendmerino/goinfer/backend/metal/internal/gpudev"
-	"github.com/townsendmerino/goinfer/backend/metal/internal/towers"
 	"github.com/townsendmerino/goinfer/internal/audio"
 	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
 )
@@ -15,10 +14,10 @@ import (
 // liveReadingMaxAge is longer than the live reading can be out of date: macOS may serve one up to a second old (probe.Read).
 const liveReadingMaxAge = 1100 * time.Millisecond
 
-// towerAdmission admits the audio towers against the resident memory guard's limits (metalMemoryCeiling's two bounds). Its
-// readings and its clock are fields, so a test states the machine.
-type towerAdmission struct {
-	limits func() (fixed, live int64, ok bool) // the fixed share of RAM and the live available memory (0: unknown); ok false: unreadable
+// Admission admits the audio towers against the resident memory guard's two limits. Its readings and its clock are fields, so a
+// test states the machine.
+type Admission struct {
+	limits func() (fixed, live int64, ok bool) // see NewAdmission
 	held   func() (int64, bool)                // the bytes this process holds on the GPU
 	now    func() time.Time
 	sleep  func(time.Duration)
@@ -28,20 +27,10 @@ type towerAdmission struct {
 	lastUpload time.Time // when the last of them finished
 }
 
-func newTowerAdmission() *towerAdmission {
-	return &towerAdmission{limits: towerLimits, held: deviceHeld, now: time.Now, sleep: time.Sleep}
-}
-
-// towerLimits is metalMemoryCeiling's two bounds, apart.
-func towerLimits() (fixed, live int64, ok bool) {
-	ram, err := physicalRAM()
-	if err != nil || ram == 0 {
-		return 0, 0, false
-	}
-	if metalMemoryCeilingForTest > 0 {
-		return metalMemoryCeilingForTest, 0, true
-	}
-	return metalStaticCeiling(ram), metalLiveAvailable(), true
+// NewAdmission admits against limits: the fixed share of RAM this process may take, the live available memory (0: unknown), and ok
+// false when the machine's RAM is unreadable, which refuses nothing.
+func NewAdmission(limits func() (fixed, live int64, ok bool)) *Admission {
+	return &Admission{limits: limits, held: deviceHeld, now: time.Now, sleep: time.Sleep}
 }
 
 func deviceHeld() (int64, bool) {
@@ -57,7 +46,7 @@ func deviceHeld() (int64, bool) {
 // held comes off it. The live reading already excludes the pages that have been written, so inLive, the part of held known to be
 // written, does not come off it again. The rest does: an unwritten buffer, such as a decoder's KV before its first token, and
 // weights aliased from a mapped file still read as available.
-func (a *towerAdmission) budget(inLive int64) (int64, bool) {
+func (a *Admission) budget(inLive int64) (int64, bool) {
 	fixed, live, ok := a.limits()
 	if !ok {
 		return 0, false
@@ -75,71 +64,77 @@ func (a *towerAdmission) budget(inLive int64) (int64, bool) {
 
 // admit refuses a tower of need bytes that the budget does not hold. The towers' own uploads count as in the live reading only
 // once no reading can predate them, so a tower refused without that waits the remainder of liveReadingMaxAge and reads again.
-func (a *towerAdmission) admit(need int64) error {
+func (a *Admission) admit(need int64) error {
 	b, ok := a.budget(0)
-	err := towers.CheckBudget(need, b, ok)
+	err := CheckBudget(need, b, ok)
 	if err == nil {
 		return nil
 	}
-	a.mu.Lock()
-	uploaded, last := a.uploaded, a.lastUpload
-	a.mu.Unlock()
-	if uploaded == 0 {
-		return err
+	for {
+		a.mu.Lock()
+		uploaded, wait := a.uploaded, liveReadingMaxAge-a.now().Sub(a.lastUpload)
+		a.mu.Unlock()
+		if uploaded == 0 {
+			b, ok = a.budget(0)
+			return CheckBudget(need, b, ok)
+		}
+		if wait <= 0 {
+			b, ok = a.budget(uploaded)
+			return CheckBudget(need, b, ok)
+		}
+		a.sleep(wait) // then look again: a tower may have opened or closed meanwhile
 	}
-	if d := liveReadingMaxAge - a.now().Sub(last); d > 0 {
-		a.sleep(d)
-	}
-	b, ok = a.budget(uploaded)
-	return towers.CheckBudget(need, b, ok)
 }
 
-// loaded counts an admitted tower's upload until the tower is closed. The caller has not handed t out yet.
-func (a *towerAdmission) loaded(t interface{ Uploaded(onClose func()) int64 }) {
-	var n int64
-	n = t.Uploaded(func() {
+// loaded counts an admitted tower's upload until the tower is closed. The caller has not handed the tower out yet.
+func (a *Admission) loaded(g *gridVAccel) {
+	n := g.uploaded
+	g.onClose = func() {
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		a.uploaded -= n
-	})
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.uploaded += n
 	a.lastUpload = a.now()
 }
 
-func (a *towerAdmission) whisperEncoder(enc *audio.WhisperEncoder) (audio.WhisperDevice, error) {
-	if err := a.admit(towers.AudioTowerBytes(enc)); err != nil {
+// WhisperEncoder builds the device for a Whisper-style encoder (multimodal.RegisterWhisperDevice), or refuses it.
+func (a *Admission) WhisperEncoder(enc *audio.WhisperEncoder) (audio.WhisperDevice, error) {
+	if err := a.admit(AudioTowerBytes(enc)); err != nil {
 		return nil, err
 	}
-	t, err := towers.NewAudioTower(enc)
+	t, err := NewAudioTower(enc)
 	if err != nil {
 		return nil, err // not a typed nil
 	}
-	a.loaded(t)
+	a.loaded(t.g)
 	return t, nil
 }
 
-func (a *towerAdmission) whisperDecoder(dec *whisper.Decoder) (whisper.DecoderDevice, error) {
-	if err := a.admit(towers.WhisperDecoderBytes(dec)); err != nil {
+// WhisperDecoder builds the device for Whisper's decoder (whisper.RegisterDevice), or refuses it.
+func (a *Admission) WhisperDecoder(dec *whisper.Decoder) (whisper.DecoderDevice, error) {
+	if err := a.admit(WhisperDecoderBytes(dec)); err != nil {
 		return nil, err
 	}
-	t, err := towers.NewWhisperDecoder(dec)
+	t, err := NewWhisperDecoder(dec)
 	if err != nil {
 		return nil, err // not a typed nil
 	}
-	a.loaded(t)
+	a.loaded(t.g)
 	return t, nil
 }
 
-func (a *towerAdmission) qwenASREncoder(enc *audio.QwenASREncoder) (audio.QwenASRDevice, error) {
-	if err := a.admit(towers.QwenASRTowerBytes(enc)); err != nil {
+// QwenASREncoder builds the device for Qwen3-ASR's encoder layers (multimodal.RegisterQwenASRDevice), or refuses it.
+func (a *Admission) QwenASREncoder(enc *audio.QwenASREncoder) (audio.QwenASRDevice, error) {
+	if err := a.admit(QwenASRTowerBytes(enc)); err != nil {
 		return nil, err
 	}
-	t, err := towers.NewQwenASRTower(enc)
+	t, err := NewQwenASRTower(enc)
 	if err != nil {
 		return nil, err // not a typed nil
 	}
-	a.loaded(t)
+	a.loaded(t.g)
 	return t, nil
 }
