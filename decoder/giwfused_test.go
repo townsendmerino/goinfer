@@ -3,6 +3,7 @@ package decoder
 import (
 	"bytes"
 	"encoding/binary"
+	"slices"
 	"testing"
 	"unsafe"
 
@@ -272,6 +273,127 @@ func TestGIWFused_blockPaddingAtEveryAlignment(t *testing.T) {
 						t.Errorf("shape %v lead %d: scales of members %d and %d are not adjacent", shape, lead, i-1, i)
 					}
 				}
+			}
+		}
+	}
+}
+
+// int8FusedFixture is fusedFixture with every fused group int8, the first W8A8 and the second weight-only.
+func int8FusedFixture(t *testing.T) *darch.Weights {
+	t.Helper()
+	w := wideTinyLlama(t)
+	l := &w.Layers[0]
+	for i, m := range []*linalg.WeightMat{&l.QProj, &l.KProj, &l.VProj} {
+		s := synthInt8(m.Rows(), 64, float32(3+2*i))
+		q8, sc, _, _ := s.Int8()
+		*m = linalg.WrapInt8(q8, sc, m.Rows(), 64, true)
+	}
+	l.GateProj, l.UpProj = synthInt8(16, 64, 9), synthInt8(16, 64, 11)
+	return w
+}
+
+func sameInt8(t *testing.T, name string, a, b *linalg.WeightMat) {
+	t.Helper()
+	aq, as, aw, aok := a.Int8()
+	bq, bs, bw, bok := b.Int8()
+	if !aok || !bok || aw != bw || a.Rows() != b.Rows() || a.Cols() != b.Cols() || !slices.Equal(aq, bq) || !sameF32(as, bs) {
+		t.Errorf("%s: differs after the round trip", name)
+	}
+}
+
+// int8 groups get int4 groups' layout (kind 13): an exact round trip, W8A8 flag included, with each group's codes one 16-aligned run in
+// the mapping. No other target's bundle changes.
+func TestGIWFused_int8RoundTripAndAdjacency(t *testing.T) {
+	src := int8FusedFixture(t)
+	blob, err := SerializeWeightsForTarget(src, "fused8", GIWTargetMetal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	header := []byte{13, 8, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 0, 1} // kind 13, rows 8 (Q), cols 64, group 0, W8A8
+	if !bytes.Contains(blob, header) {
+		t.Fatal("no kind-13 record in a metal-target blob: the fused path did not engage")
+	}
+	view, cleanup := writeAndMap(t, blob)
+	defer cleanup()
+	got, err := LoadSerializedWeights(view)
+	if err != nil {
+		t.Fatalf("LoadSerializedWeights: %v", err)
+	}
+	gl, sl := &got.Layers[0], &src.Layers[0]
+	for name, p := range map[string][2]*linalg.WeightMat{
+		"Q": {&sl.QProj, &gl.QProj}, "K": {&sl.KProj, &gl.KProj}, "V": {&sl.VProj, &gl.VProj},
+		"Gate": {&sl.GateProj, &gl.GateProj}, "Up": {&sl.UpProj, &gl.UpProj},
+	} {
+		sameInt8(t, name, p[0], p[1])
+	}
+	for _, grp := range [][]*linalg.WeightMat{{&gl.QProj, &gl.KProj, &gl.VProj}, {&gl.GateProj, &gl.UpProj}} {
+		var end uintptr
+		for i, m := range grp {
+			q8, _, _, _ := m.Int8()
+			at := unsafe.Pointer(&q8[0])
+			if !within(at, view) || uintptr(at)%16 != 0 {
+				t.Errorf("member %d's codes are not a 16-aligned alias of the mapping", i)
+			}
+			if i > 0 && uintptr(at) != end {
+				t.Errorf("member %d does not start where member %d ends", i, i-1)
+			}
+			end = uintptr(at) + uintptr(len(q8))
+		}
+	}
+	plain, err := SerializeWeightsForTarget(src, "fused8", GIWTargetNone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tgt := range []GIWTarget{GIWTargetCUDA, GIWTargetWebGPU} {
+		if now, err := SerializeWeightsForTarget(src, "fused8", tgt); err != nil || !bytes.Equal(now, plain) {
+			t.Errorf("target %q: bytes differ from the plain target's (err %v)", tgt, err)
+		}
+	}
+	if bytes.Contains(plain, header) {
+		t.Error("a kind-13 record in a non-Metal blob")
+	}
+}
+
+// The int8 group's two blocks are padded by position, at every starting alignment, and a truncated group or one whose members disagree
+// on their kind is an error.
+func TestGIWFused_int8BlockPaddingAndRefusals(t *testing.T) {
+	for _, shape := range [][]int{{6, 3, 3}, {5, 3}, {1, 1, 1}} { // rows per member; K = 48, a multiple of 16 and not of 32
+		for lead := range 16 {
+			ms, got := make([]linalg.WeightMat, len(shape)), make([]linalg.WeightMat, len(shape))
+			var mp, gp []*linalg.WeightMat
+			for i, rows := range shape {
+				ms[i] = synthInt8(rows, 48, float32(i+1))
+				mp, gp = append(mp, &ms[i]), append(gp, &got[i])
+			}
+			w := &giwWriter{Writer: giwcodec.Writer{Target: GIWTargetMetal}}
+			w.Raw(make([]byte, lead))
+			w.FusedGroup(mp...)
+			if w.Buf[lead] != 13 {
+				t.Fatalf("shape %v: written as kind %d, want 13", shape, w.Buf[lead])
+			}
+			w.Raw([]byte{0xAB, 0xCD})
+			r := &giwReader{Reader: giwcodec.Reader{Data: w.Buf, Off: lead}}
+			if r.FusedGroup(gp...); r.Err != nil || r.Off != len(w.Buf)-2 {
+				t.Fatalf("shape %v lead %d: reader stopped at %d of %d: %v", shape, lead, r.Off, len(w.Buf)-2, r.Err)
+			}
+			for i := range got {
+				sameInt8(t, "member", &ms[i], &got[i])
+				q8, _, _, _ := got[i].Int8()
+				if at := uintptr(unsafe.Pointer(&q8[0])) - uintptr(unsafe.Pointer(&w.Buf[0])); at%16 != 0 {
+					t.Errorf("shape %v lead %d member %d: codes at blob offset %d, not 16-aligned", shape, lead, i, at)
+				}
+			}
+			for cut := lead; cut < len(w.Buf)-2; cut += 7 {
+				r := &giwReader{Reader: giwcodec.Reader{Data: w.Buf[:cut], Off: lead}}
+				if r.FusedGroup(gp...); r.Err == nil {
+					t.Fatalf("shape %v: a group cut to %d of %d bytes read without an error", shape, cut, len(w.Buf)-2)
+				}
+			}
+			mixed := bytes.Clone(w.Buf)
+			mixed[lead+14], mixed[lead+14+9] = 6, 32 // the second member's kind and group
+			r = &giwReader{Reader: giwcodec.Reader{Data: mixed, Off: lead}}
+			if r.FusedGroup(gp...); r.Err == nil {
+				t.Fatalf("shape %v: a group mixing kinds 13 and 6 read without an error", shape)
 			}
 		}
 	}

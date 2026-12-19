@@ -265,3 +265,46 @@ func TestTranscribe_speechResume(t *testing.T) {
 		t.Error("a negative SpeechResume was accepted")
 	}
 }
+
+// Through TranscribeWith, with thresholds every window falls under: Whisper's no-speech rule drops them all. SpeechKeep keeps
+// those that hold more of the spans' speech than it and sends them to the next temperature; without spans it changes nothing.
+func TestTranscribe_speechKeep(t *testing.T) {
+	const sec = SampleRate
+	tr, _ := tinyTS(t)
+	x := noise(20*sec, -20, 1)
+	logprob, noSpeech := 0.0, -1.0 // every average is under the first, every probability over the second
+	o := TranscribeOptions{SkipSilence: true, Speech: []Span{{0, 2 * sec}, {10 * sec, 14 * sec}}, SpeechSplit: sec,
+		Temperatures: []float64{0, 0.2}, LogprobThreshold: &logprob, NoSpeechThreshold: &noSpeech}
+	run := func(o TranscribeOptions) *LongResult {
+		t.Helper()
+		r, err := tr.TranscribeWith(x, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	if r := run(o); len(r.Segments) != 0 {
+		t.Fatalf("the no-speech rule kept %+v", r.Segments)
+	}
+	o.SpeechKeep = 3 * sec
+	r := run(o)
+	if len(r.Segments) == 0 || r.Segments[0].Start < 10 {
+		t.Errorf("only the second part holds over 3 s of speech; kept %+v", r.Segments)
+	}
+	for _, w := range r.Windows {
+		if kept := w.Seek == 1000; len(w.Attempts) > 0 && w.Seek <= 1000 && (w.Skipped == kept || (len(w.Attempts) == 2) != kept) {
+			t.Errorf("window at %d: skipped %v after attempts at %v", w.Seek, w.Skipped, w.Attempts)
+		}
+	}
+	o.SpeechKeep = 4 * sec
+	if r := run(o); len(r.Segments) != 0 {
+		t.Errorf("a part with exactly SpeechKeep of speech was kept: %+v", r.Segments)
+	}
+	o.Speech, o.SpeechKeep = nil, sec
+	if r := run(o); len(r.Segments) != 0 {
+		t.Errorf("without spans SpeechKeep kept %+v", r.Segments)
+	}
+	if _, err := tr.TranscribeWith(x, TranscribeOptions{SpeechKeep: -1}); err == nil {
+		t.Error("a negative SpeechKeep was accepted")
+	}
+}

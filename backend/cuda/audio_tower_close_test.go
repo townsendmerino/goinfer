@@ -419,7 +419,7 @@ func TestVAD_heldoutArms(t *testing.T) {
 				CompressionRatioThreshold: one(2.4), LogprobThreshold: one(-1), NoSpeechThreshold: one(0.6)}
 			row := heldoutRow{Name: it.Name, Arm: arm, Segments: []heldoutSeg{}}
 			if arm != "off" {
-				o.Speech, o.SpeechGap, o.SpeechSplit, o.SpeechResume = []whisper.Span{}, whisper.SampleRate, whisper.SpeechSplitPause, whisper.SpeechResumeLeft
+				o.Speech, o.SpeechGap, o.SpeechSplit, o.SpeechResume, o.SpeechKeep = []whisper.Span{}, whisper.SampleRate, whisper.SpeechSplitPause, whisper.SpeechResumeLeft, whisper.SpeechKeepOver
 				switch arm {
 				case "joined":
 					o.SpeechSplit = 0

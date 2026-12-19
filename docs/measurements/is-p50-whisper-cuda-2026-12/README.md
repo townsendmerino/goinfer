@@ -89,3 +89,5 @@ device spends idle, and how the encoder's norms (16 and 19 ms a window) divide b
 ## Fixes
 
 - [Fix 1](fix1-wide-gemm.md): the matrix product in 128x128 tiles, 1.12 times on small and 1.39 on turbo, the same output.
+- [Fix 2](fix2-logmel.md): the log-mel front end skips silence and zero weights and uses up to eight cores, 1.25 times on small and 1.16 on
+  turbo, the same output. It also has the profile after fix 1, and what is left with its expected gain.

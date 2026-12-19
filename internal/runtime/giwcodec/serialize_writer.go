@@ -130,6 +130,11 @@ func (w *Writer) F32(s []float32) {
 // kind byte is their encoding.
 func (w *Writer) F32Body(s []float32) {
 	w.U32(uint32(len(s)))
+	w.f32s(s)
+}
+
+// f32s writes s little-endian with no count.
+func (w *Writer) f32s(s []float32) {
 	if len(s) == 0 {
 		return
 	}
@@ -142,6 +147,11 @@ func (w *Writer) F32Body(s []float32) {
 
 func (w *Writer) I8(s []int8) {
 	w.U32(uint32(len(s)))
+	w.i8s(s)
+}
+
+// i8s writes s with no count.
+func (w *Writer) i8s(s []int8) {
 	if len(s) > 0 {
 		w.Raw(unsafe.Slice((*byte)(unsafe.Pointer(&s[0])), len(s)))
 	}
@@ -261,39 +271,48 @@ func (w *Writer) WeightMatKind(m *linalg.WeightMat, eligible bool) {
 	}
 }
 
-// fusedEligible reports whether ms can be written as one fused group (kind 6): a Metal-target writer, at least
-// two members, every member a canonical group-32 int4 with the same K (K%32==0, so every member's nibble bytes are a
-// multiple of 16 and the members stay 16-aligned back to back). Anything else (an absent V on a K=V layer, an int8
-// tensor, a mixed K) is written the ordinary way, one record at a time.
-func (w *Writer) fusedEligible(ms []*linalg.WeightMat) bool {
+// fusedKind is the member kind ms can be written as one fused group in, or 0: a Metal-target writer, at least two members, and every
+// member either a canonical group-32 int4 (giwKindFused4) or an int8 (giwKindFused8) of one K. K is a multiple of 32 for int4 and of 16
+// for int8, so every member's rows are a multiple of 16 bytes and the members stay 16-aligned back to back. Anything else (an absent V
+// on a K=V layer, a mixed kind or K) is written the ordinary way, one record at a time.
+func (w *Writer) fusedKind(ms []*linalg.WeightMat) byte {
 	if w.Target != TargetMetal || len(ms) < 2 {
-		return false
+		return 0
 	}
-	k := ms[0].Cols()
+	k, int4, int8s := ms[0].Cols(), 0, 0
 	for _, m := range ms {
-		if m.Rows() == 0 || m.Cols() != k || k%32 != 0 {
-			return false
+		if m.Rows() == 0 || m.Cols() != k {
+			return 0
 		}
-		if _, _, group, ok := m.Int4F16(); !ok || group != 32 {
-			return false
+		if _, _, group, ok := m.Int4F16(); ok && group == 32 && k%32 == 0 {
+			int4++
+		} else if _, _, _, ok := m.Int8(); ok && k%16 == 0 {
+			int8s++
 		}
 	}
-	return true
+	switch len(ms) {
+	case int4:
+		return giwKindFused4
+	case int8s:
+		return giwKindFused8
+	}
+	return 0
 }
 
-// FusedGroup writes ms, in the order a resident backend fuses them (q,k,v / gate,up), as ONE group whose nibbles are
-// contiguous, and whose binary16 scales are too: a Metal fused GEMV wants its rows in one buffer, and an mmap'd file can
+// FusedGroup writes ms, in the order a resident backend fuses them (q,k,v / gate,up), as ONE group whose weights are
+// contiguous, and whose scales are too: a Metal fused GEMV wants its rows in one buffer, and an mmap'd file can
 // only be aliased into one if the rows are adjacent there. Layout:
 //
-//	per member:  kind 6 | rows | cols | group | w8a8=0                                      (no arrays)
-//	then:        pad to 16 | nibbles of member 0 | nibbles of member 1 | ...                (no length prefixes)
-//	then:        pad to 16 | scales of member 0 | scales of member 1 | ...                  (little-endian uint16)
+//	per member:  kind 6 (int4) or 13 (int8) | rows | cols | group (0 for int8) | w8a8       (no arrays)
+//	then:        pad to 16 | nibbles or codes of member 0 | of member 1 | ...               (no length prefixes)
+//	then:        pad to 16 | scales of member 0 | of member 1 | ...                         (uint16 for int4, f32 for int8)
 //
-// Both blocks' lengths are a pure function of each member's shape (rows*cols/2 nibble bytes, rows*cols/group scales),
-// so they need no prefixes: a prefix between two members would be exactly the gap this exists to remove. A group that
-// is not eligible is written as plain consecutive records, byte-for-byte what weightMat writes.
+// Both blocks' lengths are a pure function of each member's shape (int4: rows*cols/2 bytes and rows*cols/group scales; int8:
+// rows*cols bytes and rows scales), so they need no prefixes: a prefix between two members would be exactly the gap this exists to
+// remove. A group that is not eligible is written as plain consecutive records, byte-for-byte what weightMat writes.
 func (w *Writer) FusedGroup(ms ...*linalg.WeightMat) {
-	if !w.fusedEligible(ms) {
+	kind := w.fusedKind(ms)
+	if kind == 0 {
 		for _, m := range ms {
 			w.WeightMat(m)
 		}
@@ -301,19 +320,33 @@ func (w *Writer) FusedGroup(ms ...*linalg.WeightMat) {
 	}
 	for _, m := range ms {
 		_, _, group, _ := m.Int4F16()
-		w.Raw([]byte{6})
+		var w8a8 byte
+		if _, _, on, _ := m.Int8(); on {
+			w8a8 = 1
+		}
+		w.Raw([]byte{kind})
 		w.U32(uint32(m.Rows()))
 		w.U32(uint32(m.Cols()))
 		w.U32(uint32(group))
-		w.Raw([]byte{0})
+		w.Raw([]byte{w8a8})
 	}
 	w.Align16()
 	for _, m := range ms {
+		if kind == giwKindFused8 {
+			q8, _, _, _ := m.Int8()
+			w.i8s(q8)
+			continue
+		}
 		q4, _, _, _ := m.Int4F16()
 		w.Raw(q4)
 	}
 	w.Align16()
 	for _, m := range ms {
+		if kind == giwKindFused8 {
+			_, scales, _, _ := m.Int8()
+			w.f32s(scales)
+			continue
+		}
 		w.u16s(m.Int4ScalesF16())
 	}
 }

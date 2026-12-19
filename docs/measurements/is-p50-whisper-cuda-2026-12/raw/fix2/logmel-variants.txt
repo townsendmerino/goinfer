@@ -1,0 +1,10 @@
+ 10:41:30 up 5 days, 15:01,  9 users,  load average: 7.09, 22.20, 27.57
+=== RUN   TestP50Mel
+    p50_mel_test.go:94: 73 clips, 481 s; GOMAXPROCS 32
+    p50_mel_test.go:137: 73 clips, 80 mels, ms a clip:  main 85.24  cores16 7.47  skips w1 13.14  skips w2 6.78  skips w4 3.60  skips w8 1.91  skips w16 1.35
+    p50_mel_test.go:137: 73 clips, 128 mels, ms a clip:  main 104.60  cores16 9.43  skips w1 13.38  skips w2 6.98  skips w4 3.70  skips w8 2.06  skips w16 1.49
+    p50_mel_test.go:137: 10 full 30 s windows, 80 mels, ms a clip:  main 85.65  cores16 7.95  skips w1 56.23  skips w2 28.50  skips w4 14.79  skips w8 7.81  skips w16 4.88
+    p50_mel_test.go:137: 10 full 30 s windows, 128 mels, ms a clip:  main 105.75  cores16 11.35  skips w1 57.81  skips w2 29.39  skips w4 15.18  skips w8 8.07  skips w16 4.91
+--- PASS: TestP50Mel (118.47s)
+PASS
+ 10:43:28 up 5 days, 15:03,  9 users,  load average: 2.07, 15.35, 24.41
