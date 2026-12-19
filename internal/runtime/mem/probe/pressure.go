@@ -35,8 +35,11 @@ func (l PressureLevel) String() string {
 type PressureSample struct {
 	Level PressureLevel
 
-	// SwapInBytes and SwapOutBytes are monotonic cumulative OS swap-in and swap-out byte counts.
+	// SwapInBytes and SwapOutBytes are monotonic cumulative OS swap-in and swap-out byte counts. On Linux with zram beside
+	// swap partitions they cover the partitions alone, and SwapIOSource names them: zram is RAM. Counts from different
+	// sources are not comparable.
 	SwapInBytes, SwapOutBytes int64
+	SwapIOSource              string
 	SwapIOKnown               bool
 
 	// SwapUsedBytes and SwapTotalBytes are system swap usage and configured capacity (SwapTotalBytes is 0
@@ -45,6 +48,9 @@ type PressureSample struct {
 	SwapUsedBytes, SwapTotalBytes int64
 	SwapKnown                     bool
 	ZramOnly                      bool
+	// DiskSwapUsedBytes is the swap in use on devices other than zram (Linux; not known elsewhere).
+	DiskSwapUsedBytes int64
+	DiskSwapUsedKnown bool
 
 	// SelfSwapBytes is the swap this process and its descendants hold. ReadPressure does not fill it; a caller that trips on
 	// it does, from SelfSwapReader.
@@ -186,27 +192,97 @@ func parseLinuxVMStatSwapIO(text string, pageSize int64) (inBytes, outBytes int6
 	return inPages * pageSize, outPages * pageSize, true
 }
 
-// parseLinuxSwapsZramOnly parses /proc/swaps and reports whether at least one swap device is active and every active
-// swap device is a zram device (/dev/zram*).
-func parseLinuxSwapsZramOnly(text string) (zramOnly, hasSwap bool) {
-	n := 0
-	allZram := true
-	first := true
-	for line := range strings.SplitSeq(text, "\n") {
-		if first {
-			first = false
-			continue // header line: "Filename Type Size Used Priority"
-		}
+// linuxSwapDevice is one line of /proc/swaps.
+type linuxSwapDevice struct {
+	path, kind string // kind is "partition" or "file"
+	usedBytes  int64
+}
+
+func (d linuxSwapDevice) zram() bool { return strings.HasPrefix(d.path, "/dev/zram") }
+
+// parseLinuxSwaps parses /proc/swaps ("Filename Type Size Used Priority", sizes in KiB). ok is false where a line does not parse.
+func parseLinuxSwaps(text string) (devs []linuxSwapDevice, ok bool) {
+	for i, line := range strings.Split(strings.TrimSpace(text), "\n") {
 		f := strings.Fields(line)
-		if len(f) < 3 {
-			continue
+		if i == 0 || len(f) == 0 {
+			continue // the header
 		}
-		n++
-		if !strings.HasPrefix(f[0], "/dev/zram") {
-			allZram = false
+		if len(f) < 4 {
+			return nil, false
+		}
+		used, err := strconv.ParseInt(f[3], 10, 64)
+		if err != nil || used < 0 {
+			return nil, false
+		}
+		devs = append(devs, linuxSwapDevice{path: f[0], kind: f[1], usedBytes: used << 10})
+	}
+	return devs, true
+}
+
+// linuxZramOnly reports whether at least one swap device is active and every one is zram.
+func linuxZramOnly(devs []linuxSwapDevice) bool {
+	for _, d := range devs {
+		if !d.zram() {
+			return false
 		}
 	}
-	return n > 0 && allZram, n > 0
+	return len(devs) > 0
+}
+
+// linuxDiskSwapUsed is the swap in use on the devices that are not zram.
+func linuxDiskSwapUsed(devs []linuxSwapDevice) (n int64) {
+	for _, d := range devs {
+		if !d.zram() {
+			n += d.usedBytes
+		}
+	}
+	return n
+}
+
+// linuxDiskSwapIO is the swap I/O of the disk devices alone, where zram is active beside them, and source names those devices.
+// pswpin and pswpout cannot be split by device, so it reads each partition's own sector counters. ok is false, and the caller
+// keeps the system-wide count, where there is nothing to separate or no way to: no zram, no disk device, a swap file (its
+// device carries other I/O), or a partition whose disk does not keep I/O statistics.
+func linuxDiskSwapIO(devs []linuxSwapDevice, readFile func(path string) (string, error)) (inBytes, outBytes int64, source string, ok bool) {
+	var names []string
+	zram := false
+	for _, d := range devs {
+		if d.zram() {
+			zram = true
+			continue
+		}
+		if d.kind != "partition" {
+			return 0, 0, "", false
+		}
+		name := path.Base(d.path)
+		dir := "/sys/class/block/" + name
+		queue := dir + "/queue/iostats"
+		if _, err := readFile(dir + "/partition"); err == nil {
+			queue = dir + "/../queue/iostats" // dir is a symlink, so this ".." is the whole disk
+		}
+		if v, err := readFile(queue); err != nil || strings.TrimSpace(v) != "1" {
+			return 0, 0, "", false
+		}
+		raw, err := readFile(dir + "/stat")
+		if err != nil {
+			return 0, 0, "", false
+		}
+		// Fields 3 and 7 are the sectors read and written, always of 512 bytes.
+		f := strings.Fields(raw)
+		if len(f) < 7 {
+			return 0, 0, "", false
+		}
+		rd, err1 := strconv.ParseInt(f[2], 10, 64)
+		wr, err2 := strconv.ParseInt(f[6], 10, 64)
+		if err1 != nil || err2 != nil {
+			return 0, 0, "", false
+		}
+		inBytes, outBytes, names = inBytes+rd*512, outBytes+wr*512, append(names, name)
+	}
+	if !zram || len(names) == 0 {
+		return 0, 0, "", false
+	}
+	return inBytes, outBytes, strings.Join(names, ","), true
 }
 
 // PSICriticalFullPct and PSICriticalSomePct are the shares of time stalled on memory (full: every runnable task; some: at

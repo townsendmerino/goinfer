@@ -7,7 +7,7 @@ toolchain go1.27.5
 require (
 	github.com/hajimehoshi/go-mp3 v0.3.4
 	github.com/mewkiz/flac v1.0.14
-	github.com/townsendmerino/aikit/v2 v2.2.4
+	github.com/townsendmerino/aikit/v2 v2.3.0
 	golang.org/x/image v0.45.0
 	golang.org/x/sys v0.47.0
 	golang.org/x/text v0.41.0

@@ -52,7 +52,7 @@ func (w *Weights) HalfSplitQK() (*Weights, error) {
 	return &out, nil
 }
 
-// halfSplitRows is the K-quant or int8 matrix m with its rows in half-split order.
+// halfSplitRows is the K-quant, Q8_0 or int8 matrix m with its rows in half-split order.
 func halfSplitRows(m *linalg.WeightMat, hd int) (linalg.WeightMat, error) {
 	if q8, scales, w8a8, ok := m.Int8(); ok {
 		q, s := make([]int8, len(q8)), make([]float32, len(scales))
@@ -69,6 +69,10 @@ func halfSplitRows(m *linalg.WeightMat, hd int) (linalg.WeightMat, error) {
 	if !ok {
 		raw, ok = m.Q6K()
 		wrap = linalg.WrapQ6K
+	}
+	if !ok {
+		raw, ok = m.Q8_0()
+		wrap = linalg.WrapQ8_0
 	}
 	if !ok {
 		return linalg.WeightMat{}, fmt.Errorf("pair-ordered rows of kind %s", m.Kind())
