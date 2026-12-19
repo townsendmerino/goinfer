@@ -422,6 +422,12 @@ func layerNormRows(x, w, b []float32, rows, dim int, eps float64) {
 
 func linear(x, w, b []float32, rows, in, out int) []float32 {
 	y := make([]float32, rows*out)
+	linearInto(y, x, w, b, rows, in, out)
+	return y
+}
+
+// linearInto is linear into y [rows][out], which it overwrites and which must not overlap x.
+func linearInto(y, x, w, b []float32, rows, in, out int) {
 	linalg.MatmulBT(x, w, y, rows, in, out)
 	parallelRows(rows, func(r0, r1 int) {
 		for r := r0; r < r1; r++ {
@@ -431,7 +437,6 @@ func linear(x, w, b []float32, rows, in, out int) []float32 {
 			}
 		}
 	})
-	return y
 }
 
 // attendWindowed is the encoder's attention over q, k and v [n][D] into att: each query attends to the keys of its own
