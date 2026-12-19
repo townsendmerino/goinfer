@@ -1341,7 +1341,7 @@ not sent. It takes `response_format` `json` or `text` (other formats are a 400).
 
 `POST /v1/audio/translations` is OpenAI's translation route: English text from speech in any language the checkpoint knows, by Whisper's own translate task. It takes the transcription route's form and decode policy, and answers in
 the same five formats (`verbose_json` says `"task": "translate"`, and its `language` is the language detected in the clip), with the fields OpenAI documents for it: `file`, `model`, `prompt` (English text, as OpenAI asks), `response_format`
-and `temperature`. `language`, `stream` and `timestamp_granularities[]` are refused by name; so is an English-only checkpoint (`whisper-small.en` and the like), which has no translate task. It shares the transcription route's queue
+and `temperature`, and with `chunking_strategy`, which OpenAI does not document there. `language`, `stream` and `timestamp_granularities[]` are refused by name; so is an English-only checkpoint (`whisper-small.en` and the like), which has no translate task. It shares the transcription route's queue
 and `--speech-concurrent` bound. On whisper-small, a French clip's greedy translation is transformers' `generate(task="translate")` token for token (`TestWhisperSmall_translate`).
 
 **Embeddings.** Point `--embed-model` at a [CodeRankEmbed](https://huggingface.co/nomic-ai/CodeRankEmbed)
