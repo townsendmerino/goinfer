@@ -4,6 +4,7 @@ import (
 	"github.com/townsendmerino/aikit/v2/gguf"
 
 	"github.com/townsendmerino/goinfer/decoder/config"
+	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 )
 
 const phi3WindowKey = "phi3.attention.sliding_window"
@@ -52,8 +53,9 @@ func ggufPhi3Config(g *gguf.GGUFFile) (*Config, error) {
 	return cfg, nil
 }
 
-// Phi3WindowDefaulted reports whether cfg, read from g, has a window the file does not declare.
-func Phi3WindowDefaulted(g *gguf.GGUFFile, cfg *Config) bool {
-	_, declared := g.Metadata[phi3WindowKey]
-	return cfg.ModelType == "phi3" && cfg.SlidingWindow > 0 && !declared
+// NotePhi3Window says that cfg, read from g, has the released sliding window because the file does not declare one.
+func NotePhi3Window(g *gguf.GGUFFile, cfg *Config) {
+	if _, declared := g.Metadata[phi3WindowKey]; cfg.ModelType == "phi3" && cfg.SlidingWindow > 0 && !declared {
+		logs.Infof("%s", config.Phi3WindowNote)
+	}
 }

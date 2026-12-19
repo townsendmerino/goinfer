@@ -65,11 +65,7 @@ func SerializeWeightsToForTarget(out io.Writer, w *darch.Weights, id string, tar
 
 // LoadSerializedWeights reconstructs a *Weights from a SerializeWeights blob.
 func LoadSerializedWeights(data []byte) (*darch.Weights, error) {
-	w, err := giwcodec.LoadSerializedWeights(data, false)
-	if err == nil {
-		noteGIWPhi3Window(data)
-	}
-	return w, err
+	return giwcodec.LoadSerializedWeights(data, false)
 }
 
 func loadSerializedWeightsAbortable(data []byte, crcAlreadyVerified bool, beforeWalk func(*darch.Architecture), abort <-chan struct{}, seams *loadSeams) (*darch.Weights, error) {

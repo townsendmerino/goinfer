@@ -17,6 +17,7 @@ import (
 	"github.com/townsendmerino/goinfer/decoder/config"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/families"
+	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 )
 
 // This file defines the binary format of an already-quantized *Weights bundle (a ".giw", goinfer weights), so the
@@ -364,6 +365,13 @@ func phi3WindowConfig(id string, cfgJSON []byte) ([]byte, bool) {
 		return cfgJSON, false
 	}
 	return fixed, true
+}
+
+// NotePhi3Window says that blob, written before its source's missing sliding window was filled in, runs with the released one.
+func NotePhi3Window(blob []byte) {
+	if r, _, _, err := ReadHeadReader(blob); err == nil && r.Phi3WindowDefaulted {
+		logs.Infof("%s", config.Phi3WindowNote)
+	}
 }
 
 // FoldGenerationConfig resolves cfg's EOS set against dir's generation_config.json (config.ResolveEOSIDs), writes it back into

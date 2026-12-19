@@ -24,3 +24,12 @@ B prompt 297 tokens, seconds: [(281, 8.88), (281, 8.04), (281, 7.98)]
      features: tools: parse-only (a named tool_choice cannot be constrained on this template) · structured output · speculative: n-gram
 
 B prompt 297 tokens, seconds: [(281, 8.96), (281, 7.9), (281, 7.93)]
+     features: tools: parse-only (a named tool_choice cannot be constrained on this template) · structured output · speculative: n-gram
+
+A prompt 297 tokens, seconds: [(281, 8.93), (281, 7.89), (281, 7.87)]
+     features: tools: parse-only (a named tool_choice cannot be constrained on this template) · structured output · speculative: n-gram
+   request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=297 completion_tokens=281 ttft=1088ms total=8930ms reused=0 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-5bc29b4886f53a194cca5bf8c8fd0a1d spec=287/240
+   request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=297 completion_tokens=281 ttft=86ms total=7884ms reused=296 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-a50add20593d73cafed5be1053a14043 spec=287/240
+   request: POST /v1/chat/completions model=Phi-3-mini-4k-instruct-q4 status=200 prompt_tokens=297 completion_tokens=281 ttft=87ms total=7874ms reused=296 slot=0 div=- canon=0 ids=- ids_fallback=- kv=f16 id=chatcmpl-176c50c7c2a9c9b07bdd14854ededaed spec=287/240
+
+done Fri Dec 18 21:26:34 PST 2026

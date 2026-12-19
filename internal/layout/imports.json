@@ -1846,13 +1846,15 @@
       "internal/runtime/rope"
     ],
     "internal/runtime/ggufconfig": [
-      "decoder/config"
+      "decoder/config",
+      "internal/runtime/logs"
     ],
     "internal/runtime/giwcodec": [
       "decoder/arch",
       "decoder/config",
       "internal/runtime/archparts",
       "internal/runtime/families",
+      "internal/runtime/logs",
       "internal/runtime/program"
     ],
     "internal/runtime/giwkv": [
@@ -2465,6 +2467,7 @@
       "decoder/arch",
       "decoder/config",
       "internal/runtime/archparts",
+      "internal/runtime/ggufconfig",
       "internal/runtime/rope"
     ],
     "internal/runtime/giwcodec": [

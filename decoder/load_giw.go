@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
-	"github.com/townsendmerino/goinfer/decoder/config"
 	"github.com/townsendmerino/goinfer/internal/runtime/giw"
+	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
@@ -63,7 +63,7 @@ func loadGIW(dir string, opts Options, be Backend, beErr error, ctxFromCaller bo
 		markGIWVerified(dir, gfi)
 	}
 	if !opts.planResidency { // a load that only prices is followed by the one that runs, which says it
-		noteGIWPhi3Window(weightsBlob)
+		giwcodec.NotePhi3Window(weightsBlob)
 	}
 	// A .giw's weights are file-backed (no fitCheckFor call here, by design; see fitguard.go's srcFileBytes), but its KV cache and
 	// prefill scratch are real anonymous allocations. guardGIWFit refuses or auto-pins like the .gguf path's guardFit, against a
@@ -154,11 +154,4 @@ func loadGIW(dir string, opts Options, be Backend, beErr error, ctxFromCaller bo
 		}
 	}
 	return m, nil
-}
-
-// noteGIWPhi3Window says that blob, written before its source's missing sliding window was filled in, runs with the released one.
-func noteGIWPhi3Window(blob []byte) {
-	if r, _, _, err := readGIWHeadReader(blob); err == nil && r.Phi3WindowDefaulted {
-		logs.Infof("%s", config.Phi3WindowNote)
-	}
 }
