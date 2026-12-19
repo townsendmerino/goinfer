@@ -1,0 +1,25 @@
+=== RUN   TestVAD_heldoutArms
+    audio_tower_close_test.go:385: whisper-small: encoder on cuda (weights resident), decoder on cuda (weights resident)
+[    24s] 20 inputs, 1372 s of audio, every arm
+[    47s] 40 inputs, 3008 s of audio, every arm
+[    76s] 60 inputs, 4820 s of audio, every arm
+[    96s] 80 inputs, 6174 s of audio, every arm
+[   118s] 100 inputs, 7795 s of audio, every arm
+[   140s] 120 inputs, 9502 s of audio, every arm
+[   165s] 140 inputs, 10886 s of audio, every arm
+[   191s] 160 inputs, 12543 s of audio, every arm
+[   230s] 180 inputs, 14324 s of audio, every arm
+[   252s] 200 inputs, 15711 s of audio, every arm
+[   273s] 220 inputs, 17297 s of audio, every arm
+[   325s] 240 inputs, 19044 s of audio, every arm
+[   351s] 260 inputs, 20441 s of audio, every arm
+[   384s] 280 inputs, 22076 s of audio, every arm
+[   410s] 300 inputs, 23811 s of audio, every arm
+[   452s] 320 inputs, 25162 s of audio, every arm
+[   485s] 340 inputs, 26777 s of audio, every arm
+[   509s] 360 inputs, 28513 s of audio, every arm
+[   530s] 380 inputs, 29882 s of audio, every arm
+    audio_tower_close_test.go:460: 384 inputs, 30387 s of audio, every arm, in 539 s
+--- PASS: TestVAD_heldoutArms (540.70s)
+PASS
+ledger: 2 device(s) released in this run
