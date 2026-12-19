@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/townsendmerino/goinfer/chat"
 	"github.com/townsendmerino/goinfer/decoder"
 )
 
@@ -57,6 +58,14 @@ func TestConfigureSpeculation_saysWhatTurnsDo(t *testing.T) {
 
 			if !strings.Contains(string(out), tc.want) || strings.Contains(string(out), "decoding on") != tc.speculates {
 				t.Errorf("startup said %q, want it to contain %q", out, tc.want)
+			}
+			// The reasoning budget gives way to --spec ngram only where a turn speculates. --draft turns it off either way.
+			tk, _ := thinkTokenizer(t, thinkAlphabet)
+			s.tk, s.maxTok = tk, 160
+			var sp decoder.SamplingParams
+			s.applyBudget(&sp, goldenTemplate(t, "qwen3.5-9b").WithThinking(chat.ThinkTemplate), nil)
+			if got, want := sp.LogitProcessor != nil, tc.spec != "" && !tc.speculates; got != want {
+				t.Errorf("the reasoning budget applies=%v, want %v", got, want)
 			}
 			if got := gen.Spec != nil && gen.Spec.Drafted > 0; got != tc.speculates {
 				t.Errorf("the turn speculated=%v, want %v", got, tc.speculates)

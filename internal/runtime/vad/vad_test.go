@@ -3,6 +3,7 @@ package vad
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"math"
 	"slices"
 	"testing"
@@ -69,5 +70,24 @@ func TestProbs_silenceIsNotSpeech(t *testing.T) {
 		if v > 0.1 {
 			t.Errorf("frame %d of silence: %v", i, v)
 		}
+	}
+}
+
+// The VAD's cost on a clip, spans included; what the clip holds does not change it.
+func BenchmarkVAD(b *testing.B) {
+	m, err := Load()
+	if err != nil {
+		b.Fatal(err)
+	}
+	for _, min := range []int{1, 30} {
+		x := make([]float32, min*60*16000)
+		for i := range x {
+			x[i] = float32(i%160)/800 - 0.1
+		}
+		b.Run(fmt.Sprintf("%dmin", min), func(b *testing.B) {
+			for b.Loop() {
+				Segments(m.Probs(x), len(x), Defaults)
+			}
+		})
 	}
 }
