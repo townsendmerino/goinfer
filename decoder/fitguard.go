@@ -97,6 +97,10 @@ type fitCheck struct {
 	deviceKV  bool
 	packBytes int64
 
+	// deviceCopyBytes is what a Metal build of a direct q4k .gguf copies into Metal buffers beside weightBytes (metalDirectQ4K). Where the whole
+	// source is priced, srcFileBytes leaves out the Q4_K blocks such a load slices from the file, which weightBytes counts.
+	deviceCopyBytes int64
+
 	// snapshotBytes is the prefix-snapshot store's budget (Options.KVHostBytes) where the load will keep one: host memory the server holds once it is
 	// serving, beside what stays on the host (snapshotStoreBytes). 0 for a load with no store.
 	snapshotBytes int64
@@ -144,7 +148,7 @@ func (f *fitCheck) ratio() float64 { return f.check().Ratio() }
 // load gets no KV curve: its host need does not depend on the context, so the guard refuses it rather than pin a context.
 func (f *fitCheck) check() mem.HostCheck {
 	l := mem.HostLoad{Name: f.name, Quant: f.quant, WeightBytes: f.weightBytes, KVBytes: f.kvBytes, SourceBytes: f.srcFileBytes,
-		CUDABuildBytes: f.cudaBuildBytes, ExpertBytes: f.expertBytes, PackBytes: f.packBytes, DeviceKV: f.deviceKV, SnapshotBytes: f.snapshotBytes,
+		CUDABuildBytes: f.cudaBuildBytes, ExpertBytes: f.expertBytes, PackBytes: f.packBytes, DeviceKV: f.deviceKV, DeviceCopyBytes: f.deviceCopyBytes, SnapshotBytes: f.snapshotBytes,
 		Ctx: f.effCtx, Pinned: f.pinned, NoGuard: f.noGuard, GGUF: f.isGGUF, DenseStreamable: f.denseStreamable, CPUMoE: f.cpuMoE}
 	if f.quant != "int4" && f.quant != "int4mix" {
 		l.Int4Smaller = quantBytesPerElemFor(quantInt4, f.needCanonical) < quantBytesPerElem(quantInt8)
@@ -618,11 +622,12 @@ func fitCheckForAt(path, quantName string, quant quantMode, opts Options, read f
 		// resident load: StreamWeights means this path is transcoded to a .giw and re-loaded by a different Load call that never reaches
 		// fitCheckFor.
 		g, err := OpenGGUFMmap(path)
+		wholeFile := false
 		if !opts.StreamWeights {
 			if n, ok := GGUFFileBytes(path); ok { // a split set's whole size, not its first shard's
-				f.srcFileBytes = n
+				f.srcFileBytes, wholeFile = n, true
 				if w := buildWorkers(); err == nil && w > 0 && reclaimsReleasedPages() {
-					f.srcFileBytes = min(n, ggufInFlightSourceBytes(g, w))
+					f.srcFileBytes, wholeFile = min(n, ggufInFlightSourceBytes(g, w)), false
 				}
 			}
 		}
@@ -633,6 +638,11 @@ func fitCheckForAt(path, quantName string, quant quantMode, opts Options, read f
 		cfg, cerr := ggufConfig(g)
 		if cerr != nil {
 			return f
+		}
+		direct := metalDirectQ4K(path, g, cfg, quant, opts)
+		f.deviceCopyBytes = direct.Copied
+		if wholeFile {
+			f.srcFileBytes -= direct.InPlace
 		}
 		return f.priceCtxAndKV(cfg, opts)
 	}

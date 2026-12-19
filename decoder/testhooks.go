@@ -830,3 +830,19 @@ func (m *Model) AttendInt8ForTest(layer, pos int, q []float32, kQ, vQ []int8, kS
 	cpuengine.AttendBatchedHeadsP(slices.Clone(q), ctx, lk[:nKeys*kvDim], lv[:nKeys*kvDim], 0, &cache.c, layer, pos, 1, p, a, true, pool)
 	return ctx, nil
 }
+
+// MetalDirectQ4KBytesForTest is what the fit guard prices for a Metal load of the .gguf at path straight from the file: the
+// Q4_K bytes the weights slice from it, and the weight bytes the build copies.
+func MetalDirectQ4KBytesForTest(path string, opts Options) (inPlace, copied int64, err error) {
+	g, err := OpenGGUFMmap(path)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer g.Close()
+	cfg, err := ggufConfig(g)
+	if err != nil {
+		return 0, 0, err
+	}
+	b := metalDirectQ4K(path, g, cfg, quantQ4K, opts)
+	return b.InPlace, b.Copied, nil
+}

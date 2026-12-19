@@ -22,6 +22,9 @@ type HostLoad struct {
 	// PackBytes is what a CUDA-resident build adds beside the weights when there is no source term (one packed layer and staging).
 	PackBytes int64
 	DeviceKV  bool // the KV is allocated on a device, which a context plan sizes
+	// DeviceCopyBytes is what a unified-memory device build copies of the weights into its own buffers: host memory beside
+	// WeightBytes from the build on.
+	DeviceCopyBytes int64
 	// SnapshotBytes is the prefix-snapshot store's budget (-kv-host-bytes), 0 where the load keeps no store. The store fills after the build, beside what
 	// stays on the host once the server is up: the weights and KV of a load that is not device-resident, the pinned expert copy of one that is.
 	SnapshotBytes int64
@@ -65,9 +68,10 @@ func HeapSlackBytes(weights, source int64) int64 {
 	return weights / heapSlackDen
 }
 
-// loadTerm is the load's own peak: the weights, the KV, the mapped source and the heap slack beside them (HeapSlackBytes).
+// loadTerm is the load's own peak: the weights and a device's copy of them, the KV, the mapped source and the heap slack beside
+// them (HeapSlackBytes).
 func (c HostCheck) loadTerm() int64 {
-	return c.WeightBytes + c.KVBytes + c.SourceBytes + HeapSlackBytes(c.WeightBytes, c.SourceBytes)
+	return c.WeightBytes + c.DeviceCopyBytes + c.KVBytes + c.SourceBytes + HeapSlackBytes(c.WeightBytes, c.SourceBytes)
 }
 
 // Need is the host memory the load takes at its peak: the build's, or the serving state's with the snapshot store full, whichever is larger.
@@ -92,7 +96,7 @@ func (c HostCheck) servingNeed() int64 {
 	if c.DeviceKV {
 		return c.ExpertBytes + c.SnapshotBytes
 	}
-	return c.WeightBytes + c.KVBytes + c.SnapshotBytes
+	return c.WeightBytes + c.DeviceCopyBytes + c.KVBytes + c.SnapshotBytes
 }
 
 // snapshotBinds reports whether the snapshot store, not the build, sets Need: the case whose refusal names -kv-host-bytes.
@@ -152,6 +156,9 @@ func (c HostCheck) Arithmetic() string {
 	if c.DeviceKV {
 		b.WriteString(" (its KV is in VRAM, which the context plan sizes)")
 	}
+	if c.DeviceCopyBytes > 0 {
+		b.WriteString(" + " + c.copiedPart())
+	}
 	if c.KVBytes > 0 {
 		fmt.Fprintf(&b, " + %s KV", GiB(c.KVBytes))
 	}
@@ -161,12 +168,17 @@ func (c HostCheck) Arithmetic() string {
 		fmt.Fprintf(&b, " + %s reading the checkpoint (the .gguf pages the build holds mapped at once) + %s heap beside it",
 			GiB(c.SourceBytes), GiB(HeapSlackBytes(c.WeightBytes, c.SourceBytes)))
 	}
-	if c.KVBytes > 0 || c.SourceBytes > 0 {
+	if c.KVBytes > 0 || c.SourceBytes > 0 || c.DeviceCopyBytes > 0 {
 		fmt.Fprintf(&b, " = %s", GiB(c.Need()))
 	}
 	fmt.Fprintf(&b, "; this machine currently has %s of memory available (budget %s = %.0f%% of that)",
 		GiB(c.Available), GiB(c.Budget()), c.Policy.WeightsFraction*100)
 	return b.String()
+}
+
+// copiedPart names DeviceCopyBytes in a line's sum.
+func (c HostCheck) copiedPart() string {
+	return GiB(c.DeviceCopyBytes) + " of weights copied into GPU buffers"
 }
 
 // stays names what the serving state holds beside the snapshot store.
@@ -176,10 +188,15 @@ func (c HostCheck) stays() string {
 		return fmt.Sprintf("%s pinned expert copy", GiB(c.ExpertBytes))
 	case c.DeviceKV:
 		return "nothing else, its weights and KV are on the device"
-	case c.KVBytes > 0:
-		return fmt.Sprintf("%s weights + %s KV", GiB(c.WeightBytes), GiB(c.KVBytes))
 	}
-	return fmt.Sprintf("%s weights", GiB(c.WeightBytes))
+	s := GiB(c.WeightBytes) + " weights"
+	if c.DeviceCopyBytes > 0 {
+		s += " + " + c.copiedPart()
+	}
+	if c.KVBytes > 0 {
+		s += fmt.Sprintf(" + %s KV", GiB(c.KVBytes))
+	}
+	return s
 }
 
 // Warning is what the banner prints when the load fits but only just.
@@ -294,7 +311,7 @@ func (c HostCheck) SmallerFittingContext() (int, bool) {
 	if !c.DeviceKV {
 		fixed = max(fixed, c.SnapshotBytes)
 	}
-	room := c.Budget() - c.WeightBytes - fixed
+	room := c.Budget() - c.WeightBytes - c.DeviceCopyBytes - fixed
 	if room <= 0 {
 		return 0, false
 	}

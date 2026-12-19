@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/townsendmerino/aikit/v2/linalg"
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/app/loadflags"
 	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
@@ -624,6 +625,67 @@ func TestWeightAlias_directQ4KGGUF(t *testing.T) {
 				if diff > 0 {
 					t.Errorf("step %d: aliased logits differ from copied in %d/%d positions (max |diff| %g)", s, diff, len(a), maxAbs)
 				}
+			}
+		})
+	}
+}
+
+// TestMetalDirectQ4K_pricesWhatTheBuildCopies: for a direct q4k load, the bytes the fit guard takes as sliced from the file and
+// as copied into Metal buffers are the ones the build's aliaser counts, with binding on and off, over Phi-3's fused tensors, its
+// Q4_K_M mix of Q5_K and Q6_K, and llama's separate ones, whose q and k are un-permuted into the heap.
+func TestMetalDirectQ4K_pricesWhatTheBuildCopies(t *testing.T) {
+	requireMetal(t)
+	for _, tc := range []struct {
+		name  string
+		write func(string) error
+	}{
+		{"phi3_fused", decoder.WritePhi3Q4KTinyGGUFForTest},
+		{"phi3_kmix", decoder.WritePhi3KMixTinyGGUFForTest},
+		{"llama_split", decoder.WriteLlamaQ4KTinyGGUFForTest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), tc.name+".gguf")
+			if err := tc.write(path); err != nil {
+				t.Fatal(err)
+			}
+			opts := decoder.Options{Backend: "metal", Quant: "q4k", DirectLoad: true, ResidentContext: 64, ResidentKVSlots: 1}
+			inPlace, copied, err := decoder.MetalDirectQ4KBytesForTest(path, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m, err := decoder.Load(path, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer m.Close()
+			mr, ok := m.ResidentForwardForTest().(*metalResident)
+			if !ok {
+				t.Fatalf("not resident on Metal: %q", m.DecodePath())
+			}
+			a := mr.r.alias
+			if copied != a.copyB || a.copyB == 0 {
+				t.Errorf("priced %d bytes copied, the build copied %d", copied, a.copyB)
+			}
+			var sliced int64
+			w := m.Weights()
+			for l := range w.Layers {
+				lw := &w.Layers[l]
+				for _, wm := range []*linalg.WeightMat{&lw.QProj, &lw.KProj, &lw.VProj, &lw.OProj, &lw.GateProj, &lw.UpProj, &lw.DownProj} {
+					if raw, ok := wm.Q4K(); ok {
+						if _, in := w.GGUFByteOffset(raw); in {
+							sliced += int64(len(raw))
+						}
+					}
+				}
+			}
+			if inPlace != sliced || sliced == 0 {
+				t.Errorf("priced %d Q4_K bytes as sliced from the file, the load sliced %d", inPlace, sliced)
+			}
+
+			opts.Knobs = &decoder.Knobs{"GOINFER_METAL_ALIAS": "0"}
+			_, off, err := decoder.MetalDirectQ4KBytesForTest(path, opts)
+			if want := a.copyB + a.q4kBytes + a.q5kBytes; err != nil || off != want {
+				t.Errorf("with binding off: priced %d bytes copied (%v), want the copied and the bound together, %d", off, err, want)
 			}
 		})
 	}

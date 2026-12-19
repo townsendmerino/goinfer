@@ -334,6 +334,37 @@ func TestHostCheck_heapSlackBesideTheSource(t *testing.T) {
 	}
 }
 
+// TestHostCheck_deviceCopyIsHeldFromTheBuildOn: the weight bytes a unified-memory build copies count in the build's peak, in the
+// serving state beside a full snapshot store, in the arithmetic both lines print, and against the context an auto-pin leaves.
+func TestHostCheck_deviceCopyIsHeldFromTheBuildOn(t *testing.T) {
+	const GB = int64(1) << 30
+	m, p := HostMachine(400*GB), DefaultPolicy()
+	l := HostLoad{Name: "m", Quant: "q4k", GGUF: true, WeightBytes: 100 * GB, SourceBytes: 50 * GB, DeviceCopyBytes: 7 * GB}
+	c := NewHostCheck(l, m, p)
+	if got, want := c.Need(), 158*GB; got != want { // 100 + 50 + 1 of heap slack + 7
+		t.Errorf("build: need %d, want %d", got, want)
+	}
+	if !strings.Contains(c.Arithmetic(), "7.00 GiB of weights copied into GPU buffers") {
+		t.Errorf("the arithmetic does not name the copy: %q", c.Arithmetic())
+	}
+	l.SnapshotBytes = 80 * GB
+	c = NewHostCheck(l, m, p)
+	if got, want := c.Need(), 187*GB; got != want {
+		t.Errorf("serving: need %d, want weights + copy + snapshots = %d", got, want)
+	}
+	if !strings.Contains(c.Arithmetic(), "7.00 GiB of weights copied into GPU buffers") {
+		t.Errorf("the serving arithmetic does not name the copy: %q", c.Arithmetic())
+	}
+	for _, snapshots := range []int64{0, 80 * GB} { // the build binds, then the snapshot store
+		l.SnapshotBytes, l.KV, l.Ctx = snapshots, func(ctx int) int64 { return int64(ctx) }, 1<<20
+		c = HostCheck{HostLoad: l, Policy: Policy{WeightsFraction: 1, CtxFloor: 1}}
+		c.Available = c.Need() + 1000
+		if got, ok := c.SmallerFittingContext(); !ok || got != 1000 {
+			t.Errorf("snapshots %d: SmallerFittingContext = %d, %v; want the 1000 positions left", snapshots, got, ok)
+		}
+	}
+}
+
 // TestKVSlotsWithin pins the slot clamp without allocating a real clamp's worth of KV: the largest count up to the
 // request whose build fits the budget, never below 1.
 func TestKVSlotsWithin(t *testing.T) {
