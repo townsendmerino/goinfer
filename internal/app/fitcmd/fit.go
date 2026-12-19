@@ -170,7 +170,7 @@ func Run(args []string) int {
 	for _, backend := range decoder.CompiledBackends() {
 		l := line{backend: backend}
 		if l.free, l.known = freeBytesFor(backend, hostFreeBeforeLoad); l.known {
-			src, err := sourceFor(path, *quant, explicitQuant, backend, *directLoad)
+			src, err := sourceFor(path, *quant, explicitQuant, backend, residentCtx, *directLoad)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "%s: %v\n", self(), err)
 				return 1
@@ -272,9 +272,10 @@ type fitSource struct {
 // whose sidecar the load would build first stands in for it (sidecarFor), priced as that bundle holds it. Elsewhere a fresh .gguf
 // sidecar is opened, a cpu-target one on "cpu" (it can be row4-only, which only that backend reads), a canonical GPU one with no
 // backend. Without one it is path: on "cpu", standing in for the sidecar the load builds first (sidecarFor); elsewhere
-// opened directly. directLoad (-direct-load) is the cpu line of the direct build: path, opened directly, sidecar or none.
-func sourceFor(path, quant, explicitQuant, backend string, directLoad bool) (fitSource, error) {
-	pl, err := modelload.Plan(modelload.Request{Spec: path, Opts: decoder.Options{Quant: quant, Backend: backend}, ExplicitQuant: explicitQuant,
+// opened directly. ctx is the pinned context, 0 for none: a .gguf that loads directly by default takes its sidecar where the
+// direct load does not fit at it. directLoad (-direct-load) is the cpu line of the direct build: path, opened directly, sidecar or none.
+func sourceFor(path, quant, explicitQuant, backend string, ctx int, directLoad bool) (fitSource, error) {
+	pl, err := modelload.Plan(modelload.Request{Spec: path, Opts: decoder.Options{Quant: quant, Backend: backend, ResidentContext: ctx}, ExplicitQuant: explicitQuant,
 		DirectLoad: directLoad && backend == "cpu"})
 	if err != nil {
 		return fitSource{}, err
@@ -561,9 +562,17 @@ type CUDALine struct {
 	KVSlots int
 }
 
+// pinnedCtx is the context a pins, 0 for none.
+func pinnedCtx(a Args) int {
+	if a.CtxPinned {
+		return a.Ctx
+	}
+	return 0
+}
+
 // PlanCUDA is fit's CUDA line for path under a, as Run prints it (planCUDA on sourceFor's source).
 func PlanCUDA(path string, a Args) (CUDALine, error) {
-	src, err := sourceFor(path, a.Quant, a.ExplicitQuant, "cuda", false)
+	src, err := sourceFor(path, a.Quant, a.ExplicitQuant, "cuda", pinnedCtx(a), false)
 	if err != nil {
 		return CUDALine{}, err
 	}
