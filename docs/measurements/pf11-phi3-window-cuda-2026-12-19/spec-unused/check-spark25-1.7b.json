@@ -1,0 +1,120 @@
+{
+ "off": {
+  "start": [
+   "cuda: prefill width 2048 rows (30 MiB of scratch; 6974 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows",
+   "cuda: prefill width 2048 rows (9 MiB of scratch; 6978 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows",
+   "cuda: prefill width 2048 rows (7 MiB of scratch; 6978 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows",
+   "cuda: prefill width 2048 rows (10 MiB of scratch; 6846 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows",
+   "cuda: prefill width 2048 rows (9 MiB of scratch; 6978 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows",
+   "cuda: windowed KV: sliding-window layers hold 1024 positions (window 512 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 4096",
+   "cuda: windowed KV: 576 more positions from free VRAM (189 MB of 5227 MB free); a follow-up may now diverge 1024 before the newest",
+   "decode path: cuda-resident (int4)",
+   "fit: 4 KV slots at a 4096-token cap hold 1.04 GiB KV (weights 1.01 GiB, budget \u2026 for a request's own prefill)",
+   "KV plan: 4 conversations x 4096 positions (--ctx 4096)",
+   "features: tools: parse-only (a named tool_choice cannot be constrained on this template) \u00b7 structured output",
+   "\"spark25-1.7b\" concurrency: one generation at a time \u2014 -max-concurrent 4 needs a resident that batches decode (a dense family on 2+ resident KV slots, no --drafter or adapter, and no --spec in use)"
+  ],
+  "overlap": {
+   "chunks": [
+    153,
+    152
+   ],
+   "both_streaming_s": -0.1,
+   "span_s": 1.52,
+   "switches": 1
+  },
+  "text": [
+   "We need to list twenty animals with one sentence about each. The user wants a list of twenty animals, each described in one sentence. We should provide a clear, concise response. Let's think of twenty animals and write a one-sentence description for each.\n\nWe can list them in a numbered list or just as a paragraph. The instruction says \"List twenty animals with one sentence about each.\" So we can present them as a list.\n\nLet's brainstorm twenty animals and their one-sentence descriptions:\n\n1. A playful lion roamed the savanna,2. A gentle tiger basked in the sun,\n3. A curious fox watched from the tree,\n4. A graceful eagle soared above the sky,\n5. A loyal",
+   "We need to explain how a bicycle stays upright, in detail. This is a physics/engineering question about balance and stability. We need to cover the principles: center of mass, torque, stability, balance, etc.\n\nWe should structure the answer:\n\n1. Introduction: Bicycles are stable objects; they maintain upright orientation due to physical principles.\n\n2. Key concepts:\n   - Center of mass (CoM) location: For a bicycle, the CoM is near the center of the frame, but it's not exactly at the geometric center because ofA bicycle remains upright due to a combination of physical principles, including center of mass location, torque balance, and the design of the frame and rider. Here is a detailed explanation:\n\n###"
+  ],
+  "think": [
+   [
+    16,
+    "length",
+    16,
+    "23?\"",
+    "We are asked: \"What is 17 times "
+   ],
+   [
+    48,
+    "length",
+    48,
+    "17 times 23 is 391",
+    "We are asked: \"What is 17 times 23?\" This is a simple multiplication question. 17 * 23 = 391. We"
+   ],
+   [
+    120,
+    "stop",
+    55,
+    "17 times 23 is 391.",
+    "We are asked: \"What is 17 times 23?\" This is a simple multiplication question. 17 * 23 = 391. We should provide the answer clearly."
+   ],
+   [
+    400,
+    "stop",
+    55,
+    "17 times 23 is 391.",
+    "We are asked: \"What is 17 times 23?\" This is a simple multiplication question. 17 * 23 = 391. We should provide the answer clearly."
+   ]
+  ]
+ },
+ "on": {
+  "start": [
+   "cuda: prefill width 2048 rows (30 MiB of scratch; 6974 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows",
+   "cuda: prefill width 2048 rows (9 MiB of scratch; 6978 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows",
+   "cuda: prefill width 2048 rows (7 MiB of scratch; 6978 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows",
+   "cuda: prefill width 2048 rows (10 MiB of scratch; 6846 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows",
+   "cuda: prefill width 2048 rows (9 MiB of scratch; 6978 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows",
+   "cuda: windowed KV: sliding-window layers hold 1024 positions (window 512 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 4096",
+   "cuda: windowed KV: 576 more positions from free VRAM (189 MB of 5227 MB free); a follow-up may now diverge 1024 before the newest",
+   "decode path: cuda-resident (int4)",
+   "fit: 4 KV slots at a 4096-token cap hold 1.04 GiB KV (weights 1.01 GiB, budget \u2026 for a request's own prefill)",
+   "KV plan: 4 conversations x 4096 positions (--ctx 4096)",
+   "features: tools: parse-only (a named tool_choice cannot be constrained on this template) \u00b7 structured output \u00b7 speculative: n-gram asked for, not used (a sliding attention window cannot be rolled back)",
+   "\"spark25-1.7b\" concurrency: one generation at a time \u2014 -max-concurrent 4 needs a resident that batches decode (a dense family on 2+ resident KV slots, no --drafter or adapter, and no --spec in use)"
+  ],
+  "overlap": {
+   "chunks": [
+    153,
+    152
+   ],
+   "both_streaming_s": -0.1,
+   "span_s": 1.52,
+   "switches": 1
+  },
+  "text": [
+   "We need to list twenty animals with one sentence about each. The user wants a list of twenty animals, each described in one sentence. We should provide a clear, concise response. Let's think of twenty animals and write a one-sentence description for each.\n\nWe can list them in a numbered list or just as a paragraph. The instruction says \"List twenty animals with one sentence about each.\" So we can present them as a list.\n\nLet's brainstorm twenty animals and their one-sentence descriptions:\n\n1. A playful lion roamed the savanna,2. A gentle tiger basked in the sun,\n3. A curious fox watched from the tree,\n4. A graceful eagle soared above the sky,\n5. A loyal",
+   "We need to explain how a bicycle stays upright, in detail. This is a physics/engineering question about balance and stability. We need to cover the principles: center of mass, torque, stability, balance, etc.\n\nWe should structure the answer:\n\n1. Introduction: Bicycles are stable objects; they maintain upright orientation due to physical principles.\n\n2. Key concepts:\n   - Center of mass (CoM) location: For a bicycle, the CoM is near the center of the frame, but it's not exactly at the geometric center because ofA bicycle remains upright due to a combination of physical principles, including center of mass location, torque balance, and the design of the frame and rider. Here is a detailed explanation:\n\n###"
+  ],
+  "think": [
+   [
+    16,
+    "length",
+    16,
+    "23?\"",
+    "We are asked: \"What is 17 times "
+   ],
+   [
+    48,
+    "length",
+    48,
+    "17 times 23 is 391",
+    "We are asked: \"What is 17 times 23?\" This is a simple multiplication question. 17 * 23 = 391. We"
+   ],
+   [
+    120,
+    "stop",
+    55,
+    "17 times 23 is 391.",
+    "We are asked: \"What is 17 times 23?\" This is a simple multiplication question. 17 * 23 = 391. We should provide the answer clearly."
+   ],
+   [
+    400,
+    "stop",
+    55,
+    "17 times 23 is 391.",
+    "We are asked: \"What is 17 times 23?\" This is a simple multiplication question. 17 * 23 = 391. We should provide the answer clearly."
+   ]
+  ]
+ }
+}
