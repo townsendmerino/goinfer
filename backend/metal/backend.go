@@ -352,9 +352,9 @@ func metalMemoryCeiling(ram uint64) int64 {
 	return ceiling
 }
 
-// towerLimits is metalMemoryCeiling's two bounds, apart: what the process already holds comes off each differently
-// (towers.Admission).
-func towerLimits() (fixed, live int64, ok bool) {
+// metalLimits is metalMemoryCeiling's two bounds, apart: what is already allocated comes off each differently (towers.Admission,
+// prefillBlockBudget).
+func metalLimits() (fixed, live int64, ok bool) {
 	ram, err := physicalRAM()
 	if err != nil || ram == 0 {
 		return 0, 0, false

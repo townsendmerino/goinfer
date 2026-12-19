@@ -30,6 +30,7 @@ type residentBuild struct {
 	plan             metalCtxPlan // the context this build sizes from (residentPreBuild's, or the zero plan for a direct buildResident)
 	kvSlots          int
 	stepHeadroom     int64
+	ckptBefore       int64 // ckptRoom.before
 	attnSoftcap      float32
 	addOne           uint32
 	win              int
@@ -1465,7 +1466,8 @@ func (b *residentBuild) finish() error {
 	if err := r.buildLayerSteps(m.Program()); err != nil {
 		return fmt.Errorf("metal: %w", err)
 	}
-	r.allocRecurrentCheckpoint(m, b.plan) // the recurrent checkpoint, once the KV and scratch are up (recurrent_checkpoint.go)
-	r.buildBatch()                        // the batched decode step, when this resident can run one (batch.go)
+	r.allocRecurrentCheckpoint(m, b.plan, b.ckptBefore) // the recurrent checkpoint, once the KV and scratch are up (recurrent_checkpoint.go)
+	r.buildBatch()                                      // the batched decode step, when this resident can run one (batch.go)
+	r.credit = newLiveCredit(r, metalMoESlotsFromEnv(m, b.plan))
 	return nil
 }

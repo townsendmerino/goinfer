@@ -11,8 +11,8 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
 )
 
-// liveReadingMaxAge is longer than the live reading can be out of date: macOS may serve one up to a second old (probe.Read).
-const liveReadingMaxAge = 1100 * time.Millisecond
+// LiveReadingMaxAge is longer than the live reading can be out of date: macOS may serve one up to a second old (probe.Read).
+const LiveReadingMaxAge = 1100 * time.Millisecond
 
 // Admission admits the audio towers against the resident memory guard's two limits. Its readings and its clock are fields, so a
 // test states the machine.
@@ -63,7 +63,7 @@ func (a *Admission) budget(inLive int64) (int64, bool) {
 }
 
 // admit refuses a tower of need bytes that the budget does not hold. The towers' own uploads count as in the live reading only
-// once no reading can predate them, so a tower refused without that waits the remainder of liveReadingMaxAge and reads again.
+// once no reading can predate them, so a tower refused without that waits the remainder of LiveReadingMaxAge and reads again.
 func (a *Admission) admit(need int64) error {
 	b, ok := a.budget(0)
 	err := CheckBudget(need, b, ok)
@@ -72,7 +72,7 @@ func (a *Admission) admit(need int64) error {
 	}
 	for {
 		a.mu.Lock()
-		uploaded, wait := a.uploaded, liveReadingMaxAge-a.now().Sub(a.lastUpload)
+		uploaded, wait := a.uploaded, LiveReadingMaxAge-a.now().Sub(a.lastUpload)
 		a.mu.Unlock()
 		if uploaded == 0 {
 			b, ok = a.budget(0)
