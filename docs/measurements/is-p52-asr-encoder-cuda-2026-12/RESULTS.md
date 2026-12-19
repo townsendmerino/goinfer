@@ -1,7 +1,8 @@
 # IS-P52 results: Qwen3-ASR's whole encoder on CUDA, 2026-12-18
 
 **Verdict: G2 (text) FAILED, 58 word errors of 1,150 against a bar of 51. G1 (speed) and G3 (memory and defaults) are met.** By the registered rule the change does not merge as it
-is. The diagnosis below finds the front end right and the bar unlucky; whether to merge over the failed gate is the maintainer's decision.
+is. **The maintainer decided on 2026-12-18 to merge it with G2 failed:** the diagnosis below finds the front end right (cosine 0.999999995 or better on 73
+clips) and the bar unlucky (ten noise seeds read 56 to 59, the CPU encoder 56). G2's verdict stays FAILED.
 
 RTX 2070 SUPER 8 GB, driver 620.70.06, Ryzen 9 5900XT (16 cores), 62 GB. `qwen3-asr-0.6b` from local disk, int4 decoder with an int8 head, float32 encoder, greedy. 73 LibriSpeech
 clips, 481 s of audio. Before is `main` at `bb8cbd991`, and `9976fc9d7` in the repeat.
