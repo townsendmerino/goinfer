@@ -1,4 +1,4 @@
-# IS-P53: results (2026-12-18, nobara-pc, RTX 2070 SUPER, compute 7.5)
+# IS-P53: results (2026-12-18, Ryzen 7 3700X, RTX 2070 SUPER, compute 7.5)
 
 Whisper large-v3-turbo and large-v3 now run their encoder and decoder in float16 on a compute 7.5 card. **Both gates PASS** by the rule registered before each run ([turbo](REGISTRATION.md),
 [large-v3](REGISTRATION-large-v3.md)). This is the first time the f16 path ran on a card here (gap IS-D3): the earlier gates were on this same card, where the kernels did not load.
@@ -65,6 +65,7 @@ SERVED
 
 - The stored-as-F16 condition was added after turbo's gate, as above.
 - large-v3's gate took 96 minutes, not the 40 registered: its decoder has 32 layers, and its encoder streamed.
+- Turbo's registration names its build commit by a new id: the branch's commit messages were edited after the run, before anything was pushed, and the tree is the same.
 - The upload was changed after both gates' builds so that a load makes no second host copy of the weights. `TestUpHalf_chunks` holds the uploaded values to the same bits.
 
 ## Seen on the way, not changed here

@@ -44,7 +44,7 @@ encoder moves itself when its input changes by f16's rounding step; the largest 
 
 **Form.** Tier: day; testing tier 2, because neither a fixture nor a small model can say what f16 does to turbo's words. Fit: both precisions are loaded at once, about 5 of 8 GB; a load that does not
 fit fails the run. The transcripts are not timed, so no load average voids them; a timed pass that starts above a load of 8 is void and run again. Cost: about 20 minutes for the transcripts, under
-the shared lock, then 5 and 12 for the two speed runs, each its own exclusive hold. Build: `9d4af1aab` with the harness, sha256 `e147b419…896e`.
+the shared lock, then 5 and 12 for the two speed runs, each its own exclusive hold. Build: `9c076f5a2` with the harness, sha256 `e147b419…896e`.
 
 **Stopping rule.** One run, no bar changed after it. A crash or a load that does not fit is fixed, the whole run repeated, and the record says so.
 
