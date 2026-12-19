@@ -1,0 +1,74 @@
+pins ok 2026-12-19 13:47:08 PST load 5.09 2.07 1.20 MemAvailable 59240 MiB swap 3596 MiB boost 0
+photo server paused 2026-12-19 13:47:08 PST
+started    2026-12-19 13:47:08 PST
+harness    362ed3afb ~/goinfer-bench/pt17-x86-2026-12-19/bin/repotool-362ed3afb
+serve      v0.27.0 (3e61316ee) serve-cpu-v0.27.0 v0.27.0 (3e61316ee63e)
+ollama     Warning: client version is 0.40.24; ollama_old Warning: client version is 0.32.5
+llama.cpp  version: 1.2.0-dev (build 1, commit 7b923e6)
+host        AMD Ryzen 9 5900XT 16-Core Processor; 32 threads; Linux 7.3.4-202.nobara.fc44.x86_64; 62 GiB at 2133 MT/s; booted 2026-12-12 19:39:58
+clock      boost 0; governor powersave; max 3301000 kHz
+state      load 5.09 2.07 1.20 MemAvailable 59245 MiB swap 3596 MiB boost 0
+1ac34afab35db73512bf3e1ed33123affac4148048fb1a09e5ebc07cb3352bc0  ~/goinfer-bench/pt17-x86-2026-12-19/bin/repotool-362ed3afb
+ff226adcb245e43bf4cf8397912d5048a8322caf9cc086955e94140ed5f302ce  ~/goinfer-bench/pt17-x86-2026-12-19/bin/serve-cpu-v0.27.0
+0bb39ed57a664cb8a77c41244e479ba01473fbcd72bd3d57543893436f192c45  ~/goinfer-bench/peers/ollama-0.40.24/bin/ollama
+83b45dfdaa750e7ca00fc4ecb90c6bca4e1cdb3ce177e6622cec49cb68fa6c3e  ~/ollama-0325/bin/ollama
+dc9827bd08a6b9c46d5e8efaba0906815eb3b2070a586eccbf8f6840063ec4e0  ~/goinfer-bench/peers/llama.cpp-v1.2.0/build/bin/llama-server
+1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046  ~/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
+8a83c7fb9049a9b2e92266fa7ad04933bb53aa1e85136b7b30f1b8000ff2edef  ~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+== 2026-12-19 13:47:09 PST START preflight load 5.09 2.07 1.20 MemAvailable 59244 MiB swap 3596 MiB boost 0
+# preflight OK: gate instant · loadavg [4.76 2.05 1.2] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:535 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+# dry-run preflight: verifying 1-token response for every (model, engine)
+#   preflight OK: 0.5B       goinfer    cold_start=791 ms decode_path=cpu (int4) [int4 layout: canonical (down, embed, gate/up, lm_head, qkv)]
+#   preflight OK: 0.5B       ollama     cold_start=2951 ms decode_path=-
+#   preflight OK: 0.5B       llamacpp   cold_start=676 ms decode_path=-
+#   preflight OK: 1.5B       goinfer    cold_start=1919 ms decode_path=cpu (int4) [int4 layout: canonical (down, gate/up, qkv)]
+#   preflight OK: 1.5B       ollama     cold_start=3022 ms decode_path=-
+#   preflight OK: 1.5B       llamacpp   cold_start=1376 ms decode_path=-
+#   preflight OK: phi3-mini  goinfer    cold_start=1675 ms decode_path=cpu (q4k)
+#   preflight OK: phi3-mini  ollama     cold_start=5186 ms decode_path=-
+#   preflight OK: phi3-mini  llamacpp   cold_start=2310 ms decode_path=-
+# preflight-only complete: all checks passed
+== 2026-12-19 13:48:02 PST END preflight rc=0 load 3.18 2.04 1.24 MemAvailable 59253 MiB swap 3596 MiB boost 0
+== 2026-12-19 13:48:02 PST START dense load 3.18 2.04 1.24 MemAvailable 59252 MiB swap 3596 MiB boost 0
+# preflight OK: gate instant · loadavg [3.18 2.04 1.24] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:535 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+# suite session 0.5B/goinfer done in 100.5s (phases=map[decode_s:33.32 multi_turn_s:0.59 prefill_s:32.3 sampled_s:24.62 start_to_listening_s:0.5 teardown_s:3.03 warmup_s:0.2])
+# cell VOID at start: load 10.19 above the cap 8; re-running in place (0/600s)
+# suite session 0.5B/ollama done in 119.4s (phases=map[decode_s:30.86 multi_turn_s:0.59 prefill_s:34.55 sampled_s:22.73 start_to_listening_s:0.5 teardown_s:3.03 warmup_s:1.23])
+# cell VOID at start: load 13.13 above the cap 8; re-running in place (0/600s)
+# cell VOID at start: load 9.40 above the cap 8; re-running in place (20/600s)
+# suite session 0.5B/llamacpp done in 138.6s (phases=map[decode_s:34.87 multi_turn_s:0.6 prefill_s:34.43 sampled_s:21.76 start_to_listening_s:0.5 teardown_s:3.06 warmup_s:0.16])
+# cell VOID at start: load 12.89 above the cap 8; re-running in place (0/600s)
+# cell VOID at start: load 9.23 above the cap 8; re-running in place (20/600s)
+# suite session 1.5B/goinfer done in 217.2s (phases=map[decode_s:85.65 multi_turn_s:1.65 prefill_s:80.28 start_to_listening_s:0.5 teardown_s:3.07 warmup_s:0.54])
+# cell VOID at start: load 14.28 above the cap 8; re-running in place (0/600s)
+# cell VOID at start: load 10.22 above the cap 8; re-running in place (20/600s)
+# suite session 1.5B/ollama done in 190.6s (phases=map[decode_s:70.64 multi_turn_s:1.23 prefill_s:67.74 start_to_listening_s:0.5 teardown_s:3.02 warmup_s:2.05])
+# cell VOID at start: load 12.83 above the cap 8; re-running in place (0/600s)
+# cell VOID at start: load 9.19 above the cap 8; re-running in place (20/600s)
+# suite session 1.5B/llamacpp done in 199.5s (phases=map[decode_s:79.82 multi_turn_s:1.33 prefill_s:70.63 start_to_listening_s:1 teardown_s:3.08 warmup_s:0.39])
+# cell VOID at start: load 13.06 above the cap 8; re-running in place (0/600s)
+# cell VOID at start: load 9.35 above the cap 8; re-running in place (20/600s)
+# suite session phi3-mini/goinfer done in 500.2s (phases=map[decode_s:234.72 multi_turn_s:4.04 prefill_s:213.19 start_to_listening_s:0.5 teardown_s:3.12 warmup_s:1.16])
+# cell VOID at start: load 15.19 above the cap 8; re-running in place (0/600s)
+# cell VOID at start: load 10.87 above the cap 8; re-running in place (20/600s)
+# session phi3-mini/ollama void or failed: swap grew +10.3 MB during the cell (> 0 MB): void
+# suite session phi3-mini/ollama done in 425.2s (phases=map[decode_s:200.71 multi_turn_s:3.07 prefill_s:171.14 start_to_listening_s:0.5 teardown_s:3.24 warmup_s:3.19])
+# cell VOID at start: load 13.57 above the cap 8; re-running in place (0/600s)
+# cell VOID at start: load 9.72 above the cap 8; re-running in place (20/600s)
+# session phi3-mini/llamacpp void or failed: swap grew +0.04297 MB during the cell (> 0 MB): void
+# suite session phi3-mini/llamacpp done in 432.1s (phases=map[decode_s:205.42 multi_turn_s:3.16 prefill_s:174.85 start_to_listening_s:1.51 teardown_s:3.14 warmup_s:0.81])
+
+wrote ~/goinfer-bench/pt17-x86-2026-12-19/results/dense/decode.json, ~/goinfer-bench/pt17-x86-2026-12-19/results/dense/prefill.json, ~/goinfer-bench/pt17-x86-2026-12-19/results/dense/suite-summary.json (2323.3s, 9 server starts vs ~45 legacy)
+== 2026-12-19 14:26:50 PST END dense rc=0 load 16.59 15.43 14.25 MemAvailable 59344 MiB swap 3606 MiB boost 0
+== 2026-12-19 14:26:50 PST START bridge load 16.59 15.43 14.25 MemAvailable 59344 MiB swap 3606 MiB boost 0
+# preflight OK: gate instant · loadavg [15.34 15.19 14.18] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:535 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+# cell VOID at start: load 14.12 above the cap 8; re-running in place (0/600s)
+# cell VOID at start: load 10.11 above the cap 8; re-running in place (20/600s)
+# suite session 1.5B/ollama_old done in 146.1s (phases=map[decode_s:31.48 sampled_s:62.37 start_to_listening_s:0.5 teardown_s:3.03 warmup_s:4.41])
+
+wrote ~/goinfer-bench/pt17-x86-2026-12-19/results/bridge/decode.json, ~/goinfer-bench/pt17-x86-2026-12-19/results/bridge/prefill.json, ~/goinfer-bench/pt17-x86-2026-12-19/results/bridge/suite-summary.json (146.1s, 1 server starts vs ~2 legacy)
+== 2026-12-19 14:29:22 PST END bridge rc=0 load 12.15 13.26 13.54 MemAvailable 59328 MiB swap 3606 MiB boost 0
+boost: 506 readings, 0 not 0; highest clock 3285241 kHz
+finished   2026-12-19 14:29:22 PST rc=0 load 12.15 13.26 13.54 MemAvailable 59317 MiB swap 3606 MiB boost 0
+photo server resumed 2026-12-19 14:29:22 PST

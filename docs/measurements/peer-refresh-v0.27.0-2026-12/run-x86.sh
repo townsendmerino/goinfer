@@ -63,7 +63,8 @@ BLOG=$LOG/boost-$STAMP.tsv
 # --- environment: the GPU hidden from every engine. Ollama also finds the card through Vulkan, hence the second variable -------
 export CUDA_VISIBLE_DEVICES=-1 GGML_VK_VISIBLE_DEVICES=-1
 unset LD_LIBRARY_PATH GOMAXPROCS OMP_NUM_THREADS
-while IFS= read -r v; do unset "$v"; done < <(compgen -e | grep -E '^(BENCH|GOINFER|LLAMA_ARG|OLLAMA)_')
+# (all but GOINFER_TIMING_LOCK, which tells the suite that this job already holds the lock)
+while IFS= read -r v; do unset "$v"; done < <(compgen -e | grep -E '^(BENCH|GOINFER|LLAMA_ARG|OLLAMA)_' | grep -vx GOINFER_TIMING_LOCK)
 export GOINFER_SERVE_CPU=$SCPU GOINFER_SERVE=$SCPU OLLAMA_BIN=$OLLAMA_NEW OLLAMA_MODELS=$OLLAMA_NEW_MODELS LLAMACPP_BIN=$LLAMA
 export BENCH_SERVE_LOG_DIR=$OUT/serve-logs-$STAMP
 DENSE=(-models 0.5B,1.5B,phi3-mini -engines goinfer,ollama,llamacpp -backend cpu -load-cap 8)
