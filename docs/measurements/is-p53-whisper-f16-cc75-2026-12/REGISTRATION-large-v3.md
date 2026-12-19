@@ -3,7 +3,7 @@
 Registered before its transcripts were compared with float32. The maintainer added large-v3 on 2026-12-18, after [turbo's gate](REGISTRATION.md) passed, on turbo's condition: word errors
 at most 0.25 points above float32's.
 
-**Why it is here.** On this card the f16 kernels take a checkpoint stored as F16 (`backend/cuda/internal/towers/tower_base.go:loadHalf`). large-v3 is one, with turbo's encoder shape and 32
+**Why it is here.** On this card the f16 kernels take a checkpoint stored as F16 (`backend/cuda/internal/towers/tower_base.go:towerOps.loadHalf`). large-v3 is one, with turbo's encoder shape and 32
 decoder layers to turbo's 4, so the same rule moves it. whisper-small, stored as F32, and Voxtral, stored as BF16, stay in float32, though f16 holds their weights exactly too.
 
 **Arms, policy, inputs, rule and bars** are turbo's, unchanged: f32, enc and f16; the 73 known clips, the 330 fresh ones, the six long inputs and the six stress inputs; [`grade.py`](grade.py).
