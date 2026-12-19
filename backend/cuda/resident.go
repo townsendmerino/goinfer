@@ -120,6 +120,8 @@ type cudaWQ struct {
 	// output scale by expert id, and perExpertS is 0 (native_experts.go).
 	native   bool
 	outScale Buffer
+	// hostScale is outScale's host copy.
+	hostScale []float32
 }
 
 // giwStack is a C' expert stack's members in the model's .giw mapping: member i's canonical nibbles w[i] and f16 scales s[i]. Expert
@@ -887,6 +889,12 @@ func (r *cudaResident) Close() error {
 		if r.cpu.sum != nil {
 			_ = r.cpu.sum.Close()
 			r.cpu.sum = nil
+		}
+		for _, b := range []**gpu.MappedHostBuffer{&r.cpu.nat.rows, &r.cpu.nat.slots} {
+			if *b != nil {
+				_ = (*b).Close()
+				*b = nil
+			}
 		}
 		// Page-locked host memory must be freed before the context (its free reaches the
 		// context's executor), so it goes first and out of the device ledger.

@@ -69,7 +69,7 @@ func nativePerExpertWords(h hostW, nE int) int { return h.nWpk / nE }
 // upNativeExperts uploads a planned native stack: slot-cached under C' (its slots filled from the mapping), else whole on the
 // device. Either way the per-expert output scales are one device table, indexed by expert id.
 func (r *cudaResident) upNativeExperts(h hostW) cudaWQ {
-	w := cudaWQ{kind: h.kind, native: true, N: h.N, K: h.K, perExpertW: nativePerExpertWords(h, r.nE)}
+	w := cudaWQ{kind: h.kind, native: true, N: h.N, K: h.K, perExpertW: nativePerExpertWords(h, r.nE), hostScale: h.outScale}
 	w.outScale = r.up32(h.outScale)
 	if r.nat == nil {
 		r.recordUpload(r.loadNativeKernels())

@@ -692,6 +692,16 @@ func (r *cudaResident) loadRoutedExperts(L *cudaLayer) error {
 	// Every admit made in THIS call is provisional until the batch lands. On any error below they are rolled back, so
 	// a failed upload cannot leave the cache asserting residency for bytes that were never copied.
 	r.pendingAdmits = r.pendingAdmits[:0]
+	onCPU := cpu
+	if cpu && r.cpu.minMisses > 1 {
+		misses := 0
+		for _, e := range r.hostIdx[:r.topK] {
+			if !c.Resident(e) {
+				misses++
+			}
+		}
+		onCPU = misses >= r.cpu.minMisses
+	}
 	for j := 0; j < r.topK; j++ {
 		e := r.hostIdx[j]
 		slot, hit := c.Admit(e)
@@ -706,7 +716,15 @@ func (r *cudaResident) loadRoutedExperts(L *cudaLayer) error {
 				r.profHost += time.Since(t0)
 				td = time.Now()
 			}
-			if cpu {
+			if onCPU && r.cpu.nat.on {
+				// The visit's expert step issues this rank's copies once its hits are launched.
+				if err := r.startNativeExpert(L, j, int(e), slot); err != nil {
+					r.cpu.wg.Wait()
+					r.cpu.nat.queued = r.cpu.nat.queued[:0]
+					r.rollbackAdmits(c)
+					return err
+				}
+			} else if onCPU {
 				// The CPU computes this rank; the copies only warm the cache.
 				r.startCPUExpert(L, j, int(e))
 				if err := r.queueCPUCopies(L, int(e), slot); err != nil {
@@ -741,12 +759,16 @@ func (r *cudaResident) loadRoutedExperts(L *cudaLayer) error {
 		} else if cpu {
 			if err := r.waitSlot(L.idx, slot); err != nil {
 				r.cpu.wg.Wait()
+				r.cpu.nat.queued = r.cpu.nat.queued[:0]
 				r.rollbackAdmits(c)
 				return err
 			}
 		}
 	}
-	if cpu { // the card's launches name each slot through r.cpu.ident, so no slot table is sent
+	if cpu { // the card's launches name each slot through r.cpu.ident or r.cpu.nat.slots, so no slot table is sent
+		if r.cpu.nat.on {
+			r.writeNativeSlots()
+		}
 		if r.cacheProf {
 			r.profHost += time.Since(t0)
 			r.profCalls++
@@ -864,7 +886,7 @@ func (r *cudaResident) ResizeExpertCache(reserve int64) (slots int, err error) {
 			c.CopyStatsFrom(old)
 			r.layers[i].expCache = c
 		}
-		if r.cpu.ident != (Buffer{}) {
+		if r.cpu.slotEv != nil {
 			return r.initCPUSlots()
 		}
 		return nil

@@ -41,6 +41,9 @@ type cpuMisses struct {
 	workers []cpuExpert // [rank]
 	wg      sync.WaitGroup
 	started int // experts started this visit
+
+	minMisses int          // fewer misses than this in a visit take the card's path
+	nat       nativeMisses // Inkling 2's low-bit experts (moe_cpumiss_native.go)
 }
 
 // cpuExpert is one rank's CPU scratch.
@@ -79,21 +82,28 @@ func (r *cudaResident) SetCPUMissesForTest(on bool) bool {
 // the load. It runs on the executor.
 func (r *cudaResident) enableCPUMisses() error {
 	if !r.cpuMissesEligible() {
-		logs.Warnf("cuda: --moe-cpu-misses is not used: it needs --moe-cache-experts' overlap path over int4 SiLU experts, without CUDA graphs")
+		logs.Warnf("cuda: --moe-cpu-misses is not used: it needs --moe-cache-experts' overlap path, without CUDA graphs, over int4 SiLU experts or Inkling 2 experts kept as the GGUF's low-bit blocks (--native-experts)")
 		return nil
 	}
 	if err := r.initCPUMisses(); err != nil {
 		return err
 	}
 	r.cpu.on = true
-	logs.Infof("cuda: the CPU computes the experts that miss the expert cache (--moe-cpu-misses)")
+	if r.cpu.nat.on {
+		logs.Infof("cuda: the CPU computes a layer's experts that miss the expert cache when %d or more of them do (--moe-cpu-misses)", r.cpu.minMisses)
+	} else {
+		logs.Infof("cuda: the CPU computes the experts that miss the expert cache (--moe-cpu-misses)")
+	}
 	return nil
 }
 
 // cpuMissesEligible is whether the CPU path computes what the card would: the overlap path over a plain int4 SiLU MoE in
-// goinfer's own packing, its experts in page-locked host memory.
+// goinfer's own packing, its experts in page-locked host memory, or over Inkling 2's native experts (nativeMissesEligible).
 func (r *cudaResident) cpuMissesEligible() bool {
-	if !r.overlap || r.evMiss == nil || r.graphs || !r.moe || r.gemma4Moe || r.ink != nil || r.floatAct ||
+	if r.ink != nil {
+		return r.nativeMissesEligible()
+	}
+	if !r.overlap || r.evMiss == nil || r.graphs || !r.moe || r.gemma4Moe || r.floatAct ||
 		r.gptOssSw != (Pipeline{}) || r.act != int32(program.ActSiLU) || r.moeInter%8 != 0 || r.hidden%8 != 0 {
 		return false
 	}
@@ -116,10 +126,14 @@ func (r *cudaResident) cpuMissesEligible() bool {
 // initCPUMisses builds the path's buffers and events once. It runs on the executor.
 func (r *cudaResident) initCPUMisses() error {
 	c := &r.cpu
-	if c.sum != nil {
+	if c.sum != nil || c.nat.on {
 		return nil
 	}
 	defer r.onLine(mem.LineScratch)()
+	if r.ink != nil {
+		return r.initNativeMisses()
+	}
+	c.minMisses = 1
 	var err error
 	if c.in, err = gpu.NewHostBufferOn[uint8](r.dev, mem.LineScratch, r.hidden); err != nil {
 		return err
@@ -147,8 +161,8 @@ func (r *cudaResident) initCPUMisses() error {
 	return err
 }
 
-// initCPUSlots sizes the slot identity table and the per-slot copy events to r.cacheSlots; a resize calls it again,
-// after drainCPUCopies.
+// initCPUSlots sizes the slot identity table (the int4 path's) and the per-slot copy events to r.cacheSlots; a resize calls it
+// again, after drainCPUCopies.
 func (r *cudaResident) initCPUSlots() error {
 	defer r.onLine(mem.LineScratch)()
 	c := &r.cpu
@@ -156,8 +170,10 @@ func (r *cudaResident) initCPUSlots() error {
 		r.dev.ReleaseBuf(c.ident)
 	}
 	var err error
-	if c.ident, err = r.uploadSlotTable(r.au32); err != nil {
-		return err
+	if r.ink == nil {
+		if c.ident, err = r.uploadSlotTable(r.au32); err != nil {
+			return err
+		}
 	}
 	if c.slotEv == nil {
 		c.slotEv, c.busy = make([][]gpu.Event, len(r.layers)), make([][]bool, len(r.layers))
@@ -181,6 +197,12 @@ func (r *cudaResident) initCPUSlots() error {
 // recordCPUInputs reads back, with the route, what a CPU expert needs. recordRouted calls it before its event.
 func (r *cudaResident) recordCPUInputs() error {
 	c := &r.cpu
+	if c.nat.on {
+		if e := r.stream.DownloadAsync(c.in, r.ink.ffIn, 4*r.hidden); e != nil {
+			return e
+		}
+		return r.stream.DownloadAsync(c.wgt, r.rWgt, 4*r.topK)
+	}
 	if e := r.stream.DownloadAsync(c.in, r.mq, r.hidden); e != nil {
 		return e
 	}

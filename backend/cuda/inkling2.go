@@ -862,9 +862,17 @@ func (r *cudaResident) inkling2NativeExpertsAndTail(owner, Ly *cudaLayer) error 
 		idx = r.slotIdx
 	}
 	if owner.expCache != nil && r.overlap && p.topK <= 8 {
+		cpu := r.cpu.on && r.cpu.nat.on
+		if cpu {
+			idx = r.cpu.nat.slots.Buffer()
+			defer r.dropNativeMisses(owner)
+		}
 		var hitPack, missPack uint32
 		nHits, nMiss := 0, 0
 		for j := range p.topK {
+			if cpu && r.cpu.mask[j] {
+				continue
+			}
 			if r.missEv[j] < 0 {
 				hitPack |= uint32(j) << (4 * nHits)
 				nHits++
@@ -875,6 +883,14 @@ func (r *cudaResident) inkling2NativeExpertsAndTail(owner, Ly *cudaLayer) error 
 		}
 		if nHits > 0 {
 			if e := r.runNativeBatch(wGU, wDn, idx, nHits, hitPack); e != nil {
+				return e
+			}
+		}
+		if cpu && r.cpu.started > 0 {
+			if e := r.copyNativeMisses(owner); e != nil {
+				return e
+			}
+			if e := r.addNativeMisses(); e != nil {
 				return e
 			}
 		}

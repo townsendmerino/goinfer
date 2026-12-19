@@ -23,7 +23,7 @@ var NativeTinyKinds = []struct {
 // seed, so every test that writes it loads the same weights. Written, not committed: random weights are no family's fixture.
 func WriteNativeTinyInkling2GGUF(src, dst string) error {
 	layer := 0
-	return writeNativeGGUF(src, dst, func(name string, _ []uint64) (kind int, scaled bool) {
+	return writeNativeGGUF(src, dst, nil, func(name string, _ []uint64) (kind int, scaled bool) {
 		if !strings.HasSuffix(name, ".ffn_gate_up_exps.weight") {
 			return -1, false
 		}
@@ -32,11 +32,31 @@ func WriteNativeTinyInkling2GGUF(src, dst string) error {
 	})
 }
 
+// WriteAllNativeTinyInkling2GGUF is WriteNativeTinyInkling2GGUF with experts 64 wide instead of 16, so their down rows fit a
+// native block too and both stacks of every layer are native.
+func WriteAllNativeTinyInkling2GGUF(src, dst string) error {
+	const inter = 64
+	n := 0
+	kv := map[string]uint32{"inkling2_loop.feed_forward_length": inter, "inkling2_loop.expert_feed_forward_length": inter}
+	return writeNativeGGUF(src, dst, kv, func(name string, dims []uint64) (kind int, scaled bool) {
+		switch {
+		case strings.HasSuffix(name, ".ffn_gate_up_exps.weight"):
+			dims[1] = 2 * inter
+		case strings.HasSuffix(name, ".ffn_down_exps.weight"):
+			dims[0] = inter
+		default:
+			return -1, false
+		}
+		n++
+		return n % len(NativeTinyKinds), n%2 == 0
+	})
+}
+
 // WriteNativeTinyMoEGGUF writes, to dst, the all-F32 MoE fixture src with every routed-expert weight stack re-encoded as random
 // blocks of a NativeTinyKinds kind its row width fits, the gate stacks with a per-expert weight scale.
 func WriteNativeTinyMoEGGUF(src, dst string) error {
 	n := 0
-	return writeNativeGGUF(src, dst, func(name string, dims []uint64) (kind int, scaled bool) {
+	return writeNativeGGUF(src, dst, nil, func(name string, dims []uint64) (kind int, scaled bool) {
 		if !strings.HasSuffix(name, "_exps.weight") {
 			return -1, false
 		}
@@ -50,8 +70,9 @@ func WriteNativeTinyMoEGGUF(src, dst string) error {
 }
 
 // writeNativeGGUF rewrites the all-F32 GGUF src to dst. pick names the NativeTinyKinds index a tensor is re-encoded in, or -1 to
-// copy it, and whether it gets a per-expert weight scale.
-func writeNativeGGUF(src, dst string, pick func(name string, dims []uint64) (kind int, scaled bool)) error {
+// copy it, and whether it gets a per-expert weight scale; it may change the dims of a tensor it re-encodes. kv replaces the values
+// of uint32 metadata keys, every one of which src must hold.
+func writeNativeGGUF(src, dst string, kv map[string]uint32, pick func(name string, dims []uint64) (kind int, scaled bool)) error {
 	raw, err := os.ReadFile(src)
 	if err != nil {
 		return err
@@ -81,11 +102,21 @@ func writeNativeGGUF(src, dst string, pick func(name string, dims []uint64) (kin
 	}
 	nT, nKV := u64(), u64()
 	kvStart := p
+	set := 0
 	for range nKV {
-		if str() == "general.alignment" {
+		key := str()
+		if key == "general.alignment" {
 			return fmt.Errorf("the fixture sets general.alignment; the rewrite assumes 32")
 		}
-		skip(u32())
+		typ := u32()
+		if v, ok := kv[key]; ok && typ == 4 {
+			le.PutUint32(raw[p:], v)
+			set++
+		}
+		skip(typ)
+	}
+	if set != len(kv) {
+		return fmt.Errorf("%s holds %d of the %d metadata keys to replace", src, set, len(kv))
 	}
 	kvBytes := raw[kvStart:p]
 	type tensor struct {

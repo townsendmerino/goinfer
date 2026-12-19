@@ -195,10 +195,26 @@ type cpuMissRig struct {
 	prompt []int
 }
 
+// loadCPUMissRig loads the 35B (mxLoad), or with GOINFER_INK0_MODEL the Inkling 2 .gguf ink0Load serves, at GOINFER_INK0_SLOTS.
+// GOINFER_CPUMISS_MIN overrides how many misses send a visit to the CPU.
 func loadCPUMissRig(t *testing.T) cpuMissRig {
-	g := mxLoad(t)
+	var g *mxRig
+	if os.Getenv("GOINFER_INK0_MODEL") != "" {
+		ink := ink0Load(t, "cuda")
+		r, ok := ink.mc.ResidentForwardForTest().(*cudaResident)
+		if !ok {
+			t.Fatalf("not CUDA-resident: %s", ink.mc.ResidentDecline())
+		}
+		g = &mxRig{mc: ink.mc, r: r, tk: ink.res.Tokenizer, tmpl: ink.tmpl, eos: ink.eos, out: ink.out}
+	} else {
+		g = mxLoad(t)
+	}
 	rig := cpuMissRig{mxRig: g, prompt: g.encode(t, "Write a detailed, numbered explanation of how an operating system schedules threads across processor cores, and the trade-offs a scheduler makes.")}
 	rig.set(t, true) // fails here, before any decode, on a load the path cannot serve
+	if n := ink0EnvInt(t, "GOINFER_CPUMISS_MIN", 0); n > 0 {
+		g.r.cpu.minMisses = n
+	}
+	fmt.Fprintf(os.Stderr, "[cpumiss] %d expert slots per layer, the CPU takes visits of %d or more misses\n", g.r.cacheSlots, g.r.cpu.minMisses)
 	rig.set(t, false)
 	return rig
 }
@@ -215,7 +231,17 @@ func (g cpuMissRig) start(t *testing.T) int {
 	t.Helper()
 	g.set(t, false)
 	g.r.Reset()
-	return g.prefill(t, g.prompt)
+	if g.r.ink == nil {
+		return g.prefill(t, g.prompt)
+	}
+	next := 0 // Inkling 2 has no batched prefill
+	for i, id := range g.prompt {
+		var err error
+		if next, err = g.r.ForwardArgmax(g.token(id), i); err != nil {
+			t.Fatalf("prompt position %d: %v", i, err)
+		}
+	}
+	return next
 }
 
 func (g cpuMissRig) token(id int) []float32 { return slices.Clone(g.mc.EmbedResidentForTest(id)) }
