@@ -1,0 +1,38 @@
+IS-ASRM2 run cpu-whisper start 2026-12-19 15:32:39 PST loadavg 7.59 17.46 22.78 4/1487 1253563 out /home/francis/goinfer-logs/is-asrm2-2026-12/20261219T1532-run-cpu-whisper
+cpu boost 1 before
+immich_server
+immich_machine_learning
+immich_redis Up 6 days (healthy)
+immich_postgres Up 6 days
+IS-B6 preflight start 2026-12-19 15:32:39 PST goinfer 02ba5a4e9 peers {'whisper.cpp': 'v1.9.6 96ec4d9823e9d0211944172da35f9f29134af990', 'llama.cpp': 'v1.2.0 7b923e60af99239b876f33c192b736623ab573cf'} load 7.59 17.46 22.78 1/1454 1253665
+gpu compute apps at start: [(2110, 117, '/usr/bin/kwin_wayland')]
+SMOKE PASS pre-whisper-small-cpu-G 15:32:39-15:32:49 load 7.63 memavail 59122 MiB outside -1.19 cores | rtf 1.971 wall 2.97 s | hwm 1200 MiB gpu None MiB | ok
+SMOKE PASS pre-whisper-large-v3-turbo-cpu-G 15:32:49-15:33:07 load 11.08 memavail 53491 MiB outside -1.77 cores | rtf 0.847 wall 6.91 s | hwm 7800 MiB gpu None MiB | VOID not quiet after 1.0 s: load 11.08, idle 99.9%; load average 11.08 over 8.0
+PREFLIGHT END 0.5 min errors 0
+  pre-whisper-small-cpu-G: as registered: CPU
+  pre-whisper-large-v3-turbo-cpu-G: as registered: CPU
+IS-B6 run start 2026-12-19 15:33:08 PST goinfer 02ba5a4e9 peers {'whisper.cpp': 'v1.9.6 96ec4d9823e9d0211944172da35f9f29134af990', 'llama.cpp': 'v1.2.0 7b923e60af99239b876f33c192b736623ab573cf'} load 11.74 17.54 22.64 1/1452 1253835
+gpu compute apps at start: [(2110, 117, '/usr/bin/kwin_wayland')]
+CELL whisper-small cpu: G P P G, 0.0 min
+PASS whisper-small-cpu-G1 15:33:08-15:37:19 load 7.98 memavail 59243 MiB outside -1.11 cores | rtf 2.138 wall 225.005 s | hwm 1268 MiB gpu None MiB | ok
+PASS whisper-small-cpu-P2 15:37:19-15:40:37 load 7.75 memavail 58782 MiB outside 0.04 cores | rtf 3.334 wall 144.26 s | hwm 840 MiB gpu None MiB | ok
+PASS whisper-small-cpu-P3 15:40:37-15:43:06 load 4.5 memavail 58794 MiB outside 0.04 cores | rtf 3.306 wall 145.522 s | hwm 815 MiB gpu None MiB | ok
+PASS whisper-small-cpu-G4 15:43:07-15:46:59 load 3.41 memavail 59221 MiB outside -1.1 cores | rtf 2.119 wall 226.961 s | hwm 1255 MiB gpu None MiB | ok
+CELL whisper-large-v3-turbo cpu: G P P G, 13.9 min
+PASS whisper-large-v3-turbo-cpu-G1 15:46:59-15:56:14 load 7.62 memavail 53549 MiB outside -1.8 cores | rtf 0.966 wall 497.892 s | hwm 8014 MiB gpu None MiB | ok
+PASS whisper-large-v3-turbo-cpu-P2 15:56:14-16:09:25 load 7.4 memavail 57700 MiB outside 0.04 cores | rtf 0.651 wall 739.053 s | hwm 1928 MiB gpu None MiB | ok
+PASS whisper-large-v3-turbo-cpu-P3 16:09:25-16:22:00 load 3.68 memavail 57689 MiB outside 0.04 cores | rtf 0.648 wall 742.692 s | hwm 1924 MiB gpu None MiB | ok
+PASS whisper-large-v3-turbo-cpu-G4 16:22:00-16:30:30 load 7.18 memavail 53517 MiB outside -1.8 cores | rtf 0.964 wall 498.957 s | hwm 8005 MiB gpu None MiB | ok
+RUN END 57.4 min; goinfer passes with an error: 0
+PASS whisper-small-cpu-T8 16:30:30-16:33:47 load 7.73 memavail 59212 MiB outside -0.67 cores | rtf 3.281 wall 146.602 s | hwm 1245 MiB gpu None MiB | ok
+PASS whisper-large-v3-turbo-cpu-T8 16:33:47-16:41:26 load 4.39 memavail 53508 MiB outside -0.43 cores | rtf 1.07 wall 449.431 s | hwm 7977 MiB gpu None MiB | ok
+ALL PASSES END 2026-12-19 16:41:26 PST; goinfer errors 0
+cpu boost 1 after
+IS-ASRM2 run cpu-whisper end 2026-12-19 16:41:26 PST rc=0; cells: /home/francis/goinfer-logs/is-asrm2-2026-12/20261219T1532-run-cpu-whisper/cells.jsonl
+immich_server
+immich_machine_learning
+immich_machine_learning Up 5 days
+immich_redis Up 6 days (healthy)
+immich_postgres Up 6 days
+immich_server Up 5 days
+immich resumed 2026-12-19 16:41:26 PST
