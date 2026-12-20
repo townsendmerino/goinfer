@@ -41,6 +41,16 @@ func TestKV4bGate_DSV2L(t *testing.T) {
 	kv4bGate(t, "DSV2L", "$HOME/models/deepseek-v2-lite", decoder.Options{MoECacheExperts: true}) // group 6: MLA's latent
 }
 
+// TestKV4bGate_P3M is Phi-3-mini-4k with its sliding window at its default q4k (docs/measurements/kv-f16-phi3-window-cuda-2026-12/README.md).
+// GOINFER_KV4B_GATE_K=2560 is its follow-up cell: 2,500 prompt tokens, a 40-token reply and a 20-token follow-up on the reused cache.
+func TestKV4bGate_P3M(t *testing.T) {
+	if os.Getenv("GOINFER_KV4B_GATE_K") == "2560" {
+		kv16FollowUpAt = 2500
+		t.Cleanup(func() { kv16FollowUpAt = 0 })
+	}
+	kv4bGate(t, "P3M", "$HOME/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf", decoder.Options{Quant: "q4k"})
+}
+
 // kv4bGate runs one decision cell of KV4b's G4 for the named checkpoint, skipping (with the reason) when the run is not configured or
 // its CPU reference is missing.
 func kv4bGate(t *testing.T, name, def string, opts decoder.Options) {

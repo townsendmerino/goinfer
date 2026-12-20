@@ -3,6 +3,7 @@
 package cuda
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
@@ -109,20 +110,44 @@ type kv16ArmResult struct {
 	aa         [][]float32 // a second run of prompt 0 (the arm asked for it), for the A/A precondition
 	maxK, maxV []float32   // per layer, over every prompt (the f32 arm only)
 	layers     int
-	faLayers   int    // the layers whose attended span reaches the lane's floor at this depth (a sliding window under it never does)
-	mlaOnly    bool   // every layer that keeps K/V is MLA's latent, which the flash-decode lane never reads
-	faModule   string // the build of decode_fa the lane's kernels were compiled from (cudaResident.faModule)
-	kvDim, nKV int    // the KV-keeping layers' K row width and KV heads, when every such layer shares them (uniform)
-	uniform    bool
-	poolBytes  int64 // the K/V pools' bytes from each KV-owning layer's own pool rows and row bytes (kvRowBytes), summed: what allocated must equal
-	poolRows   []int // each KV-owning layer's pool rows, which the three arms must share
-	slots      int
-	mla        bool
+	faLayers   int  // the layers whose attended span reaches the lane's floor at this depth (a sliding window under it never does)
+	mlaOnly    bool // every layer that keeps K/V is MLA's latent, which the flash-decode lane never reads
+	// windowUnderFloor: every layer that keeps K/V has a sliding window narrower than the lane's floor, so serving never takes the lane either.
+	windowUnderFloor bool
+	faModule         string // the build of decode_fa the lane's kernels were compiled from (cudaResident.faModule)
+	kvDim, nKV       int    // the KV-keeping layers' K row width and KV heads, when every such layer shares them (uniform)
+	uniform          bool
+	poolBytes        int64 // the K/V pools' bytes from each KV-owning layer's own pool rows and row bytes (kvRowBytes), summed: what allocated must equal
+	poolRows         []int // each KV-owning layer's pool rows, which the three arms must share
+	slots            int
+	mla              bool
+}
+
+// kv16FollowUpAt, when above 0, makes kv16RunArm write each prompt as a conversation whose follow-up reuses the cache: that many tokens
+// as the first prompt, kv16ReplyRows one at a time as its reply, and the rest as the follow-up's own prefill. 0 is one cold prompt.
+var kv16FollowUpAt int
+
+const kv16ReplyRows = 40
+
+// kv16Seed writes embs to the cache from position 0 and returns the last row's logits.
+func kv16Seed(ctx context.Context, rf *cudaResident, embs [][]float32, followUpAt int) ([]float32, error) {
+	if followUpAt == 0 {
+		return rf.PrefillLast(ctx, embs, 0)
+	}
+	if _, err := rf.PrefillLast(ctx, embs[:followUpAt], 0); err != nil {
+		return nil, err
+	}
+	for pos := followUpAt; pos < followUpAt+kv16ReplyRows; pos++ {
+		if _, err := rf.Forward(embs[pos], pos); err != nil {
+			return nil, err
+		}
+	}
+	return rf.PrefillLast(ctx, embs[followUpAt+kv16ReplyRows:], followUpAt+kv16ReplyRows)
 }
 
 func kv16RunArm(t *testing.T, path, kv string, K int, prompts [][]int, refTokens [][]int, survey, aa bool, tag string, opts decoder.Options) kv16ArmResult {
 	t.Helper()
-	opts.Backend, opts.Quant, opts.KVPrecision, opts.ResidentContext = "cuda", "int4", kv, K+128
+	opts.Backend, opts.Quant, opts.KVPrecision, opts.ResidentContext = "cuda", cmp.Or(opts.Quant, "int4"), kv, K+128
 	var mu sync.Mutex
 	seen := map[*cudaResident]int64{}
 	kvAllocSeenForTest = func(r *cudaResident, b int) { mu.Lock(); seen[r] += int64(b); mu.Unlock() }
@@ -144,7 +169,7 @@ func kv16RunArm(t *testing.T, path, kv string, K int, prompts [][]int, refTokens
 	// The build's own fit check sized this arm (BuildResident refuses a load that does not fit, and the load above would have failed): record
 	// what it chose, so the cell's record shows each arm passed it.
 	res.fit = fmt.Sprintf("-kv %s: resident, context %d positions, %d KV slot(s), KV pools %d B", kv, rf.ctxCap, rf.KVSlots(), res.kvPool)
-	res.mlaOnly, res.faModule, res.uniform, res.slots = true, rf.faModule, true, rf.KVSlots()
+	res.mlaOnly, res.faModule, res.uniform, res.slots, res.windowUnderFloor = true, rf.faModule, true, rf.KVSlots(), true
 	for l := range rf.layers {
 		if Ly := &rf.layers[l]; !Ly.noKV() && !Ly.kvShared && Ly.kvDim > 0 {
 			rows := rf.kc[l].Len() / Ly.kvDim
@@ -160,6 +185,9 @@ func kv16RunArm(t *testing.T, path, kv string, K int, prompts [][]int, refTokens
 				res.uniform = false
 			}
 		}
+		if w := int(rf.layers[l].window); !rf.layers[l].noKV() && (w == 0 || w >= rf.faMinKeys) {
+			res.windowUnderFloor = false
+		}
 		if w := int(rf.layers[l].window); !rf.layers[l].noKV() && !rf.layers[l].isMLA() && rf.faEligible(l) && (w == 0 || w >= rf.faMinKeys) {
 			res.faLayers++
 		}
@@ -173,9 +201,9 @@ func kv16RunArm(t *testing.T, path, kv string, K int, prompts [][]int, refTokens
 		for i, id := range ids[:K] {
 			embs[i] = m.EmbedResidentForTest(id)
 		}
-		seed, err := rf.PrefillLast(ctx, embs, 0)
+		seed, err := kv16Seed(ctx, rf, embs, kv16FollowUpAt)
 		if err != nil {
-			t.Fatalf("PrefillLast (-kv %s) prompt %d: %v", kv, pi, err)
+			t.Fatalf("prefill (-kv %s) prompt %d: %v", kv, pi, err)
 		}
 		if doSurvey {
 			for l := range rf.layers {
@@ -277,10 +305,11 @@ func runKV16GateCell(t *testing.T, path, model string, K int, promptFiles []stri
 		t.Fatalf("PRECONDITION 1: K/V cache allocations f32 %d B, f16 %d B, priced difference %d B: the f16 pools are not what was allocated",
 			e.allocated, f.allocated, e.kvPool-f.kvPool)
 	}
-	// An MLA model has no layer the lane takes, so its vacuity rests on the rows below differing; any other model with none would
-	// decode its f16 cache through no lane at all, and the gate would grade nothing of it.
+	// An MLA model has no layer the lane takes, and a window under the lane's floor keeps every layer off it (windowUnderFloor); both
+	// read their cache on the exact path, so their vacuity rests on the rows below differing. Any other model with none would decode
+	// its f16 cache through no lane at all, and the gate would grade nothing of it.
 	switch want := f.faLayers * (contN - 1) * len(prompts); {
-	case f.faLayers == 0 && !f.mlaOnly:
+	case f.faLayers == 0 && !f.mlaOnly && !f.windowUnderFloor:
 		t.Fatalf("PRECONDITION 1 (vacuity): no layer takes the flash-decode lane at K=%d, so the f16 arm reads its cache through no lane", K)
 	case f.faLaunches < want:
 		t.Fatalf("PRECONDITION 1 (vacuity): the f16 arm launched fa_partial %d times, expected >= %d", f.faLaunches, want)
