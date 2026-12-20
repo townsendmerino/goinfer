@@ -89,7 +89,7 @@ func TowerInt8(modelType, visionQuant, backend string) bool {
 		return false
 	}
 	switch modelType {
-	case "qwen2_5_vl", "qwen3_5", "qwen3_5_moe", "qwen3_vl", "qwen3_vl_moe", "gemma4", "glm_ocr", "mistral3", "lfm2_vl":
+	case "qwen2_5_vl", "qwen3_5", "qwen3_5_moe", "qwen3_vl", "qwen3_vl_moe", "qwen4_moe", "gemma4", "glm_ocr", "mistral3", "lfm2_vl":
 		return false
 	}
 	return (backend == "webgpu" || backend == "cuda") && modelType != "gemma3"
@@ -115,7 +115,7 @@ var CUDATowerRegistered = func(mt string) bool {
 		return true
 	case "gemma4":
 		return slices.Contains(multimodal.Gemma4Towers(), "cuda")
-	case "qwen3_5", "qwen3_5_moe", "qwen3_vl", "qwen3_vl_moe":
+	case "qwen3_5", "qwen3_5_moe", "qwen3_vl", "qwen3_vl_moe", "qwen4_moe":
 		return slices.Contains(multimodal.Qwen3Towers(), "cuda")
 	case "glm_ocr":
 		return slices.Contains(multimodal.GlmOcrTowers(), "cuda")
@@ -134,7 +134,7 @@ var WebGPUTowerRegistered = func(mt string) bool {
 		return slices.Contains(multimodal.ResidentTowers(multimodal.TowerQwen25VL), "webgpu")
 	case "gemma4":
 		return slices.Contains(multimodal.Gemma4Towers(), "webgpu")
-	case "qwen3_5", "qwen3_5_moe", "qwen3_vl", "qwen3_vl_moe":
+	case "qwen3_5", "qwen3_5_moe", "qwen3_vl", "qwen3_vl_moe", "qwen4_moe":
 		return slices.Contains(multimodal.Qwen3Towers(), "webgpu")
 	case "glm_ocr":
 		return slices.Contains(multimodal.GlmOcrTowers(), "webgpu")
@@ -148,7 +148,7 @@ var MetalTowerRegistered = func(mt string) bool {
 		return false
 	}
 	switch mt {
-	case "gemma3", "qwen2_5_vl", "qwen3_5", "qwen3_5_moe", "qwen3_vl", "qwen3_vl_moe", "glm_ocr", "gemma4":
+	case "gemma3", "qwen2_5_vl", "qwen3_5", "qwen3_5_moe", "qwen3_vl", "qwen3_vl_moe", "qwen4_moe", "glm_ocr", "gemma4":
 		return true
 	}
 	return false

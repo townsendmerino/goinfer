@@ -169,7 +169,7 @@ func RunMTPStep(tokEmbed, trunkHyper []float32, pos int, a *darch.Architecture, 
 		}
 	}
 	applyGatedResidual(&s.ws, s.mixed, s.hcInj, s.hyper, s.hcNorm, s.hcDown, s.hcUp, &mtp.AttnHC, hc, hd, a.NormEps)
-	qsaAttnForward(s, s.subOut, s.mixed, ropeLayer, a, &lw, mtp.Indexer, &ms.layer, pos)
+	qsaAttnForward(s, s.subOut, s.mixed, ropeLayer, a, &lw, mtp.Indexer, &ms.layer, pos, nil, 0)
 	injectResidual(s.hyper, s.subOut, s.hcInj, hc, hd)
 
 	applyGatedResidual(&s.ws, s.mixed, s.hcInj, s.hyper, s.hcNorm, s.hcDown, s.hcUp, &mtp.MLPHC, hc, hd, a.NormEps)
