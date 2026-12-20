@@ -1,0 +1,34 @@
+goinfer 7B real {"prompt": 42, "out": 7, "of": 96, "text_seen": true, "counted": true, "think": "", "text": "The capital of France is Paris."}
+goinfer 7B 512 FAILED JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+goinfer 7B 128 FAILED JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+    goinfer 7B ['VmHWM:', '4449020', 'kB'] ['VmSwap:', '0', 'kB']
+swap guard (load): armed for ~/models/qwen2.5-7b-instruct-q4_k_m.int4.cpu-amd64.v19.giw: server swap (VmSwap of this process and its descendants) +512 MB over baseline, system swap +4096 MB as a backstop
+  decode path: cpu (int4) [int4 layout: canonical (down, gate/up, qkv)]
+  fit: 4096-token cap needs 0.22 GiB KV (weights 4.44 GiB, budget 40.62 GiB, 40.40 GiB left for a request's own prefill)
+ollama 7B real {"prompt": 42, "out": 8, "of": 96, "text_seen": true, "counted": true, "think": "", "text": "The capital of France is Paris."}
+ollama 7B 512 {"prompt": 534, "out": 1, "of": 1, "text_seen": true, "counted": true, "think": "", "text": "The"}
+ollama 7B 128 {"prompt": 150, "out": 1, "of": 1, "text_seen": true, "counted": true, "think": "", "text": "The"}
+    ollama 7B ['VmHWM:', '62960', 'kB'] ['VmSwap:', '0', 'kB']
+    ollama 7B ['VmHWM:', '5063336', 'kB'] ['VmSwap:', '0', 'kB']
+time=2026-12-19T21:26:23.781-08:00 level=INFO source=types.go:50 msg="inference compute" id=cpu library=cpu compute="" name=cpu description=cpu libdirs=ollama driver="" pci_id="" type="" total="62.7 GiB" available="57.9 GiB"
+llamacpp 7B real {"prompt": 42, "out": 8, "of": 96, "text_seen": true, "counted": true, "think": "", "text": "The capital of France is Paris."}
+llamacpp 7B 512 FAILED JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+llamacpp 7B 128 {"prompt": 150, "out": 1, "of": 1, "text_seen": true, "counted": true, "think": "", "text": "The"}
+    llamacpp 7B ['VmHWM:', '8125380', 'kB'] ['VmSwap:', '0', 'kB']
+goinfer G20 real {"prompt": 80, "out": 35, "of": 96, "text_seen": true, "counted": true, "think": "We need to answer: \"What is the capital of France?\" The answer: \"Paris.\" Provide one short sentence.", "text": "Paris."}
+goinfer G20 512 {"prompt": 514, "out": 1, "of": 1, "text_seen": false, "counted": true, "think": "", "text": ""}
+goinfer G20 128 {"prompt": 130, "out": 1, "of": 1, "text_seen": false, "counted": true, "think": "", "text": ""}
+    goinfer G20 ['VmHWM:', '10627172', 'kB'] ['VmSwap:', '0', 'kB']
+swap guard (load): armed for ~/models/gpt-oss-20b-MXFP4.int4.cpu-amd64.v19.giw: server swap (VmSwap of this process and its descendants) +512 MB over baseline, system swap +4096 MB as a backstop
+  decode path: cpu (int4) [int4 layout: canonical (qkv)]
+  fit: 4096-token cap needs 0.20 GiB KV (weights 11.46 GiB, budget 40.57 GiB, 40.37 GiB left for a request's own prefill)
+ollama G20 real {"prompt": 80, "out": 51, "of": 96, "text_seen": true, "counted": true, "think": "The user asks: \"What is the capital of France? Answer in one short sentence.\" So answer: \"Paris is the capital of France", "text": "Paris is the capital of France."}
+ollama G20 512 {"prompt": 514, "out": 1, "of": 1, "text_seen": false, "counted": true, "think": "", "text": ""}
+ollama G20 128 {"prompt": 130, "out": 1, "of": 1, "text_seen": false, "counted": true, "think": "", "text": ""}
+    ollama G20 ['VmHWM:', '58540', 'kB'] ['VmSwap:', '0', 'kB']
+    ollama G20 ['VmHWM:', '12191456', 'kB'] ['VmSwap:', '0', 'kB']
+time=2026-12-19T21:28:53.092-08:00 level=INFO source=types.go:50 msg="inference compute" id=cpu library=cpu compute="" name=cpu description=cpu libdirs=ollama driver="" pci_id="" type="" total="62.7 GiB" available="58.0 GiB"
+llamacpp G20 real {"prompt": 80, "out": 51, "of": 96, "text_seen": true, "counted": true, "think": "The user asks: \"What is the capital of France? Answer in one short sentence.\" So answer: \"Paris is the capital of France", "text": "Paris is the capital of France."}
+llamacpp G20 512 {"prompt": 514, "out": 1, "of": 1, "text_seen": false, "counted": true, "think": "", "text": ""}
+llamacpp G20 128 {"prompt": 130, "out": 1, "of": 1, "text_seen": false, "counted": true, "think": "", "text": ""}
+    llamacpp G20 ['VmHWM:', '22107840', 'kB'] ['VmSwap:', '0', 'kB']

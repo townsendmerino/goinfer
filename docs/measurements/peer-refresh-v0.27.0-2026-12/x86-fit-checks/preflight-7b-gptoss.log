@@ -1,0 +1,22 @@
+pins ok 2026-12-19 21:31:56 PST load 5.16 8.15 5.71 MemAvailable 59558 MiB swap 3843 MiB boost 1
+photo server paused 2026-12-19 21:31:56 PST
+started    2026-12-19 21:31:56 PST
+harness    0457a8df7 ~/goinfer-bench/pt17-x86-2026-12-19/bin/repotool-0457a8df7
+serve      v0.27.0 (3e61316ee) serve-cpu-v0.27.0 v0.27.0 (3e61316ee63e)
+ollama     Warning: client version is 0.40.24; ollama_old Warning: client version is 0.32.5
+llama.cpp  version: 1.2.0-dev (build 1, commit 7b923e6)
+host        AMD Ryzen 9 5900XT 16-Core Processor; 32 threads; Linux 7.3.4-202.nobara.fc44.x86_64; 62 GiB at 2133 MT/s; booted 2026-12-12 19:39:58
+clock      boost 1; governor powersave; max 4981510 kHz
+state      load 5.14 8.09 5.71 MemAvailable 59564 MiB swap 3843 MiB boost 1
+== 2026-12-19 21:31:56 PST START large-preflight load 5.14 8.09 5.71 MemAvailable 59564 MiB swap 3843 MiB boost 1
+# preflight OK: gate instant · loadavg [5.14 8.09 5.71] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:535 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+# dry-run preflight: verifying 1-token response for every (model, engine)
+#   preflight OK: 7B         goinfer    cold_start=7105 ms decode_path=cpu (int4) [int4 layout: canonical (down, gate/up, qkv)]
+#   preflight OK: 7B         ollama     cold_start=22685 ms decode_path=-
+#   preflight OK: 7B         llamacpp   cold_start=16249 ms decode_path=-
+#   preflight OK: G20        goinfer    cold_start=16561 ms decode_path=cpu (int4) [int4 layout: canonical (qkv)]
+#   preflight OK: G20        ollama     cold_start=22067 ms decode_path=-
+#   preflight OK: G20        llamacpp   cold_start=12042 ms decode_path=-
+# preflight-only complete: all checks passed
+== 2026-12-19 21:33:58 PST END large-preflight rc=0 load 7.29 8.15 6.03 MemAvailable 59712 MiB swap 3961 MiB boost 1
+photo server resumed 2026-12-19 21:33:58 PST

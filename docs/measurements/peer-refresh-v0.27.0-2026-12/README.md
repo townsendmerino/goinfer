@@ -534,6 +534,18 @@ comparison is like for like and the cell stays, under these limits:
 **Wall time and stopping.** About 55 minutes, at most 75: 32 minutes of cells (from the December boost-off runs of the same models),
 waits for the 1-minute load to fall under 8 between servers, the preflight and the bridge. A void cell is re-run in place and listed. The bands, bars and grader are the registration's.
 
+### Second amendment, 2026-12-19 21:34 PST: the Ryzen 9 5900XT's 7B and gpt-oss 20B cells, before their first timed cell
+
+The setup of this machine's amendment above, unchanged, for Qwen2.5 7B (`Q4_K_M`) and gpt-oss 20B (`MXFP4`): first token at 512, decode at 128, no bridge (`LARGE=1 run-x86.sh`). What differs:
+
+- **Checkpoints:** sha256 `65b8fcd9…` (7B) and `27cd6c43…` (gpt-oss), from local NVMe; goinfer loads both from the `int4` `.giw` files it had already written beside them. Ollama's gpt-oss is the same file, and its 7B has the same metadata and 339 tensors.
+- **Harness:** `0457a8df7` (#1953). System swap growth is recorded and no longer voids a cell, as the registration's never-swap rule says; the servers' own swap still does. Nothing else in the harness changed.
+- **gpt-oss's 512-token prompt:** `G20:512` of the 2026-12-14 amendment (514 tokens, file sha256 `bcba0f30…`).
+- **gpt-oss's first token is graded.** With a one-token reply all three servers report 514 prompt tokens and one hidden token, and the harness times each to the moment that token is counted.
+- **Time:** about 40 minutes, from today's Phi-3 session and the December rates; the suite is stopped at 75. The job waits for boost to read 0 until 00:30 PST, then gives up.
+
+Every load answered before the run, and none swapped: [`fit-checks-7b-gptoss.log`](x86-fit-checks/fit-checks-7b-gptoss.log) (its three `JSONDecodeError` lines are the probe's own, on keep-alive lines) and [`preflight-7b-gptoss.log`](x86-fit-checks/preflight-7b-gptoss.log).
+
 ## Results
 
 ### RTX 2070 SUPER (8 GB), CUDA, 2026-12-13 (driver 620.70.06, Ryzen 9 5900XT, memory at 2,133 MT/s, boost on)
