@@ -17,11 +17,12 @@ type decodeShape struct {
 	q4k                bool
 	qkWholeHD          int // the whole-vector qk_norm's width; 0 where the family has none
 	attnScale, normEps float32
-	act, addOne        uint32 // the gated MLP's activation and RMSNorm's (1 + w), as their uniforms hold them
-	window             uint32 // the model's sliding window, 0 for full causal attention
-	lnHasBias          uint32 // 1 where the family's LayerNorm carries a bias
-	gumbelNB           int    // the device sampler's blocks over the vocabulary
-	nL, pleP           int    // the layer count and Gemma 4's per-layer-embedding width; pleP 0 without the branch
+	postNormEps        float32 // the post-attention and post-MLP norms' epsilon; normEps unless the arch has its own
+	act, addOne        uint32  // the gated MLP's activation and RMSNorm's (1 + w), as their uniforms hold them
+	window             uint32  // the model's sliding window, 0 for full causal attention
+	lnHasBias          uint32  // 1 where the family's LayerNorm carries a bias
+	gumbelNB           int     // the device sampler's blocks over the vocabulary
+	nL, pleP           int     // the layer count and Gemma 4's per-layer-embedding width; pleP 0 without the branch
 	dnet               *dnetParams
 	sconv              *shortConvParams
 	mamba              *mambaParams
@@ -243,6 +244,9 @@ func (s decodeShape) coreBuffers(l *scratchList, r *resident) {
 	u32(&r.uNH, uint32(s.nH))
 	f32Of(&r.uScale, s.attnScale)
 	f32Of(&r.uEps, s.normEps)
+	if s.postNormEps != s.normEps { // else buildResident binds uEps itself
+		f32Of(&r.uPostEps, s.postNormEps)
+	}
 	u32(&r.uPos, 0)
 	u32(&r.uNKeys, 1)
 	u32(&r.uRopePos, 0)

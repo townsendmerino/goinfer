@@ -38,6 +38,7 @@ func (v BackendModelView) NumLayers() int              { return v.m.w.Arch.NumLa
 func (v BackendModelView) Spec() ResidentSpec          { return v.m.ResidentSpec() }
 func (v BackendModelView) Weights() *darch.Weights     { return v.m.w }
 func (v BackendModelView) NormEps() float32            { return v.m.NormEps() }
+func (v BackendModelView) PostNormEps() float32        { return v.m.PostNormEps() }
 func (v BackendModelView) AttnScale() float32          { return v.m.AttnScale() }
 func (v BackendModelView) EmbedScale() float64         { return v.m.w.Arch.EmbedScale }
 func (v BackendModelView) SlidingWindow() int          { return v.m.w.Arch.SlidingWindow }

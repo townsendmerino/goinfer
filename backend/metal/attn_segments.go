@@ -243,7 +243,7 @@ func (r *resident) attnOut(e *Encoder, a *attnEnc, form attnOutForm) {
 			r.applyResidentLoRA(e, r.loraLayers[l].o, r.cq, r.cSc, r.oO)
 		}
 		if form == attnOutScratchNorm {
-			e.Dispatch(r.pRmsF32, tgReduceNorm, tgReduceNorm, r.oO, L.postAttnNorm, r.uH, r.uEps, r.uAddOne)
+			e.Dispatch(r.pRmsF32, tgReduceNorm, tgReduceNorm, r.oO, L.postAttnNorm, r.uH, r.uPostEps, r.uAddOne)
 		}
 		e.Dispatch(r.pRes, r.H, 256, x, r.oO)
 	case form == attnOutFusedBias: // GPT-2/gpt-oss: o-proj carries an additive bias, fused with the residual add

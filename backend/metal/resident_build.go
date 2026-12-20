@@ -1294,7 +1294,7 @@ func (b *residentBuild) sizeDecodeScratch() error {
 	}
 	r.attnFAPartialLen = maxAttnFAPartial
 	r.decode = decodeShape{H: H, V: V, I: I, nH: nH, nHhd: maxNHhd, kvDim: maxKvDim, guDim: guDim, faPartial: maxAttnFAPartial,
-		q4k: r.q4kLane, attnScale: m.AttnScale(), normEps: m.NormEps(), act: uint32(m.BackendView().GatedAct()), addOne: addOne, window: uint32(win),
+		q4k: r.q4kLane, attnScale: m.AttnScale(), normEps: m.NormEps(), postNormEps: m.PostNormEps(), act: uint32(m.BackendView().GatedAct()), addOne: addOne, window: uint32(win),
 		gumbelNB: r.gumbelNB, nL: nL, pleP: r.pleP, dnet: r.dnet, sconv: r.sconv, mamba: r.mamba, mla: r.mla}
 	if r.layerNormBias {
 		r.decode.lnHasBias = 1
@@ -1356,6 +1356,9 @@ func (b *residentBuild) sizeDecodeScratch() error {
 	// r.invf stays unused (prefillOK is false for a learned-pos family — see prefillFeatures).
 	if invf0 := m.BackendView().RopeInvFreq(); len(invf0) > 0 {
 		r.invf = NewBufferFloatsOn(mem.LineDense, d, invf0)
+	}
+	if r.uPostEps == (Buffer{}) {
+		r.uPostEps = r.uEps
 	}
 	if r.dnet != nil && r.uDnONormEps == (Buffer{}) {
 		r.uDnONormEps = r.uEps

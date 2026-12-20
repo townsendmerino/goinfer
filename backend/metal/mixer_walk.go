@@ -33,7 +33,7 @@ var mixerCores = map[layerStep]program.OpKind{stepDeltaNet: program.OpDeltaNet, 
 
 // checkMixerWalk is why the walk cannot emit ops, step st of a layer, or nil, which it also is for a step the walk does not cover.
 // The walk emits an input norm on the layer's pre-attention weights, an RMSNorm or a LayerNorm (with the weights' bias, where they
-// carry one) at the epsilon and (1 + w) form the resident's norm uniforms hold, then the mixer, then a residual add of one output
+// carry one) at the slot's epsilon (decodeShape.slotEps) and the (1 + w) form the resident's norm uniforms hold, then the mixer, then a residual add of one output
 // with no scale.
 func (r *resident) checkMixerWalk(L *residLayer, st layerStep, ops []program.Op) error {
 	if st == stepAttention {
@@ -70,8 +70,16 @@ func (r *resident) checkMixerWalk(L *residLayer, st layerStep, ops []program.Op)
 	return checkWalkResidual(st, &ops[2].Res)
 }
 
+// slotEps is the epsilon the walk's emitters bind for a norm on slot.
+func (s decodeShape) slotEps(slot program.NormSlot) float32 {
+	if slot == program.SlotPostAttn || slot == program.SlotPostMLP {
+		return s.postNormEps
+	}
+	return s.normEps
+}
+
 // checkWalkNorm is why norm n of step st, which the walk binds to slot, is not the norm its emitter computes, or nil: the slot,
-// and for an RMSNorm or a LayerNorm the epsilon and (1 + w) the resident's norm uniforms hold (decodeShape's values), and a
+// and for an RMSNorm or a LayerNorm the slot's epsilon and the (1 + w) the resident's norm uniforms hold (decodeShape's values), and a
 // LayerNorm's bias where the weights carry one.
 func (r *resident) checkWalkNorm(st layerStep, n *program.NormParams, slot program.NormSlot) error {
 	switch {
@@ -80,8 +88,8 @@ func (r *resident) checkWalkNorm(st layerStep, n *program.NormParams, slot progr
 	case n.Form == program.NormCopy:
 	case n.Form == program.NormLayer && !n.Bias && r.decode.lnHasBias == 1:
 		return fmt.Errorf("the %v step's LayerNorm takes no bias, and the layer's weights carry one, which the emitter adds", st)
-	case float32(n.Eps) != r.decode.normEps:
-		return fmt.Errorf("the %v step's norm has epsilon %g, and the resident's norm uniform holds %g", st, n.Eps, r.decode.normEps)
+	case float32(n.Eps) != r.decode.slotEps(slot):
+		return fmt.Errorf("the %v step's norm has epsilon %g, and the resident's norm uniform holds %g", st, n.Eps, r.decode.slotEps(slot))
 	case n.AddOne != (r.decode.addOne == 1):
 		return fmt.Errorf("the %v step's norm has (1 + w) %v, and the resident's norm uniform says %v", st, n.AddOne, !n.AddOne)
 	}

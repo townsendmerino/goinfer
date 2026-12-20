@@ -61,3 +61,10 @@ func applyLogitScale(logits []float32, scale float32) {
 		logits[j] = v * scale
 	}
 }
+
+// transformLogits applies, to one logits row in place, the logit scale and then the final-logit softcap, in the CPU head's
+// order: the two do not commute, and Muse Glimmer has both. Each is a no-op at its zero value.
+func (r *cudaResident) transformLogits(row []float32) {
+	applyLogitScale(row, r.logitScale)
+	applySoftcap(row, r.finalSoftcap)
+}

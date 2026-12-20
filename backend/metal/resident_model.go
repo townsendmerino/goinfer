@@ -46,6 +46,7 @@ type residentModel interface {
 	MoECacheSlotsRequest() int
 	NormEps() float32
 	OpenKQuant() (*decoder.KQuantReader, error)
+	PostNormEps() float32
 	Program() *program.Program
 	Quant() string
 	ResidentContextPinned() bool

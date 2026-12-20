@@ -74,9 +74,13 @@ func (r *cudaResident) checkCUDALayerWalk(Ly *cudaLayer, ops []program.Op) error
 		if (n.Form == program.NormLayer) != r.layerNorm {
 			return fmt.Errorf("the %s norm has form %v, and the resident's LayerNorm is %v", sub, n.Form, r.layerNorm)
 		}
-		if float32(n.Eps) != r.eps || n.AddOne != r.rmsAddOne {
+		eps := r.eps
+		if slot == program.SlotPostAttn || slot == program.SlotPostMLP {
+			eps = r.postEps
+		}
+		if float32(n.Eps) != eps || n.AddOne != r.rmsAddOne {
 			return fmt.Errorf("the %s norm has epsilon %g and (1 + w) %v, and the resident holds (%g, %v)",
-				sub, n.Eps, n.AddOne, r.eps, r.rmsAddOne)
+				sub, n.Eps, n.AddOne, eps, r.rmsAddOne)
 		}
 		return nil
 	}

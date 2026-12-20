@@ -142,7 +142,7 @@ func (r *resident) encodeShortConvCoreOn(e *Encoder, L *residLayer, x, win Buffe
 	e.Dispatch(r.pQv, 256, 256, r.scY, r.scYq, r.scYSc, r.uScDim)
 	e.Dispatch(r.pGemvW8, r.H*32, 32, r.scYq, r.scYSc, S.outW, S.outS, r.oO, r.uScDim)
 	if r.sandwich {
-		e.Dispatch(r.pRmsF32, tgReduceNorm, tgReduceNorm, r.oO, L.postAttnNorm, r.uH, r.uEps, r.uAddOne)
+		e.Dispatch(r.pRmsF32, tgReduceNorm, tgReduceNorm, r.oO, L.postAttnNorm, r.uH, r.uPostEps, r.uAddOne)
 	}
 	e.Dispatch(r.pRes, r.H, 256, x, r.oO)
 }

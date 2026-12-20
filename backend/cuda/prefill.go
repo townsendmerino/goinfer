@@ -593,8 +593,7 @@ func (r *cudaResident) prefillCore(ctx context.Context, embeddings [][]float32, 
 		return outs, ids, nil
 	}
 	for _, out := range outs {
-		applySoftcap(out, r.finalSoftcap)
-		applyLogitScale(out, r.logitScale) // step() applies both
+		r.transformLogits(out) // as step() does
 	}
 	return outs, ids, nil
 }
