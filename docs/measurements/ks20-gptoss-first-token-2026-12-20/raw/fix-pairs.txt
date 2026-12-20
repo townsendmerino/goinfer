@@ -1,0 +1,41 @@
+immich_server
+immich_machine_learning
+immich_redis Up 6 days (healthy)
+immich_postgres Up 6 days
+
+== 10 pairs, 32 threads 2026-12-20 08:19:25 PST load1 3.8 MemAvailable 59448 MiB boost 1
+pair  1 AB base 8681 ms 3.01 GHz | fix 24045 ms 0.72 GHz | base/fix 0.361 | reply and logprobs IDENTICAL (517+16 tokens, 16 logprob entries) | reused 0,0
+pair  2 BA base 8472 ms 2.72 GHz | fix 24505 ms 0.72 GHz | base/fix 0.346 | reply and logprobs IDENTICAL (517+16 tokens, 16 logprob entries) | reused 0,0
+pair  3 AB base 8513 ms 2.87 GHz | fix 27332 ms 0.67 GHz | base/fix 0.311 | reply and logprobs IDENTICAL (517+16 tokens, 16 logprob entries) | reused 0,0
+pair  4 BA base 8517 ms 2.74 GHz | fix 25566 ms 0.81 GHz | base/fix 0.333 | reply and logprobs IDENTICAL (517+16 tokens, 16 logprob entries) | reused 0,0
+pair  5 AB base 8560 ms 3.00 GHz | fix 26952 ms 0.74 GHz | base/fix 0.318 | reply and logprobs IDENTICAL (517+16 tokens, 16 logprob entries) | reused 0,0
+pair  6 BA base 12091 ms 0.98 GHz | fix 25954 ms 0.70 GHz | base/fix 0.466 | reply and logprobs IDENTICAL (517+16 tokens, 16 logprob entries) | reused 0,0
+pair  7 AB base 8723 ms 2.53 GHz | fix 24450 ms 0.79 GHz | base/fix 0.357 | reply and logprobs IDENTICAL (517+16 tokens, 16 logprob entries) | reused 0,0
+pair  8 BA base 8781 ms 2.56 GHz | fix 25713 ms 0.70 GHz | base/fix 0.342 | reply and logprobs IDENTICAL (517+16 tokens, 16 logprob entries) | reused 0,0
+pair  9 AB base 8609 ms 2.66 GHz | fix 25282 ms 0.69 GHz | base/fix 0.341 | reply and logprobs IDENTICAL (517+16 tokens, 16 logprob entries) | reused 0,0
+pair 10 BA base 8120 ms 3.03 GHz | fix 24900 ms 0.74 GHz | base/fix 0.326 | reply and logprobs IDENTICAL (517+16 tokens, 16 logprob entries) | reused 0,0
+w32: median base/fix 0.341, range 0.311-0.466, faster in 0 of 10
+peak resident MiB, same process throughout: base 10957 (anonymous now 803, swap 0), fix 10863 (anonymous now 709, swap 0)
+
+== 5 pairs, 12 threads 2026-12-20 08:29:16 PST load1 3.83 MemAvailable 59460 MiB boost 1
+pair  1 AB base 5947 ms 3.71 GHz | fix 4467 ms 3.82 GHz | base/fix 1.331 | reply and logprobs IDENTICAL (517+16 tokens, 16 logprob entries) | reused 0,0
+pair  2 BA base 5885 ms 3.74 GHz | fix 4376 ms 3.89 GHz | base/fix 1.345 | reply and logprobs IDENTICAL (517+16 tokens, 16 logprob entries) | reused 0,0
+pair  3 AB base 5959 ms 3.75 GHz | fix 4465 ms 3.80 GHz | base/fix 1.335 | reply and logprobs IDENTICAL (517+16 tokens, 16 logprob entries) | reused 0,0
+pair  4 BA base 5956 ms 3.64 GHz | fix 4430 ms 3.80 GHz | base/fix 1.344 | reply and logprobs IDENTICAL (517+16 tokens, 16 logprob entries) | reused 0,0
+pair  5 AB base 5907 ms 3.78 GHz | fix 4433 ms 3.72 GHz | base/fix 1.333 | reply and logprobs IDENTICAL (517+16 tokens, 16 logprob entries) | reused 0,0
+w12: median base/fix 1.335, range 1.331-1.345, faster in 5 of 5
+peak resident MiB, same process throughout: base 10826 (anonymous now 698, swap 0), fix 10822 (anonymous now 693, swap 0)
+
+== peak memory, fresh servers, one prompt each 2026-12-20 08:31:21 PST load1 3.82 MemAvailable 59484 MiB boost 1
+base: peak resident [10239, 10227, 10245] MiB, median 10239; anonymous after [294, 281, 300]
+fix: peak resident [10289, 10268, 10279] MiB, median 10279; anonymous after [344, 322, 333]
+
+ALL DONE 08:33:26 PST
+rc 0
+immich_server
+immich_machine_learning
+immich_machine_learning Up 6 days
+immich_redis Up 6 days (healthy)
+immich_postgres Up 6 days
+immich_server Up 6 days
+Sun Dec 20 08:33:26 PST 2026

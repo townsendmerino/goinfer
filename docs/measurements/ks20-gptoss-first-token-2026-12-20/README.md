@@ -9,6 +9,9 @@ comparison's steady 3.3 GHz it is an estimated 2.2 s of the 6.80 s. The int4 mat
 and run within about a fifth of the dense model's rate. **Splitting the activation over the cores is the one lever to
 try: an estimated 6.8 s to 4.8 s, about 60% of the gap to the peers' 3.63 and 3.64 s.**
 
+**The lever was then built and timed, and it is not merged:** with clock boost on and the default 32 threads it makes the first token
+about three times slower, because the clock collapses. At 12 threads it is 1.33 times faster. See "The fix, timed" below.
+
 **Question.** At v0.27.0 a 512-token prompt took 6,800 ms to the first token, against 3,633 (Ollama) and 3,644 (llama.cpp)
 ([`peer-refresh-v0.27.0-2026-12`](../peer-refresh-v0.27.0-2026-12/README.md), clock boost off). Which part of the pass is it?
 
@@ -84,13 +87,35 @@ would not help there, since each call is too short. A vector version would help 
   averages 2.6 GHz, probably because its one-core stretches let the clock recover. Removing them could make it slower with boost on.
 - Likewise gate and up take 3.1 times the down matmul at 32 threads for twice the work, and 2.0 times at 12. The falling clock would explain it; not checked.
 
+## The fix, timed (2026-12-20 08:19–08:33 PST)
+
+Branch `ks20-gptoss-act-rows` (40735bf08): `GptOssMoEBatch` passes the rows through `parallelRows`, up to 16 workers, and a call under 65,536 values
+(23 rows) stays on one core. The merge rule and the runner were committed before the run (ce3fb9cfd, `raw/fix-pairs.py`): identical replies,
+memory not higher, and at least 9 of 10 pairs faster at 32 threads with boost on. Base is e00e55cc0. Both servers stayed up,
+each pair sent both a new 517-token prompt, in A B B A order, under the exclusive lock.
+
+| threads | pairs | base, ms (median clock) | fix, ms (median clock) | base ÷ fix, median (range) | faster |
+|---|---:|---:|---:|---:|---:|
+| **32 (default)** | 10 | 8,120–12,091 (0.98–3.03 GHz) | 24,045–27,332 (0.67–0.81 GHz) | **0.341** (0.311–0.466) | **0 of 10** |
+| 12 (reading only) | 5 | 5,885–5,959 (3.64–3.78 GHz) | 4,376–4,467 (3.72–3.89 GHz) | 1.335 (1.331–1.345) | 5 of 5 |
+
+- **Rule: not met, not merged.** The branch is kept, with no pull request.
+- **Outputs:** the reply and all 16 tokens' logprobs are identical in all 15 pairs. A test through `GptOssMoEBatch` holds the same bit for bit for
+  expert calls of 1, 5, 70 and 76 rows, under `-race`, and goes red when a split range drops its last row.
+- **Why it is slower:** the first caution above. The one-core stretches were what kept the clock up, and without them the fix's median clock was 0.67 to 0.81 GHz.
+  One base pass fell too (0.98 GHz, 12.1 s).
+- **What it does on a steady clock:** at 12 threads it saves about 1.5 s of 5.9 s, close to the whole activation (1.7 s).
+- **Peak memory:** one prompt on a fresh server, 10,279 MiB against 10,239 (medians of three, ranges not overlapping), 40 MiB or 0.4% higher, so that arm
+  of the rule is not met either. After eleven prompts it was lower: 10,863 against 10,957. The cause was not looked for. No swap.
+- **Owed:** the same pairs with boost off, where the estimate above applies. Whether other machines' clocks fall this way is not known.
+
 ## Not checked
 
-Boost off; the fix itself; what the roughly 100 ms after the first token is (about one decode step long); matmul time by batch size;
+Boost off; what the roughly 100 ms after the first token is (about one decode step long); matmul time by batch size;
 whether llama.cpp's or Ollama's passes split the same way.
 
 ## Files
 
-`raw/`: `run.txt` (every request, the split, the server's log line), `run.py` and `go.sh` (the runner), `scratch.patch` (the
+`raw/`: `fix-pairs.py` and `fix-pairs.txt` (the fix's runner, rule and every pair), `run.txt` (every request, the split, the server's log line), `run.py` and `go.sh` (the runner), `scratch.patch` (the
 timers and the cycle loop), `analysis.txt`, `cut.py`, `analyse.py` (PT13's attribution with gpt-oss's functions named), `activation.txt`, the CPU profiles and
 the attribution per traced pass. The execution traces (1.5 to 3.4 MB) are not committed.
