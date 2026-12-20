@@ -5,6 +5,9 @@ and off by default, to Inkling 2's experts kept as the GGUF's low-bit blocks (`-
 maintainer decision of 2026-12-19, against a recommendation not to: a replay model put the gain at 1.01x at 82 expert slots a
 layer (an 8 GB card), 1.08x at 46 and at most 1.16x to 1.20x at 18.
 
+**Result, 2026-12-19: the merge bar is not met at any slot count, and nothing merges.** The CPU path decodes at 1.007x of the card's speed at 80 slots a layer, 0.934x at 46 and 0.840x at
+18. The code is kept on branch `is4-cpu-misses-native`; the flag still declines Inkling 2 on `main`, and says so.
+
 ## Registration (written 2026-12-19, before the code was built or run)
 
 **Question.** At which slot counts, if any, is Inkling-2-Mini's decode faster with the CPU computing the misses?
@@ -50,3 +53,34 @@ against itself. F1 is now, on the tiny model:
 
 It passes (5.3e-7 at worst while debugging; logits 1.05e-2 against 1.11e-2) and fails with each of five planted faults: CPU rows never added, the wrong expert copied, a weight 0.1% off, wrong activation constants, the path off.
 The merge bar, F2' and the cells are unchanged. The cells run as `run.sh` in this folder.
+
+## Result (2026-12-19, 20:05 to 20:37 PST)
+
+Exclusive timing lock, photo server paused, 1-minute load under 4 at each cell's start, no void cell. Driver 620.70.06; run at dc47d95a8, binaries built at c376bd530 (only `run.sh` differs).
+
+**Tuning, 18 slots (not graded).** The card alone takes 54.5 ms a token with 126.6 misses.
+
+| minimum misses in a visit | experts on the CPU, a token | ms a token | off / on, median |
+|---|---:|---:|---:|
+| 1 | 126.4 | 81.4 | 0.671x |
+| 2 | 114.9 | 71.7 | 0.759x |
+| **3** (chosen) | 92.4 | 64.9 | 0.840x |
+| 3, pinned to one core complex | 92.4 | 65.3 | 0.837x |
+
+**Graded, minimum 3, unpinned.**
+
+| slots a layer | misses a token | on the CPU | ms a token, card / CPU path | off / on, median | CPU path faster | bar |
+|---|---:|---:|---:|---:|---:|---|
+| 80 (the card's own) | 9.5 | 0.7 | 22.19 / 22.04 | 1.007x | 10 of 10 | not met |
+| 46 | 37.9 | 12.7 | 29.77 / 31.91 | 0.934x | 0 of 10 | not met |
+| 18 | 126.6 | 92.4 | 54.61 / 64.97 | 0.840x | 0 of 10 | not met |
+
+The bar needed 1.05x at 46 or 18 slots. At 80 slots the gain is steady but is 0.15 ms a token, from 0.7 experts.
+
+**Fidelity F2' is met in all three graded cells:** median relative L2 0.0217 to 0.0228 against the null arm's 0.0229, and 250 to 252 of 256 greedy tokens equal to the card's against 251.
+
+**Memory, served, at 80 slots, flag off and on:** device 6,866 MiB both; resident host memory 8,500 and 8,512 MB, no swap. (Served with the branch's built-in minimum of 2.)
+
+**Against the prediction.** The replay model put 18 slots at 1.16x to 1.20x if the CPU's work fully overlapped the copies and 0.99x to 1.02x if none did. The build reads below even the second: each
+expert sent to the CPU adds 0.11 to 0.21 ms to a token at 18 slots. The model's record names what it leaves out: the readback, the merge, and the CPU's contention with the thread that
+launches the kernels. This run does not say how the loss divides among them. The trend is plain without that: the fewer experts the CPU takes, the less it loses.

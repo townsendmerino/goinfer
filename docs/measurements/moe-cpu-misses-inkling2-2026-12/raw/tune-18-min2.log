@@ -1,0 +1,40 @@
+=== RUN   TestMoECPUMissesAB
+[ink0] loading ~/models/inkling-2-mini/Inkling-2-Mini-UD-Q2_K_XL.gguf flags [-backend cuda -quant int4 -direct-load -moe-cache-experts -moe-cache-slots 18] (loadavg 3.84 3.30 3.00, MemAvailable 61258296 kB, VRAM free 7260 MiB)
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 6978 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6980 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 6980 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6846 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6980 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows
+cuda: prefill width 2048 rows (124 MiB of scratch; 3860 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[ink0] loaded ~/models/inkling-2-mini/Inkling-2-Mini-UD-Q2_K_XL.gguf in 5.466s (decoder.Load 5.24s), quant int4, resident KV "f16" (loadavg 3.61 3.26 2.99, MemAvailable 59434612 kB, VRAM free 4034 MiB)
+[ink0] chat template stop ids [200006]
+[cpumiss] 18 expert slots per layer, the CPU takes visits of 2 or more misses
+[cpumiss] pair  1 cpu=false 54.417 ms/tok, 126.6 misses/tok, 0.0 experts/tok on the CPU (loadavg 3.93 3.37 3.04, MemAvailable 58958184 kB, VRAM free 4034 MiB)
+[cpumiss] pair  1 cpu=true  71.908 ms/tok, 126.4 misses/tok, 114.9 experts/tok on the CPU (loadavg 4.09 3.42 3.06, MemAvailable 58835880 kB, VRAM free 4034 MiB)
+[cpumiss] pair  2 cpu=true  71.852 ms/tok, 126.4 misses/tok, 114.9 experts/tok on the CPU (loadavg 4.39 3.51 3.09, MemAvailable 58688992 kB, VRAM free 4034 MiB)
+[cpumiss] pair  2 cpu=false 54.591 ms/tok, 126.6 misses/tok, 0.0 experts/tok on the CPU (loadavg 4.10 3.47 3.09, MemAvailable 58533420 kB, VRAM free 4034 MiB)
+[cpumiss] pair  3 cpu=false 54.346 ms/tok, 126.6 misses/tok, 0.0 experts/tok on the CPU (loadavg 3.94 3.46 3.09, MemAvailable 58410472 kB, VRAM free 4034 MiB)
+[cpumiss] pair  3 cpu=true  71.677 ms/tok, 126.4 misses/tok, 114.9 experts/tok on the CPU (loadavg 3.80 3.44 3.09, MemAvailable 58267900 kB, VRAM free 4034 MiB)
+[cpumiss] pair  4 cpu=true  71.867 ms/tok, 126.4 misses/tok, 114.9 experts/tok on the CPU (loadavg 3.91 3.48 3.10, MemAvailable 58133296 kB, VRAM free 4034 MiB)
+[cpumiss] pair  4 cpu=false 54.386 ms/tok, 126.6 misses/tok, 0.0 experts/tok on the CPU (loadavg 3.77 3.46 3.10, MemAvailable 57977384 kB, VRAM free 4034 MiB)
+[cpumiss] pair  5 cpu=false 54.536 ms/tok, 126.6 misses/tok, 0.0 experts/tok on the CPU (loadavg 3.65 3.45 3.10, MemAvailable 57980364 kB, VRAM free 4034 MiB)
+[cpumiss] pair  5 cpu=true  71.527 ms/tok, 126.4 misses/tok, 114.9 experts/tok on the CPU (loadavg 3.78 3.48 3.11, MemAvailable 57983480 kB, VRAM free 4034 MiB)
+[cpumiss] pair  6 cpu=true  71.175 ms/tok, 126.4 misses/tok, 114.9 experts/tok on the CPU (loadavg 4.44 3.63 3.17, MemAvailable 57981900 kB, VRAM free 4034 MiB)
+[cpumiss] pair  6 cpu=false 54.684 ms/tok, 126.6 misses/tok, 0.0 experts/tok on the CPU (loadavg 4.80 3.75 3.21, MemAvailable 57979524 kB, VRAM free 4034 MiB)
+[cpumiss] pair  7 cpu=false 54.544 ms/tok, 126.6 misses/tok, 0.0 experts/tok on the CPU (loadavg 4.57 3.72 3.21, MemAvailable 57972332 kB, VRAM free 4034 MiB)
+[cpumiss] pair  7 cpu=true  71.944 ms/tok, 126.4 misses/tok, 114.9 experts/tok on the CPU (loadavg 4.18 3.66 3.19, MemAvailable 57978336 kB, VRAM free 4034 MiB)
+[cpumiss] pair  8 cpu=true  71.780 ms/tok, 126.4 misses/tok, 114.9 experts/tok on the CPU (loadavg 4.58 3.78 3.24, MemAvailable 57983784 kB, VRAM free 4034 MiB)
+[cpumiss] pair  8 cpu=false 54.511 ms/tok, 126.6 misses/tok, 0.0 experts/tok on the CPU (loadavg 4.73 3.83 3.26, MemAvailable 57986052 kB, VRAM free 4034 MiB)
+[cpumiss] pair  9 cpu=false 54.423 ms/tok, 126.6 misses/tok, 0.0 experts/tok on the CPU (loadavg 4.46 3.81 3.26, MemAvailable 57985552 kB, VRAM free 4034 MiB)
+[cpumiss] pair  9 cpu=true  71.687 ms/tok, 126.4 misses/tok, 114.9 experts/tok on the CPU (loadavg 4.35 3.79 3.26, MemAvailable 57989032 kB, VRAM free 4034 MiB)
+[cpumiss] pair 10 cpu=true  71.934 ms/tok, 126.4 misses/tok, 114.9 experts/tok on the CPU (loadavg 4.45 3.84 3.28, MemAvailable 57967892 kB, VRAM free 4034 MiB)
+[cpumiss] pair 10 cpu=false 54.491 ms/tok, 126.6 misses/tok, 0.0 experts/tok on the CPU (loadavg 4.44 3.86 3.29, MemAvailable 57972284 kB, VRAM free 4034 MiB)
+[cpumiss] mean ms/tok: card 54.493, CPU misses 71.735; ratios [0.757 0.757 0.758 0.758 0.758 0.759 0.759 0.760 0.762 0.768]
+[cpumiss] median 0.759x, CPU arm faster in 0 of 10 pairs: merge bar (median >= 1.05, >= 9 pairs) NOT met
+[cpumiss] null arm (card, inputs moved one ulp): greedy token equal to the card's at 251 of 256 positions, logits relative L2 median 0.0229, max 0.0971
+[cpumiss] CPU arm: greedy token equal to the card's at 247 of 256 positions, logits relative L2 median 0.0218, max 0.1
+--- PASS: TestMoECPUMissesAB (308.87s)
+PASS
+ledger: 8 device(s) released in this run
