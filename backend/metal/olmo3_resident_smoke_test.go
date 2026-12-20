@@ -325,8 +325,8 @@ func TestMuseGlimmerResidentParityMetal(t *testing.T) {
 				t.Fatalf("not resident on metal: %s", m.ResidentDecline())
 			}
 			r := a.r
-			if r.uPostEps == r.uEps || r.uPostEps.Floats()[0] != m.PostNormEps() || m.PostNormEps() == m.NormEps() {
-				t.Fatalf("the resident holds no post-norm epsilon of its own (model: norm %g, post %g)", m.NormEps(), m.PostNormEps())
+			if r.uPostEps == r.uEps || r.uPostEps.Floats()[0] != 1e-8 || m.NormEps() == 1e-8 {
+				t.Fatalf("the resident holds no post-norm epsilon of its own (model norm %g, fixture post 1e-8)", m.NormEps())
 			}
 			if r.prefillOK {
 				t.Error("prefillOK is true; the batched prefill has no attention output gate")

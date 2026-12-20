@@ -169,7 +169,7 @@ func TestMuseGlimmerResidentParityCUDA(t *testing.T) {
 				}
 				defer m.Close()
 				r := mustResident(t, m)
-				if r.postEps == r.eps || r.postEps != m.PostNormEps() {
+				if r.postEps == r.eps || r.postEps != 1e-8 {
 					t.Fatalf("the resident holds no post-norm epsilon of its own (norm %g, post %g)", r.eps, r.postEps)
 				}
 				if r.prefillFlagsDecline() == nil {

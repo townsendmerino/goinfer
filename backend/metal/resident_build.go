@@ -1294,7 +1294,7 @@ func (b *residentBuild) sizeDecodeScratch() error {
 	}
 	r.attnFAPartialLen = maxAttnFAPartial
 	r.decode = decodeShape{H: H, V: V, I: I, nH: nH, nHhd: maxNHhd, kvDim: maxKvDim, guDim: guDim, faPartial: maxAttnFAPartial,
-		q4k: r.q4kLane, attnScale: m.AttnScale(), normEps: m.NormEps(), postNormEps: m.PostNormEps(), act: uint32(m.BackendView().GatedAct()), addOne: addOne, window: uint32(win),
+		q4k: r.q4kLane, attnScale: m.AttnScale(), normEps: m.NormEps(), postNormEps: m.Weights().Arch.PostEps(m.NormEps()), act: uint32(m.BackendView().GatedAct()), addOne: addOne, window: uint32(win),
 		gumbelNB: r.gumbelNB, nL: nL, pleP: r.pleP, dnet: r.dnet, sconv: r.sconv, mamba: r.mamba, mla: r.mla}
 	if r.layerNormBias {
 		r.decode.lnHasBias = 1

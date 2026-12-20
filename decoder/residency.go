@@ -562,15 +562,6 @@ func (m *Model) NormEps() float32 {
 	return 1e-6
 }
 
-// PostNormEps is the epsilon of the sandwich norms on a sublayer's output (post-attention, post-MLP): the arch's own,
-// else NormEps, as the program emits them.
-func (m *Model) PostNormEps() float32 {
-	if e := float32(m.w.Arch.PostNormEps); e != 0 {
-		return e
-	}
-	return m.NormEps()
-}
-
 // withResidency builds the GPU resident decoder if the backend supports it and
 // the arch is eligible, then returns m. A no-op for the CPU backend / ineligible
 // archs (m.resident stays nil → staged/CPU path). Called at every model-load site.
