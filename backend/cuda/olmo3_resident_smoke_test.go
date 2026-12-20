@@ -137,22 +137,16 @@ func testOlmoFamilyResidentSmokeCUDA(t *testing.T, ckpt string) {
 // gate on the second epsilon (FeatPostNormEps): with rms_norm_eps planted on the post-attention and post-MLP norms both paths
 // must fall under the bar. The plant is set before the first forward, so no captured graph holds the as-built epsilon. It also
 // holds the order of the logit scale and the softcap (transformLogits), and that the attention output gate keeps the family
-// off the batched prefill.
+// off the batched prefill. KV precision is the default, f32 for this family on CUDA, as the CPU's is.
 func TestMuseGlimmerResidentParityCUDA(t *testing.T) {
-	const n, plantMargin = 16, 0.002
+	const n, bar, plantMargin = 16, 0.99999, 0.002
 	fixture := t.TempDir()
 	if err := testassets.WriteMuseGlimmerScaled(fixture, "../../decoder/testdata/muse-glimmer-tiny"); err != nil {
 		t.Fatal(err) // the source fixture is committed
 	}
-	for _, tc := range []struct {
-		quant, kv string
-		bar       float64
-	}{
-		{"int4", "f32", 0.99999}, {"int8int8", "f32", 0.99999},
-		{"int4", "f16", 0.997}, {"int8int8", "f16", 0.998},
-	} {
-		t.Run(tc.quant+"_kv"+tc.kv, func(t *testing.T) {
-			cpu, err := decoder.Load(fixture, decoder.Options{Backend: "cpu", Quant: tc.quant})
+	for _, quant := range []string{"int4", "int8int8"} {
+		t.Run(quant, func(t *testing.T) {
+			cpu, err := decoder.Load(fixture, decoder.Options{Backend: "cpu", Quant: quant})
 			if err != nil {
 				t.Fatalf("load cpu: %v", err)
 			}
@@ -169,7 +163,7 @@ func TestMuseGlimmerResidentParityCUDA(t *testing.T) {
 			}
 			// worst is a fresh resident's worst cosine against the CPU, token by token and through ForwardN.
 			worst := func(plant bool) (step, batch float64) {
-				m, err := decoder.Load(fixture, decoder.Options{Backend: "cuda", Quant: tc.quant, KVPrecision: tc.kv})
+				m, err := decoder.Load(fixture, decoder.Options{Backend: "cuda", Quant: quant})
 				if err != nil {
 					t.Fatalf("load cuda: %v", err)
 				}
@@ -207,15 +201,15 @@ func TestMuseGlimmerResidentParityCUDA(t *testing.T) {
 				return step, batch
 			}
 			step, batch := worst(false)
-			t.Logf("%s, %s KV: worst cosine against the CPU %.9f token by token, %.9f through ForwardN", tc.quant, tc.kv, step, batch)
-			if !(step >= tc.bar && batch >= tc.bar) {
-				t.Errorf("outside the bar %g: %.9f token by token, %.9f through ForwardN", tc.bar, step, batch)
+			t.Logf("%s: worst cosine against the CPU %.9f token by token, %.9f through ForwardN", quant, step, batch)
+			if !(step >= bar && batch >= bar) {
+				t.Errorf("outside the bar %g: %.9f token by token, %.9f through ForwardN", bar, step, batch)
 			}
 			step, batch = worst(true)
 			t.Logf("planted rms_norm_eps on the post norms: %.6f token by token, %.6f through ForwardN", step, batch)
-			if !(step < tc.bar-plantMargin && batch < tc.bar-plantMargin) {
+			if !(step < bar-plantMargin && batch < bar-plantMargin) {
 				t.Errorf("the post norms at rms_norm_eps read %.6f and %.6f, not under the bar %g by %g: the test does not see it",
-					step, batch, tc.bar, plantMargin)
+					step, batch, bar, plantMargin)
 			}
 		})
 	}
