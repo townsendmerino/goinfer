@@ -206,3 +206,84 @@ func (s *State) Reset() {
 		ls.pleConvPos = 0
 	}
 }
+
+// LastHyper returns a copy of the 4-stream hyper-connection residual [hc_count * hidden]
+// as it stood at the end of the last decoder layer (before FinalMixer), for MTP drafting.
+func (s *State) LastHyper() []float32 {
+	out := make([]float32, len(s.hyper))
+	copy(out, s.hyper)
+	return out
+}
+
+// StateSnapshot holds a lossless copy of a Qwen4 State's recurrent and KV cache positions,
+// allowing speculative verification to roll back rejected draft tokens with bit-exact fidelity.
+type StateSnapshot struct {
+	pos    int
+	hyper  []float32
+	layers []layerSnapshot
+}
+
+type layerSnapshot struct {
+	convBuf      []float32
+	ssm          []float32
+	kLen         int
+	vLen         int
+	idxTail      []float32
+	idxTailLen   int
+	idxCompLen   int
+	idxCompCount int
+	tokHist      []int
+	segPos       int
+	pleConvBuf   []float32
+	pleConvPos   int
+}
+
+// Snapshot captures every mutable recurrent and KV length in s so Restore can return s
+// to this exact position after speculative verification.
+func (s *State) Snapshot() *StateSnapshot {
+	snap := &StateSnapshot{
+		pos:    s.Pos,
+		hyper:  append([]float32(nil), s.hyper...),
+		layers: make([]layerSnapshot, len(s.Layers)),
+	}
+	for l := range s.Layers {
+		ls := &s.Layers[l]
+		snap.layers[l] = layerSnapshot{
+			convBuf:      append([]float32(nil), ls.convBuf...),
+			ssm:          append([]float32(nil), ls.ssm...),
+			kLen:         len(ls.kCache),
+			vLen:         len(ls.vCache),
+			idxTail:      append([]float32(nil), ls.idxTail...),
+			idxTailLen:   ls.idxTailLen,
+			idxCompLen:   len(ls.idxCompKeys),
+			idxCompCount: ls.idxCompCount,
+			tokHist:      append([]int(nil), ls.tokHist...),
+			segPos:       ls.segPos,
+			pleConvBuf:   append([]float32(nil), ls.pleConvBuf...),
+			pleConvPos:   ls.pleConvPos,
+		}
+	}
+	return snap
+}
+
+// Restore rolls s back to snap (truncating QSA KV/indexer caches and restoring GDN and PLE state).
+func (s *State) Restore(snap *StateSnapshot) {
+	s.Pos = snap.pos
+	copy(s.hyper, snap.hyper)
+	for l := range s.Layers {
+		ls := &s.Layers[l]
+		sl := &snap.layers[l]
+		copy(ls.convBuf, sl.convBuf)
+		copy(ls.ssm, sl.ssm)
+		ls.kCache = ls.kCache[:sl.kLen]
+		ls.vCache = ls.vCache[:sl.vLen]
+		copy(ls.idxTail, sl.idxTail)
+		ls.idxTailLen = sl.idxTailLen
+		ls.idxCompKeys = ls.idxCompKeys[:sl.idxCompLen]
+		ls.idxCompCount = sl.idxCompCount
+		copy(ls.tokHist, sl.tokHist)
+		ls.segPos = sl.segPos
+		copy(ls.pleConvBuf, sl.pleConvBuf)
+		ls.pleConvPos = sl.pleConvPos
+	}
+}
