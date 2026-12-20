@@ -14,8 +14,12 @@ type KVScope struct {
 	Boundary int
 	// Keep is how many leading ids of the prompt the next turn's prompt repeats: the end of the prompt less its generation tail, the part a
 	// chat template's history render rewrites (chat.NextTurns). A recurrent model's state is kept there, so the next turn continues from it.
+	// A CPU session past its sliding window keeps the rows to resume there (decoder's Session.keepRewind).
 	// 0 when the route does not know.
 	Keep int
+	// Share is how many generations this one shares the memory margin with, itself included; 0 is one. A CPU session asks it before
+	// it keeps rows beside its cache.
+	Share int
 	// MsgBoundary is how many leading ids of the prompt come before its last turn's content, so a next prompt that keeps every earlier turn and
 	// rewrites the last one leaves this one there or after it. A recurrent model's state is kept there too, beside Keep's, on the pass grid
 	// (docs/measurements/kv8-msgboundary-2026-11/README.md). 0 when the route does not know.

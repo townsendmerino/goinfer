@@ -88,16 +88,25 @@ func (c cpuSequenceState) ReusablePrefix(prefix int) int {
 	if prefix > kv.Pos() {
 		return 0
 	}
+	if c.rewindExact(prefix) {
+		return prefix
+	}
+	// Past the window the rings can still go back to the row the last turn kept (Session.keepRewind), which a template that
+	// rewrites the reply leaves before prefix.
+	if f := kv.c.RewindFloor(); f > 0 && f < prefix && c.rewindExact(f) {
+		return f
+	}
+	return 0
+}
+
+// rewindExact reports whether the cache can be cut back to its first prefix rows exactly.
+func (c cpuSequenceState) rewindExact(prefix int) bool {
+	kv := c.s.cache
 	// A recurrent checkpoint makes its own row exact again (Session.restoreCheckpoint).
 	if prefix < kv.Pos() && kv.holdsStateHandled(lcRewind, hInexact) && prefix != c.Checkpoint() {
-		return 0
+		return false
 	}
-	for _, r := range kv.c.Rings {
-		if r != nil && !kvmgr.RingTruncateExact(r.Count, r.W, prefix) {
-			return 0
-		}
-	}
-	return prefix
+	return kv.c.RingsRewindExact(prefix)
 }
 
 func (c cpuSequenceState) Truncate(target int) bool {

@@ -206,6 +206,7 @@ func (s *Session) imageTurn(ctx context.Context, ids []int, spans []ImageSpan, f
 			return
 		}
 		g.PrefillReused = from
+		s.keepRewind(ctx, from, len(ids), maxTokens, spans)
 
 		c := &s.cache.c
 		if err := fam.prepare(c); err != nil {

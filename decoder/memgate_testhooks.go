@@ -246,7 +246,7 @@ var cpuCacheLines = map[string]mem.LineID{"KeysBuf": mem.LineKV, "ValsBuf": mem.
 	"RowPad": mem.LineScratch, "F16InPlaceReads": mem.LineScratch}
 
 // cpuCachePathLines overrides a nested field's plan line: ring scalar bookkeeping leases on scratch, and Qwen4's four fixed per-slot state slices lease on state.
-var cpuCachePathLines = map[string]mem.LineID{"Rings.W": mem.LineScratch, "Rings.Stride": mem.LineScratch, "Rings.Count": mem.LineScratch, "Rings.Quant": mem.LineScratch, "Rings.HeadDim": mem.LineScratch,
+var cpuCachePathLines = map[string]mem.LineID{"Rings.W": mem.LineScratch, "Rings.Stride": mem.LineScratch, "Rings.Count": mem.LineScratch, "Rings.Quant": mem.LineScratch, "Rings.HeadDim": mem.LineScratch, "Rings.rewind.floor": mem.LineScratch, "Rings.rewind.n": mem.LineScratch,
 	"Qwen4.Layers.convBuf": mem.LineState, "Qwen4.Layers.ssm": mem.LineState, "Qwen4.Layers.idxTail": mem.LineState, "Qwen4.Layers.pleConvBuf": mem.LineState}
 
 // cpuCacheIgnored is what KVCache points at and does not own: a request's counter, the adapter the model holds, a predicate, and the model's test seams.

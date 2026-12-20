@@ -28,7 +28,7 @@ func TestMM5_noFamilySwitchInPricing(t *testing.T) {
 		"../internal/runtime/memprice/metal.go":  {"MetalKVPartsFor", "MetalRowBytesFor"},
 		"../internal/runtime/memprice/cuda.go":   {"CUDAKVParts", "CUDAKVRowBytes"},
 		"../internal/runtime/memprice/state.go":  {"StateSpecs", "StateBuffers", "RecurrentCheckpointBuffers"},
-		"../internal/runtime/memprice/cpu.go":    {"CPUKVBytesForCtx", "CPUKVBytesForRows"},
+		"../internal/runtime/memprice/cpu.go":    {"CPUKVBytesForCtx", "CPUKVBytesForRows", "CPURewindBytesForCtx"},
 		"../internal/runtime/memprice/webgpu.go": {"WebGPUKVRowBytes", "WebGPUKVBuffersOf", "WebGPUKVBytesPerPos"},
 		"residentneed.go":                        {"MetalKVRowBytes", "cudaKVParts"},
 		"fitplan.go":                             {"kvBytesPerPositionAllLayers"},

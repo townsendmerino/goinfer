@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
+	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
 )
 
 // prefillEnters counts every call to (*Model).NewCache — the actual KV allocation a generation
@@ -48,8 +49,8 @@ func cachedHostRAMAvailable() int64 {
 	return v
 }
 
-// resetAvailProbeCache invalidates the cache immediately — test-only, called when a test swaps
-// hostRAMAvailable to a new fake value so the swap takes effect on the very next read.
+// resetAvailProbeCache invalidates the cache immediately, so the next read is a fresh one: after memory was returned to the OS,
+// and when a test swaps hostRAMAvailable.
 func resetAvailProbeCache() {
 	availProbeMu.Lock()
 	availProbeAt = time.Time{}
@@ -80,12 +81,21 @@ func (m *Model) AdmitPrefillMemory(promptTokens, maxTokens int, residentPath boo
 // -max-concurrent): each request must fit in 1/share of the safety margin, because concurrent prefills all draw on the same
 // available memory, which each one's own check reads before any has allocated. share <= 1 is AdmitPrefillMemory exactly.
 func (m *Model) AdmitPrefillMemoryShare(promptTokens, maxTokens int, residentPath bool, share int) error {
+	if msg := m.prefillRefusal(promptTokens, maxTokens, residentPath, share, false); msg != "" {
+		return errors.New(msg)
+	}
+	return nil
+}
+
+// prefillRefusal is why a request does not fit (AdmitPrefillMemoryShare), "" when it does. rewind prices the rows a session
+// keeps for its next turn (Session.keepRewind) beside the request's own KV.
+func (m *Model) prefillRefusal(promptTokens, maxTokens int, residentPath bool, share int, rewind bool) string {
 	if m == nil || m.w == nil || m.knobs.get(knobNoFitGuard) != "" {
-		return nil
+		return ""
 	}
 	avail := cachedHostRAMAvailable()
 	if avail <= 0 {
-		return nil // unknown ⇒ proceed, the same principle the load-time guard uses
+		return "" // unknown ⇒ proceed, the same principle the load-time guard uses
 	}
 
 	cfg := m.Config()
@@ -100,6 +110,9 @@ func (m *Model) AdmitPrefillMemoryShare(promptTokens, maxTokens int, residentPat
 	if !(residentPath && m.ResidentActive()) {
 		kv = requestKVBytes(cfg, positions, m.hostKVF16(), m.kvI8)
 	}
+	if rewind {
+		kv += memprice.CPURewindBytesForCtx(m.w.Arch, positions, m.hostKVF16(), m.kvI8)
+	}
 	// A resident that splits its prefill into blocks is priced at its own figure for one block; every other request at
 	// the batched CPU sweep's figure over the whole prompt.
 	scratch := prefillScratchBytes(cfg, promptTokens)
@@ -108,12 +121,8 @@ func (m *Model) AdmitPrefillMemoryShare(promptTokens, maxTokens int, residentPat
 			scratch = own
 		}
 	}
-	msg := mem.AdmitRequest(mem.Request{KVBytes: kv, ScratchBytes: scratch, PromptTokens: promptTokens, MaxTokens: maxTokens, Share: share},
+	return mem.AdmitRequest(mem.Request{KVBytes: kv, ScratchBytes: scratch, PromptTokens: promptTokens, MaxTokens: maxTokens, Share: share},
 		mem.HostMachine(avail), mem.DefaultPolicy())
-	if msg == "" {
-		return nil
-	}
-	return errors.New(msg)
 }
 
 // requestKVBytes is estimateKVBytes for a request's positions, saturated at maxRequestKVBytes where the product would overflow: no

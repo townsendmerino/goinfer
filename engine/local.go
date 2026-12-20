@@ -171,6 +171,9 @@ func (d Local) generate(ctx context.Context, req Request) (stream <-chan int, ge
 	// consistent session.
 	sess := acquireSession(d.Pool, req.PromptIDs, req.Scope.ReadOnly)
 	done = func() { d.Pool.Checkin(sess) }
+	if !d.Model.ResidentActive() { // an adapter's turn on a resident runs under the zero scope
+		ctx = decoder.WithKVScope(ctx, req.Scope) // where a windowed session keeps its way back to
+	}
 	switch {
 	case req.NoSpeculation:
 		// goinfer_confidence needs plain constrained decode: the speculative paths below drive the masker without

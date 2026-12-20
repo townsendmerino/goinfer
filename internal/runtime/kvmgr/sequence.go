@@ -18,8 +18,8 @@ type SequenceState interface {
 	CheckpointSeeded() bool
 	Floor() int
 	// ReusablePrefix reports how many of the first prefix positions remain physically servable when a turn continues
-	// at position prefix: prefix itself when every layer's window horizon and state cover it, or 0 when dropped rows
-	// or non-positional state require a cold prefill.
+	// at position prefix: prefix itself when every layer's window horizon and state cover it, a shorter prefix the store
+	// kept a way back to, or 0 when dropped rows or non-positional state require a cold prefill.
 	ReusablePrefix(prefix int) int
 	// Truncate rewinds the backing store to target positions and reports whether the cut is exact.
 	Truncate(target int) bool

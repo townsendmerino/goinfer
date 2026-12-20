@@ -75,7 +75,7 @@ func TestNoFamilySwitchInPricing(t *testing.T) {
 		"metal.go":  {"MetalKVPartsFor", "MetalRowBytesFor"},
 		"cuda.go":   {"CUDAKVParts", "CUDAKVRowBytes"},
 		"state.go":  {"StateSpecs", "StateBuffers", "RecurrentCheckpointBuffers"},
-		"cpu.go":    {"CPUKVBytesForCtx", "CPUKVBytesForRows"},
+		"cpu.go":    {"CPUKVBytesForCtx", "CPUKVBytesForRows", "CPURewindBytesForCtx"},
 		"webgpu.go": {"WebGPUKVBytesPerPos", "WebGPUKVRowBytes", "WebGPUKVBuffersOf"},
 	}, banned, "KV and state pricing reads the operations' declarations (LayerBuffers), not the family")
 }

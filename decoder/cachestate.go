@@ -111,10 +111,10 @@ var cacheStateGrid = map[cacheState]map[lifecyclePath]stateCell{
 		lcCkptRestore:  {hExact, "truncated to c by position: the prefill from c overwrites what lies past it, and attention reads pos+1 keys"},
 	},
 	stateRing: {
-		lcRewind:       {hExactUnlessWrapped, "ring.truncate returns false for a wrapped ring rewound by more than one position (C1); TruncateTo passes it on"},
+		lcRewind:       {hExactUnlessWrapped, "ring.truncate returns false for a wrapped ring rewound by more than one position (C1), other than to the row the session kept (Ring.SetRewind); TruncateTo passes it on"},
 		lcReset:        {hCleared, ""},
-		lcSnapshot:     {hPersisted, "the snapshot writes each ring's physical rows and count (C2)"},
-		lcReuse:        {hExactUnlessWrapped, "rewindForReuse goes cold on an inexact TruncateTo"},
+		lcSnapshot:     {hPersisted, "the snapshot writes each ring's physical rows and count (C2), not the rows kept for a rewind: a restored session rewinds as an unkept one does"},
+		lcReuse:        {hExactUnlessWrapped, "rewindForReuse resumes at the row the last turn kept (Session.keepRewind), else goes cold on an inexact TruncateTo"},
 		lcSpecRollback: {hRefused, "specRollbackSafe refuses every SlidingWindow > 0 model: rollback sites do not consume an inexact rewind (audit C-04)"},
 		lcPublish:      {hExactUnlessWrapped, "a resident may keep only a window of these layers' rows; the block is published and the resident answers for what it still holds"},
 		lcShare:        {hExactUnlessWrapped, "residentReuseFloor asks the resident (ReusableKV): a prefix whose window was dropped is served as 0, and the prompt is prefilled whole"},

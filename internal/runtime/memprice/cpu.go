@@ -24,13 +24,7 @@ func CPUKVBytesForCtx(a *darch.Architecture, ctx int, f16, i8 bool) int64 {
 	if a == nil || ctx <= 0 || a.NumLayers <= 0 {
 		return 0
 	}
-	quant := CPUKVF32
-	if i8 && a.KVInt8OK() {
-		quant = CPUKVI8
-	} else if f16 && a.KVF16OK() {
-		quant = CPUKVF16
-	}
-	return CPUKVBytesForRows(a, ctx, quant, LayerBuffersOf(a))
+	return CPUKVBytesForRows(a, ctx, cpuKVQuantOf(a, f16, i8), LayerBuffersOf(a))
 }
 
 // CPUKVBytesForRows prices a CPU cache from the per-position rows each layer declares at precision quant.
@@ -51,20 +45,54 @@ func CPUKVBytesForRows(a *darch.Architecture, ctx int, quant CPUKVQuant, bufsOf 
 					rows *= 2
 				}
 			}
-			row := 4 * int64(b.Elems)
-			switch {
-			case b.Prec != program.PrecKV:
-			case quant == CPUKVI8:
-				row = int64(b.Elems) + 4*int64(b.Heads)
-			case quant == CPUKVF16:
-				row = 2*int64(b.Elems) + 2*int64(cpuKVRowPadPriced(a, b.Elems, 2))
-			default:
-				row += 4 * int64(cpuKVRowPadPriced(a, b.Elems, 4))
-			}
-			total += rows * row
+			total += rows * cpuKVRowBytes(a, b, quant)
 		}
 	}
 	return total
+}
+
+func cpuKVRowBytes(a *darch.Architecture, b program.Buf, quant CPUKVQuant) int64 {
+	switch {
+	case b.Prec != program.PrecKV:
+		return 4 * int64(b.Elems)
+	case quant == CPUKVI8:
+		return int64(b.Elems) + 4*int64(b.Heads)
+	case quant == CPUKVF16:
+		return 2*int64(b.Elems) + 2*int64(cpuKVRowPadPriced(a, b.Elems, 2))
+	}
+	return 4*int64(b.Elems) + 4*int64(cpuKVRowPadPriced(a, b.Elems, 4))
+}
+
+// CPURewindBytesForCtx prices the most a CPU session of ctx positions keeps beside its cache so that its next turn can resume
+// before its reply (cpuengine.Cache.SetRewind): each ring layer's rows its window overwrites, up to one window less a row.
+func CPURewindBytesForCtx(a *darch.Architecture, ctx int, f16, i8 bool) int64 {
+	if a == nil || ctx <= 0 {
+		return 0
+	}
+	quant, bufsOf := cpuKVQuantOf(a, f16, i8), LayerBuffersOf(a)
+	var total int64
+	for l := range a.NumLayers {
+		if a.HasNoAttentionKVAt(l) || !a.RingLayerAt(l) {
+			continue
+		}
+		for _, b := range bufsOf(l) {
+			if b.Unit != program.PerPosition || b.Index || b.Window <= 0 {
+				continue
+			}
+			total += int64(max(0, min(b.Window-1, ctx-b.Window))) * cpuKVRowBytes(a, b, quant)
+		}
+	}
+	return total
+}
+
+func cpuKVQuantOf(a *darch.Architecture, f16, i8 bool) CPUKVQuant {
+	switch {
+	case i8 && a.KVInt8OK():
+		return CPUKVI8
+	case f16 && a.KVF16OK():
+		return CPUKVF16
+	}
+	return CPUKVF32
 }
 
 func cpuKVRowPadPriced(a *darch.Architecture, elems, elemBytes int) int {

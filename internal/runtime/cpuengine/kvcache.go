@@ -285,6 +285,7 @@ type Ring struct {
 	tq       []int8    // int8 mode scratch (stride)
 	tsc      []float32 // int8 mode scale scratch (nKV)
 	th       []uint16  // f16 mode scratch (stride)
+	rewind   ringRewind
 }
 
 // Write stores position p's k/v into slot p%w and advances count past p. O(stride),
@@ -294,6 +295,7 @@ func (r *Ring) Write(p int, k, v []float32) {
 		r.Stride = len(k)
 		r.alloc()
 	}
+	r.keepDisplaced(p+1, 0, nil, nil)
 	slot := p % r.W
 	if r.Quant == KVQF16 {
 		o := slot * r.Stride
@@ -377,14 +379,15 @@ func (r *Ring) Window(base, n int) (k, v []float32) {
 }
 
 // Truncate drops logical positions >= p. It returns true iff the result is exact, i.e. every position of the post-truncation
-// window [max(0,p-w), p) is still physically resident. That holds whenever the ring never wrapped (count <= w); a deeper rewind
-// on a wrapped ring would need evicted positions, so it returns false and the caller must cold-prefill. Spec-decode draft depths
-// far below w on short contexts never wrap, so they stay exact.
+// window [max(0,p-w), p) is in the ring or among the rows it kept (SetRewind), which go back into their slots. That holds whenever
+// the ring never wrapped (count <= w), and at the kept floor however far the ring has wrapped past it; any other rewind on a
+// wrapped ring would need evicted positions, so it returns false and the caller must cold-prefill.
 func (r *Ring) Truncate(p int) bool {
 	if p >= r.Count {
 		return true
 	}
-	exact := kvmgr.RingTruncateExact(r.Count, r.W, p)
+	exact := r.RewindExact(p)
+	r.restoreKept(p)
 	r.Count = p
 	return exact
 }
@@ -843,8 +846,8 @@ func (c *Cache) Pos() int { return c.PosN }
 // TruncateTo rewinds the cache to hold exactly pos positions (pos in [0, Pos()]) and returns whether the rewind was exact. It is
 // the rollback speculative decoding needs after a partial accept, and the seam Session prefix reuse rewinds to a shared prefix
 // through. Cheap: a reslice that keeps the backing arrays. Callers reusing a rewound prefix MUST cold-prefill when exact is
-// false, or produce silently wrong output. A wrapped sliding-window ring (count>w) rewound by more than one position cannot
-// restore the dropped positions (its slots still physically hold them and attention reads them as history), and recurrent and
+// false, or produce silently wrong output. A wrapped sliding-window ring (count>w) rewound by more than one position, other than to
+// the row SetRewind keeps, cannot restore the dropped positions (attention would read newer rows as history), and recurrent and
 // multimodal state have no per-position rewind; global, int8 and MLA layers store every position and always rewind exactly. A
 // rewind to 0 also resets the recurrent and multimodal state.
 //
@@ -885,7 +888,7 @@ func (c *Cache) TruncateTo(pos int) (exact bool) {
 		}
 		if r := c.Rings[l]; r != nil {
 			if !r.Truncate(pos) {
-				exact = false // wrapped ring rewound >1 position: window holds dropped K/V
+				exact = false // the window needs K/V the ring dropped
 			}
 			continue
 		}
@@ -1077,6 +1080,7 @@ func (c *Cache) CommitBatch(layer, startPos, K int, newK, newV []float32) {
 		}
 		return
 	}
+	r.keepDisplaced(startPos+K, startPos, newK, newV)
 	effK := min(K, r.W)
 	effStart := startPos + K - effK
 	srcOffset := (K - effK) * stride

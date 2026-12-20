@@ -506,11 +506,32 @@ func (lm *loadedModel) prepare(sm sampling, promptIDs []int, residentPath bool) 
 	// that arrives. This check runs last, after promptIDs and maxTokens are fully resolved (including the clamp
 	// above), so the numbers in a refusal are the real ones, and every prepare caller gets it without its own copy.
 	if lm.model != nil {
-		if aerr := lm.model.AdmitPrefillMemoryShare(len(gr.promptIDs), gr.maxTokens, residentPath, lm.prefillShare(residentPath)); aerr != nil {
+		gr.share = lm.prefillShare(residentPath)
+		aerr := lm.model.AdmitPrefillMemoryShare(len(gr.promptIDs), gr.maxTokens, residentPath, gr.share)
+		if aerr != nil && lm.dropRewinds() {
+			aerr = lm.model.AdmitPrefillMemoryShare(len(gr.promptIDs), gr.maxTokens, residentPath, gr.share)
+		}
+		if aerr != nil {
 			return genRequest{}, &prefillMemoryError{aerr}
 		}
 	}
 	return gr, nil
+}
+
+// dropRewinds frees what the idle sessions keep to go back past their window, and reports whether that was anything: those
+// rows save a later turn's prefill, and never cost a request its admission.
+func (lm *loadedModel) dropRewinds() bool {
+	if lm.sessions == nil {
+		return false
+	}
+	lm.sessMu.Lock()
+	n := lm.sessions.DropRewinds()
+	lm.sessMu.Unlock()
+	if n == 0 {
+		return false
+	}
+	decoder.ReturnFreedMemory()
+	return true
 }
 
 // prefillShare is how many generations a request's prefill shares the memory margin with: itself and the ones running or
