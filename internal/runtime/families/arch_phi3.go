@@ -79,5 +79,7 @@ func phi3Architecture(cfg *Config) (*darch.Architecture, *archparts.TensorSchema
 		RoPEScaling:     scaling,
 		EmbedScale:      0,
 		TiedLMHead:      false, // finalized from lm_head.weight presence at load
+
+		TrainedPositions: cfg.MaxPositions,
 	}, &Phi3TensorSchema, nil
 }
