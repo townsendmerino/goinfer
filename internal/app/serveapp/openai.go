@@ -314,6 +314,10 @@ func (s *server) decisionsField(name string) map[string]any {
 		return map[string]any{"endpoint": "/v1/systemone", "route": routeClef, "kinds": []string{decide.KindNoul, decide.KindChoice, decide.KindScore},
 			"calibrated": false, "confidence": clefConfidence}
 	}
+	if lm.decisions.nemotron != nil {
+		return map[string]any{"endpoint": "/v1/systemone", "route": routeNemotronDecision, "kinds": []string{decide.KindNoul, decide.KindChoice, decide.KindScore},
+			"calibrated": false, "confidence": clefConfidence}
+	}
 	if h := lm.decisions.head; h != nil {
 		return map[string]any{"endpoint": "/v1/systemone", "route": decide.RouteHead, "kinds": h.Kinds(), "template": h.Template,
 			"calibrated": h.Calibration != nil, "head": h.Name + " " + h.Version}

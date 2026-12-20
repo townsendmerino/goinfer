@@ -306,6 +306,9 @@ type Config struct {
 	// gemma3 loading. The tolerant type accepts a real string and resolves anything else (bool, null, absent) to "", meaning no
 	// bidirectional attention.
 	UseBidirectionalAttention gemma4BidirectionalAttention `json:"use_bidirectional_attention"`
+	// IsCausal (Nemotron 3.5 Decision 8B on ministral3): explicit false switches prompt attention to full bidirectional
+	// (non-causal). Omitted or true keeps standard causal attention.
+	IsCausal *bool `json:"is_causal,omitempty"`
 
 	// GPT-2 uses a different config vocabulary: n_embd /
 	// n_head / n_layer / n_positions / n_inner / layer_norm_epsilon /

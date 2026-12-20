@@ -18,6 +18,7 @@ import (
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/clef"
 	"github.com/townsendmerino/goinfer/internal/codec"
+	"github.com/townsendmerino/goinfer/internal/nemotrondecision"
 	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
 	"github.com/townsendmerino/goinfer/internal/runtime/scheduler"
 	"github.com/townsendmerino/goinfer/pull"
@@ -96,19 +97,9 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 	if err != nil {
 		return nil, fmt.Errorf("--model %q: %w", spec.path, err)
 	}
-	// A model directory that carries joint_head.safetensors is a Clef decision model (Route C): its backbone is a plain qwen3_5 (Clef 1) or qwen4_moe (Clef 2) with the adapters merged, and
-	// the head is loaded and checked here so a bad one stops startup, not the first request.
-	var clefHead *clef.Head
-	if isClefDir(spec.path) {
-		if spec.head != nil {
-			return nil, fmt.Errorf("--model %q carries joint_head.safetensors (a Clef model) and also head=%s (a JEV head): an entry is one or the other", spec.path, *spec.head)
-		}
-		if err := clefQuantRefusal(opts.Quant); err != nil {
-			return nil, fmt.Errorf("--model %q: %w", spec.path, err)
-		}
-		if clefHead, err = clef.LoadHead(spec.path); err != nil {
-			return nil, fmt.Errorf("--model %q: %w", spec.path, err)
-		}
+	clefHead, nemDecCfg, err := loadDecisionSidecars(spec, opts.Quant)
+	if err != nil {
+		return nil, err
 	}
 	if err := opts.Validate(); err != nil {
 		return nil, fmt.Errorf("--model %q: %w", spec.path, err)
@@ -213,6 +204,14 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 			return nil, fmt.Errorf("--model %q: %w", spec.path, err)
 		}
 	}
+	if nemDecCfg != nil {
+		if tk == nil {
+			return nil, fmt.Errorf("--model %q is a Nemotron Decision model but has no tokenizer.json", spec.path)
+		}
+		if lm.decisions.nemotron, err = nemotrondecision.NewModel(model, nemDecCfg, nemotrondecision.TokenizerFunc(tk)); err != nil {
+			return nil, fmt.Errorf("--model %q: %w", spec.path, err)
+		}
+	}
 	if cfg.maxQueue > 0 {
 		lm.queue = scheduler.NewQueue(1, cfg.maxQueue)
 	}
@@ -245,6 +244,9 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 	}
 	if lm.decisions.clef != nil {
 		fmt.Fprintf(os.Stderr, "  decisions: route C (clef), joint head %d-wide (CPU, f32), backbone through PromptHiddenAll: on the device when the model is resident on a backend that implements it (CUDA), the CPU otherwise, POST /v1/systemone\n", clefHead.Cfg.Width)
+	}
+	if lm.decisions.nemotron != nil {
+		fmt.Fprintf(os.Stderr, "  decisions: nemotron-decision (bidirectional ministral3, max %d questions, readout token %d), POST /v1/systemone\n", nemDecCfg.MaxQuestions, nemDecCfg.ReadoutTokenID)
 	}
 	if h := lm.decisions.head; h != nil {
 		how := "weights merged"

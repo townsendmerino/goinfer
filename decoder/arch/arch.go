@@ -73,6 +73,7 @@ type Architecture struct {
 	KVRowPadAlign int
 	LayerIsGlobal func(i int) bool // per-layer global(full) vs local(sliding) attention
 	LayerNoPE     func(i int) bool // per-layer NoPE: true ⇒ skip RoPE entirely on this layer (Cohere2 global layers; Llama-4 iRoPE style). nil ⇒ every layer ropes.
+	Bidirectional bool             // true when config sets is_causal=false (e.g. Nemotron 3.5 Decision 8B): full non-causal prompt attention.
 
 	// RoPE (dual base for Gemma's local/global layers; equal bases = single-base).
 	RoPELocalBase, RoPEGlobalBase float64

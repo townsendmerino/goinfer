@@ -1602,6 +1602,7 @@
       "internal/embedders",
       "internal/guard/servecheck",
       "internal/guard/swapguard",
+      "internal/nemotrondecision",
       "internal/runtime/mem",
       "internal/runtime/modelload",
       "internal/runtime/prequant",
@@ -1828,6 +1829,10 @@
       "decoder",
       "internal/runtime/logs",
       "internal/runtime/mem/probe"
+    ],
+    "internal/nemotrondecision": [
+      "decoder",
+      "tokenizer"
     ],
     "internal/runtime/archparts": [
       "internal/runtime/hybridattn",
@@ -2337,6 +2342,7 @@
       "internal/cost",
       "internal/decide",
       "internal/guard/swapguard",
+      "internal/nemotrondecision",
       "internal/runtime/giw",
       "internal/runtime/kvmgr",
       "internal/runtime/mem",
@@ -2468,6 +2474,10 @@
     "internal/guard/swapguard": [
       "decoder",
       "internal/runtime/mem/probe"
+    ],
+    "internal/nemotrondecision": [
+      "decoder",
+      "decoder/arch"
     ],
     "internal/runtime/batchplan": [
       "decoder/resident"

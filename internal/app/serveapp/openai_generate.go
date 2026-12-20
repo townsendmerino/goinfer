@@ -26,6 +26,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/clef"
 	"github.com/townsendmerino/goinfer/internal/cost"
 	"github.com/townsendmerino/goinfer/internal/decide"
+	"github.com/townsendmerino/goinfer/internal/nemotrondecision"
 	samplingp "github.com/townsendmerino/goinfer/internal/runtime/sampling"
 	"github.com/townsendmerino/goinfer/internal/runtime/scheduler"
 	"github.com/townsendmerino/goinfer/tokenizer"
@@ -61,8 +62,9 @@ type modelCaches struct {
 
 // decisionState groups the /v1/systemone decision-routing state on a loadedModel (Route B head, Route C Clef, or lazy label decider).
 type decisionState struct {
-	head        *decide.Head // trained decision head (Route B), nil for label scoring
-	clef        *clef.Model  // Clef joint-head model (Route C), set when model dir has joint_head.safetensors
+	head        *decide.Head            // trained decision head (Route B), nil for label scoring
+	clef        *clef.Model             // Clef joint-head model (Route C), set when model dir has joint_head.safetensors
+	nemotron    *nemotrondecision.Model // Nemotron 3.5 Decision bidirectional model, set when model dir has decision.json + decision_template.jinja
 	deciderOnce sync.Once
 	decider     *decide.Decider
 	deciderErr  error

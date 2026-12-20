@@ -71,13 +71,14 @@ stopped being where families came from once the axes were covered, which is what
    reads `head.Cfg.HiddenSize` instead of hardcoding 4096, and Qwen 4's `last_hidden_state` is confirmed to be the
    `FinalMixer`-collapsed `[hidden_size]` vector (`PromptHiddenAll` + `TestPipeline_qwen4BackboneClef2`). Remaining:
    real-weight check on the Linux box (`int8int8`, ~57 GB). Images (up to 32 per request) are a later phase.
-4. **Nemotron 3.5 Decision 8B (NVIDIA, 2026-12-15, OpenMDW-1.1) — a decision model that fits every box.** Per NVIDIA's
-   card, a Ministral 3 dense transformer with **bidirectional** attention, developed from Nemotron-Labs-Diffusion-8B,
-   that returns a probability per option without generating text; up to 512 questions with 256 options each, 128K
-   context. Custom code: `modeling_nemotron_decision.py`, `decision_attention.py`, `decision.json`,
-   `decision_template.jinja`. The decoder rides `internal/runtime/families/arch_mistral3.go:ministral3Architecture`;
-   what is new is a non-causal mask over the prompt and its scoring readout — read the modeling code first. The HF card
-   did not load from here; facts are from build.nvidia.com and NGC.
+4. **Nemotron 3.5 Decision 8B (NVIDIA, 2026-12-15, OpenMDW-1.1) — code ready; real-weight check open.** Per NVIDIA's
+   `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16` checkpoint, a Ministral 3 dense transformer (`model_type: ministral3`,
+   `is_causal: false`) with **bidirectional** attention that returns a probability per option without generating text;
+   up to 512 questions with 256 options each, 128K context (`decision.json`, `decision_template.jinja`,
+   `modeling_nemotron_decision.py`). Code landed: `is_causal: false` / `Architecture.Bidirectional` + `FeatBidirectional`
+   on `ministral3Architecture` and `cpuengine` `RunLayersFromEmbedNFloor`, `internal/nemotrondecision` encoder & `lm_head`
+   option scorer, and `/v1/systemone` `route: "nemotron-decision"` wiring in `serveapp`. Remaining: real-weight check
+   against `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16` (~8.5 GB at `int8int8`, fits every box).
 5. **Real-weight checks for the cheap tiny-oracle families.** MiniCPM5-15B-A2.5B (fits every box) first; then the
    back-catalogue families still at tiny-oracle (`helium`, `olmoe`, `qwen`, `seed_oss`, `glm`, `gpt_bigcode`, `dots1`,
    `hunyuan_v1_moe`) where a released checkpoint fits.
