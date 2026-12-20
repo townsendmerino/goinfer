@@ -1,0 +1,62 @@
+immich_server
+immich_machine_learning
+immich_redis Up 6 days (healthy)
+immich_postgres Up 6 days
+
+=== g20-w32-a G20 width 32 plain 07:37:31 PST load1 1.1 MemAvailable 59152 MiB boost 1
+--- g20-w32-a rep 0 (warm-up, not read) request_ms 22380.2 start_unix_ms 1797781053631 end_unix_ms 1797781076011 tokens 517+1 busy 6.4 GHz 3.47 swap 0 MiB
+swap guard: TRIPPED — kernel memory pressure critical (PSI some avg10=11.6%, full avg10=11.1%); refusing new requests until pressure clears
+KS20 pass=1 rows=517 wall_ms=22158.1 start_unix_ms=1797781053635 end_unix_ms=1797781075793
+KS20   op attention        448.4 ms    24 calls
+KS20   op embed             54.3 ms     1 calls
+KS20   op ffn            18600.4 ms    24 calls
+KS20   op final_norm         0.2 ms     1 calls
+KS20   op lm_head         1544.2 ms     1 calls
+KS20   op norm              27.5 ms    48 calls
+KS20   op proj_o           413.7 ms    24 calls
+KS20   op proj_qkv        1029.3 ms    24 calls
+KS20   op residual          24.8 ms    48 calls
+KS20   op rope               7.8 ms    24 calls
+KS20   op SUM 22150.6 ms, unaccounted 7.5 ms
+KS20   moe a alloc              0.1 ms
+KS20   moe b router matmul      43.2 ms
+KS20   moe c route              4.4 ms
+KS20   moe d gather            62.9 ms
+KS20   moe e gate+up        11313.2 ms
+KS20   moe f activation      2382.4 ms
+KS20   moe g down            4549.9 ms
+KS20   moe h scatter          127.5 ms
+KS20   moe i fold             101.5 ms
+KS20   experts: 910 expert calls, rows min 1 p10 1 p50 6 p90 243 max 492, total 49632; <8 rows: 505 calls 1304 rows; <32: 708 calls 4439 rows; rows left over mod 4: 1408; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=22162ms total=22379ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-81fe751f0f13cab5f7ef1ec69a8d572f
+Traceback (most recent call last):
+  File "~/goinfer-bench/ks20-2026-12-20/run.py", line 48, in <module>
+    cell('g20-w32-a','G20',32,'plain',3); cell('g20-w12-a','G20',12,'plain',3)
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/goinfer-bench/ks20-2026-12-20/run.py", line 41, in cell
+    t0=time.time(); d=json.load(urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/v1/chat/completions',json.dumps(b).encode(),{'Content-Type':'application/json'}),timeout=600)); t1=time.time()
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.14/urllib/request.py", line 187, in urlopen
+    return opener.open(url, data, timeout)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.14/urllib/request.py", line 493, in open
+    response = meth(req, response)
+  File "/usr/lib64/python3.14/urllib/request.py", line 602, in http_response
+    response = self.parent.error(
+        'http', request, response, code, msg, hdrs)
+  File "/usr/lib64/python3.14/urllib/request.py", line 531, in error
+    return self._call_chain(*args)
+           ~~~~~~~~~~~~~~~~^^^^^^^
+  File "/usr/lib64/python3.14/urllib/request.py", line 464, in _call_chain
+    result = func(*args)
+  File "/usr/lib64/python3.14/urllib/request.py", line 611, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 503: Service Unavailable
+rc 1
+immich_server
+immich_machine_learning
+immich_machine_learning Up 6 days
+immich_redis Up 6 days (healthy)
+immich_postgres Up 6 days
+immich_server Up 6 days
+Sun Dec 20 07:37:58 PST 2026
