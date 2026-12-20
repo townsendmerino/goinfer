@@ -1229,6 +1229,9 @@
     "apps/site/cmd/build": [
       "site/internal/site"
     ],
+    "apps/site/cmd/speed": [
+      "site/internal/site"
+    ],
     "backend/cuda": [
       "backend/cuda/internal/fitdecide",
       "backend/cuda/internal/gpudev",
