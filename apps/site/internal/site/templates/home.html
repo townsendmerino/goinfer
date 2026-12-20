@@ -28,7 +28,7 @@ check(json.Unmarshal([]byte(raw), &amp;p), "unmarshal") // the shape is guarante
 </header>
 
 <section id="machine" aria-labelledby="machine-h">
-  <div class="s-head"><div><h2 class="s" id="machine-h">What will run well on your machine?</h2><p class="s-sub">Pick the computer closest to yours. goinfer says what fits, how fast it measured on that hardware, and how that compared with Ollama in the same session.</p></div></div>
+  <div class="s-head"><div><h2 class="s" id="machine-h">What will run well on your machine?</h2><p class="s-sub">Pick the computer closest to yours. goinfer says what fits, how fast it measured on that hardware, and how that compared with other engines in the same session.</p></div></div>
 
   <div class="picker" id="mseg" role="group" aria-label="Your machine">
     {{range machines}}<button class="chip" type="button" data-m="{{.Key}}"{{if eq .Key "mac"}} aria-pressed="true"{{end}}><span class="n">{{.Short}}</span><span class="s">{{.Path}} · {{.MemoryGB | printf "%.0f"}} GB memory</span></button>
@@ -43,7 +43,7 @@ check(json.Unmarshal([]byte(raw), &amp;p), "unmarshal") // the shape is guarante
     <div class="answer-head">
       {{range machines}}<h2 class="mv blk" data-m="{{.Key}}">On {{.Name}}</h2>
       {{end}}<h2 class="mv blk" data-m="other">With your memory and graphics</h2>
-      <div class="legend"><span><i class="lg-bar"></i>goinfer</span><span><i class="lg-bar peer"></i>Ollama, same session</span><span>tokens per second</span></div>
+      <div class="legend"><span><i class="lg-bar"></i>goinfer</span><span><i class="lg-bar peer"></i>other engines, same session</span><span>writing speed, tokens per second · longer is better</span></div>
     </div>
     <ul class="rows">
       {{range $m.Vetted}}{{$c := .}}
@@ -54,14 +54,14 @@ check(json.Unmarshal([]byte(raw), &amp;p), "unmarshal") // the shape is guarante
           <div class="m-good">{{if .GoodFor}}{{first .GoodFor}}{{else}}{{.Family.Summary}}{{end}}</div>
         </div>
         <div class="speed">
-          {{range machines}}{{$s := speedOf $c .Key}}<span class="mv blk" data-m="{{.Key}}">{{if and $s $s.Tok}}<div class="bars">
+          {{range machines}}{{$s := speedOf $c .Key}}{{$w := writing $c .Key}}<span class="mv blk" data-m="{{.Key}}">{{if $w}}<div class="bc">{{template "bars" $w}}</div>{{else if and $s $s.Tok}}<div class="bars">
             <span class="bl gi">goinfer</span><div class="track"><div class="fill gi" style="width:{{bar $s.Tok (smax $c)}}%"></div></div><span class="bv gi">{{num $s.Tok}}</span>
             {{if $s.Peer}}<span class="bl ol">Ollama</span><div class="track"><div class="fill ol" style="width:{{bar $s.Peer (smax $c)}}%"></div></div><span class="bv ol">{{num $s.Peer}}</span>{{end}}
           </div>{{else}}<div class="nomeasure">No speed measured</div>{{end}}</span>
           {{end}}<span class="mv blk" data-m="other"><div class="nomeasure">No speed measured</div></span>
         </div>
         <div class="vs">
-          {{range machines}}{{$s := speedOf $c .Key}}<span class="mv blk" data-m="{{.Key}}">{{if and $s $s.Tok}}<span class="pill {{$s.Verdict}}">{{vs $s}}</span>{{if $s.Why}}<span class="why">{{$s.Why}}</span>{{end}}{{else}}<span class="pill na">not measured</span>{{end}}</span>
+          {{range machines}}{{$s := speedOf $c .Key}}<span class="mv blk" data-m="{{.Key}}">{{if writing $c .Key}}{{else if and $s $s.Tok}}<span class="pill {{$s.Verdict}}">{{vs $s}}</span>{{if $s.Why}}<span class="why">{{$s.Why}}</span>{{end}}{{else}}<span class="pill na">not measured</span>{{end}}</span>
           {{end}}<span class="mv blk" data-m="other"><span class="pill na">no measurement for this machine</span></span>
           {{if .Pull}}<div class="copy"><code>{{.Pull}}</code><button type="button" data-copy="{{.Pull}}">copy</button></div>{{end}}
         </div>

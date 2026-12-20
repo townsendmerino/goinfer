@@ -55,6 +55,18 @@
   $$("#mseg button").forEach(function (b) { b.addEventListener("click", function () { setMachine(b.dataset.m, true); }); });
   ["#o-mem", "#o-gpu"].forEach(function (s) { var e = $(s); if (e) e.addEventListener("change", fillOther); });
 
+  /* which machines' charts show (the Models page only); without this script they all do */
+  var showbar = $("#showbar");
+  if (showbar) {
+    showbar.hidden = false;
+    $$("#sseg button").forEach(function (b) {
+      b.addEventListener("click", function () {
+        showbar.parentNode.dataset.show = b.dataset.m;
+        $$("#sseg button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      });
+    });
+  }
+
   /* the ledger filters (the Models page only) */
   var ledger = $("#ledger");
   if (ledger) {

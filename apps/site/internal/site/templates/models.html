@@ -4,6 +4,7 @@
   <p class="eyebrow">Models · generated from the repo</p>
   <h1>Every model goinfer runs, and how sure we are about each one.</h1>
   <p class="lede">Each family is checked against a reference implementation (HuggingFace's, or an independent one in float64), and the result is printed next to it. A few checkpoints are vetted end to end: pinned, sized, fitted and timed. Everything else says what hasn't been shown yet.</p>
+  {{if $m.Speeds}}<p class="lede jump"><a href="#speed">Speed and memory beside other engines ↓</a></p>{{end}}
   <div class="counts">
     <div class="count"><div class="n">{{$m.Counts.Families}}</div><div class="l">model families</div></div>
     <div class="count"><div class="n">{{$m.Counts.Released}}</div><div class="l">checked against the released model</div></div>
@@ -34,7 +35,7 @@
       <span>{{template "fit" $c}}</span>
       <p class="g">{{if .GoodFor}}{{first .GoodFor}}{{else}}{{.Family.Summary}}{{end}}</p>
       {{template "proof" .Family}}
-      <div class="sp">{{range machines}}{{$s := speedOf $c .Key}}<span class="mv sprow" data-m="{{.Key}}">{{if and $s $s.Tok}}<span><b>{{num $s.Tok}}</b> tok/s</span> <span class="vs {{$s.Verdict}}">{{vs $s}}</span>{{else}}<span class="none">not measured on this machine</span>{{end}}</span>{{end}}<span class="mv" data-m="other"><span class="none">no speeds for a machine we haven't measured</span></span></div>
+      <div class="sp">{{range machines}}{{$s := speedOf $c .Key}}{{$w := writing $c .Key}}<span class="mv sprow" data-m="{{.Key}}">{{if $w}}{{$g := $w.GoinferBar}}<span><b>{{$g.Value}}</b> tokens per second</span> {{if $g.Best}}{{template "best"}}{{else if $g.Gap}}<span class="vsb">{{$g.Gap}} than {{$w.BestNames}}</span>{{else}}<span class="vsb">no clear winner</span>{{end}}{{else if and $s $s.Tok}}<span><b>{{num $s.Tok}}</b> tokens per second</span> <span class="vs {{$s.Verdict}}">{{vs $s}}</span>{{else}}<span class="none">not measured on this machine</span>{{end}}</span>{{end}}<span class="mv" data-m="other"><span class="none">no speeds for a machine we haven't measured</span></span></div>
     </a>
     {{end}}
   </div>
@@ -84,6 +85,7 @@
   </ul>
 </section>
 
+{{with $m.Speeds}}{{template "speedsection" .}}{{end}}
 <section aria-labelledby="sp-h" id="speech">
   <div class="s-head"><div><h2 class="s" id="sp-h">Speech to text</h2><p class="s-sub">Two ways in: a transcription endpoint, and an audio clip in a chat message.</p></div></div>
   <p class="prose"><strong>Whisper.</strong> Point <code>goinfer-serve --model</code> at an OpenAI Whisper checkpoint and it answers OpenAI's <code>/v1/audio/transcriptions</code> and <code>/v1/audio/translations</code>. The Whisper is written in Go like the rest of goinfer, and runs in float32 on the CPU. On <code>whisper-small</code> its transcripts are byte-equal to HuggingFace transformers' on 73 of 73 LibriSpeech clips, checked 2026-10-10. It is not a family above because it is not a chat model. <code>whisper-large-v3-turbo</code> (on the CPU and on an NVIDIA GPU), <code>whisper-large-v3</code> and <code>distil-large-v3</code> (on the CPU) are checked the same way, 73 of 73 each, 2026-12-17. Only those four checkpoints and English clips have been checked, and the audio has to be a WAV file.</p>

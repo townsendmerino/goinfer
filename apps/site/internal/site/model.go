@@ -198,6 +198,7 @@ type Model struct {
 	Docs     []*DocPage    // the repo documents rendered under /docs/
 	Book     []BookChapter // the primer's chapters, for Home
 	Counts   Counts
+	Speeds   *Speeds // the charts against other engines; nil when the inputs had none
 	Ollama   *Ollama // the "Coming from Ollama?" section; nil when the inputs had none
 }
 
@@ -300,6 +301,20 @@ func Derive(in *Inputs) (*Model, error) {
 		}
 		c.Decision = d
 	}
+	if in.SpeedSources != nil {
+		s, err := deriveSpeeds(in.SpeedSources, in.SpeedData, m.Machines, m.ByName)
+		if err != nil {
+			return nil, err
+		}
+		m.Speeds = s
+		// A chart replaces the older claims about the same checkpoint and machine: both on one page would disagree.
+		for key := range s.writing {
+			if c := ck[key[0]]; c != nil {
+				delete(c.Speed, key[1])
+				delete(c.TTFT, key[1])
+			}
+		}
+	}
 	slices.SortStableFunc(m.Vetted, func(a, b *Checkpoint) int { return cmp.Compare(a.Bytes, b.Bytes) })
 	// The Models page calls these the supported tier because each comes from a family checked against its released
 	// model; a vetted checkpoint from a weaker or experimental family would make that label false.
@@ -389,7 +404,11 @@ func (m *Model) Gaps(f *Family, c *Checkpoint) (common []string, byMachine map[s
 		add("goinfer can't download it for you: this family only loads from safetensors, which come as several files. That's planned (checkpoint fetch, P1–P9).")
 	}
 	if len(f.Checkpoints) == 0 {
-		add("No vetted checkpoint, so there's no fit verdict, no speed and no tool-calling result for this family.")
+		if m.Speeds != nil && len(m.Speeds.Families[f.Name]) > 0 {
+			add("No vetted checkpoint, so there's no fit verdict and no tool-calling result for this family. The speed on this page is from a model that isn't vetted.")
+		} else {
+			add("No vetted checkpoint, so there's no fit verdict, no speed and no tool-calling result for this family.")
+		}
 	}
 	byMachine = map[string][]string{}
 	if c != nil {
@@ -405,13 +424,14 @@ func (m *Model) Gaps(f *Family, c *Checkpoint) (common []string, byMachine map[s
 		for _, mc := range m.Machines {
 			s := c.Speed[mc.Key]
 			switch {
+			case m.Speeds.Writing(c.ID, mc.Key) != nil:
 			case s == nil || s.Tok == nil:
 				byMachine[mc.Key] = append(byMachine[mc.Key], "No graded speed on the "+mc.Short+".")
 			case s.Peer == nil:
 				byMachine[mc.Key] = append(byMachine[mc.Key], "No same-session Ollama comparison on the "+mc.Short+".")
 			}
 		}
-		if len(c.Speed) == 0 {
+		if len(c.Speed) == 0 && m.Speeds.ForCheckpoint(c) == nil {
 			add("No speed measured on any machine.")
 		}
 	}
