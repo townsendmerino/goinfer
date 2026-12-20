@@ -96,6 +96,9 @@ func (m *Model) metalDecodeScratchByFamily(slots int) int64 {
 	}
 	bytes += int64(aq + nHhd + H + 2*H + 2*H + 2*nHhd + gu) // aq, cq, mq; the f16 twins of aq, mq and cq; dq
 	u32s += 22                                              // the core's eleven, uAct, uAddOne, uWindow, uLNHasBias, and the sampler's seven
+	if arch := m.BackendView().Weights().Arch; arch.PostEps(m.NormEps()) != m.NormEps() {
+		f32++ // the post norms' own epsilon uniform
+	}
 	if fa > 0 {
 		u32s += 2
 	}

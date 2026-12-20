@@ -322,6 +322,9 @@ func MetalDecodeScratchBytes(w *darch.Weights, p *program.Program, quant string,
 	f32 += int64(nHhd + 2*kvDim + 2*gu + nHhd + W["a"] + 4 + 2*((V+7)/8) + 1 + 2*((V+1023)/1024) + 1)
 	bytes += int64(aq + H + 2*H + 2*H + nHhd + 2*nHhd + gu)
 	u32s += 22
+	if eps := float32(a.NormEps); a.PostEps(eps) != eps {
+		f32++ // the post norms' own epsilon uniform
+	}
 	type geomKey struct {
 		hd, nKV, half int
 		kEqV          bool
