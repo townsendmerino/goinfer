@@ -40,6 +40,9 @@ type Config struct {
 	UseSlidingWindow            bool    `json:"use_sliding_window"`               // Qwen2: gate for sliding-window attention (usually false)
 	EnableMoeBlock              bool    `json:"enable_moe_block"`                 // Gemma 4 26B-A4B MoE gate
 	MoeApplyRouterWeightOnInput bool    `json:"moe_apply_router_weight_on_input"` // Laguna: apply router weight on input
+	// IsCausal (Nemotron 3.5 Decision 8B on ministral3): explicit false switches prompt attention to full bidirectional
+	// (non-causal). Unset or true keeps standard causal attention. Packed into trailing bool padding so Config's size is unchanged.
+	IsCausal CausalFlag `json:"is_causal,omitempty"`
 
 	// Mixture-of-experts. NormTopKProb is a *bool so an absent field can default
 	// to true (HF's MixtralConfig default). Mixtral names the expert count
@@ -306,9 +309,6 @@ type Config struct {
 	// gemma3 loading. The tolerant type accepts a real string and resolves anything else (bool, null, absent) to "", meaning no
 	// bidirectional attention.
 	UseBidirectionalAttention gemma4BidirectionalAttention `json:"use_bidirectional_attention"`
-	// IsCausal (Nemotron 3.5 Decision 8B on ministral3): explicit false switches prompt attention to full bidirectional
-	// (non-causal). Omitted or true keeps standard causal attention.
-	IsCausal *bool `json:"is_causal,omitempty"`
 
 	// GPT-2 uses a different config vocabulary: n_embd /
 	// n_head / n_layer / n_positions / n_inner / layer_norm_epsilon /

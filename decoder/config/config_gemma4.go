@@ -7,6 +7,36 @@ import (
 	"strconv"
 )
 
+// CausalFlag is a 1-byte optional boolean for config.json's "is_causal" field so adding it to Config
+// consumes existing struct padding instead of growing unsafe.Sizeof(Config{}).
+type CausalFlag uint8
+
+const (
+	CausalUnset CausalFlag = iota
+	CausalTrue
+	CausalFalse
+)
+
+// IsFalse reports whether config.json explicitly set "is_causal": false.
+func (f CausalFlag) IsFalse() bool { return f == CausalFalse }
+
+func (f *CausalFlag) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		*f = CausalUnset
+		return nil
+	}
+	var b bool
+	if err := json.Unmarshal(data, &b); err != nil {
+		return err
+	}
+	if b {
+		*f = CausalTrue
+	} else {
+		*f = CausalFalse
+	}
+	return nil
+}
+
 // gemma4BidirectionalAttention is Config.UseBidirectionalAttention's type; see that field for why a plain string is unsafe.
 // It accepts a real JSON string and resolves anything else (bool, null, absent) to "".
 type gemma4BidirectionalAttention string
