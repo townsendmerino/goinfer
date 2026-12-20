@@ -1019,6 +1019,11 @@ func runQwen4WebGPUParity(t *testing.T, ckpt, quant string, seq []int, cosMin fl
 // and the HF golden on qwen4-moe-tiny across both int8int8 and int4, including QSA sparse block
 // selection past indexer_budget (pos >= 8), multi-turn Reset(), and planted-defect checks.
 func TestQwen4_webgpuResidentParity(t *testing.T) {
+	if c, err := New(); err != nil {
+		t.Skipf("no webgpu: %v", err)
+	} else {
+		c.Close()
+	}
 	const ckpt = "../../decoder/testdata/qwen4-moe-tiny"
 	if _, err := os.Stat(ckpt); err != nil {
 		t.Skipf("qwen4-moe-tiny fixture missing: %v", err)
