@@ -10,7 +10,7 @@
     "internal/runtime/families/arch_muse_glimmer.go",
     "internal/runtime/ggufconfig/muse_glimmer.go"
   ],
-  "deps_hash": "sha256:99c42edb15df11fb7ed2bc1df7a9e7c594bbfe4eadae5b737fbb85f64c7ac379",
+  "deps_hash": "sha256:60f07491591b29c9c767ea96c76a39765bfeedbdc1247eca00e330ad0d01c4fa",
   "status": "validated",
   "validated_at": "5ed7efbdb",
   "date": "2026-12-16",
