@@ -18,7 +18,8 @@ func TestKVFacts_readTheArchitecture(t *testing.T) {
 	}{
 		{"dense", &darch.Architecture{Name: "qwen2"}, darch.KVFacts{Family: "qwen2"}},
 		{"moe", &darch.Architecture{Name: "qwen2", MoE: &MoEConfig{}}, darch.KVFacts{Family: "qwen2", MoE: true}},
-		{"window", &darch.Architecture{Name: "mistral", SlidingWindow: 4096}, darch.KVFacts{Family: "mistral", SlidingWindow: true}},
+		{"window", &darch.Architecture{Name: "mistral", SlidingWindow: 4096}, darch.KVFacts{Family: "mistral", SlidingWindow: true, Window: 4096}},
+		{"positions", &darch.Architecture{Name: "phi3", HiddenDim: 3072, SlidingWindow: 2047, TrainedPositions: 4096}, darch.KVFacts{Family: "phi3", HiddenDim: 3072, SlidingWindow: true, Window: 2047, Positions: 4096}},
 		{"pairwise", &darch.Architecture{Name: "llama", RoPEInterleave: true}, darch.KVFacts{Family: "llama", PairwiseRoPE: true}},
 		{"mrope", &darch.Architecture{Name: "qwen2", MRopeSection: []int{16, 24, 24}}, darch.KVFacts{Family: "qwen2", MRoPE: true}},
 		{"mla", &darch.Architecture{Name: "deepseek", MLA: &archparts.MLAParams{}}, darch.KVFacts{Family: "deepseek", MLA: true}},
@@ -148,6 +149,14 @@ func TestCUDAKVF16AutoDecline_table(t *testing.T) {
 	}{
 		{"qwen2 dense", darch.KVFacts{Family: "qwen2"}, Options{}, true},
 		{"phi3 dense", darch.KVFacts{Family: "phi3"}, Options{}, true},
+		{"phi3 dense, 16,384 positions", darch.KVFacts{Family: "phi3", Positions: 16384}, Options{}, true},
+		{"phi3 mini 4k with its window", darch.KVFacts{Family: "phi3", HiddenDim: 3072, SlidingWindow: true, Window: 2047, Positions: 4096}, Options{}, true},
+		{"phi3 medium 4k with its window", darch.KVFacts{Family: "phi3", HiddenDim: 5120, SlidingWindow: true, Window: 2047, Positions: 4096}, Options{}, false},
+		{"phi3 with that window and a longer context", darch.KVFacts{Family: "phi3", HiddenDim: 3072, SlidingWindow: true, Window: 2047, Positions: 8192}, Options{}, false},
+		{"phi3 128k with its window", darch.KVFacts{Family: "phi3", HiddenDim: 3072, SlidingWindow: true, Window: 262144, Positions: 131072}, Options{}, false},
+		{"phi3 4k with another window", darch.KVFacts{Family: "phi3", HiddenDim: 3072, SlidingWindow: true, Window: 1024, Positions: 4096}, Options{}, false},
+		{"phi3 with a window and no recorded context", darch.KVFacts{Family: "phi3", HiddenDim: 3072, SlidingWindow: true, Window: 2047}, Options{}, false},
+		{"mistral with phi3's shape", darch.KVFacts{Family: "mistral", HiddenDim: 3072, SlidingWindow: true, Window: 2047, Positions: 4096}, Options{}, false},
 		{"qwen3_moe", darch.KVFacts{Family: "qwen3_moe", MoE: true}, Options{}, true},
 		{"qwen2_moe", darch.KVFacts{Family: "qwen2_moe", MoE: true}, Options{}, true},
 		{"mixtral", darch.KVFacts{Family: "mixtral", MoE: true}, Options{}, true},
@@ -179,6 +188,9 @@ func TestCUDAKVF16AutoDecline_table(t *testing.T) {
 	}
 	if got := CUDAKVF16AutoDecline(darch.KVFacts{Family: "gemma3", SlidingWindow: true}, Options{}); !strings.Contains(got, "did not pass") {
 		t.Errorf("gemma3: auto decline %q does not publish the sliding-window group's failed gate", got)
+	}
+	if got := CUDAKVF16AutoDecline(darch.KVFacts{Family: "phi3", HiddenDim: 3072, SlidingWindow: true, Window: 2047, Positions: 8192}, Options{}); !strings.Contains(got, "only Phi-3-mini-4k was measured") {
+		t.Errorf("phi3 with a longer context: auto decline %q does not say what was measured", got)
 	}
 	if got := CUDAKVF16AutoDecline(darch.KVFacts{Family: "inkling2", MoE: true, SlidingWindow: true}, Options{}); !strings.Contains(got, "inkling2_loop") {
 		t.Errorf("inkling2: auto decline %q does not say that only inkling2_loop was measured", got)

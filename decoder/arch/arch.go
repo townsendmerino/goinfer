@@ -65,6 +65,7 @@ type Architecture struct {
 	AttnTempBeta       float64
 	AttnTempOrigMaxPos float64
 	SlidingWindow      int // 0 = none
+	TrainedPositions   int // the config's context length, for a KV policy keyed on it (KVFacts); 0 where the adapter does not record it
 	// kvRowPadAlign is the CPU KV cache's row-pad alignment in bytes (kvRowPad): a row that is a multiple of it is padded by 64 B.
 	// resolveArchitecture sets kvRowPadAlignDefault; 0 never pads (a test's unpadded arm).
 	KVRowPadAlign int

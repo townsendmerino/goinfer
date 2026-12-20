@@ -3,9 +3,12 @@ package arch
 // KVFacts is what a backend's KV policy may look at: the architecture's properties that decide whether a KV cache kernel path applies, without the Architecture itself.
 type KVFacts struct {
 	Family        string // Architecture.Name ("qwen2", "llama", …)
-	MLA           bool   // a latent KV cache (DeepSeek, Kimi)
+	HiddenDim     int
+	MLA           bool // a latent KV cache (DeepSeek, Kimi)
 	MoE           bool
 	SlidingWindow bool // any sliding-window layer
+	Window        int  // the window's length in positions, 0 without one
+	Positions     int  // the context length the model was trained with, 0 where its adapter does not record it
 	PairwiseRoPE  bool // adjacent-pair rotation (Cohere)
 	MRoPE         bool // multi-section rotary (the VL families)
 	Hybrid        bool // a recurrent or per-layer-geometry mixer: Qwen3.5 DeltaNet, Gemma 4, Laguna, Granite, LFM2
@@ -15,9 +18,12 @@ type KVFacts struct {
 func (a *Architecture) KVFacts() KVFacts {
 	return KVFacts{
 		Family:        a.Name,
+		HiddenDim:     a.HiddenDim,
 		MLA:           a.MLA != nil,
 		MoE:           a.MoE != nil,
 		SlidingWindow: a.SlidingWindow > 0,
+		Window:        a.SlidingWindow,
+		Positions:     a.TrainedPositions,
 		PairwiseRoPE:  a.PairwiseRoPE(),
 		MRoPE:         len(a.MRopeSection) > 0,
 		Hybrid:        a.Qwen35 != nil || a.Gemma4 != nil || a.Laguna != nil || a.Granite != nil || a.LFM2 != nil,
