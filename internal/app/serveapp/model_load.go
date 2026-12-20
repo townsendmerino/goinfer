@@ -96,7 +96,7 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 	if err != nil {
 		return nil, fmt.Errorf("--model %q: %w", spec.path, err)
 	}
-	// A model directory that carries joint_head.safetensors is a Clef decision model (Route C): its backbone is a plain qwen3_5 with the adapters merged, and
+	// A model directory that carries joint_head.safetensors is a Clef decision model (Route C): its backbone is a plain qwen3_5 (Clef 1) or qwen4_moe (Clef 2) with the adapters merged, and
 	// the head is loaded and checked here so a bad one stops startup, not the first request.
 	var clefHead *clef.Head
 	if isClefDir(spec.path) {

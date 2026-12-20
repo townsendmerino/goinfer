@@ -64,12 +64,13 @@ stopped being where families came from once the axes were covered, which is what
    landed (so Clef 2 below is unblocked on the text backbone). Remaining Qwen 4 items: WebGPU residency (`WG3-qwen4`),
    and full-model parity promotion (if a full-model oracle is ever run via disk offload). Qwen4-27B is still unreleased;
    transformers' docs have referenced `Qwen/Qwen4-27B` since 2026-12-03.
-3. **Clef 2 (Cloudflare, 2026-12-12, Apache-2.0) — after item 2.** The same release shape and `/v1/systemone` surface as
-   Clef 1 (`joint_head.safetensors`, `joint_schema_model.py`, the identical system prompt), on a Qwen4-35B-A3B backbone.
-   Known changes: `internal/clef/head.go:LoadHead` refuses its new `dropout` key (inert at inference; accept and ignore
-   it), the backbone type moves from `qwen3_5` to `qwen4_moe`, the head's hidden size is 2,048, and the head reads the
-   final hidden state — confirm what that means with Qwen 4's four residual streams. Decision models load at `int8int8`,
-   ~57 GB here: the Linux box. Images (up to 32 per request) are a later phase.
+3. **Clef 2 (Cloudflare, 2026-12-12, Apache-2.0) — code ready; real-weight check on Linux box open.** The same release
+   shape and `/v1/systemone` surface as Clef 1 (`joint_head.safetensors`, `joint_schema_model.py`, the identical system
+   prompt), on a Qwen4-35B-A3B (`qwen4_moe`, `hidden_size: 2048`) backbone. Code changes landed:
+   `internal/clef/head.go:LoadHead` accepts the optional `dropout` key (inert at inference), `TestHead_matchesReference`
+   reads `head.Cfg.HiddenSize` instead of hardcoding 4096, and Qwen 4's `last_hidden_state` is confirmed to be the
+   `FinalMixer`-collapsed `[hidden_size]` vector (`PromptHiddenAll` + `TestPipeline_qwen4BackboneClef2`). Remaining:
+   real-weight check on the Linux box (`int8int8`, ~57 GB). Images (up to 32 per request) are a later phase.
 4. **Nemotron 3.5 Decision 8B (NVIDIA, 2026-12-15, OpenMDW-1.1) — a decision model that fits every box.** Per NVIDIA's
    card, a Ministral 3 dense transformer with **bidirectional** attention, developed from Nemotron-Labs-Diffusion-8B,
    that returns a probability per option without generating text; up to 512 questions with 256 options each, 128K
