@@ -40,6 +40,7 @@ func (c *Cache) WithKeyOrder(from, to bool) *Cache {
 	for i, r := range out.Rings {
 		if r != nil {
 			own := *r
+			own.rewind = ringRewind{} // its rows are in c's key order
 			own.K, own.KH, own.KQ = slices.Clone(r.K), slices.Clone(r.KH), slices.Clone(r.KQ)
 			out.Rings[i] = &own
 		}

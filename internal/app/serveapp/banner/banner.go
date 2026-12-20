@@ -36,6 +36,8 @@ type Facts struct {
 	FitWeightBytes int64
 	FitBudgetBytes int64
 
+	Rewind decoder.SessionRewind // what a CPU session's next turn can reuse
+
 	CtxWindow    int
 	MaxPositions int
 	CtxNote      string
@@ -181,7 +183,7 @@ func ModelLines(f Facts, cfg Config) []string {
 		out = append(out, "session reuse: on the GPU cache, one conversation — the most recent one's prefix is reused; "+
 			"switching to another conversation re-prefills its whole prompt ("+why+")")
 	case cfg.KVSessions > 0:
-		out = append(out, fmt.Sprintf("session reuse: on (%d conversations kept prefilled)", cfg.KVSessions))
+		out = append(out, fmt.Sprintf("session reuse: on (%d conversations kept prefilled%s)", cfg.KVSessions, rewindNote(f.Rewind)))
 	default:
 		out = append(out, "session reuse: OFF (--kv-sessions 0)")
 	}
@@ -438,4 +440,26 @@ func KVBannerPart(reps []decoder.KVPrecisionReport, cudaResident bool) string {
 		s.WriteString(" · " + label + " " + r.Delivered + " (" + note + ")")
 	}
 	return s.String()
+}
+
+// rewindNote says what a CPU conversation's next turn reuses when a family cannot go back to any earlier row; "" when it can.
+func rewindNote(r decoder.SessionRewind) string {
+	switch {
+	case r.Recurrent:
+		return "; a turn that does not repeat the last one and its reply exactly is read whole: this model's recurrent state cannot go back"
+	case r.Window > 0 && r.Fits:
+		return fmt.Sprintf("; past the model's %d-token window a conversation can go back to the end of its last prompt, not earlier, "+
+			"and keeps up to %s more for it", r.Window, rewindSize(r.Bytes))
+	case r.Window > 0:
+		return fmt.Sprintf("; past the model's %d-token window a turn that does not repeat the last one and its reply exactly is read whole: "+
+			"the %s to go back to the last prompt does not fit in free memory", r.Window, rewindSize(r.Bytes))
+	}
+	return ""
+}
+
+func rewindSize(b int64) string {
+	if b < 1<<30 {
+		return fmt.Sprintf("%.1f MiB", float64(b)/(1<<20))
+	}
+	return mem.GiB(b)
 }

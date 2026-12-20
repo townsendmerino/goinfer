@@ -105,3 +105,31 @@ func TestPrepare_prefillShare(t *testing.T) {
 		}
 	})
 }
+
+// TestPrepare_dropsKeptRowsBeforeRefusing: a request refused for memory has the idle sessions' rows past the window freed first.
+func TestPrepare_dropsKeptRowsBeforeRefusing(t *testing.T) {
+	m, err := decoder.Load("../../../testdata/mistral-tiny-window", decoder.Options{Backend: "cpu", DirectLoad: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { m.Close() })
+	lm := &loadedModel{modelIdentity: modelIdentity{name: "m", model: m}, modelConcurrency: modelConcurrency{sessions: newSessionLRU(m, 2, 0, "fp")}}
+	p := make([]int, 64)
+	for i := range p {
+		p[i] = 10 + i%9
+	}
+	s := lm.sessions.Acquire(p)
+	ch, _ := s.Generate(context.Background(), p, 4, decoder.SamplingParams{})
+	for range ch {
+	}
+	lm.sessions.Checkin(s)
+	restore := decoder.SetHostRAMAvailableForTest(1)
+	_, err = lm.prepare(sampling{MaxTokens: new(4)}, p, false)
+	restore()
+	if _, ok := errors.AsType[*prefillMemoryError](err); !ok {
+		t.Fatalf("prepare with a byte available: %v, want the memory refusal", err)
+	}
+	if n := s.DropRewind(); n != 0 {
+		t.Errorf("the refusal came with %d bytes of kept rows still held", n)
+	}
+}

@@ -158,6 +158,18 @@ func (l *LRU) EnableTiering(dir string, after time.Duration, max int) {
 	}
 }
 
+// DropRewinds frees what every idle session keeps to go back past its sliding window (decoder.Session.DropRewind), and
+// returns the bytes freed.
+func (l *LRU) DropRewinds() int64 {
+	var n int64
+	for _, s := range l.order {
+		if !l.busy[s] {
+			n += s.DropRewind()
+		}
+	}
+	return n
+}
+
 // tiering reports whether tiered KV is active.
 func (l *LRU) tiering() bool { return l.demoteAfter > 0 }
 
