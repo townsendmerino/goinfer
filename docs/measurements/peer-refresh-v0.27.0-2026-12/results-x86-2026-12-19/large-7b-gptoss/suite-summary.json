@@ -1,0 +1,31 @@
+{
+  "backend": "cpu",
+  "concurrency": 0,
+  "decode_depths": [
+    128
+  ],
+  "decode_file": "~/goinfer-bench/pt17-x86-2026-12-19/results/large/decode.json",
+  "engines": [
+    "goinfer",
+    "ollama",
+    "llamacpp"
+  ],
+  "idle_gate": "instant",
+  "legacy_starts_est": 18,
+  "load_cap": 8,
+  "models": [
+    "7B",
+    "G20"
+  ],
+  "ncomp": 4,
+  "prefill_depths": [
+    512
+  ],
+  "prefill_file": "~/goinfer-bench/pt17-x86-2026-12-19/results/large/prefill.json",
+  "runs": 3,
+  "sampled_config": "temp0.8_topk40_topp0.9",
+  "server_starts": 6,
+  "swap_scope": "process",
+  "verify_nocache_once": true,
+  "wall_s": 1933.6
+}

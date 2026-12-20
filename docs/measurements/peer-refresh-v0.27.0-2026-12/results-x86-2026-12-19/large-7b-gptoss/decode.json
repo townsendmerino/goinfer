@@ -1,0 +1,2239 @@
+[
+ {
+  "cpu_count": 32,
+  "ctx_pin": 4096,
+  "deep_ctx": 0,
+  "distro": "Nobara Linux 44",
+  "fit_need": "goinfer's fit: banner when one has been read, else BENCH_FIT_NEED_GB, else the checkpoint's file size, which is a lower bound (no KV or scratch) and is flagged per cell (machine.fit_need_lower_bound); the start check has no margin",
+  "free_mem_override": false,
+  "goinfer_commit": "0457a8df7",
+  "goinfer_tree_dirty": false,
+  "gpu": {
+   "driver": "620.70.06",
+   "mem_total_mib": 8192,
+   "mem_used_mib": 535,
+   "name": "NVIDIA GeForce RTX 2070 SUPER",
+   "temp_c": null
+  },
+  "gpu_compute_apps_at_start": [
+   "2110, 117 MiB"
+  ],
+  "host": "HOST",
+  "kind": "provenance",
+  "loadavg_at_start": [
+   3.38,
+   3.15,
+   4.25
+  ],
+  "peer": {
+   "libs_sha256": {
+    "cuda_v12/libggml-cuda.so": "759213e2ce2fce21892240c7bb4b3e7b315cc8331915bfacb9c119121139d18e",
+    "cuda_v13/libggml-cuda.so": "1a16661f3375b1bf5ef833a1893646afb58ccaee989f0149cf634891ce4ea6dd",
+    "libggml-base.so": "a9e03bc7019f90f4120a220a9eee10cb32dfc66697acb5a14b95b6cd39e6e7b2",
+    "libggml-cpu-alderlake.so": "a27ab3e37809a02cc507d490971e15018fc4795a0fdc4f72a437b9f313543743",
+    "libggml-cpu-cannonlake.so": "18bd64096e842cd2471bf5a3a5ce2991e6337f4113307dda12887194194a10a1",
+    "libggml-cpu-cascadelake.so": "414b55bc701861dee3678def3c1a3bc9625f33dc9510b2c540d45e5451bba61a",
+    "libggml-cpu-cooperlake.so": "8082ab7c98ded6485115ed598d25ade17c8910c5723fcd3dcaabe05125897c30",
+    "libggml-cpu-haswell.so": "0d380ce6ab6290efe47bd8dcf292f66312d2d531a4d14f29236ee33ef56f9ecf",
+    "libggml-cpu-icelake.so": "fc88d9df6ec18a9a67ba6458e2a72afb3cf71c26799670399f9f3a03d03c9881",
+    "libggml-cpu-ivybridge.so": "4f062043f8d9062505a0317a2829021e59acc1f33da7c9284a5cb7df8536cf99",
+    "libggml-cpu-piledriver.so": "d2fb4c79a870ff556714f91fe7487ed812468a9ff2ac7846ff0d713625d53009",
+    "libggml-cpu-sandybridge.so": "2bee3221b8aacfa681352b0878b1c42bd06e17f20fe33571b97ba479f1d4e3c7",
+    "libggml-cpu-sapphirerapids.so": "2c434290df012d4c8f533b0cdd1b32a8511e381c95a354e88be0af96b2211b96",
+    "libggml-cpu-skylakex.so": "28b3eee6b6bace8ecd22862078d158a254752828323b232895214cd33fd1d7b1",
+    "libggml-cpu-sse42.so": "70d3a36fa9376de1a8dc60c114573bc25d43c76695d4d043c3583993ad00f4f4",
+    "libggml-cpu-x64.so": "6241186b2da6a2e662ef9c39b52421dfe7690e4da09ea1567b253857777dc500",
+    "libggml-cpu-zen4.so": "8b9af0ba1e638a595d589ff6a0d1b771cb806ecca1d4bccd793c18cebb1775aa",
+    "libggml.so": "a135a60c29f073d70bf6bb7c066d4a673d71258e792ef1ca427ef3f959e814ff",
+    "libllama-common.so": "20f823db230458a5a7b98f83e2d28ea9439061616d36b4dd8cc8ed3a9b161f58",
+    "libllama-quantize-impl.so": "2014ee4f58acc962fdee5b8f348b5fed68eab1e721adb200519138dda7355e19",
+    "libllama-server-impl.so": "0157d2e69cc641af5fd10a1e273e88b0e005ea105401a285143c31c6adf823df",
+    "libllama.so": "ababdc6a1190915daeb8d2ea76110187daffc43fc1aa3b1d32e6cb0ea7262f14",
+    "libmtmd.so": "eca35e929b46a23ba23920001bb63a66720858d8dfdd4588ec53bce01d02a6e5",
+    "vulkan/libggml-vulkan.so": "14c8d2a50487f51b771378d1b31188637dd51cc057b917cf59dd2acb5cc80e55"
+   },
+   "ollama_bin": "~/goinfer-bench/peers/ollama-0.40.24/bin/ollama",
+   "sha256": "0bb39ed57a664cb8a77c41244e479ba01473fbcd72bd3d57543893436f192c45",
+   "version": "0.40.24"
+  },
+  "peer_llamacpp": {
+   "bin": "~/goinfer-bench/peers/llama.cpp-v1.2.0/build/bin/llama-server",
+   "build_flags": {
+    "CMAKE_BUILD_TYPE": "Release",
+    "GGML_ACCELERATE": "ON",
+    "GGML_BLAS_VENDOR": "Generic",
+    "GGML_CCACHE": "ON",
+    "GGML_CPU": "ON",
+    "GGML_CPU_REPACK": "ON",
+    "GGML_CUDA_COMPRESSION_MODE": "size",
+    "GGML_CUDA_FA": "ON",
+    "GGML_CUDA_FA_QUANTS": "q4_0-q4_0;q8_0-q8_0;f16-f16;bf16-bf16;f8_e4m3-f8_e4m3",
+    "GGML_CUDA_GRAPHS": "ON",
+    "GGML_CUDA_NCCL": "ON",
+    "GGML_HIP_GRAPHS": "ON",
+    "GGML_HIP_MMQ_MFMA": "ON",
+    "GGML_HIP_NO_VMM": "ON",
+    "GGML_LASX": "ON",
+    "GGML_LLAMAFILE": "ON",
+    "GGML_LSX": "ON",
+    "GGML_METAL_TARGET_OS": "macos",
+    "GGML_NATIVE": "ON",
+    "GGML_OPENCL_ADRENO_BIN_KERNELS_FETCH": "ON",
+    "GGML_OPENCL_EMBED_KERNELS": "ON",
+    "GGML_OPENCL_TARGET_VERSION": "300",
+    "GGML_OPENCL_USE_ADRENO_BIN_KERNELS": "ON",
+    "GGML_OPENCL_USE_ADRENO_KERNELS": "ON",
+    "GGML_OPENMP": "ON",
+    "GGML_RVV": "ON",
+    "GGML_RV_ZFH": "ON",
+    "GGML_RV_ZICBOP": "ON",
+    "GGML_RV_ZIHINTPAUSE": "ON",
+    "GGML_RV_ZVFH": "ON",
+    "GGML_SCHED_MAX_COPIES": "4",
+    "GGML_SYCL_DNN": "ON",
+    "GGML_SYCL_GRAPH": "ON",
+    "GGML_SYCL_HOST_MEM_FALLBACK": "ON",
+    "GGML_SYCL_SUPPORT_LEVEL_ZERO_API": "ON",
+    "GGML_SYCL_SUPPORT_XMX": "ON",
+    "GGML_SYCL_TARGET": "INTEL",
+    "GGML_VXE": "ON",
+    "GGML_WEBGPU_JSPI": "ON",
+    "LLAMA_ALL_WARNINGS": "ON",
+    "LLAMA_BUILD_APP": "ON",
+    "LLAMA_BUILD_COMMON": "ON",
+    "LLAMA_BUILD_EXAMPLES": "ON",
+    "LLAMA_BUILD_IS_DEV": "ON",
+    "LLAMA_BUILD_SERVER": "ON",
+    "LLAMA_BUILD_TESTS": "ON",
+    "LLAMA_BUILD_TOOLS": "ON",
+    "LLAMA_OPENSSL": "ON",
+    "LLAMA_SUBPROCESS": "ON",
+    "LLAMA_TESTS_INSTALL": "ON",
+    "LLAMA_TOOLS_INSTALL": "ON",
+    "LLAMA_UI_GZIP": "ON",
+    "LLAMA_UI_HF_BUCKET": "ggml-org/llama-ui",
+    "LLAMA_UI_HUGGING_FACE": "ON",
+    "LLAMA_USE_PREBUILT_UI": "ON",
+    "LLAMA_WASM_MEM64": "ON"
+   },
+   "cmake_cache": "~/goinfer-bench/peers/llama.cpp-v1.2.0/build/CMakeCache.txt",
+   "libs_sha256": {
+    "libggml-base.so": "d2013a5882c44b79c267bd874a48b05e249e5401542a150c68a5f2b0e02a8152",
+    "libggml-cpu.so": "2fbb3a48055202e4340d917bd4f4d09bdc2771438c05a46bfab5143a7612c167",
+    "libggml.so": "db8d230337fcd168ade157fdad8c8401c722ffb271dd63e323b21c1a0e3bd3a5",
+    "libllama-common.so": "dfa15b4835de9ce70c339f7b38af64a4b9cd39a1c1138f10dd3e93175c35d00c",
+    "libllama-server-impl.so": "166386451085e8c43e94d8715f7ba48c15e3e98681c1cb41bcbd6565189041bd",
+    "libllama.so": "b2868a3d55609fd3687be7aca5e54f17e614cf6a2bbfab48a0952ccf31c6560a",
+    "libmtmd.so": "b1ae291aed0e7f13e59083ebcb53898d94985dc912d00269c152429573e29559"
+   },
+   "sha256": "dc9827bd08a6b9c46d5e8efaba0906815eb3b2070a586eccbf8f6840063ec4e0",
+   "version": "1.2.0-dev (build 1, commit 7b923e6)",
+   "version_text": "version: 1.2.0-dev (build 1, commit 7b923e6)\nbuilt with GNU 16.2.1 for Linux x86_64"
+  },
+  "peer_mlx": {
+   "bin": "mlx_lm.server",
+   "sha256": null,
+   "version": null
+  },
+  "peer_old": null,
+  "sampling": "sent explicitly per cell; see each record's `sent`",
+  "serve_binaries": {
+   "cpu": {
+    "mtime": "2026-12-19T13:58:01Z",
+    "path": "~/goinfer-bench/pt17-x86-2026-12-19/bin/serve-cpu-v0.27.0",
+    "sha256": "ff226adcb245e43bf4cf8397912d5048a8322caf9cc086955e94140ed5f302ce",
+    "version": "serve-cpu-v0.27.0 v0.27.0 (3e61316ee63e)\nbackends: cpu\ngo: go1.27.5 linux/amd64"
+   },
+   "cuda": {
+    "mtime": "2026-08-22T18:18:03Z",
+    "path": "~/bench-v0.15.0/serve-cuda",
+    "sha256": "841243f55261881c2551026cc45fcc39c33da5d6f5611b0e9eb5117d432562c1",
+    "version": null
+   },
+   "metal": {
+    "mtime": null,
+    "path": "/nonexistent/serve-metal",
+    "sha256": null,
+    "version": null
+   },
+   "webgpu": {
+    "mtime": "2026-08-22T18:17:55Z",
+    "path": "~/bench-v0.15.0/serve-webgpu",
+    "sha256": "82c4f448846f5536d84dc9dae044c67e49936816f56a782c8eac4800f2ea4286",
+    "version": null
+   }
+  },
+  "serve_binaries_old": {},
+  "uname": "Linux 7.3.4-202.nobara.fc44.x86_64 x86_64",
+  "utc": "2026-12-20T05:40:58Z"
+ },
+ {
+  "backend": "cpu",
+  "checkpoint": "~/models/qwen2.5-7b-instruct-q4_k_m.gguf",
+  "checkpoint_bytes": 4683074240,
+  "config": "greedy",
+  "counts": {
+   "chunks": 768,
+   "cold_start_ms": 5846.7,
+   "completion_rates": [
+    6.304062864499133,
+    6.346195421811892,
+    6.336943961253642,
+    6.33752766946096,
+    6.341318767999189,
+    6.344495684725448,
+    6.337175510337225,
+    6.3402973059263275,
+    6.34325918045362,
+    6.347686447904076,
+    6.3473094469024645,
+    6.350312534290365
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": "cpu (int4) [int4 layout: canonical (down, gate/up, qkv)]",
+   "e2e_ms_all": [
+    11972.4,
+    10087.4,
+    10102.1,
+    10100.4,
+    10094,
+    10089.3,
+    10099.8,
+    10095.2,
+    10091.7,
+    10084.2,
+    10084.8,
+    10081.1
+   ],
+   "e2e_ms_median": 10092.9,
+   "mem": {
+    "device_kind": null,
+    "device_peak_mib": null,
+    "host_kind": "linux: VmHWM summed over the server's process tree",
+    "host_peak_mib": 4702.6,
+    "host_peak_mib_runs": [
+     4626,
+     4626,
+     4638.9,
+     4638.9,
+     4638.9,
+     4695.2,
+     4699.5,
+     4702.3,
+     4702.6,
+     4702.6,
+     4702.6,
+     4702.6
+    ],
+    "host_procs": [
+     {
+      "name": "serve-cpu-v0.27",
+      "peak_mib": 4702.6,
+      "pid": 1478605
+     }
+    ],
+    "server_swap_peak_mib": 0
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_s": 124.91,
+    "multi_turn_s": 7.78,
+    "prefill_s": 69.32,
+    "sampled_s": 247.22,
+    "start_to_listening_s": 1.5,
+    "teardown_s": 3.18,
+    "warmup_s": 4.34
+   },
+   "swap": {
+    "swap_base_mb": 3996.7421875,
+    "swap_growth_mb": 0,
+    "swap_killed": null,
+    "swap_peak_mb": 3996.7421875,
+    "swap_void": null,
+    "swapin_mb": 0,
+    "swapout_mb": 0
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 768,
+   "tokens_per_chunk": 1
+  },
+  "ctx": 4096,
+  "depth": 128,
+  "engine": "goinfer",
+  "error": null,
+  "machine": {
+   "available_mb": 59744,
+   "end": {
+    "available_mb": 59743,
+    "loadavg": [
+     22.41,
+     18.47,
+     11.55
+    ],
+    "reclaimable_mb": 59743,
+    "swap_mb": 3995.56640625,
+    "swapin_mb": 16923.0078125,
+    "swapout_mb": 41360.3359375
+   },
+   "fit_need_lower_bound": true,
+   "fit_need_mb": 4466,
+   "fit_need_source": "file size",
+   "gate": {
+    "busy_pct": 0.3,
+    "kind": "instant",
+    "wait_s": 3
+   },
+   "gpu": {
+    "driver": "620.70.06",
+    "mem_total_mib": 8192,
+    "mem_used_mib": 535,
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null
+   },
+   "loadavg": [
+    3.11,
+    3.1,
+    4.23
+   ],
+   "ncores": 32,
+   "reclaimable_mb": 59744,
+   "swap_mb": 3996.7421875,
+   "swapin_mb": 16922.98046875,
+   "swapout_mb": 41360.3359375
+  },
+  "mean": 6.3,
+  "model": "7B",
+  "note": "temperature=0 both sides (deterministic)",
+  "phase": "A",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 129,
+  "quant": "int4",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   6.331182479256407,
+   6.340821817247047,
+   6.347141902387631
+  ],
+  "secs": 124.9,
+  "sent": {
+   "seed": 1,
+   "temperature": 0
+  },
+  "spread": 0
+ },
+ {
+  "backend": "cpu",
+  "checkpoint": "~/models/qwen2.5-7b-instruct-q4_k_m.gguf",
+  "checkpoint_bytes": 4683074240,
+  "config": "temp0.8_topk40_topp0.9",
+  "counts": {
+   "chunks": 1536,
+   "cold_start_ms": 5846.7,
+   "completion_rates": [
+    6.29307979466594,
+    6.3138075792959985,
+    6.314856692432935,
+    6.307164198699362,
+    6.319535868136097,
+    6.317700586661948,
+    6.306438420825384,
+    6.31818149222565,
+    6.317448102425311,
+    6.311623705861219,
+    6.315310925063422,
+    6.315016915723068,
+    6.293341770273885,
+    6.314917832064864,
+    6.318129261584832,
+    6.313091438144697,
+    6.312465360434008,
+    6.312784566713194,
+    6.309457158895905,
+    6.314633727321878,
+    6.3171113597927,
+    6.314228638776065,
+    6.307712971128459,
+    6.314646095434059
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": "cpu (int4) [int4 layout: canonical (down, gate/up, qkv)]",
+   "e2e_ms_all": [
+    10170.8,
+    10139.7,
+    10135.9,
+    10151,
+    10129.1,
+    10132.4,
+    10150,
+    10136.2,
+    10136.4,
+    10141.3,
+    10136.6,
+    10135.9,
+    10169.9,
+    10136.1,
+    10131.2,
+    10139.5,
+    10140,
+    10140.5,
+    10145,
+    10135.8,
+    10132.7,
+    10137.7,
+    10147.7,
+    10137.2
+   ],
+   "e2e_ms_median": 10137.5,
+   "mem": {
+    "device_kind": null,
+    "device_peak_mib": null,
+    "host_kind": "linux: VmHWM summed over the server's process tree",
+    "host_peak_mib": 4702.6,
+    "host_peak_mib_runs": [
+     4626,
+     4626,
+     4638.9,
+     4638.9,
+     4638.9,
+     4695.2,
+     4699.5,
+     4702.3,
+     4702.6,
+     4702.6,
+     4702.6,
+     4702.6
+    ],
+    "host_procs": [
+     {
+      "name": "serve-cpu-v0.27",
+      "peak_mib": 4702.6,
+      "pid": 1478605
+     }
+    ],
+    "server_swap_peak_mib": 0
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_s": 124.91,
+    "multi_turn_s": 7.78,
+    "prefill_s": 69.32,
+    "sampled_s": 247.22,
+    "start_to_listening_s": 1.5,
+    "teardown_s": 3.18,
+    "warmup_s": 4.34
+   },
+   "swap": {
+    "swap_base_mb": 3996.7421875,
+    "swap_growth_mb": 0,
+    "swap_killed": null,
+    "swap_peak_mb": 3996.7421875,
+    "swap_void": null,
+    "swapin_mb": 0,
+    "swapout_mb": 0
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 1536,
+   "tokens_per_chunk": 1
+  },
+  "ctx": 4096,
+  "depth": 128,
+  "engine": "goinfer",
+  "error": null,
+  "machine": {
+   "available_mb": 59744,
+   "end": {
+    "available_mb": 59743,
+    "loadavg": [
+     22.41,
+     18.47,
+     11.55
+    ],
+    "reclaimable_mb": 59743,
+    "swap_mb": 3995.56640625,
+    "swapin_mb": 16923.0078125,
+    "swapout_mb": 41360.3359375
+   },
+   "fit_need_lower_bound": true,
+   "fit_need_mb": 4466,
+   "fit_need_source": "file size",
+   "gate": {
+    "busy_pct": 0.3,
+    "kind": "instant",
+    "wait_s": 3
+   },
+   "gpu": {
+    "driver": "620.70.06",
+    "mem_total_mib": 8192,
+    "mem_used_mib": 535,
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null
+   },
+   "loadavg": [
+    3.11,
+    3.1,
+    4.23
+   ],
+   "ncores": 32,
+   "reclaimable_mb": 59744,
+   "swap_mb": 3996.7421875,
+   "swapin_mb": 16922.98046875,
+   "swapout_mb": 41360.3359375
+  },
+  "mean": 6.3,
+  "model": "7B",
+  "note": "temperature=0.8, top_k=40, top_p=0.9 every arm (the shared truncated preset)",
+  "phase": "C",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 129,
+  "quant": "int4",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   6.311345579117914,
+   6.312359993892661,
+   6.312879984812034
+  ],
+  "secs": 247.2,
+  "sent": {
+   "seed": 1,
+   "temperature": 0.8,
+   "top_k": 40,
+   "top_p": 0.9
+  },
+  "spread": 0
+ },
+ {
+  "backend": "cpu",
+  "checkpoint": "~/goinfer-bench/peers/ollama-0.40.24-models/blobs/sha256-7ba5258043dd615c1967c62be1208b42719675255dcc47bcab877220fcedff95",
+  "checkpoint_bytes": 4683074240,
+  "config": "greedy",
+  "counts": {
+   "chunks": 768,
+   "cold_start_ms": 9682.8,
+   "completion_rates": [
+    6.621990972912207,
+    6.621123284169466,
+    6.6200012661771686,
+    6.611184793051297,
+    6.619700400187946,
+    6.62096505461612,
+    6.615499855889683,
+    6.61659520506138,
+    6.61959654669459,
+    6.608129779040232,
+    6.609696373780098,
+    6.609108603546745
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": null,
+   "e2e_ms_all": [
+    10769.3,
+    9669.6,
+    9672.1,
+    9684.1,
+    9671.7,
+    9670.2,
+    9678.1,
+    9677.2,
+    9672.7,
+    9689.9,
+    9686.4,
+    9687.8
+   ],
+   "e2e_ms_median": 9677.7,
+   "mem": {
+    "device_kind": null,
+    "device_peak_mib": null,
+    "host_gone": [
+     {
+      "during_runs": false,
+      "name": "llama-server",
+      "peak_mib": 129.9,
+      "pid": 1480357
+     },
+     {
+      "during_runs": false,
+      "name": "llama-server",
+      "peak_mib": 137.8,
+      "pid": 1480383
+     }
+    ],
+    "host_kind": "linux: VmHWM summed over the server's process tree",
+    "host_peak_mib": 5322.5,
+    "host_peak_mib_runs": [
+     5141.1,
+     5170.8,
+     5200.5,
+     5230.3,
+     5260,
+     5289.7,
+     5319.7,
+     5320,
+     5320.3,
+     5320.9,
+     5322.4,
+     5322.5
+    ],
+    "host_procs": [
+     {
+      "name": "ollama",
+      "peak_mib": 62,
+      "pid": 1480312
+     },
+     {
+      "name": "llama-server",
+      "peak_mib": 5260.5,
+      "pid": 1480441
+     }
+    ],
+    "server_swap_peak_mib": 0
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_s": 117.27,
+    "multi_turn_s": 5.28,
+    "prefill_s": 48.76,
+    "sampled_s": 232.12,
+    "start_to_listening_s": 0.5,
+    "teardown_s": 3.03,
+    "warmup_s": 9.18
+   },
+   "swap": {
+    "swap_base_mb": 3995.046875,
+    "swap_growth_mb": 0,
+    "swap_killed": null,
+    "swap_peak_mb": 3995.046875,
+    "swap_void": null,
+    "swapin_mb": 0.1,
+    "swapout_mb": 0
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 768,
+   "tokens_per_chunk": 1
+  },
+  "ctx": 4096,
+  "depth": 128,
+  "engine": "ollama",
+  "error": null,
+  "machine": {
+   "available_mb": 59762,
+   "end": {
+    "available_mb": 59756,
+    "loadavg": [
+     14.72,
+     15.46,
+     12.58
+    ],
+    "reclaimable_mb": 59756,
+    "swap_mb": 3986.80078125,
+    "swapin_mb": 16923.05859375,
+    "swapout_mb": 41360.3359375
+   },
+   "fit_need_lower_bound": false,
+   "fit_need_mb": 4771,
+   "fit_need_source": "fit banner",
+   "gate": {
+    "busy_pct": 0.1,
+    "kind": "instant",
+    "wait_s": 3
+   },
+   "gpu": {
+    "driver": "620.70.06",
+    "mem_total_mib": 8192,
+    "mem_used_mib": 535,
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null
+   },
+   "loadavg": [
+    7.57,
+    14.86,
+    10.77
+   ],
+   "ncores": 32,
+   "reclaimable_mb": 59762,
+   "swap_mb": 3995.046875,
+   "swapin_mb": 16923.0078125,
+   "swapout_mb": 41360.3359375
+  },
+  "mean": 6.6,
+  "model": "7B",
+  "note": "temperature=0 both sides (deterministic)",
+  "phase": "A",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 129,
+  "quant": "Q4_K_M",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   6.618575079077535,
+   6.618190128938783,
+   6.611632825765415
+  ],
+  "secs": 117.3,
+  "sent": {
+   "seed": 1,
+   "temperature": 0
+  },
+  "spread": 0,
+  "void_starts": [
+   {
+    "available_mb": 59747,
+    "gpu": {
+     "driver": "620.70.06",
+     "mem_total_mib": 8192,
+     "mem_used_mib": 535,
+     "name": "NVIDIA GeForce RTX 2070 SUPER",
+     "temp_c": null
+    },
+    "loadavg": [
+     20.62,
+     18.16,
+     11.49
+    ],
+    "ncores": 32,
+    "reclaimable_mb": 59747,
+    "swap_mb": 3995.56640625,
+    "swapin_mb": 16923.0078125,
+    "swapout_mb": 41360.3359375,
+    "void": "load 20.62 above the cap 8"
+   },
+   {
+    "available_mb": 59753,
+    "gpu": {
+     "driver": "620.70.06",
+     "mem_total_mib": 8192,
+     "mem_used_mib": 535,
+     "name": "NVIDIA GeForce RTX 2070 SUPER",
+     "temp_c": null
+    },
+    "loadavg": [
+     14.76,
+     16.99,
+     11.24
+    ],
+    "ncores": 32,
+    "reclaimable_mb": 59753,
+    "swap_mb": 3995.53515625,
+    "swapin_mb": 16923.0078125,
+    "swapout_mb": 41360.3359375,
+    "void": "load 14.76 above the cap 8"
+   },
+   {
+    "available_mb": 59757,
+    "gpu": {
+     "driver": "620.70.06",
+     "mem_total_mib": 8192,
+     "mem_used_mib": 535,
+     "name": "NVIDIA GeForce RTX 2070 SUPER",
+     "temp_c": null
+    },
+    "loadavg": [
+     10.57,
+     15.89,
+     11
+    ],
+    "ncores": 32,
+    "reclaimable_mb": 59757,
+    "swap_mb": 3995.4921875,
+    "swapin_mb": 16923.0078125,
+    "swapout_mb": 41360.3359375,
+    "void": "load 10.57 above the cap 8"
+   }
+  ]
+ },
+ {
+  "backend": "cpu",
+  "checkpoint": "~/goinfer-bench/peers/ollama-0.40.24-models/blobs/sha256-7ba5258043dd615c1967c62be1208b42719675255dcc47bcab877220fcedff95",
+  "checkpoint_bytes": 4683074240,
+  "config": "temp0.8_topk40_topp0.9",
+  "counts": {
+   "chunks": 1536,
+   "cold_start_ms": 9682.8,
+   "completion_rates": [
+    6.613415852325508,
+    6.614400272757205,
+    6.6177986724520865,
+    6.613102720800972,
+    6.619146129943308,
+    6.614030879125436,
+    6.6177072250434295,
+    6.620239340100546,
+    6.61919827489219,
+    6.621687398938855,
+    6.621876927390565,
+    6.620261142648697,
+    6.625710954113906,
+    6.621258986898851,
+    6.625216422868892,
+    6.629081787610586,
+    6.620004710221618,
+    6.631210730895001,
+    6.629428734028615,
+    6.6244901467073305,
+    6.619613400382025,
+    6.628858848170944,
+    6.62232019854556,
+    6.621504353586455
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": null,
+   "e2e_ms_all": [
+    9681.7,
+    9679.9,
+    9675.4,
+    9681.5,
+    9672.8,
+    9680.2,
+    9674.7,
+    9671.2,
+    9672.5,
+    9669.5,
+    9668.6,
+    9670.9,
+    9663.2,
+    9671.1,
+    9664.1,
+    9658,
+    9671.1,
+    9655.6,
+    9657.5,
+    9665.1,
+    9673.4,
+    9658.6,
+    9667.9,
+    9669.4
+   ],
+   "e2e_ms_median": 9671,
+   "mem": {
+    "device_kind": null,
+    "device_peak_mib": null,
+    "host_gone": [
+     {
+      "during_runs": false,
+      "name": "llama-server",
+      "peak_mib": 129.9,
+      "pid": 1480357
+     },
+     {
+      "during_runs": false,
+      "name": "llama-server",
+      "peak_mib": 137.8,
+      "pid": 1480383
+     }
+    ],
+    "host_kind": "linux: VmHWM summed over the server's process tree",
+    "host_peak_mib": 5322.5,
+    "host_peak_mib_runs": [
+     5141.1,
+     5170.8,
+     5200.5,
+     5230.3,
+     5260,
+     5289.7,
+     5319.7,
+     5320,
+     5320.3,
+     5320.9,
+     5322.4,
+     5322.5
+    ],
+    "host_procs": [
+     {
+      "name": "ollama",
+      "peak_mib": 62,
+      "pid": 1480312
+     },
+     {
+      "name": "llama-server",
+      "peak_mib": 5260.5,
+      "pid": 1480441
+     }
+    ],
+    "server_swap_peak_mib": 0
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_s": 117.27,
+    "multi_turn_s": 5.28,
+    "prefill_s": 48.76,
+    "sampled_s": 232.12,
+    "start_to_listening_s": 0.5,
+    "teardown_s": 3.03,
+    "warmup_s": 9.18
+   },
+   "swap": {
+    "swap_base_mb": 3995.046875,
+    "swap_growth_mb": 0,
+    "swap_killed": null,
+    "swap_peak_mb": 3995.046875,
+    "swap_void": null,
+    "swapin_mb": 0.1,
+    "swapout_mb": 0
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 1536,
+   "tokens_per_chunk": 1
+  },
+  "ctx": 4096,
+  "depth": 128,
+  "engine": "ollama",
+  "error": null,
+  "machine": {
+   "available_mb": 59762,
+   "end": {
+    "available_mb": 59756,
+    "loadavg": [
+     14.72,
+     15.46,
+     12.58
+    ],
+    "reclaimable_mb": 59756,
+    "swap_mb": 3986.80078125,
+    "swapin_mb": 16923.05859375,
+    "swapout_mb": 41360.3359375
+   },
+   "fit_need_lower_bound": false,
+   "fit_need_mb": 4771,
+   "fit_need_source": "fit banner",
+   "gate": {
+    "busy_pct": 0.1,
+    "kind": "instant",
+    "wait_s": 3
+   },
+   "gpu": {
+    "driver": "620.70.06",
+    "mem_total_mib": 8192,
+    "mem_used_mib": 535,
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null
+   },
+   "loadavg": [
+    7.57,
+    14.86,
+    10.77
+   ],
+   "ncores": 32,
+   "reclaimable_mb": 59762,
+   "swap_mb": 3995.046875,
+   "swapin_mb": 16923.0078125,
+   "swapout_mb": 41360.3359375
+  },
+  "mean": 6.6,
+  "model": "7B",
+  "note": "temperature=0.8, top_k=40, top_p=0.9 every arm (the shared truncated preset)",
+  "phase": "C",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 129,
+  "quant": "Q4_K_M",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   6.6162301365685625,
+   6.623036486920318,
+   6.624678890317193
+  ],
+  "secs": 232.1,
+  "sent": {
+   "seed": 1,
+   "temperature": 0.8,
+   "top_k": 40,
+   "top_p": 0.9
+  },
+  "spread": 0,
+  "void_starts": [
+   {
+    "available_mb": 59747,
+    "gpu": {
+     "driver": "620.70.06",
+     "mem_total_mib": 8192,
+     "mem_used_mib": 535,
+     "name": "NVIDIA GeForce RTX 2070 SUPER",
+     "temp_c": null
+    },
+    "loadavg": [
+     20.62,
+     18.16,
+     11.49
+    ],
+    "ncores": 32,
+    "reclaimable_mb": 59747,
+    "swap_mb": 3995.56640625,
+    "swapin_mb": 16923.0078125,
+    "swapout_mb": 41360.3359375,
+    "void": "load 20.62 above the cap 8"
+   },
+   {
+    "available_mb": 59753,
+    "gpu": {
+     "driver": "620.70.06",
+     "mem_total_mib": 8192,
+     "mem_used_mib": 535,
+     "name": "NVIDIA GeForce RTX 2070 SUPER",
+     "temp_c": null
+    },
+    "loadavg": [
+     14.76,
+     16.99,
+     11.24
+    ],
+    "ncores": 32,
+    "reclaimable_mb": 59753,
+    "swap_mb": 3995.53515625,
+    "swapin_mb": 16923.0078125,
+    "swapout_mb": 41360.3359375,
+    "void": "load 14.76 above the cap 8"
+   },
+   {
+    "available_mb": 59757,
+    "gpu": {
+     "driver": "620.70.06",
+     "mem_total_mib": 8192,
+     "mem_used_mib": 535,
+     "name": "NVIDIA GeForce RTX 2070 SUPER",
+     "temp_c": null
+    },
+    "loadavg": [
+     10.57,
+     15.89,
+     11
+    ],
+    "ncores": 32,
+    "reclaimable_mb": 59757,
+    "swap_mb": 3995.4921875,
+    "swapin_mb": 16923.0078125,
+    "swapout_mb": 41360.3359375,
+    "void": "load 10.57 above the cap 8"
+   }
+  ]
+ },
+ {
+  "backend": "cpu",
+  "checkpoint": "~/models/qwen2.5-7b-instruct-q4_k_m.gguf",
+  "checkpoint_bytes": 4683074240,
+  "config": "greedy",
+  "counts": {
+   "chunks": 768,
+   "cold_start_ms": 3670.3,
+   "completion_rates": [
+    6.61431579341323,
+    6.617348743598431,
+    6.625939911912759,
+    6.6208151619972995,
+    6.627342625089377,
+    6.619554828431712,
+    6.6160130995664765,
+    6.618358266073349,
+    6.6108514930567015,
+    6.604433018158443,
+    6.617502128575755,
+    6.621545143670016
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": null,
+   "e2e_ms_all": [
+    10811.7,
+    9672.7,
+    9660.2,
+    9668.4,
+    9658.5,
+    9669.4,
+    9674.7,
+    9671.3,
+    9682.3,
+    9691.4,
+    9672.7,
+    9666.9
+   ],
+   "e2e_ms_median": 9672,
+   "mem": {
+    "device_kind": null,
+    "device_peak_mib": null,
+    "host_kind": "linux: VmHWM summed over the server's process tree",
+    "host_peak_mib": 8240.6,
+    "host_peak_mib_runs": [
+     8062.3,
+     8091.9,
+     8121.5,
+     8151.1,
+     8180.7,
+     8210.3,
+     8239.9,
+     8239.9,
+     8239.9,
+     8240,
+     8240.6,
+     8240.6
+    ],
+    "host_procs": [
+     {
+      "name": "llama-server",
+      "peak_mib": 8240.6,
+      "pid": 1481943
+     }
+    ],
+    "server_swap_peak_mib": 0
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_s": 117.24,
+    "multi_turn_s": 5.76,
+    "prefill_s": 54.17,
+    "sampled_s": 232.69,
+    "start_to_listening_s": 2.01,
+    "teardown_s": 3.07,
+    "warmup_s": 1.66
+   },
+   "swap": {
+    "swap_base_mb": 3986.6640625,
+    "swap_growth_mb": 0,
+    "swap_killed": null,
+    "swap_peak_mb": 3986.6640625,
+    "swap_void": null,
+    "swapin_mb": 118.9,
+    "swapout_mb": 0
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 768,
+   "tokens_per_chunk": 1
+  },
+  "ctx": 4096,
+  "depth": 128,
+  "engine": "llamacpp",
+  "error": null,
+  "machine": {
+   "available_mb": 59750,
+   "end": {
+    "available_mb": 59624,
+    "loadavg": [
+     16.14,
+     15.5,
+     13.54
+    ],
+    "reclaimable_mb": 59624,
+    "swap_mb": 3862.296875,
+    "swapin_mb": 17041.93359375,
+    "swapout_mb": 41360.3359375
+   },
+   "fit_need_lower_bound": false,
+   "fit_need_mb": 4771,
+   "fit_need_source": "fit banner",
+   "gate": {
+    "busy_pct": 0.1,
+    "kind": "instant",
+    "wait_s": 3
+   },
+   "gpu": {
+    "driver": "620.70.06",
+    "mem_total_mib": 8192,
+    "mem_used_mib": 535,
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null
+   },
+   "loadavg": [
+    7.55,
+    13.52,
+    12.05
+   ],
+   "ncores": 32,
+   "reclaimable_mb": 59750,
+   "swap_mb": 3986.6640625,
+   "swapin_mb": 16923.05859375,
+   "swapout_mb": 41360.3359375
+  },
+  "mean": 6.6,
+  "model": "7B",
+  "note": "temperature=0 both sides (deterministic)",
+  "phase": "A",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 129,
+  "quant": "Q4_K_M",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   6.61960490273043,
+   6.620317204790229,
+   6.613582945865229
+  ],
+  "secs": 117.2,
+  "sent": {
+   "seed": 1,
+   "temperature": 0
+  },
+  "spread": 0,
+  "void_starts": [
+   {
+    "available_mb": 59754,
+    "gpu": {
+     "driver": "620.70.06",
+     "mem_total_mib": 8192,
+     "mem_used_mib": 535,
+     "name": "NVIDIA GeForce RTX 2070 SUPER",
+     "temp_c": null
+    },
+    "loadavg": [
+     14.72,
+     15.46,
+     12.58
+    ],
+    "ncores": 32,
+    "reclaimable_mb": 59754,
+    "swap_mb": 3986.78515625,
+    "swapin_mb": 16923.05859375,
+    "swapout_mb": 41360.3359375,
+    "void": "load 14.72 above the cap 8"
+   },
+   {
+    "available_mb": 59751,
+    "gpu": {
+     "driver": "620.70.06",
+     "mem_total_mib": 8192,
+     "mem_used_mib": 535,
+     "name": "NVIDIA GeForce RTX 2070 SUPER",
+     "temp_c": null
+    },
+    "loadavg": [
+     10.54,
+     14.46,
+     12.32
+    ],
+    "ncores": 32,
+    "reclaimable_mb": 59751,
+    "swap_mb": 3986.7421875,
+    "swapin_mb": 16923.05859375,
+    "swapout_mb": 41360.3359375,
+    "void": "load 10.54 above the cap 8"
+   }
+  ]
+ },
+ {
+  "backend": "cpu",
+  "checkpoint": "~/models/qwen2.5-7b-instruct-q4_k_m.gguf",
+  "checkpoint_bytes": 4683074240,
+  "config": "temp0.8_topk40_topp0.9",
+  "counts": {
+   "chunks": 1536,
+   "cold_start_ms": 3670.3,
+   "completion_rates": [
+    6.623635325409149,
+    6.604430131028071,
+    6.619113554719404,
+    6.618336587301022,
+    6.611769498547252,
+    6.622052031140395,
+    6.623974256768135,
+    6.614142869951483,
+    6.621024214460518,
+    6.6163127070084355,
+    6.614396716485466,
+    6.625880266979942,
+    6.620621992893984,
+    6.618034745662515,
+    6.613475169619768,
+    6.619924456778295,
+    6.578951279654306,
+    6.390146613661632,
+    6.554416820758691,
+    6.621690349895639,
+    6.61144993220774,
+    6.609936910412159,
+    6.622333619633179,
+    6.611718462834472
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": null,
+   "e2e_ms_all": [
+    9664,
+    9691.6,
+    9670.1,
+    9671.9,
+    9680.7,
+    9666.2,
+    9663.4,
+    9677.4,
+    9667.8,
+    9674.9,
+    9677,
+    9660.5,
+    9668.5,
+    9672.3,
+    9684.2,
+    9669.7,
+    9728.6,
+    10016.4,
+    9770.2,
+    9666.8,
+    9681.5,
+    9683.6,
+    9665.6,
+    9680.8
+   ],
+   "e2e_ms_median": 9673.6,
+   "mem": {
+    "device_kind": null,
+    "device_peak_mib": null,
+    "host_kind": "linux: VmHWM summed over the server's process tree",
+    "host_peak_mib": 8240.6,
+    "host_peak_mib_runs": [
+     8062.3,
+     8091.9,
+     8121.5,
+     8151.1,
+     8180.7,
+     8210.3,
+     8239.9,
+     8239.9,
+     8239.9,
+     8240,
+     8240.6,
+     8240.6
+    ],
+    "host_procs": [
+     {
+      "name": "llama-server",
+      "peak_mib": 8240.6,
+      "pid": 1481943
+     }
+    ],
+    "server_swap_peak_mib": 0
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_s": 117.24,
+    "multi_turn_s": 5.76,
+    "prefill_s": 54.17,
+    "sampled_s": 232.69,
+    "start_to_listening_s": 2.01,
+    "teardown_s": 3.07,
+    "warmup_s": 1.66
+   },
+   "swap": {
+    "swap_base_mb": 3986.6640625,
+    "swap_growth_mb": 0,
+    "swap_killed": null,
+    "swap_peak_mb": 3986.6640625,
+    "swap_void": null,
+    "swapin_mb": 118.9,
+    "swapout_mb": 0
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 1536,
+   "tokens_per_chunk": 1
+  },
+  "ctx": 4096,
+  "depth": 128,
+  "engine": "llamacpp",
+  "error": null,
+  "machine": {
+   "available_mb": 59750,
+   "end": {
+    "available_mb": 59624,
+    "loadavg": [
+     16.14,
+     15.5,
+     13.54
+    ],
+    "reclaimable_mb": 59624,
+    "swap_mb": 3862.296875,
+    "swapin_mb": 17041.93359375,
+    "swapout_mb": 41360.3359375
+   },
+   "fit_need_lower_bound": false,
+   "fit_need_mb": 4771,
+   "fit_need_source": "fit banner",
+   "gate": {
+    "busy_pct": 0.1,
+    "kind": "instant",
+    "wait_s": 3
+   },
+   "gpu": {
+    "driver": "620.70.06",
+    "mem_total_mib": 8192,
+    "mem_used_mib": 535,
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null
+   },
+   "loadavg": [
+    7.55,
+    13.52,
+    12.05
+   ],
+   "ncores": 32,
+   "reclaimable_mb": 59750,
+   "swap_mb": 3986.6640625,
+   "swapin_mb": 16923.05859375,
+   "swapout_mb": 41360.3359375
+  },
+  "mean": 6.6,
+  "model": "7B",
+  "note": "temperature=0.8, top_k=40, top_p=0.9 every arm (the shared truncated preset)",
+  "phase": "C",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 129,
+  "quant": "Q4_K_M",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   6.617181781858113,
+   6.618708783736115,
+   6.575080498632228
+  ],
+  "secs": 232.7,
+  "sent": {
+   "seed": 1,
+   "temperature": 0.8,
+   "top_k": 40,
+   "top_p": 0.9
+  },
+  "spread": 0,
+  "void_starts": [
+   {
+    "available_mb": 59754,
+    "gpu": {
+     "driver": "620.70.06",
+     "mem_total_mib": 8192,
+     "mem_used_mib": 535,
+     "name": "NVIDIA GeForce RTX 2070 SUPER",
+     "temp_c": null
+    },
+    "loadavg": [
+     14.72,
+     15.46,
+     12.58
+    ],
+    "ncores": 32,
+    "reclaimable_mb": 59754,
+    "swap_mb": 3986.78515625,
+    "swapin_mb": 16923.05859375,
+    "swapout_mb": 41360.3359375,
+    "void": "load 14.72 above the cap 8"
+   },
+   {
+    "available_mb": 59751,
+    "gpu": {
+     "driver": "620.70.06",
+     "mem_total_mib": 8192,
+     "mem_used_mib": 535,
+     "name": "NVIDIA GeForce RTX 2070 SUPER",
+     "temp_c": null
+    },
+    "loadavg": [
+     10.54,
+     14.46,
+     12.32
+    ],
+    "ncores": 32,
+    "reclaimable_mb": 59751,
+    "swap_mb": 3986.7421875,
+    "swapin_mb": 16923.05859375,
+    "swapout_mb": 41360.3359375,
+    "void": "load 10.54 above the cap 8"
+   }
+  ]
+ },
+ {
+  "backend": "cpu",
+  "checkpoint": "~/models/gpt-oss-20b-MXFP4.gguf",
+  "checkpoint_bytes": 12109566624,
+  "config": "greedy",
+  "counts": {
+   "chunks": 192,
+   "cold_start_ms": 15920,
+   "completion_rates": [
+    10.721030704889332,
+    10.832057124577434,
+    10.827089715034834,
+    10.833403205344831,
+    10.824276009562364,
+    10.846051910627516,
+    10.862212211877182,
+    10.836959692540796,
+    10.849682386337546,
+    10.830596700564547,
+    10.832880331652738,
+    10.809119667234189
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": "cpu (int4) [int4 layout: canonical (qkv)]",
+   "e2e_ms_all": [
+    7983.9,
+    7910.9,
+    7911.4,
+    7905.1,
+    7914.7,
+    7909.2,
+    7890.8,
+    7908.9,
+    7896.8,
+    7911.5,
+    7910.2,
+    7918.4
+   ],
+   "e2e_ms_median": 7910.6,
+   "mem": {
+    "device_kind": null,
+    "device_peak_mib": null,
+    "host_kind": "linux: VmHWM summed over the server's process tree",
+    "host_peak_mib": 10938.1,
+    "host_peak_mib_runs": [
+     10275.3,
+     10275.3,
+     10407.4,
+     10542.6,
+     10542.7,
+     10547,
+     10938.1,
+     10938.1,
+     10938.1
+    ],
+    "host_procs": [
+     {
+      "name": "serve-cpu-v0.27",
+      "peak_mib": 10938.1,
+      "pid": 1483547
+     }
+    ],
+    "server_swap_peak_mib": 0
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_s": 96.17,
+    "multi_turn_s": 13.89,
+    "prefill_s": 40.87,
+    "start_to_listening_s": 12.53,
+    "teardown_s": 3.39,
+    "warmup_s": 3.39
+   },
+   "swap": {
+    "swap_base_mb": 3862.265625,
+    "swap_growth_mb": 0,
+    "swap_killed": null,
+    "swap_peak_mb": 3862.265625,
+    "swap_void": null,
+    "swapin_mb": 0,
+    "swapout_mb": 0
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 768,
+   "tokens_per_chunk": 4
+  },
+  "ctx": 4096,
+  "depth": 128,
+  "engine": "goinfer",
+  "error": null,
+  "machine": {
+   "available_mb": 59625,
+   "end": {
+    "available_mb": 59629,
+    "loadavg": [
+     14.28,
+     14.02,
+     13.23
+    ],
+    "reclaimable_mb": 59629,
+    "swap_mb": 3862.1796875,
+    "swapin_mb": 17041.93359375,
+    "swapout_mb": 41360.3359375
+   },
+   "fit_need_lower_bound": true,
+   "fit_need_mb": 11548,
+   "fit_need_source": "file size",
+   "gate": {
+    "busy_pct": 0.1,
+    "kind": "instant",
+    "wait_s": 3
+   },
+   "gpu": {
+    "driver": "620.70.06",
+    "mem_total_mib": 8192,
+    "mem_used_mib": 535,
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null
+   },
+   "loadavg": [
+    7.61,
+    13.33,
+    12.9
+   ],
+   "ncores": 32,
+   "reclaimable_mb": 59625,
+   "swap_mb": 3862.265625,
+   "swapin_mb": 17041.93359375,
+   "swapout_mb": 41360.3359375
+  },
+  "mean": 10.8,
+  "model": "G20",
+  "note": "temperature=0 both sides (deterministic)",
+  "phase": "A",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 130,
+  "quant": "int4",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   10.803395187461607,
+   10.842374956151964,
+   10.830569771447255
+  ],
+  "secs": 96.2,
+  "sent": {
+   "seed": 1,
+   "temperature": 0
+  },
+  "spread": 0,
+  "void_starts": [
+   {
+    "available_mb": 59628,
+    "gpu": {
+     "driver": "620.70.06",
+     "mem_total_mib": 8192,
+     "mem_used_mib": 535,
+     "name": "NVIDIA GeForce RTX 2070 SUPER",
+     "temp_c": null
+    },
+    "loadavg": [
+     14.84,
+     15.24,
+     13.47
+    ],
+    "ncores": 32,
+    "reclaimable_mb": 59628,
+    "swap_mb": 3862.296875,
+    "swapin_mb": 17041.93359375,
+    "swapout_mb": 41360.3359375,
+    "void": "load 14.84 above the cap 8"
+   },
+   {
+    "available_mb": 59629,
+    "gpu": {
+     "driver": "620.70.06",
+     "mem_total_mib": 8192,
+     "mem_used_mib": 535,
+     "name": "NVIDIA GeForce RTX 2070 SUPER",
+     "temp_c": null
+    },
+    "loadavg": [
+     10.63,
+     14.25,
+     13.18
+    ],
+    "ncores": 32,
+    "reclaimable_mb": 59629,
+    "swap_mb": 3862.27734375,
+    "swapin_mb": 17041.93359375,
+    "swapout_mb": 41360.3359375,
+    "void": "load 10.63 above the cap 8"
+   }
+  ]
+ },
+ {
+  "backend": "cpu",
+  "checkpoint": "~/goinfer-bench/peers/ollama-0.40.24-models/blobs/sha256-27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901",
+  "checkpoint_bytes": 12109566624,
+  "config": "greedy",
+  "counts": {
+   "chunks": 0,
+   "cold_start_ms": 14835.2,
+   "completion_rates": [
+    11.559283941389845,
+    11.550453377818464,
+    11.558871734779757,
+    11.546489817060824,
+    11.559058663200283,
+    11.526929114000197,
+    11.50423439523615,
+    11.555847660481911,
+    11.54009406019269,
+    11.561533056229543,
+    11.551205623973546,
+    11.595856638964399
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": null,
+   "e2e_ms_all": [
+    6557,
+    5830.3,
+    5824.3,
+    5831.4,
+    5825.6,
+    5840.6,
+    5850.4,
+    5826.8,
+    5834.2,
+    5827.7,
+    5832,
+    5808.9
+   ],
+   "e2e_ms_median": 5830.9,
+   "mem": {
+    "device_kind": null,
+    "device_peak_mib": null,
+    "host_gone": [
+     {
+      "during_runs": false,
+      "name": "ollama",
+      "peak_mib": 145.3,
+      "pid": 1484374
+     }
+    ],
+    "host_kind": "linux: VmHWM summed over the server's process tree",
+    "host_peak_mib": 12107.1,
+    "host_peak_mib_runs": [
+     11976,
+     11997.2,
+     12018.4,
+     12039.6,
+     12060.8,
+     12082,
+     12106.4,
+     12106.7,
+     12107.1
+    ],
+    "host_procs": [
+     {
+      "name": "ollama",
+      "peak_mib": 60.2,
+      "pid": 1484290
+     },
+     {
+      "name": "llama-server",
+      "peak_mib": 12046.9,
+      "pid": 1484392
+     }
+    ],
+    "server_swap_peak_mib": 0
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_s": 70.73,
+    "multi_turn_s": 4.03,
+    "prefill_s": 21.89,
+    "start_to_listening_s": 0.5,
+    "teardown_s": 3.46,
+    "warmup_s": 14.33
+   },
+   "swap": {
+    "swap_base_mb": 3859.94921875,
+    "swap_growth_mb": 33.3711,
+    "swap_killed": null,
+    "swap_peak_mb": 3893.3203125,
+    "swap_void": null,
+    "swapin_mb": 0.2,
+    "swapout_mb": 6
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 768,
+   "tokens_per_chunk": null
+  },
+  "ctx": 4096,
+  "depth": 128,
+  "engine": "ollama",
+  "error": null,
+  "machine": {
+   "available_mb": 59634,
+   "end": {
+    "available_mb": 59679,
+    "loadavg": [
+     13.13,
+     12.77,
+     12.79
+    ],
+    "reclaimable_mb": 59679,
+    "swap_mb": 3892.6015625,
+    "swapin_mb": 17042.11328125,
+    "swapout_mb": 41366.31640625
+   },
+   "fit_need_lower_bound": false,
+   "fit_need_mb": 11939,
+   "fit_need_source": "fit banner",
+   "gate": {
+    "busy_pct": 0.1,
+    "kind": "instant",
+    "wait_s": 3
+   },
+   "gpu": {
+    "driver": "620.70.06",
+    "mem_total_mib": 8192,
+    "mem_used_mib": 535,
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null
+   },
+   "loadavg": [
+    6.74,
+    12.06,
+    12.6
+   ],
+   "ncores": 32,
+   "reclaimable_mb": 59634,
+   "swap_mb": 3859.94921875,
+   "swapin_mb": 17041.93359375,
+   "swapout_mb": 41360.3359375
+  },
+  "mean": 11.6,
+  "model": "G20",
+  "note": "temperature=0 both sides (deterministic)",
+  "phase": "A",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 130,
+  "quant": "MXFP4",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   11.553774717762222,
+   11.536517458229634,
+   11.562172344840045
+  ],
+  "secs": 70.7,
+  "sent": {
+   "seed": 1,
+   "temperature": 0
+  },
+  "spread": 0,
+  "void_starts": [
+   {
+    "available_mb": 59630,
+    "gpu": {
+     "driver": "620.70.06",
+     "mem_total_mib": 8192,
+     "mem_used_mib": 535,
+     "name": "NVIDIA GeForce RTX 2070 SUPER",
+     "temp_c": null
+    },
+    "loadavg": [
+     13.14,
+     13.79,
+     13.16
+    ],
+    "ncores": 32,
+    "reclaimable_mb": 59630,
+    "swap_mb": 3862.1796875,
+    "swapin_mb": 17041.93359375,
+    "swapout_mb": 41360.3359375,
+    "void": "load 13.14 above the cap 8"
+   },
+   {
+    "available_mb": 59624,
+    "gpu": {
+     "driver": "620.70.06",
+     "mem_total_mib": 8192,
+     "mem_used_mib": 535,
+     "name": "NVIDIA GeForce RTX 2070 SUPER",
+     "temp_c": null
+    },
+    "loadavg": [
+     9.41,
+     12.9,
+     12.88
+    ],
+    "ncores": 32,
+    "reclaimable_mb": 59624,
+    "swap_mb": 3862.171875,
+    "swapin_mb": 17041.93359375,
+    "swapout_mb": 41360.3359375,
+    "void": "load 9.41 above the cap 8"
+   }
+  ]
+ },
+ {
+  "backend": "cpu",
+  "checkpoint": "~/models/gpt-oss-20b-MXFP4.gguf",
+  "checkpoint_bytes": 12109566624,
+  "config": "greedy",
+  "counts": {
+   "chunks": 0,
+   "cold_start_ms": 5042.8,
+   "completion_rates": [
+    11.480294373014148,
+    11.48675029244537,
+    11.480533037526186,
+    11.473860881566214,
+    11.478988346910567,
+    11.484809799346657,
+    11.493213535615958,
+    11.497328869474352,
+    11.481902760053847,
+    11.469470384406527,
+    11.474904854555962,
+    11.454424193845693
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": null,
+   "e2e_ms_all": [
+    6572.8,
+    5853.4,
+    5857,
+    5859,
+    5856.9,
+    5853,
+    5850.5,
+    5848.9,
+    5855.5,
+    5861.4,
+    5860.3,
+    5868.7
+   ],
+   "e2e_ms_median": 5857,
+   "mem": {
+    "device_kind": null,
+    "device_peak_mib": null,
+    "host_kind": "linux: VmHWM summed over the server's process tree",
+    "host_peak_mib": 21722.6,
+    "host_peak_mib_runs": [
+     21593.6,
+     21614.6,
+     21635.6,
+     21656.6,
+     21677.6,
+     21698.6,
+     21722.6,
+     21722.6,
+     21722.6
+    ],
+    "host_procs": [
+     {
+      "name": "llama-server",
+      "peak_mib": 21722.6,
+      "pid": 1484946
+     }
+    ],
+    "server_swap_peak_mib": 0
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_s": 71.03,
+    "multi_turn_s": 4.09,
+    "prefill_s": 21.93,
+    "start_to_listening_s": 3.69,
+    "teardown_s": 3.3,
+    "warmup_s": 1.35
+   },
+   "swap": {
+    "swap_base_mb": 3892.5859375,
+    "swap_growth_mb": 103.1797,
+    "swap_killed": null,
+    "swap_peak_mb": 3995.765625,
+    "swap_void": null,
+    "swapin_mb": 0,
+    "swapout_mb": 0
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 768,
+   "tokens_per_chunk": null
+  },
+  "ctx": 4096,
+  "depth": 128,
+  "engine": "llamacpp",
+  "error": null,
+  "machine": {
+   "available_mb": 59686,
+   "end": {
+    "available_mb": 59780,
+    "loadavg": [
+     12.9,
+     12.06,
+     12.45
+    ],
+    "reclaimable_mb": 59780,
+    "swap_mb": 3995.5390625,
+    "swapin_mb": 17042.11328125,
+    "swapout_mb": 41366.31640625
+   },
+   "fit_need_lower_bound": false,
+   "fit_need_mb": 11939,
+   "fit_need_source": "fit banner",
+   "gate": {
+    "busy_pct": 0.1,
+    "kind": "instant",
+    "wait_s": 3
+   },
+   "gpu": {
+    "driver": "620.70.06",
+    "mem_total_mib": 8192,
+    "mem_used_mib": 535,
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null
+   },
+   "loadavg": [
+    6.23,
+    10.99,
+    12.19
+   ],
+   "ncores": 32,
+   "reclaimable_mb": 59686,
+   "swap_mb": 3892.5859375,
+   "swapin_mb": 17042.11328125,
+   "swapout_mb": 41366.31640625
+  },
+  "mean": 11.5,
+  "model": "G20",
+  "note": "temperature=0 both sides (deterministic)",
+  "phase": "A",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 130,
+  "quant": "MXFP4",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   11.48035964613798,
+   11.488585137836884,
+   11.470175548215508
+  ],
+  "secs": 71,
+  "sent": {
+   "seed": 1,
+   "temperature": 0
+  },
+  "spread": 0,
+  "void_starts": [
+   {
+    "available_mb": 59687,
+    "gpu": {
+     "driver": "620.70.06",
+     "mem_total_mib": 8192,
+     "mem_used_mib": 535,
+     "name": "NVIDIA GeForce RTX 2070 SUPER",
+     "temp_c": null
+    },
+    "loadavg": [
+     12.16,
+     12.57,
+     12.73
+    ],
+    "ncores": 32,
+    "reclaimable_mb": 59687,
+    "swap_mb": 3892.6015625,
+    "swapin_mb": 17042.11328125,
+    "swapout_mb": 41366.31640625,
+    "void": "load 12.16 above the cap 8"
+   },
+   {
+    "available_mb": 59688,
+    "gpu": {
+     "driver": "620.70.06",
+     "mem_total_mib": 8192,
+     "mem_used_mib": 535,
+     "name": "NVIDIA GeForce RTX 2070 SUPER",
+     "temp_c": null
+    },
+    "loadavg": [
+     8.7,
+     11.75,
+     12.46
+    ],
+    "ncores": 32,
+    "reclaimable_mb": 59688,
+    "swap_mb": 3892.59375,
+    "swapin_mb": 17042.11328125,
+    "swapout_mb": 41366.31640625,
+    "void": "load 8.70 above the cap 8"
+   }
+  ]
+ }
+]

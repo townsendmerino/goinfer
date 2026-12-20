@@ -1027,4 +1027,42 @@ way (system swap +48.4 and +21.8 MB, the servers' own 0). The first run is the r
 **This campaign's other Linux voids.** No other session ran under process scope and was marked void: 0.5B, 1.5B and the bridge carry no mark. The CUDA rows of 2026-12-13 voided on system swap under the
 rule in force for them then, system-wide growth, so they stand: Phi-3 mini's first token at 512 against llama.cpp, the 26B's decode against llama.cpp, and the 26B's first token against llama.cpp (twice).
 
-**Still owed for this machine:** the registration's 7B and gpt-oss 20B cells, which were not in this job.
+The registration's 7B and gpt-oss 20B cells, not in this job, ran the same evening: the next section.
+
+### Ryzen 9 5900XT, CPU only, clock boost off: 7B and gpt-oss 20B, 2026-12-19 21:40–22:13 PST (memory at 2,133 MT/s)
+
+Run as the second amendment of 2026-12-19 registered it (`LARGE=1 run-x86.sh`, one job under the exclusive timing lock). goinfer v0.27.0, Ollama 0.40.24, llama.cpp v1.2.0, the GPU hidden. Boost read 0 at all
+404 readings, and no core was seen above 3.29 GHz. No cell is void. Eleven starts above the load cap waited and were re-taken in place; every session then started at 3.1 to 7.6. Raw records:
+[`large-7b-gptoss/`](results-x86-2026-12-19/large-7b-gptoss/) (home paths and the host name replaced).
+
+**Decode, tokens a second** (three runs an arm; pairs are goinfer ÷ peer):
+
+| model | depth | peer | goinfer tok/s | peer tok/s | pairs | outcome | host MiB goinfer / peer |
+|---|---|---|---|---|---|---|---|
+| 7B | 128 | Ollama | 6.3 | 6.6 | 0.957, 0.958, 0.960 | BEHIND | 4,703 / 5,323 (LOWER) |
+| 7B | 128 | llama.cpp | 6.3 | 6.6 | 0.956, 0.958, 0.960 | BEHIND | 4,703 / 8,241 (LOWER) |
+| 7B (sampled) | 128 | Ollama | 6.3 | 6.6 | 0.954, 0.953, 0.953 | BEHIND | 4,703 / 5,323 (LOWER) |
+| 7B (sampled) | 128 | llama.cpp | 6.3 | 6.6 | 0.954, 0.954, 0.960 | BEHIND | 4,703 / 8,241 (LOWER) |
+| gpt-oss 20B | 128 | Ollama | 10.8 | 11.6 | 0.935, 0.940, 0.937 | BEHIND | 10,938 / 12,107 (LOWER) |
+| gpt-oss 20B | 128 | llama.cpp | 10.8 | 11.5 | 0.941, 0.944, 0.944 | BEHIND | 10,938 / 21,723 (LOWER) |
+
+**First token, milliseconds** (six requests an arm; pairs are peer ÷ goinfer):
+
+| model | prompt tokens | peer | goinfer ms (median) | peer ms (median) | median pair | outcome | host MiB goinfer / peer |
+|---|---|---|---|---|---|---|---|
+| 7B | 512 | Ollama | 6,607 | 4,760 | 0.720 | AMBIGUOUS-LOW | 4,703 / 5,323 (LOWER) |
+| 7B | 512 | llama.cpp | 6,607 | 5,385 | 0.816 | AMBIGUOUS-LOW | 4,703 / 8,241 (LOWER) |
+| gpt-oss 20B | 512 | Ollama | 6,800 | 3,633 | 0.534 | BEHIND | 10,938 / 12,107 (LOWER) |
+| gpt-oss 20B | 512 | llama.cpp | 6,800 | 3,644 | 0.536 | BEHIND | 10,938 / 21,723 (LOWER) |
+
+- **The 7B's first token is AMBIGUOUS-LOW only by the spread rule.** Every pair is far below 0.97 (0.711 to 0.725 against Ollama, 0.767 to 0.821 against llama.cpp), but goinfer's first request took
+  6,961 ms against 6,579 to 6,674 for the other five, a spread of 5.7%, and the rule gives no BEHIND or AHEAD to a cell whose spread is above 5%. It is published with its pairs and no claim.
+- **gpt-oss's first token** was timed by the token count on all six requests of all three engines, 519 prompt tokens each, so the three are read the same way.
+- Memory is the server's peak over the whole session.
+
+**Reported, not graded: goinfer does not reuse a conversation on gpt-oss on the CPU.** The suite also sends each server the same prompt again with a line added. The 7B answers in 0.38 s on goinfer (0.31 s on both
+peers). gpt-oss takes 7.0 s on goinfer, as long as the first time, and 0.36 and 0.35 s on Ollama and llama.cpp. An untimed check afterwards with the request log on shows 0 tokens reused, on an ordinary second turn too
+(583 tokens read again; the 7B reused 737 of 753): [`reuse.log`](results-x86-2026-12-19/large-7b-gptoss/reuse.log). The cause is in the code: the CPU keeps exactly the last 128 positions for gpt-oss's
+windowed layers, so stepping back even one token loses a position it needs, and `decoder/sequence_state.go:cpuSequenceState.ReusablePrefix` declines. The server's start-up line still says `session reuse: on`.
+
+All of this machine's registered cells have now run.

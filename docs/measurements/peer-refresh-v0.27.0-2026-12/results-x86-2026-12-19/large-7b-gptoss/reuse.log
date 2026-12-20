@@ -1,0 +1,14 @@
+request body cap: 64.0 MiB (text) / 96.0 MiB (vision) / 64.0 MiB (embeddings) / 64.0 MiB (batch files) [derived from context window]
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=8287ms total=8393ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=6597ms total=6696ms reused=0 slot=518 div=517 canon=1 ids=- ids_fallback=- kv=f32
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=526 completion_tokens=1 ttft=6870ms total=6968ms reused=0 slot=518 div=513 canon=1 ids=- ids_fallback=- kv=f32
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=200 ttft=6648ms total=26661ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=200 ttft=6642ms total=26465ms reused=0 slot=717 div=517 canon=1 ids=- ids_fallback=- kv=f32
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=583 completion_tokens=52 ttft=7710ms total=12868ms reused=0 slot=717 div=518 canon=1 ids=- ids_fallback=- kv=f32
+request body cap: 16.0 MiB (text) / 48.0 MiB (vision) / 64.0 MiB (embeddings) / 64.0 MiB (batch files) [derived from context window]
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=537 completion_tokens=1 ttft=7712ms total=7875ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f16
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=537 completion_tokens=1 ttft=162ms total=322ms reused=536 slot=538 div=537 canon=1 ids=- ids_fallback=- kv=f16
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=546 completion_tokens=1 ttft=379ms total=538ms reused=531 slot=538 div=531 canon=1 ids=- ids_fallback=- kv=f16
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=537 completion_tokens=200 ttft=6961ms total=39211ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f16
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=537 completion_tokens=200 ttft=161ms total=32330ms reused=536 slot=737 div=537 canon=1 ids=- ids_fallback=- kv=f16
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=753 completion_tokens=8 ttft=363ms total=1651ms reused=737 slot=737 div=- canon=1 ids=- ids_fallback=- kv=f16

@@ -1,0 +1,57 @@
+pins ok 2026-12-19 21:39:28 PST load 0.25 2.77 4.25 MemAvailable 59683 MiB swap 3947 MiB boost 0
+photo server paused 2026-12-19 21:39:28 PST
+started    2026-12-19 21:39:28 PST
+harness    0457a8df7 ~/goinfer-bench/pt17-x86-2026-12-19/bin/repotool-0457a8df7
+serve      v0.27.0 (3e61316ee) serve-cpu-v0.27.0 v0.27.0 (3e61316ee63e)
+ollama     Warning: client version is 0.40.24; ollama_old Warning: client version is 0.32.5
+llama.cpp  version: 1.2.0-dev (build 1, commit 7b923e6)
+host        AMD Ryzen 9 5900XT 16-Core Processor; 32 threads; Linux 7.3.4-202.nobara.fc44.x86_64; 62 GiB at 2133 MT/s; booted 2026-12-12 19:39:58
+clock      boost 0; governor powersave; max 3301000 kHz
+state      load 0.25 2.77 4.25 MemAvailable 59672 MiB swap 3947 MiB boost 0
+2af955410e8f33f90020257992537bd6353ff347439b70a060f7af943e553128  ~/goinfer-bench/pt17-x86-2026-12-19/bin/repotool-0457a8df7
+ff226adcb245e43bf4cf8397912d5048a8322caf9cc086955e94140ed5f302ce  ~/goinfer-bench/pt17-x86-2026-12-19/bin/serve-cpu-v0.27.0
+0bb39ed57a664cb8a77c41244e479ba01473fbcd72bd3d57543893436f192c45  ~/goinfer-bench/peers/ollama-0.40.24/bin/ollama
+83b45dfdaa750e7ca00fc4ecb90c6bca4e1cdb3ce177e6622cec49cb68fa6c3e  ~/ollama-0325/bin/ollama
+dc9827bd08a6b9c46d5e8efaba0906815eb3b2070a586eccbf8f6840063ec4e0  ~/goinfer-bench/peers/llama.cpp-v1.2.0/build/bin/llama-server
+1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046  ~/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
+8a83c7fb9049a9b2e92266fa7ad04933bb53aa1e85136b7b30f1b8000ff2edef  ~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423  ~/models/qwen2.5-7b-instruct-q4_k_m.gguf
+27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901  ~/models/gpt-oss-20b-MXFP4.gguf
+bcba0f30d3e5eb4c5fd4ccaa479fc101b0646380b5c5d867e3083d6cbb4616eb  ~/goinfer-bench/pt17-x86-2026-12-19/prompts-g20-512.json
+== 2026-12-19 21:39:29 PST START large-preflight load 0.25 2.77 4.25 MemAvailable 59671 MiB swap 3947 MiB boost 0
+# preflight OK: gate instant · loadavg [0.31 2.74 4.23] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:535 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+# dry-run preflight: verifying 1-token response for every (model, engine)
+#   preflight OK: 7B         goinfer    cold_start=5828 ms decode_path=cpu (int4) [int4 layout: canonical (down, gate/up, qkv)]
+#   preflight OK: 7B         ollama     cold_start=9110 ms decode_path=-
+#   preflight OK: 7B         llamacpp   cold_start=3666 ms decode_path=-
+#   preflight OK: G20        goinfer    cold_start=15861 ms decode_path=cpu (int4) [int4 layout: canonical (qkv)]
+#   preflight OK: G20        ollama     cold_start=14740 ms decode_path=-
+#   preflight OK: G20        llamacpp   cold_start=10369 ms decode_path=-
+# preflight-only complete: all checks passed
+== 2026-12-19 21:40:55 PST END large-preflight rc=0 load 3.59 3.19 4.27 MemAvailable 59815 MiB swap 3996 MiB boost 0
+== 2026-12-19 21:40:55 PST START large load 3.59 3.19 4.27 MemAvailable 59815 MiB swap 3996 MiB boost 0
+# preflight OK: gate instant · loadavg [3.38 3.15 4.25] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:535 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+# suite session 7B/goinfer done in 463.0s (phases=map[decode_s:124.91 multi_turn_s:7.78 prefill_s:69.32 sampled_s:247.22 start_to_listening_s:1.5 teardown_s:3.18 warmup_s:4.34])
+# cell VOID at start: load 20.62 above the cap 8; re-running in place (0/600s)
+# cell VOID at start: load 14.76 above the cap 8; re-running in place (20/600s)
+# cell VOID at start: load 10.57 above the cap 8; re-running in place (40/600s)
+# suite session 7B/ollama done in 481.0s (phases=map[decode_s:117.27 multi_turn_s:5.28 prefill_s:48.76 sampled_s:232.12 start_to_listening_s:0.5 teardown_s:3.03 warmup_s:9.18])
+# cell VOID at start: load 14.72 above the cap 8; re-running in place (0/600s)
+# cell VOID at start: load 10.54 above the cap 8; re-running in place (20/600s)
+# suite session 7B/llamacpp done in 459.8s (phases=map[decode_s:117.24 multi_turn_s:5.76 prefill_s:54.17 sampled_s:232.69 start_to_listening_s:2.01 teardown_s:3.07 warmup_s:1.66])
+# cell VOID at start: load 14.84 above the cap 8; re-running in place (0/600s)
+# cell VOID at start: load 10.63 above the cap 8; re-running in place (20/600s)
+# suite session G20/goinfer done in 218.3s (phases=map[decode_s:96.17 multi_turn_s:13.89 prefill_s:40.87 start_to_listening_s:12.53 teardown_s:3.39 warmup_s:3.39])
+# cell VOID at start: load 13.14 above the cap 8; re-running in place (0/600s)
+# cell VOID at start: load 9.41 above the cap 8; re-running in place (20/600s)
+# suite session G20/ollama done in 160.5s (phases=map[decode_s:70.73 multi_turn_s:4.03 prefill_s:21.89 start_to_listening_s:0.5 teardown_s:3.46 warmup_s:14.33])
+# cell VOID at start: load 12.16 above the cap 8; re-running in place (0/600s)
+# cell VOID at start: load 8.70 above the cap 8; re-running in place (20/600s)
+# suite session G20/llamacpp done in 151.0s (phases=map[decode_s:71.03 multi_turn_s:4.09 prefill_s:21.93 start_to_listening_s:3.69 teardown_s:3.3 warmup_s:1.35])
+
+wrote ~/goinfer-bench/pt17-x86-2026-12-19/results/large/decode.json, ~/goinfer-bench/pt17-x86-2026-12-19/results/large/prefill.json, ~/goinfer-bench/pt17-x86-2026-12-19/results/large/suite-summary.json (1933.6s, 6 server starts vs ~18 legacy)
+== 2026-12-19 22:13:16 PST END large rc=0 load 12.90 12.06 12.45 MemAvailable 59795 MiB swap 3995 MiB boost 0
+boost: 404 readings, 0 not 0; highest clock 3287909 kHz
+finished   2026-12-19 22:13:16 PST rc=0 load 12.90 12.06 12.45 MemAvailable 59788 MiB swap 3995 MiB boost 0
+photo server resumed 2026-12-19 22:13:16 PST
