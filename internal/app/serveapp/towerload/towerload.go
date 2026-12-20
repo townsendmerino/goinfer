@@ -95,7 +95,7 @@ func Attach(dir string, o Options, targets []Target) error {
 	switch mt {
 	case "qwen2_5_vl":
 		return LoadQwen25Vision(targets, dir, int8Tower, vbe, o.Require)
-	case "qwen3_5", "qwen3_5_moe", "qwen3_vl", "qwen3_vl_moe":
+	case "qwen3_5", "qwen3_5_moe", "qwen3_vl", "qwen3_vl_moe", "qwen4_moe":
 		return loadQwen35VisionTower(targets, dir, int8Tower, vbe, o.Require)
 	case "qwen3_asr":
 		return loadQwenASR(targets, dir, o.Tower.TowerBackend())

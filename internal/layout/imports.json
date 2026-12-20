@@ -1928,7 +1928,8 @@
     ],
     "internal/runtime/qwen4": [
       "decoder/arch",
-      "internal/runtime/archparts"
+      "internal/runtime/archparts",
+      "internal/runtime/rope"
     ],
     "internal/runtime/residency": [
       "decoder/arch",
@@ -2524,7 +2525,8 @@
     ],
     "internal/runtime/qwen4": [
       "decoder/arch",
-      "internal/runtime/archparts"
+      "internal/runtime/archparts",
+      "internal/runtime/rope"
     ],
     "internal/runtime/residency": [
       "internal/runtime/kvmgr"

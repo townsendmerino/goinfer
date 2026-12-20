@@ -43,6 +43,8 @@ func TestIsQwen35VisionDir(t *testing.T) {
 	}{
 		{"qwen3_5 with tower and preprocessor", q35Conf, q35Pre, true},
 		{"qwen3_5_moe", `{"model_type":"qwen3_5_moe","vision_config":{"depth":27,"deepstack_visual_indexes":[]}}`, q35Pre, true},
+		{"qwen4_moe", `{"model_type":"qwen4_moe","vision_config":{"depth":27,"deepstack_visual_indexes":[]}}`, q35Pre, true},
+		{"a qwen4_moe config declaring DeepStack is refused", `{"model_type":"qwen4_moe","vision_config":{"depth":27,"deepstack_visual_indexes":[8,16,24]}}`, q35Pre, false},
 		{"text-only copy: no vision_config", `{"model_type":"qwen3_5"}`, q35Pre, false},
 		{"text-only copy: no preprocessor_config.json", q35Conf, "", false},
 		{"Qwen2.5-VL-style preprocessor (min_pixels keys) is not a Qwen3.5 tower", q35Conf, `{"min_pixels":3136,"max_pixels":100,"patch_size":14,"temporal_patch_size":2,"merge_size":2,"image_mean":[0.5,0.5,0.5],"image_std":[0.5,0.5,0.5]}`, false},
