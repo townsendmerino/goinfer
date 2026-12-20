@@ -22,7 +22,7 @@ The same question over a longer and longer text ([`untimed.log`](untimed.log)):
 
 The three timed prompts of about 3,900 tokens say the same: A answers all three with digits and fragments, B and C with a description
 of the document. C was not asked the questions in the table. The window does not make every reply clean: among six follow-up answers at about 2,550 tokens, B (f32)
-broke off mid-sentence in two ("the rationale behind each family' Writes:"), and C repeated a phrase in one.
+broke off mid-sentence in two ("the rationale behind each family' Writes:"), and C repeated a phrase in one. B's two are the model's own replies ("Two broken follow-ups" below).
 
 ## Speed
 
@@ -76,13 +76,46 @@ Host memory includes the saved copies of long prompts: 1,844 MiB for a 2,595-tok
 In every arm a 510-token prompt takes 1.23 to 1.33 s to its first token and a 513-token prompt 0.22 to 0.24 s: the fast `q4k` prompt path starts at 512 tokens.
 It is why the first client of some two-client rounds waits a second. The window has no part in it.
 
+## Two broken follow-ups: the model's own, not the reuse
+
+Both came after the conversation passed 2,559 positions, where a windowed layer starts to overwrite its oldest rows, so reuse was the suspect. The two conversations (three turns each,
+prompts of 2,475 to 2,604 tokens, 40 new tokens, greedy, f32) were replayed with each turn's log-probabilities, untimed: as served, cold (a fresh server a turn), with every position kept
+(`--windowed-kv=false`), with `--exact-prefill`, and on the CPU (f32, exact prefill, no reuse: other kernels, the same weights and window).
+
+| compared with the served replies | turns with the same tokens | where they differ |
+|---|---|---|
+| every position kept, with reuse | 6 of 6 | nothing; every reported log-probability is equal too |
+| cold | 5 of 6 | a near tie at token 15 of one follow-up ("-" by 0.03 against a newline by 0.11) |
+| the CPU, cold | 4 of 6 | the same near tie (by 0.03 against 0.02), and one at token 9 of a first turn (by 0.03 against 0.06) |
+
+- **The broken words are in the CPU's replies too,** at the same tokens: "the rationale behind each family' Writes:" and "the recurrent hybrid architecture Qwen3-5 Written in a formal…". The model
+  gives " Writ" a probability of only 13% and 6% there, and it is still its first choice.
+- **Reuse adds nothing:** with `--exact-prefill`, reused and cold are bit-identical. On the default path they differ slightly, and the reused replies are no further from the CPU's than the cold ones.
+- The second conversation's middle turn, in full, the same served, cold and on the CPU: "The second main point of the document is a speculation on a recurrent hybrid architecture, Qwen3-5.33b with
+  D1noara, as a recurrent speculation".
+
+So the f32 replies are the model's own (a 3.8B model at 4 bits), and the reuse is sound. **f16 was replayed the same way:** keeping every position changes nothing, and reused and cold pick the same tokens. But
+f16 leaves the f32 CPU reply in all five turns whose prompts match, three times where the CPU is clear (it gives f16's choice 0.25 to 2.0 less log-probability than its own). Whether that matters needs a gate.
+Files: [`reuse/`](reuse/).
+
+## `--spec ngram` on a windowed model now costs nothing
+
+Checked on `main` at `618abe391` (with #1943 and #1944), untimed, `--quant int4 --ctx 4096`, the flag off and on. A `q4k` Phi-3 cannot show it, because it never batches here.
+
+- **Gemma 3 1B** (512-token window) batches without the flag. With it, the startup says "n-gram asked for, not used (a sliding attention window cannot be rolled back)", and everything else it prints about
+  memory, slots and concurrency is the same: 4 conversations of 4,096 positions, 4 generations at once. Two clients' replies overlap in both (160 tokens each, interleaved), with the same text.
+- **Spark 2.5 1.7B** (512-token window, a thinking block) serves one generation at a time with and without the flag, so it says nothing about batching. Its thinking is cut at the same point in both: at `max_tokens` 16,
+  48, 120 and 400 the thinking, the answer and the token counts are equal.
+
+Files: [`spec-unused/`](spec-unused/).
+
 ## What follows
 
 - The window is right on CUDA: without it the replies past the window are unusable, and with it decode at depth is faster.
 - **The f32 KV is the avoidable part of the cost.** With f16 the only cost left here is 14 ms on a 512-token prompt, and twice as many conversations fit. `auto`
   keeps f32 because the sliding-window quality gate missed its bar at 8,000 keys on another family. This model has 4,096 positions and attends to
   2,047, so that cell cannot describe it. f16's quality was not checked here beyond nine long replies that read sensibly; changing `auto` needs a fidelity gate on this model first.
-- `--spec ngram` could say at startup that a windowed model does not use it.
+- `--spec ngram` could say at startup that a windowed model does not use it. (It does since #1943 and #1944; checked above.)
 - llama.cpp's current release does not add the window to this file. `7eb23840e` (August 2024), the reference of the first record, did; v1.2.0 and the `llama-server` in Ollama
   0.40.24 run it with full attention and break down at 3,244 tokens as goinfer did
   ([fit checks](../peer-refresh-v0.27.0-2026-12/x86-fit-checks/fit-checks.log)).

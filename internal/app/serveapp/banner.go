@@ -39,7 +39,8 @@ func factsOf(lm *loadedModel) bannerFacts {
 		Resident:     lm.model.ResidentActive(),
 		Snapshots:    lm.model.KVSnapshotsSupported(),
 		HasTemplate:  lm.tmpl != nil,
-		Spec:         lm.spec,
+		Spec:         lm.specAsked,
+		SpecDecline:  lm.specDecline,
 		BlockDrafter: lm.blockSpec != nil,
 	}
 	if lm.tmpl != nil {

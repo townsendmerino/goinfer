@@ -1,0 +1,60 @@
+{
+ "off": {
+  "start": [
+   "cuda: prefill width 2048 rows (30 MiB of scratch; 6974 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows",
+   "cuda: prefill width 2048 rows (9 MiB of scratch; 6978 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows",
+   "cuda: prefill width 2048 rows (7 MiB of scratch; 6978 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows",
+   "cuda: prefill width 2048 rows (10 MiB of scratch; 6846 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows",
+   "cuda: prefill width 2048 rows (9 MiB of scratch; 6978 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows",
+   "cuda: windowed KV: sliding-window layers hold 1024 positions (window 512 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 4096",
+   "cuda: windowed KV: 576 more positions from free VRAM (99 MB of 6195 MB free); a follow-up may now diverge 1024 before the newest",
+   "decode path: cuda-resident (int4)",
+   "fit: 4 KV slots at a 4096-token cap hold 0.48 GiB KV (weights 0.52 GiB, budget \u2026 for a request's own prefill)",
+   "KV plan: 4 conversations x 4096 positions (--ctx 4096)",
+   "features: tools: parse-only (a named tool_choice cannot be constrained on this template) \u00b7 structured output",
+   "\"gemma3-1b-q4_k_m\" concurrency: 4 generations at once, each on its own resident KV slot, decode tokens batched (-max-concurrent); a long prompt arriving mid-decode prefills in 512-token chunks (-prefill-chunk)"
+  ],
+  "overlap": {
+   "chunks": [
+    160,
+    160
+   ],
+   "both_streaming_s": 4.02,
+   "span_s": 4.22,
+   "switches": 228
+  },
+  "text": [
+   "Okay, here's a list of twenty animals with a short sentence describing each:\n\n1.  **Koala:** Koalas are iconic Australian animals known for their fluffy fur and hanging from eucalyptus trees.\n2.  **Zebra:** Zebras are striped horses-like animals native to Africa that are incredibly adapted to open grasslands.\n3.  **Peacock:** Peacocks are stunning birds with elaborate tail feathers and vibrant colors, often displaying during mating rituals.\n4.  **Snowy Owl:** Snowy owls are nocturnal birds of prey that thrive in cold climates and are renowned for their silent flight.\n5.  **Capybara:** Capybaras are large, semi-aquatic rodents native to South America and found in tropical and subtropical regions.\n",
+   "Okay, let's break down how a bicycle stays upright \u2013 it's a surprisingly complex system that relies on a delicate balance of physics and rider input. Here's a detailed explanation, covering the key components and processes:\n\n**1. The Balance Wheel (or Steering Wheel):**\n\n* **Purpose:** This wheel is *the* primary mechanism for controlling the bicycle's balance. It's what you're most directly interacting with when you steer.\n* **How it Works:** The balance wheel is a complex system of gears and levers that rotate based on the rider's steering input.  Think of it like this:\n    * **Rotation:** The rider's steering wheel rotates a large, complex mechanism that causes the balance wheel to spin.\n    *"
+  ]
+ },
+ "on": {
+  "start": [
+   "cuda: prefill width 2048 rows (30 MiB of scratch; 6974 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows",
+   "cuda: prefill width 2048 rows (9 MiB of scratch; 6978 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows",
+   "cuda: prefill width 2048 rows (7 MiB of scratch; 6978 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows",
+   "cuda: prefill width 2048 rows (10 MiB of scratch; 6846 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows",
+   "cuda: prefill width 2048 rows (9 MiB of scratch; 6978 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows",
+   "cuda: windowed KV: sliding-window layers hold 1024 positions (window 512 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 4096",
+   "cuda: windowed KV: 576 more positions from free VRAM (99 MB of 6195 MB free); a follow-up may now diverge 1024 before the newest",
+   "decode path: cuda-resident (int4)",
+   "fit: 4 KV slots at a 4096-token cap hold 0.48 GiB KV (weights 0.52 GiB, budget \u2026 for a request's own prefill)",
+   "KV plan: 4 conversations x 4096 positions (--ctx 4096)",
+   "features: tools: parse-only (a named tool_choice cannot be constrained on this template) \u00b7 structured output \u00b7 speculative: n-gram asked for, not used (a sliding attention window cannot be rolled back)",
+   "\"gemma3-1b-q4_k_m\" concurrency: 4 generations at once, each on its own resident KV slot, decode tokens batched (-max-concurrent); a long prompt arriving mid-decode prefills in 512-token chunks (-prefill-chunk)"
+  ],
+  "overlap": {
+   "chunks": [
+    160,
+    160
+   ],
+   "both_streaming_s": 0.99,
+   "span_s": 1.01,
+   "switches": 225
+  },
+  "text": [
+   "Okay, here's a list of twenty animals with a short sentence describing each:\n\n1.  **Koala:** Koalas are iconic Australian animals known for their fluffy fur and hanging from eucalyptus trees.\n2.  **Zebra:** Zebras are striped horses-like animals native to Africa that are incredibly adapted to open grasslands.\n3.  **Peacock:** Peacocks are stunning birds with elaborate tail feathers and vibrant colors, often displaying during mating rituals.\n4.  **Snowy Owl:** Snowy owls are nocturnal birds of prey that thrive in cold climates and are renowned for their silent flight.\n5.  **Capybara:** Capybaras are large, semi-aquatic rodents native to South America and found in tropical and subtropical regions.\n",
+   "Okay, let's break down how a bicycle stays upright \u2013 it's a surprisingly complex system that relies on a delicate balance of physics and rider input. Here's a detailed explanation, covering the key components and processes:\n\n**1. The Balance Wheel (or Steering Wheel):**\n\n* **Purpose:** This wheel is *the* primary mechanism for controlling the bicycle's balance. It's what you're most directly interacting with when you steer.\n* **How it Works:** The balance wheel is a complex system of gears and levers that rotate based on the rider's steering input.  Think of it like this:\n    * **Rotation:** The rider's steering wheel rotates a large, complex mechanism that causes the balance wheel to spin.\n    *"
+  ]
+ }
+}

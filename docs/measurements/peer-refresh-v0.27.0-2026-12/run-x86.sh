@@ -7,6 +7,7 @@
 #   bridge     1.5B decode at 128 on Ollama 0.32.5 (ollama_old), reported, not graded
 #
 #   repotool timing-lock run --label pt17-x86 -- bash run-x86.sh     the job, under the exclusive timing lock
+#   RETRY=1 ... bash run-x86.sh                                     the same checks, then only Phi-3 mini's cells, void by swap in the first run
 #   CHECK_ONLY=1 bash run-x86.sh                                     the pins and the boost reading; loads nothing
 #
 # Exit 78: boost is not 0 at the start, so nothing ran. Exit 75: the machine was not ready (a photo import, or the idle gate
@@ -63,12 +64,15 @@ BLOG=$LOG/boost-$STAMP.tsv
 # --- environment: the GPU hidden from every engine. Ollama also finds the card through Vulkan, hence the second variable -------
 export CUDA_VISIBLE_DEVICES=-1 GGML_VK_VISIBLE_DEVICES=-1
 unset LD_LIBRARY_PATH GOMAXPROCS OMP_NUM_THREADS
-while IFS= read -r v; do unset "$v"; done < <(compgen -e | grep -E '^(BENCH|GOINFER|LLAMA_ARG|OLLAMA)_')
+# (all but GOINFER_TIMING_LOCK, which tells the suite that this job already holds the lock)
+while IFS= read -r v; do unset "$v"; done < <(compgen -e | grep -E '^(BENCH|GOINFER|LLAMA_ARG|OLLAMA)_' | grep -vx GOINFER_TIMING_LOCK)
 export GOINFER_SERVE_CPU=$SCPU GOINFER_SERVE=$SCPU OLLAMA_BIN=$OLLAMA_NEW OLLAMA_MODELS=$OLLAMA_NEW_MODELS LLAMACPP_BIN=$LLAMA
 export BENCH_SERVE_LOG_DIR=$OUT/serve-logs-$STAMP
 DENSE=(-models 0.5B,1.5B,phi3-mini -engines goinfer,ollama,llamacpp -backend cpu -load-cap 8)
 BRIDGE=(-models 1.5B -engines ollama_old -backend cpu -load-cap 8 -prefill-depths none -decode-depths 128 -ollama-old-bin "$OLLAMA_OLD" -ollama-old-models "$OLLAMA_OLD_MODELS")
-for d in dense bridge preflight; do [ -e "$OUT/$d" ] && mv "$OUT/$d" "$OUT/$d.before-$STAMP"; done
+N=dense PRE=preflight OLD="dense bridge preflight"
+[ "${RETRY:-}" = 1 ] && DENSE=(-models phi3-mini -engines goinfer,ollama,llamacpp -backend cpu -load-cap 8) N=retry PRE=retry-preflight OLD="retry retry-preflight"
+for d in $OLD; do [ -e "$OUT/$d" ] && mv "$OUT/$d" "$OUT/$d.before-$STAMP"; done
 { echo "started    $(ts)"
   echo "harness    $HREV $RT"
   echo "serve      v0.27.0 ($REV) $("$SCPU" --version 2>&1 | head -1)"
@@ -89,11 +93,11 @@ step() { # step <name> <suite flags...>
   return $r
 }
 refused() { grep -qE '^REFUSED: .*(CPUs busy|load average|compute processes)' "$LOG/$1-$STAMP.log"; }
-step preflight "${DENSE[@]}" -preflight-only || { refused preflight && exit 75; echo "FAILED: a load did not answer: nothing timed"; exit 1; }
+step $PRE "${DENSE[@]}" -preflight-only || { refused $PRE && exit 75; echo "FAILED: a load did not answer: nothing timed"; exit 1; }
 rc=0
-step dense "${DENSE[@]}" || rc=1
-if [ $rc = 1 ] && refused dense && [ ! -s "$OUT/dense/decode.json" ]; then echo "== the idle gate refused before any cell"; exit 75; fi
-step bridge "${BRIDGE[@]}" || rc=1
+step $N "${DENSE[@]}" || rc=1
+if [ $rc = 1 ] && refused $N && [ ! -s "$OUT/$N/decode.json" ]; then echo "== the idle gate refused before any cell"; exit 75; fi
+[ $N = retry ] || step bridge "${BRIDGE[@]}" || rc=1
 kill $BW 2>/dev/null; BW=
 n=$(awk '$2!=0' "$BLOG" | wc -l)
 echo "boost: $(wc -l < "$BLOG") readings, $n not 0; highest clock $(awk '{if($3>m)m=$3}END{print m}' "$BLOG") kHz"
@@ -101,6 +105,6 @@ echo "boost: $(wc -l < "$BLOG") readings, $n not 0; highest clock $(awk '{if($3>
 if grep -rhE 'msg="inference compute"' "$BENCH_SERVE_LOG_DIR" 2>/dev/null | grep -v 'library=cpu '; then
   echo "FAILED: an Ollama server saw a GPU (the lines above): its cells are void"; rc=1
 fi
-"$RT" bench-peer-grade "$OUT/dense" > "$OUT/grade.txt" 2>&1 || echo "note: the grader exited non-zero; see $OUT/grade.txt"
+"$RT" bench-peer-grade "$OUT/$N" > "$OUT/grade-$N.txt" 2>&1 || echo "note: the grader exited non-zero; see $OUT/grade-$N.txt"
 echo "finished   $(ts) rc=$rc $(state)" | tee -a "$LOG/provenance-$STAMP.txt"
 exit $rc

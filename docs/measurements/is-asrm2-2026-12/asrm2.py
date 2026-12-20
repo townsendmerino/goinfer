@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """The six-cell re-measure (REGISTRATION.md beside this file), on IS-B6's harness and grader, both imported unchanged.
 
-Usage: asrm2.py preflight OUTDIR [cuda|cpu|all] | run OUTDIR [cuda|cpu|all] [--clips N] | report OUTDIR...
+Usage: asrm2.py preflight OUTDIR [cuda|cpu|cpu-whisper|all] | run OUTDIR [cuda|cpu|cpu-whisper|all] [--clips N] | report OUTDIR...
   preflight  each goinfer arm's load once and one clip: the fit check, and where each CUDA arm ran; exit 75 if the fit guard refuses a
              load, 1 if a graded CUDA arm is not where the registration says
   run        IS-B6's own loop over the graded cells, then the ungraded passes: goinfer at 8 threads on each CPU cell, Voxtral on CUDA.
              With --clips N, a dry run on N clips, labelled SMOKE and never graded
   report     IS-B6's grade.py over every OUTDIR's cells.jsonl, then each pass's word errors, placement, and CPU clock and temperature
 The goinfer binaries are GOINFER_BIN_CUDA and GOINFER_BIN_CPU, their commit GOINFER_REV (run.sh sets them). Beside audio_peers.py's
-cells.jsonl this writes machine.jsonl: the CPU's clock and temperature every 5 s in each pass, and the GPU's at both ends."""
+cells.jsonl this writes machine.jsonl: the CPU's clock, temperature and boost setting every 5 s in each pass, and the GPU's at both ends.
+A pass that sees boost at anything but 1 is void."""
 import glob, json, os, re, runpy, statistics as st, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -21,8 +22,10 @@ import asrm  # its log readers for the chat arms
 SMALL, TURBO, QWEN, VOX = "whisper-small", "whisper-large-v3-turbo", "qwen3-asr-0.6b", "voxtral-mini-3b"
 GRADED = {"cuda": [("cuda", SMALL), ("cuda", TURBO), ("cuda", QWEN)], "cpu": [("cpu", SMALL), ("cpu", QWEN), ("cpu", TURBO)]}
 # (tag, backend, model, GOMAXPROCS or None)
+GRADED["cpu-whisper"] = [("cpu", SMALL), ("cpu", TURBO)]  # session C
 UNGRADED = {"cuda": [(f"{VOX}-cuda-V1", "cuda", VOX, None)],
-            "cpu": [(f"{m}-cpu-T8", "cpu", m, 8) for m in (SMALL, QWEN, TURBO)]}
+            "cpu": [(f"{m}-cpu-T8", "cpu", m, 8) for m in (SMALL, QWEN, TURBO)],
+            "cpu-whisper": [(f"{m}-cpu-T8", "cpu", m, 8) for m in (SMALL, TURBO)]}
 
 THREADS = None
 _env, _pass = ap.server_env, ap.run_pass
@@ -40,17 +43,22 @@ def gpu_state():
     return [float(x) for x in r.split(",")] if r.strip() else None
 
 
+def boost():
+    return ap.rd("/sys/devices/system/cpu/cpufreq/boost").strip()
+
+
 class CPUWatch(threading.Thread):
-    """Every 5 s: the CPU package temperature (C) and the median and lowest core clock (MHz)."""
+    """Every 5 s: the CPU package temperature (C) and the median and lowest core clock (MHz); boost holds every value the setting read."""
     def __init__(s):
         super().__init__(daemon=True)
-        s.rows, s.stop = [], threading.Event()
+        s.rows, s.stop, s.boost = [], threading.Event(), {boost()}
         s.t = [h + "/temp1_input" for h in glob.glob("/sys/class/hwmon/hwmon*") if ap.rd(h + "/name").strip() == "k10temp"][0]
         s.f = glob.glob("/sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_cur_freq")
         s.start()
 
     def run(s):
         while not s.stop.wait(5):
+            s.boost.add(boost())
             f = sorted(int(ap.rd(p)) // 1000 for p in s.f)
             s.rows.append([int(time.time()), int(ap.rd(s.t)) // 1000, f[len(f) // 2], f[0]])
 
@@ -58,12 +66,21 @@ class CPUWatch(threading.Thread):
 def run_pass(out, tag, *a):
     g0, w = gpu_state(), CPUWatch()
     try:
-        return _pass(out, tag, *a)
+        r = _pass(out, tag, *a)
     finally:
         w.stop.set()
         w.join()
+        w.boost.add(boost())
         with open(f"{out}/machine.jsonl", "a") as f:
-            f.write(json.dumps(dict(tag=tag, threads=THREADS, gpu_temp_clock_start=g0, gpu_temp_clock_end=gpu_state(), t_tempC_medMHz_minMHz=w.rows)) + "\n")
+            f.write(json.dumps(dict(tag=tag, threads=THREADS, gpu_temp_clock_start=g0, gpu_temp_clock_end=gpu_state(), cpu_boost=sorted(w.boost), t_tempC_medMHz_minMHz=w.rows)) + "\n")
+    if w.boost != {"1"}:
+        r["void"].append(f"CPU boost read {sorted(w.boost)}, not 1 throughout")
+        with open(f"{out}/cells.jsonl") as f:
+            lines = f.read().splitlines()
+        with open(f"{out}/cells.jsonl", "w") as f:  # this pass's line, the last one, now with its void reason
+            f.write("\n".join(lines[:-1] + [json.dumps(r)]) + "\n")
+        print(f"VOID {tag}: {r['void'][-1]}", flush=True)
+    return r
 
 
 ap.server_env, ap.run_pass = server_env, run_pass

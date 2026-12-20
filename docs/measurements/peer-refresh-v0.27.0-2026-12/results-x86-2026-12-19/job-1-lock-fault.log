@@ -1,0 +1,23 @@
+pins ok 2026-12-19 13:45:27 PST load 0.11 0.05 0.50 MemAvailable 59290 MiB swap 3598 MiB boost 0
+photo server paused 2026-12-19 13:45:28 PST
+started    2026-12-19 13:45:28 PST
+harness    362ed3afb ~/goinfer-bench/pt17-x86-2026-12-19/bin/repotool-362ed3afb
+serve      v0.27.0 (3e61316ee) serve-cpu-v0.27.0 v0.27.0 (3e61316ee63e)
+ollama     Warning: client version is 0.40.24; ollama_old Warning: client version is 0.32.5
+llama.cpp  version: 1.2.0-dev (build 1, commit 7b923e6)
+host        AMD Ryzen 9 5900XT 16-Core Processor; 32 threads; Linux 7.3.4-202.nobara.fc44.x86_64; 62 GiB at 2133 MT/s; booted 2026-12-12 19:39:58
+clock      boost 0; governor powersave; max 3301000 kHz
+state      load 0.11 0.05 0.50 MemAvailable 59279 MiB swap 3597 MiB boost 0
+1ac34afab35db73512bf3e1ed33123affac4148048fb1a09e5ebc07cb3352bc0  ~/goinfer-bench/pt17-x86-2026-12-19/bin/repotool-362ed3afb
+ff226adcb245e43bf4cf8397912d5048a8322caf9cc086955e94140ed5f302ce  ~/goinfer-bench/pt17-x86-2026-12-19/bin/serve-cpu-v0.27.0
+0bb39ed57a664cb8a77c41244e479ba01473fbcd72bd3d57543893436f192c45  ~/goinfer-bench/peers/ollama-0.40.24/bin/ollama
+83b45dfdaa750e7ca00fc4ecb90c6bca4e1cdb3ce177e6622cec49cb68fa6c3e  ~/ollama-0325/bin/ollama
+dc9827bd08a6b9c46d5e8efaba0906815eb3b2070a586eccbf8f6840063ec4e0  ~/goinfer-bench/peers/llama.cpp-v1.2.0/build/bin/llama-server
+1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046  ~/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
+8a83c7fb9049a9b2e92266fa7ad04933bb53aa1e85136b7b30f1b8000ff2edef  ~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+== 2026-12-19 13:45:28 PST START preflight load 0.11 0.05 0.50 MemAvailable 59279 MiB swap 3597 MiB boost 0
+another timed run holds the timing lock (~/.goinfer-timing.lock): pid 1039082 on x86-host, `bash ~/goinfer-bench/pt17-x86-2026-12-19/held.sh`, started 2026-12-19T12:52:53-08:00, 52 min ago, label 'pt17-x86'
+== 2026-12-19 13:45:28 PST END preflight rc=75 load 0.11 0.05 0.50 MemAvailable 59277 MiB swap 3597 MiB boost 0
+FAILED: a load did not answer: nothing timed
+photo server resumed 2026-12-19 13:45:28 PST

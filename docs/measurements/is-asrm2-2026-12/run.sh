@@ -1,9 +1,9 @@
 #!/bin/bash
 # The registered run (REGISTRATION.md). Run it under the exclusive timing lock:
 #   GOINFER_REV=<commit> GOINFER_BIN_CUDA=<serve -tags cuda> GOINFER_BIN_CPU=<serve> repotool timing-lock run --wait 7200 --label is-asrm2 -- bash run.sh
-# "run.sh dry" is a one-clip dry run, never graded; "run.sh run cuda" and "run.sh run cpu" are the two halves of a split run. Output:
+# "run.sh dry" is a one-clip dry run, never graded; "run.sh run cuda" and "run.sh run cpu" are sessions A and B, "run.sh run cpu-whisper" session C. Output:
 # ~/goinfer-logs/is-asrm2-2026-12/<stamp>-<mode>-<part>/. Exits 75 when an Immich upload is running or the fit guard refuses a load, 1 on any
-# other failure. The peers, their files and the clips are IS-B6's, read only; the peers' binaries must have IS-B6's hashes.
+# other failure, 76 when CPU boost is off (it is only read). The peers, their files and the clips are IS-B6's, read only; the peers' binaries must have IS-B6's hashes.
 set -u
 cd "$(dirname "$0")"
 : "${GOINFER_REV:?}" "${GOINFER_BIN_CUDA:?}" "${GOINFER_BIN_CPU:?}"
@@ -13,6 +13,9 @@ mkdir -p "$OUT"
 exec > >(tee -a "$OUT/run.log") 2>&1
 echo "IS-ASRM2 $MODE $PART start $(date '+%F %T %Z') loadavg $(cat /proc/loadavg) out $OUT"
 
+B=/sys/devices/system/cpu/cpufreq/boost
+echo "cpu boost $(cat $B) before"
+if [ "$(cat $B)" != 1 ]; then echo "CPU boost is off; not starting"; exit 76; fi
 if pgrep -x immich-go >/dev/null; then echo "immich-go is uploading; not pausing Immich, retry later"; exit 75; fi
 ~/bin/immich-pause
 trap '~/bin/immich-resume; echo "immich resumed $(date "+%F %T %Z")"' EXIT
@@ -47,5 +50,6 @@ if [ $rc -ne 0 ]; then echo "FAILED: preflight rc=$rc"; exit 1; fi
 
 if [ "$MODE" = dry ]; then python3 asrm2.py run "$OUT" "$PART" --clips 1; else python3 asrm2.py run "$OUT" "$PART"; fi
 rc=$?
+echo "cpu boost $(cat $B) after"
 echo "IS-ASRM2 $MODE $PART end $(date '+%F %T %Z') rc=$rc; cells: $OUT/cells.jsonl"
 exit $rc

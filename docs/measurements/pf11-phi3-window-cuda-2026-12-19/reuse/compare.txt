@@ -1,0 +1,56 @@
+== served-f32 against full-f32
+   conversation 0 turn 0, prompt 2475, reused 0 against 0: max |d logprob| first token 0.0000, to the split 0.0000; same 40 tokens
+   conversation 0 turn 1, prompt 2530, reused 2515 against 2515: max |d logprob| first token 0.0000, to the split 0.0000; same 29 tokens
+   conversation 0 turn 2, prompt 2574, reused 2559 against 2559: max |d logprob| first token 0.0000, to the split 0.0000; same 40 tokens
+   conversation 1 turn 0, prompt 2494, reused 0 against 0: max |d logprob| first token 0.0000, to the split 0.0000; same 40 tokens
+   conversation 1 turn 1, prompt 2549, reused 2534 against 2534: max |d logprob| first token 0.0000, to the split 0.0000; same 40 tokens
+   conversation 1 turn 2, prompt 2604, reused 2589 against 2589: max |d logprob| first token 0.0000, to the split 0.0000; same 40 tokens
+== served-f32 against cold-f32
+   conversation 0 turn 0, prompt 2475, reused 0 against 0: max |d logprob| first token 0.0000, to the split 0.0000; same 40 tokens
+   conversation 0 turn 1, prompt 2530, reused 2515 against 0: max |d logprob| first token 0.0825, to the split 0.6749; same 29 tokens
+   conversation 0 turn 2, prompt 2574, reused 2559 against 0: max |d logprob| first token 0.0750, to the split 0.2838; split at token 15 (position 2589): '-' by 0.027 against '\n' by 0.111; other arm: " The document investigates the rationale behind each family' Writes:\n\n- The registry has 52 keys and 43 distinct `Architecture.Name`s, which are the"
+   conversation 1 turn 0, prompt 2494, reused 0 against 0: max |d logprob| first token 0.0000, to the split 0.0000; same 40 tokens
+   conversation 1 turn 1, prompt 2549, reused 2534 against 0: max |d logprob| first token 0.1463, to the split 0.5949; same 40 tokens
+   conversation 1 turn 2, prompt 2604, reused 2589 against 0: max |d logprob| first token 0.0901, to the split 0.3902; same 40 tokens
+== served-f32 against exact-f32
+   conversation 0 turn 0, prompt 2475, reused 0 against 0: max |d logprob| first token 0.2156, to the split 0.5040; same 40 tokens
+   conversation 0 turn 1, prompt 2530, reused 2515 against 2515: max |d logprob| first token 0.2448, to the split 0.6090; same 29 tokens
+   conversation 0 turn 2, prompt 2574, reused 2559 against 2559: max |d logprob| first token 0.0899, to the split 0.3387; split at token 15 (position 2589): '-' by 0.027 against '\n' by 0.111; other arm: " The document investigates the rationale behind each family' Writes:\n\n- The registry has 52 keys and 43 distinct `Architecture.Name`s, which are the"
+   conversation 1 turn 0, prompt 2494, reused 0 against 0: max |d logprob| first token 0.5326, to the split 3.2579; same 40 tokens
+   conversation 1 turn 1, prompt 2549, reused 2534 against 2534: max |d logprob| first token 0.1767, to the split 0.5155; same 40 tokens
+   conversation 1 turn 2, prompt 2604, reused 2589 against 2589: max |d logprob| first token 0.1377, to the split 0.7637; same 40 tokens
+== served-f32 against exactcold-f32
+   conversation 0 turn 0, prompt 2475, reused 0 against 0: max |d logprob| first token 0.2156, to the split 0.5040; same 40 tokens
+   conversation 0 turn 1, prompt 2530, reused 2515 against 0: max |d logprob| first token 0.2448, to the split 0.6090; same 29 tokens
+   conversation 0 turn 2, prompt 2574, reused 2559 against 0: max |d logprob| first token 0.0899, to the split 0.3387; split at token 15 (position 2589): '-' by 0.027 against '\n' by 0.111; other arm: " The document investigates the rationale behind each family' Writes:\n\n- The registry has 52 keys and 43 distinct `Architecture.Name`s, which are the"
+   conversation 1 turn 0, prompt 2494, reused 0 against 0: max |d logprob| first token 0.5326, to the split 3.2579; same 40 tokens
+   conversation 1 turn 1, prompt 2549, reused 2534 against 0: max |d logprob| first token 0.1767, to the split 0.5155; same 40 tokens
+   conversation 1 turn 2, prompt 2604, reused 2589 against 0: max |d logprob| first token 0.1377, to the split 0.7637; same 40 tokens
+== served-f32 against fullcold-f32
+   conversation 0 turn 0, prompt 2475, reused 0 against 0: max |d logprob| first token 0.0000, to the split 0.0000; same 40 tokens
+   conversation 0 turn 1, prompt 2530, reused 2515 against 0: max |d logprob| first token 0.0825, to the split 0.6749; same 29 tokens
+   conversation 0 turn 2, prompt 2574, reused 2559 against 0: max |d logprob| first token 0.0750, to the split 0.2838; split at token 15 (position 2589): '-' by 0.027 against '\n' by 0.111; other arm: " The document investigates the rationale behind each family' Writes:\n\n- The registry has 52 keys and 43 distinct `Architecture.Name`s, which are the"
+   conversation 1 turn 0, prompt 2494, reused 0 against 0: max |d logprob| first token 0.0000, to the split 0.0000; same 40 tokens
+   conversation 1 turn 1, prompt 2549, reused 2534 against 0: max |d logprob| first token 0.1463, to the split 0.5949; same 40 tokens
+   conversation 1 turn 2, prompt 2604, reused 2589 against 0: max |d logprob| first token 0.0901, to the split 0.3902; same 40 tokens
+== served-f32 against cpu-f32
+   conversation 0 turn 0, prompt 2475, reused 0 against 0: max |d logprob| first token 0.3277, to the split 0.3585; same 40 tokens
+   conversation 0 turn 1, prompt 2530, reused 2515 against 0: max |d logprob| first token 0.1950, to the split 0.3543; same 29 tokens
+   conversation 0 turn 2, prompt 2574, reused 2559 against 0: max |d logprob| first token 0.0841, to the split 0.3370; split at token 15 (position 2589): '-' by 0.027 against '\n' by 0.020; other arm: " The document investigates the rationale behind each family' Writes:\n\n- The registry has 52 keys and 43 distinct `Architecture.Name`s, which are the"
+   conversation 1 turn 0, prompt 2494, reused 0 against 0: max |d logprob| first token 0.3713, to the split 0.3713; split at token 9 (position 2503): ' a' by 0.032 against ' log' by 0.061; other arm: ' The document appears to be a technical report or log entry discussing a specific recurrent hybrid architecture known as Qwen3-5.3.3-9B, which operates on a'
+   conversation 1 turn 1, prompt 2549, reused 2534 against 0: max |d logprob| first token 0.0958, to the split 0.6980; same 40 tokens
+   conversation 1 turn 2, prompt 2604, reused 2589 against 0: max |d logprob| first token 0.0660, to the split 0.3894; same 40 tokens
+== served-f16 against full-f16
+   conversation 0 turn 0, prompt 2475, reused 0 against 0: max |d logprob| first token 0.0000, to the split 0.0000; same 40 tokens
+   conversation 0 turn 1, prompt 2530, reused 2515 against 2515: max |d logprob| first token 0.0000, to the split 0.0000; same 40 tokens
+   conversation 0 turn 2, prompt 2585, reused 2570 against 2570: max |d logprob| first token 0.0000, to the split 0.0000; same 40 tokens
+   conversation 1 turn 0, prompt 2494, reused 0 against 0: max |d logprob| first token 0.0000, to the split 0.0000; same 40 tokens
+   conversation 1 turn 1, prompt 2549, reused 2534 against 2534: max |d logprob| first token 0.0000, to the split 0.0000; same 40 tokens
+   conversation 1 turn 2, prompt 2604, reused 2589 against 2589: max |d logprob| first token 0.0000, to the split 0.0000; same 40 tokens
+== served-f16 against cold-f16
+   conversation 0 turn 0, prompt 2475, reused 0 against 0: max |d logprob| first token 0.0000, to the split 0.0000; same 40 tokens
+   conversation 0 turn 1, prompt 2530, reused 2515 against 0: max |d logprob| first token 0.1192, to the split 0.2193; same 40 tokens
+   conversation 0 turn 2, prompt 2585, reused 2570 against 0: max |d logprob| first token 0.0920, to the split 2.0288; same 40 tokens
+   conversation 1 turn 0, prompt 2494, reused 0 against 0: max |d logprob| first token 0.0000, to the split 0.0000; same 40 tokens
+   conversation 1 turn 1, prompt 2549, reused 2534 against 0: max |d logprob| first token 0.1625, to the split 0.3106; same 40 tokens
+   conversation 1 turn 2, prompt 2604, reused 2589 against 0: max |d logprob| first token 0.0481, to the split 0.5581; same 40 tokens

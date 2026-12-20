@@ -553,11 +553,11 @@ func (a *metalResident) ResidualAll(ctx context.Context, embeddings [][]float32,
 
 // prefillBlockScratch is the most row-sized scratch one pass of a blocked prefill may allocate (prefillBlockBudget may
 // give less): PrefillBlockRows is the number of rows that fit the budget.
-const prefillBlockScratch = 512 << 20
+const prefillBlockScratch = memprice.MetalPrefillScratchMax
 
 // prefillBlockRowsMin is the shortest block PrefillBlockRows reports, for a model whose rows are so wide that fewer
 // would fit prefillBlockScratch.
-const prefillBlockRowsMin = 256
+const prefillBlockRowsMin = memprice.MetalPrefillRowsMin
 
 // prefillBlockRowsForTest replaces PrefillBlockRows' figure when positive, for a test that needs several blocks in a
 // short prompt. It does not make a resident block that otherwise would not.
@@ -580,22 +580,7 @@ func (a *metalResident) PrefillBlockRows() int {
 	if prefillBlockRowsForTest > 0 {
 		return prefillBlockRowsForTest
 	}
-	// A row's price is not the same at every pass length: a long pass fuses the gate|up GEMM with SwiGLU and needs no guF
-	// (swigluFused), a short one may not. So the estimate is taken on a long pass, then stepped to the most multiple-of-64 rows
-	// that fit.
-	const probe = 4096
-	per := r.prefillScratchBytes(probe) / probe
-	if per <= 0 {
-		return 0
-	}
-	budget := a.prefillBlockBudget()
-	B := max(int(budget/per)/64*64, prefillBlockRowsMin)
-	for r.prefillScratchBytes(B+64) <= budget {
-		B += 64
-	}
-	for B > prefillBlockRowsMin && r.prefillScratchBytes(B) > budget {
-		B -= 64
-	}
+	B := memprice.MetalPrefillBlock(a.prefillBlockBudget(), r.prefillScratchBytes)
 	if r.kvWin != nil && r.kvWin.bounded { // a bounded window group takes a pass of at most decoder.MetalKVWindowPass rows
 		B = min(B, memprice.MetalKVWindowPass)
 	}

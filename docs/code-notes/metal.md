@@ -352,8 +352,8 @@ first the GPU waits for the host: completion, 608 KB of logits, the decoder's ar
 (T1.3 measured that idle gap at 0.58-0.66 ms per token on the 0.5B and 1.5B). For greedy decoding the pick needs no
 host: each chained command buffer ends with the fused argmax head ForwardArgmax uses (gemv_w8a8_amax then
 argmax_finish, writing a 4-byte id) and starts with embed_gather_i8, which writes that id's embedding into r.x from
-the int8 embedding table on the device (chainEmbedTable: the LM-head buffers for a tied head, else a copy made on
-first use). So t+1 can be committed before t finishes, and the queue runs it right after.
+the int8 embedding table on the device (chainEmbedTable: the LM-head buffers for a tied head, else the host's
+table, bound on first use). So t+1 can be committed before t finishes, and the queue runs it right after.
 
 In flight: chainNext commits the buffer after the newest before it waits for the oldest, so the next token is always
 queued when the host waits, and one buffer is outstanding between calls. Token t binds uniform set t%2 and writes its

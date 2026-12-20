@@ -1,0 +1,34 @@
+start 2026-12-19 11:40:53 PST
+  ok   test internal/testpath -run ^(TestNoStrayRelativePathInInternalTests (0.3s)
+  ok   comment census (go run ./cmd/repotool comment-census tree) (0.2s)
+touched: green (CI runs the rest on push)
+VERDICT: PASS — touched: 21 checks passed (CI runs the rest on push)
+gofmt clean
+ok            staticcheck/metal args=-tags 'goinfer_testhooks realckpt' ./backend/metal/...
+VERDICT: PASS — lint: 12/12 applicable checks passed (0 failed, 0 inconclusive, 0 n/a)
+ok  	github.com/townsendmerino/goinfer/internal/audio	1.332s
+ok  	github.com/townsendmerino/goinfer/internal/runtime/whisper	9.618s
+ok  	github.com/townsendmerino/goinfer/internal/audio	2.950s
+ok  	github.com/townsendmerino/goinfer/internal/runtime/whisper	6.182s
+	build	vcs.revision=6c28808c971f83005659e3e38bca71bc516e075d
+	build	vcs.modified=false
+	build	vcs.revision=701d923700f33e4569f923669cf814f899c69cb5
+	build	vcs.modified=false
+641340ae4eab0a03912188d3d9bc34f817e849f3b43f09954d720d7133083429  /home/francis/goinfer-work/is-p51/serve-n-back
+dc07eba5dbe3711066280344d4aa851e0ad1bfd2be298c7c1ecf0a195ea0ff89  /home/francis/goinfer-work/is-p51/serve-n-main
+d0a620b3f9fe2be2c5bd99c2b7efe40ddaa17ab794012a3697de2aa52cdc8364  /home/francis/goinfer-work/is-p51/serve-n-old
+VOXTRAL IDENTICAL 73
+== qwen3-asr-0.6b
+clips compared 73 equal 73 ; passes that differ 0
+whisper-large-v3-turbo main ready:4767/gc8 warm-up:5253/gc8 1:5535/gc9 2:5535/gc9 3:5537/gc9 5:6081/gc9 8:6979/gc9 10:7610/gc9 12:7905/gc10 15:7905/gc10 20:7907/gc10 25:7908/gc11 30:7908/gc11 40:7909/gc12 50:7909/gc13 60:7913/gc14 73:7920/gc15
+whisper-large-v3-turbo back ready:4765/gc8 warm-up:7486/gc9 1:7833/gc10 2:7981/gc12 3:7981/gc13 5:7981/gc15 8:7982/gc18 10:7982/gc20 12:7982/gc22 15:7982/gc25 20:7982/gc31 25:7982/gc36 30:7983/gc41 40:7986/gc52 50:7986/gc63 60:7986/gc74 73:7994/gc87
+TEXT whisper-large-v3-turbo equal 73 of 73 73
+whisper-small main ready:36/gc16 warm-up:1189/gc44 1:1189/gc51 2:1209/gc57 3:1209/gc62 5:1217/gc82 8:1231/gc101 10:1231/gc112 12:1231/gc128 15:1231/gc144 20:1231/gc174 25:1231/gc201 30:1231/gc234 40:1231/gc297 50:1231/gc359 60:1231/gc416 73:1231/gc493
+whisper-small back ready:42/gc14 warm-up:1198/gc36 1:1196/gc56 2:1204/gc72 3:1211/gc90 5:1239/gc143 8:1241/gc192 10:1241/gc224 12:1241/gc260 15:1241/gc310 20:1241/gc403 25:1241/gc489 30:1241/gc582 40:1241/gc764 50:1241/gc935 60:1241/gc1104 73:1241/gc1322
+TEXT whisper-small equal 73 of 73 73
+MEMWALKDONE
+CHECKSDONE 2026-12-19 12:35:49 PST
+whisper-large-v3-turbo old ready:4767/gc8 warm-up:7848/gc10 1:7901/gc11 2:7901/gc12 3:7933/gc13 5:7962/gc16 8:7963/gc19 10:7969/gc22 12:7969/gc24 15:7969/gc28 20:7969/gc34 25:7969/gc40 30:7967/gc46 40:7967/gc58 50:7967/gc70 60:7967/gc82 73:7967/gc98
+whisper-small old ready:38/gc16 warm-up:1193/gc49 1:1193/gc78 2:1206/gc105 3:1206/gc130 5:1239/gc206 8:1239/gc287 10:1239/gc335 12:1239/gc392 15:1239/gc472 20:1239/gc617 25:1239/gc750 30:1239/gc887 40:1239/gc1168 50:1239/gc1444 60:1239/gc1714 73:1239/gc2066
+MEMWALKDONE
+LATERDONE 2026-12-19 12:52:53 PST

@@ -340,9 +340,8 @@ func (e *WhisperEncoder) Forward(feats []float32) ([]float32, error) {
 	if e.defect == whisperEncDefectPostNorm {
 		prog = whisperPostNormProgram(c)
 	}
-	var bufs whisperBuffers
 	for i := range e.layers {
-		if err := e.walkBlock(prog, &e.layers[i], h, N, window, &bufs); err != nil {
+		if err := e.walkBlock(prog, &e.layers[i], h, N, window); err != nil {
 			return nil, fmt.Errorf("audio: Whisper layer %d: %w", i, err)
 		}
 	}
@@ -352,16 +351,18 @@ func (e *WhisperEncoder) Forward(feats []float32) ([]float32, error) {
 	return h, nil
 }
 
-// attend is the encoder's attention over q, k and v [n][D] into att, which overlaps none of them, at scale, within consecutive windows of window positions: one
+// attend is the encoder's attention over q, k and v [n][D] at scale, within consecutive windows of window positions: one
 // GEMM per head and window, scores = Q_h K_h^T, a row softmax, then scores x V_h (V transposed, so both products are the
 // blocked A x B^T matmul). Splitting the heads out and putting them back is spread over the cores, like the rest.
-func (e *WhisperEncoder) attend(att, q, k, v []float32, n, window int, scale float32, bufs *whisperBuffers) {
+func (e *WhisperEncoder) attend(q, k, v []float32, n, window int, scale float32) []float32 {
 	c := e.Cfg
 	D := c.DModel
 	hd := D / c.Heads
-	qh, kh, vt := sized(&bufs.qh, n*hd), sized(&bufs.kh, n*hd), sized(&bufs.vt, hd*n)
-	mMax := min(window, n) // one score, value and result block for every head and window
-	scBuf, vtwBuf, ctxBuf := sized(&bufs.sc, mMax*mMax), sized(&bufs.vtw, hd*mMax), sized(&bufs.ctx, mMax*hd)
+	att := make([]float32, n*D)
+	qh, kh, vt := make([]float32, n*hd), make([]float32, n*hd), make([]float32, hd*n)
+	// One score block, value block and result block, reused by every head and window of this call. They belong to the call: requests run the encoder at the same time.
+	mMax := min(window, n)
+	scBuf, vtwBuf, ctxBuf := make([]float32, mMax*mMax), make([]float32, hd*mMax), make([]float32, mMax*hd)
 	for hh := range c.Heads {
 		off := hh * hd
 		parallelRows(n, func(r0, r1 int) {
@@ -399,4 +400,5 @@ func (e *WhisperEncoder) attend(att, q, k, v []float32, n, window int, scale flo
 			})
 		}
 	}
+	return att
 }

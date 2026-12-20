@@ -52,9 +52,10 @@ func (s *server) loadAdapters(cfg config) error {
 		lm := &loadedModel{
 			caches:           modelCaches{tokenBytesFrom: base},
 			modelIdentity:    modelIdentity{tk: base.tk, model: base.model, closer: base.closer, tmpl: base.tmpl, stopIDs: base.stopIDs, eosIDs: base.eosIDs, vocab: base.vocab, name: spec.name, fp: fp, adapter: spec.name},
-			modelSpecConfig:  modelSpecConfig{sampling: base.sampling, spec: cfg.spec == "ngram", specAdaptive: cfg.specAdaptive},
+			modelSpecConfig:  modelSpecConfig{sampling: base.sampling, specAdaptive: cfg.specAdaptive},
 			modelConcurrency: modelConcurrency{sessions: newSessionLRU(base.model, cfg.kvSessions, 0, fp)},
 		}
+		lm.decideSpec(cfg.spec == "ngram")
 		lm.sessions.SetAdapter(spec.name)
 		if cfg.maxQueue > 0 {
 			lm.queue = scheduler.NewQueue(1, cfg.maxQueue)
@@ -182,7 +183,7 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 	lm := &loadedModel{
 		decisions:        decisionState{head: head},
 		modelIdentity:    modelIdentity{tk: tk, model: model, vocab: mcfg.VocabSize, eosIDs: mcfg.EOSIDs(), name: name, fp: fp, source: spec.path},
-		modelSpecConfig:  modelSpecConfig{sampling: mcfg.Sampling, spec: cfg.spec == "ngram", specAdaptive: cfg.specAdaptive},
+		modelSpecConfig:  modelSpecConfig{sampling: mcfg.Sampling, specAdaptive: cfg.specAdaptive},
 		modelConcurrency: modelConcurrency{sessions: newSessionLRU(model, cfg.kvSessions, 0, fp)},
 	}
 	// --drafter: attach a pretrained block drafter ONCE, here, on the BASE model only. Adapter-bearing requests route down
@@ -195,16 +196,15 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 			return nil, fmt.Errorf("--drafter %q: %w", cfg.drafter, err)
 		}
 	}
-	// --spec ngram: the same startup-refusal rule, for the same reason. The resident branch in
-	// openai.go treats a spec error as "fall back to plain Generate" PER REQUEST, which is right for
-	// a sampler the spec path does not support and wrong for a load-time property: it would leave an
-	// operator who asked for speculation serving every request at 1x with no signal. --drafter needs
-	// no separate check here — NewBlockSpec refuses inside attachBlockDrafter above.
-	if lm.spec {
+	// --spec ngram refuses to start where decode and verify run different kernels, since the engine turns a spec error into plain
+	// decode per request. A model that only cannot speculate starts, and the banner's features line says why (factsOf).
+	// --drafter needs no check here: NewBlockSpec refuses inside attachBlockDrafter above.
+	if cfg.spec == "ngram" {
 		if err := model.SpecDecodeConflict(); err != nil {
 			return nil, fmt.Errorf("--spec ngram: %w", err)
 		}
 	}
+	lm.decideSpec(cfg.spec == "ngram")
 	if clefHead != nil {
 		if tk == nil {
 			return nil, fmt.Errorf("--model %q is a Clef model but has no tokenizer.json: its record encoder tokenizes the schema fragment by fragment", spec.path)

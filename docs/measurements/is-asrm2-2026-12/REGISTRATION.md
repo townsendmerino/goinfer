@@ -26,6 +26,20 @@ reported with both engines' peak host memory beside it. No graded setting, band 
 
 Each cell's four passes stay in one session. Session A may be graded and published first.
 
+## Session C: the two Whisper CPU cells once more
+
+**Added 2026-12-19, 10:20 PST, with session B's readings known** (build `678435ed0`: Whisper small 0.549, BEHIND; Qwen3-ASR 0.991 and large-v3-turbo 0.999, both AMBIGUOUS). The reason is that the code changes after session B: the
+maintainer decided to go back from the encoder that session B measured (#1942's, `8a630e8d7`) to [the build before it](../is-p51-asr-x86-2026-12/fix2-whisper-encoder.md) (`7f6315eac`), which its author measured faster on this box at 32 threads.
+
+- **Cells:** Whisper small, then large-v3-turbo, on the CPU, each goinfer, peer, peer, goinfer. Then one ungraded pass of each at 8 threads. The clips, peers, flags, bands, void rule and stopping rule are those below. It runs once.
+- **Build:** the head of `main` after that change merges, with `whisper_encoder.go` and `whisper_program.go` in `internal/audio/` as they are at `7f6315eac`; the runner stops if they differ.
+- **Expected r:** small 0.64 and turbo 1.4: IS-B6's 0.621 and 0.921 times that build's measured 1.034x and 1.521x. Expected peak host memory: about 1.25 GB and 8.0 GB.
+- **What is published:** session C's two rows become the current Whisper CPU rows whatever they read. Session B's stay beside them, marked with their build.
+- **CPU boost (added 2026-12-19, 13:02 PST, before any cell of session C ran):** every pass needs the kernel's boost setting at 1, as it was in sessions A and B, because another measurement on this box turns it off. The runner only
+  reads the setting: at 0 it does not start. It is recorded before, during and after each pass, and a pass that sees any other value is void and runs once more under the void rule.
+- **Qwen3-ASR is not repeated.** Its row stays session B's if the diff between the two builds leaves its path unchanged; the results say what the diff shows.
+- **Wall time:** about 65 minutes (graded cells 50, 8-thread passes 10, the rest settling), budget 100.
+
 ## The six graded cells, each goinfer, peer, peer, goinfer, in this order
 
 | backend | model | goinfer's precision | the peer's | expected r, from earlier records |

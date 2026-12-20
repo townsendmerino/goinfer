@@ -1,6 +1,7 @@
 package audio
 
 import (
+	"github.com/townsendmerino/aikit/v2/linalg/elem"
 	"math"
 	"math/rand/v2"
 	"runtime"
@@ -8,8 +9,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-
-	"github.com/townsendmerino/aikit/v2/linalg/elem"
 )
 
 // parallelRows must hand every index to exactly one block, whatever the core count or n.
@@ -83,7 +82,7 @@ func TestWhisperWalkBlock_coresKeepTheBits(t *testing.T) {
 			walk := func(procs int) []float32 {
 				runtime.GOMAXPROCS(procs)
 				got := slices.Clone(h)
-				if err := e.walkBlock(WhisperProgram(e.Cfg), ly, got, n, window, new(whisperBuffers)); err != nil {
+				if err := e.walkBlock(WhisperProgram(e.Cfg), ly, got, n, window); err != nil {
 					t.Fatal(err)
 				}
 				return got
@@ -120,7 +119,7 @@ func TestWhisperWalkBlock_concurrentCallsShareNothing(t *testing.T) {
 		for c := range calls {
 			in[c] = rnd(n * D)
 			want[c] = slices.Clone(in[c])
-			if err := e.walkBlock(WhisperProgram(e.Cfg), ly, want[c], n, window, new(whisperBuffers)); err != nil {
+			if err := e.walkBlock(WhisperProgram(e.Cfg), ly, want[c], n, window); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -129,7 +128,7 @@ func TestWhisperWalkBlock_concurrentCallsShareNothing(t *testing.T) {
 			wg.Go(func() {
 				for range rounds {
 					got := slices.Clone(in[c])
-					if err := e.walkBlock(WhisperProgram(e.Cfg), ly, got, n, window, new(whisperBuffers)); err != nil {
+					if err := e.walkBlock(WhisperProgram(e.Cfg), ly, got, n, window); err != nil {
 						t.Error(err)
 						return
 					}

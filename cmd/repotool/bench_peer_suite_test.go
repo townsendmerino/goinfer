@@ -241,7 +241,9 @@ func TestBenchPeerSuite_PreflightOnly(t *testing.T) {
 // recorded rather than re-run) against fake engines, voids each session through an injected probe, and grades what the
 // suite wrote: every decode and first-token record must carry the void, and every graded row must read VOID. The clean
 // case is the control: the same session with no void grades rows that are not VOID. A peer whose server cannot start
-// must still appear, as an error record and an error arm that grade VOID, rather than drop out of the files.
+// must still appear, as an error record and an error arm that grade VOID, rather than drop out of the files. Under
+// process scope the server's own swap decides: system swap growth during the session or by its end is recorded and voids
+// nothing, a server that swapped voids, and a server whose swap was not read falls back to system swap.
 func TestBenchPeerSuite_voidedSessionGradesVoid(t *testing.T) {
 	for _, k := range []string{"BENCH_SWAP_VOID_STOP", "BENCH_SWAP_VOID_MB", "BENCH_SWAPIN_VOID_MB", "BENCH_SWAPOUT_VOID_MB", "BENCH_SWAP_KILL_MB"} {
 		t.Setenv(k, "")
@@ -282,6 +284,15 @@ func TestBenchPeerSuite_voidedSessionGradesVoid(t *testing.T) {
 		}
 	}
 
+	// serverMem reads every server as one process with the given swap; hasSwap false is a machine that cannot read it.
+	serverMem := func(swapKB int64, hasSwap bool) func(string) bpMemSource {
+		return func(string) bpMemSource {
+			return bpMemSource{HostKind: bpMemHostLinux, HasSwap: hasSwap,
+				Tree:     func(root int) []bpProc { return []bpProc{{PID: root, Name: "server"}} },
+				HostPeak: func(int) (int64, int64, bool) { return 1024, swapKB, true }}
+		}
+	}
+
 	cases := []struct {
 		name     string
 		swap     func() *bpSwapWatch
@@ -289,11 +300,17 @@ func TestBenchPeerSuite_voidedSessionGradesVoid(t *testing.T) {
 		wantVoid string
 		// peerFails replaces the peer's server with one that cannot start: its session writes no records of its own.
 		peerFails bool
+		// mem, when set, runs the case under process scope with this per-process reading; nil is system scope.
+		mem func(string) bpMemSource
 	}{
-		{"clean", cleanSwap, cleanMachine, "", false},
-		{"swapDuringSession", growingSwap, cleanMachine, "swap grew +500.0 MB", false},
-		{"endOfCellCheck", cleanSwap, endSwap(), "swap grew +500.0 MB", false},
-		{"peerServerFails", cleanSwap, cleanMachine, "", true},
+		{"clean", cleanSwap, cleanMachine, "", false, nil},
+		{"swapDuringSession", growingSwap, cleanMachine, "swap grew +500.0 MB", false, nil},
+		{"endOfCellCheck", cleanSwap, endSwap(), "swap grew +500.0 MB", false, nil},
+		{"peerServerFails", cleanSwap, cleanMachine, "", true, nil},
+		{"processScopeSystemSwapDuringSession", growingSwap, cleanMachine, "", false, serverMem(0, true)},
+		{"processScopeSystemSwapAtEnd", cleanSwap, endSwap(), "", false, serverMem(0, true)},
+		{"processScopeServerSwapped", cleanSwap, cleanMachine, "server VmSwap grew to 12.0 MiB", false, serverMem(12<<10, true)},
+		{"processScopeServerSwapUnread", growingSwap, cleanMachine, "swap grew +500.0 MB", false, serverMem(0, false)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -306,6 +323,9 @@ func TestBenchPeerSuite_voidedSessionGradesVoid(t *testing.T) {
 			cfg.StopSettle = 0
 			cfg.Probes.Swap = tc.swap
 			cfg.Probes.Machine = tc.machine
+			if tc.mem != nil {
+				cfg.SwapScope, cfg.Probes.Mem = "process", tc.mem
+			}
 			if tc.peerFails {
 				cfg.Llamacpp = filepath.Join(dir, "no-such-llama-server")
 			}
@@ -347,7 +367,11 @@ func TestBenchPeerSuite_voidedSessionGradesVoid(t *testing.T) {
 					}
 					continue
 				}
-				sv, _ := bpgObj(bpgObj(r["counts"])["swap"])["swap_void"].(string)
+				swapRec := bpgObj(bpgObj(r["counts"])["swap"])
+				sv, _ := swapRec["swap_void"].(string)
+				if tc.name == "processScopeSystemSwapDuringSession" && swapRec["swap_growth_mb"] != 500.0 {
+					t.Errorf("decode record %v/%v: swap_growth_mb %v, want the system growth kept as context", r["engine"], r["depth"], swapRec["swap_growth_mb"])
+				}
 				if tc.wantVoid == "" && sv != "" {
 					t.Errorf("decode record %v/%v: swap_void %q on a clean session", r["engine"], r["depth"], sv)
 				}

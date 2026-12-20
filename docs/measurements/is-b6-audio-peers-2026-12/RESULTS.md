@@ -3,7 +3,7 @@
 Run on the night of 2026-12-17/18 under [`REGISTRATION.md`](REGISTRATION.md), with the harness [`README.md`](README.md) describes. Graded
 by `grade.py`, unchanged; its output is [`raw/grade.txt`](raw/grade.txt).
 
-**Superseded on CUDA, 2026-12-18:** the three graded CUDA cells were measured again after the speed work, and read 0.369 (Whisper small), 0.680 (large-v3-turbo) and 1.720 (Qwen3-ASR, AHEAD):
+**Superseded, 2026-12-18/19:** the six graded cells were measured again after the speed work. CUDA: 0.369 (Whisper small), 0.680 (large-v3-turbo) and 1.720 (Qwen3-ASR, AHEAD). CPU: 0.549, 0.999 and 0.991, in the same order:
 [`../is-asrm2-2026-12/RESULTS.md`](../is-asrm2-2026-12/RESULTS.md). This page stays as measured.
 
 **Answer.** goinfer build `1e7eb2e20` is **BEHIND** in all six graded cells. On CUDA it runs at 0.25 of whisper.cpp's speed on
