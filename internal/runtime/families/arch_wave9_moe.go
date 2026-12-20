@@ -13,6 +13,9 @@ var olmoeTensorSchema = func() archparts.TensorSchema {
 	s.QNorm = "self_attn.q_norm.weight"
 	s.KNorm = "self_attn.k_norm.weight"
 	s.Router = "mlp.gate.weight"
+	s.ExpertGate = "mlp.experts.%d.gate_proj.weight"
+	s.ExpertUp = "mlp.experts.%d.up_proj.weight"
+	s.ExpertDown = "mlp.experts.%d.down_proj.weight"
 	return s
 }()
 
@@ -22,6 +25,9 @@ var dots1TensorSchema = func() archparts.TensorSchema {
 	s.KNorm = "self_attn.k_norm.weight"
 	s.Router = "mlp.gate.weight"
 	s.RouterBias = "mlp.gate.e_score_correction_bias"
+	s.ExpertGate = "mlp.experts.%d.gate_proj.weight"
+	s.ExpertUp = "mlp.experts.%d.up_proj.weight"
+	s.ExpertDown = "mlp.experts.%d.down_proj.weight"
 	s.SharedGate = "mlp.shared_experts.gate_proj.weight"
 	s.SharedUp = "mlp.shared_experts.up_proj.weight"
 	s.SharedDown = "mlp.shared_experts.down_proj.weight"
@@ -33,6 +39,9 @@ var hunyuanMoeTensorSchema = func() archparts.TensorSchema {
 	s.QNorm = "self_attn.query_layernorm.weight"
 	s.KNorm = "self_attn.key_layernorm.weight"
 	s.Router = "mlp.gate.wg.weight"
+	s.ExpertGate = "mlp.experts.%d.gate_proj.weight"
+	s.ExpertUp = "mlp.experts.%d.up_proj.weight"
+	s.ExpertDown = "mlp.experts.%d.down_proj.weight"
 	s.SharedGate = "mlp.shared_mlp.gate_proj.weight"
 	s.SharedUp = "mlp.shared_mlp.up_proj.weight"
 	s.SharedDown = "mlp.shared_mlp.down_proj.weight"
