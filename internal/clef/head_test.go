@@ -3,6 +3,7 @@ package clef
 import (
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"math"
 	"os"
 	"path/filepath"
@@ -93,7 +94,7 @@ func TestHead_matchesReference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const hs = 4096
+	hs := head.Cfg.HiddenSize
 	worstP, worstL := 0.0, 0.0
 	for _, it := range items {
 		hflat := readF32(t, filepath.Join(gdir, it.Tag+".hidden.f32"), it.N*hs)
@@ -146,10 +147,12 @@ func TestLoadHead_refusesWhatItWasNotVerifiedAgainst(t *testing.T) {
 		}
 	}
 	for name, cfg := range map[string]string{
-		"unknown key": `{"hidden_size":4096,"width":1024,"routing_layers":2,"layers":4,"heads":16,"feedforward":4096,"dropout":0.1}`,
-		"missing key": `{"hidden_size":4096,"width":1024,"routing_layers":2,"layers":4,"heads":16}`,
-		"bad heads":   `{"hidden_size":4096,"width":1000,"routing_layers":2,"layers":4,"heads":16,"feedforward":4096}`,
-		"zero layers": `{"hidden_size":4096,"width":1024,"routing_layers":0,"layers":4,"heads":16,"feedforward":4096}`,
+		"unknown key":      `{"hidden_size":4096,"width":1024,"routing_layers":2,"layers":4,"heads":16,"feedforward":4096,"activation":"silu"}`,
+		"missing key":      `{"hidden_size":4096,"width":1024,"routing_layers":2,"layers":4,"heads":16}`,
+		"bad heads":        `{"hidden_size":4096,"width":1000,"routing_layers":2,"layers":4,"heads":16,"feedforward":4096}`,
+		"zero layers":      `{"hidden_size":4096,"width":1024,"routing_layers":0,"layers":4,"heads":16,"feedforward":4096}`,
+		"negative dropout": `{"hidden_size":2048,"width":1024,"routing_layers":2,"layers":4,"heads":16,"feedforward":4096,"dropout":-0.1}`,
+		"dropout one":      `{"hidden_size":2048,"width":1024,"routing_layers":2,"layers":4,"heads":16,"feedforward":4096,"dropout":1.0}`,
 	} {
 		write(cfg)
 		if _, err := LoadHead(dir); err == nil {
@@ -236,5 +239,85 @@ func TestLoadHead_rejectsOutOfRangeConfig(t *testing.T) {
 				t.Fatalf("LoadHead(%s) err = %v, want out-of-range error", tc.name, err)
 			}
 		})
+	}
+}
+
+func TestLoadHead_acceptsClef2DropoutAndWidth(t *testing.T) {
+	// 1. Clef 2 production config (hidden_size 2048, dropout 0.1) passes config validation
+	// and reaches joint_head.safetensors open (no config error).
+	cfgDir := t.TempDir()
+	clef2Cfg := `{"dropout":0.1,"feedforward":4096,"heads":16,"hidden_size":2048,"layers":4,"routing_layers":2,"width":1024}`
+	if err := os.WriteFile(filepath.Join(cfgDir, "joint_head_config.json"), []byte(clef2Cfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadHead(cfgDir); err == nil || !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("Clef 2 config: LoadHead err = %v, want os.ErrNotExist on missing safetensors", err)
+	}
+
+	// 2. Adding "dropout": 0.1 to the committed tiny head loads cleanly and is inert at inference.
+	baseHead, err := LoadHead("testdata/tiny")
+	if err != nil {
+		t.Fatalf("LoadHead(testdata/tiny): %v", err)
+	}
+	dropDir := t.TempDir()
+	rawCfg, err := os.ReadFile("testdata/tiny/joint_head_config.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(rawCfg, &m); err != nil {
+		t.Fatal(err)
+	}
+	m["dropout"] = 0.1
+	withDrop, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dropDir, "joint_head_config.json"), withDrop, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	weights, err := os.ReadFile("testdata/tiny/joint_head.safetensors")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dropDir, "joint_head.safetensors"), weights, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dropHead, err := LoadHead(dropDir)
+	if err != nil {
+		t.Fatalf("LoadHead(with dropout): %v", err)
+	}
+	if dropHead.Cfg.Dropout != 0.1 {
+		t.Fatalf("Dropout = %v, want 0.1", dropHead.Cfg.Dropout)
+	}
+	hs := baseHead.Cfg.HiddenSize
+	hidden := make([][]float32, 6)
+	for i := range hidden {
+		hidden[i] = make([]float32, hs)
+		for j := range hidden[i] {
+			hidden[i][j] = float32(i*hs+j) * 0.01
+		}
+	}
+	ids := []int{1, 2, 3, 4, 5, 6}
+	qs := []Question{{ID: "q", Type: TypeNoul, QuestionSpan: [2]int{1, 2}, OptionSpans: [][2]int{{2, 4}, {4, 6}}, OptionIDs: []string{"true", "false"}}}
+	lm := func(id int) ([]float32, error) {
+		r := make([]float32, hs)
+		for j := range r {
+			r[j] = float32(id+j) * 0.005
+		}
+		return r, nil
+	}
+	l1, err := baseHead.Forward(hidden, ids, qs, lm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l2, err := dropHead.Forward(hidden, ids, qs, lm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range l1[0] {
+		if l1[0][i] != l2[0][i] {
+			t.Fatalf("dropout changed inference logit[%d]: %v vs %v", i, l1[0][i], l2[0][i])
+		}
 	}
 }

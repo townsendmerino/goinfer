@@ -7,8 +7,10 @@ import (
 	"github.com/townsendmerino/goinfer/decoder"
 )
 
-// Model is the whole Clef decision pipeline: the record encoder, the backbone (a plain qwen3_5 model: the release's adapters are merged,
-// docs/measurements/decisions-d10-clef-2026-10-02.md), and the joint head. One backbone pass scores every question of the request.
+// Model is the whole Clef decision pipeline: the record encoder, the backbone (a plain qwen3_5 model for Clef 1 or
+// qwen4_moe for Clef 2: the release's adapters are merged, docs/measurements/decisions-d10-clef-2026-10-02.md), and the
+// joint head. One backbone pass scores every question of the request. On qwen4_moe, PromptHiddenAll returns the
+// FinalMixer-collapsed [HiddenSize] vector per position (matching Qwen4MoeTextModel's last_hidden_state).
 type Model struct {
 	backbone  *decoder.Model
 	head      *Head
