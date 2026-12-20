@@ -48,7 +48,7 @@ func (r *cudaResident) nativeMissesEligible() bool {
 			w   *cudaWQ
 			per int
 		}{{&L.expGU, 2}, {&L.expDown, 1}} {
-			if L.expCache == nil || !s.w.native || s.w.giw == nil || s.w.giw.per != s.per || len(s.w.hostScale) != r.nE {
+			if L.expCache == nil || !s.w.native || s.w.giw == nil || s.w.giw.per != s.per || len(s.w.giw.scale) != r.nE {
 				return false
 			}
 		}
@@ -89,7 +89,7 @@ func (r *cudaResident) initNativeMisses() error {
 
 // nativeExpert views member i of expert e in a native stack: the mapped blocks with the expert's output scale.
 func nativeExpert(w *cudaWQ, nE, e, i int) (linalg.WeightMat, error) {
-	return linalg.WrapGGML(linalg.Kind(w.kind), w.giw.w[e*w.giw.per+i].Bytes(), w.N/nE/w.giw.per, w.K, w.hostScale[e])
+	return linalg.WrapGGML(linalg.Kind(w.kind), w.giw.w[e*w.giw.per+i].Bytes(), w.N/nE/w.giw.per, w.K, w.giw.scale[e])
 }
 
 // startNativeExpert computes expert e of layer L for rank j on its own goroutine, and queues its copy into slot.

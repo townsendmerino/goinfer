@@ -38,3 +38,15 @@ kept, the result recorded here, and nothing merges without a maintainer decision
 **Stopping.** One run per cell; a void run is repeated once. No cell is added after reading these.
 
 **Not claimed:** other hosts, other models, throughput with several requests at once.
+
+### Amendment (2026-12-19 16:53 PST, after the tiny model ran and before any cell on the real one)
+
+**F1's 1e-4 bar was wrong, and is replaced.** The first build failed it: logits up to 1.05e-2 from the card's. The path was not at fault. The card alone, with each input element moved
+one unit in the last place, drifts by up to 1.15e-2 on this model, because its int8 rounding steps turn a 1e-7 difference into a whole step. The card could not have passed the bar
+against itself. F1 is now, on the tiny model:
+- each CPU expert output compared is within relative L2 5e-6 of the card's own kernel on the same input, reading the slot the copy filled (33 compared);
+- logits within twice the nudged card's worst drift, and greedy tokens equal;
+- the CPU computes exactly the experts a copy of the cache predicts. A visit's misses are counted when it starts: the first version of the test also counted an expert an earlier rank of the same visit had evicted.
+
+It passes (5.3e-7 at worst while debugging; logits 1.05e-2 against 1.11e-2) and fails with each of five planted faults: CPU rows never added, the wrong expert copied, a weight 0.1% off, wrong activation constants, the path off.
+The merge bar, F2' and the cells are unchanged. The cells run as `run.sh` in this folder.

@@ -15,7 +15,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unsafe"
 
+	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/moecache"
@@ -684,8 +686,8 @@ func TestInkling2_cudaNativeExperts(t *testing.T) {
 
 // TestMoECPUMisses_inkling2MatchesTheCard loads the tiny Inkling 2 whose experts are all native blocks with fewer slots (2) than
 // experts (8) and the CPU-miss option on. With the CPU taking the visits of two misses (the default), then every miss, the CPU
-// computes exactly those experts, each position's logits agree with the card's to rounding and the greedy token is the same. The
-// hits read slots the CPU path filled. A load whose down experts are int4 cannot use the option and says so.
+// computes exactly those experts; each output compared agrees with the card's kernel on the same input and slot; the logits stay within
+// twice the drift of the card with its input nudged; and the greedy token is the same. A load whose down experts are int4 cannot use the option and says so.
 func TestMoECPUMisses_inkling2MatchesTheCard(t *testing.T) {
 	requireCUDADevice(t)
 	const src = "../../decoder/testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf"
@@ -723,6 +725,45 @@ func TestMoECPUMisses_inkling2MatchesTheCard(t *testing.T) {
 		t.Fatalf("Options.MoECPUMisses: CPU path on %v, log %q; want it on and named", r.cpu.on, log)
 	}
 	ids := []int{3, 17, 42, 5, 88, 23, 23, 61, 7, 70, 11, 54, 2, 33, 80, 19}
+	nudge := false // the null arm: every input element one unit in the last place up
+	// checkRows compares the last visit's CPU rows with what the card's kernel makes of the same input from the slots the copies filled.
+	checkRows := func(pos int) (rows int) {
+		ik := r.ink
+		if err := r.do(func() error {
+			if err := r.stream.Sync(); err != nil {
+				return err
+			}
+			if err := r.dmaQ.Sync(); err != nil {
+				return err
+			}
+			L := &r.layers[len(r.layers)-1]
+			for j := range r.topK {
+				if !r.cpu.mask[j] {
+					continue
+				}
+				rows++
+				cpu := slices.Clone(unsafe.Slice((*float32)(unsafe.Pointer(&r.cpu.nat.rows.Bytes()[4*j*r.hidden])), r.hidden))
+				if err := r.runNativeBatch(&L.expGU, &L.expDown, r.cpu.nat.slots.Buffer(), 1, uint32(j)); err != nil {
+					return err
+				}
+				if err := r.stream.Sync(); err != nil {
+					return err
+				}
+				card := make([]float32, r.hidden)
+				if err := gpu.Download(ik.moeDown.At(4*j*r.hidden), card); err != nil {
+					return err
+				}
+				if d := relL2(cpu, card); d > 5e-6 {
+					t.Errorf("position %d rank %d: the CPU's expert output is relative L2 %.3g from the card's on the same input, over 5e-6", pos, j, d)
+				}
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+	rows := 0
 	run := func(min int) (out [][]float32, want uint64) { // min 0: the card alone
 		if !r.SetCPUMissesForTest(min > 0) {
 			t.Fatal("SetCPUMissesForTest refused this load")
@@ -737,21 +778,36 @@ func TestMoECPUMisses_inkling2MatchesTheCard(t *testing.T) {
 		}
 		r.SetRouteRecordForTest(func(layer int, routed []uint32) { // the count an independent copy of the cache predicts
 			var misses uint64
+			missing := 0
 			for _, e := range routed {
+				if !caches[layer].Resident(e) {
+					missing++
+				}
+			}
+			for _, e := range routed { // an earlier rank can evict a later one's expert, so a visit can copy more than it was missing
 				if _, hit := caches[layer].Admit(e); !hit {
 					misses++
 				}
 			}
-			if min > 0 && misses >= uint64(min) {
+			if min > 0 && missing >= min {
 				want += misses
 			}
 		})
 		defer r.SetRouteRecordForTest(nil)
 		r.Reset()
 		for i, id := range ids {
-			l, err := r.Forward(m.EmbedResidentForTest(id), i)
+			in := slices.Clone(m.EmbedResidentForTest(id))
+			for k := range in {
+				if nudge {
+					in[k] = math.Nextafter32(in[k], float32(math.Inf(1)))
+				}
+			}
+			l, err := r.Forward(in, i)
 			if err != nil {
 				t.Fatalf("min %d position %d: %v", min, i, err)
+			}
+			if min > 0 {
+				rows += checkRows(i)
 			}
 			out = append(out, slices.Clone(l))
 		}
@@ -761,23 +817,32 @@ func TestMoECPUMisses_inkling2MatchesTheCard(t *testing.T) {
 	if r.cpu.experts != 0 {
 		t.Fatalf("the CPU computed %d experts with the path off", r.cpu.experts)
 	}
-	for _, min := range []int{nativeMissMin, 1} {
-		got, want := run(min)
-		if r.cpu.experts != want || want == 0 {
-			t.Errorf("min %d: the CPU computed %d experts, want %d (more than 0)", min, r.cpu.experts, want)
-		}
-		var worst float64
+	worst := func(got [][]float32) (w float64) {
 		for i := range card {
-			rel := relL2(got[i], card[i])
-			worst = max(worst, rel)
-			if rel > 1e-4 {
-				t.Errorf("min %d position %d: logits differ by relative L2 %.3g, over 1e-4", min, i, rel)
-			}
+			w = max(w, relL2(got[i], card[i]))
+		}
+		return w
+	}
+	nudge = true
+	moved, _ := run(0)
+	nudge = false
+	null := worst(moved) // this model's int8 steps turn one unit in the last place into this much
+	for _, min := range []int{nativeMissMin, 1} {
+		rows = 0
+		got, want := run(min)
+		if r.cpu.experts != want || want == 0 || rows == 0 {
+			t.Errorf("min %d: the CPU computed %d experts, want %d (more than 0); %d rows compared", min, r.cpu.experts, want, rows)
+		}
+		w := worst(got)
+		if w > 2*null {
+			t.Errorf("min %d: logits differ by relative L2 %.3g, over twice the %.3g of the card with its input nudged", min, w, null)
+		}
+		for i := range card {
 			if a, b := hostArgmax(card[i]), hostArgmax(got[i]); a != b {
 				t.Errorf("min %d position %d: greedy token %d on the card, %d with the CPU path", min, i, a, b)
 			}
 		}
-		t.Logf("min %d: %d experts computed on the CPU over %d positions; worst relative L2 %.3g", min, r.cpu.experts, len(ids), worst)
+		t.Logf("min %d: %d experts computed on the CPU over %d positions, %d rows compared; worst logits %.3g (nudged card %.3g)", min, r.cpu.experts, len(ids), rows, w, null)
 	}
 }
 

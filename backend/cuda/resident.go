@@ -120,8 +120,6 @@ type cudaWQ struct {
 	// output scale by expert id, and perExpertS is 0 (native_experts.go).
 	native   bool
 	outScale Buffer
-	// hostScale is outScale's host copy.
-	hostScale []float32
 }
 
 // giwStack is a C' expert stack's members in the model's .giw mapping: member i's canonical nibbles w[i] and f16 scales s[i]. Expert
@@ -129,6 +127,8 @@ type cudaWQ struct {
 type giwStack struct {
 	w, s []*gpu.MappedHostBuffer
 	per  int
+	// scale is a native stack's output scale by expert id, cudaWQ.outScale's host copy; nil for the .giw's own packing.
+	scale []float32
 }
 
 // hostSourced reports whether w is a C' expert stack: its slots fill from a host copy or from the .giw mapping.
