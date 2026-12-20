@@ -459,7 +459,7 @@ func (r *resident) encodeGemma4FFNRows(e *Encoder, l int, L *residLayer, B int) 
 		}
 		x := f32(b.xB, m, H)
 		e.Dispatch(r.pGemv, H*32, 32, L.dW, L.dS, b.dqB.At(src*w), b.dScB.At(4*src), r.dO, L.uFFNI) // down into scratch
-		e.Dispatch(r.pRmsF32, tgReduceNorm, tgReduceNorm, r.dO, L.postMLPNorm, r.uH, r.uEps, r.uAddOne)
+		e.Dispatch(r.pRmsF32, tgReduceNorm, tgReduceNorm, r.dO, L.postMLPNorm, r.uH, r.uPostEps, r.uAddOne)
 		e.Dispatch(r.pRes, H, 256, x, r.dO)
 	}
 }
@@ -1070,14 +1070,7 @@ func (r *resident) logitTransform() bool {
 func (r *resident) transformedRow(raw []float32) []float32 {
 	row := make([]float32, r.V)
 	copy(row, raw)
-	if r.finalSoftcap > 0 {
-		softcapParallel(row, r.finalSoftcap)
-	}
-	if r.logitScale != 0 && r.logitScale != 1 {
-		for i := range row {
-			row[i] *= r.logitScale
-		}
-	}
+	r.transformLogits(row)
 	return row
 }
 

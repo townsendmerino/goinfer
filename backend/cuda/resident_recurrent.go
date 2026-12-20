@@ -150,7 +150,7 @@ func (r *cudaResident) deltaNetMixer(Ly *cudaLayer, l int) error {
 		if e := r.doG(Ly.dnOut, r.dnGq, r.dnGSc, nullBias, r.oO, 0); e != nil {
 			return e
 		}
-		if e := r.normF32(r.oO, Ly.postAttnNorm); e != nil {
+		if e := r.normPostF32(r.oO, Ly.postAttnNorm); e != nil {
 			return e
 		}
 		return r.launch(r.fRes, g1cfg(r.hidden, 256), Arg(r.x), Arg(r.oO), gpu.ArgValue(int32(r.hidden)))

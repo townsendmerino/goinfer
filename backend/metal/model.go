@@ -383,6 +383,7 @@ type resident struct {
 	mropeAxis                                                  Buffer
 	x, aq, aSc, ctx, cq, cSc, oO, mq, mSc, dq, dSc, dO, logits Buffer
 	invf, uH, uI, uNH, uScale, uEps                            Buffer
+	uPostEps                                                   Buffer // the post-attention and post-MLP norms' epsilon (decodeShape.postNormEps)
 	uPos, uNKeys, uRopePos, uQTempScale                        Buffer
 	uAct, uAddOne, uWindow, uZero, vNormUnit                   Buffer
 	uLNHasBias                                                 Buffer

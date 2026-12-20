@@ -5,9 +5,11 @@ package cuda
 import (
 	"context"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/testassets"
 )
 
 // TestOlmo3ResidentSmokeCUDA and TestOlmoHybridResidentSmokeCUDA are G5's FeatPostOnlyNorm +
@@ -127,5 +129,89 @@ func testOlmoFamilyResidentSmokeCUDA(t *testing.T, ckpt string) {
 		}
 		t.Logf("batched prefill of %d tokens matches per-token (recurrent=%v): argmax %d, cosine %.7f",
 			ntok, cr.dnet != nil, argmax(got), cs)
+	}
+}
+
+// TestMuseGlimmerResidentParityCUDA is CUDA's TestMuseGlimmerResidentParityMetal: Muse Glimmer resident against the CPU at the
+// same quant, token by token and through ForwardN, on testassets.WriteMuseGlimmerScaled's copy of muse-glimmer-tiny. It is the
+// gate on the second epsilon (FeatPostNormEps): with rms_norm_eps planted on the post-attention and post-MLP norms both paths
+// must fall under the bar. The plant is set before the first forward, so no captured graph holds the as-built epsilon. It also
+// holds the order of the logit scale and the softcap (transformLogits), and that the attention output gate keeps the family
+// off the batched prefill. KV precision is the default, f32 for this family on CUDA, as the CPU's is.
+func TestMuseGlimmerResidentParityCUDA(t *testing.T) {
+	requireCUDADevice(t)
+	const n, bar, plantMargin = 16, 0.99999, 0.002
+	fixture := t.TempDir()
+	if err := testassets.WriteMuseGlimmerScaled(fixture, "../../decoder/testdata/muse-glimmer-tiny"); err != nil {
+		t.Fatal(err) // the source fixture is committed
+	}
+	for _, quant := range []string{"int4", "int8int8"} {
+		t.Run(quant, func(t *testing.T) {
+			cpu, err := decoder.Load(fixture, decoder.Options{Backend: "cpu", Quant: quant})
+			if err != nil {
+				t.Fatalf("load cpu: %v", err)
+			}
+			defer cpu.Close()
+			_, _, _, _, _, _, vocab := cpu.Dims()
+			cache := cpu.NewCache(n)
+			want := make([][]float32, n)
+			for i := range n {
+				lg, err := cpu.ForwardForTest((i*29+5)%vocab, cache)
+				if err != nil {
+					t.Fatalf("cpu forward[%d]: %v", i, err)
+				}
+				want[i] = slices.Clone(lg)
+			}
+			// worst is a fresh resident's worst cosine against the CPU, token by token and through ForwardN.
+			worst := func(plant bool) (step, batch float64) {
+				m, err := decoder.Load(fixture, decoder.Options{Backend: "cuda", Quant: quant})
+				if err != nil {
+					t.Fatalf("load cuda: %v", err)
+				}
+				defer m.Close()
+				r := mustResident(t, m)
+				if r.postEps == r.eps || r.postEps != 1e-8 {
+					t.Fatalf("the resident holds no post-norm epsilon of its own (norm %g, post %g)", r.eps, r.postEps)
+				}
+				if r.prefillFlagsDecline() == nil {
+					t.Error("the batched prefill admits the model; it has no attention output gate")
+				}
+				if plant {
+					r.postEps = r.eps
+				}
+				embs := make([][]float32, n)
+				for i := range n {
+					embs[i] = m.EmbedResidentForTest((i*29 + 5) % vocab)
+				}
+				step, batch = 1, 1
+				for i := range n {
+					got, err := r.Forward(embs[i], i)
+					if err != nil {
+						t.Fatalf("cuda forward[%d]: %v", i, err)
+					}
+					step = math.Min(step, cosineF32(got, want[i]))
+				}
+				r.Reset()
+				rows, err := r.ForwardN(embs, 0)
+				if err != nil || len(rows) != n {
+					t.Fatalf("cuda ForwardN: %d rows, %v", len(rows), err)
+				}
+				for i := range rows {
+					batch = math.Min(batch, cosineF32(rows[i], want[i]))
+				}
+				return step, batch
+			}
+			step, batch := worst(false)
+			t.Logf("%s: worst cosine against the CPU %.9f token by token, %.9f through ForwardN", quant, step, batch)
+			if !(step >= bar && batch >= bar) {
+				t.Errorf("outside the bar %g: %.9f token by token, %.9f through ForwardN", bar, step, batch)
+			}
+			step, batch = worst(true)
+			t.Logf("planted rms_norm_eps on the post norms: %.6f token by token, %.6f through ForwardN", step, batch)
+			if !(step < bar-plantMargin && batch < bar-plantMargin) {
+				t.Errorf("the post norms at rms_norm_eps read %.6f and %.6f, not under the bar %g by %g: the test does not see it",
+					step, batch, bar, plantMargin)
+			}
+		})
 	}
 }

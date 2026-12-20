@@ -322,7 +322,7 @@ func (r *resident) encodeDeltaNetCoreOn(e *Encoder, L *residLayer, x, win, state
 	e.Dispatch(r.pQv, 256, 256, r.dnGated, r.dnGq, r.dnGSc, r.uDnValueDim)
 	if r.sandwich {
 		e.DispatchTG(r.pSA, r.H*32, 256, dp.valueDim*2, D.outW, D.outS, r.dnGq, r.dnGSc, r.oO, r.uDnValueDim)
-		e.Dispatch(r.pRmsF32, tgReduceNorm, tgReduceNorm, r.oO, L.postAttnNorm, r.uH, r.uEps, r.uAddOne)
+		e.Dispatch(r.pRmsF32, tgReduceNorm, tgReduceNorm, r.oO, L.postAttnNorm, r.uH, r.uPostEps, r.uAddOne)
 		e.Dispatch(r.pRes, r.H, 256, x, r.oO)
 		return
 	}

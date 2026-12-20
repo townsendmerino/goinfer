@@ -223,7 +223,7 @@ func (r *resident) encodeFFNWalk(e *Encoder, st layerStep, l int, L *residLayer,
 				continue
 			}
 			if ffnWalkPlantForTest != ffnWalkPlantDropPostNorm {
-				e.Dispatch(r.pRmsF32, tgReduceNorm, tgReduceNorm, r.dO, L.postMLPNorm, r.uH, r.uEps, r.uAddOne)
+				e.Dispatch(r.pRmsF32, tgReduceNorm, tgReduceNorm, r.dO, L.postMLPNorm, r.uH, r.uPostEps, r.uAddOne)
 			}
 		case program.OpFFN:
 			switch o.FFN.Form {

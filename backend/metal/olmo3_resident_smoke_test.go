@@ -12,6 +12,7 @@ import (
 
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
+	"github.com/townsendmerino/goinfer/internal/testassets"
 )
 
 // TestOlmo3ResidentSmokeMetal is the smoke gate for FeatPostOnlyNorm + FeatQKNormWhole: the model goes resident, no logit of a 24-token decode or of the batched prefill is NaN, and the prefill is batched.
@@ -284,5 +285,101 @@ func testOlmoFamilyResidentSmoke(t *testing.T, ckpt, quant string) {
 			}
 		}
 		t.Logf("Olmo 3 batched prefill succeeded with %d tokens", ntok)
+	}
+}
+
+// TestMuseGlimmerResidentParityMetal holds Muse Glimmer resident on Metal to the CPU at the same quant, token by token and
+// through ForwardN, over four times its sliding window. It is the gate on the second epsilon (FeatPostNormEps): the
+// post-attention and post-MLP norms run at post_norm_eps, and with rms_norm_eps planted there both paths must fall under the
+// bar. It also holds the order of the logit scale and the softcap (transformLogits), which this family alone has both of.
+// It runs on testassets.WriteMuseGlimmerScaled's copy of muse-glimmer-tiny, since on the committed fixture the sublayer
+// outputs dwarf both epsilons. The CPU keeps an f32 KV cache, so the f32 cells are held tighter than the default f16 ones.
+// The attention output gate keeps the family off the batched prefill, which is checked too.
+func TestMuseGlimmerResidentParityMetal(t *testing.T) {
+	const n, plantMargin = 16, 0.002
+	fixture := t.TempDir()
+	if err := testassets.WriteMuseGlimmerScaled(fixture, "../../decoder/testdata/muse-glimmer-tiny"); err != nil {
+		t.Fatal(err) // the source fixture is committed
+	}
+	for _, tc := range []struct {
+		quant, kv string
+		bar       float64
+	}{
+		{"int4", "f32", 0.99999}, {"int8int8", "f32", 0.99999},
+		{"int4", "f16", 0.997}, {"int8int8", "f16", 0.998},
+	} {
+		quant, bar := tc.quant, tc.bar
+		t.Run(quant+"_kv"+tc.kv, func(t *testing.T) {
+			cpu, err := decoder.Load(fixture, decoder.Options{Backend: "cpu", Quant: quant})
+			if err != nil {
+				t.Fatalf("load cpu: %v", err)
+			}
+			defer cpu.Close()
+			m, err := decoder.Load(fixture, decoder.Options{Backend: "metal", Quant: quant, KVPrecision: tc.kv})
+			if err != nil {
+				t.Fatalf("load metal: %v", err)
+			}
+			defer m.Close()
+			a, ok := m.ResidentForwardForTest().(*metalResident)
+			if !ok || a == nil {
+				t.Fatalf("not resident on metal: %s", m.ResidentDecline())
+			}
+			r := a.r
+			if r.uPostEps == r.uEps || r.uPostEps.Floats()[0] != 1e-8 || m.NormEps() == 1e-8 {
+				t.Fatalf("the resident holds no post-norm epsilon of its own (model norm %g, fixture post 1e-8)", m.NormEps())
+			}
+			if r.prefillOK {
+				t.Error("prefillOK is true; the batched prefill has no attention output gate")
+			}
+
+			_, _, _, _, _, _, vocab := cpu.Dims()
+			cache := cpu.NewCache(n)
+			embs, want := make([][]float32, n), make([][]float32, n)
+			for i := range n {
+				tok := (i*29 + 5) % vocab
+				lg, err := cpu.ForwardForTest(tok, cache)
+				if err != nil {
+					t.Fatalf("cpu forward[%d]: %v", i, err)
+				}
+				want[i] = slices.Clone(lg)
+				embs[i] = m.EmbedResidentForTest(tok)
+			}
+			// worst is the worst cosine against the CPU, token by token and through ForwardN.
+			worst := func() (step, batch float64) {
+				step, batch = 1, 1
+				a.Reset()
+				for i := range n {
+					got, err := a.Forward(embs[i], i)
+					if err != nil {
+						t.Fatalf("metal forward[%d]: %v", i, err)
+					}
+					step = math.Min(step, cosF(got, want[i]))
+				}
+				a.Reset()
+				rows, err := a.ForwardN(embs, 0)
+				if err != nil || len(rows) != n {
+					t.Fatalf("metal ForwardN: %d rows, %v", len(rows), err)
+				}
+				for i := range rows {
+					batch = math.Min(batch, cosF(rows[i], want[i]))
+				}
+				return step, batch
+			}
+			step, batch := worst()
+			t.Logf("%s, %s KV: worst cosine against the CPU %.9f token by token, %.9f through ForwardN", quant, tc.kv, step, batch)
+			if !(step >= bar && batch >= bar) {
+				t.Errorf("outside the bar %g: %.9f token by token, %.9f through ForwardN", bar, step, batch)
+			}
+
+			saved := r.uPostEps
+			r.uPostEps = r.uEps
+			defer func() { r.uPostEps = saved }()
+			step, batch = worst()
+			t.Logf("planted rms_norm_eps on the post norms: %.6f token by token, %.6f through ForwardN", step, batch)
+			if !(step < bar-plantMargin && batch < bar-plantMargin) {
+				t.Errorf("the post norms at rms_norm_eps read %.6f and %.6f, not under the bar %g by %g: the test does not see it",
+					step, batch, bar, plantMargin)
+			}
+		})
 	}
 }

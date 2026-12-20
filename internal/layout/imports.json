@@ -2158,6 +2158,7 @@
       "internal/runtime/mem/probe",
       "internal/runtime/program",
       "internal/runtime/whisper",
+      "internal/testassets",
       "internal/testgate",
       "internal/vision",
       "internal/wrappedupload",
