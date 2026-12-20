@@ -81,7 +81,7 @@ func (q *Qwen3Tower) Features(pv []float32, grid [3]int) ([]float32, error) {
 // Qwen3TowerFamily reports whether model_type mt uses Qwen3Tower and whether it carries DeepStack sets.
 func Qwen3TowerFamily(mt string) (ok, deepstack bool) {
 	switch mt {
-	case "qwen3_5", "qwen3_5_moe":
+	case "qwen3_5", "qwen3_5_moe", "qwen4_moe":
 		return true, false
 	case "qwen3_vl", "qwen3_vl_moe":
 		return true, true
@@ -149,7 +149,7 @@ func deepstackSets(dir string) int {
 
 // SetupQwen35MMProj validates a GGUF mmproj path against modelType and textHidden and returns a lazy Qwen3Tower.
 func SetupQwen35MMProj(path, modelType string, textHidden int, int8Tower bool) (*Qwen3Tower, multimodal.QwenPreprocessConfig, error) {
-	if modelType != "qwen3_5" && modelType != "qwen3_5_moe" {
+	if modelType != "qwen3_5" && modelType != "qwen3_5_moe" && modelType != "qwen4_moe" {
 		return nil, multimodal.QwenPreprocessConfig{}, fmt.Errorf("-vision %s: a GGUF mmproj is supported for Qwen3.5+ models only; the model is %q", path, modelType)
 	}
 	vc, err := vision.ReadQwen3MMProjConfig(path)

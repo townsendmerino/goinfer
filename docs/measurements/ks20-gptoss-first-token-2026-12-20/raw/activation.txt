@@ -1,0 +1,7 @@
+raw/scratch.patch, TestKS20Act: gptOssExpertAct over 400 x 240 rows of 2,880 values, 2026-12-20, exclusive timing lock, boost 1
+one core, run 1: 10.381 ns a value; 14,025,212,525 cycles:u; 31,068,435,434 instructions:u
+one core, run 2: 10.364 ns a value; 14,023,554,569 cycles:u; 31,068,610,627 instructions:u
+one loop instead of 400 (the setup):       72,233,252 cycles:u
+  -> (14.02e9 - 0.07e9) / (399 x 691,200) = 50.6 cycles a value, a copy of the input included
+through parallelRows, 32 threads: 1.030 ns a value, 147 ms for a pass's 142.9 million
+through parallelRows, 12 threads: 1.251 ns a value, 179 ms

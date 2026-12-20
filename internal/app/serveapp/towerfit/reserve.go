@@ -76,7 +76,7 @@ func TowerParts(mt string, d TowerDims, maxPixels int) (params, scratch int64) {
 		patchIn = 3 * d.Patch * d.Patch
 		mlpMats = 3
 		np = max(d.OutputLength, 1) * d.Pool * d.Pool
-	case "qwen3_5", "qwen3_5_moe", "qwen3_vl", "qwen3_vl_moe":
+	case "qwen3_5", "qwen3_5_moe", "qwen3_vl", "qwen3_vl_moe", "qwen4_moe":
 		mlpMats = 2
 		np = Qwen3MaxImageTokens * d.Merge * d.Merge
 	case "glm_ocr":

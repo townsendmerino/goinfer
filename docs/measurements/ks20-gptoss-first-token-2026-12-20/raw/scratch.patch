@@ -1,0 +1,247 @@
+diff --git a/internal/runtime/cpuengine/forward_gptoss.go b/internal/runtime/cpuengine/forward_gptoss.go
+index 838e2c15d..49cc4ceaa 100644
+--- a/internal/runtime/cpuengine/forward_gptoss.go
++++ b/internal/runtime/cpuengine/forward_gptoss.go
+@@ -3,6 +3,7 @@ package cpuengine
+ import (
+ 	"math"
+ 	"sync/atomic"
++	"time"
+ 	"unsafe"
+ 
+ 	"github.com/townsendmerino/aikit/v2/linalg"
+@@ -202,8 +203,11 @@ func (m *Engine) GptOssMoEBatch(rows []float32, n int, lw *darch.LayerWeights, p
+ 	}
+ 	nE, k, inter := moe.NumExperts, moe.TopK, moe.IntermediateDim
+ 	alpha, limit := float32(p.Alpha), float32(p.Limit)
++	t := time.Now()
+ 	logits := moeGrow(&s.logits, n*nE, &MoEScratchGrows.Logits)
++	t = ks20Add("a alloc", t)
+ 	Matmul(m.Be, &lw.Router, rows, logits, n)
++	t = ks20Add("b router matmul", t)
+ 	if len(s.byExpert) < nE {
+ 		s.byExpert = make([][]moeSlot, nE)
+ 	}
+@@ -218,11 +222,13 @@ func (m *Engine) GptOssMoEBatch(rows []float32, n int, lw *darch.LayerWeights, p
+ 			byExpert[e] = append(byExpert[e], moeSlot{r, j})
+ 		}
+ 	}
++	t = ks20Add("c route", t)
+ 	perRank := moeGrow(&s.perRank, n*k*hidden, &MoEScratchGrows.PerRank)
+ 	gathered := moeGrow(&s.gathered, n*hidden, &MoEScratchGrows.Gathered)
+ 	gate := moeGrow(&s.gate, n*inter, &MoEScratchGrows.Gate)
+ 	up := moeGrow(&s.up, n*inter, &MoEScratchGrows.Up)
+ 	outBuf := moeGrow(&s.outBuf, n*hidden, &MoEScratchGrows.OutBuf)
++	t = ks20Add("a alloc", t)
+ 	for e, slots := range byExpert {
+ 		if len(slots) == 0 {
+ 			continue
+@@ -232,12 +238,18 @@ func (m *Engine) GptOssMoEBatch(rows []float32, n int, lw *darch.LayerWeights, p
+ 			copy(gathered[i*hidden:(i+1)*hidden], rows[sl.row*hidden:(sl.row+1)*hidden])
+ 		}
+ 		ex := &lw.Experts[e]
++		t = ks20Add("d gather", t)
++		ks20Rows = append(ks20Rows, mr)
++		ks20Macs += int64(3 * mr * hidden * inter)
+ 		Matmul(m.Be, &ex.Gate, gathered[:mr*hidden], gate[:mr*inter], mr)
+ 		Matmul(m.Be, &ex.Up, gathered[:mr*hidden], up[:mr*inter], mr)
++		t = ks20Add("e gate+up", t)
+ 		for i := range mr {
+ 			gptOssExpertAct(ex, gate[i*inter:(i+1)*inter], up[i*inter:(i+1)*inter], alpha, limit)
+ 		}
++		t = ks20Add("f activation", t)
+ 		Matmul(m.Be, &ex.Down, gate[:mr*inter], outBuf[:mr*hidden], mr)
++		t = ks20Add("g down", t)
+ 		for i, sl := range slots {
+ 			o := outBuf[i*hidden : (i+1)*hidden]
+ 			if ex.DownBias != nil {
+@@ -245,6 +257,7 @@ func (m *Engine) GptOssMoEBatch(rows []float32, n int, lw *darch.LayerWeights, p
+ 			}
+ 			copy(perRank[(sl.row*k+sl.rank)*hidden:(sl.row*k+sl.rank+1)*hidden], o)
+ 		}
++		t = ks20Add("h scatter", t)
+ 	}
+ 	GptOssExpertMajorRuns.Add(1)
+ 	for r := range n {
+@@ -254,6 +267,7 @@ func (m *Engine) GptOssMoEBatch(rows []float32, n int, lw *darch.LayerWeights, p
+ 			gptOssAccum(o, perRank[(r*k+j)*hidden:(r*k+j+1)*hidden], w)
+ 		}
+ 	}
++	ks20Add("i fold", t)
+ 	return true, nil
+ }
+ 
+diff --git a/internal/runtime/cpuengine/forwardn.go b/internal/runtime/cpuengine/forwardn.go
+index 2e57c06c8..3ab344a2b 100644
+--- a/internal/runtime/cpuengine/forwardn.go
++++ b/internal/runtime/cpuengine/forwardn.go
+@@ -1049,6 +1049,7 @@ func (m *Engine) ForwardNAttn(reqCtx context.Context, ids []int, cache *Cache, f
+ // and the LM head on the last position only. Otherwise it falls back to sequential runLayers + forward. Bit-identical to the
+ // sequential prefill when the exact kernel is in use; the cache is filled with the whole prompt either way.
+ func (m *Engine) PrefillLogits(ctx context.Context, prompt []int, cache *Cache) ([]float32, error) {
++	defer ks20Begin(cache, len(prompt))()
+ 	// Compute-time LoRA (#7) is wired only into the per-token walker (projQKVToken
+ 	// + GatedMLPAct), so an active adapter takes the M=1 path — the prompt's K/V must carry
+ 	// the delta or decode would continue a base-projected context. The RAM-density win
+diff --git a/internal/runtime/cpuengine/ks20_scratch.go b/internal/runtime/cpuengine/ks20_scratch.go
+new file mode 100644
+index 000000000..d69a16d29
+--- /dev/null
++++ b/internal/runtime/cpuengine/ks20_scratch.go
+@@ -0,0 +1,107 @@
++package cpuengine
++
++import (
++	"context"
++	"fmt"
++	"os"
++	"runtime/pprof"
++	"runtime/trace"
++	"sort"
++	"time"
++
++	"github.com/townsendmerino/goinfer/internal/cost"
++)
++
++// KS20 scratch instrument, not product code. KS20=1 prints each prefill's split; KS20_PROF=<prefix> adds a trace and a CPU profile.
++var ks20On = os.Getenv("KS20") != ""
++var ks20T map[string]time.Duration
++var ks20Rows []int
++var ks20Macs int64
++var ks20N int
++var ks20ctx = context.Background()
++
++func ks20Add(k string, t0 time.Time) time.Time {
++	n := time.Now()
++	if ks20T != nil {
++		ks20T[k] += n.Sub(t0)
++	}
++	return n
++}
++
++func ks20Begin(cache *Cache, rows int) func() {
++	if !ks20On {
++		return func() {}
++	}
++	ks20N++
++	old := cache.Cost
++	cache.Cost = cost.New()
++	ks20T, ks20Rows, ks20Macs = map[string]time.Duration{}, nil, 0
++	var f1, f2 *os.File
++	if p := os.Getenv("KS20_PROF"); p != "" {
++		f1, _ = os.Create(fmt.Sprintf("%s-%d.trace", p, ks20N))
++		f2, _ = os.Create(fmt.Sprintf("%s-%d.cpu", p, ks20N))
++		_ = pprof.StartCPUProfile(f2)
++		_ = trace.Start(f1)
++	}
++	t0 := time.Now()
++	trace.Log(ks20ctx, "ks20", "begin")
++	return func() {
++		wall := time.Since(t0)
++		trace.Log(ks20ctx, "ks20", "end")
++		if f1 != nil {
++			trace.Stop()
++			pprof.StopCPUProfile()
++			f1.Close()
++			f2.Close()
++		}
++		r := cache.Cost.Report()
++		cache.Cost = old
++		fmt.Fprintf(os.Stderr, "KS20 pass=%d rows=%d wall_ms=%.1f start_unix_ms=%d end_unix_ms=%d\n", ks20N, rows, ms20(wall), t0.UnixMilli(), t0.Add(wall).UnixMilli())
++		var sum time.Duration
++		if r.Prefill != nil {
++			var ks []string
++			for k, c := range r.Prefill.Ops {
++				ks = append(ks, k)
++				sum += time.Duration(c.TimeNs)
++			}
++			sort.Strings(ks)
++			for _, k := range ks {
++				c := r.Prefill.Ops[k]
++				fmt.Fprintf(os.Stderr, "KS20   op %-12s %9.1f ms %5d calls\n", k, float64(c.TimeNs)/1e6, c.Calls)
++			}
++		}
++		fmt.Fprintf(os.Stderr, "KS20   op SUM %.1f ms, unaccounted %.1f ms\n", ms20(sum), ms20(wall-sum))
++		var ks []string
++		for k := range ks20T {
++			ks = append(ks, k)
++		}
++		sort.Strings(ks)
++		for _, k := range ks {
++			fmt.Fprintf(os.Stderr, "KS20   moe %-14s %9.1f ms\n", k, ms20(ks20T[k]))
++		}
++		sort.Ints(ks20Rows)
++		if n := len(ks20Rows); n > 0 {
++			in := func(f func(int) bool) (c, s int) {
++				for _, v := range ks20Rows {
++					if f(v) {
++						c++
++						s += v
++					}
++				}
++				return
++			}
++			c8, s8 := in(func(v int) bool { return v < 8 })
++			c32, s32 := in(func(v int) bool { return v < 32 })
++			_, tot := in(func(int) bool { return true })
++			odd := 0
++			for _, v := range ks20Rows {
++				odd += v % 4
++			}
++			fmt.Fprintf(os.Stderr, "KS20   experts: %d expert calls, rows min %d p10 %d p50 %d p90 %d max %d, total %d; <8 rows: %d calls %d rows; <32: %d calls %d rows; rows left over mod 4: %d; GMAC %.1f\n",
++				n, ks20Rows[0], ks20Rows[n/10], ks20Rows[n/2], ks20Rows[n*9/10], ks20Rows[n-1], tot, c8, s8, c32, s32, odd, float64(ks20Macs)/1e9)
++		}
++		ks20T = nil
++	}
++}
++
++func ms20(d time.Duration) float64 { return float64(d) / 1e6 }
+diff --git a/internal/runtime/cpuengine/ks20_scratch_test.go b/internal/runtime/cpuengine/ks20_scratch_test.go
+new file mode 100644
+index 000000000..1889c37bf
+--- /dev/null
++++ b/internal/runtime/cpuengine/ks20_scratch_test.go
+@@ -0,0 +1,43 @@
++package cpuengine
++
++import (
++	"math/rand"
++	"os"
++	"strconv"
++	"testing"
++	"time"
++
++	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
++)
++
++// KS20 scratch: the expert activation over one pass's elements (49,632 row-ranks of 2,880), on one core or through parallelRows.
++func TestKS20Act(t *testing.T) {
++	const inter, rows = 2880, 240
++	ex := &archparts.ExpertWeights{GateBias: make([]float32, inter), UpBias: make([]float32, inter)}
++	g0, u := make([]float32, rows*inter), make([]float32, rows*inter)
++	r := rand.New(rand.NewSource(1))
++	for i := range g0 {
++		g0[i], u[i] = float32(r.NormFloat64()), float32(r.NormFloat64())
++	}
++	g := make([]float32, len(g0))
++	n, _ := strconv.Atoi(os.Getenv("KS20_LOOPS"))
++	par := os.Getenv("KS20_PAR") != ""
++	var d time.Duration
++	for range n {
++		copy(g, g0)
++		t0 := time.Now()
++		run := func(lo, hi int) {
++			for i := lo; i < hi; i++ {
++				gptOssExpertAct(ex, g[i*inter:(i+1)*inter], u[i*inter:(i+1)*inter], 1.702, 7)
++			}
++		}
++		if par {
++			parallelRows(rows, inter, run)
++		} else {
++			run(0, rows)
++		}
++		d += time.Since(t0)
++	}
++	el := float64(n) * rows * inter
++	t.Logf("par=%v %.3f ns/element, %.0f ms for a pass's 142.9M", par, float64(d)/el, float64(d)/el*49632*2880/1e6)
++}

@@ -13,7 +13,7 @@
   "programs": [
     "testdata/lfm2-tiny"
   ],
-  "deps_hash": "sha256:f33c815a1c40b5bdf25d9009fc992994bb9920e40f16bd26d2f3706d3923e5b4",
+  "deps_hash": "sha256:f0ec24bb73cb5c0bb51d5f5a6bd7dad40a25a0babf1334bf24a235b841773a67",
   "status": "validated",
   "validated_at": "47e6915f0",
   "date": "2026-12-04",
