@@ -31,7 +31,19 @@ func (t *Template) NewReplySplitter(turns []Turn) *ReplySplitter {
 	return &ReplySplitter{ReplySplitter: reasoning.NewReplySplitter(sp)}
 }
 
-// ToolCalls returns structured tool calls collected by a Harmony or Inkling 2 reply splitter.
+// TypeRoutedCalls types the calls a reply splitter collected against the offered tools, for a family whose splitter
+// keeps parameter values as text; every other family's calls come back as they are.
+func (t *Template) TypeRoutedCalls(calls []ToolCall, tools []Tool) []ToolCall {
+	if t != nil && len(calls) > 0 {
+		if ct, ok := t.enc.(callTypingEncoding); ok {
+			return ct.TypeCalls(calls, tools)
+		}
+	}
+	return calls
+}
+
+// ToolCalls returns structured tool calls collected by a reply splitter that routes them (Harmony, Inkling 2, Muse
+// Glimmer); see Template.TypeRoutedCalls.
 func (r *ReplySplitter) ToolCalls() []ToolCall {
 	if r == nil {
 		return nil

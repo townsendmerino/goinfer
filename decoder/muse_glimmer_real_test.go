@@ -1,8 +1,8 @@
 //go:build realckpt
 
-// REAL-WEIGHT check for Muse-Glimmer-30B (meta-models/Muse-Glimmer-30B-GGUF Q4_K_M):
-// loads the released Q4_K_M GGUF on CPU, verifies zero PreTokenizerDecline (pre="llama4"),
-// and checks greedy coherence on "The capital of France is".
+// REAL-WEIGHT check for a released Muse Glimmer GGUF (GOINFER_MUSE_GLIMMER_GGUF names it; 1.0 Q4_K_M or 1.5 INT4-Q4_K):
+// loads it on CPU, verifies zero PreTokenizerDecline, and checks two greedy continuations. The one-word answer alone does
+// not show a wrong q/k row order; the code body does.
 package decoder
 
 import (
@@ -41,25 +41,32 @@ func TestMuseGlimmerReal_Q4KM_coherence(t *testing.T) {
 		t.Fatalf("arch.Name = %q, want muse_glimmer", m.w.Arch.Name)
 	}
 
-	prompt := "The capital of France is"
-	ids, err := tok.Encode(prompt, true)
-	if err != nil {
-		t.Fatalf("Encode: %v", err)
-	}
-	ch, gen := m.Generate(context.Background(), ids, 16, SamplingParams{Temperature: 0})
-	var outIDs []int
-	for id := range ch {
-		outIDs = append(outIDs, id)
-	}
-	if err := gen.Err(); err != nil {
-		t.Fatalf("Generate: %v", err)
-	}
-	out, err := tok.Decode(outIDs)
-	if err != nil {
-		t.Fatalf("Decode: %v", err)
-	}
-	t.Logf("Muse-Glimmer-30B Q4_K_M greedy: %q -> %q", prompt, out)
-	if !strings.Contains(out, "Paris") {
-		t.Fatalf("expected coherent completion containing \"Paris\", got %q", out)
+	for _, tc := range []struct {
+		prompt, want string
+		tokens       int
+	}{
+		{"The capital of France is", "Paris", 16},
+		{"def fibonacci(n):\n    \"\"\"Return the n-th Fibonacci number.\"\"\"\n", "a, b = b, a + b", 48},
+	} {
+		ids, err := tok.Encode(tc.prompt, true)
+		if err != nil {
+			t.Fatalf("Encode: %v", err)
+		}
+		ch, gen := m.Generate(context.Background(), ids, tc.tokens, SamplingParams{Temperature: 0})
+		var outIDs []int
+		for id := range ch {
+			outIDs = append(outIDs, id)
+		}
+		if err := gen.Err(); err != nil {
+			t.Fatalf("Generate: %v", err)
+		}
+		out, err := tok.Decode(outIDs)
+		if err != nil {
+			t.Fatalf("Decode: %v", err)
+		}
+		t.Logf("Muse Glimmer greedy: %q -> %q", tc.prompt, out)
+		if !strings.Contains(out, tc.want) {
+			t.Errorf("continuation of %q = %q, want it to contain %q", tc.prompt, out, tc.want)
+		}
 	}
 }

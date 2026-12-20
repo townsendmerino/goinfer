@@ -18,6 +18,7 @@ var TemplateModes = []string{"auto", "native", "jinja", "raw"}
 var templateFamilies = map[string]func() *Template{
 	"chatml": ChatML, "qwen4": Qwen4, "llama3": Llama3, "llama4": Llama4, "mistral": Mistral, "ministral": Ministral,
 	"gemma3": Gemma3, "gemma4": Gemma4, "harmony": Harmony, "mellum2": Mellum2, "phi3": Phi3,
+	"muse_glimmer": MuseGlimmer,
 }
 
 // ErrRawMode is ResolveTemplate's answer to mode "raw": the caller serves raw completions. It wraps ErrUnknownTemplate,

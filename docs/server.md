@@ -1244,6 +1244,13 @@ to ignore.**
   (a JSON grammar) is always thinking-off; `stdlib-agent` prints the reasoning dimmed, `agent-web` drops it (its page keeps its own
   "Thinking…" indicator).
 - **Jobs and batches** apply the same split; a job's result and a batch line's `content` are the clean answer.
+- **Muse Glimmer 1.5.** Its reply is channel messages too: `to=self` is `reasoning_content`, `to=commentary` and `to=user` are
+  `content` (several are joined by a blank line), and a message addressed to a tool is a tool call, its ATEM parameters typed
+  by the tool's schema. It always reasons; `reasoning_effort` takes `"low"`, `"medium"`, `"high"` or `"xhigh"` (the default,
+  as the model's template has it) and any other value is a 400. Its calls have no grammar: under `tool_choice` `"auto"` they
+  are parsed from the reply, a named or `"required"` choice is checked after generation, and prose is buffered on a
+  tool-capable request. The reasoning budget does not apply to it. Muse Glimmer 1.0 has no native renderer: it runs its own
+  template through the Jinja engine, with no reasoning split and no tool calls.
 - **gpt-oss (Harmony).** Its reply is not one `<think>` span but channel messages — `analysis`, then `final`, and `commentary`
   when it acts — and the same rule holds: `content` is the answer, `reasoning_content` the `analysis` channel, no `<|channel|>`
   markup in either. `final` and a `commentary` preamble are content (several messages are joined by a blank line); a message

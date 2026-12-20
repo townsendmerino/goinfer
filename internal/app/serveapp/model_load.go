@@ -442,6 +442,9 @@ func thinkingNote(t *chat.Template) string {
 		if t.Name() == "harmony" { // gpt-oss: always reasons (no off form in its prompt), and the reply is channel messages
 			return ", reasoning: analysis channel split from the answer (gpt-oss always reasons; -thinking cannot turn it off)"
 		}
+		if t.Name() == "muse_glimmer" { // always reasons: the prompt states a strength, never an off form
+			return ", reasoning: self channel split from the answer (Muse Glimmer always reasons; reasoning_effort sets how much)"
+		}
 		if t.Name() == "chatml" || t.Name() == "gemma4" {
 			return ", thinking: unmanaged"
 		}

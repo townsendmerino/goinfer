@@ -64,6 +64,12 @@ type callGrammarEncoding interface {
 	CallsGrammar(tools []constrain.ToolSpec, fromStart bool) (g constrain.Grammar, triggers []string, err error)
 }
 
+// callTypingEncoding is an encoding whose reply splitter collects each call's parameter values as text, to be typed
+// against the offered tools once the turn settles (Template.TypeRoutedCalls).
+type callTypingEncoding interface {
+	TypeCalls(calls []ToolCall, tools []Tool) []ToolCall
+}
+
 type replySplitterEncoding interface {
 	NewReplySplitter(opts encodingOpts, turns []Turn) *ReplySplitter
 }
@@ -83,6 +89,7 @@ var customEncodings = []encodingDetector{
 	{match: isLlama4Meta, build: func() chatEncoding { return llama4Encoding{} }},
 	{match: isPhi4Meta, build: func() chatEncoding { return phi4Encoding{} }},
 	{match: isPhi4MiniMeta, build: func() chatEncoding { return phi4MiniEncoding{} }},
+	{match: isMuseGlimmer15Meta, build: func() chatEncoding { return museEncoding{} }},
 }
 
 func detectCustomEncoding(meta Meta) *Template {

@@ -106,7 +106,7 @@ func newTemplate(name string, stops []string, render func(system string, turns [
 }
 
 // Name is the family identifier ("chatml", "mellum2", "gemma3", "gemma4", "harmony", "llama3", "llama4",
-// "mistral", "ministral", "phi3", "phi3_orig", "phi4", "phi4_mini", "nemotron_h").
+// "mistral", "ministral", "muse_glimmer", "phi3", "phi3_orig", "phi4", "phi4_mini", "nemotron_h").
 func (t *Template) Name() string { return t.name }
 
 // Render builds the complete prompt string, including any leading BOS marker the family's template emits (encode with
@@ -213,6 +213,9 @@ func detect(meta Meta) (*Template, error) {
 		// Order matters: the more specific fingerprint is tested before its generic sibling. Harmony before Gemma 4 (both
 		// mention channels; Harmony's "<|channel|>" does not contain Gemma's "<|channel>", so each is distinguishable only if its own marker is
 		// tested), Mellum2 before ChatML, and the three declines below before Mistral and ChatML.
+		// Muse Glimmer 1.0 shares Harmony's turn markers but not its channels; 1.5 is matched above (customEncodings).
+		case strings.Contains(t, "<atem:function_calls>"):
+			return nil, ErrUnknownTemplate
 		case strings.Contains(t, "<|start|>") && strings.Contains(t, "<|message|>"):
 			return Harmony(), nil
 		case strings.Contains(t, ikModel) && strings.Contains(t, ikText) && strings.Contains(t, ikEnd):

@@ -43,6 +43,14 @@ func toCoreTools(tools []Tool) []chatcore.Tool {
 	return out
 }
 
+func toCoreCalls(calls []ToolCall) []chatcore.ToolCall {
+	out := make([]chatcore.ToolCall, len(calls))
+	for i, c := range calls {
+		out[i] = chatcore.ToolCall{ID: c.ID, Name: c.Name, Arguments: c.Arguments}
+	}
+	return out
+}
+
 func fromCoreCall(c chatcore.ToolCall) ToolCall {
 	return ToolCall{ID: c.ID, Name: c.Name, Arguments: c.Arguments}
 }
