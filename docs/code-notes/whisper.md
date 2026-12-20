@@ -68,3 +68,8 @@ then hear the same audio and name the same language, right or wrong.
 The exception is a first window with under 1 s of the VAD's speech, such as a long stretch of noise. Detecting a language in that is a guess, so the first uncut window that starts at a span and holds 1 s is used instead.
 
 It costs the whole clip's features and one encoder pass more than decoding the spans alone, and nothing when the request or the checkpoint names the language.
+
+## Why the VAD is off unless asked for
+
+It passes on read English with whisper-small (`docs/measurements/is-c1-vad-final-2026-12/RESULTS.md`), and on silence, noise, music and long pauses it stops most invented text. On distant meeting speech whisper-small makes more errors with it, and large-v3-turbo loses more words,
+so a default for every request failed its check (`docs/measurements/is-c1-vad-new-material-2026-12/RESULTS.md`, which also says what a later attempt would need).
