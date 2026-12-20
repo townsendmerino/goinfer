@@ -1,7 +1,10 @@
 # f16 KV for Phi-3-mini-4k with its window, on CUDA: the quality gate
 
-**Status: AMBIGUOUS, parked (read 2026-12-19, "Result" below). `--kv auto` is unchanged.** Registered 2026-12-19 15:31 PST, before any cell. A maintainer decision of 2026-12-19 asks for this gate, once the f32 follow-ups past the window were shown sound
+**Status: AMBIGUOUS, parked (read 2026-12-19, "Result" below).** Registered 2026-12-19 15:31 PST, before any cell. A maintainer decision of 2026-12-19 asks for this gate, once the f32 follow-ups past the window were shown sound
 ([PF11 on CUDA](../pf11-phi3-window-cuda-2026-12-19/README.md), "Two broken follow-ups"). `--kv auto` does not change here, whatever this reads: that is the maintainer's call.
+
+**Afterwards.** A maintainer decision later on 2026-12-19 made f16 this model's `--kv auto` on CUDA, over this reading and against the recommendation to keep f32. The grade does not change: the gate is
+ambiguous, not passed ([the decision and what it buys](../../kv-precision-matrix.md), "Measured cost of the lossy cells").
 
 **Question.** With its 2,047-token window, is Phi-3-mini-4k's f16 KV cache on CUDA as good as its f32 cache? `auto` gives every windowed family f32, because Gemma-3-4B missed the bar
 at 8,000 tokens. Phi-3-mini-4k has 4,096 positions and attends to 2,047, so it cannot reach that cell. f16 halves a conversation's KV and decodes faster at depth.
