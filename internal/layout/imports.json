@@ -1340,10 +1340,12 @@
       "decoder/resident",
       "internal/cost",
       "internal/runtime/adapter",
+      "internal/runtime/archparts",
       "internal/runtime/cpuengine",
       "internal/runtime/logs",
       "internal/runtime/mem",
       "internal/runtime/program",
+      "internal/runtime/qwen4",
       "internal/runtime/residency"
     ],
     "backend/webgpu/cmd/chat": [
@@ -2154,6 +2156,7 @@
       "internal/runtime/mem",
       "internal/runtime/mem/probe",
       "internal/runtime/program",
+      "internal/runtime/sampling",
       "internal/runtime/whisper",
       "internal/testgate",
       "internal/vision",

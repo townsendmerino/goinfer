@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,6 +18,7 @@ import (
 	"github.com/townsendmerino/goinfer/backend/webgpu/internal/kernels"
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
+	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
 )
 
 // Whole-model parity for the Gated-DeltaNet hybrid: the resident runner vs the
@@ -955,5 +957,157 @@ func TestHunyuanResidentParityWebGPU(t *testing.T) {
 				}
 			})
 		})
+	}
+}
+
+func runQwen4WebGPUParity(t *testing.T, ckpt, quant string, seq []int, cosMin float64, minArgmax int) ([]float32, *decoder.Model) {
+	t.Helper()
+	mCPU, err := decoder.Load(ckpt, decoder.Options{Quant: quant})
+	if err != nil {
+		t.Fatalf("CPU Load(%s): %v", quant, err)
+	}
+	defer mCPU.Close()
+
+	mGPU, err := decoder.Load(ckpt, decoder.Options{Quant: quant, Backend: "webgpu"})
+	if err != nil {
+		t.Fatalf("WebGPU Load(%s): %v", quant, err)
+	}
+	if !mGPU.ResidentActive() {
+		mGPU.Close()
+		t.Fatalf("WebGPU Qwen4(%s) did not go resident: %s", quant, mGPU.ResidentDecline())
+	}
+
+	rf := mGPU.ResidentForwardForTest()
+	cCPU := mCPU.NewCache(len(seq) + 8)
+	var lastGPU []float32
+	argmaxMatch := 0
+	worstCos := 1.0
+	for pos, tok := range seq {
+		cpuLogits, err := mCPU.ForwardForTest(tok, cCPU)
+		if err != nil {
+			mGPU.Close()
+			t.Fatalf("CPU Forward pos=%d: %v", pos, err)
+		}
+		gpuLogits, err := rf.Forward(mGPU.EmbedResidentForTest(tok), pos)
+		if err != nil {
+			mGPU.Close()
+			t.Fatalf("WebGPU Forward pos=%d: %v", pos, err)
+		}
+		cos, _ := cosSim(cpuLogits, gpuLogits)
+		if cos < worstCos {
+			worstCos = cos
+		}
+		if sampling.Argmax(cpuLogits) == sampling.Argmax(gpuLogits) {
+			argmaxMatch++
+		}
+		if cos < cosMin {
+			mGPU.Close()
+			t.Fatalf("quant=%s pos=%d: cosine=%.6f < %.6f (cpuArgmax=%d gpuArgmax=%d)",
+				quant, pos, cos, cosMin, sampling.Argmax(cpuLogits), sampling.Argmax(gpuLogits))
+		}
+		lastGPU = gpuLogits
+	}
+	t.Logf("Qwen4 WebGPU(%s): %d/%d argmax match, worstCos=%.6f", quant, argmaxMatch, len(seq), worstCos)
+	if argmaxMatch < minArgmax {
+		mGPU.Close()
+		t.Fatalf("quant=%s: argmaxMatch=%d/%d < %d", quant, argmaxMatch, len(seq), minArgmax)
+	}
+	return lastGPU, mGPU
+}
+
+// TestQwen4_webgpuResidentParity verifies WebGPU GPU-resident Qwen4-MoE against the CPU path
+// and the HF golden on qwen4-moe-tiny across both int8int8 and int4, including QSA sparse block
+// selection past indexer_budget (pos >= 8), multi-turn Reset(), and planted-defect checks.
+func TestQwen4_webgpuResidentParity(t *testing.T) {
+	const ckpt = "../../decoder/testdata/qwen4-moe-tiny"
+	if _, err := os.Stat(ckpt); err != nil {
+		t.Skipf("qwen4-moe-tiny fixture missing: %v", err)
+	}
+	rawGold, err := os.ReadFile("../../decoder/testdata/qwen4_moe_tiny_text_golden.json")
+	if err != nil {
+		t.Fatalf("read golden: %v", err)
+	}
+	var gold struct {
+		PromptIDs  []int     `json:"prompt_ids"`
+		Argmax     int       `json:"argmax"`
+		LastLogits []float32 `json:"last_logits"`
+	}
+	if err := json.Unmarshal(rawGold, &gold); err != nil {
+		t.Fatalf("unmarshal golden: %v", err)
+	}
+
+	// 28-token sequence exceeds indexer_budget=8 (compress_ratio=4) so QSA block selection fires.
+	seq := make([]int, 0, 28)
+	seq = append(seq, gold.PromptIDs...)
+	for i := len(seq); i < 28; i++ {
+		seq = append(seq, (i*17+5)%200+3)
+	}
+
+	// 1. int8int8 resident parity vs CPU across all 28 positions.
+	_, m8 := runQwen4WebGPUParity(t, ckpt, "int8int8", seq, 0.995, 27)
+	defer m8.Close()
+
+	// 2. int4 resident parity vs CPU on the golden prompt.
+	_, m4 := runQwen4WebGPUParity(t, ckpt, "int4", gold.PromptIDs, 0.99, len(gold.PromptIDs)-1)
+	defer m4.Close()
+
+	// 3. Reset / second turn bit-identity through decoder.Generate.
+	ctx := context.Background()
+	runGen := func(m *decoder.Model, prompt []int) []int {
+		ch, gen := m.Generate(ctx, prompt, 6, decoder.SamplingParams{Temperature: 0})
+		var out []int
+		for tok := range ch {
+			out = append(out, tok)
+		}
+		if err := gen.Err(); err != nil {
+			t.Fatalf("Generate err: %v", err)
+		}
+		return out
+	}
+	t1 := runGen(m8, gold.PromptIDs)
+	t2 := runGen(m8, gold.PromptIDs)
+	for i := range t1 {
+		if t1[i] != t2[i] {
+			t.Fatalf("Reset/repeat mismatch at %d: %v vs %v", i, t1, t2)
+		}
+	}
+
+	// 4. Planted defects must visibly diverge from clean logits.
+	qr, ok := m8.ResidentForwardForTest().(*qwen4Resident)
+	if !ok {
+		t.Fatalf("expected *qwen4Resident, got %T", m8.ResidentForwardForTest())
+	}
+	runSeq := func(defect uint32) []float32 {
+		qr.runner.PlantDefect = defect
+		defer func() { qr.runner.PlantDefect = 0 }()
+		var last []float32
+		for pos, tok := range seq {
+			l, err := qr.Forward(m8.EmbedResidentForTest(tok), pos)
+			if err != nil {
+				t.Fatalf("defect=%d pos=%d: %v", defect, pos, err)
+			}
+			last = l
+		}
+		return last
+	}
+	clean := runSeq(0)
+	for _, tc := range []struct {
+		name   string
+		defect uint32
+	}{
+		{"skipHC", kernels.Qwen4PlantSkipHC},
+		{"skipQSA", kernels.Qwen4PlantSkipQSA},
+		{"skipPLE", kernels.Qwen4PlantSkipPLE},
+	} {
+		bad := runSeq(tc.defect)
+		var maxD float64
+		for i := range clean {
+			if d := math.Abs(float64(clean[i] - bad[i])); d > maxD {
+				maxD = d
+			}
+		}
+		if maxD < 1e-3 {
+			t.Errorf("planted defect %s did not change logits (maxAbs=%g)", tc.name, maxD)
+		}
 	}
 }
