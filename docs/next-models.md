@@ -59,11 +59,11 @@ stopped being where families came from once the axes were covered, which is what
    the real weights through the existing adapter, check the new template renders, and check the INT4 checkpoint's
    layout (NVFP4 reads today; the INT4 QAT format is unchecked). Int4 is ~15–16 GB of text weights: the Linux box, or
    tight on the 16 GB Mac.
-2. **Qwen4-35B-A3B follow-ups (optional; text/GGUF/CUDA/Metal are done).** The 4-layer real-weight slice check,
-   `qwen4exp` GGUF loading, tokenizer, chat encoding, and CUDA + Metal residency have all landed (so Clef 2 below is
-   unblocked on the text backbone). Remaining Qwen 4 items: vision tower (`qwen4_moe_vision`), MTP speculative head,
-   WebGPU residency, and full-model parity promotion (if a full-model oracle is ever run via disk offload). Qwen4-27B
-   is still unreleased; transformers' docs have referenced `Qwen/Qwen4-27B` since 2026-12-03.
+2. **Qwen4-35B-A3B follow-ups (optional; text/GGUF/vision/CUDA/Metal are done).** The 4-layer real-weight slice check,
+   `qwen4exp` GGUF loading, vision tower (`b848b73b1`), tokenizer, chat encoding, and CUDA + Metal residency have all
+   landed (so Clef 2 below is unblocked on the text backbone). Remaining Qwen 4 items: WebGPU residency (`WG3-qwen4`),
+   and full-model parity promotion (if a full-model oracle is ever run via disk offload). Qwen4-27B is still unreleased;
+   transformers' docs have referenced `Qwen/Qwen4-27B` since 2026-12-03.
 3. **Clef 2 (Cloudflare, 2026-12-12, Apache-2.0) — after item 2.** The same release shape and `/v1/systemone` surface as
    Clef 1 (`joint_head.safetensors`, `joint_schema_model.py`, the identical system prompt), on a Qwen4-35B-A3B backbone.
    Known changes: `internal/clef/head.go:LoadHead` refuses its new `dropout` key (inert at inference; accept and ignore
@@ -105,9 +105,9 @@ stopped being where families came from once the axes were covered, which is what
 > Read 2026-12-04 from the posted `config.json`, the model card, the repo's file listing and the Hugging Face launch post.
 > This overtakes the 2026-12-01 check's "no open-weight Qwen4 exists yet", written three days earlier.
 
-> **Status 2026-12-20:** the forward, 4-layer real-weight slice check, GGUF loader, tokenizer, chat encoding, and
-> CUDA + Metal residency have landed; vision (`qwen4_moe_vision`), MTP, and WebGPU residency remain open — see the
-> 2026-12-19 section above.
+> **Status 2026-12-20:** the forward, 4-layer real-weight slice check, GGUF loader, vision tower (`b848b73b1`),
+> tokenizer, chat encoding, and CUDA + Metal residency have landed; WebGPU residency (`WG3-qwen4`) and full-model parity
+> promotion remain open — see the 2026-12-19 section above.
 
 **The first mid-size checkpoint of the Qwen4 architecture, under Apache-2.0, and the trigger the Qwen3.8-Flash-Next
 scoping note was waiting for.** `Qwen/Qwen4-35B-A3B` (2026-12-04): `model_type` `qwen4_moe`
