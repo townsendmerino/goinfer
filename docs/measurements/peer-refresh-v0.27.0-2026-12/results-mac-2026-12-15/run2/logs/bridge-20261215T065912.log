@@ -1,0 +1,4 @@
+# preflight OK: gate instant · loadavg [1.97 4.41 9.66] · gpu map[] · compute apps []
+# suite session 1.5B/ollama_old done in 41.3s (phases=map[decode_s:10.76 sampled_s:21.24 start_to_listening_s:0.51 teardown_s:3.01 warmup_s:1.67])
+
+wrote ~/goinfer-work/pt17-mac-suite-night/results/bridge/decode.json, ~/goinfer-work/pt17-mac-suite-night/results/bridge/prefill.json, ~/goinfer-work/pt17-mac-suite-night/results/bridge/suite-summary.json (41.3s, 1 server starts vs ~2 legacy)

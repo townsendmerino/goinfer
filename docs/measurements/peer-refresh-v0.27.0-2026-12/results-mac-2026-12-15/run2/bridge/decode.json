@@ -1,0 +1,533 @@
+[
+ {
+  "cpu_count": 8,
+  "ctx_pin": 4096,
+  "deep_ctx": 0,
+  "distro": "",
+  "fit_need": "goinfer's fit: banner when one has been read, else BENCH_FIT_NEED_GB, else the checkpoint's file size, which is a lower bound (no KV or scratch) and is flagged per cell (machine.fit_need_lower_bound); the start check has no margin",
+  "free_mem_override": false,
+  "goinfer_commit": "abdc5eebe",
+  "goinfer_tree_dirty": false,
+  "gpu": null,
+  "gpu_compute_apps_at_start": null,
+  "host": "mac-host",
+  "kind": "provenance",
+  "loadavg_at_start": [
+   1.97,
+   4.41,
+   9.66
+  ],
+  "peer": {
+   "libs_sha256": null,
+   "ollama_bin": "~/goinfer-bench/peers/ollama-0.40.22/ollama",
+   "sha256": "b832300874dd6fa293feffe4c876266e7a3b01e403368bc2b1c4c7d58c0717e9",
+   "version": "0.40.22"
+  },
+  "peer_llamacpp": {
+   "bin": "~/goinfer-bench/peers/llama.cpp-v1.1.1/build/bin/llama-server",
+   "build_flags": {
+    "CMAKE_BUILD_TYPE": "Release",
+    "GGML_ACCELERATE": "ON",
+    "GGML_BLAS": "ON",
+    "GGML_BLAS_VENDOR": "Apple",
+    "GGML_CCACHE": "ON",
+    "GGML_CPU": "ON",
+    "GGML_CPU_REPACK": "ON",
+    "GGML_CUDA_COMPRESSION_MODE": "size",
+    "GGML_CUDA_FA": "ON",
+    "GGML_CUDA_FA_QUANTS": "q4_0-q4_0;q8_0-q8_0;f16-f16;bf16-bf16;f8_e4m3-f8_e4m3",
+    "GGML_CUDA_GRAPHS": "ON",
+    "GGML_CUDA_NCCL": "ON",
+    "GGML_HIP_GRAPHS": "ON",
+    "GGML_HIP_MMQ_MFMA": "ON",
+    "GGML_HIP_NO_VMM": "ON",
+    "GGML_LASX": "ON",
+    "GGML_LLAMAFILE": "ON",
+    "GGML_LSX": "ON",
+    "GGML_METAL": "ON",
+    "GGML_METAL_EMBED_LIBRARY": "ON",
+    "GGML_METAL_TARGET_OS": "macos",
+    "GGML_NATIVE": "ON",
+    "GGML_OPENCL_ADRENO_BIN_KERNELS_FETCH": "ON",
+    "GGML_OPENCL_EMBED_KERNELS": "ON",
+    "GGML_OPENCL_TARGET_VERSION": "300",
+    "GGML_OPENCL_USE_ADRENO_BIN_KERNELS": "ON",
+    "GGML_OPENCL_USE_ADRENO_KERNELS": "ON",
+    "GGML_OPENMP": "ON",
+    "GGML_RVV": "ON",
+    "GGML_RV_ZFH": "ON",
+    "GGML_RV_ZICBOP": "ON",
+    "GGML_RV_ZIHINTPAUSE": "ON",
+    "GGML_RV_ZVFH": "ON",
+    "GGML_SCHED_MAX_COPIES": "4",
+    "GGML_SYCL_DNN": "ON",
+    "GGML_SYCL_GRAPH": "ON",
+    "GGML_SYCL_HOST_MEM_FALLBACK": "ON",
+    "GGML_SYCL_SUPPORT_LEVEL_ZERO_API": "ON",
+    "GGML_SYCL_SUPPORT_XMX": "ON",
+    "GGML_SYCL_TARGET": "INTEL",
+    "GGML_VXE": "ON",
+    "GGML_WEBGPU_JSPI": "ON",
+    "LLAMA_ALL_WARNINGS": "ON",
+    "LLAMA_BUILD_APP": "ON",
+    "LLAMA_BUILD_COMMON": "ON",
+    "LLAMA_BUILD_EXAMPLES": "ON",
+    "LLAMA_BUILD_IS_DEV": "ON",
+    "LLAMA_BUILD_SERVER": "ON",
+    "LLAMA_BUILD_TESTS": "ON",
+    "LLAMA_BUILD_TOOLS": "ON",
+    "LLAMA_OPENSSL": "ON",
+    "LLAMA_SUBPROCESS": "ON",
+    "LLAMA_TESTS_INSTALL": "ON",
+    "LLAMA_TOOLS_INSTALL": "ON",
+    "LLAMA_UI_GZIP": "ON",
+    "LLAMA_UI_HF_BUCKET": "ggml-org/llama-ui",
+    "LLAMA_USE_PREBUILT_UI": "ON",
+    "LLAMA_WASM_MEM64": "ON"
+   },
+   "cmake_cache": "~/goinfer-bench/peers/llama.cpp-v1.1.1/build/CMakeCache.txt",
+   "libs_sha256": {
+    "libggml-base.1.2.0.dylib": "32e36e92590105056d0309cf5e3aedc1f05d73aa8241393bd139d65980347e91",
+    "libggml-base.1.dylib": "32e36e92590105056d0309cf5e3aedc1f05d73aa8241393bd139d65980347e91",
+    "libggml-base.dylib": "32e36e92590105056d0309cf5e3aedc1f05d73aa8241393bd139d65980347e91",
+    "libggml-blas.1.2.0.dylib": "ae8764b38e5f2f06b0faa859137a36eb50cc3b2c712c3030ea4dfdf9601e5774",
+    "libggml-blas.1.dylib": "ae8764b38e5f2f06b0faa859137a36eb50cc3b2c712c3030ea4dfdf9601e5774",
+    "libggml-blas.dylib": "ae8764b38e5f2f06b0faa859137a36eb50cc3b2c712c3030ea4dfdf9601e5774",
+    "libggml-cpu.1.2.0.dylib": "eee1a77196f44c8ad0040f3bb09add9ffaccc9f0caf2506e2dee375d5d6190ac",
+    "libggml-cpu.1.dylib": "eee1a77196f44c8ad0040f3bb09add9ffaccc9f0caf2506e2dee375d5d6190ac",
+    "libggml-cpu.dylib": "eee1a77196f44c8ad0040f3bb09add9ffaccc9f0caf2506e2dee375d5d6190ac",
+    "libggml-metal.1.2.0.dylib": "e897492f3ce73d49ac94d74f103a6cb44d0b7fb21a7ce4bf1d011da1339c8a9b",
+    "libggml-metal.1.dylib": "e897492f3ce73d49ac94d74f103a6cb44d0b7fb21a7ce4bf1d011da1339c8a9b",
+    "libggml-metal.dylib": "e897492f3ce73d49ac94d74f103a6cb44d0b7fb21a7ce4bf1d011da1339c8a9b",
+    "libggml.1.2.0.dylib": "97771a0749a99ea307fef2294a5bb3b9355f93208e9f5eaf2c610e1e293ff6ac",
+    "libggml.1.dylib": "97771a0749a99ea307fef2294a5bb3b9355f93208e9f5eaf2c610e1e293ff6ac",
+    "libggml.dylib": "97771a0749a99ea307fef2294a5bb3b9355f93208e9f5eaf2c610e1e293ff6ac",
+    "libllama-common.1.1.1.dylib": "b9ad1a1991ddf9e3c998ca54dd773b67df327cee8312a0f30f520c02f0d2801b",
+    "libllama-common.1.dylib": "b9ad1a1991ddf9e3c998ca54dd773b67df327cee8312a0f30f520c02f0d2801b",
+    "libllama-common.dylib": "b9ad1a1991ddf9e3c998ca54dd773b67df327cee8312a0f30f520c02f0d2801b",
+    "libllama-server-impl.dylib": "a0f839c4014b9d6ad55a23bc66657b76e68258b6ef9a48b1670389137684163e",
+    "libllama.1.1.1.dylib": "773bcc5b0c076add9a44a7b43ce7eaef593efa968af1a66a93d4b51af14bb9fe",
+    "libllama.1.dylib": "773bcc5b0c076add9a44a7b43ce7eaef593efa968af1a66a93d4b51af14bb9fe",
+    "libllama.dylib": "773bcc5b0c076add9a44a7b43ce7eaef593efa968af1a66a93d4b51af14bb9fe",
+    "libmtmd.1.1.1.dylib": "1e37fe5d95e5bbc00158da95e991baff28630b5463d687fc320f7838759a1c2c",
+    "libmtmd.1.dylib": "1e37fe5d95e5bbc00158da95e991baff28630b5463d687fc320f7838759a1c2c",
+    "libmtmd.dylib": "1e37fe5d95e5bbc00158da95e991baff28630b5463d687fc320f7838759a1c2c"
+   },
+   "sha256": "9c2c81eb12125e2001ab90a431cc9b7ca16dbaa45bcda3e398cd342759f74834",
+   "version": "1.1.1-dev (build 1, commit 1579b02)",
+   "version_text": "version: 1.1.1-dev (build 1, commit 1579b02)\nbuilt with AppleClang 21.0.0.21000401 for Darwin arm64"
+  },
+  "peer_mlx": {
+   "bin": "~/goinfer-bench/peers/mlx-lm-0.32.2-venv/bin/mlx_lm.server",
+   "sha256": "7c9271ecb655772dee91efbb8cdc8b43fbb0029bf355c8be4cb176b2e8ea531e",
+   "version": "mlx-lm 0.32.2 mlx 0.32.5"
+  },
+  "peer_old": {
+   "libs_sha256": null,
+   "ollama_bin": "/opt/homebrew/bin/ollama",
+   "ollama_models": "~/.ollama/models",
+   "sha256": "6879eef6d32059d8d869dd936f841bdbb6f066d79de38a9926adf10ec6159e34",
+   "version": "0.32.5"
+  },
+  "sampling": "sent explicitly per cell; see each record's `sent`",
+  "serve_binaries": {
+   "cpu": {
+    "mtime": null,
+    "path": "~/bench-v0.15.0/serve-cpu",
+    "sha256": null,
+    "version": null
+   },
+   "cuda": {
+    "mtime": null,
+    "path": "~/bench-v0.15.0/serve-cuda",
+    "sha256": null,
+    "version": null
+   },
+   "metal": {
+    "mtime": "2026-12-14T19:41:59Z",
+    "path": "~/goinfer-bench/pt17-mac-2026-12-14/bin/serve-metal-v0.27.0",
+    "sha256": "2c240c5226060a7e0aa76cd99052c9301d7f58d20dadb196c5898f1376f32799",
+    "version": "serve-metal-v0.27.0 v0.26.1-0.20261212034315-3e61316ee63e\nbackends: cpu metal\ngo: go1.27.5 darwin/arm64"
+   },
+   "webgpu": {
+    "mtime": null,
+    "path": "~/bench-v0.15.0/serve-webgpu",
+    "sha256": null,
+    "version": null
+   }
+  },
+  "serve_binaries_old": {},
+  "uname": "Darwin 25.6.0 arm64",
+  "utc": "2026-12-15T15:14:01Z"
+ },
+ {
+  "backend": "metal",
+  "checkpoint": "~/.ollama/models/blobs/sha256-b9a2f9f354d0d12c282353129961a4327d4774493bde2ec59c9236cb62bb5eaf",
+  "checkpoint_bytes": 1117320768,
+  "config": "greedy",
+  "counts": {
+   "chunks": 768,
+   "cold_start_ms": 2175.8,
+   "completion_rates": [
+    84.45711003186244,
+    84.54410239612372,
+    84.51806281938369,
+    84.60759057240556,
+    84.75193806595267,
+    84.65495666273584,
+    84.72850984910087,
+    84.56421242530162,
+    84.55789415742626,
+    84.55520355910299,
+    84.64122783520823,
+    84.4453318025441
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": null,
+   "e2e_ms_all": [
+    996.3,
+    881.4,
+    892.2,
+    881.6,
+    880.3,
+    882.2,
+    882.4,
+    878.3,
+    879,
+    882.1,
+    881.7,
+    878.7
+   ],
+   "e2e_ms_median": 881.7,
+   "mem": {
+    "device_kind": null,
+    "device_peak_mib": null,
+    "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+    "host_peak_mib": 210.3,
+    "host_peak_mib_runs": [
+     209.2,
+     209.8,
+     209.8,
+     209.8,
+     210.3,
+     210.3
+    ],
+    "host_procs": [
+     {
+      "name": "ollama",
+      "peak_mib": 37.1,
+      "pid": 4462
+     },
+     {
+      "name": "llama-server",
+      "peak_mib": 173.2,
+      "pid": 4466
+     }
+    ],
+    "server_swap_peak_mib": null
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_s": 10.76,
+    "sampled_s": 21.24,
+    "start_to_listening_s": 0.51,
+    "teardown_s": 3.01,
+    "warmup_s": 1.67
+   },
+   "swap": {
+    "swap_base_mb": 767.8125,
+    "swap_growth_mb": 0,
+    "swap_killed": null,
+    "swap_peak_mb": 767.8125,
+    "swap_void": null,
+    "swapin_mb": 2.3,
+    "swapout_mb": 0
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 768,
+   "tokens_per_chunk": 1
+  },
+  "ctx": 4096,
+  "depth": 128,
+  "engine": "ollama_old",
+  "error": null,
+  "machine": {
+   "available_mb": 13590,
+   "end": {
+    "available_mb": 13754,
+    "loadavg": [
+     1.32,
+     3.9,
+     9.2
+    ],
+    "reclaimable_mb": 12840,
+    "swap_mb": 767.8125,
+    "swapin_mb": 3207.484375,
+    "swapout_mb": 6347.078125
+   },
+   "fit_need_lower_bound": true,
+   "fit_need_mb": 1065,
+   "fit_need_source": "file size",
+   "gate": {
+    "busy_pct": 3,
+    "kind": "instant",
+    "wait_s": 3.4
+   },
+   "gpu": null,
+   "loadavg": [
+    1.97,
+    4.37,
+    9.62
+   ],
+   "ncores": 8,
+   "reclaimable_mb": 12909,
+   "swap_mb": 767.8125,
+   "swapin_mb": 3205.109375,
+   "swapout_mb": 6347.078125,
+   "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+  },
+  "mean": 84.6,
+  "model": "1.5B",
+  "note": "temperature=0 both sides (deterministic)",
+  "phase": "A",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 129,
+  "quant": "Q4_K_M",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   84.53171645494385,
+   84.67490425077276,
+   84.54991433857039
+  ],
+  "secs": 10.8,
+  "sent": {
+   "seed": 1,
+   "temperature": 0
+  },
+  "spread": 0.1
+ },
+ {
+  "backend": "metal",
+  "checkpoint": "~/.ollama/models/blobs/sha256-b9a2f9f354d0d12c282353129961a4327d4774493bde2ec59c9236cb62bb5eaf",
+  "checkpoint_bytes": 1117320768,
+  "config": "temp0.8_topk40_topp0.9",
+  "counts": {
+   "chunks": 1536,
+   "cold_start_ms": 2175.8,
+   "completion_rates": [
+    84.38834108093093,
+    84.46105408760285,
+    84.4610257793994,
+    84.50978182145846,
+    84.55178960110128,
+    84.46342264558209,
+    84.53739951462008,
+    84.53376501515739,
+    84.50502082087687,
+    84.67055318751954,
+    84.51484573426059,
+    84.53264492952908,
+    84.48798378166516,
+    84.45597782427325,
+    84.50705177544245,
+    84.517543175636,
+    84.40141312080253,
+    84.4286537310015,
+    84.43453761952478,
+    84.53757920023875,
+    84.50582845283559,
+    84.48788463984536,
+    84.46440410115547,
+    84.48485395836168
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": null,
+   "e2e_ms_all": [
+    885.6,
+    883.1,
+    883.3,
+    882.2,
+    883.1,
+    883.6,
+    882.7,
+    883,
+    881.5,
+    881.8,
+    878.4,
+    881.6,
+    882.8,
+    882.9,
+    883.2,
+    882.9,
+    882.4,
+    882.8,
+    882.9,
+    882.5,
+    883.3,
+    877.1,
+    881.9,
+    882.5
+   ],
+   "e2e_ms_median": 882.8,
+   "mem": {
+    "device_kind": null,
+    "device_peak_mib": null,
+    "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+    "host_peak_mib": 210.3,
+    "host_peak_mib_runs": [
+     209.2,
+     209.8,
+     209.8,
+     209.8,
+     210.3,
+     210.3
+    ],
+    "host_procs": [
+     {
+      "name": "ollama",
+      "peak_mib": 37.1,
+      "pid": 4462
+     },
+     {
+      "name": "llama-server",
+      "peak_mib": 173.2,
+      "pid": 4466
+     }
+    ],
+    "server_swap_peak_mib": null
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_s": 10.76,
+    "sampled_s": 21.24,
+    "start_to_listening_s": 0.51,
+    "teardown_s": 3.01,
+    "warmup_s": 1.67
+   },
+   "swap": {
+    "swap_base_mb": 767.8125,
+    "swap_growth_mb": 0,
+    "swap_killed": null,
+    "swap_peak_mb": 767.8125,
+    "swap_void": null,
+    "swapin_mb": 2.3,
+    "swapout_mb": 0
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 1536,
+   "tokens_per_chunk": 1
+  },
+  "ctx": 4096,
+  "depth": 128,
+  "engine": "ollama_old",
+  "error": null,
+  "machine": {
+   "available_mb": 13590,
+   "end": {
+    "available_mb": 13754,
+    "loadavg": [
+     1.32,
+     3.9,
+     9.2
+    ],
+    "reclaimable_mb": 12840,
+    "swap_mb": 767.8125,
+    "swapin_mb": 3207.484375,
+    "swapout_mb": 6347.078125
+   },
+   "fit_need_lower_bound": true,
+   "fit_need_mb": 1065,
+   "fit_need_source": "file size",
+   "gate": {
+    "busy_pct": 3,
+    "kind": "instant",
+    "wait_s": 3.4
+   },
+   "gpu": null,
+   "loadavg": [
+    1.97,
+    4.37,
+    9.62
+   ],
+   "ncores": 8,
+   "reclaimable_mb": 12909,
+   "swap_mb": 767.8125,
+   "swapin_mb": 3205.109375,
+   "swapout_mb": 6347.078125,
+   "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+  },
+  "mean": 84.5,
+  "model": "1.5B",
+  "note": "temperature=0.8, top_k=40, top_p=0.9 every arm (the shared truncated preset)",
+  "phase": "C",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 129,
+  "quant": "Q4_K_M",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   84.48832244323157,
+   84.52395265365037,
+   84.4681443529707
+  ],
+  "secs": 21.2,
+  "sent": {
+   "seed": 1,
+   "temperature": 0.8,
+   "top_k": 40,
+   "top_p": 0.9
+  },
+  "spread": 0.1
+ }
+]

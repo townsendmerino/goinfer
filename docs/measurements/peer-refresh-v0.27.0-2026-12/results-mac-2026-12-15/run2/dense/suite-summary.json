@@ -1,0 +1,34 @@
+{
+  "backend": "metal",
+  "concurrency": 0,
+  "decode_depths": [
+    128,
+    3900
+  ],
+  "decode_file": "~/goinfer-work/pt17-mac-suite-night/results/dense/decode.json",
+  "engines": [
+    "goinfer",
+    "ollama",
+    "llamacpp",
+    "mlx"
+  ],
+  "idle_gate": "instant",
+  "legacy_starts_est": 60,
+  "models": [
+    "0.5B",
+    "1.5B",
+    "phi3-mini"
+  ],
+  "ncomp": 4,
+  "prefill_depths": [
+    512,
+    3900
+  ],
+  "prefill_file": "~/goinfer-work/pt17-mac-suite-night/results/dense/prefill.json",
+  "runs": 3,
+  "sampled_config": "temp0.8_topk40_topp0.9",
+  "server_starts": 12,
+  "swap_scope": "system",
+  "verify_nocache_once": true,
+  "wall_s": 870.5
+}

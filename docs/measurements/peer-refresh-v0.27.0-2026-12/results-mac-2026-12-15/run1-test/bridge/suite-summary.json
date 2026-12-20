@@ -1,0 +1,25 @@
+{
+  "backend": "metal",
+  "concurrency": 0,
+  "decode_depths": [
+    128
+  ],
+  "decode_file": "~/goinfer-work/pt17-mac-suite-night/results/bridge/decode.json",
+  "engines": [
+    "ollama_old"
+  ],
+  "idle_gate": "instant",
+  "legacy_starts_est": 2,
+  "models": [
+    "1.5B"
+  ],
+  "ncomp": 4,
+  "prefill_depths": null,
+  "prefill_file": "~/goinfer-work/pt17-mac-suite-night/results/bridge/prefill.json",
+  "runs": 3,
+  "sampled_config": "temp0.8_topk40_topp0.9",
+  "server_starts": 1,
+  "swap_scope": "system",
+  "verify_nocache_once": true,
+  "wall_s": 81.4
+}
