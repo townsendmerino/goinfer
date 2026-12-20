@@ -1,5 +1,5 @@
 - **On the CPU, a conversation past a model's sliding window is no longer read again from the start each turn.** It affects
-  gpt-oss, Gemma 2, 3 and 4, Mistral models with a window, Flint and Phi-3-mini-4k. Their windowed layers kept only the last window
+  gpt-oss, Gemma 2 and 3, Phi-3-mini-4k, Command R7B, OLMo 3, Mellum 2, Flint and Mistral models with a window. Their windowed layers kept only the last window
   of tokens, so a turn that did not repeat the previous reply word for word (gpt-oss's template drops the reply's reasoning every
   turn) read its whole prompt again. The server now keeps the rows needed to go back to the end of the last prompt, whatever the
   reply's length, and reads only what follows; replies are the same as a full read's. A prompt sent again with a line added
