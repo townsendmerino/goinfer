@@ -1,6 +1,7 @@
 package serveapp
 
 import (
+	"bytes"
 	"encoding/json"
 	"math"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/clef"
+	"github.com/townsendmerino/goinfer/internal/nemotrondecision"
 )
 
 // Route C of /v1/systemone (D13), end to end through the HTTP handler on the committed tiny Clef pipeline (a tiny qwen3_5 backbone and a tiny head, the same
@@ -304,5 +306,131 @@ func TestLoadDecoder_clefRefusesInt4(t *testing.T) {
 		if got := err(q); strings.Contains(got, "not served at int4") {
 			t.Errorf("%s was refused as int4: %s", name, got)
 		}
+	}
+}
+
+func testNemotronTokenize(text string, parseSpecial bool) ([]int, error) {
+	if !parseSpecial && len(text) == 1 && text[0] >= 'A' && text[0] <= 'Z' {
+		return []int{10 + int(text[0]-'A')}, nil
+	}
+	if parseSpecial && strings.HasSuffix(text, "<SPECIAL_100>") {
+		return []int{2, 3, 100}, nil
+	}
+	if parseSpecial {
+		return []int{1, 4, 5}, nil
+	}
+	b := []byte(text)
+	out := make([]int, 0, (len(b)+7)/8)
+	for i := 0; i < len(b); i += 8 {
+		v := 0
+		for _, c := range b[i:min(i+8, len(b))] {
+			v = (v*131 + int(c)) % 150
+		}
+		id := 40 + v
+		if id == 100 || id == 101 {
+			id = 39
+		}
+		out = append(out, id)
+	}
+	if len(out) == 0 {
+		out = []int{40}
+	}
+	return out, nil
+}
+
+func TestSystemOne_nemotronDecisionRouteEndToEnd(t *testing.T) {
+	srcDir := "../../../testdata/ministral3-tiny"
+	dir := t.TempDir()
+	rawCfg, err := os.ReadFile(filepath.Join(srcDir, "config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfgMap map[string]any
+	if err := json.Unmarshal(rawCfg, &cfgMap); err != nil {
+		t.Fatal(err)
+	}
+	cfgMap["is_causal"] = false
+	outCfg, err := json.Marshal(cfgMap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), outCfg, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	weights, err := os.ReadFile(filepath.Join(srcDir, "model.safetensors"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "model.safetensors"), weights, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	bb, err := decoder.Load(dir, decoder.Options{})
+	if err != nil {
+		t.Fatalf("load bidirectional ministral3-tiny: %v", err)
+	}
+	t.Cleanup(func() { _ = bb.Close() })
+
+	sep := 101
+	nemCfg := &nemotrondecision.Config{
+		Labels: map[string][]string{
+			nemotrondecision.KindChoice: {"A", "B", "C", "D"},
+			nemotrondecision.KindScore:  {"A", "B", "C", "D"},
+			nemotrondecision.KindNoul:   {"A", "B"},
+		},
+		Temperature:             map[string]float64{"choice": 1.0, "score": 1.0, "noul": 1.0},
+		NoulOptions:             []string{"false", "true"},
+		MaxCandidatesPerRead:    1024,
+		MaxQuestions:            512,
+		MaxInputTokens:          256,
+		ReadoutTokenID:          100,
+		StateEndTokenID:         &sep,
+		DecisionAttentionLayout: nemotrondecision.LayoutStateSeesOwnQuestion,
+	}
+	nm, err := nemotrondecision.NewModel(bb, nemCfg, testNemotronTokenize)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	lm := &loadedModel{name: "nemotron-decision-tiny", model: bb}
+	lm.decisions.nemotron = nm
+	srv := &server{models: map[string]*loadedModel{"nemotron-decision-tiny": lm}}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /v1/systemone", srv.handleSystemOne)
+	ts := httptest.NewServer(mux)
+	t.Cleanup(ts.Close)
+
+	reqBody := `{"model":"nemotron-decision-tiny","state":{"ticket":"refund"},"questions":{"ok":{"type":"noul","instructions":"Approve?"},"team":{"type":"choice","instructions":"Route","criteria":{"bill":"billing","sup":"support"}},"risk":{"type":"score","instructions":"Risk","criteria":["lo","hi"]}}}`
+	resp, err := http.Post(ts.URL+"/v1/systemone", "application/json", bytes.NewBufferString(reqBody))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("POST /v1/systemone status = %d, want 200", resp.StatusCode)
+	}
+	var out struct {
+		Model   string         `json:"model"`
+		Answers map[string]any `json:"answers"`
+		Usage   struct {
+			InputTokens  int `json:"input_tokens"`
+			OutputTokens int `json:"output_tokens"`
+		} `json:"usage"`
+		Goinfer struct {
+			Route string `json:"route"`
+		} `json:"goinfer"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Goinfer.Route != routeNemotronDecision {
+		t.Fatalf("goinfer.route = %q, want %q", out.Goinfer.Route, routeNemotronDecision)
+	}
+	if len(out.Answers) != 3 || out.Usage.InputTokens == 0 || out.Usage.OutputTokens != 0 {
+		t.Fatalf("unexpected response: %+v", out)
+	}
+	dec := srv.decisionsField("nemotron-decision-tiny")
+	if dec == nil || dec["route"] != routeNemotronDecision {
+		t.Fatalf("decisionsField = %v, want route %q", dec, routeNemotronDecision)
 	}
 }

@@ -40,6 +40,9 @@ type Config struct {
 	UseSlidingWindow            bool    `json:"use_sliding_window"`               // Qwen2: gate for sliding-window attention (usually false)
 	EnableMoeBlock              bool    `json:"enable_moe_block"`                 // Gemma 4 26B-A4B MoE gate
 	MoeApplyRouterWeightOnInput bool    `json:"moe_apply_router_weight_on_input"` // Laguna: apply router weight on input
+	// IsCausal (Nemotron 3.5 Decision 8B on ministral3): explicit false switches prompt attention to full bidirectional
+	// (non-causal). Unset or true keeps standard causal attention. Packed into trailing bool padding so Config's size is unchanged.
+	IsCausal CausalFlag `json:"is_causal,omitempty"`
 
 	// Mixture-of-experts. NormTopKProb is a *bool so an absent field can default
 	// to true (HF's MixtralConfig default). Mixtral names the expert count

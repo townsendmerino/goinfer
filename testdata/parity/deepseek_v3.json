@@ -15,7 +15,7 @@
   "programs": [
     "testdata/deepseek-tiny"
   ],
-  "deps_hash": "sha256:352879cb1bc35a7b3a50d750a08b5aff776716ab5b55a8cd7455d5f791120c05",
+  "deps_hash": "sha256:e9727426b750c0460f9c29393ce802b82e837448df8d8201a800549653268bc4",
   "status": "validated",
   "validated_at": "e3abf6f5a",
   "date": "2026-12-04",

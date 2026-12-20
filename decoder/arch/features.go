@@ -118,6 +118,9 @@ const (
 	// FeatLoopedLayers marks a looped decoder that re-runs its physical layer stack across multiple
 	// loops (Nanbeige: optional FinalNorm between loops). No table backend implements it, so it runs on the CPU.
 	FeatLoopedLayers ResidentFeature = "looped-layers"
+	// FeatBidirectional marks a non-causal (is_causal=false) bidirectional encoder/decision model
+	// (e.g. Nemotron 3.5 Decision 8B on ministral3). No causal GPU resident implements it, so it runs on the CPU.
+	FeatBidirectional ResidentFeature = "bidirectional"
 )
 
 // ResidentFeatures derives the features this architecture actually needs from its own flags.
@@ -210,6 +213,7 @@ func (a *Architecture) ResidentFeatures() []ResidentFeature {
 	add(a.Inkling2 != nil, FeatInkling2)
 	add(a.Qwen4 != nil, FeatQwen4)
 	add(a.Loop != nil, FeatLoopedLayers)
+	add(a.Bidirectional, FeatBidirectional)
 	// Pairwise rotation (Cohere/Cohere2/Aya/GLM-OCR) and, on top of it, pairwise m-RoPE sections
 	// (GLM-OCR). pairwiseRoPE is the one predicate the resident accessor reads too, so the feature
 	// and the kernel selection cannot drift.
@@ -274,6 +278,7 @@ func (a *Architecture) FeaturesOutsideProgram() []ResidentFeature {
 		case f == FeatPerLayerQueryHeads:
 		case f == FeatNSA:
 		case f == FeatLoopedLayers:
+		case f == FeatBidirectional:
 		case (f == FeatGatedGELUErf || f == FeatGatedActUnknown) && a.Gemma4 != nil && a.MoE != nil:
 		default:
 			continue

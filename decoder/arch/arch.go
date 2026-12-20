@@ -107,7 +107,8 @@ type Architecture struct {
 	QKPairs bool
 	// RoPEZeroTail selects zero-tail partial RoPE (lfm3): the first RotaryDim/2 frequencies follow the full HeadDim
 	// progression and the remaining HeadDim/2 - RotaryDim/2 entries are zero, leaving pairs (i, i+HeadDim/2) unrotated.
-	RoPEZeroTail bool
+	RoPEZeroTail  bool
+	Bidirectional bool // true when config sets is_causal=false (e.g. Nemotron 3.5 Decision 8B): full non-causal prompt attention.
 
 	// Precomputed inverse-frequency tables (base + scaling baked in), built by
 	// finalizeRoPE at resolve time so the forward pass never recomputes pow/scaling
