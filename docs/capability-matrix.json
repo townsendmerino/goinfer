@@ -157,7 +157,7 @@
     "activation": "SwiGLU",
     "tied_lm_head": false,
     "loaders": "safetensors, GGUF",
-    "modality": "text",
+    "modality": "text (+ vision tower)",
     "gpu_residency_eligible": true,
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
   },
