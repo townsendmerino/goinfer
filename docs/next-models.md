@@ -6,8 +6,8 @@
 > [`docs/capability-matrix.md`](capability-matrix.md) (families, generated from the registry) and
 > [`docs/hardware-matrix.md`](hardware-matrix.md) (which backend runs each resident, generated from
 > the admission predicate) are the truth. This doc is for *which family next, and why*.
-> Field checks: 2026-10-15, 2026-10-26, 2026-11-03 and 2026-12-01 (newest last, before the watch list).
-> Top of the list since 2026-12-04: Qwen4-35B-A3B (the section below this header block).
+> Field checks: 2026-10-15, 2026-10-26, 2026-11-03, 2026-12-01 and 2026-12-19.
+> Current status and ranking: "Status and next up — 2026-12-19", the first section below.
 
 ## Where the 2026-08-17 list ended up (status 2026-09-12)
 
@@ -27,10 +27,83 @@ SmolLM3, Olmo 3, Olmo Hybrid — where Metal is int4 only and WebGPU is read onl
 `docs/completed/task-families-2026-09.md` and the G-series. That is the actual finding of the period: this doc
 stopped being where families came from once the axes were covered, which is what it predicted.
 
+## Status and next up — 2026-12-19
+
+> Read 2026-12-19 from `docs/capability-matrix.json` on `main` (a3963fa98) and from each release's posted `config.json`
+> or model card (page summaries, not byte-for-byte reads; every candidate's Gate 0 re-reads its config). goinfer now
+> registers **71 families**, up from 45 on 2026-12-01.
+
+### What landed since the 2026-12-01 check
+
+- **Qwen4-35B-A3B** (`qwen4_moe`): CPU and now Metal-resident (PT9c, a11916012); its tiktoken tokenizer matches the
+  reference IDs (2f5e3aa07); chat and tool-call encoding follow `encoding_qwen4.py` (6180c05f5). Still
+  `experimental: tiny-oracle`, and the matrix lists safetensors only.
+- **New families:** Muse Glimmer 30B (`muse_glimmer`, full-oracle, GGUF), MiniCPM5-15B-A2.5B (`minicpm5_moe`,
+  tiny-oracle, GGUF), Nanbeige4.3-3B (`nanbeige`, full-oracle, GGUF), plus a back catalogue — `arcee`, `ernie4_5`,
+  `exaone4`, `glm4`, `glm`, `helium`, `hunyuan_v1_dense`, `hunyuan_v1_moe`, `llama-nsa`, `olmo`, `olmo2`, `olmoe`, `qwen`,
+  `seed_oss`, `stablelm`, `gpt_bigcode`, `starcoder2`, `dots1`, `granitemoe`.
+- **Promoted to a real-weight oracle:** Olmicro, Aion 1.0 2.3B and LFM3 (full-oracle); `bailing_hybrid` (real-oracle).
+- **Guard:** a `mistral3` wrapper with a `mistral4` text config now declines (`decoder/config/config.go`).
+
+### Next up, ranked
+
+1. **Muse Glimmer 1.5 (Meta, 2026-12-18, Apache-2.0) — CHEAP; the most valuable release of the period.** Meta calls it
+   "the same 30B architecture" as 1.0, and the config agrees: `muse_glimmer` / `muse_glimmer_text`, 52 layers, hidden
+   6,656, 32 query / 2 KV heads, 39 sliding layers (window 2,048) and 13 full NoPE layers, `final_logit_softcapping` 20,
+   `output_multiplier` 0.196, `qk_scale_factor` 3.87 — the shape goinfer's adapter already runs at full-oracle.
+   `max_position_embeddings` is 1,048,576 with plain RoPE (theta 5e5, no scaling key). What changed: the weights, a new
+   chat template (dev.meta.ai: the Muse Spark Open chat format), a new vision tower (`muse_glimmer_vision`, 50 layers,
+   window attention, video — out of first scope), QAT INT4 and NVFP4 checkpoints, and DFlash-2 drafters. Gate 0: load
+   the real weights through the existing adapter, check the new template renders, and check the INT4 checkpoint's
+   layout (NVFP4 reads today; the INT4 QAT format is unchecked). Int4 is ~15–16 GB of text weights: the Linux box, or
+   tight on the 16 GB Mac.
+2. **Finish Qwen4-35B-A3B.** The forward, tokenizer, chat encoding and Metal residency are in; what is left is a check
+   against the real weights (the slice-oracle route in the private Qwen scoping note — BF16 is 114 GB) and a GGUF row in
+   the matrix. Clef 2 (next) rides on it. Qwen4-27B is still unreleased; transformers' docs have referenced
+   `Qwen/Qwen4-27B` since 2026-12-03.
+3. **Clef 2 (Cloudflare, 2026-12-12, Apache-2.0) — after item 2.** The same release shape and `/v1/systemone` surface as
+   Clef 1 (`joint_head.safetensors`, `joint_schema_model.py`, the identical system prompt), on a Qwen4-35B-A3B backbone.
+   Known changes: `internal/clef/head.go:LoadHead` refuses its new `dropout` key (inert at inference; accept and ignore
+   it), the backbone type moves from `qwen3_5` to `qwen4_moe`, the head's hidden size is 2,048, and the head reads the
+   final hidden state — confirm what that means with Qwen 4's four residual streams. Decision models load at `int8int8`,
+   ~57 GB here: the Linux box. Images (up to 32 per request) are a later phase.
+4. **Nemotron 3.5 Decision 8B (NVIDIA, 2026-12-15, OpenMDW-1.1) — a decision model that fits every box.** Per NVIDIA's
+   card, a Ministral 3 dense transformer with **bidirectional** attention, developed from Nemotron-Labs-Diffusion-8B,
+   that returns a probability per option without generating text; up to 512 questions with 256 options each, 128K
+   context. Custom code: `modeling_nemotron_decision.py`, `decision_attention.py`, `decision.json`,
+   `decision_template.jinja`. The decoder rides `internal/runtime/families/arch_mistral3.go:ministral3Architecture`;
+   what is new is a non-causal mask over the prompt and its scoring readout — read the modeling code first. The HF card
+   did not load from here; facts are from build.nvidia.com and NGC.
+5. **Real-weight checks for the cheap tiny-oracle families.** MiniCPM5-15B-A2.5B (fits every box) first; then the
+   back-catalogue families still at tiny-oracle (`helium`, `olmoe`, `qwen`, `seed_oss`, `glm`, `gpt_bigcode`, `dots1`,
+   `hunyuan_v1_moe`) where a released checkpoint fits.
+
+### Releases 2026-12-04 – 12-19, filtered
+
+- **Watch — Mistral 5 Nano Preview** (`mistralai/NemoChonk-Nano-95B-A7B-Preview`, 2026-12-17, Mistral 5 Ecosystem
+  Open-Weight License): co-pretrained with NVIDIA; per its card, 72 sublayers in a "GDP linear-attention hybrid" with
+  sparse-MQA attention, 512 routed experts top-10 plus a shared expert ("shortcut MoE"), and MTP. MXFP4 weights only,
+  served by Mistral's own vLLM fork; no transformers reference, so it fails the oracle gate today. Revisit when
+  transformers or mainline llama.cpp supports it.
+- **Out by rule 2:** Mistral 5 Flash Preview (422B-A24B), DeepSeek-V4.1-Flash-1214 (552B), Ling 3.2 Flash (560B-A25B),
+  Kimi K3.1 Pro.
+- **Already served (fine-tunes of shipped families):** SmolSwarm-9B (Qwen3.5-9B), SLM4ALL-v1 (134.5M, llama), Inkling
+  2 Mini Base (`inkling2_loop`). TÜBİTAK's Bilge 9B / 27B not checked.
+- **Low-bit:** Loyal 6GB (Loyal AI, 2026-12-17, Apache-2.0) is another ternary Qwen3.8-27B GGUF (6.16 GB); its format
+  was not checked — the Hadamard guard declines it only if it carries the `prism.hadamard.` marker. The ggml IQ / TQ
+  types are still unread.
+- **Low priority:** Ai2's Molmo 3 4B / 8B (2026-12-03, Apache-2.0) — a vision-language model for 3D grounding with
+  custom code (Molmo 2 was Qwen3-4B + SigLIP 2); backbone not checked; the multimodal track's call.
+- **Out of scope:** Qwen-Image-2.1 (image generation), TranscribePsy2 (speech), Kumo-Labs TLP (a tabular encoder + LoRA
+  on Nemotron 3 Nano).
+
 ## Top of the list — Qwen4-35B-A3B (2026-12-04)
 
 > Read 2026-12-04 from the posted `config.json`, the model card, the repo's file listing and the Hugging Face launch post.
 > This overtakes the 2026-12-01 check's "no open-weight Qwen4 exists yet", written three days earlier.
+
+> **Status 2026-12-19:** the forward, tokenizer, chat encoding and Metal residency landed; the real-weight check
+> and GGUF are open — see the 2026-12-19 section above.
 
 **The first mid-size checkpoint of the Qwen4 architecture, under Apache-2.0, and the trigger the Qwen3.8-Flash-Next
 scoping note was waiting for.** `Qwen/Qwen4-35B-A3B` (2026-12-04): `model_type` `qwen4_moe`
