@@ -37,7 +37,11 @@ The llama.cpp CUDA build needed `nvml.h`, which ggml-cuda includes at v1.2.0 (it
 | Qwen3-ASR 0.6B | ~/models/qwen3-asr-0.6b | qwen3-asr-0.6b.gguf + mmproj-qwen3-asr-0.6b.gguf: llama.cpp's `convert_hf_to_gguf.py`, default `--outtype auto` (BF16 here) |
 | Voxtral Mini 3B | ~/models/voxtral-mini-3b-2507 | voxtral-mini-3b-2507.gguf (8.0 GB, BF16) + mmproj-voxtral-mini-3b-2507.gguf, the same converter |
 
-The converted files are under ~/models/is-b6-peers/, each with its converter's log. The converters ran in a venv with
+**To rebuild the peers:** their checkouts, builds and converted files were kept on the box until 2026-12-19, after [IS-ASRM2](../is-asrm2-2026-12/RESULTS.md)'s last run. [`peer-build/`](peer-build/) has the scripts as they ran: `build.sh` for all four builds,
+`build-llama-cuda.sh` for llama.cpp's CUDA one, whose first attempt lacked `nvml.h`, `convert.sh` for llama.cpp's files, and the venv's package list. Both Whisper files are `python models/convert-h5-to-ggml.py <checkpoint> <openai/whisper checkout> <output folder>`, f16 by default.
+The converted files' SHA-256 are in [`peer-files.sha256`](../is-asrm2-2026-12/raw/peer-files.sha256), and the binaries' in each run's `provenance.txt`.
+
+The converted files were under ~/models/is-b6-peers/, each with its converter's log. The converters ran in a venv with
 torch 2.11.0+cpu, transformers 4.57.6, numpy 2.5.5, mistral-common 1.13.1 and gguf-py from the llama.cpp checkout. The first
 Voxtral attempt failed on a missing `mistral-common` (llama.cpp's converter asks for it by name); installing it was the whole fix.
 
