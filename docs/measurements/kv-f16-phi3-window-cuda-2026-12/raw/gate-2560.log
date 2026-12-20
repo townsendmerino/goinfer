@@ -1,0 +1,48 @@
+=== RUN   TestKV4bGate_P3M
+phi3: this file does not declare the 2,047-token sliding window its model was trained with; using 2,047, as the released config does
+cuda: prefill width 2048 rows (16 MiB of scratch; 6972 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (290 MiB of scratch; 2544 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[kv16-gate] P3M arm -kv f32 prompt 1/10 done, elapsed 5s
+[kv16-gate] P3M arm -kv f32 prompt 2/10 done, elapsed 9s
+[kv16-gate] P3M arm -kv f32 prompt 3/10 done, elapsed 14s
+[kv16-gate] P3M arm -kv f32 prompt 4/10 done, elapsed 19s
+[kv16-gate] P3M arm -kv f32 prompt 5/10 done, elapsed 24s
+[kv16-gate] P3M arm -kv f32 prompt 6/10 done, elapsed 28s
+[kv16-gate] P3M arm -kv f32 prompt 7/10 done, elapsed 33s
+[kv16-gate] P3M arm -kv f32 prompt 8/10 done, elapsed 38s
+[kv16-gate] P3M arm -kv f32 prompt 9/10 done, elapsed 42s
+[kv16-gate] P3M arm -kv f32 prompt 10/10 done, elapsed 47s
+phi3: this file does not declare the 2,047-token sliding window its model was trained with; using 2,047, as the released config does
+cuda: prefill width 2048 rows (290 MiB of scratch; 3568 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[kv16-gate] P3M arm -kv f16 prompt 1/10 done, elapsed 2s
+[kv16-gate] P3M arm -kv f16 A/A rerun of prompt 1 done, elapsed 5s
+[kv16-gate] P3M arm -kv f16 prompt 2/10 done, elapsed 7s
+[kv16-gate] P3M arm -kv f16 prompt 3/10 done, elapsed 10s
+[kv16-gate] P3M arm -kv f16 prompt 4/10 done, elapsed 12s
+[kv16-gate] P3M arm -kv f16 prompt 5/10 done, elapsed 15s
+[kv16-gate] P3M arm -kv f16 prompt 6/10 done, elapsed 17s
+[kv16-gate] P3M arm -kv f16 prompt 7/10 done, elapsed 20s
+[kv16-gate] P3M arm -kv f16 prompt 8/10 done, elapsed 22s
+[kv16-gate] P3M arm -kv f16 prompt 9/10 done, elapsed 25s
+[kv16-gate] P3M arm -kv f16 prompt 10/10 done, elapsed 27s
+=== KV16 OVERFLOW SURVEY P3M K=2560 (real K/V of 10 gate prompts, 32 layers; limit 32752 = f16 max / 2): max|K| [7.6818743 9.864046 13.096464 15.017465 13.161804 14.730226 15.524773 16.166353 18.026686 17.73443 21.057442 35.18476 16.840868 23.024931 17.711288 15.857084 23.252045 17.798058 17.126394 18.197865 18.16534 17.36563 17.223581 17.074669 18.343904 20.25296 17.563652 17.565367 21.91508 18.703667 21.511045 20.863808]
+    max|V| [0.6836596 1.1157091 3.7143307 2.250102 3.1448956 4.6979995 4.212888 6.8751698 4.604854 5.2746477 5.665204 7.524943 6.4895744 30.441694 10.819742 11.79597 8.97814 9.739063 9.379932 8.921 7.7986264 8.277705 8.477559 10.152061 9.782794 10.603976 9.51497 11.050657 10.700201 12.479859 10.296277 16.573553]
+    worst 35.185
+    kv4b_gate_test.go:92: P3M K=2560: A/A bit-identical over 64 rows
+[kv16-gate] P3M K=2560 prompt  1/10 f32(agree=98.4% HF=0 KL=0.00066) f16(agree=100.0% HF=0 KL=0.00069) diff(agree=+1.56pt KL=+0.00003) rowsDiffering=63/63
+[kv16-gate] P3M K=2560 prompt  2/10 f32(agree=98.4% HF=0 KL=0.00050) f16(agree=96.9% HF=0 KL=0.00050) diff(agree=-1.56pt KL=+0.00000) rowsDiffering=63/63
+[kv16-gate] P3M K=2560 prompt  3/10 f32(agree=100.0% HF=0 KL=0.00036) f16(agree=100.0% HF=0 KL=0.00035) diff(agree=+0.00pt KL=-0.00001) rowsDiffering=63/63
+[kv16-gate] P3M K=2560 prompt  4/10 f32(agree=95.3% HF=0 KL=0.00079) f16(agree=100.0% HF=0 KL=0.00078) diff(agree=+4.69pt KL=-0.00001) rowsDiffering=63/63
+[kv16-gate] P3M K=2560 prompt  5/10 f32(agree=100.0% HF=0 KL=0.00022) f16(agree=100.0% HF=0 KL=0.00027) diff(agree=+0.00pt KL=+0.00005) rowsDiffering=63/63
+[kv16-gate] P3M K=2560 prompt  6/10 f32(agree=98.4% HF=0 KL=0.00035) f16(agree=98.4% HF=0 KL=0.00039) diff(agree=+0.00pt KL=+0.00004) rowsDiffering=63/63
+[kv16-gate] P3M K=2560 prompt  7/10 f32(agree=100.0% HF=0 KL=0.00023) f16(agree=100.0% HF=0 KL=0.00029) diff(agree=+0.00pt KL=+0.00006) rowsDiffering=63/63
+[kv16-gate] P3M K=2560 prompt  8/10 f32(agree=100.0% HF=0 KL=0.00021) f16(agree=100.0% HF=0 KL=0.00025) diff(agree=+0.00pt KL=+0.00004) rowsDiffering=63/63
+[kv16-gate] P3M K=2560 prompt  9/10 f32(agree=96.9% HF=0 KL=0.00024) f16(agree=98.4% HF=0 KL=0.00024) diff(agree=+1.56pt KL=+0.00000) rowsDiffering=63/63
+[kv16-gate] P3M K=2560 prompt 10/10 f32(agree=100.0% HF=0 KL=0.00050) f16(agree=100.0% HF=0 KL=0.00058) diff(agree=+0.00pt KL=+0.00007) rowsDiffering=63/63
+=== KV16 GATE P3M K=2560 (DECISION cell, set b, n=10 x 64 positions): f32(meanAgree=98.75% HF=0 worstGap=0.165% meanKL=0.000406) f16(meanAgree=99.38% HF=0 worstGap=0.108% meanKL=0.000434) f16>=f32 on 9/10 prompts, rowsDiffering=630, seedRowsDiffering=10/10; critA=true critB=true critC=true KLratio=1.0705 (KL paired delta +0.000029 is 3.1 s.e. above zero, s.e. 0.000009) => AMBIGUOUS — PARKED
+    kv4b_gate_test.go:92: P3M K=2560 is the DECISION cell and it did not pass (AMBIGUOUS — PARKED): f16 stays opt-in, which is a RESULT
+--- FAIL: TestKV4bGate_P3M (80.20s)
+FAIL
+ledger: 3 device(s) released in this run
+FAIL	github.com/townsendmerino/goinfer/backend/cuda	80.259s
+FAIL
