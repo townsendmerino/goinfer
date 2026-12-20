@@ -1,0 +1,42 @@
+=== RUN   TestPrefillGateReference
+    prefill_ref_gen_test.go:72: prompt set "b" (10 files) -> ~/goinfer-logs/prefill-ref-b
+=== RUN   TestPrefillGateReference/P3M
+phi3: this file does not declare the 2,047-token sliding window its model was trained with; using 2,047, as the released config does
+[ref] concurrency preflight OK: 8 parallel workers, identical prompt, bit-identical seed logits
+[ref] P3M K=1900: 0 of 10 prompts already in the reference cache, 10 to compute
+[ref] P3M K=1900 prompt  8 done (1/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K1900-p7.bin took=10m15s elapsed=10m15s
+[ref] P3M K=1900 prompt  3 done (2/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K1900-p2.bin took=10m17s elapsed=10m17s
+[ref] P3M K=1900 prompt  1 done (3/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K1900-p0.bin took=10m17s elapsed=10m17s
+[ref] P3M K=1900 prompt  2 done (4/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K1900-p1.bin took=10m18s elapsed=10m18s
+[ref] P3M K=1900 prompt  4 done (5/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K1900-p3.bin took=10m19s elapsed=10m19s
+[ref] P3M K=1900 prompt  5 done (6/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K1900-p4.bin took=10m20s elapsed=10m20s
+[ref] P3M K=1900 prompt  7 done (7/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K1900-p6.bin took=10m20s elapsed=10m20s
+[ref] P3M K=1900 prompt  6 done (8/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K1900-p5.bin took=10m22s elapsed=10m22s
+[ref] P3M K=1900 prompt 10 done (9/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K1900-p9.bin took=2m26s elapsed=12m43s
+[ref] P3M K=1900 prompt  9 done (10/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K1900-p8.bin took=2m27s elapsed=12m43s
+[ref] P3M K=2560: 0 of 10 prompts already in the reference cache, 10 to compute
+[ref] P3M K=2560 prompt  4 done (1/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K2560-p3.bin took=11m37s elapsed=11m37s
+[ref] P3M K=2560 prompt  8 done (2/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K2560-p7.bin took=11m39s elapsed=11m39s
+[ref] P3M K=2560 prompt  5 done (3/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K2560-p4.bin took=11m41s elapsed=11m41s
+[ref] P3M K=2560 prompt  6 done (4/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K2560-p5.bin took=11m42s elapsed=11m42s
+[ref] P3M K=2560 prompt  2 done (5/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K2560-p1.bin took=11m42s elapsed=11m42s
+[ref] P3M K=2560 prompt  1 done (6/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K2560-p0.bin took=11m43s elapsed=11m43s
+[ref] P3M K=2560 prompt  3 done (7/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K2560-p2.bin took=11m46s elapsed=11m46s
+[ref] P3M K=2560 prompt  7 done (8/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K2560-p6.bin took=11m49s elapsed=11m49s
+[ref] P3M K=2560 prompt  9 done (9/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K2560-p8.bin took=2m47s elapsed=14m24s
+[ref] P3M K=2560 prompt 10 done (10/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K2560-p9.bin took=2m46s elapsed=14m25s
+[ref] P3M K=3900: 0 of 10 prompts already in the reference cache, 10 to compute
+[ref] P3M K=3900 prompt  4 done (1/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K3900-p3.bin took=17m32s elapsed=17m32s
+[ref] P3M K=3900 prompt  3 done (2/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K3900-p2.bin took=17m41s elapsed=17m41s
+[ref] P3M K=3900 prompt  2 done (3/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K3900-p1.bin took=17m43s elapsed=17m43s
+[ref] P3M K=3900 prompt  5 done (4/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K3900-p4.bin took=17m46s elapsed=17m46s
+[ref] P3M K=3900 prompt  8 done (5/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K3900-p7.bin took=17m47s elapsed=17m47s
+[ref] P3M K=3900 prompt  7 done (6/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K3900-p6.bin took=18m5s elapsed=18m5s
+[ref] P3M K=3900 prompt  6 done (7/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K3900-p5.bin took=18m20s elapsed=18m20s
+[ref] P3M K=3900 prompt  1 done (8/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K3900-p0.bin took=18m21s elapsed=18m21s
+[ref] P3M K=3900 prompt  9 done (9/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K3900-p8.bin took=3m57s elapsed=21m29s
+[ref] P3M K=3900 prompt 10 done (10/10 computed) -> ~/goinfer-logs/prefill-ref-b/P3M-K3900-p9.bin took=3m50s elapsed=21m32s
+--- PASS: TestPrefillGateReference (2930.53s)
+    --- PASS: TestPrefillGateReference/P3M (2930.53s)
+PASS
+ok  	github.com/townsendmerino/goinfer/decoder	2931.255s
