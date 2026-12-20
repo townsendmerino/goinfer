@@ -139,6 +139,7 @@ func testOlmoFamilyResidentSmokeCUDA(t *testing.T, ckpt string) {
 // holds the order of the logit scale and the softcap (transformLogits), and that the attention output gate keeps the family
 // off the batched prefill. KV precision is the default, f32 for this family on CUDA, as the CPU's is.
 func TestMuseGlimmerResidentParityCUDA(t *testing.T) {
+	requireCUDADevice(t)
 	const n, bar, plantMargin = 16, 0.99999, 0.002
 	fixture := t.TempDir()
 	if err := testassets.WriteMuseGlimmerScaled(fixture, "../../decoder/testdata/muse-glimmer-tiny"); err != nil {
