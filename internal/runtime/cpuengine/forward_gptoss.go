@@ -234,9 +234,13 @@ func (m *Engine) GptOssMoEBatch(rows []float32, n int, lw *darch.LayerWeights, p
 		ex := &lw.Experts[e]
 		Matmul(m.Be, &ex.Gate, gathered[:mr*hidden], gate[:mr*inter], mr)
 		Matmul(m.Be, &ex.Up, gathered[:mr*hidden], up[:mr*inter], mr)
-		for i := range mr {
-			gptOssExpertAct(ex, gate[i*inter:(i+1)*inter], up[i*inter:(i+1)*inter], alpha, limit)
-		}
+		// A row's activation reads only that row, so splitting the rows over workers leaves every bit the same; parallelRows keeps an
+		// expert with few rows on one goroutine.
+		parallelRows(mr, inter, func(lo, hi int) {
+			for i := lo; i < hi; i++ {
+				gptOssExpertAct(ex, gate[i*inter:(i+1)*inter], up[i*inter:(i+1)*inter], alpha, limit)
+			}
+		})
 		Matmul(m.Be, &ex.Down, gate[:mr*inter], outBuf[:mr*hidden], mr)
 		for i, sl := range slots {
 			o := outBuf[i*hidden : (i+1)*hidden]

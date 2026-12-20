@@ -3,7 +3,9 @@ package decoder
 import (
 	"context"
 	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
+	"math"
 	"math/rand/v2"
+	"runtime"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -165,6 +167,82 @@ func TestGptOssMoEBatch_expertMajorEqualsPerRow(t *testing.T) {
 				if g := got[r*hidden+i]; g != w {
 					t.Fatalf("per-row gate/up batch %v: row %d out[%d]: expert-major %v != per-row %v", batch, r, i, g, w)
 				}
+			}
+		}
+	}
+}
+
+// TestGptOssMoEBatch_activationFanOutBitIdentical runs gptOssMoEBatch with the rows routed so that its expert calls take 1, 5, 70
+// and 76 rows, and requires the output with the activation's rows split over workers to equal, bit for bit, the output with
+// them on one goroutine and gptOssMoEWith's row by row. The last two calls are wide enough to split; the first two are not.
+func TestGptOssMoEBatch_activationFanOutBitIdentical(t *testing.T) {
+	const hidden, inter, nExp, topK = 128, 1024, 6, 2
+	calls := []int{1, 5, 70} // rows whose first choice is expert 0, 1, 2; every row's second choice is expert 4
+	const n = 1 + 5 + 70
+	if 70*inter < cpuengine.RowFanoutMinElems || 5*inter >= cpuengine.RowFanoutMinElems {
+		t.Fatalf("70 rows of %d must reach the fan-out's %d elements and 5 must not", inter, cpuengine.RowFanoutMinElems)
+	}
+	if prev := runtime.GOMAXPROCS(0); prev < 4 {
+		runtime.GOMAXPROCS(4)
+		t.Cleanup(func() { runtime.GOMAXPROCS(prev) })
+	}
+	m, err := Load("testdata/gptoss_tiny.gguf", Options{Backend: "cpu", Quant: "int4", DirectLoad: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	rng := rand.New(rand.NewPCG(20, 12))
+	fill := func(k int, scale float32) []float32 {
+		v := make([]float32, k)
+		for i := range v {
+			v[i] = float32(rng.NormFloat64()) * scale
+		}
+		return v
+	}
+	q4 := func(rows, cols int) linalg.WeightMat {
+		return quantizeLayerWM(linalg.WrapF32(fill(rows*cols, 0.2), rows, cols), quantInt4, false, false)
+	}
+	router := make([]float32, nExp*hidden) // expert e's logit is the row's element e
+	for e := range nExp {
+		router[e*hidden+e] = 1
+	}
+	lw := &darch.LayerWeights{Router: linalg.WrapF32(router, nExp, hidden)}
+	lw.Experts = make([]archparts.ExpertWeights, nExp)
+	for e := range lw.Experts {
+		lw.Experts[e] = archparts.ExpertWeights{
+			Gate: q4(inter, hidden), Up: q4(inter, hidden), Down: q4(hidden, inter),
+			GateBias: fill(inter, 0.1), UpBias: fill(inter, 0.1), DownBias: fill(hidden, 0.1),
+		}
+	}
+	p := &ffnParams{Form: ffnGptOss, MoE: MoEConfig{NumExperts: nExp, TopK: topK, IntermediateDim: inter}, Alpha: 1.702, Limit: 7}
+	rows := fill(n*hidden, 1)
+	for r, e := 0, 0; e < len(calls); e++ {
+		for range calls[e] {
+			h := rows[r*hidden:]
+			clear(h[:nExp])
+			h[e], h[4] = 9, 8.5
+			r++
+		}
+	}
+
+	run := func(fanOut bool) []float32 {
+		testgate.SetForTest(t, &cpuengine.ActivationFanoutEnabled, fanOut)
+		out := make([]float32, n*hidden)
+		if ok, err := m.gptOssMoEBatch(rows, n, lw, p, hidden, out, &moeBatchScratch{}); err != nil || !ok {
+			t.Fatalf("gptOssMoEBatch: ok %v, err %v", ok, err)
+		}
+		return out
+	}
+	one, many := run(false), run(true)
+	for r := range n {
+		want, err := m.gptOssMoEWith(rows[r*hidden:(r+1)*hidden], lw, p, hidden, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, w := range want {
+			a, b := one[r*hidden+i], many[r*hidden+i]
+			if math.Float32bits(a) != math.Float32bits(b) || math.Float32bits(b) != math.Float32bits(w) || w == 0 {
+				t.Fatalf("row %d out[%d]: one goroutine %v, fanned out %v, row by row %v", r, i, a, b, w)
 			}
 		}
 	}
