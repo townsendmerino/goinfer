@@ -350,8 +350,8 @@ var admissionGolden = map[string][]string{
 	// TestQwen35ResidentParityMetal.
 	"qwen3_5":          {"cuda", "metal", "webgpu"},
 	"qwen3_5_text":     {"cuda", "metal", "webgpu"},
-	"qwen4_moe":        {"cuda", "metal"}, // CUDA and Metal implement OpQwen4; WebGPU declines it
-	"qwen4_moe_text":   {"cuda", "metal"}, // same as qwen4_moe
+	"qwen4_moe":        {"cuda", "metal", "webgpu"}, // CUDA, Metal, and WebGPU implement Qwen4 residency (TestQwen4_webgpuResidentParity)
+	"qwen4_moe_text":   {"cuda", "metal", "webgpu"}, // same as qwen4_moe
 	"qwen3_5_moe":      {"cuda", "metal", "webgpu"},
 	"qwen3_5_moe_text": {"cuda", "metal", "webgpu"},
 	"qwen3_next":       {"cuda", "metal", "webgpu"}, // same arch.qwen35 != nil bridge qwen3_5_moe uses — reused directly, not a new one
@@ -497,6 +497,7 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 			darch.FeatAttnOutputGateSigmoid, // separate sigmoid g_proj before o_proj (gpu.TestAttnOutputGateResidentParityWebGPU, kernels.TestAttnGateInPlace_perElementAndPerHead)
 			darch.FeatGatedGELUErf,          // exact-erf gated GELU MLP: kernels.TestGegluErfUp_matchesErf tells erf from tanh; gpu.TestSpark25ResidentParityWebGPU sees SiLU
 			darch.FeatPostNormEps,           // separate epsilon on post-attention / post-MLP sandwich norms (gpu.TestMuseGlimmerResidentParityWebGPU, kernels.TestPostNormEps_decodeAndPrefill)
+			darch.FeatQwen4,                 // Qwen4-MoE: 4-stream HC, GDN + QSA sparse attention, PLE, MoE (webgpu.TestQwen4_webgpuResidentParity)
 		},
 	}
 	// CUDA's admission reads its operation table; the evidence each
@@ -534,7 +535,7 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 		darch.FeatGatedGELUErf: true, darch.FeatNonGatedGELUErf: true, // FeatGatedActUnknown is left out on purpose: it names no kernel
 		darch.FeatNonGatedGELUTanh: true, darch.FeatNonGatedSiLU: true, darch.FeatNonGatedReLU2: true, // FeatNonGatedActUnknown likewise
 		darch.FeatAttnOutputGateSoftplus: true, darch.FeatAttnOutputGateSigmoid: true, darch.FeatPerLayerQueryHeads: true,
-		darch.FeatInkling2: true, darch.FeatShortConv: true, darch.FeatPostNormEps: true,
+		darch.FeatInkling2: true, darch.FeatShortConv: true, darch.FeatPostNormEps: true, darch.FeatQwen4: true,
 	}
 	for be, set := range residentBackendFeatures {
 		for f := range set {
