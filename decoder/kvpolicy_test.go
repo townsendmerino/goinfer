@@ -263,3 +263,28 @@ func TestResidentSpec_matchesLegacyAccessors(t *testing.T) {
 		t.Errorf("ResidentSpec().Qwen35 = %+v, disagrees with Qwen35() = %+v", *spec.Qwen35, q)
 	}
 }
+
+// TestCUDAKVF16Auto_phi3Releases: of the released phi3 4k and 128k configs, read through the family's adapter, only Phi-3-mini-4k's takes f16
+// under CUDA's --kv auto; a phi3 without a window takes it as before.
+func TestCUDAKVF16Auto_phi3Releases(t *testing.T) {
+	for _, c := range []struct {
+		name                                        string
+		layers, hidden, heads, kv, ffn, ctx, window int
+		auto                                        bool
+	}{
+		{"Phi-3-mini-4k-instruct", 32, 3072, 32, 32, 8192, 4096, 2047, true},
+		{"Phi-3-medium-4k-instruct", 40, 5120, 40, 10, 17920, 4096, 2047, false},
+		{"Phi-3.5-mini-instruct", 32, 3072, 32, 32, 8192, 131072, 262144, false},
+		{"phi-4", 40, 5120, 40, 10, 17920, 16384, 0, true},
+	} {
+		cfg := &Config{ModelType: "phi3", NumLayers: c.layers, HiddenDim: c.hidden, NumHeads: c.heads, NumKVHeads: c.kv, IntermediateDim: c.ffn,
+			VocabSize: 32064, MaxPositions: c.ctx, SlidingWindow: c.window, RMSNormEps: 1e-5, RoPEGlobalBase: 10000}
+		a, _, err := resolveArchitecture(cfg)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if why := CUDAKVF16AutoDecline(a.KVFacts(), Options{}); (why == "") != c.auto {
+			t.Errorf("%s: auto decline %q, want auto f16 %v", c.name, why, c.auto)
+		}
+	}
+}

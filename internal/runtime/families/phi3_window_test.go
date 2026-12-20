@@ -7,7 +7,6 @@ import (
 
 	"github.com/townsendmerino/goinfer/decoder/config"
 	"github.com/townsendmerino/goinfer/internal/runtime/ggufconfig"
-	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
 )
 
 // phi3Release is one released config.json of the phi3 model type, read from the publisher's repositories
@@ -110,27 +109,6 @@ func TestPhi3Window_otherShapes(t *testing.T) {
 		edit(&m)
 		if got, _ := runWindow(t, m.config(t, nil)); got != 0 {
 			t.Errorf("%s changed: window %d, want full attention", name, got)
-		}
-	}
-}
-
-// TestPhi3Window_cudaAutoKV: of the released phi3 configs, read as GGUFs through the family's adapter, CUDA's --kv auto is f16 for
-// Phi-3-mini-4k, with the window declared or filled in, and for those without a window; the others, Phi-3-medium-4k too, keep f32.
-func TestPhi3Window_cudaAutoKV(t *testing.T) {
-	for _, m := range phi3Releases {
-		windows := map[string]*uint32{"undeclared": nil}
-		if m.released != 0 {
-			windows["declared"] = &m.released
-		}
-		for name, w := range windows {
-			a, _, err := Resolve(m.config(t, w))
-			if err != nil {
-				t.Fatalf("%s/%s: %v", m.name, name, err)
-			}
-			f16 := memprice.CUDAF16AutoDecline(a.KVFacts()) == ""
-			if want := m.name == "Phi-3-mini-4k-instruct" || a.SlidingWindow == 0; f16 != want {
-				t.Errorf("%s/%s: auto f16 %v, want %v (window %d, %d positions)", m.name, name, f16, want, a.SlidingWindow, m.ctx)
-			}
 		}
 	}
 }
