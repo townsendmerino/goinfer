@@ -150,6 +150,41 @@ type Family struct {
 	Row
 	P           Proof
 	Checkpoints []*Checkpoint
+	MeasuredGPU []Machine // the GPU machines with a goinfer figure for a model of this family
+	GPUNote     string    // how those runs were loaded, when the matrix does not list the family as GPU-resident
+}
+
+// RunsOnGPU reports whether the family is GPU-resident in the matrix or was measured on a GPU. The matrix judges the
+// architecture at its default activation scales, so a family that needs another quantization reads "no" there and still runs.
+func (f *Family) RunsOnGPU() bool { return f.GPUResident || len(f.MeasuredGPU) > 0 }
+
+// GPUKinds is which kinds of GPU the fit verdict may count on, for the machines nobody measured: "apple nv" for a
+// GPU-resident family, else the kinds it was measured on.
+func (f *Family) GPUKinds() string {
+	if f.GPUResident {
+		return "apple nv"
+	}
+	var out []string
+	for _, m := range f.MeasuredGPU {
+		kind := "nv"
+		if m.GPU == "apple" {
+			kind = "apple"
+		}
+		if !slices.Contains(out, kind) {
+			out = append(out, kind)
+		}
+	}
+	slices.Sort(out)
+	return strings.Join(out, " ")
+}
+
+// MeasuredOn names the GPU machines the family was measured on.
+func (f *Family) MeasuredOn() string {
+	var n []string
+	for _, m := range f.MeasuredGPU {
+		n = append(n, "the "+m.Short)
+	}
+	return strings.Join(n, " and ")
 }
 
 // HasGGUF reports whether goinfer can fetch this family (a GGUF loader exists).
@@ -216,7 +251,7 @@ func Derive(in *Inputs) (*Model, error) {
 	mkFit := func(c *Checkpoint, f *Family) {
 		c.Fit = map[string]Fit{}
 		for _, mc := range m.Machines {
-			c.Fit[mc.Key] = FitFor(c.Bytes, f.IsMoE(), f.GPUResident, mc.MemoryGB, mc.GPU)
+			c.Fit[mc.Key] = FitFor(c.Bytes, f.IsMoE(), f.GPUResident || m.measuredOn(c, mc), mc.MemoryGB, mc.GPU)
 		}
 	}
 	// Registry checkpoints: one per family that has one.
@@ -229,7 +264,6 @@ func Derive(in *Inputs) (*Model, error) {
 		c := &Checkpoint{ID: rc.Name, Label: rc.Label, Repo: rc.Repo, File: rc.File, Quant: rc.Quant, SHA256: rc.SHA256,
 			Bytes: rc.Bytes, GoodFor: rc.GoodFor, Needs: rc.Needs, Tools: rc.Tools, Pinned: rc.SHA256 != "",
 			Pull: "goinfer-chat pull " + rc.Name, Family: f}
-		mkFit(c, f)
 		f.Checkpoints = append(f.Checkpoints, c)
 		byRepoFile[rc.Repo+"/"+rc.File] = true
 	}
@@ -256,7 +290,6 @@ func Derive(in *Inputs) (*Model, error) {
 			Tools: "not yet measured"}
 		c.ID = strings.NewReplacer(" ", "-").Replace(c.ID)
 		c.Pull = "goinfer-chat pull " + t.Repo + ":" + q
-		mkFit(c, home)
 		home.Checkpoints = append(home.Checkpoints, c)
 	}
 	// Speeds from the claims file, by checkpoint id.
@@ -315,6 +348,23 @@ func Derive(in *Inputs) (*Model, error) {
 			}
 		}
 	}
+	for _, f := range m.Families {
+		for _, mc := range m.Machines {
+			if m.familyMeasuredOn(f, mc) {
+				f.MeasuredGPU = append(f.MeasuredGPU, mc)
+			}
+		}
+		if in.SpeedSources != nil && !f.GPUResident {
+			for _, sm := range in.SpeedSources.Models {
+				if sm.Family == f.Name && len(f.MeasuredGPU) > 0 {
+					f.GPUNote = sm.GPUNote
+				}
+			}
+		}
+		for _, c := range f.Checkpoints {
+			mkFit(c, f)
+		}
+	}
 	slices.SortStableFunc(m.Vetted, func(a, b *Checkpoint) int { return cmp.Compare(a.Bytes, b.Bytes) })
 	// The Models page calls these the supported tier because each comes from a family checked against its released
 	// model; a vetted checkpoint from a weaker or experimental family would make that label false.
@@ -363,6 +413,38 @@ func Derive(in *Inputs) (*Model, error) {
 	return m, nil
 }
 
+// measuredOn reports whether goinfer has a figure for c on a machine's GPU, from a chart or a claim.
+func (m *Model) measuredOn(c *Checkpoint, mc Machine) bool {
+	if mc.GPU == "none" {
+		return false
+	}
+	if s := c.Speed[mc.Key]; s != nil && s.Tok != nil {
+		return true
+	}
+	w := m.Speeds.Writing(c.ID, mc.Key)
+	return w != nil && w.GoinferBar().Value != ""
+}
+
+// familyMeasuredOn is measuredOn for any model of f, vetted or not.
+func (m *Model) familyMeasuredOn(f *Family, mc Machine) bool {
+	if slices.ContainsFunc(f.Checkpoints, func(c *Checkpoint) bool { return m.measuredOn(c, mc) }) {
+		return true
+	}
+	if mc.GPU == "none" || m.Speeds == nil {
+		return false
+	}
+	for _, ms := range m.Speeds.Families[f.Name] {
+		for _, b := range ms.Blocks {
+			for _, g := range b.Groups {
+				if b.Machine.Key == mc.Key && slices.ContainsFunc(g.Charts, func(c *Chart) bool { return c.GoinferBar().Value != "" }) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 func val(p *float64) float64 {
 	if p == nil {
 		return 0
@@ -397,8 +479,11 @@ func (m *Model) Gaps(f *Family, c *Checkpoint) (common []string, byMachine map[s
 	if f.Name == "qwen3_vl" {
 		add("Images aren't supported yet: only the text decoder is implemented.")
 	}
-	if !f.GPUResident {
+	switch {
+	case !f.RunsOnGPU():
 		add("Runs on the CPU only today. Not eligible to live on a GPU.")
+	case !f.GPUResident:
+		add("Running on a GPU is shown only for the measured runs on this page. Another file format or quantization of this family may fall back to the CPU.")
 	}
 	if !f.HasGGUF() {
 		add("goinfer can't download it for you: this family only loads from safetensors, which come as several files. That's planned (checkpoint fetch, P1–P9).")

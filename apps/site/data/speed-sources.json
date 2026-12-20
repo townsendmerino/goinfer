@@ -16,7 +16,8 @@
     {"key": "7B", "name": "Qwen2.5 7B", "family": "qwen2"},
     {"key": "phi3-mini", "name": "Phi-3 mini 4k", "family": "phi3", "checkpoint": "phi3-mini-4k",
       "long_note": "Full attention; the file omits the model's 2,047-token window, and replies break down at this length.",
-      "facts": ["full attention; the file omits the 2,047-token window, and replies break down at this length"]},
+      "gpu_note": "Those runs loaded its GGUF file at q4k, goinfer's default for it.",
+      "facts": ["Phi-3 mini (`q4k`)", "full attention; the file omits the 2,047-token window, and replies break down at this length"]},
     {"key": "M26", "name": "Gemma 4 26B-A4B", "family": "gemma4", "checkpoint": "gemma-4-26b-a4b"},
     {"key": "G20", "name": "gpt-oss 20B", "family": "gpt-oss", "checkpoint": "gpt-oss-20b"}
   ],

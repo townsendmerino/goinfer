@@ -72,12 +72,12 @@
   <div class="shown"><span id="shown">Showing {{len $m.Ledger}} of {{len $m.Families}} families</span><a href="#parity">What the checks mean</a></div>
   <div class="hdr" aria-hidden="true"><span>Family</span><span>How it was checked</span><span>Get it</span><span class="c4">Runs on</span></div>
   <ul class="ledger" id="ledger">
-    {{range $m.Ledger}}<li class="lrow" data-name="{{.Name}}" data-tasks="{{join .Tasks " "}}" data-tier="{{.P.Tier}}" data-exp="{{b2s .P.Exp}}" data-gguf="{{b2s .HasGGUF}}" data-gpu="{{b2s .GPUResident}}" data-moe="{{b2s .IsMoE}}" data-ck="{{if .Checkpoints}}1{{else}}0{{end}}">
+    {{range $m.Ledger}}<li class="lrow" data-name="{{.Name}}" data-tasks="{{join .Tasks " "}}" data-tier="{{.P.Tier}}" data-exp="{{b2s .P.Exp}}" data-gguf="{{b2s .HasGGUF}}" data-gpu="{{b2s .RunsOnGPU}}" data-moe="{{b2s .IsMoE}}" data-ck="{{if .Checkpoints}}1{{else}}0{{end}}">
       <a class="lr" href="/models/{{.Name}}/">
         <div><div class="nm">{{.DisplayName}}</div><div class="bl">{{.Summary}}</div>{{template "tags" .}}</div>
         <div class="col">{{template "proof" .}}<span class="pstr{{if lt100 .P.Argmax}} low{{end}}">{{.P.Core}}</span></div>
         <div class="col">{{if .Checkpoints}}<span class="ck">{{if eq (len .Checkpoints) 1}}{{(index .Checkpoints 0).Label}}{{else}}{{len .Checkpoints}} checkpoints{{end}}</span><small>vetted, one command</small>{{else if .HasGGUF}}<span>Pull by repo</span><small>GGUF · no vetted checkpoint</small>{{else}}<span>Download it yourself</span><small>safetensors only · can't pull yet</small>{{end}}</div>
-        <div class="col c4"><span>{{if .GPUResident}}GPU or CPU{{else}}CPU only{{end}}</span><small>{{.Loaders}}</small></div>
+        <div class="col c4"><span>{{if .RunsOnGPU}}GPU or CPU{{else}}CPU only{{end}}</span><small>{{.Loaders}}</small></div>
       </a>
     </li>
     {{end}}

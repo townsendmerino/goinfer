@@ -39,6 +39,7 @@ type SpeedModel struct {
 	Family     string   `json:"family"`
 	Checkpoint string   `json:"checkpoint"`
 	LongNote   string   `json:"long_note"`
+	GPUNote    string   `json:"gpu_note"` // how its GPU runs were loaded, for a family the matrix does not list as GPU-resident
 	Facts      []string `json:"facts"`
 }
 

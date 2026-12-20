@@ -2,9 +2,11 @@ package site
 
 import (
 	"encoding/json"
+	"html"
 	"math/big"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -394,5 +396,106 @@ func TestBuild_speedSectionNeedsNoScript(t *testing.T) {
 	}
 	if !strings.Contains(page, "</i> Best</span>") {
 		t.Error("the badge must carry its word, not only its arrow")
+	}
+}
+
+var (
+	htmlTag   = regexp.MustCompile(`<[^>]*>`)
+	cpuOnlyRE = regexp.MustCompile(`(?i)cpu[- ]only|\bon the cpu\b|not eligible to live on a gpu|GPU-resident\s+no\b`)
+)
+
+// cpuOnlyClaims lists the text in a piece of a page that says the CPU is where a model runs. The processor-only machine's
+// own name says "CPU only" and is not such a claim.
+func cpuOnlyClaims(piece string, machines []Machine) []string {
+	text := strings.Join(strings.Fields(html.UnescapeString(htmlTag.ReplaceAllString(piece, " "))), " ")
+	for _, m := range machines {
+		text = strings.NewReplacer(m.Name, "", m.Label, "").Replace(text)
+	}
+	return cpuOnlyRE.FindAllString(text, -1)
+}
+
+// A family with a goinfer figure from a GPU is not called CPU-only on its page, in the family list, on its card or on Home.
+func TestBuild_measuredOnAGPUIsNotCalledCPUOnly(t *testing.T) {
+	m, _ := realSpeeds(t)
+	out := t.TempDir()
+	if _, err := m.Render(out, DefaultConfig(), nil); err != nil {
+		t.Fatal(err)
+	}
+	read := func(rel string) string {
+		b, err := os.ReadFile(filepath.Join(out, filepath.FromSlash(rel)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	models, home := read("models/index.html"), read("index.html")
+	// cut returns the element that starts at open and ends at end, and fails when the page has none.
+	cut := func(page, where, open, end string) string {
+		_, rest, ok := strings.Cut(page, open)
+		piece, _, closed := strings.Cut(rest, end)
+		if !ok || !closed {
+			t.Fatalf("%s: nothing from %q to %q", where, open, end)
+		}
+		return piece
+	}
+	checked, outranked := 0, 0
+	for _, f := range m.Families {
+		if len(f.MeasuredGPU) == 0 {
+			continue
+		}
+		checked++
+		if !f.GPUResident {
+			outranked++
+		}
+		pieces := map[string]string{"its page": read("models/" + f.Name + "/index.html"), "the family list": cut(models, f.Name, `data-name="`+f.Name+`"`, "</li>")}
+		if !strings.Contains(pieces["the family list"], `data-gpu="1"`) {
+			t.Errorf("%s: the \"Runs on a GPU\" filter leaves it out", f.Name)
+		}
+		for _, c := range f.Checkpoints {
+			link := `href="/models/` + f.Name + `/#` + c.ID + `"`
+			pieces["the card of "+c.ID] = cut(models, c.ID, `class="vc" `+link, "</a>")
+			pieces["the Home row of "+c.ID] = cut(home, c.ID, link, "</li>")
+		}
+		for where, piece := range pieces {
+			if bad := cpuOnlyClaims(piece, m.Machines); len(bad) > 0 {
+				t.Errorf("%s was measured on %s, and %s says %q", f.Name, f.MeasuredOn(), where, bad)
+			}
+		}
+	}
+	if checked == 0 || outranked == 0 {
+		t.Fatalf("%d families measured on a GPU, %d of them not in the matrix: the check needs both", checked, outranked)
+	}
+	for _, planted := range []string{"Runs on the CPU only today.", `<span class="fit fits">fits</span> <span class="fitnote">on the CPU</span>`, "<span>CPU only</span>", "<dt>GPU-resident</dt><dd>no</dd>"} {
+		if len(cpuOnlyClaims(planted, m.Machines)) == 0 {
+			t.Errorf("the check misses %q", planted)
+		}
+	}
+}
+
+// A GPU run on one machine says nothing about another kind of GPU, and nothing at all for a family with no run.
+func TestFamily_measuredGPU(t *testing.T) {
+	apple, card := Machine{Key: "mac", Short: "Mac", GPU: "apple"}, Machine{Key: "cuda", Short: "card", GPU: "nv8"}
+	for _, tc := range []struct {
+		f     Family
+		runs  bool
+		kinds string
+	}{
+		{Family{}, false, ""},
+		{Family{MeasuredGPU: []Machine{card}}, true, "nv"},
+		{Family{MeasuredGPU: []Machine{card, apple}}, true, "apple nv"},
+		{Family{Row: Row{GPUResident: true}}, true, "apple nv"},
+	} {
+		if tc.f.RunsOnGPU() != tc.runs || tc.f.GPUKinds() != tc.kinds {
+			t.Errorf("%+v: runs %v, kinds %q; want %v, %q", tc.f.MeasuredGPU, tc.f.RunsOnGPU(), tc.f.GPUKinds(), tc.runs, tc.kinds)
+		}
+	}
+	m, _ := realSpeeds(t)
+	for _, f := range m.Families {
+		if f.Name == "granitemoehybrid" {
+			common, _ := m.Gaps(f, f.Checkpoints[0])
+			if f.RunsOnGPU() || !slices.ContainsFunc(common, func(s string) bool { return strings.Contains(s, "CPU only") }) {
+				t.Error("a family with no GPU run must still say it runs on the CPU only")
+			}
+		}
 	}
 }

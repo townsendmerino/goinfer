@@ -47,6 +47,7 @@
         <div class="blk"><h3>Good for, and what it needs</h3>
           {{if $c.GoodFor}}<p class="prose">{{cap $c.GoodFor}}.</p>{{end}}
           {{if $c.Needs}}<p class="prose">{{$c.Needs}}</p>{{end}}
+          {{if and (not $f.GPUResident) $f.RunsOnGPU}}<p class="prose">Runs on a GPU: measured on {{$f.MeasuredOn}}. {{$f.GPUNote}}</p>{{end}}
           {{if $c.Note}}<p class="prose">{{$c.Note}}</p>{{end}}
           {{if and (not $c.GoodFor) (not $c.Needs) (not $c.Note)}}<p class="prose">Nothing recorded yet.</p>{{end}}
         </div>
@@ -136,7 +137,7 @@
       <dt>activation</dt><dd>{{$f.Activation}}</dd>
       <dt>tied head</dt><dd>{{if $f.TiedLMHead}}yes{{else}}no{{end}}</dd>
       <dt>modality</dt><dd>{{$f.Modality}}</dd>
-      <dt>GPU-resident</dt><dd>{{if $f.GPUResident}}eligible{{else}}no{{end}}</dd>
+      <dt>GPU-resident</dt><dd>{{if $f.GPUResident}}eligible{{else if $f.RunsOnGPU}}measured on {{$f.MeasuredOn}}{{else}}no{{end}}</dd>
     </dl>
     <div class="raw">registry description: {{$f.Description}}</div>
   </details>
