@@ -79,9 +79,16 @@ stopped being where families came from once the axes were covered, which is what
    on `ministral3Architecture` and `cpuengine` `RunLayersFromEmbedNFloor`, `internal/nemotrondecision` encoder & `lm_head`
    option scorer, and `/v1/systemone` `route: "nemotron-decision"` wiring in `serveapp`. Remaining: real-weight check
    against `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16` (~8.5 GB at `int8int8`, fits every box).
-5. **Real-weight checks for the cheap tiny-oracle families.** MiniCPM5-15B-A2.5B (fits every box) first; then the
-   back-catalogue families still at tiny-oracle (`helium`, `olmoe`, `qwen`, `seed_oss`, `glm`, `gpt_bigcode`, `dots1`,
-   `hunyuan_v1_moe`) where a released checkpoint fits.
+5. **Real-weight checks for the cheap tiny-oracle families.**
+   - **MiniCPM5-15B-A2.5B (`minicpm5_moe`, 2026-12-20, real 2-layer BF16 slice checked):** verified
+     `openbmb/MiniCPM5-15B-A2.5B` layers 0–1 (leading dense layer + 160-expert top-16 sigmoid-routed MoE + embed + norm +
+     `lm_head`) against `refforward@v0.26.0` f64 (`decoder/minicpm5_slice_test.go:TestMiniCPM5Slice_realWeightOracle`,
+     darwin/arm64 CPU): f32 `argmax=80981` (exact), 6/6 continuation tokens exact, `cosine=1.00000000`, `maxAbs=1.335e-05`;
+     `int8int8` `argmax=80981` (exact), `cosine=0.995826`; `int4` `cosine=0.972118`. Real GGUF header
+     (`openbmb/MiniCPM5-15B-A2.5B-GGUF` `Q4_K_M`) also matches `internal/runtime/ggufconfig/minicpm5.go` key-for-key.
+     Parity record remains `experimental` pending owner promotion sign-off.
+   - Next: the back-catalogue families still at tiny-oracle (`helium`, `olmoe`, `qwen`, `seed_oss`, `glm`, `gpt_bigcode`,
+     `dots1`, `hunyuan_v1_moe`) where a released checkpoint fits.
 
 ### Releases 2026-12-04 – 12-19, filtered
 
