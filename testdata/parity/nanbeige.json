@@ -10,7 +10,7 @@
     "internal/runtime/families/arch_nanbeige.go",
     "internal/runtime/ggufconfig/nanbeige.go"
   ],
-  "deps_hash": "sha256:a2c22cb603c1c8c77676af780c12b98a7469b2a34ca5d3cbee2c04468a47fd9e",
+  "deps_hash": "sha256:955295b2194a814d4ef8e9911d16722a8ff3d1001c3a33498f82f081b6a54390",
   "status": "validated",
   "validated_at": "099bb4dbb",
   "date": "2026-12-16",

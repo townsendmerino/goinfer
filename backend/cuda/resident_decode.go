@@ -326,7 +326,7 @@ func (r *cudaResident) segB(Ly *cudaLayer, l int, x Buffer) error {
 			}
 		}
 		if Ly.walk.Attn.OutMode == program.OutPostNormResidual {
-			if err := r.normF32(r.oO, Ly.postAttnNorm); err != nil {
+			if err := r.normPostF32(r.oO, Ly.postAttnNorm); err != nil {
 				return err
 			}
 		}
@@ -478,7 +478,7 @@ func (r *cudaResident) segBFFN(Ly *cudaLayer, l int, x Buffer) error {
 			r.capVec(r.dO, r.subMLPpreC, l, r.hidden)
 		}
 		if fw.OutMode == program.OutPostNormResidual {
-			if err := r.normF32(r.dO, Ly.postMLPNorm); err != nil {
+			if err := r.normPostF32(r.dO, Ly.postMLPNorm); err != nil {
 				return err
 			}
 		}

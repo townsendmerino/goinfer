@@ -2789,7 +2789,7 @@ func TestCheckCUDALayerWalk_TopologiesAndRejections(t *testing.T) {
 		{Kind: program.OpFFN, FFN: program.FFNParams{Form: program.FfnGated, Act: program.ActSiLU}},
 		{Kind: program.OpResidual},
 	}
-	rHybrid := &cudaResident{eps: eps, postOnly: true, qkNorm: true, qkNormWhole: true, act: int32(program.ActSiLU)}
+	rHybrid := &cudaResident{eps: eps, postEps: eps, postOnly: true, qkNorm: true, qkNormWhole: true, act: int32(program.ActSiLU)}
 	lyPost := &cudaLayer{postAttnNorm: nz, postMLPNorm: nz}
 	if err := rHybrid.checkCUDALayerWalk(lyPost, postAttnOps); err != nil {
 		t.Fatalf("hybrid post-only attention rejected: %v", err)

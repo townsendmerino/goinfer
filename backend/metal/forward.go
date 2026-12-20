@@ -287,25 +287,23 @@ func (r *resident) forwardLogits(pos int, ropePos ...int) []float32 {
 	return r.logitsHost
 }
 
-// finalizeLogits copies the device logits into the host buffer and applies Gemma's final-logit
-// softcap host-side (softcap·tanh(logits/softcap)) — the single site FeatFinalLogitSoftcap
-// declares on this backend, exactly as the CPU path (logitsFromHidden) and CUDA (resident.go)
-// do it. finalSoftcap is 0 for every non-softcapped family (no-op). The softcap is MONOTONIC, so
-// ForwardArgmax's on-device argmax needs it not — only the full-logits paths (sampling,
-// temperature, parity) do, and both readback sites (forwardLogits, execLoop) route through here.
+// finalizeLogits copies the device logits into the host buffer and applies the host-side logit transforms.
 func (r *resident) finalizeLogits() {
 	copy(r.logitsHost, r.logits.Floats())
-	if r.finalSoftcap > 0 {
-		softcapParallel(r.logitsHost, r.finalSoftcap)
-	}
-	// Cohere/Command-R's logits_scaling (FeatLogitScale): a plain host-side multiply, the same
-	// site and shape as the softcap just above. 0 or 1 for every non-FeatLogitScale family
-	// (BackendModelView.LogitScale's own no-op value) — a single serial pass, since a multiply is
-	// memory- not compute-bound at any vocab size this repo has seen (unlike softcap's tanh).
+	r.transformLogits(r.logitsHost)
+}
+
+// transformLogits applies, to one logits row in place, the logit scale (FeatLogitScale) and then the final-logit softcap
+// softcap·tanh(logits/softcap) (FeatFinalLogitSoftcap), in the CPU head's order: the two do not commute, and Muse Glimmer
+// has both. Both are no-ops at their zero values. Each is monotonic, so an on-device argmax of one row needs neither.
+func (r *resident) transformLogits(row []float32) {
 	if r.logitScale != 0 && r.logitScale != 1 {
-		for i, v := range r.logitsHost {
-			r.logitsHost[i] = v * r.logitScale
+		for i, v := range row {
+			row[i] = v * r.logitScale
 		}
+	}
+	if r.finalSoftcap > 0 {
+		softcapParallel(row, r.finalSoftcap)
 	}
 }
 
@@ -957,14 +955,7 @@ func (r *resident) ForwardBatch(embeddings [][]float32, startPos int) ([][]float
 	for m := range n {
 		row := make([]float32, r.V)
 		copy(row, bLogits[m*r.V:(m+1)*r.V])
-		if r.finalSoftcap > 0 {
-			softcapParallel(row, r.finalSoftcap)
-		}
-		if r.logitScale != 0 && r.logitScale != 1 {
-			for j, v := range row {
-				row[j] = v * r.logitScale
-			}
-		}
+		r.transformLogits(row)
 		out[m] = row
 	}
 

@@ -1,6 +1,8 @@
 package arch
 
 import (
+	"cmp"
+
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
 	"github.com/townsendmerino/goinfer/internal/runtime/rope"
@@ -207,6 +209,12 @@ type Architecture struct {
 	// hyper-connections, Gated DeltaNet + QSA block-sparse attention, SparseMoE, and optional PLE n-gram layers.
 	Qwen4     *archparts.Qwen4Params
 	Qwen4Head *archparts.Qwen4HeadWeights
+}
+
+// PostEps is the epsilon of the sandwich norms on a sublayer's output (post-attention, post-MLP): PostNormEps, else
+// normEps, as the program emits them.
+func (a *Architecture) PostEps(normEps float32) float32 {
+	return cmp.Or(float32(a.PostNormEps), normEps)
 }
 
 // ApplyEmbedScaleNorm applies any embedding scale (EffectiveEmbedScale) and optional post-scale RMSNorm (EmbedNorm) to h.

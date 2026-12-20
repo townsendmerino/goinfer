@@ -29,6 +29,7 @@ on:
       # the records claims.json cites: a change under a cited figure must re-run the claims check
       - 'docs/measurements/peer-claim-2026-09-25.md'
       - 'docs/measurements/metal-decode-gemv-r18b-2026-09-26.md'
+      - 'docs/measurements/peer-refresh-v0.27.0-2026-12/**'
       - 'docs/benchmarks.md'
       # the book ships inside the site artifact, so a change to it re-runs its build here
       - 'docs/book/**'
@@ -54,6 +55,7 @@ on:
       - 'README.md'
       - 'docs/measurements/peer-claim-2026-09-25.md'
       - 'docs/measurements/metal-decode-gemv-r18b-2026-09-26.md'
+      - 'docs/measurements/peer-refresh-v0.27.0-2026-12/**'
       - 'docs/benchmarks.md'
       - 'docs/book/**'
       # the repo documents the site renders under /docs/ (apps/site/data/docs.json)

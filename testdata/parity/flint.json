@@ -15,7 +15,7 @@
   "programs": [
     "testdata/flint-tiny"
   ],
-  "deps_hash": "sha256:03d2edb42f2577cb03b3ada59b9c52d57d9fcbfa166dda8abc980120bf38d379",
+  "deps_hash": "sha256:219a887147144125f04d11ea93dc1999ff51f780a0d19240503337950562585f",
   "status": "experimental",
   "validated_at": "9982a0e8b",
   "date": "2026-12-15",

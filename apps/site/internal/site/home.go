@@ -53,48 +53,46 @@ func LoadBook(root string) ([]BookChapter, error) {
 	return out, nil
 }
 
-// MachineNote is the line under a machine's answer on Home, derived from the claims so it cannot say more than they do.
+// MachineNote is the line under a machine's answer on Home, derived from the charts and the claims so it cannot say more
+// than they do.
 func (m *Model) MachineNote(key string) string {
-	var ahead, behind, graded int
-	first, last := "", ""
-	for _, f := range m.Families {
-		for _, c := range f.Checkpoints {
-			s := c.Speed[key]
-			if s == nil || s.Tok == nil {
-				continue
-			}
-			if first == "" || s.Date < first {
-				first = s.Date
-			}
-			if s.Date > last {
-				last = s.Date
-			}
-			switch s.Verdict {
-			case "ahead":
-				ahead++
-				graded++
-			case "behind":
-				behind++
-				graded++
-			}
-		}
-	}
 	var mach Machine
 	for _, x := range m.Machines {
 		if x.Key == key {
 			mach = x
 		}
 	}
-	if first == "" {
+	var parts []string
+	if m.Speeds != nil {
+		for _, s := range m.Speeds.Sections {
+			if s.Key != key {
+				continue
+			}
+			shown, best := 0, 0
+			for _, c := range s.Cards {
+				if c.Model.Checkpoint == "" {
+					continue
+				}
+				shown++
+				if c.Charts[0].GoinferBar().Best {
+					best++
+				}
+			}
+			parts = append(parts, fmt.Sprintf("Writing speed on %s. %s. goinfer is best or tied for best on %d of the %d models compared here.",
+				mach.Path, strings.TrimSuffix(s.Cond, "."), best, shown))
+		}
+	}
+	var alone []string
+	for _, c := range m.Vetted {
+		if s := c.Speed[key]; s != nil && s.Tok != nil {
+			alone = append(alone, c.Label+" "+s.Date)
+		}
+	}
+	if len(alone) > 0 {
+		parts = append(parts, "goinfer alone, with no other engine to compare: "+strings.Join(alone, ", ")+".")
+	}
+	if len(parts) == 0 {
 		return mach.Path + ": no speed measured on this machine."
 	}
-	when := "Measured " + first
-	if last != first {
-		when = "Measured " + first + " to " + last
-	}
-	note := fmt.Sprintf("%s decode. %s %s.", mach.Path, m.Method, when)
-	if graded > 0 {
-		note += fmt.Sprintf(" Against Ollama here goinfer was ahead in %d of the %d graded cells and behind in %d.", ahead, graded, behind)
-	}
-	return note
+	return strings.Join(parts, " ")
 }
