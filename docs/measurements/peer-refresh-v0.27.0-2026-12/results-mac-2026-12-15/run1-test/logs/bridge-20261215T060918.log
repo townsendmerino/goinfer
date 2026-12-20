@@ -1,0 +1,6 @@
+# preflight OK: gate instant · loadavg [4.62 2.75 2.32] · gpu map[] · compute apps []
+# cell VOID at start: load 4.49 above half of 8 cores; re-running in place (0/600s)
+# cell VOID at start: load 4.58 above half of 8 cores; re-running in place (20/600s)
+# suite session 1.5B/ollama_old done in 81.4s (phases=map[decode_s:10.69 sampled_s:21.06 start_to_listening_s:0.51 teardown_s:3.01 warmup_s:1.82])
+
+wrote ~/goinfer-work/pt17-mac-suite-night/results/bridge/decode.json, ~/goinfer-work/pt17-mac-suite-night/results/bridge/prefill.json, ~/goinfer-work/pt17-mac-suite-night/results/bridge/suite-summary.json (81.4s, 1 server starts vs ~2 legacy)

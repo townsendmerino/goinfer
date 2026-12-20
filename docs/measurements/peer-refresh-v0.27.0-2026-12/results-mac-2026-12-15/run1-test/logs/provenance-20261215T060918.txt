@@ -1,0 +1,12 @@
+started   2026-12-15 06:09:18 PST
+tree      ~/goinfer-work/pt17-mac-suite-q HEAD caf479c2d8889159d43ee64969371a593e30d073 (clean)
+repotool  ~/goinfer-work/pt17-mac-suite-night/bin/repotool-caf479c2d888 sha256 16ad3a264833a435021ef146f7f599430dba879c0093fd89a4571e59044ce817 (go1.27.5)
+serve     ~/goinfer-bench/pt17-mac-2026-12-14/bin/serve-metal-v0.27.0 sha256 2c240c5226060a7e0aa76cd99052c9301d7f58d20dadb196c5898f1376f32799 (serve-metal-v0.27.0 v0.26.1-0.20261212034315-3e61316ee63e)
+host      mac-host macOS 26.7.3 (25G342); Apple M1 Pro; 16 GiB; power 'AC Power'
+aikit     v2.2.1
+ollama    Warning: client version is 0.40.22 sha256 b832300874dd6fa293feffe4c876266e7a3b01e403368bc2b1c4c7d58c0717e9 store ~/goinfer-bench/peers/ollama-0.40.22-models
+ollama_old Warning: client version is 0.32.5 store ~/.ollama/models
+llama     version: 1.1.1-dev (build 1, commit 1579b02) sha256 9c2c81eb12125e2001ab90a431cc9b7ca16dbaa45bcda3e398cd342759f74834
+mlx       mlx-lm 0.32.2 mlx 0.32.5 server sha256 7c9271ecb655772dee91efbb8cdc8b43fbb0029bf355c8be4cb176b2e8ea531e
+state     load 2.94 2.90 2.35 reclaimable 7098 MiB swap 641.94M
+finished  2026-12-15 06:24:44 PST dense rc=0 bridge rc=0

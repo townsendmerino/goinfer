@@ -1,0 +1,46 @@
+started   2026-12-15 06:09:18 PST
+tree      ~/goinfer-work/pt17-mac-suite-q HEAD caf479c2d8889159d43ee64969371a593e30d073 (clean)
+repotool  ~/goinfer-work/pt17-mac-suite-night/bin/repotool-caf479c2d888 sha256 16ad3a264833a435021ef146f7f599430dba879c0093fd89a4571e59044ce817 (go1.27.5)
+serve     ~/goinfer-bench/pt17-mac-2026-12-14/bin/serve-metal-v0.27.0 sha256 2c240c5226060a7e0aa76cd99052c9301d7f58d20dadb196c5898f1376f32799 (serve-metal-v0.27.0 v0.26.1-0.20261212034315-3e61316ee63e)
+host      mac-host macOS 26.7.3 (25G342); Apple M1 Pro; 16 GiB; power 'AC Power'
+aikit     v2.2.1
+ollama    Warning: client version is 0.40.22 sha256 b832300874dd6fa293feffe4c876266e7a3b01e403368bc2b1c4c7d58c0717e9 store ~/goinfer-bench/peers/ollama-0.40.22-models
+ollama_old Warning: client version is 0.32.5 store ~/.ollama/models
+llama     version: 1.1.1-dev (build 1, commit 1579b02) sha256 9c2c81eb12125e2001ab90a431cc9b7ca16dbaa45bcda3e398cd342759f74834
+mlx       mlx-lm 0.32.2 mlx 0.32.5 server sha256 7c9271ecb655772dee91efbb8cdc8b43fbb0029bf355c8be4cb176b2e8ea531e
+state     load 2.94 2.90 2.35 reclaimable 7098 MiB swap 641.94M
+== fit checks 2026-12-15 06:09:20 PST
+fit 0.5B: metal-resident (int4) | fit: 2 KV slots at a 4096-token cap hold 0.09 GiB KV (weights 0.44 GiB, budget 8.62 GiB, 8.52 GiB left for a request's own prefill) | KV plan: 2 conversations x 4096 positions (4 asked for; --ctx 4096)
+fit 1.5B: metal-resident (int4) | fit: 2 KV slots at a 4096-token cap hold 0.22 GiB KV (weights 1.12 GiB, budget 8.51 GiB, 8.29 GiB left for a request's own prefill) | KV plan: 2 conversations x 4096 positions (4 asked for; --ctx 4096)
+fit phi3-mini: metal-resident (q4k) | fit: 2 KV slots at a 4096-token cap hold 3.02 GiB KV (weights 2.62 GiB, budget 6.94 GiB, 3.91 GiB left for a request's own prefill) | KV plan: 2 conversations x 4096 positions (4 asked for; --ctx 4096)
+== 2026-12-15 06:09:29 PST START dense
+# preflight OK: gate instant · loadavg [3.11 2.94 2.37] · gpu map[] · compute apps []
+# suite session 0.5B/goinfer done in 39.8s (phases=map[decode_s:11.68 multi_turn_s:0.19 prefill_s:8.88 sampled_s:9.74 start_to_listening_s:1.01 teardown_s:3.01 warmup_s:0.2])
+# suite session 0.5B/ollama done in 47.2s (phases=map[decode_s:11.94 multi_turn_s:0.78 prefill_s:10.43 sampled_s:9.82 start_to_listening_s:0.51 teardown_s:3.02 warmup_s:5.57])
+# suite session 0.5B/llamacpp done in 44.4s (phases=map[decode_s:12.87 multi_turn_s:0.23 prefill_s:10.53 sampled_s:10.48 start_to_listening_s:3.52 teardown_s:3.03 warmup_s:0.1])
+# suite session 0.5B/mlx done in 44.6s (phases=map[decode_s:13 multi_turn_s:0.24 prefill_s:8.38 sampled_s:14.78 start_to_listening_s:1.51 teardown_s:3.01 warmup_s:0.14])
+# suite session 1.5B/goinfer done in 59.3s (phases=map[decode_s:22.86 multi_turn_s:0.58 prefill_s:25.83 start_to_listening_s:2.01 teardown_s:3.01 warmup_s:0.27])
+# suite session 1.5B/ollama done in 65.3s (phases=map[decode_s:22.58 multi_turn_s:0.8 prefill_s:27.43 start_to_listening_s:0.51 teardown_s:3.02 warmup_s:6.07])
+# suite session 1.5B/llamacpp done in 65.8s (phases=map[decode_s:25.64 multi_turn_s:0.63 prefill_s:28.61 start_to_listening_s:4.03 teardown_s:3.07 warmup_s:0.2])
+# suite session 1.5B/mlx done in 51.9s (phases=map[decode_s:19.52 multi_turn_s:0.5 prefill_s:23.53 start_to_listening_s:1.01 teardown_s:3.01 warmup_s:0.72])
+# session phi3-mini/goinfer void or failed: HTTP 503: {"error":"halted","reason":"swap guard tripped: swap grew past the guard threshold; refusing new requests until it recovers"}
+# suite session phi3-mini/goinfer done in 13.4s (phases=map[multi_turn_s:1.89 prefill_s:0 start_to_listening_s:3.02 teardown_s:3.02 warmup_s:1.92])
+# session phi3-mini/ollama void or failed: swap grew +4131.6 MB during the cell (> 0 MB): void
+# suite session phi3-mini/ollama done in 154.5s (phases=map[decode_s:59.79 multi_turn_s:1.74 prefill_s:78.22 start_to_listening_s:0.51 teardown_s:3.28 warmup_s:7.27])
+# session phi3-mini/llamacpp void or failed: swap grew +3038.5 MB during the cell (> 0 MB): void
+# suite session phi3-mini/llamacpp done in 150.7s (phases=map[decode_s:57.14 multi_turn_s:1.58 prefill_s:80 start_to_listening_s:4.52 teardown_s:3.41 warmup_s:0.48])
+# session phi3-mini/mlx void or failed: swap grew +259.2 MB during the cell (> 0 MB): void
+# suite session phi3-mini/mlx done in 84.3s (phases=map[decode_s:25.82 multi_turn_s:1.28 prefill_s:48.19 start_to_listening_s:1.51 teardown_s:3.02 warmup_s:0.9])
+
+wrote ~/goinfer-work/pt17-mac-suite-night/results/dense/decode.json, ~/goinfer-work/pt17-mac-suite-night/results/dense/prefill.json, ~/goinfer-work/pt17-mac-suite-night/results/dense/suite-summary.json (821.3s, 12 server starts vs ~60 legacy)
+== 2026-12-15 06:23:16 PST END dense rc=0
+== 2026-12-15 06:23:16 PST START bridge
+# preflight OK: gate instant · loadavg [4.62 2.75 2.32] · gpu map[] · compute apps []
+# cell VOID at start: load 4.49 above half of 8 cores; re-running in place (0/600s)
+# cell VOID at start: load 4.58 above half of 8 cores; re-running in place (20/600s)
+# suite session 1.5B/ollama_old done in 81.4s (phases=map[decode_s:10.69 sampled_s:21.06 start_to_listening_s:0.51 teardown_s:3.01 warmup_s:1.82])
+
+wrote ~/goinfer-work/pt17-mac-suite-night/results/bridge/decode.json, ~/goinfer-work/pt17-mac-suite-night/results/bridge/prefill.json, ~/goinfer-work/pt17-mac-suite-night/results/bridge/suite-summary.json (81.4s, 1 server starts vs ~2 legacy)
+== 2026-12-15 06:24:44 PST END bridge rc=0
+finished  2026-12-15 06:24:44 PST dense rc=0 bridge rc=0
+=== rc=0  Tue Dec 15 06:24:44 PST 2026

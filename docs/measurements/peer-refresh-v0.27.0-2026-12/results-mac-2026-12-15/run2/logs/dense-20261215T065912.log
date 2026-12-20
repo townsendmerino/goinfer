@@ -1,0 +1,22 @@
+# preflight OK: gate instant · loadavg [2.36 25.67 21.18] · gpu map[] · compute apps []
+# suite session 0.5B/goinfer done in 39.6s (phases=map[decode_s:11.78 multi_turn_s:0.19 prefill_s:8.81 sampled_s:9.63 start_to_listening_s:1.01 teardown_s:3.01 warmup_s:0.2])
+# suite session 0.5B/ollama done in 47.9s (phases=map[decode_s:11.76 multi_turn_s:0.27 prefill_s:10.27 sampled_s:9.78 start_to_listening_s:0.52 teardown_s:3.01 warmup_s:7.23])
+# suite session 0.5B/llamacpp done in 44.2s (phases=map[decode_s:12.79 multi_turn_s:0.24 prefill_s:10.54 sampled_s:10.42 start_to_listening_s:3.51 teardown_s:3.04 warmup_s:0.08])
+# suite session 0.5B/mlx done in 42.9s (phases=map[decode_s:13.48 multi_turn_s:0.17 prefill_s:8.23 sampled_s:13.03 start_to_listening_s:1.01 teardown_s:3.01 warmup_s:0.47])
+# suite session 1.5B/goinfer done in 58.7s (phases=map[decode_s:22.56 multi_turn_s:0.58 prefill_s:25.55 start_to_listening_s:2.01 teardown_s:3.01 warmup_s:0.27])
+# suite session 1.5B/ollama done in 64.5s (phases=map[decode_s:22.33 multi_turn_s:0.57 prefill_s:27.39 start_to_listening_s:0.51 teardown_s:3.02 warmup_s:5.9])
+# suite session 1.5B/llamacpp done in 62.3s (phases=map[decode_s:25.35 multi_turn_s:0.58 prefill_s:28.04 start_to_listening_s:1.51 teardown_s:3.05 warmup_s:0.22])
+# suite session 1.5B/mlx done in 51.1s (phases=map[decode_s:19.1 multi_turn_s:0.5 prefill_s:23.33 start_to_listening_s:1.01 teardown_s:3.01 warmup_s:0.7])
+# session phi3-mini/goinfer void or failed: HTTP 503: {"error":"halted","reason":"swap guard tripped: swap grew past the guard threshold; refusing new requests until it recovers"}
+# suite session phi3-mini/goinfer done in 14.5s (phases=map[multi_turn_s:2.04 prefill_s:1.9 start_to_listening_s:2.52 teardown_s:3.02 warmup_s:1.59])
+# session phi3-mini/ollama void or failed: swap grew +2816.6 MB during the cell (> 0 MB): void
+# suite session phi3-mini/ollama done in 148.7s (phases=map[decode_s:58.73 multi_turn_s:1.41 prefill_s:78.22 start_to_listening_s:0.51 teardown_s:3.34 warmup_s:2.76])
+# cell VOID at start: load 6.30 above half of 8 cores; re-running in place (0/600s)
+# cell VOID at start: load 5.18 above half of 8 cores; re-running in place (20/600s)
+# cell VOID at start: load 4.28 above half of 8 cores; re-running in place (40/600s)
+# session phi3-mini/llamacpp void or failed: swap grew +1750.6 MB during the cell (> 0 MB): void
+# suite session phi3-mini/llamacpp done in 207.7s (phases=map[decode_s:56.95 multi_turn_s:1.45 prefill_s:79.75 start_to_listening_s:2.03 teardown_s:3.34 warmup_s:0.42])
+# cell gate (instant): busy 0x2c9bb837c000% (cap 20%), waiting (3/600s)
+# suite session phi3-mini/mlx done in 88.4s (phases=map[decode_s:24.8 multi_turn_s:1.28 prefill_s:47.85 start_to_listening_s:1.51 teardown_s:3.03 warmup_s:0.97])
+
+wrote ~/goinfer-work/pt17-mac-suite-night/results/dense/decode.json, ~/goinfer-work/pt17-mac-suite-night/results/dense/prefill.json, ~/goinfer-work/pt17-mac-suite-night/results/dense/suite-summary.json (870.5s, 12 server starts vs ~60 legacy)

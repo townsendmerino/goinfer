@@ -45,8 +45,11 @@ func CUDAF16Delivered(f darch.KVFacts) bool {
 // inkling2_loop is cleared by an owner decision made over its quality gate's FAIL, for the expert-cache slots the halved KV buys;
 // docs/kv-precision-matrix.md § "Measured cost of the lossy cells" has the decision and the reading. It is keyed on the family
 // that was measured: inkling2 is not cleared.
+//
+// Phi-3-mini-4k (phi3Mini4K) is cleared by a maintainer decision made over an ambiguous gate; the same section has the decision and the
+// reading. It is keyed on the shape that was measured: no other windowed model is cleared by it, in or out of the family.
 func CUDAF16AutoCleared(f darch.KVFacts) bool {
-	if f.Family == "inkling2_loop" {
+	if f.Family == "inkling2_loop" || phi3Mini4K(f) {
 		return true
 	}
 	if f.SlidingWindow || f.PairwiseRoPE || f.Hybrid || f.MLA {
@@ -57,6 +60,11 @@ func CUDAF16AutoCleared(f darch.KVFacts) bool {
 		return true
 	}
 	return false
+}
+
+// phi3Mini4K reports whether f is Phi-3-mini-4k with its 2,047-token window. Its width tells it from Phi-3-medium-4k.
+func phi3Mini4K(f darch.KVFacts) bool {
+	return f.Family == "phi3" && f.HiddenDim == 3072 && f.Window == 2047 && f.Positions > 0 && f.Positions <= 4096
 }
 
 // CUDAF16Decline returns why a CUDA resident cannot hold f's KV cache as f16, or "" when it can.
@@ -82,6 +90,8 @@ func CUDAF16AutoDecline(f darch.KVFacts) string {
 		return "f16 KV is delivered on request (--kv f16); auto keeps f32: gpt-oss's attention sinks have no quality gate yet (a sinks G4 cell would clear it)"
 	case f.PairwiseRoPE:
 		return "f16 KV is delivered on request (--kv f16); auto keeps f32: the pairwise-RoPE quality gate did not pass at 8,000 keys (a passing K=8,000 cell would clear it)"
+	case f.Family == "phi3" && f.SlidingWindow:
+		return "f16 KV is delivered on request (--kv f16); auto keeps f32: among the phi3 models with a sliding window only Phi-3-mini-4k was measured, and auto is f16 for that one alone"
 	case f.SlidingWindow:
 		return "f16 KV is delivered on request (--kv f16); auto keeps f32: the sliding-window quality gate did not pass at 8,000 keys (mean KL 1.16x f32's over ten prompts, against a 1.10x bar; a passing K=8,000 cell would clear it)"
 	case f.Family == "nemotron_h":
