@@ -717,3 +717,25 @@ func TestBanner_fitLinePricesEveryResidentSlot(t *testing.T) {
 		t.Errorf("one resident slot: %q, want the cap's own figure", got)
 	}
 }
+
+// TestBanner_sessionReuseSaysHowFarACPUTurnGoesBack: a windowed or recurrent model's CPU line says what a turn that does not
+// repeat the last one reuses; a model that can go back anywhere has the plain line.
+func TestBanner_sessionReuseSaysHowFarACPUTurnGoesBack(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		r    decoder.SessionRewind
+		want []string
+	}{
+		{"no window", decoder.SessionRewind{Fits: true}, []string{"session reuse: on (4 conversations kept prefilled)"}},
+		{"window", decoder.SessionRewind{Window: 128, Bytes: 3 << 20, Fits: true}, []string{"session reuse: on (4 ", "128-token window", "end of its last prompt", "3.0 MiB"}},
+		{"window, no room", decoder.SessionRewind{Window: 2047, Bytes: 2 << 30}, []string{"2047-token window", "read whole", "2.00 GiB", "does not fit"}},
+		{"recurrent", decoder.SessionRewind{Recurrent: true, Window: 8, Fits: true}, []string{"session reuse: on (4 ", "read whole", "recurrent"}},
+	} {
+		line := bannerLine(modelBannerFrom(bannerFacts{HasTemplate: true, DecodePath: "cpu (int4)", Rewind: tc.r}, config{kvSessions: 4}), "session reuse:")
+		for _, w := range tc.want {
+			if !strings.Contains(line, w) {
+				t.Errorf("%s: %q lacks %q", tc.name, line, w)
+			}
+		}
+	}
+}

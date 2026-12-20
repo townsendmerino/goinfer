@@ -64,6 +64,7 @@ type genRequest struct {
 	boundary      int
 	keep          int
 	msgBoundary   int
+	share         int
 	readOnly      bool
 	namespace     string
 	fromModel     []string
@@ -76,6 +77,7 @@ func (gr *genRequest) kvScopeFor(ctx context.Context) kvScope {
 		Boundary:    gr.boundary,
 		Keep:        gr.keep,
 		MsgBoundary: gr.msgBoundary,
+		Share:       gr.share,
 		ReadOnly:    gr.readOnly || kvReadOnlyFrom(ctx),
 	}
 }

@@ -15,18 +15,35 @@ func (lm *loadedModel) prefixBoundary(tm *chat.Template, system string, turns []
 
 func (lm *loadedModel) recurrentKeep(tm *chat.Template, system string, turns []chat.Turn, tools []chat.Tool, ids []int, ck *idsCheck, ns string) int {
 	if !lm.keepsRecurrentSnapshots() {
+		if lm.keepsWindowRewind() {
+			return wirecore.WindowKeepWith(lm.turnEncoder(tm, system, tools, ck, ns), turns, ids)
+		}
 		return 0
 	}
 	if ck == nil && lm.replyCache().Empty() {
 		return wirecore.RecurrentKeep(lm.tk, tm, system, turns, tools, ids)
 	}
-	return wirecore.RecurrentKeepWith(func(next []chat.Turn) ([]int, error) {
+	return wirecore.RecurrentKeepWith(lm.turnEncoder(tm, system, tools, ck, ns), turns, ids)
+}
+
+// turnEncoder encodes another conversation's turns as this request's own were, with its carried and cached replies.
+func (lm *loadedModel) turnEncoder(tm *chat.Template, system string, tools []chat.Tool, ck *idsCheck, ns string) func([]chat.Turn) ([]int, error) {
+	return func(next []chat.Turn) ([]int, error) {
 		enc, err := lm.encodePromptIn(tm, system, next, tools, ck, ns)
 		if err != nil {
 			return nil, err
 		}
 		return enc.IDs, nil
-	}, turns, ids)
+	}
+}
+
+// keepsWindowRewind reports whether this model's turns run on CPU sessions whose sliding window needs a row to go back to.
+func (lm *loadedModel) keepsWindowRewind() bool {
+	if lm.scripted != nil || lm.model == nil || lm.model.ResidentActive() {
+		return false
+	}
+	r := lm.model.SessionRewind()
+	return r.Window > 0 && !r.Recurrent
 }
 
 func (lm *loadedModel) recurrentMsgBoundary(tm *chat.Template, system string, turns []chat.Turn, tools []chat.Tool, enc *carriedids.PromptEncoding) int {

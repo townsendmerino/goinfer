@@ -96,8 +96,8 @@ func (s *Session) Reset() {
 }
 
 // rewindForReuse rewinds the cache to the longest reusable prefix shared with prompt and returns how many tokens to reuse.
-// On an inexact rewind (a wrapped sliding-window ring cannot restore the positions it dropped) it resets and returns 0, so
-// prefix reuse never reads stale history. Callers must skip it, and reconcile, for an empty prompt so a rejected call
+// A wrapped sliding-window ring cannot restore every position it dropped: it goes back to the row the last turn kept
+// (keepRewind) when the prefix reaches it, and otherwise the cache resets and 0 is returned, so reuse never reads stale history. Callers must skip it, and reconcile, for an empty prompt so a rejected call
 // leaves a warm session untouched.
 func (s *Session) rewindForReuse(prompt []int) (matched int) {
 	defer func() {
@@ -148,6 +148,7 @@ func (s *Session) Generate(ctx context.Context, prompt []int, maxTokens int, sp 
 	accepted := s.m.checkPromptIDs("decoder.Generate", prompt, nil) == nil
 	if accepted {
 		matched = s.rewindForReuse(prompt)
+		s.keepRewind(ctx, matched, len(prompt), maxTokens, nil)
 	}
 	// generateInto sets g.PrefillReused only on the resident path. A plain session takes its CPU/staged path, which never
 	// touches it, so set it here or the API's usage.prefill_reused_tokens reports 0 for every session turn.
@@ -232,6 +233,7 @@ func (s *Session) GenerateGrammarSpeculative(ctx context.Context, prompt []int, 
 	g := &Generation{Spec: stats}
 
 	matched := s.rewindForReuse(prompt) // cold-prefill on an inexact rewind
+	s.keepRewind(ctx, matched, len(prompt), maxTokens, nil)
 	seq := slices.Clone(prompt)
 	commit := func(id int) { seq = append(seq, id) }
 
@@ -258,6 +260,7 @@ func (s *Session) genSpec(ctx context.Context, prompt []int, maxTokens int, draf
 	matched := 0
 	if len(prompt) > 0 {
 		matched = s.rewindForReuse(prompt) // cold-prefill on an inexact rewind
+		s.keepRewind(ctx, matched, len(prompt), maxTokens, nil)
 	}
 	seq := slices.Clone(prompt)
 	commit := func(id int) { seq = append(seq, id) }

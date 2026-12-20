@@ -190,9 +190,9 @@ Every `KVCache` field belongs to one of these kinds, or is declared geometry, a 
 - positional KV × share: rows match on token ids under an equal root, and the last token is always recomputed
 - positional KV × checkpoint save: not copied: the rows stay in the slot by position
 - positional KV × checkpoint restore: truncated to c by position: the prefill from c overwrites what lies past it, and attention reads pos+1 keys
-- sliding-window ring × partial rewind: ring.truncate returns false for a wrapped ring rewound by more than one position (C1); TruncateTo passes it on
-- sliding-window ring × snapshot: the snapshot writes each ring's physical rows and count (C2)
-- sliding-window ring × session prefix reuse: rewindForReuse goes cold on an inexact TruncateTo
+- sliding-window ring × partial rewind: ring.truncate returns false for a wrapped ring rewound by more than one position (C1), other than to the row the session kept (Ring.SetRewind); TruncateTo passes it on
+- sliding-window ring × snapshot: the snapshot writes each ring's physical rows and count (C2), not the rows kept for a rewind: a restored session rewinds as an unkept one does
+- sliding-window ring × session prefix reuse: rewindForReuse resumes at the row the last turn kept (Session.keepRewind), else goes cold on an inexact TruncateTo
 - sliding-window ring × speculative rollback: specRollbackSafe refuses every SlidingWindow > 0 model: rollback sites do not consume an inexact rewind (audit C-04)
 - sliding-window ring × publish: a resident may keep only a window of these layers' rows; the block is published and the resident answers for what it still holds
 - sliding-window ring × share: residentReuseFloor asks the resident (ReusableKV): a prefix whose window was dropped is served as 0, and the prompt is prefilled whole

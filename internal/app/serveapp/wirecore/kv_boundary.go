@@ -57,12 +57,36 @@ func RecurrentKeepWith(encode func([]chat.Turn) ([]int, error), turns []chat.Tur
 	if err != nil {
 		return 0
 	}
+	return keptPrefix(ids, nids)
+}
+
+// keptPrefix is the length of the prefix ids shares with next, or 0 when next keeps all of ids.
+func keptPrefix(ids, next []int) int {
 	k := 0
-	for k < len(ids) && k < len(nids) && ids[k] == nids[k] {
+	for k < len(ids) && k < len(next) && ids[k] == next[k] {
 		k++
 	}
 	if k == len(ids) {
 		return 0
+	}
+	return k
+}
+
+// WindowKeepWith returns how many leading token IDs of ids a next turn keeps in either of two shapes: the conversation
+// carried on (RecurrentKeepWith), and its last turn sent again with a line added. 0 when both keep all of ids.
+func WindowKeepWith(encode func([]chat.Turn) ([]int, error), turns []chat.Turn, ids []int) int {
+	k := RecurrentKeepWith(encode, turns, ids)
+	if encode == nil || len(turns) == 0 {
+		return k
+	}
+	longer := slices.Clone(turns)
+	longer[len(longer)-1].Content += "\nx"
+	lids, err := encode(longer)
+	if err != nil {
+		return k
+	}
+	if n := keptPrefix(ids, lids); n > 0 && (k == 0 || n < k) {
+		return n
 	}
 	return k
 }

@@ -50,6 +50,7 @@ func factsOf(lm *loadedModel) bannerFacts {
 		}
 	}
 	f.FitCtx, f.FitKVBytes, f.FitWeightBytes, f.FitBudgetBytes, f.FitKnown = lm.model.FitBudgetSummary()
+	f.Rewind = lm.model.SessionRewind()
 	f.CtxWindow = lm.contextWindow(lm.adapter == "")
 	f.MaxPositions = lm.model.Config().MaxPositions
 	f.KV = lm.model.KVPrecisionReports()
