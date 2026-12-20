@@ -1,0 +1,8 @@
+2026-12-19 17:30:59 PST
+7.3.4-202.nobara.fc44.x86_64
+d70c9804e71697c15a53c163d0b6747be8600ee297d45b58fb37b1b71186e007  /home/francis/goinfer-work/is-vadw5/bin/new.test
+f24b1c88b0ca4ed9e7a7a88508844d432e4cf84711ac5ad2d1776261f3ab6d3d  /home/francis/goinfer-work/is-vadw5/sets/new.jsonl
+1d7734884874f1a1513ed9aa760a4f8e97aaa02fd6d93a3a85d27b2ae9ca596b  /home/francis/models/whisper-small/model.safetensors
+542566a422ae4f3fd23f1ba11add198fca01bbf82e66e6a2857b3f608b1eb9d1  /home/francis/models/whisper-large-v3-turbo/model.safetensors
+NVIDIA GeForce RTX 2070 SUPER, 620.70.06, 8192 MiB, 535 MiB
+2110, 117 MiB, /usr/bin/kwin_wayland

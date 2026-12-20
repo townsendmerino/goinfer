@@ -379,9 +379,10 @@ Where it is behind: Phi-3 mini decode on CUDA (0.79–0.91× Ollama, 0.88× llam
 0.86–0.89× Ollama and 0.87–0.89× llama.cpp, first token after 512 tokens 0.70× / 0.71×; 2026-12-18, a build after v0.27.0,
 [benchmarks §B13](docs/benchmarks.md#b13--phi-3-mini-on-metal-against-ollama-and-llamacpp-2026-12-18)), the 7B against llama.cpp on CUDA from
 3,900 tokens (0.97× / 0.91×), and most of the CPU path on both machines.
-On x86 (Ryzen 9 5900XT, clock boost off, so a 3.3 GHz ceiling; goinfer on 32 threads, the peers on 16; [2026-12-03](docs/measurements/ks10-x86-peers-2026-12-03/README.md)) decode at depth 128 is 0.89× Ollama on the 0.5B, 0.82× on the 1.5B, 0.92× on the 7B,
-0.73× on phi3-mini and 0.90× on gpt-oss 20B, and 0.70–0.90× llama.cpp. Reading a prompt is further behind: at 512 tokens the first token comes at 0.64–0.73× Ollama's speed on the three Qwens and 0.23× on phi3-mini, and at 3,900 tokens at 0.27–0.43×.
-It is ahead of Ollama there only on the 0.5B's first token at 128 tokens (1.29×), and ahead of llama.cpp nowhere.
+On x86 (Ryzen 9 5900XT, clock boost off, so a 3.3 GHz ceiling), v0.27.0 decodes at depth 128 at 0.85× Ollama and 0.85× llama.cpp on the 1.5B and on phi3-mini, and at 0.93× llama.cpp on the 0.5B (0.97× Ollama, too close to grade).
+At 3,900 tokens it decodes at 0.82–0.90× Ollama on the three, and ahead of llama.cpp on the 0.5B (1.16×) and the 1.5B (1.04×), behind it on phi3-mini (0.93×). Its first token comes at 0.79–0.89× either peer's speed on the 1.5B and
+phi3-mini, at 512 and at 3,900 tokens; on the 0.5B it is ahead of both at 3,900 (1.07× / 1.06×), with no graded claim at 512 (2026-12-19, [benchmarks §B14](docs/benchmarks.md#b14--x86-cpu-against-ollama-and-llamacpp-05b-15b-and-phi-3-mini-2026-12-19)).
+The 7B and gpt-oss 20B were last measured there on [2026-12-03](docs/measurements/ks10-x86-peers-2026-12-03/README.md), with faster memory and older peers: at depth 128, 0.92× and 0.90× Ollama, 0.90× and 0.86× llama.cpp; the 7B's first token at 512 tokens came at 0.64× Ollama's speed and 0.62× llama.cpp's.
 On Metal it is behind mlx-lm's single-request path, 0.67× on the 1.5B and 0.75× on the 7B
 (2026-10-18). CPU decode on a Mac (M1 Pro, [2026-12-03](docs/measurements/ks0-m1pro-peers-2026-12-03/README.md)) at depth 128 is 0.79× llama.cpp on the 0.5B and 0.69× on the 1.5B; against Ollama it is 1.21× on the 0.5B and 0.82× on the 1.5B, and phi3-mini reads 0.37× llama.cpp and 0.47× Ollama. Long-prompt prefill on Metal read level with Ollama at a
 3,900-token prompt on 2026-10-06 (0.98×, 1.5B, [peer refresh](docs/measurements/peer-refresh-2026-10-06.md)) and 0.90× behind mlx-lm there. The Metal decode figures are for the resident GPU path. `--embed-int4` defaults off on
