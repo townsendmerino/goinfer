@@ -25,7 +25,13 @@ func PrefillQwen35VL(ctx context.Context, eng *cpuengine.Engine, forcePerToken b
 	}
 	cache.MRopePos = mropePos
 	cache.MRopeDelta = rope.MRoPEDelta(mropePos, len(ids))
-	return PrefillQwenVLAt(ctx, eng, forcePerToken, len(ids), QwenFill(eng, ids, spans, imageFeats), cache)
+	fill := QwenFill(eng, ids, spans, imageFeats)
+	if arch.Qwen4 != nil {
+		// Qwen4-MoE PLE takes the prompt's token ids (including image_token_id at image positions)
+		// alongside the spliced embeddings, and runs per-token through OpQwen4.
+		return prefillPerTokenPLE(ctx, eng, ids, fill, cache)
+	}
+	return PrefillQwenVLAt(ctx, eng, forcePerToken, len(ids), fill, cache)
 }
 
 // QwenFill is the row source of a Qwen VL prefill over the prompt ids (SplicedFill), except that a Qwen3.5 hybrid's rows are
@@ -60,7 +66,7 @@ func SplicedFill(eng *cpuengine.Engine, ids []int, spans []ImageSpan, feats []fl
 // for a single row.
 func PrefillQwenVLAt(ctx context.Context, eng *cpuengine.Engine, forcePerToken bool, n int, fill func(dst []float32, lo, hi int), cache *cpuengine.Cache) ([]float32, error) {
 	if eng.W.Arch.Qwen35 != nil {
-		if !forcePerToken && eng.Qwen35BatchNAnyPos(n, cache) {
+		if eng.W.Arch.Qwen4 == nil && !forcePerToken && eng.Qwen35BatchNAnyPos(n, cache) {
 			return prefillQwen35Batched(ctx, eng, n, fill, cache)
 		}
 		return prefillPerToken(ctx, eng, n, fill, cache)
@@ -122,6 +128,25 @@ func prefillQwen35Batched(ctx context.Context, eng *cpuengine.Engine, n int, fil
 		c0 = c1
 	}
 	return eng.LogitsFromNormed(hn[len(hn)-hidden:], cache), nil
+}
+
+// prefillPerTokenPLE runs len(ids) rows one at a time through RunLayersFromEmbedPLE, passing ids[i]
+// as the PLE token id (for Qwen4-MoE multimodal prefill, matching HF's ple_input_ids = input_ids).
+func prefillPerTokenPLE(ctx context.Context, eng *cpuengine.Engine, ids []int, fill func(dst []float32, lo, hi int), cache *cpuengine.Cache) ([]float32, error) {
+	hidden := eng.W.Arch.HiddenDim
+	var last []float32
+	for i, id := range ids {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		h := make([]float32, hidden)
+		fill(h, i, i+1)
+		var err error
+		if last, err = eng.RunLayersFromEmbedPLE(h, id, cache); err != nil {
+			return nil, err
+		}
+	}
+	return eng.LogitsFromHidden(last, cache), nil
 }
 
 // prefillPerToken runs n rows one at a time through RunLayersFromEmbed, checking ctx before each.

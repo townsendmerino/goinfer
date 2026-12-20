@@ -228,7 +228,7 @@ func (m *Engine) walkQwen4(l int, h []float32, pleID, pos int, cache *Cache) err
 	if len(cache.Qwen4) == 0 || cache.Qwen4[0] == nil {
 		cache.Qwen4 = []*qwen4.State{qwen4.NewState(m.W.Arch)}
 	}
-	return qwen4.RunLayer(l, h, pleID, pos, m.W, cache.Qwen4[0])
+	return qwen4.RunLayer(l, h, pleID, pos, cache.MRopePos, cache.MRopeDelta, m.W, cache.Qwen4[0])
 }
 
 // captureLayer is the hidden-state seam the block drafters read: the residual AFTER layer l is complete (HF's

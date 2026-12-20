@@ -1302,7 +1302,7 @@ Every import from one goinfer package to another, by repository-relative directo
 | `internal/runtime/modelload` | `decoder`, `decoder/fit`, `internal/guard/swapguard`, `internal/runtime/giw`, `internal/runtime/logs`, `internal/runtime/mem`, `internal/runtime/prequant`, `internal/runtime/sidecar`, `pull`, `tokenizer` | `internal/testassets`, `internal/testpath` |
 | `internal/runtime/paging` | `decoder/arch`, `internal/runtime/logs`, `internal/runtime/mem`, `internal/runtime/mem/probe` |  |
 | `internal/runtime/prequant` | `decoder` |  |
-| `internal/runtime/qwen4` | `decoder/arch`, `internal/runtime/archparts` |  |
+| `internal/runtime/qwen4` | `decoder/arch`, `internal/runtime/archparts`, `internal/runtime/rope` |  |
 | `internal/runtime/residency` | `decoder/arch`, `decoder/resident`, `internal/cost`, `internal/runtime/adapter`, `internal/runtime/kvmgr`, `internal/runtime/kvsnap` |  |
 | `internal/runtime/rope` |  | `internal/testpath` |
 | `internal/runtime/sidecar` | `internal/runtime/giw`, `internal/runtime/giwcodec`, `internal/runtime/logs`, `internal/runtime/wbuild`, `tokenizer` |  |
