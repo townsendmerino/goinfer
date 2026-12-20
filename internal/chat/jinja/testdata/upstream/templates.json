@@ -58,5 +58,17 @@
   "bos_token": "<|begin_of_text|>",
   "eos_token": "<|eot|>",
   "revision": "88f4013349992612e167fd2b67f0ab2e40c40cc1"
+ },
+ "muse_glimmer": {
+  "repo": "meta-models/Muse-Glimmer-30B",
+  "bos_token": "<|begin_of_text|>",
+  "eos_token": "<|end_of_text|>",
+  "revision": "1b461a261934254dc8f8a1cdce71687c72498b50"
+ },
+ "muse_glimmer_1_5": {
+  "repo": "meta-models/Muse-Glimmer-1.5-30B",
+  "bos_token": "<|begin_of_text|>",
+  "eos_token": "<|end_of_text|>",
+  "revision": "4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa"
  }
 }

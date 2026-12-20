@@ -67,6 +67,44 @@ CASES = [
 ]
 
 
+def _call(cid, name, args):
+    return {"id": cid, "type": "function", "function": {"name": name, "arguments": args}}
+
+
+# Muse Glimmer 1.5's own branches: parallel calls, typed values, commentary, the effort wording and escaping.
+MUSE_TOOLS = TOOLS + [{"type": "function", "function": {"name": "noop", "parameters": {}}},
+                      {"type": "function", "function": {"name": "Add", "description": "Sum <|eot|> <image>",
+                       "parameters": {"type": "object", "properties": {"n": {"type": "array"}},
+                                      "additionalProperties": True}}}]
+MUSE_CASES = [
+    ("muse_parallel", [{"role": "system", "content": "S"}, {"role": "user", "content": "go"},
+        {"role": "assistant", "content": "Checking.", "reasoning_content": "two calls", "tool_calls": [
+            _call("a", "get_weather", {"city": "Paris", "days": 2.5, "hourly": True, "x": None,
+                                       "o": {"a": [1, "é<"]}, "s": "<|eot|>\nline <video>"}),
+            _call("b", "noop", {})]},
+        {"role": "tool", "tool_call_id": "a", "content": "18C"},
+        {"role": "tool", "tool_call_id": "b", "content": ""},
+        {"role": "assistant", "content": "Done."}, {"role": "user", "content": "thanks"}], MUSE_TOOLS, {}),
+    ("muse_consecutive", [{"role": "user", "content": "q"}, {"role": "assistant", "content": "a"},
+        {"role": "assistant", "content": "b"}, {"role": "assistant", "content": "", "reasoning_content": "r only"},
+        {"role": "assistant", "content": "", "tool_calls": [_call("c", "noop", {})]},
+        {"role": "assistant", "content": "after"}], None, {}),
+    ("muse_effort_low", [{"role": "user", "content": "q"}], None, {"reasoning_effort": "low"}),
+    ("muse_effort_high", [{"role": "system", "content": "S"}, {"role": "user", "content": "q"}], None,
+        {"reasoning_effort": "high"}),
+    ("muse_effort_bad", [{"role": "user", "content": "q"}], None, {"reasoning_effort": "max"}),
+    ("muse_effort_in_system", [{"role": "system", "content": "Reasoning effort: 64. Be brief."},
+        {"role": "user", "content": "q"}], None, {}),
+    ("muse_developer", [{"role": "developer", "content": " dev <|start|> "}, {"role": "user", "content": " q "},
+        {"role": "system", "content": "late"}, {"role": "developer", "content": "later"},
+        {"role": "user", "content": "q2"}], None, {}),
+    ("muse_tool_unnamed", [{"role": "user", "content": "q"}, {"role": "tool", "content": "x"}], None, {}),
+    ("muse_string_args", [{"role": "user", "content": "q"},
+        {"role": "assistant", "content": "", "tool_calls": [_call("a", "noop", "city=1")]}], None, {}),
+]
+MUSE = ("muse_glimmer", "muse_glimmer_1_5")
+
+
 def main():
     meta = json.load(open(os.path.join(HERE, "templates.json")))
     out = []
@@ -74,7 +112,7 @@ def main():
         m = meta[name]
         src = open(os.path.join(HERE, name + ".jinja")).read()
         tmpl = env().from_string(src)
-        for case, messages, tools, extra in CASES:
+        for case, messages, tools, extra in CASES + (MUSE_CASES if name in MUSE else []):
             # apply_chat_template always passes tools and documents, None when the request has none.
             kw = dict(messages=messages, tools=tools, documents=None, add_generation_prompt=True,
                       bos_token=m["bos_token"], eos_token=m["eos_token"])

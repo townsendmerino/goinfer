@@ -25,7 +25,7 @@ func SettleCalls(tm *chat.Template, raw string, tools []chat.Tool, routed []chat
 	calls, lead = tm.ParseToolCallsFor(raw, tools)
 	if len(calls) == 0 {
 		if len(routed) > 0 {
-			return routed, strings.TrimSpace(raw), false
+			return tm.TypeRoutedCalls(routed, tools), strings.TrimSpace(raw), false
 		}
 		if strings.TrimSpace(raw) == "" && reasoning != "" {
 			if inBlock, _ := tm.ParseToolCallsFor(reasoning, tools); len(inBlock) > 0 {

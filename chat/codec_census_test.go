@@ -243,7 +243,7 @@ func constructorSources() []*censusSource {
 		name string
 		mk   func() *Template
 	}{{"Gemma3", Gemma3}, {"Gemma4", Gemma4}, {"Harmony", Harmony}, {"ChatML", ChatML}, {"Phi3", Phi3}, {"Phi3Orig", Phi3Orig},
-		{"NemotronH", NemotronH}, {"GlmOCR", GlmOCR}, {"Mellum2", Mellum2}, {"Llama3", Llama3}, {"Mistral", Mistral}, {"Ministral", Ministral}, {"Flint", Flint}} {
+		{"NemotronH", NemotronH}, {"GlmOCR", GlmOCR}, {"Mellum2", Mellum2}, {"Llama3", Llama3}, {"Mistral", Mistral}, {"Ministral", Ministral}, {"Flint", Flint}, {"MuseGlimmer", MuseGlimmer}} {
 		out = append(out, &censusSource{Name: "ctor--" + strings.ToLower(c.name), Kind: "constructor", Origin: "chat." + c.name + "()"})
 	}
 	return out
@@ -252,7 +252,7 @@ func constructorSources() []*censusSource {
 var constructors = map[string]func() *Template{
 	"chat.Gemma3()": Gemma3, "chat.Gemma4()": Gemma4, "chat.Harmony()": Harmony, "chat.ChatML()": ChatML, "chat.Phi3()": Phi3,
 	"chat.Phi3Orig()": Phi3Orig, "chat.NemotronH()": NemotronH, "chat.GlmOCR()": GlmOCR, "chat.Mellum2()": Mellum2, "chat.Llama3()": Llama3,
-	"chat.Mistral()": Mistral, "chat.Ministral()": Ministral, "chat.Flint()": Flint,
+	"chat.Mistral()": Mistral, "chat.Ministral()": Ministral, "chat.Flint()": Flint, "chat.MuseGlimmer()": MuseGlimmer,
 }
 
 // discoverLocalSources lists the models under GOINFER_MODELS_DIR whose tokenizer goinfer loads and whose template (or
@@ -799,6 +799,8 @@ var parseOutputs = []struct{ name, text string }{
 	{"harmony_final", "<|channel|>final<|message|>Paris.<|return|>"},
 	{"flint_one", "<tool_call>get_weather<arg_key>location</arg_key><arg_value>Paris</arg_value><arg_key>unit</arg_key><arg_value>celsius</arg_value></tool_call>"},
 	{"flint_two", "<tool_call>get_weather<arg_key>location</arg_key><arg_value>Paris</arg_value></tool_call><tool_call>search_web<arg_key>query</arg_key><arg_value>museums</arg_value><arg_key>max_results</arg_key><arg_value>3</arg_value></tool_call>"},
+	{"muse_one", " to=self<|message|>Need weather.<|eom|><|start|>assistant to=get_weather<|message|><atem:function_calls>\n<atem:invoke name=\"get_weather\">\n<atem:parameter name=\"location\">Paris</atem:parameter>\n</atem:invoke>\n</atem:function_calls>"},
+	{"muse_two", " to=get_weather<|message|><atem:function_calls>\n<atem:invoke name=\"get_weather\">\n<atem:parameter name=\"location\">Paris</atem:parameter>\n</atem:invoke>\n</atem:function_calls><|eom|><|start|>assistant to=search_web<|message|><atem:function_calls>\n<atem:invoke name=\"search_web\">\n<atem:parameter name=\"query\">museums</atem:parameter>\n<atem:parameter name=\"max_results\">3</atem:parameter>\n</atem:invoke>\n</atem:function_calls>"},
 }
 
 type parseResult struct {
@@ -831,6 +833,8 @@ var ownDialect = map[string][]string{
 	"gemma4":  {"gemma4_one", "gemma4_two"},
 	"harmony": {"harmony_call", "harmony_analysis_then_call"},
 	"flint":   {"flint_one", "flint_two"},
+	// ATEM calls, each in a message addressed to its tool.
+	"muse_glimmer": {"muse_one", "muse_two"},
 	// Ministral 3's form has no closing marker and no id; the "mistral" dialect (v0.3's JSON array) must not read it.
 	"ministral": {"mistral_v11"},
 }

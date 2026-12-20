@@ -937,6 +937,22 @@
       "why": "internal/chat/gemma4tools holds Gemma 4's non-JSON tool-calling micro-language renderers, O(N) control-marker sanitizer, schema formatter, and call parser below chat (CH3). It imports only internal/chat/chatcore and the standard library."
     },
     {
+      "name": "chat-muse-leaf",
+      "from": [
+        "internal/chat/muse"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/chat/muse": [
+          "internal/chat/chatcore"
+        ]
+      },
+      "why": "internal/chat/muse holds Muse Glimmer 1.5's channel-message prompt and ATEM tool rendering, reply stream splitter, and call parser below chat. It imports only internal/chat/chatcore and the standard library."
+    },
+    {
       "name": "chat-inkling2-leaf",
       "from": [
         "internal/chat/inkling2"
@@ -1364,6 +1380,7 @@
       "internal/chat/jinja",
       "internal/chat/llama4",
       "internal/chat/ministral3",
+      "internal/chat/muse",
       "internal/chat/phi4",
       "internal/chat/qwen4",
       "internal/chat/reasoning",
@@ -1721,6 +1738,9 @@
       "internal/chat/chatcore"
     ],
     "internal/chat/ministral3": [
+      "internal/chat/chatcore"
+    ],
+    "internal/chat/muse": [
       "internal/chat/chatcore"
     ],
     "internal/chat/phi4": [
