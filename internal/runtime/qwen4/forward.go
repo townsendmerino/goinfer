@@ -9,8 +9,10 @@ import (
 // RunLayer executes decoder layer l of Qwen4-MoE at sequence position pos, updating h ([HiddenDim]) in place.
 // On layer 0, h holds the token embedding and is replicated across all hc_count hyper-connection streams;
 // on intermediate layers, h receives stream 0 for capture hooks; on the last layer, FinalMixer collapses
-// all hc_count streams into h (ready for LMHead without an extra FinalNorm).
-func RunLayer(l int, h []float32, id, pos int, w *darch.Weights, s *State) error {
+// all hc_count streams into h (ready for LMHead without an extra FinalNorm). When mropePos is non-nil,
+// QSA attention and indexer RoPE use 3D m-RoPE for prefill positions (< len(mropePos)) and scalar
+// pos+mropeDelta for decode positions past the prompt.
+func RunLayer(l int, h []float32, id, pos int, mropePos [][3]int, mropeDelta int, w *darch.Weights, s *State) error {
 	a := w.Arch
 	q4 := a.Qwen4
 	head := a.Qwen4Head
@@ -37,7 +39,7 @@ func RunLayer(l int, h []float32, id, pos int, w *darch.Weights, s *State) error
 	if a.IsLinearLayer(l) {
 		gdnForward(s, s.subOut, s.mixed, a, lw, ls)
 	} else {
-		qsaAttnForward(s, s.subOut, s.mixed, l, a, lw, ql.Indexer, ls, pos)
+		qsaAttnForward(s, s.subOut, s.mixed, l, a, lw, ql.Indexer, ls, pos, mropePos, mropeDelta)
 	}
 	injectResidual(s.hyper, s.subOut, s.hcInj, hcCount, hd)
 
