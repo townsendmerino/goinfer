@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # The cells of this folder's README.md, under the exclusive timing lock: RT is a repotool binary, T a cuda test binary (-tags 'cuda
-# goinfer_testhooks'), S a serve binary of the same commit, OUT the log folder. A cell that misses a bar is a result; the run goes on.
+# goinfer_testhooks'), S a serve binary of the same commit, OUT the log folder, WAIT the seconds to wait for the lock. A cell that misses a bar is a result; the run goes on.
 set -uo pipefail
 cd "$(dirname "$0")/../../../backend/cuda"; : "${RT:?}" "${T:?}" "${S:?}" "${OUT:?}"; mkdir -p "$OUT"; say() { echo "== $(date '+%F %T %Z') $*"; }
-[ -n "${GOINFER_CPUMISS_LOCKED:-}" ] || GOINFER_CPUMISS_LOCKED=1 exec "$RT" timing-lock run --wait 21600 --label is4-cpu-misses -- bash "$OLDPWD/$0"
+[ -n "${GOINFER_CPUMISS_LOCKED:-}" ] || GOINFER_CPUMISS_LOCKED=1 exec "$RT" timing-lock run --wait "${WAIT:-21600}" --label is4-cpu-misses -- bash "$OLDPWD/$0"
 M=$HOME/models/inkling-2-mini/Inkling-2-Mini-UD-Q2_K_XL.gguf
 export GOINFER_HEAVY_TESTS=1 GOINFER_INK0_MODEL=$M GOINFER_INK0_NATIVE=1 GOINFER_INK0_KV_DEFAULT=serve
 say "tree $(git rev-parse HEAD), dirty files $(git status --porcelain -uno | wc -l); boost $(cat /sys/devices/system/cpu/cpufreq/boost); $(sha256sum "$T" "$S" | cut -c1-16 | tr '\n' ' ')"
