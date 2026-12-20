@@ -87,8 +87,28 @@ stopped being where families came from once the axes were covered, which is what
      `int8int8` `argmax=80981` (exact), `cosine=0.995826`; `int4` `cosine=0.972118`. Real GGUF header
      (`openbmb/MiniCPM5-15B-A2.5B-GGUF` `Q4_K_M`) also matches `internal/runtime/ggufconfig/minicpm5.go` key-for-key.
      Parity record remains `experimental` pending owner promotion sign-off.
-   - Next: the back-catalogue families still at tiny-oracle (`helium`, `olmoe`, `qwen`, `seed_oss`, `glm`, `gpt_bigcode`,
-     `dots1`, `hunyuan_v1_moe`) where a released checkpoint fits.
+   - **12 back-catalogue experimental families (2026-12-20, real BF16 slices checked):** verified via
+     `decoder/real_slice_oracle_test.go:TestRealSlice_realWeightOracle` (f32 CPU vs `refforward@v0.26.0` f64, darwin/arm64, 6/6
+     continuation tokens exact and `cosine=1.00000000` on every family):
+     - `helium` (`kyutai/helium-1-preview-2b`, 2L): `argmax=16125`, `maxAbs=7.868e-06`.
+     - `glm` (`THUDM/glm-4-9b-chat-hf`, 2L): `argmax=261`, `maxAbs=1.287e-05`.
+     - `seed_oss` (`ByteDance-Seed/Seed-OSS-36B-Instruct`, 2L): `argmax=196`, `maxAbs=6.676e-06`.
+     - `mixtral` (`mistralai/Mixtral-8x7B-v0.1`, 2L): `argmax=15738`, `maxAbs=8.106e-06`.
+     - `olmoe` (`allenai/OLMoE-1B-7B-0924`, 2L): `argmax=1528`, `maxAbs=5.722e-06` (caught & fixed missing per-expert
+       `ExpertGate`/`ExpertUp`/`ExpertDown` templates in `internal/runtime/families/arch_wave9_moe.go`).
+     - `qwen` (`Qwen/Qwen-1_8B`, 2L): `argmax=29515`, `maxAbs=1.669e-05`.
+     - `gpt_bigcode` (`bigcode/gpt_bigcode-santacoder`, 2L): `argmax=46954`, `maxAbs=5.245e-06`.
+     - `qwen3_vl_moe` (`Qwen/Qwen3-VL-30B-A3B-Instruct`, 2L): `argmax=27817`, `maxAbs=7.272e-06`.
+     - `glm4_moe` (`zai-org/GLM-4.5-Air`, 2L: dense + 128-expert MoE): `argmax=42000`, `maxAbs=5.424e-06`.
+     - `hunyuan_v1_moe` (`tencent/Hunyuan-A13B-Instruct`, 1L MoE): `argmax=39867`, `maxAbs=3.433e-05` (caught & fixed
+       missing per-expert templates in `arch_wave9_moe.go`; uniform per-layer config lists collapsed for
+       `refforward@v0.26.0`, already accepted natively by `goinfer`).
+     - `dots1` (`rednote-hilab/dots.llm1.inst`, 2L: dense + 128-expert MoE): `argmax=49855`, `maxAbs=3.815e-06` (caught &
+       fixed missing per-expert templates in `arch_wave9_moe.go`).
+     - `llama-nsa` (`zen-E/NSA-1B`, 2L): `argmax=93789`, `maxAbs=5.722e-06`.
+     - Parity records remain `experimental` pending owner promotion sign-off. Remaining 3 tiny-oracle families:
+       `llama4_text` (already has real `Llama-4-Scout-17B-16E Q2_K` GGUF coherent check; `refforward@v0.26.0` lacks
+       `llama3` RoPE scaling), `flint` (NVFP4/MLX), and `inkling2_loop` (GGUF/custom).
 
 ### Releases 2026-12-04 – 12-19, filtered
 
