@@ -1,0 +1,70 @@
+== small: seconds, windows decoded, attempts, by set
+  alone  off  967 inputs     666 s, 975 windows, 1028 attempts
+  alone  on   967 inputs     717 s, 973 windows, 1010 attempts
+  pause  off   96 inputs     810 s, 318 windows, 486 attempts
+  pause  on    96 inputs     173 s, 193 windows, 213 attempts
+  ami    off   12 inputs    1283 s, 285 windows, 666 attempts
+  ami    on    12 inputs    1317 s, 366 windows, 768 attempts
+  none   off   90 inputs    1199 s, 159 windows, 450 attempts
+  none   on    90 inputs      19 s, 4 windows, 10 attempts
+  ami-EN2002b off <|en|> 2164 reference words, 1532 written; most repeated four words ("I'll send it out", 2); 'er. I have an image of my mom. I want to see it on the thing and then get my screenshot. Yeah, my intent is to'
+  ami-EN2002b on  <|en|> 2164 reference words, 1617 written; most repeated four words ("I'm going to try", 23); "t. Yeah, my intent is to work on these things tomorrow a bit more as well. So, I don't know, we'll send it in "
+  ami-EN2002c off <|cy|> 2222 reference words, 1284 written; most repeated four words ("ddweud. Mae'n ddweud. Mae'n", 23); "chrau. Mae'r ddechrau. Mae'r ddechrau. Mae'r ddechrau. Rwy'n meddwl, ychydig i'w ddynnu'r ddafod. Mae'r ddynnu"
+  ami-EN2002c on  <|cy|> 2222 reference words, 1417 written; most repeated four words ("ddod arall, mae'n ddod", 20); "yna'r ddifod yw'r gweithio cyfnod o'r oedd y gweithio, mae'r ddifod yw'r gweithio o'r gweithio, mae'r gweithio"
+  ami-ES2004b off <|cy|> 1596 reference words, 1142 written; most repeated four words ("ddweud o'r ddweud o'r", 16); "ngen'i wedi bod yn gallu'r cyffinio i'r ddeunydd fel hynny. ac wedi ceddo gwaith maith i ddechrau gwir eich ga"
+  ami-ES2004b on  <|cy|> 1596 reference words, 1182 written; most repeated four words ("meddwl i'r cyfnod o'r", 7); "eddwl yn ymwneud. Mi o ran ar gyfrifio, fynd i dda't. Felly byddwn ni i ffrifio y mwynhau ymwneud mewn tyngwys"
+  ami-ES2004c off <|cy|> 1852 reference words, 1326 written; most repeated four words ('yn ymgyrchol yn ymgyrchol', 8); "yth am bod mai nad o'n mynd eu bod ni'n i. Aberth gellywn nhw, sy'n ganddo'i am y dyweddur. Felly'n ganddo'u g"
+  ami-ES2004c on  <|cy|> 1852 reference words, 1296 written; most repeated four words ("ymlaen, mae'n cyfrifio'r cystafell", 7); " yw'n ddweud. Roeddwn ni'n ddweud yn ddweud yn ymweld i ddweud yn ymweld i ddweud. Yn ymweld i'r gweithio gyda"
+  ami-ES2014b off <|cy|> 1455 reference words, 997 written; most repeated four words ("ddweud. Mae'n gweithio i'r", 7); "d yn cwrwp'r fideo'r ffunctiwn sy'n ei ddweud. Ond mae'n cael ei ddweud, mae'r rhan o fwyaf yn ymryd, mae'n dd"
+  ami-ES2014b on  <|cy|> 1455 reference words, 1115 written; most repeated four words ('yn ystafell, yn ystafell,', 19); "weud yn ystafell. Mae'n ddweud yn ystafell, mae'n ddweud yn gweithio'r ddim yn ddechrau. Mae'n ddweud yn gweit"
+  ami-ES2014c off <|cy|> 1870 reference words, 1304 written; most repeated four words ("cyffredinol. Rwy'n gynllun o'r", 9); "ydw i gyd ac mae'n rhaid mewn amddangos cael eu ddefnyddio. Wel, roi. Mae'n yn ei gŵl i'r bobl. Mae'n cael ei "
+  ami-ES2014c on  <|cy|> 1870 reference words, 1284 written; most repeated four words ('cyffredin cyffredin cyffredin cyffredin', 9); "rdeb yn ddiddordeb, ddiddordeb yn ddiddordeb. Rydyn ni'n ddiddordeb yn ddiddordeb. Rydyn ni'n ddiddordeb yn dd"
+  ami-IS1009b off <|en|> 1951 reference words, 1601 written; most repeated four words ('there should be a', 4); ' working design of the remote controller. OK. Can you go to the next slide please? The method is like, in a re'
+  ami-IS1009b on  <|en|> 1951 reference words, 1588 written; most repeated four words ('there should be a', 4); 'ext slide, please? Mm-hmm. The method is like, in a remote controller, you have a chip integrated circuit, whi'
+  ami-IS1009c off <|en|> 1378 reference words, 1146 written; most repeated four words ('can be used for', 4); 'cable satellites, it can be used for VCR, DVDs, and audio. And this has inbuilt voice recognizer. Can you go o'
+  ami-IS1009c on  <|en|> 1378 reference words, 1049 written; most repeated four words ('can be used for', 4); 'be used for cable satellites. It can be used for VCR, DVDs and audio. And this has inbuilt voice recognizer. N'
+  ami-TS3003b off <|en|> 1331 reference words, 960 written; most repeated four words ('functions in one remote', 3); 'ase the production costs, but I think these are just some small factors we could consider. Okay. That would be'
+  ami-TS3003b on  <|en|> 1331 reference words, 949 written; most repeated four words ('functions in one remote', 3); 'ould also greatly increase the production costs, but I think these are just some small factors we could consid'
+  ami-TS3003c off <|en|> 1178 reference words, 751 written; most repeated four words ('that the remote control', 2); 'ion put the sound off. I was thinking about a special button for subtitles. Just one button. To keep it simple'
+  ami-TS3003c on  <|en|> 1178 reference words, 815 written; most repeated four words ('for shifting up and', 3); "a sign. Say sound off or... And yeah. Television. Put the sound off. Let's see. I was thinking about a special"
+  ami-TS3007b off <|en|> 1517 reference words, 1197 written; most repeated four words ("that's maybe something for", 2); " it to you in a few seconds. And I'll explain a bit about how it works and how we could build one and why I th"
+  ami-TS3007b on  <|en|> 1517 reference words, 1104 written; most repeated four words ("but that's maybe something", 2); 'lright. well what I did was I checked the remote controls. and the remote controls of today are all infrared. '
+  ami-TS3007c off <|nl|> 1781 reference words, 1247 written; most repeated four words ('ik denk dat we', 4); 'rote discount op chipsen. Ja, waarschijnlijk. Zijn chipsen niet meer te spijt als 1 dollar. Ja, waarschijnlijk'
+  ami-TS3007c on  <|nl|> 1781 reference words, 1085 written; most repeated four words ('*** *** *** ***', 60); 't gaan. Maar als we op een LCD scherm gaan... We moeten een voortstelling gebruiken. En dat zou het nodig zijn'
+  no speech, VAD on: [('guitar-03_Rock1-130-A_comp_mic', 'Thanks for watching!'), ('guitar-03_SS2-107-Ab_comp_mic', 'Thanks for watching!')]
+  no speech, VAD off, commonest: [('', 51), ('ʕ ʔ ʔ', 4), ('Thank you for watching!', 3), ('You', 2), ('Thanks for watching!', 2), ('ស្្ ស្្្ ស្្្្ ស្្្្្', 1), ('ʃɔˢɛˢɛˢɛˢɛˢɛˢɛˢɛˢɛˢɛˢ.', 1), ('ស្្្្្្្្្្្្្្្ ្្្្្្្្្្្្', 1)]
+== large-v3-turbo: seconds, windows decoded, attempts, by set
+  alone  off  967 inputs     385 s, 974 windows, 981 attempts
+  alone  on   967 inputs     533 s, 972 windows, 978 attempts
+  pause  off   96 inputs     186 s, 347 windows, 391 attempts
+  pause  on    96 inputs      96 s, 192 windows, 196 attempts
+  ami    off   12 inputs     166 s, 321 windows, 329 attempts
+  ami    on    12 inputs     209 s, 374 windows, 415 attempts
+  none   off   90 inputs      38 s, 157 windows, 181 attempts
+  none   on    90 inputs       1 s, 4 windows, 6 attempts
+  ami-EN2002b off <|en|> 2164 reference words, 1104 written; most repeated four words ('Yeah. Yeah. Yeah. Yeah.', 330); 'g and textiles is basically done. It just needs to be done. Tuned. Yeah. Tuned. Yeah. Tuned. Yeah. Search the '
+  ami-EN2002b on  <|en|> 2164 reference words, 1516 written; most repeated four words ("I'll send it out", 2); " wire I'll be wiring that in I want to get something I want to see this I want to get it together have an imag"
+  ami-EN2002c off <|en|> 2222 reference words, 1738 written; most repeated four words ('yeah that would be', 5); "arch over the whole lot to find who participates in what no problem or what topics so it doesn't crash the thi"
+  ami-EN2002c on  <|en|> 2222 reference words, 1736 written; most repeated four words ('yeah that would be', 5); 'ight yeah that would be a problem and then you can do a search over the meetings over the objects because that'
+  ami-ES2004b off <|en|> 1596 reference words, 1026 written; most repeated four words ('Thank you. Thank you.', 143); "the sofa thing that you could have. That was just sort of a general point there. And that's a very important p"
+  ami-ES2004b on  <|en|> 1596 reference words, 1221 written; most repeated four words ('the size of the', 2); 'nd there might be some missing loops in this thing which I think will take a feedback from the marketing. Beca'
+  ami-ES2004c off <|en|> 1852 reference words, 1280 written; most repeated four words ('you. Thank you. Thank', 421); 'hank you. Thank you. Thank you. Thank you. Thank you. Thank you. Thank you. Thank you. Thank you. Thank you. T'
+  ami-ES2004c on  <|en|> 1852 reference words, 1572 written; most repeated four words ('the size of the', 2); "but I've never seen one run out. But then if you think about a watch, it's on your wrist, so it's on your whol"
+  ami-ES2014b off <|en|> 1455 reference words, 1617 written; most repeated four words ('I caught that. I', 297); '. I caught that. I caught that. I caught that. I caught that. I caught that. I caught that. I caught that. I c'
+  ami-ES2014b on  <|en|> 1455 reference words, 329 written; most repeated four words ('... ... ... ...', 88); "s like that. There's also a chip inside the remote, which does all the computer type things. And then a sender"
+  ami-ES2014c off <|en|> 1870 reference words, 1266 written; most repeated four words ('Right. Right. Right. Right.', 220); " to make that decision now in the sense that this is the point at which we're discussing that issue. So would "
+  ami-ES2014c on  <|en|> 1870 reference words, 1614 written; most repeated four words ('Yeah. That makes sense.', 6); 'vance. Circa board. For the scroll wheel. The voice recognition. Came as a set of pieces of information. And t'
+  ami-IS1009b off <|en|> 1951 reference words, 1650 written; most repeated four words ('Okay. All right. Okay.', 8); 'Can I go to the next slide please? Okay. The method is like in a remote controller, you have a chip integrated'
+  ami-IS1009b on  <|en|> 1951 reference words, 1206 written; most repeated four words ('Yeah. Yeah. Yeah. Yeah.', 174); " the learning curve, make sure it's really intuitive and easy to use. We have to have as few buttons as possib"
+  ami-IS1009c off <|en|> 1378 reference words, 1211 written; most repeated four words ('Thank you. Thank you.', 229); 'ide? Yeah. Now this is an interface for a child, for a remote which a child can use. This is user friendly. It'
+  ami-IS1009c on  <|en|> 1378 reference words, 1190 written; most repeated four words ('So this is one', 5); "d this has inbuilt voice recognizer. So this is one of the pictures, it's one of the things that is being used"
+  ami-TS3003b off <|en|> 1331 reference words, 869 written; most repeated four words ('Okay. Okay. Okay. Okay.', 342); 'ontrol would be preferred. This was mostly people in the age of 16 to 25. But up till 45 it remains feasible. '
+  ami-TS3003b on  <|en|> 1331 reference words, 885 written; most repeated four words ('Uh. Uh. Uh. Uh.', 223); 'e remote which would then beep. So you know where it is in the room. And in addition to this it could recharge'
+  ami-TS3003c off <|en|> 1178 reference words, 962 written; most repeated four words ('The. The. The. The.', 104); "d yeah. Overall. User friendly. So using large buttons. It's possible to make a quite cheap system for speech "
+  ami-TS3003c on  <|en|> 1178 reference words, 671 written; most repeated four words ('Uh... Uh... Uh... Uh...', 268); ' And a special button for selecting subtitles. Just as we mentioned last meeting. And yeah. Overall, user-frie'
+  ami-TS3007b off <|en|> 1517 reference words, 1238 written; most repeated four words ("that's maybe something for", 2); 'xplain a bit about how it works and how we could build one and why I think several possibilities that we discu'
+  ami-TS3007b on  <|en|> 1517 reference words, 1277 written; most repeated four words ('should we. Why should', 13); 'n an earlier meeting falls off. Alright. Well. What I did was. I checked the remote controls. And the remote c'
+  ami-TS3007c off <|en|> 1781 reference words, 1411 written; most repeated four words ('That... That... That... That...', 8); 'k you should use kinetic as a backup. Yeah... You should... Yeah... Combination. A combination. A combination.'
+  ami-TS3007c on  <|en|> 1781 reference words, 1305 written; most repeated four words ('Do your thing. Do', 5); "ink we're going to sell 10 million of them. So uh I bet a big company in korea or taiwan like samsung and give"
+  no speech, VAD on: [('guitar-02_Funk2-108-Eb_comp_mic', 'Bye.'), ('guitar-03_Jazz2-110-Bb_comp_mic', '.'), ('guitar-03_Rock1-130-A_comp_mic', '.'), ('guitar-03_SS2-107-Ab_comp_mic', '.')]
+  no speech, VAD off, commonest: [('Thank you. Thank you.', 41), ('. . .', 11), ('guitar solo guitar solo', 9), ('Thank you.', 5), ('guitar solo', 4), ('. . . . . .', 4), ("So, let's go. So, let's go.", 2), ('次の動画でお会いしましょう次の動画でお会いしましょう', 2)]

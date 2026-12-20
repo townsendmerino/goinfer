@@ -1,0 +1,61 @@
+== small
+  met     wrong-language clips: 25.000 (bar 30.000) off 25 of 967; with the VAD only []
+          de: errors off 10.19%, on 10.03%, difference -0.162; wrong language off 0, on 0
+          fr: errors off 16.68%, on 16.75%, difference +0.076; wrong language off 0, on 0
+          ja: errors off 13.54%, on 13.56%, difference +0.015; wrong language off 0, on 0
+          hi: errors off 60.74%, on 61.33%, difference +0.583; wrong language off 25, on 25
+  met     other languages, mean error difference: -0.024 (bar 0.200) 
+  met     other languages, upper end of its interval: 0.344 (bar 0.500) lower -0.395
+  met     pauses, clips with an invented run: 9.000 (bar 12.000) off 24 of 96
+  met     pauses, lost words, without Hindi: 108.000 (bar 127.600) off 116; with Hindi 222 and 177; inserted 954 and 144
+  NOT MET meetings, error difference: 3.390 (bar 0.500) off 66.26%, on 69.65%; interval [+0.536, +6.275]
+  met     meetings, lost words: 6161.000 (bar 6722.100) off 6111
+  met     meetings, inserted words: 86.000 (bar 102.300) off 93
+          ami-EN2002b: errors off 984, on 1245 of 2182; lost 673, 595; inserted 25, 32
+          ami-EN2002c: errors off 2068, on 2203 of 2239; lost 956, 818; inserted 3, 0
+          ami-ES2004b: errors off 1528, on 1526 of 1617; lost 471, 448; inserted 0, 14
+          ami-ES2004c: errors off 1607, on 1805 of 1869; lost 544, 564; inserted 3, 1
+          ami-ES2014b: errors off 1448, on 1447 of 1467; lost 458, 346; inserted 0, 0
+          ami-ES2014c: errors off 1859, on 1860 of 1890; lost 574, 596; inserted 0, 0
+          ami-IS1009b: errors off 528, on 532 of 1979; lost 397, 408; inserted 19, 18
+          ami-IS1009c: errors off 416, on 475 of 1430; lost 305, 383; inserted 27, 4
+          ami-TS3003b: errors off 508, on 525 of 1347; lost 387, 403; inserted 4, 6
+          ami-TS3003c: errors off 509, on 443 of 1199; lost 442, 380; inserted 1, 5
+          ami-TS3007b: errors off 468, on 555 of 1530; lost 342, 432; inserted 9, 6
+          ami-TS3007c: errors off 1702, on 1706 of 1814; lost 562, 788; inserted 2, 0
+  met     no speech, clips with 3 or more words: 2.000 (bar 6.500) off 13 of 90; any text off 39, on 2
+          guitar-03_Rock1-130-A_comp_mic: 'Thanks for watching!'
+          guitar-03_SS2-107-Ab_comp_mic: 'Thanks for watching!'
+          time, VAD off: 3959 s
+          time, VAD on: 2226 s
+  small: FAIL
+== large-v3-turbo
+  met     wrong-language clips: 28.000 (bar 33.000) off 28 of 967; with the VAD only []
+          de: errors off 5.11%, on 4.69%, difference -0.413; wrong language off 0, on 0
+          fr: errors off 8.57%, on 8.92%, difference +0.350; wrong language off 0, on 0
+          ja: errors off 4.85%, on 5.16%, difference +0.313; wrong language off 0, on 0
+          hi: errors off 39.69%, on 39.49%, difference -0.200; wrong language off 28, on 28
+  met     other languages, mean error difference: 0.083 (bar 0.200) 
+  met     other languages, upper end of its interval: 0.293 (bar 0.500) lower -0.137
+  met     pauses, clips with an invented run: 1.000 (bar 13.500) off 27 of 96
+  met     pauses, lost words, without Hindi: 117.000 (bar 297.000) off 270; with Hindi 318 and 189; inserted 894 and 45
+  met     meetings, error difference: -9.089 (bar 0.500) off 51.87%, on 42.78%; interval [-22.391, +4.739]
+  NOT MET meetings, lost words: 6408.000 (bar 6243.600) off 5676
+  met     meetings, inserted words: 302.000 (bar 547.800) off 498
+          ami-EN2002b: errors off 1550, on 900 of 2182; lost 1086, 685; inserted 9, 23
+          ami-EN2002c: errors off 721, on 727 of 2239; lost 523, 522; inserted 24, 23
+          ami-ES2004b: errors off 936, on 517 of 1617; lost 599, 411; inserted 8, 15
+          ami-ES2004c: errors off 1417, on 452 of 1869; lost 592, 308; inserted 3, 11
+          ami-ES2014b: errors off 1151, on 1255 of 1467; lost 94, 1232; inserted 244, 2
+          ami-ES2014c: errors off 1023, on 659 of 1890; lost 654, 365; inserted 30, 90
+          ami-IS1009b: errors off 503, on 1238 of 1979; lost 367, 789; inserted 38, 18
+          ami-IS1009c: errors off 747, on 436 of 1430; lost 223, 270; inserted 7, 39
+          ami-TS3003b: errors off 866, on 664 of 1347; lost 481, 468; inserted 4, 8
+          ami-TS3003c: errors off 735, on 746 of 1199; lost 328, 529; inserted 98, 3
+          ami-TS3007b: errors off 405, on 522 of 1530; lost 300, 322; inserted 8, 69
+          ami-TS3007c: errors off 611, on 680 of 1814; lost 429, 507; inserted 25, 1
+  met     no speech, clips with 3 or more words: 0.000 (bar 28.500) off 57 of 90; any text off 90, on 4
+          time, VAD off: 775 s
+          time, VAD on: 839 s
+  large-v3-turbo: AMBIGUOUS
+VERDICT: FAIL: the default stays off

@@ -1,0 +1,64 @@
+=== RUN   TestVAD_heldoutArms
+    audio_tower_close_test.go:387: whisper-small: encoder on cuda (weights resident, f32), decoder on cuda (weights resident, f32)
+[    17s] 20 inputs, 234 s of audio, every arm
+[    35s] 40 inputs, 523 s of audio, every arm
+[    52s] 60 inputs, 782 s of audio, every arm
+[    71s] 80 inputs, 1063 s of audio, every arm
+[    87s] 100 inputs, 1289 s of audio, every arm
+[   106s] 120 inputs, 1599 s of audio, every arm
+[   122s] 140 inputs, 1832 s of audio, every arm
+[   139s] 160 inputs, 2042 s of audio, every arm
+[   158s] 180 inputs, 2382 s of audio, every arm
+[   176s] 200 inputs, 2663 s of audio, every arm
+[   195s] 220 inputs, 3002 s of audio, every arm
+[   213s] 240 inputs, 3255 s of audio, every arm
+[   242s] 260 inputs, 4320 s of audio, every arm
+[   295s] 280 inputs, 5792 s of audio, every arm
+[   312s] 300 inputs, 5974 s of audio, every arm
+[   332s] 320 inputs, 6221 s of audio, every arm
+[   350s] 340 inputs, 6430 s of audio, every arm
+[   368s] 360 inputs, 6628 s of audio, every arm
+[   385s] 380 inputs, 6836 s of audio, every arm
+[   405s] 400 inputs, 7069 s of audio, every arm
+[   424s] 420 inputs, 7281 s of audio, every arm
+[   442s] 440 inputs, 7479 s of audio, every arm
+[   460s] 460 inputs, 7675 s of audio, every arm
+[   478s] 480 inputs, 7892 s of audio, every arm
+[   497s] 500 inputs, 8121 s of audio, every arm
+[   515s] 520 inputs, 8340 s of audio, every arm
+[   552s] 540 inputs, 9808 s of audio, every arm
+[   583s] 560 inputs, 10728 s of audio, every arm
+[   603s] 580 inputs, 10986 s of audio, every arm
+[   622s] 600 inputs, 11244 s of audio, every arm
+[   640s] 620 inputs, 11492 s of audio, every arm
+[   662s] 640 inputs, 11801 s of audio, every arm
+[   681s] 660 inputs, 12050 s of audio, every arm
+[   701s] 680 inputs, 12319 s of audio, every arm
+[   721s] 700 inputs, 12585 s of audio, every arm
+[   742s] 720 inputs, 12862 s of audio, every arm
+[   763s] 740 inputs, 13149 s of audio, every arm
+[   783s] 760 inputs, 13428 s of audio, every arm
+[   802s] 780 inputs, 13685 s of audio, every arm
+[   824s] 800 inputs, 14064 s of audio, every arm
+[   962s] 820 inputs, 16011 s of audio, every arm
+[  1024s] 840 inputs, 16450 s of audio, every arm
+[  1098s] 860 inputs, 16679 s of audio, every arm
+[  1196s] 880 inputs, 16952 s of audio, every arm
+[  1244s] 900 inputs, 17184 s of audio, every arm
+[  1290s] 920 inputs, 17406 s of audio, every arm
+[  1332s] 940 inputs, 17654 s of audio, every arm
+[  1424s] 960 inputs, 17899 s of audio, every arm
+[  1479s] 980 inputs, 18145 s of audio, every arm
+[  1560s] 1000 inputs, 18376 s of audio, every arm
+[  1603s] 1020 inputs, 18645 s of audio, every arm
+[  1691s] 1040 inputs, 18892 s of audio, every arm
+[  2257s] 1060 inputs, 20800 s of audio, every arm
+[  5173s] 1080 inputs, 28565 s of audio, every arm
+[  5462s] 1100 inputs, 29765 s of audio, every arm
+[  5703s] 1120 inputs, 30965 s of audio, every arm
+[  5955s] 1140 inputs, 31562 s of audio, every arm
+[  6125s] 1160 inputs, 32174 s of audio, every arm
+    audio_tower_close_test.go:462: 1165 inputs, 32334 s of audio, every arm, in 6233 s
+--- PASS: TestVAD_heldoutArms (6234.87s)
+PASS
+ledger: 2 device(s) released in this run
