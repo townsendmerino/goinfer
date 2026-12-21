@@ -41,6 +41,7 @@ func (c *idleClock) arm(ttl time.Duration, expire func()) {
 	defer c.mu.Unlock()
 	if c.timer != nil {
 		c.timer.Stop()
+		c.timer = nil
 	}
 	if ttl < 0 {
 		c.due = time.Time{}
@@ -129,9 +130,10 @@ func (s *server) unloadIdle(lm *loadedModel) {
 	s.dormant[lm.name] = d
 	s.regMu.Unlock()
 
+	name := lm.name
 	defer close(d.drained)
 	<-s.startDrain(lm, ml, last)
-	fmt.Fprintf(os.Stderr, "keep-alive: unloaded idle model %q; the next request for it loads it again\n", lm.name)
+	fmt.Fprintf(os.Stderr, "keep-alive: unloaded idle model %q; the next request for it loads it again\n", name)
 }
 
 // dormantLocked resolves a request's model name to a dormant entry by lookupLocked's rule. CALLER HOLDS regMu.
