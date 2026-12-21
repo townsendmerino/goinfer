@@ -17,16 +17,18 @@ type Support struct {
 	QKNorms []QKNormForm          // an opQKNorm's, and the one inside opGatedAttn
 	Ropes   []RopeKernel          // an opRope's, and the one inside opGatedAttn
 
-	PairwiseRope   bool // GPT-J pairwise rotation (dims 2d, 2d+1), m-RoPE sections included, beside the NeoX half-split
-	AttnChunk      bool // an attention with Chunk set
-	AttnWindow     bool // an attention with Window set
-	AttnSoftcap    bool // an attention with Softcap set
-	QKNormWhole    bool // a QK-norm with one statistic over all heads
-	ResidualScale  bool // a residual add with a Scale other than 0 or 1
-	DeltaNegEigval bool // DeltaNet's write gate widened to [0, 2)
-	DeltaONormEps  bool // DeltaNet's output norm at an epsilon of its own
-	OutGateSigmoid bool // OpOutGate with sigmoid activation (olmicro, lfm3, spark2_5)
-	MoEGroupMax    bool // a MoE router that scores an expert group by its single best expert (MoEConfig.GroupMaxScore)
+	PairwiseRope       bool // GPT-J pairwise rotation (dims 2d, 2d+1), m-RoPE sections included, beside the NeoX half-split
+	AttnChunk          bool // an attention with Chunk set
+	AttnWindow         bool // an attention with Window set
+	AttnSoftcap        bool // an attention with Softcap set
+	QKNormWhole        bool // a QK-norm with one statistic over all heads
+	ResidualScale      bool // a residual add with a Scale other than 0 or 1
+	DeltaNegEigval     bool // DeltaNet's write gate widened to [0, 2)
+	DeltaONormEps      bool // DeltaNet's output norm at an epsilon of its own
+	OutGateSigmoid     bool // OpOutGate with sigmoid activation (olmicro, lfm3, spark2_5)
+	OutGateSoftplus    bool // OpOutGate with softplus activation (laguna)
+	PerLayerQueryHeads bool // per-layer query-head count (laguna XS)
+	MoEGroupMax        bool // a MoE router that scores an expert group by its single best expert (MoEConfig.GroupMaxScore)
 
 	// The placements and forms of the generic layer, and the embedding stage.
 	SandwichNorm  bool // a norm on a sublayer's output (the post-attention or post-MLP slot)
@@ -156,7 +158,7 @@ func (s *Support) gaps(o *Op) []string {
 	add(o.Kind == OpDeltaNet && o.Delta.NegEigval && !s.DeltaNegEigval, "does not implement DeltaNet's widened write gate (NegEigval)")
 	add(o.Kind == OpDeltaNet && o.Delta.ONormEps != 0 && o.Delta.ONormEps != o.Delta.Eps && !s.DeltaONormEps,
 		"does not implement DeltaNet's own output-norm epsilon (%g, beside %g)", o.Delta.ONormEps, o.Delta.Eps)
-	add(o.Kind == OpOutGate && (!o.Gate.Sigmoid || !s.OutGateSigmoid), "does not implement this attention output gate")
+	add(o.Kind == OpOutGate && ((o.Gate.Sigmoid && !s.OutGateSigmoid) || (!o.Gate.Sigmoid && !s.OutGateSoftplus)), "does not implement this attention output gate")
 	add(o.Kind == OpFFN && o.FFN.MoE.NGroup > 1 && o.FFN.MoE.GroupMaxScore && !s.MoEGroupMax,
 		"does not implement a router that scores an expert group by its best expert (DeepSeek-V2 group_limited_greedy)")
 	return out
@@ -178,7 +180,7 @@ var Metal = &Support{
 	},
 	QKNorms:      []QKNormForm{QKRMS, QKL2},
 	Ropes:        []RopeKernel{RopeAtKernel, RopeMLAKernel},
-	PairwiseRope: true, AttnChunk: true, OutGateSigmoid: true,
+	PairwiseRope: true, AttnChunk: true, OutGateSigmoid: true, OutGateSoftplus: true, PerLayerQueryHeads: true,
 	AttnWindow: true, AttnSoftcap: true, QKNormWhole: true,
 	SandwichNorm: true, PostOnlyNorm: true, ParallelBlock: true, LayerNorm: true, OutBias: true, LearnedPos: true, ResidualScale: true, LoopedLayers: true,
 	DeltaNegEigval: true, DeltaONormEps: true, // delta_gates' betaScale and the gated norm's own epsilon (uDnBetaScale, uDnONormEps)

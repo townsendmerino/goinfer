@@ -348,7 +348,7 @@ func TestHardwareMatrix_declineReasonsNotHidden(t *testing.T) {
 		want               []string
 		exact              string
 	}{
-		{modelType: "laguna", backend: "metal", want: []string{"(out-gate): metal does not implement this attention output gate", "`per-layer-query-heads`"}},
+		{modelType: "laguna", backend: "cuda", want: []string{"(out-gate): cuda does not implement this attention output gate", "`per-layer-query-heads`"}},
 		{modelType: "granitemoehybrid", backend: "cuda", exact: "runner shape: " + archparts.RunnerShapeBringUp},
 		{modelType: "granitemoehybrid", backend: "webgpu", exact: "runner shape: " + archparts.RunnerShapeBringUp},
 		{modelType: "llama4_text", backend: "cuda", want: []string{"runner shape: " + archparts.RunnerShapeOwnForward, "cuda does not implement the de-interleaving (mlaRope) rotation"}},

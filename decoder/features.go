@@ -107,7 +107,7 @@ func residentGateReasons(a *darch.Architecture, prog *layerProgram, backend stri
 		if gaps := table.Gaps(prog); len(gaps) > 0 {
 			out = append(out, residentGate{Kind: residentGateOperations, Reason: strings.Join(gaps, "; ")})
 		}
-		if missing := slices.DeleteFunc(a.FeaturesOutsideProgram(), func(f darch.ResidentFeature) bool { return table.LoopedLayers && f == darch.FeatLoopedLayers }); len(missing) > 0 {
+		if missing := slices.DeleteFunc(a.FeaturesOutsideProgram(), func(f darch.ResidentFeature) bool { return tableExtra(table, f) }); len(missing) > 0 {
 			out = append(out, residentGate{Kind: residentGateFeatures, Missing: missing,
 				Reason: fmt.Sprintf("%s does not implement %v, which this model needs", backend, missing)})
 		}
@@ -143,14 +143,18 @@ func residentDeclared(backend string) bool {
 	return features || residentBackendTables[backend] != nil
 }
 
-// residentCovers reports whether backend implements everything a needs: its feature set, or its table and the features outside
-// the program. prog is a's program, nil to build it.
+// tableExtra reports whether t implements a feature outside the operation program.
+func tableExtra(t *program.Support, f darch.ResidentFeature) bool {
+	return (t.PerLayerQueryHeads && f == darch.FeatPerLayerQueryHeads) || (t.LoopedLayers && f == darch.FeatLoopedLayers)
+}
+
+// residentCovers reports whether backend implements everything a needs (prog is a's program, nil to build it).
 func residentCovers(a *darch.Architecture, prog *layerProgram, backend string) bool {
 	if t := residentBackendTables[backend]; t != nil {
 		if prog == nil {
 			prog = buildProgram(a, configExperts(a))
 		}
-		return t.Check(prog) == nil && len(slices.DeleteFunc(a.FeaturesOutsideProgram(), func(f darch.ResidentFeature) bool { return t.LoopedLayers && f == darch.FeatLoopedLayers })) == 0
+		return t.Check(prog) == nil && len(slices.DeleteFunc(a.FeaturesOutsideProgram(), func(f darch.ResidentFeature) bool { return tableExtra(t, f) })) == 0
 	}
 	return len(missingFeatures(a.ResidentFeatures(), residentBackendFeatures[backend])) == 0
 }
@@ -159,13 +163,9 @@ func residentCovers(a *darch.Architecture, prog *layerProgram, backend string) b
 // admission reads an operation table declines a build when it is not empty.
 func (m *Model) FeaturesOutsideProgram() []ResidentFeature { return m.w.Arch.FeaturesOutsideProgram() }
 
-// residentBackendMoECap is the router-kernel capacity of each backend whose MoE scoreboard is a fixed-size array: the numeric twin of
-// the feature sets (a feature is "implemented at all", a cap "implemented up to N"). A model past the cap would route on only the first
-// N experts or index groups out of bounds, with plausible-looking wrong output and no error, so it declines to the staged/CPU path. An
-// absent entry means no fixed-size router. Each value mirrors a constant in the backend's kernel source (gpu/moe.go MAXE, cuda/moe.cu
-// MOE_MAX_E/MOE_MAX_G, metal/moe.go score arrays): change both together. Raising cuda's cap changes moe_route's scratch in the frozen
-// cuda/testdata/moe.ptx, which must be regenerated at the pinned toolchain (cuda/testdata/REGEN.md); raising metal's needs Mac
-// validation. History: docs/code-notes/decoder.md#residentBackendMoECap.
+// residentBackendMoECap is the router-kernel capacity of each backend with a fixed-size MoE scoreboard; models past it decline to CPU.
+// Each value mirrors the backend kernel constant (gpu/moe.go MAXE, cuda/moe.cu MOE_MAX_E/MOE_MAX_G, metal/kernels/moe_msl.go score/gscore);
+// raising cuda's cap requires regenerating cuda/testdata/moe.ptx (cuda/testdata/REGEN.md). See docs/code-notes/decoder.md#residentBackendMoECap.
 var residentBackendMoECap = map[string]struct{ experts, groups int }{
 	"webgpu": {experts: 512, groups: 32}, // gpu/moe.go: MAXE 512, array<f32,512> score/sel / array<f32,32> gscore
 	"cuda":   {experts: 512, groups: 64}, // cuda/moe.cu: MOE_MAX_E 512 / MOE_MAX_G 64. 256→512 raised deliberately (see below)

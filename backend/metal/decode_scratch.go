@@ -402,12 +402,13 @@ func (s decodeShape) mlaBuffers(l *scratchList, r *resident) {
 func (s decodeShape) layerUniforms(l *scratchList, r *resident) {
 	u32 := l.u32
 	for _, g := range s.geoms {
+		u32(&g.uNH, uint32(g.nH))
 		u32(&g.uHd, uint32(g.hd))
 		u32(&g.uKvDim, uint32(g.kvDim))
 		u32(&g.uNKV, uint32(g.nKV))
-		u32(&g.uNHhd, uint32(s.nH*g.hd))
+		u32(&g.uNHhd, uint32(g.nH*g.hd))
 		u32(&g.uHalf, uint32(g.half))
-		u32(&g.uQtotal, uint32(s.nH*g.half))
+		u32(&g.uQtotal, uint32(g.nH*g.half))
 		u32(&g.uKtotal, uint32(g.nKV*g.half))
 	}
 	for l := range r.layers { // the q4k lane's segments: each one's row count

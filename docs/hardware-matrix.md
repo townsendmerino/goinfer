@@ -40,7 +40,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Kimi K2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | LFM2.5 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | LFM3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| Laguna | ✅ | CPU | CPU | CPU |
+| Laguna | ✅ | CPU | CPU | ✅ resident |
 | Ling 3.0 | ✅ | CPU | CPU | CPU |
 | Llama | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Llama 4 | ✅ | CPU | CPU | CPU |
@@ -132,7 +132,6 @@ admission runs.
 | Inkling 2 Mini | WebGPU | missing: `inkling2` |
 | Laguna | WebGPU | missing: `attn-output-gate-softplus`, `per-layer-query-heads` |
 | Laguna | CUDA | layer 0: operation 5 (out-gate): cuda does not implement this attention output gate; missing: `per-layer-query-heads` |
-| Laguna | Metal | layer 0: operation 5 (out-gate): metal does not implement this attention output gate; missing: `per-layer-query-heads` |
 | Ling 3.0 | WebGPU | missing: `kda` |
 | Ling 3.0 | CUDA | layer 0: operation 1 (kda): cuda has no step for it |
 | Ling 3.0 | Metal | layer 0: operation 1 (kda): metal has no step for it |
