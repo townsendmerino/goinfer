@@ -316,7 +316,7 @@ func (s *server) decisionsField(name string) map[string]any {
 	}
 	if lm.decisions.clairic != nil {
 		return map[string]any{"endpoint": "/v1/systemone", "route": routeClairic,
-			"kinds": []string{"text", "number", "date", "time", "datetime", "duration", "list", "estimate"}}
+			"kinds": []string{"text", "number", "date", "time", "datetime", "duration", "list", "estimate", "boolean", "enum", "object"}}
 	}
 	if lm.decisions.nemotron != nil {
 		return map[string]any{"endpoint": "/v1/systemone", "route": routeNemotronDecision, "kinds": []string{decide.KindNoul, decide.KindChoice, decide.KindScore},
