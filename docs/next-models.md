@@ -97,8 +97,13 @@ stopped being where families came from once the axes were covered, which is what
      detection in `internal/runtime/wbuild/weights.go`. Full 28-layer real `ibm-granite/granite-docling-v2-500m` verified
      against `refforward@v0.26.0` f64 (`decoder/real_slice_oracle_test.go:TestRealSlice_realWeightOracle`, darwin/arm64
      CPU): f32 `argmax=479` (exact), **6/6** continuation exact, `cosine=1.00000000`, `maxAbs=1.383e-05`; `int8int8`
-     `argmax=479` (exact), `cosine=0.99669649`. Remaining: `granite_docling_vision` tower (SigLIP-2 12L + density router
-     + coarse/fine deepstack mergers).
+     `argmax=479` (exact), `cosine=0.99669649`. Vision tower (`internal/vision/granite_docling_encoder.go:GraniteDoclingVisionEncoder`:
+     12L ViT + density router + `coarse`/`fine` pixel-shuffle connectors + rolled 2D sinusoidal pos-embed + 3
+     `deepstack_mergers`) verified on real `ibm-granite/granite-docling-v2-500m` weights vs PyTorch fp32
+     (`internal/vision/granite_docling_real_test.go:TestGraniteDoclingVision_realWeightOracle`, darwin/arm64 CPU):
+     `cosine=1.00000000` on `coarse`/`fine` `pooler_output` (`maxAbs=3.624e-05` / `4.101e-05`) and all 6 `deepstack`
+     outputs, density router `diff=3.353e-08`. Remaining: wire `GraniteDoclingVisionEncoder` into `decoder` multimodal
+     prefill + DeepStack injection.
    - **15 back-catalogue experimental families (2026-12-20, real-weight slices checked):** 14 BF16 safetensors slices via
      `decoder/real_slice_oracle_test.go:TestRealSlice_realWeightOracle` (f32 CPU vs `refforward@v0.26.0` f64, darwin/arm64, 6/6
      continuation tokens exact and `cosine=1.00000000` on every family):
