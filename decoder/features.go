@@ -145,8 +145,7 @@ func residentDeclared(backend string) bool {
 	return features || residentBackendTables[backend] != nil
 }
 
-// residentCovers reports whether backend implements everything a needs: its feature set, or its table and the features outside
-// the program. prog is a's program, nil to build it.
+// residentCovers reports whether backend implements everything a needs (prog is a's program, nil to build it).
 func residentCovers(a *darch.Architecture, prog *layerProgram, backend string) bool {
 	if t := residentBackendTables[backend]; t != nil {
 		if prog == nil {
@@ -161,8 +160,7 @@ func residentCovers(a *darch.Architecture, prog *layerProgram, backend string) b
 // admission reads an operation table declines a build when it is not empty.
 func (m *Model) FeaturesOutsideProgram() []ResidentFeature { return m.w.Arch.FeaturesOutsideProgram() }
 
-// residentBackendMoECap is the router-kernel capacity of each backend whose MoE scoreboard is a fixed-size array: the numeric twin of
-// the feature sets (a feature is "implemented at all", a cap "implemented up to N"). A model past the cap would route on only the first
+// residentBackendMoECap is the router-kernel capacity of each backend whose MoE scoreboard is a fixed-size array.
 // N experts or index groups out of bounds, with plausible-looking wrong output and no error, so it declines to the staged/CPU path. An
 // absent entry means no fixed-size router. Each value mirrors a constant in the backend's kernel source (gpu/moe.go MAXE, cuda/moe.cu
 // MOE_MAX_E/MOE_MAX_G, metal/moe.go score arrays): change both together. Raising cuda's cap changes moe_route's scratch in the frozen
