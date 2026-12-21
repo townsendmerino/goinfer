@@ -1,0 +1,18 @@
+goinfer check → http://127.0.0.1:18442
+
+models list ...............  ok    1 model · metal-resident (int4)
+chat, streamed ............  ok    TTFT 0.15s · 36.6 tok/s · usage present
+tools, OpenAI .............  FAIL  400 Bad Request: {"error":{"message":"this model has no tool-calling template","type":"invalid_request_error"}}
+tools, harness-scale ......  FAIL  400 Bad Request: {"error":{"message":"this model has no tool-calling template","type":"invalid_request_error"}}
+tools, harness, Messages ..  FAIL  400 Bad Request: {"error":{"message":"this model has no tool-calling template","type":"invalid_request_error"},"type":"error"}
+tools, selection ..........  FAIL  400 Bad Request: {"error":{"message":"this model has no tool-calling template","type":"invalid_request_error"}}
+tools, forced call ........  skip  /v1/models reports no forced_tool_call: the model's template takes no tools
+tools, agent request ......  FAIL  the request built from opencode v2.5.1's source, sending it: 400 Bad Request: {"error":{"message":"this model has no tool-calling template","type":"invalid_request_error"}}
+structured output .........  ok    {"type":"integer"} → 366
+stop sequences ............  ok    not leaked · finish_reason="stop"
+count_tokens ..............  ok    24 tokens, matches usage
+shared preamble reused ....  FAIL  reused 0 of 1800 prompt tokens (own 0, shared 0, host 0); kv_share "on"; the second conversation did not take the preamble it shares with the first from the first's KV
+vision ....................  skip  no vision tower loaded (start the server with --vision <dir> to check this row)
+long prompt (~2000 words) .  ok    TTFT 4.18s · usage present
+
+6 of 14 checks FAILED
