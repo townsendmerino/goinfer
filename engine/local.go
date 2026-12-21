@@ -5,6 +5,7 @@ import (
 
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/cost"
+	"github.com/townsendmerino/goinfer/internal/runtime/mtp"
 )
 
 // SessionPool hands out the CPU sessions a Local engine generates on: Acquire checks out the session that best extends
@@ -49,6 +50,8 @@ type Local struct {
 	Model        *decoder.Model     // the loaded model; nil answers as decoder's methods do for a nil *Model
 	Pool         SessionPool        // the CPU sessions
 	Drafter      *decoder.BlockSpec // an attached pretrained block drafter, or nil
+	MTP          *mtp.Head          // an attached built-in MTP draft head (Qwen3.5 / DeepSeek-V3), or nil
+	MTPDraftK    int                // tokens drafted per MTP round (0 defaults to 2)
 	Speculative  bool               // n-gram speculative decoding is on
 	AdapterBound bool               // a compute-time LoRA adapter is bound, so generation goes through a session
 	Encode       func(string) []int // the tokenizer, for the grammar drafter's forced runs
@@ -62,6 +65,9 @@ type Local struct {
 
 // Start begins one generation on d.
 func (d Local) Start(ctx context.Context, req Request) *Stream {
+	if d.MTP != nil && req.Masker == nil && req.Media == nil && !req.NoSpeculation && req.Sampling.Temperature == 0 && d.Model != nil && !d.Model.ResidentActive() && !d.AdapterBound {
+		return d.startMTP(ctx, req)
+	}
 	if req.Lazy != nil && req.Masker == nil && req.Media == nil && !req.NoSpeculation && (d.Drafter != nil || d.Speculative) {
 		lctx := withPoolReadOnly(decoder.WithKVScope(ctx, req.Scope), req.Scope.ReadOnly)
 		return lazyTurn(lctx, req, req.Lazy, d.lazyFree, d.lazyConstrained) // the scope plain resident Generate takes

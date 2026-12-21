@@ -1498,7 +1498,9 @@
     "engine": [
       "constrain",
       "decoder",
-      "internal/cost"
+      "internal/cost",
+      "internal/runtime/mtp",
+      "internal/runtime/normact"
     ],
     "engine/enginetest": [
       "engine"
@@ -1608,6 +1610,7 @@
       "internal/nemotrondecision",
       "internal/runtime/mem",
       "internal/runtime/modelload",
+      "internal/runtime/mtp",
       "internal/runtime/prequant",
       "internal/runtime/sampling",
       "internal/runtime/scheduler",
@@ -2283,7 +2286,8 @@
     "engine": [
       "constrain",
       "decoder",
-      "internal/cost"
+      "internal/cost",
+      "internal/runtime/mtp"
     ],
     "engine/enginetest": [
       "engine"
