@@ -253,6 +253,7 @@ type CUDABuildQuery struct {
 	Layers                                                        int
 	WeightBytes, ExpertBytes                                      int64
 	MoELayers, NumExperts, ExpertIntermediate, Hidden             int
+	ExpertMatrices                                                int // an expert's weight matrices, each ExpertIntermediate×Hidden
 	StateBuffers, CheckpointBuffers                               []int64
 }
 
@@ -281,7 +282,7 @@ func CUDABuildDemand(q CUDABuildQuery) CUDABuildDemandResult {
 		}
 	}
 	if q.ExpertCache && d.Resident && q.NumExperts > 0 && q.ExpertIntermediate > 0 && !q.MoEExpertsUnpinned {
-		d.PinnedExpertBytes = int64(q.MoELayers) * int64(q.NumExperts) * 3 * int64(q.ExpertIntermediate) * int64(q.Hidden) * 9 / 16
+		d.PinnedExpertBytes = int64(q.MoELayers) * int64(q.NumExperts) * int64(q.ExpertMatrices) * int64(q.ExpertIntermediate) * int64(q.Hidden) * 9 / 16
 	}
 	for _, b := range q.StateBuffers {
 		d.StateBytes += CUDAChargedBytes(b)

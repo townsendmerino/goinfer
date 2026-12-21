@@ -97,7 +97,8 @@ func SublayersOf(ops []Op, backend string) ([]SublayerSpan, error) {
 		var fs Sublayer
 		if ffn >= 0 {
 			var ok bool
-			if fs, ok = ffnSublayer(ops[ffn].FFN.Form); !ok {
+			// Nemotron's MoE (non-gated experts, an ungated shared expert) has a step on CUDA only.
+			if fs, ok = ffnSublayer(ops[ffn].FFN.Form); !ok || ops[ffn].FFN.Form == FfnNemotronMoE && backend != "CUDA" {
 				return nil, fmt.Errorf("operation %d (ffn) is the FFN form %v, which has no step on %s", ffn, ops[ffn].FFN.Form, backend)
 			}
 		}
@@ -131,7 +132,7 @@ func ffnSublayer(f FFNForm) (Sublayer, bool) {
 	switch f {
 	case FfnNonGated:
 		return SublayerNonGatedFFN, true
-	case FfnMoE, FfnGptOss:
+	case FfnMoE, FfnGptOss, FfnNemotronMoE:
 		return SublayerMoE, true
 	case FfnGated, FfnGemma4Dense:
 		return SublayerDenseFFN, true
@@ -142,7 +143,7 @@ func ffnSublayer(f FFNForm) (Sublayer, bool) {
 // sublayerForms is the FFN forms each FFN step's block computes. CheckSublayerClaims reads it rather than ffnSublayer, so a form ffnSublayer
 // sends to the wrong step goes red.
 var sublayerForms = map[Sublayer][]FFNForm{
-	SublayerMoE:         {FfnMoE, FfnGptOss},
+	SublayerMoE:         {FfnMoE, FfnGptOss, FfnNemotronMoE},
 	SublayerNonGatedFFN: {FfnNonGated},
 	SublayerDenseFFN:    {FfnGated, FfnGemma4Dense},
 }

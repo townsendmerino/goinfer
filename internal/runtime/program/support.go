@@ -260,6 +260,7 @@ var CUDA = &Support{
 		FfnNonGated:    {ActReLU2, ActGeluTanh},
 		FfnMoE:         {ActSiLU},
 		FfnGptOss:      {ActSiLU},
+		FfnNemotronMoE: {ActReLU2},
 		FfnGemma4Dense: {ActGeluTanh},
 	},
 	QKNorms:      []QKNormForm{QKRMS},
@@ -283,7 +284,7 @@ var CUDAStep = func() *Support {
 	})
 	s.FFN = map[FFNForm][]ActKind{}
 	for f, acts := range CUDA.FFN {
-		if f != FfnMoE && f != FfnGptOss {
+		if f != FfnMoE && f != FfnGptOss && f != FfnNemotronMoE {
 			s.FFN[f] = acts
 		}
 	}

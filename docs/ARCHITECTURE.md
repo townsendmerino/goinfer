@@ -770,7 +770,7 @@ load's facts, `Admit` (`decoder/admit.go`), which applies them in this order:
    - The backend can build residents at all.
    - Native Q4_K has a resident kernel (CUDA and Metal).
    - `-backend auto` on Metal keeps a model on the CPU unless it is int4, q4k, or int8int8 that runs natively.
-   - Nemotron-H's MoE block is named as a gap on CUDA and Metal.
+   - Nemotron-H's MoE block is named as a gap on Metal.
 2. **Runner shape and precision policy** (`admitRunner`). The architecture must be one the
    uniform-layer runners can express.
    - An own-forward family passes only once it has been bridged. Gemma 4, gpt-oss and the DeltaNet
