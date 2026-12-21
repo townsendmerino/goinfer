@@ -77,12 +77,18 @@ func admitWhy(f AdmitFacts, ad Admission) string {
 	if why := autoMetalPrecision(f.BackendAuto, f.Backend, f.QuantLabel); why != "" {
 		return why
 	}
-	if a := f.Arch; a.Nemotron != nil && a.MoE != nil && !isWebGPUBackend(f.Backend) && f.Backend != "metal" {
-		// Nemotron 3's MoE FFN block has no GPU resident implementation on cuda. The runner-shape gate below declines it too,
-		// but only generically; this names the gap (webgpu and metal implement the block).
-		return "Nemotron-H MoE FFN block has no GPU resident implementation on cuda (dense Nemotron-H/Nano-9B-v2 is unaffected; webgpu and metal implement it)"
+	if a := f.Arch; a.Nemotron != nil && a.MoE != nil && !nemotronMoEResident(f.Backend) {
+		// Nemotron 3's MoE FFN block has no GPU resident implementation here. The runner-shape gate below declines it too,
+		// but only generically; this names the gap.
+		return "Nemotron-H MoE FFN block has no GPU resident implementation on " + f.Backend + " (dense Nemotron-H/Nano-9B-v2 is unaffected; cuda, metal and webgpu implement it)"
 	}
 	return admitResident(f, ad)
+}
+
+// nemotronMoEResident reports whether backend's resident implements Nemotron 3's MoE FFN block, whose runner-shape decline it
+// overrides.
+func nemotronMoEResident(backend string) bool {
+	return backend == "cuda" || backend == "metal" || isWebGPUBackend(backend)
 }
 
 // admitResident is the admission after the backend and precision checks: the runner shape and its precision policy, then, for a
@@ -127,7 +133,7 @@ func ggmlExpertsDecline(backend string, f AdmitFacts) string {
 // runner can express the arch and the load-time precision policy admits it.
 func admitRunner(f AdmitFacts, shape string) string {
 	a := f.Arch
-	if shape != "" && !(a.Nemotron != nil && a.MoE != nil && (isWebGPUBackend(f.Backend) || f.Backend == "metal")) && !(a.Llama4 != nil && f.Backend == "metal") && !(shape == archparts.RunnerShapeRoPE && (f.Backend == "metal" || f.Backend == "cuda" || isWebGPUBackend(f.Backend))) {
+	if shape != "" && !(a.Nemotron != nil && a.MoE != nil && nemotronMoEResident(f.Backend)) && !(a.Llama4 != nil && f.Backend == "metal") && !(shape == archparts.RunnerShapeRoPE && (f.Backend == "metal" || f.Backend == "cuda" || isWebGPUBackend(f.Backend))) {
 		return "arch is not eligible for the resident decode runner: " + shape
 	}
 	// Nemotron-H resident is default-on at int4 only: its int4 disagreements with f32 are all at near-tied positions.

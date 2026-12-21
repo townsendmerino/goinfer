@@ -1203,7 +1203,11 @@ func (r *cudaResident) sharedExpert(Ly *cudaLayer, mq, mSc, x Buffer) error {
 	if e := r.doG(Ly.shGU, mq, mSc, nullBias, r.shGUout, 0); e != nil {
 		return e
 	}
-	if e := r.launchGluSplit(r.shGUout, r.sharedInter, r.shQ, r.shSc, r.shScr); e != nil {
+	act := r.launchGluSplit
+	if Ly.nonGatedExperts() { // Nemotron's shared expert is non-gated relu², its stack the up rows alone
+		act = r.launchReLU2Quant
+	}
+	if e := act(r.shGUout, r.sharedInter, r.shQ, r.shSc, r.shScr); e != nil {
 		return e
 	}
 	if e := r.doG(Ly.shDown, r.shQ, r.shSc, nullBias, r.shDownOut, 0); e != nil {

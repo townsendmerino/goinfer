@@ -18,6 +18,20 @@ func (r *cudaResident) moeMLPPre(Ly *cudaLayer, x Buffer) error {
 	if e := r.emitInputNorm(Ly.walk.FFN.InputNorm.Form, x, Ly.postNorm, r.mq, r.mSc); e != nil {
 		return e
 	}
+	return r.moeRoute(Ly)
+}
+
+// moeOnlyPre is moeMLPPre for an FFN-only MoE block (Nemotron's): the block's one pre-norm, as nonGatedMLP takes it, feeds the
+// router and the experts.
+func (r *cudaResident) moeOnlyPre(Ly *cudaLayer) error {
+	if e := r.normBias(r.x, Ly.preNorm, Ly.preNormBias, r.mq, r.mSc); e != nil {
+		return e
+	}
+	return r.moeRoute(Ly)
+}
+
+// moeRoute launches the router over the normed activation (mq/mSc) and the top-k selection, leaving idx/wgt on the device.
+func (r *cudaResident) moeRoute(Ly *cudaLayer) error {
 	// Router logits (one block per expert row) → top-k idx/wgt, both left on the device. The
 	// selection never round-trips to the host: a D2H here would serialize the whole token.
 	if e := r.launch(r.fRouterGemv, LaunchConfig{GridX: uint32(r.nE), GridY: 1, GridZ: 1,
@@ -63,6 +77,12 @@ func (r *cudaResident) moeMLPPre(Ly *cudaLayer, x Buffer) error {
 // with crafted gate != up and asserts gate-first.
 func (r *cudaResident) launchGluSplit(gu Buffer, inter int, outQ, outSc, outScr Buffer) error {
 	return r.launchGluSplitExpert(gu, inter, outQ, outSc, outScr, Buffer{}, -1)
+}
+
+// launchReLU2Quant runs relu2_quant over u[0:inter] into (outQ, outSc), glu_quant's output contract without the gate.
+func (r *cudaResident) launchReLU2Quant(u Buffer, inter int, outQ, outSc, outScr Buffer) error {
+	return r.launch(r.relu2QuantP, onecfg(glueQuantThreads, glueQuantThreads*4),
+		Arg(u), gpu.ArgValue(int32(0)), gpu.ArgValue(int32(inter)), Arg(outQ), Arg(outSc), Arg(outScr))
 }
 
 // expBiasArg returns this layer's per-expert gate‖up bias table, or the zero Buffer when the
@@ -156,7 +176,8 @@ func (r *cudaResident) launchGluSplitExpert(gu Buffer, inter int, outQ, outSc, o
 // one instruction (no scratch, no combine pass). The cacheExperts readback (if any) has already filled the slots
 // when this runs.
 func (r *cudaResident) moeMLPPost(Ly *cudaLayer, x Buffer) error {
-	gu := 2 * r.moeInter
+	nonGated := Ly.nonGatedExperts()
+	gu := expertGURows(r.moeInter, nonGated)
 	cpu := r.cpu.on && r.overlap
 	for j := 0; j < r.topK; j++ {
 		if cpu && r.cpu.mask[j] {
@@ -183,8 +204,13 @@ func (r *cudaResident) moeMLPPost(Ly *cudaLayer, x Buffer) error {
 			return e
 		}
 		// SwiGLU over the halves of that one buffer. gocudrv exposes no buffer view/offset, so
-		// the split is the kernel's gOff/uOff rather than Go-side pointer arithmetic.
-		if e := r.launchGluSplitExpert(r.moeGU, r.moeInter, r.moeQ, r.moeSc, r.moeScr, r.expBiasArg(Ly), j); e != nil {
+		// the split is the kernel's gOff/uOff rather than Go-side pointer arithmetic. A non-gated expert's buffer is its up
+		// rows alone, and relu2_quant writes the same quantized activation.
+		if nonGated {
+			if e := r.launchReLU2Quant(r.moeGU, r.moeInter, r.moeQ, r.moeSc, r.moeScr); e != nil {
+				return e
+			}
+		} else if e := r.launchGluSplitExpert(r.moeGU, r.moeInter, r.moeQ, r.moeSc, r.moeScr, r.expBiasArg(Ly), j); e != nil {
 			return e
 		}
 		// down-proj, weight-accumulating into the residual: x += wgt[j] * (Down_e · act). gpt-oss adds its per-expert down
