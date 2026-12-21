@@ -79,6 +79,10 @@ func (s *server) serveRerank(w http.ResponseWriter, r *http.Request, lm *loadedM
 		writeErr(w, http.StatusBadRequest, "reranking is not supported on a compute-time adapter entry; ask the base model")
 		return
 	}
+	if lm.decisions.modernbert != nil {
+		s.serveModernBERTRerank(w, r, lm, q)
+		return
+	}
 	rr, err := lm.getReranker()
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, "this model cannot rerank: "+err.Error())
@@ -159,4 +163,41 @@ func (lm *loadedModel) getReranker() (*decide.Reranker, error) {
 		lm.decisions.reranker, lm.decisions.rerankErr = decide.NewReranker(decide.NewPlainTokenizer(lm.tk), decide.ModelScoreEach(lm.model))
 	})
 	return lm.decisions.reranker, lm.decisions.rerankErr
+}
+
+// serveModernBERTRerank scores documents with a dedicated ModernBERT cross-encoder.
+func (s *server) serveModernBERTRerank(w http.ResponseWriter, r *http.Request, lm *loadedModel, q rerankRequest) {
+	if !lm.enter(w, r, admissionRecord{}, s.haltState) {
+		return
+	}
+	defer lm.exit()
+	docs := make([]string, len(q.Documents))
+	for i, d := range q.Documents {
+		docs[i] = d.Text
+	}
+	scores, total, err := lm.decisions.modernbert.Rerank(q.Query, docs)
+	if err != nil {
+		if r.Context().Err() == nil {
+			writeServerErr(w, err.Error())
+		}
+		return
+	}
+	order := decide.Rank(scores)
+	if q.TopN != nil {
+		order = order[:min(*q.TopN, len(order))]
+	}
+	results := make([]map[string]any, len(order))
+	for k, i := range order {
+		results[k] = map[string]any{"index": i, "relevance_score": decide.Relevance(scores[i])}
+		if q.ReturnDocuments {
+			results[k]["document"] = map[string]any{"text": q.Documents[i].Text}
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"id":      "rerank-" + reqID(),
+		"model":   lm.name,
+		"results": results,
+		"usage":   map[string]any{"prompt_tokens": total, "total_tokens": total},
+		"goinfer": map[string]any{"route": "modernbert-cross-encoder", "calibrated": false},
+	})
 }
