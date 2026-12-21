@@ -119,10 +119,10 @@ func (m *Model) GenerateVLSpans(ctx context.Context, ids []int, spans []ImageSpa
 	return m.generateVLSpans(ctx, ids, spans, features, maxTokens, sp, false)
 }
 
-// GenerateVLCausalSpans is GenerateVLSpans for rows that attend causally at plain 1-D positions: an audio clip's, one span
-// (GenerateAudio), or the image tokens of a family such as Ministral 3's Pixtral, where features fill only the [IMG]
-// positions, one span per merged row, the [IMG_BREAK]/[IMG_END] between them ordinary text. No bidirectional block and no
-// window check; the resident prefill is the backend's plain batched pass (Prefiller) over the spliced rows.
+// GenerateVLCausalSpans is GenerateVLSpans for rows that attend causally at plain 1-D positions: audio, Pixtral, or
+// Granite Docling v2. No bidirectional block and no window check; when features returns (1+k)*total*HiddenDim values,
+// the trailing k blocks are injected as DeepStack sets after decoder layers 0..k-1 on the CPU prefill path before
+// resident KV upload.
 func (m *Model) GenerateVLCausalSpans(ctx context.Context, ids []int, spans []ImageSpan, features func() ([]float32, error), maxTokens int, sp SamplingParams) (<-chan int, *Generation) {
 	return m.generateVLSpans(ctx, ids, spans, features, maxTokens, sp, true)
 }
@@ -183,26 +183,24 @@ func (m *Model) generateVLSpans(ctx context.Context, ids []int, spans []ImageSpa
 			return
 		}
 
-		// Ordinary path: the tower runs outside any claim, then a full CPU prefill (always from=0; this branch never partially
-		// reuses), then a fresh re-claim for upload and decode only.
+		// Ordinary path: the tower runs outside any claim, then a full CPU prefill, then a fresh re-claim for upload and decode.
 		feats, err := features()
+		var deep [][]float32
+		if err == nil && causal {
+			feats, deep, err = vlprep.SplitPackedDeepstack(feats, imageSpansTotal(spans), m.w.Arch.HiddenDim, m.w.Arch.NumLayers)
+		}
 		if err != nil {
 			g.err = err
 			return
 		}
 
-		// Resident image-prefill fast path, tried before the CPU prefillLogitsVL call: a cold image turn's prefill, not only
-		// its decode, runs on the resident GPU when the backend implements ImagePrefillAvailable. Any decline (no capability,
-		// prompt too large for one chunk, resident still busy after claimResidentSoon) falls through unchanged to the CPU-prefill + UploadKV bridge; the
-		// claim is released first so the tower and CPU-prefill work never run while holding it.
+		// Resident image-prefill fast path; declines (incl. DeepStack sets) fall through to CPU-prefill + UploadKV.
 		var resPrefill func() ([]float32, int, error)
-		if causal {
-			if canStep(m.resident, stepBatch{Pass: passRows, Emb: stepProbe}) && m.knobs.get(knobBatchedPrefill) != "0" {
-				resPrefill = func() ([]float32, int, error) {
-					return m.residentCausalImagePrefill(ctx, m.resident, ids, feats, spans)
-				}
+		if causal && len(deep) == 0 && canStep(m.resident, stepBatch{Pass: passRows, Emb: stepProbe}) && m.knobs.get(knobBatchedPrefill) != "0" {
+			resPrefill = func() ([]float32, int, error) {
+				return m.residentCausalImagePrefill(ctx, m.resident, ids, feats, spans)
 			}
-		} else if canStep(m.resident, stepBatch{Pass: passRows, In: inImage, Emb: stepProbe, Spans: stepProbeSpan}) {
+		} else if !causal && canStep(m.resident, stepBatch{Pass: passRows, In: inImage, Emb: stepProbe, Spans: stepProbeSpan}) {
 			resPrefill = func() ([]float32, int, error) { return m.residentImagePrefill(ctx, m.resident, ids, feats, spans) }
 		}
 		if resPrefill != nil {
@@ -221,15 +219,17 @@ func (m *Model) generateVLSpans(ctx context.Context, ids []int, spans []ImageSpa
 		}
 
 		cache := m.NewCache(kvReserveRows(len(ids), maxTokens, m.kvRowCeiling()))
+		if len(deep) > 0 {
+			cache.c.Deepstack = &deepstackRows{Spans: spans, Rows: deep}
+		}
 		logits, err = m.prefillLogitsVLSpans(ctx, ids, spans, feats, cache, causal)
+		cache.c.Deepstack = nil
 		if err != nil {
 			g.err = err
 			return
 		}
 
-		useGPU := false
-		gpuPos := 0
-		committed := false
+		useGPU, gpuPos, committed := false, 0, false
 		if m.tryClaimResident() {
 			// The resident cache is about to hold this turn's image content. If decode completes naturally, residentCommitIDs
 			// below records it and this defer's forget is skipped (committed=true); any other exit (error, cancel, or the

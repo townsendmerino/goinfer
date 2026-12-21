@@ -277,16 +277,16 @@ func (s *Session) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, s
 
 // GenerateVLSpans is Model.GenerateVLSpans on the session's CPU cache (imageTurn): each span is a bidirectional block.
 func (s *Session) GenerateVLSpans(ctx context.Context, ids []int, spans []ImageSpan, features func() ([]float32, error), maxTokens int, sp SamplingParams) (<-chan int, *Generation) {
-	return s.vlSpans(ctx, ids, spans, features, maxTokens, sp, false)
+	return s.vlSpans(ctx, ids, spans, noDeepstack(features), maxTokens, sp, false)
 }
 
 // GenerateVLCausalSpans is Model.GenerateVLCausalSpans on the session's CPU cache (imageTurn).
 func (s *Session) GenerateVLCausalSpans(ctx context.Context, ids []int, spans []ImageSpan, features func() ([]float32, error), maxTokens int, sp SamplingParams) (<-chan int, *Generation) {
-	return s.vlSpans(ctx, ids, spans, features, maxTokens, sp, true)
+	return s.vlSpans(ctx, ids, spans, vlprep.PackedDeepstack(features, spans, s.m.w.Arch.HiddenDim, s.m.w.Arch.NumLayers), maxTokens, sp, true)
 }
 
-func (s *Session) vlSpans(ctx context.Context, ids []int, spans []ImageSpan, features func() ([]float32, error), maxTokens int, sp SamplingParams, causal bool) (<-chan int, *Generation) {
-	return s.imageTurn(ctx, ids, spans, noDeepstack(features), maxTokens, sp, sessionImageFamily{
+func (s *Session) vlSpans(ctx context.Context, ids []int, spans []ImageSpan, features func() ([]float32, [][]float32, error), maxTokens int, sp SamplingParams, causal bool) (<-chan int, *Generation) {
+	return s.imageTurn(ctx, ids, spans, features, maxTokens, sp, sessionImageFamily{
 		name: "GenerateVLSpans",
 		check: func() error {
 			for _, sp := range spans {
