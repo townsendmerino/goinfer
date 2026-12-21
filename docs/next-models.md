@@ -15,7 +15,7 @@
 |---|---|---|---|
 | 1 | Nemotron 3 Nano (`G4`) | **landed**, T3'd on a real checkpoint; Nemotron 3.5 Lightning confirmed config-identical, no registry change | [`completed/task-families-2026-09.md`](completed/task-families-2026-09.md) F2 |
 | 2 | Qwen3-Next (`G5`) | **landed**, resident on WebGPU, CUDA and Metal | matrix |
-| 3 | Laguna (`G6`) | **landed**, CPU path (softplus attention gating and per-layer RoPE scales were the new primitives, as scoped) | matrix |
+| 3 | Laguna (`G6`) | **landed**, CPU, CUDA and Metal-resident (softplus attention gating and per-layer RoPE scales were the new primitives, as scoped) | matrix |
 | 4 | gpt-oss residency (`G7`) | **landed**, resident on all three backends. The one real forward its gate demanded found three silent wiring defects that a 100%-green kernel suite could not see — the lesson `G8` now rests on | [`completed/queue-correctness.md`](completed/queue-correctness.md) |
 | 5 | DeepSeek V4-Flash (`G8`) | **PARKED — unvalidatable here.** 0.16 TB against 62 GB of host RAM; no configuration runs one whole forward on hardware this project has. The fp8 prerequisite is half lifted: e4m3 with blockwise f32 scales reads (`decoder/quant/fp8.go`), V4's `ue8m0` scale format does not | a private queue |
 
@@ -59,11 +59,11 @@ stopped being where families came from once the axes were covered, which is what
    the real weights through the existing adapter, check the new template renders, and check the INT4 checkpoint's
    layout (NVFP4 reads today; the INT4 QAT format is unchecked). Int4 is ~15–16 GB of text weights: the Linux box, or
    tight on the 16 GB Mac.
-2. **Qwen4-35B-A3B follow-ups (optional; text/GGUF/vision/CUDA/Metal are done).** The 4-layer real-weight slice check,
-   `qwen4exp` GGUF loading, vision tower (`b848b73b1`), tokenizer, chat encoding, and CUDA + Metal residency have all
-   landed (so Clef 2 below is unblocked on the text backbone), and the family is promoted to `validated` (`layer-slice`,
-   2026-12-21). Remaining Qwen 4 items: WebGPU residency (`WG3-qwen4`), and an optional full-depth oracle if one is ever
-   run via disk offload. Qwen4-27B is still unreleased;
+2. **Qwen4-35B-A3B follow-ups (optional; text/GGUF/vision/MTP/CUDA/Metal/WebGPU are done).** The 4-layer real-weight
+   slice check, `qwen4exp` GGUF loading, vision tower (`b848b73b1`), tokenizer, chat encoding, built-in MTP head
+   speculation, and CUDA + Metal + WebGPU residency have all landed (so Clef 2 below is unblocked on the text backbone),
+   and the family is promoted to `validated` (`layer-slice`, 2026-12-21). Remaining Qwen 4 item: an optional full-depth
+   oracle if one is ever run via disk offload. Qwen4-27B is still unreleased;
    transformers' docs have referenced `Qwen/Qwen4-27B` since 2026-12-03.
 3. **Clef 2 (Cloudflare, 2026-12-12, Apache-2.0) — code ready; real-weight check on Linux box open.** The same release
    shape and `/v1/systemone` surface as Clef 1 (`joint_head.safetensors`, `joint_schema_model.py`, the identical system
@@ -103,8 +103,8 @@ stopped being where families came from once the axes were covered, which is what
      `deepstack_mergers`) verified on real `ibm-granite/granite-docling-v2-500m` weights vs PyTorch fp32
      (`internal/vision/granite_docling_real_test.go:TestGraniteDoclingVision_realWeightOracle`, darwin/arm64 CPU):
      `cosine=1.00000000` on `coarse`/`fine` `pooler_output` (`maxAbs=3.624e-05` / `4.101e-05`) and all 6 `deepstack`
-     outputs, density router `diff=3.353e-08`. Remaining: wire `GraniteDoclingVisionEncoder` into `decoder` multimodal
-     prefill + DeepStack injection.
+     outputs, density router `diff=3.353e-08`. Multimodal 1-D causal VL prefill + packed DeepStack injection wired in
+     `3a98b1d0f` (2026-12-20).
    - **15 back-catalogue experimental families (2026-12-20, real-weight slices checked):** 14 BF16 safetensors slices via
      `decoder/real_slice_oracle_test.go:TestRealSlice_realWeightOracle` (f32 CPU vs `refforward@v0.26.0` f64, darwin/arm64, 6/6
      continuation tokens exact and `cosine=1.00000000` on every family):
@@ -168,8 +168,8 @@ stopped being where families came from once the axes were covered, which is what
 > This overtakes the 2026-12-01 check's "no open-weight Qwen4 exists yet", written three days earlier.
 
 > **Status 2026-12-21:** the forward, 4-layer real-weight slice check (`validated` via `layer-slice`), GGUF loader,
-> vision tower (`b848b73b1`), tokenizer, chat encoding, and CUDA + Metal residency have landed; WebGPU residency
-> (`WG3-qwen4`) remains open — see the 2026-12-19 section above.
+> vision tower (`b848b73b1`), tokenizer, chat encoding, built-in MTP speculative loop, and CUDA + Metal + WebGPU
+> residency have landed — see the 2026-12-19 section above.
 
 **The first mid-size checkpoint of the Qwen4 architecture, under Apache-2.0, and the trigger the Qwen3.8-Flash-Next
 scoping note was waiting for.** `Qwen/Qwen4-35B-A3B` (2026-12-04): `model_type` `qwen4_moe`
@@ -298,7 +298,9 @@ current tracks.
   to keep the work parked until the current tracks are done, are in `tasks/parked/task-constrained-confidence.md`
   (2026-10-26 note). For this backlog:
   - most are Qwen3.5 or Gemma 4 E-model recipes on families goinfer runs;
-  - Laya, NLI, Decima and Largha need an encoder family (ModernBERT, DeBERTa or mmBERT) goinfer does not have;
+  - Laya, NLI, Decima and Largha need an encoder family (ModernBERT, DeBERTa or mmBERT) goinfer did not have then
+    (2026-12-20..21: ModernBERT and DeBERTa-v2/v3 `/v1/rerank` cross-encoders and Clairic `/v1/systemone` typed
+    extraction landed; mmBERT and System-One NLI/Laya/Decima/Largha head wiring remain open);
   - d1 needs `lfm2` on a GPU.
 
 ## Field check — 2026-11-03 (releases 2026-10-26 to 11-03)
