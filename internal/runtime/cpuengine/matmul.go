@@ -44,6 +44,19 @@ func IsW4A8(w *linalg.WeightMat) bool {
 	return w.IsInt4()
 }
 
+// IsCPUKQuant reports whether w is a CPU-native K-quant or Q8_0 weight that linalg.MatmulBTBatchInto fuses under one
+// per-32 activation quantization and one column fan-out.
+func IsCPUKQuant(w *linalg.WeightMat) bool {
+	k := w.Kind()
+	return k == "q4k" || k == "q5k" || k == "q6k" || k == linalg.KindQ8_0
+}
+
+// MatmulKQuantBatch runs a batch of K-quant or Q8_0 projections sharing one activation at Int4ParThreshold.
+func MatmulKQuantBatch(ws *linalg.Workspace, a []float32, M int, ops []linalg.BatchOp) {
+	ws.SetThreshold(Int4ParThreshold)
+	linalg.MatmulBTBatchInto(ws, a, M, ops)
+}
+
 // WMW4A8Op builds one linalg.BatchOp for the batched W4A8 dispatch and reports w's weight group, which a GPU batch
 // backend needs and which every op of one call shares (the same layer's quant config). linalg.MatmulBTBatchInto reads
 // the layouts from the WeightMat: canonical, with row4 when RepackInt4Row4 has run (arm64, heap-backed weights; see
@@ -298,5 +311,5 @@ func MatmulInto(ws *linalg.Workspace, be Backend, w *linalg.WeightMat, a, dst []
 		w.MatmulBTW4A8Into(ws, a, dst, M)
 		return
 	}
-	Matmul(be, w, a, dst, M)
+	MatmulWS(be, ws, w, a, dst, M)
 }

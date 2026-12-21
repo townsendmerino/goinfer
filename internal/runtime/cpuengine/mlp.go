@@ -541,6 +541,22 @@ func GatedMLPAct(h, out []float32, lw *darch.LayerWeights, act darch.ActKind, be
 		scr.guOpsW4[1], _ = WMW4A8Op(&lw.UpProj, up)
 		scr.WS.SetThreshold(Int4ParThreshold)
 		MatmulW4A8Batch(be, scr.WS, h, 1, lw.GateProj.Cols(), group, scr.guOpsW4[:], lw.GateProj.ActQuantGroup())
+	} else if IsCPUKQuant(&lw.GateProj) && IsCPUKQuant(&lw.UpProj) {
+		var dt0 time.Time
+		if activeHooks().DecodeTiming {
+			dt0 = time.Now()
+		}
+		scr.gateUpOps[0] = linalg.BatchOp{W: &lw.GateProj, Dst: gate}
+		scr.gateUpOps[1] = linalg.BatchOp{W: &lw.UpProj, Dst: up}
+		MatmulKQuantBatch(scr.WS, h, 1, scr.gateUpOps[:])
+		if activeHooks().DecodeTiming {
+			activeHooks().DecodeTimingStats.add(func() *int64 {
+				if st := activeHooks().DecodeTimingStats; st != nil {
+					return st.GU
+				}
+				return nil
+			}(), int64(time.Since(dt0)))
+		}
 	} else {
 		var dt0 time.Time
 		if activeHooks().DecodeTiming {

@@ -139,6 +139,28 @@ Graded by `go run ./cmd/repotool bench-peer-grade` under the registered bands of
      vs. `166.3 tok/s`; `0.827×` at `3,900`) and **`0.687×` on `1.5B`** (`59.1` vs. `85.8 tok/s`), still short of the
      `0.90×` decode target.
    - Under `--quant q4k` (`phi3-mini`), arm64 CPU drops to **`0.382×` decode (`14.7` vs. `38.3 tok/s`) and `0.279–0.283×`
-     TTFT**, because `aikit/linalg` has native `Q4_K` SIMD dot kernels on `amd64` AVX2 (`q4k_dot_amd64.go`) but no
-     `arm64` NEON `Q4_K` dot kernel. An `arm64` NEON `Q4_K` kernel in `aikit/linalg` is therefore a hard prerequisite
-     before `P1.4` can flip the CPU default to direct `q4k` on Apple Silicon / `arm64`.
+     TTFT**. Initial inspection attributed that gap to missing `arm64` `Q4_K` kernels, but `aikit/linalg` already carries
+     `arm64` NEON SDOT `Q4_K` (`q4kDot4RowsSDOT` and `q4kTile4x2SDOT`): the actual bottlenecks in `Phi-3-mini-4k-instruct-q4.gguf`
+     (`Q4_K_M`, where all 32 `attn_qkv` tensors are `Q5_K` and 16 of 32 `ffn_down` tensors are `Q6_K`) were (a) scalar/1-row
+     `arm64` `Q5_K` and `Q6_K` kernels with no `4×2` prefill tile or 4-row decode loop, (b) unfused K-quant `(q, k, v)` and
+     `(gate, up)` dispatches in `internal/runtime/cpuengine`, and (c) across all three models under the default `f16` CPU KV
+     cache, `internal/runtime/cpuengine/forwardn.go:AttendBatchedHeadsKV` gating `arm64` grouped GQA decode attention to
+     `G = 6` and `!f16` only (excluding `f16` KV on `1.5B` and both `G = 7` and `f16` KV on `0.5B`).
+
+---
+
+## Follow-up pre-registration: post-`aikit#153` `arm64` `Q5_K`/`Q6_K` kernels, `f16`/`G=7` grouped GQA attention and K-quant batching (2026-12-21)
+
+- **Question:** After landing `arm64` NEON SDOT 4-row decode and `4×2` prefill tile kernels for `Q5_K` and `Q6_K`, `arm64`
+  grouped `acc64` decode attention for `f16` KV and `G = 7`, and zero-allocation K-quant `(q, k, v)` / `(gate, up)` batch
+  fusion (`aikit` `v2.3.1-0.20261221213325-33ba71857b64`, wired in `internal/runtime/cpuengine/matmul.go:MatmulKQuantBatch`,
+  `internal/runtime/cpuengine/matmul.go:MatmulInto` and `internal/runtime/cpuengine/forwardn.go:AttendBatchedHeadsKV`, all
+  bit-identical to the prior kernels), where does `goinfer` stand against `llama.cpp v1.1.1` on the same Apple M1 Pro (16 GiB,
+  CPU only) across `0.5B`, `1.5B` and `phi3-mini`?
+- **Metrics, bands, stopping rule and void gate:** Unchanged from §§ "Metrics, thresholds and decision rules" and "Tier, cells,
+  stopping rule and wall-clock estimate" above (`repotool bench-peer-suite -backend cpu` graded by `repotool bench-peer-grade`,
+  same-session interleaved `goinfer,llamacpp` so no cross-session ratio is taken; `Ollama 0.40.22` is omitted per TE5(a) as an
+  unchanged second peer arm that agreed within ~1–5% of `llama.cpp` above; 1-minute load `< 4.0` and `cmd/hostmem -reclaimable`
+  at least checkpoint size plus `2,048 MiB` before each step; fixed `N`).
+- **Expected wall time:** ~4 min for `phi3` (`128,256,512` prefill, `128` decode) + ~11 min for `qwen` (`0.5B,1.5B` at
+  `128,256,512,3900` prefill, `128,3900` decode) = **~15 minutes total**.
