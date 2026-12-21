@@ -684,6 +684,12 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 		if c.ModelType == "llama4" && tcHeader.ModelType == "llama4_text" {
 			c.ModelType = tcHeader.ModelType
 		}
+		// IBM Granite Docling v2 (500M / 2B) ships under outer model_type "granite_docling" with
+		// text_config.model_type "granite_docling_text" (a standard dense Granite decoder with
+		// residual_multiplier != 1.0 under model.text_model.*). Route to the dense granite adapter.
+		if c.ModelType == "granite_docling" && tcHeader.ModelType == "granite_docling_text" {
+			c.ModelType = "granite"
+		}
 	}
 	if c.ModelType == "qwen4_moe" || c.ModelType == "qwen4_moe_text" {
 		src := b
