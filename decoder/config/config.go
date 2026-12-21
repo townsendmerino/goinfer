@@ -690,6 +690,11 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 		if c.ModelType == "granite_docling" && tcHeader.ModelType == "granite_docling_text" {
 			c.ModelType = "granite"
 		}
+		// OpenBMB MiniCPM-OCR-1.0 (1.3B) ships under outer model_type "minicpm_ocr" with
+		// text_config.model_type "qwen3_5_text" under model.language_model.*. Route to qwen3_5.
+		if c.ModelType == "minicpm_ocr" && tcHeader.ModelType == "qwen3_5_text" {
+			c.ModelType = "qwen3_5"
+		}
 	}
 	if c.ModelType == "qwen4_moe" || c.ModelType == "qwen4_moe_text" {
 		src := b
