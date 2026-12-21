@@ -92,10 +92,14 @@ func (r *resident) decodeRowsCheck(declared map[string]int) error {
 		}
 		switch {
 		case L.moe != nil:
-			at("gate", r.moe.inter)
+			if !r.moe.isNemotron {
+				at("gate", r.moe.inter)
+			}
 			at("up", r.moe.inter)
 			if r.moe.sharedInter > 0 {
-				at("shared-gate", r.moe.sharedInter)
+				if !r.moe.isNemotron {
+					at("shared-gate", r.moe.sharedInter)
+				}
 				at("shared-up", r.moe.sharedInter)
 			}
 		case L.g4moe != nil:
@@ -140,6 +144,8 @@ func (r *resident) decodeRowsCheck(declared map[string]int) error {
 		prefix := "moe"
 		if mo.isGptOss {
 			prefix = "gptoss"
+		} else if mo.isNemotron {
+			prefix = "nemotronmoe"
 		}
 		want[prefix+"-router"], want[prefix+"-experts"], want[prefix+"-weights"] = mo.nE, mo.k, mo.k
 	}

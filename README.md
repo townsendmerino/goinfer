@@ -471,12 +471,12 @@ Each cell: where the image or audio **tower** runs / where the **decoder** runs 
 | Gemma 4 26B (`gemma4`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU |
 | Gemma 4 31B (`gemma4`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU |
 | Qwen2.5-VL (`qwen2_5_vl`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU |
-| Qwen3.5+ dense (`qwen3_5`) | CPU / CPU | GPU / GPU | GPU / CPU | GPU / CPU |
+| Qwen3.5+ dense (`qwen3_5`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / CPU |
 | Qwen3.5+ MoE (`qwen3_5_moe`) | CPU / CPU | GPU / CPU | GPU / CPU | GPU / CPU |
 | Qwen3-VL (`qwen3_vl`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU |
 | Qwen3-VL MoE (`qwen3_vl_moe`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU |
 | GLM-OCR (`glm_ocr`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU |
-| LFM2.5-VL (`lfm2_vl`) | CPU / CPU | CPU / GPU | CPU / CPU | CPU / CPU |
+| LFM2.5-VL (`lfm2_vl`) | CPU / CPU | CPU / GPU | CPU / GPU | CPU / CPU |
 | Ministral 3 (`mistral3`) | CPU / CPU | CPU / GPU | CPU / GPU | CPU / GPU |
 | Qwen3-ASR (`qwen3_asr`) | CPU / CPU | GPU / GPU | GPU / GPU | CPU / GPU |
 | Voxtral Mini (`voxtral`) | CPU / CPU | GPU / GPU | GPU / GPU | CPU / GPU |
