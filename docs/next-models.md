@@ -71,14 +71,16 @@ stopped being where families came from once the axes were covered, which is what
    reads `head.Cfg.HiddenSize` instead of hardcoding 4096, and Qwen 4's `last_hidden_state` is confirmed to be the
    `FinalMixer`-collapsed `[hidden_size]` vector (`PromptHiddenAll` + `TestPipeline_qwen4BackboneClef2`). Remaining:
    real-weight check on the Linux box (`int8int8`, ~57 GB). Images (up to 32 per request) are a later phase.
-4. **Nemotron 3.5 Decision 8B (NVIDIA, 2026-12-15, OpenMDW-1.1) — code ready; real-weight check open.** Per NVIDIA's
+4. **Nemotron 3.5 Decision 8B (NVIDIA, 2026-12-15, OpenMDW-1.1) — code + real 2-layer BF16 slice checked.** Per NVIDIA's
    `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16` checkpoint, a Ministral 3 dense transformer (`model_type: ministral3`,
    `is_causal: false`) with **bidirectional** attention that returns a probability per option without generating text;
    up to 512 questions with 256 options each, 128K context (`decision.json`, `decision_template.jinja`,
    `modeling_nemotron_decision.py`). Code landed: `is_causal: false` / `Architecture.Bidirectional` + `FeatBidirectional`
    on `ministral3Architecture` and `cpuengine` `RunLayersFromEmbedNFloor`, `internal/nemotrondecision` encoder & `lm_head`
-   option scorer, and `/v1/systemone` `route: "nemotron-decision"` wiring in `serveapp`. Remaining: real-weight check
-   against `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16` (~8.5 GB at `int8int8`, fits every box).
+   option scorer, and `/v1/systemone` `route: "nemotron-decision"` wiring in `serveapp`. Real-weight 2-layer BF16 slice
+   checked (`internal/nemotrondecision/real_slice_test.go:TestNemotronDecision_realSliceOracle`, darwin/arm64 CPU vs
+   PyTorch `Ministral3ForCausalLM` `is_causal=False` fp32): token-for-token prompt & candidate ID match (175 + 152 tokens),
+   f32 `maxAbsProbDiff=1.272e-07` (`choice`) / `3.672e-08` (`noul`); `int8int8` argmax exact (`maxAbsProbDiff=5.484e-02`).
 5. **Real-weight checks for the cheap tiny-oracle families.**
    - **MiniCPM5-15B-A2.5B (`minicpm5_moe`, 2026-12-20, real 2-layer BF16 slice checked):** verified
      `openbmb/MiniCPM5-15B-A2.5B` layers 0–1 (leading dense layer + 160-expert top-16 sigmoid-routed MoE + embed + norm +

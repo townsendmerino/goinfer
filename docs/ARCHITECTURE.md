@@ -1287,7 +1287,7 @@ Every import from one goinfer package to another, by repository-relative directo
 | `internal/guard/modzip` |  | `internal/testpath` |
 | `internal/guard/servecheck` | `decoder`, `internal/diag/hwreport` |  |
 | `internal/guard/swapguard` | `decoder`, `internal/runtime/logs`, `internal/runtime/mem/probe` |  |
-| `internal/nemotrondecision` | `decoder`, `tokenizer` | `decoder/arch` |
+| `internal/nemotrondecision` | `decoder`, `tokenizer` | `decoder/arch`, `internal/testgate` |
 | `internal/runtime/archparts` | `internal/runtime/hybridattn`, `internal/runtime/mamba2` |  |
 | `internal/runtime/batchplan` | `decoder/resident` |  |
 | `internal/runtime/blockdraft` | `decoder/resident`, `internal/runtime/cpuengine`, `internal/runtime/giwcodec`, `internal/runtime/normact`, `internal/runtime/rope`, `internal/runtime/sampling` | `internal/testassets` |
