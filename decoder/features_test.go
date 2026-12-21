@@ -439,8 +439,8 @@ func TestMetalTable_noOverclaim(t *testing.T) {
 			t.Errorf("metal's %v activations are %v, want %v", f, m.FFN[f], acts)
 		}
 	}
-	if !slices.Equal(m.QKNorms, []program.QKNormForm{program.QKRMS, program.QKL2}) || !slices.Equal(m.Ropes, []program.RopeKernel{program.RopeAtKernel, program.RopePairwiseKernel}) {
-		t.Errorf("metal's QK-norm forms %v and rotation kernels %v, want RMS+L2 and ropeAt+pairwise", m.QKNorms, m.Ropes)
+	if !slices.Equal(m.QKNorms, []program.QKNormForm{program.QKRMS, program.QKL2}) || !slices.Equal(m.Ropes, []program.RopeKernel{program.RopeAtKernel, program.RopeMLAKernel}) {
+		t.Errorf("metal's QK-norm forms %v and rotation kernels %v, want RMS+L2 and ropeAt+MLA", m.QKNorms, m.Ropes)
 	}
 	if !m.PairwiseRope {
 		t.Errorf("metal no longer claims GPT-J pairwise rotation (rope_pw, rope2_pw, rope_f16_pw, rope_mrope_f16_pw)")
