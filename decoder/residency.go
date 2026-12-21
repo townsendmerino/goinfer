@@ -15,6 +15,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/normact"
+	"github.com/townsendmerino/goinfer/internal/runtime/paging"
 )
 
 // isWebGPUBackend reports whether a Backend.Name() string names the webgpu backend. NOT a plain
@@ -622,6 +623,9 @@ func (m *Model) withResidency() *Model {
 	// to the OS only when its background scavenger gets round to it. Release it now, once, at load time: a resident
 	// model's whole point is that the host copy is no longer needed.
 	releaseHostMemory()
+	if m.be.Name() == "cuda" && !m.opts.keepGGUFPages { // the device holds what the mapping's pages back; not Metal, which aliases them
+		paging.DropGGUFTensorPages(m.w.GGUF)
+	}
 	return m
 }
 
