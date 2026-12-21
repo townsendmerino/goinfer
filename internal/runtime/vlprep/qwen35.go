@@ -97,6 +97,14 @@ func PrefillQwen35VLPerToken(ctx context.Context, eng *cpuengine.Engine, ids []i
 }
 
 func prefillQwen35Batched(ctx context.Context, eng *cpuengine.Engine, n int, fill func(dst []float32, lo, hi int), cache *cpuengine.Cache) ([]float32, error) {
+	last, err := prefillQwen35BatchedHidden(ctx, eng, n, fill, cache, false)
+	if err != nil {
+		return nil, err
+	}
+	return eng.LogitsFromNormed(last, cache), nil
+}
+
+func prefillQwen35BatchedHidden(ctx context.Context, eng *cpuengine.Engine, n int, fill func(dst []float32, lo, hi int), cache *cpuengine.Cache, all bool) ([]float32, error) {
 	hidden := eng.W.Arch.HiddenDim
 	if cache.Scr == nil {
 		cache.Knobs, cache.Scr = eng.Knobs, cpuengine.NewDecodeScratch(eng.W.Arch, eng.Knobs)
@@ -104,6 +112,10 @@ func prefillQwen35Batched(ctx context.Context, eng *cpuengine.Engine, n int, fil
 	C := n
 	if cache.CaptureLayers == nil && !cache.SubCapture && cache.TreeRowPos == nil && cache.TreeMask == nil {
 		C = cpuengine.PrefillChunkRows
+	}
+	var out []float32
+	if all {
+		out = make([]float32, n*hidden)
 	}
 	start := cache.Pos()
 	var hn []float32
@@ -122,12 +134,102 @@ func prefillQwen35Batched(ctx context.Context, eng *cpuengine.Engine, n int, fil
 		if hn, err = eng.RunLayersQwen35N(ctx, h, cache); err != nil {
 			return nil, err
 		}
+		if all {
+			copy(out[c0*hidden:c1*hidden], hn)
+		}
 		if cpuengine.PrefillChunkDone != nil {
 			cpuengine.PrefillChunkDone(i)
 		}
 		c0 = c1
 	}
-	return eng.LogitsFromNormed(hn[len(hn)-hidden:], cache), nil
+	if all {
+		return out, nil
+	}
+	return hn[len(hn)-hidden:], nil
+}
+
+// PrefillHiddenAllQwenVL prefills a Qwen2.5-VL / Qwen3-VL / Qwen3.5-VL / Qwen4-VL multimodal prompt under 3D m-RoPE
+// positions and returns every position's post-final-norm hidden row as a flat [len(ids)*HiddenDim] slice.
+func PrefillHiddenAllQwenVL(ctx context.Context, eng *cpuengine.Engine, forcePerToken bool, ids []int, spans []ImageSpan, imageFeats []float32, mropePos [][3]int, cache *cpuengine.Cache) ([]float32, error) {
+	arch := eng.W.Arch
+	hidden := arch.HiddenDim
+	if len(ids) == 0 {
+		return nil, fmt.Errorf("decoder: empty prompt")
+	}
+	if err := CheckSpans(spans, len(ids), imageFeats, hidden); err != nil {
+		return nil, err
+	}
+	if len(mropePos) != len(ids) {
+		return nil, fmt.Errorf("decoder: mropePos len %d, want %d (one per token)", len(mropePos), len(ids))
+	}
+	if arch.Qwen35 != nil {
+		if err := CheckQwen35VLReady(arch); err != nil {
+			return nil, err
+		}
+	}
+	cache.MRopePos = mropePos
+	cache.MRopeDelta = rope.MRoPEDelta(mropePos, len(ids))
+	fill := QwenFill(eng, ids, spans, imageFeats)
+	if arch.Qwen4 != nil {
+		return prefillPerTokenPLEHiddenAll(ctx, eng, ids, fill, cache)
+	}
+	if arch.Qwen35 != nil {
+		if !forcePerToken && eng.Qwen35BatchNAnyPos(len(ids), cache) {
+			return prefillQwen35BatchedHidden(ctx, eng, len(ids), fill, cache, true)
+		}
+		return prefillPerTokenHiddenAll(ctx, eng, len(ids), fill, cache)
+	}
+	if len(ids) == 1 {
+		return prefillPerTokenHiddenAll(ctx, eng, len(ids), fill, cache)
+	}
+	if !eng.CanBatchN(len(ids)) {
+		return nil, fmt.Errorf("decoder: Qwen-VL prefill needs the batched path (canBatchN false)")
+	}
+	out := make([]float32, len(ids)*hidden)
+	_, err := eng.PrefillPassesN(ctx, len(ids), cache, fill, func(lo int, rows []float32) {
+		copy(out[lo*hidden:], rows)
+	})
+	return out, err
+}
+
+func prefillPerTokenHiddenAll(ctx context.Context, eng *cpuengine.Engine, n int, fill func(dst []float32, lo, hi int), cache *cpuengine.Cache) ([]float32, error) {
+	hidden := eng.W.Arch.HiddenDim
+	out := make([]float32, n*hidden)
+	row := make([]float32, hidden)
+	for i := range n {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		fill(row, i, i+1)
+		h, err := eng.RunLayersFromEmbed(row, cache)
+		if err != nil {
+			return nil, err
+		}
+		dst := out[i*hidden : (i+1)*hidden]
+		copy(dst, h[:hidden])
+		eng.FinalNorm(dst)
+	}
+	return out, nil
+}
+
+func prefillPerTokenPLEHiddenAll(ctx context.Context, eng *cpuengine.Engine, ids []int, fill func(dst []float32, lo, hi int), cache *cpuengine.Cache) ([]float32, error) {
+	hidden := eng.W.Arch.HiddenDim
+	out := make([]float32, len(ids)*hidden)
+	row := make([]float32, hidden)
+	for i, id := range ids {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		fill(row, i, i+1)
+		h, err := eng.RunLayersFromEmbedPLE(row, id, cache)
+		if err != nil {
+			return nil, err
+		}
+		dst := out[i*hidden : (i+1)*hidden]
+		copy(dst, h[:hidden])
+		eng.FinalNorm(dst)
+	}
+	return out, nil
 }
 
 // prefillPerTokenPLE runs len(ids) rows one at a time through RunLayersFromEmbedPLE, passing ids[i]
