@@ -301,7 +301,7 @@ func (s *server) respondTools(w http.ResponseWriter, r *http.Request, lm *loaded
 	}
 	tm := lm.templateFor(ts)
 	if toolsConstrainedFromStart(forcedTool(req.ToolChoice, tools, endsWithToolResult(turns)), toolChoiceMode(req.ToolChoice) == "function", openAIUnionMode(req.ToolChoice), tools) {
-		tm = lm.constrainedTemplate(ts)
+		tm = lm.constrainedToolTemplate(ts)
 	}
 	ns := requestNamespace(r)
 	ck := s.idsCheckFor(lm, r, carriers)

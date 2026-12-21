@@ -289,4 +289,10 @@ func TestTemplateDefaultThinking(t *testing.T) {
 	if got := m.template(Options{Think: chat.ThinkOff}).ThinkMode(); got != chat.ThinkOff {
 		t.Errorf("ThinkOff renders %v", got)
 	}
+	for _, tmpl := range []*chat.Template{chat.Qwen4(), chat.Glm45(), chat.Harmony()} {
+		co := (&Model{tmpl: tmpl}).template(Options{}).ForConstrainedOutput()
+		if co.ThinkingPossible() {
+			t.Errorf("%s: ForConstrainedOutput still permits thinking", tmpl.Name())
+		}
+	}
 }
