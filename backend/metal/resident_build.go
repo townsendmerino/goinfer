@@ -834,6 +834,9 @@ func (b *residentBuild) buildNorms(lb *layerBuild) error {
 			L.uLayerScalar = NewBufferFloatsOn(mem.LineDense, d, []float32{s})
 		}
 	}
+	if lp := bv.Weights().Arch.Loop; lp != nil && !lp.SkipFinalNorm && (l+1)%lp.PhysLayers == 0 && l+1 < r.nL {
+		L.loopNorm = true
+	}
 	if r.pleP > 0 { // Gemma 4 E-model PLE branch weights
 		if lw.PLEGate.Rows() != r.pleP || lw.PLEProj.Rows() != H || len(lw.PostPLENorm) != H {
 			return fmt.Errorf("metal: layer %d: PLE weights %dx? / %dx? / %d, want P=%d and H=%d", l, lw.PLEGate.Rows(), lw.PLEProj.Rows(), len(lw.PostPLENorm), r.pleP, H)

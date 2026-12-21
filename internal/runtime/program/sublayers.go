@@ -21,13 +21,14 @@ const (
 	SublayerDenseFFN                        // a gated dense FFN sublayer, or a parallel block's FFN half
 	SublayerPLE                             // Gemma 4's per-layer-embedding branch
 	SublayerLayerScale                      // Gemma 4's per-layer output scalar
+	SublayerLoopNorm                        // Nanbeige's inter-loop FinalNorm on the residual
 	SublayerInkling2                        // Inkling 2's layer visit (attention, short convs, SITU MoE)
 	SublayerQwen4                           // Qwen4-MoE's 4-stream gated residual layer (PLE, GDN/QSA, SparseMoE)
 )
 
 var sublayerNames = [...]string{SublayerAttention: "attention", SublayerDeltaNet: "DeltaNet", SublayerShortConv: "short-conv", SublayerMamba: "Mamba-2", SublayerMLA: "MLA",
 	SublayerGemma4MoE: "Gemma 4 MoE block", SublayerMoE: "MoE FFN", SublayerNonGatedFFN: "non-gated FFN", SublayerDenseFFN: "dense FFN",
-	SublayerPLE: "PLE", SublayerLayerScale: "layer scale", SublayerInkling2: "Inkling 2 visit", SublayerQwen4: "Qwen4 layer"}
+	SublayerPLE: "PLE", SublayerLayerScale: "layer scale", SublayerLoopNorm: "loop norm", SublayerInkling2: "Inkling 2 visit", SublayerQwen4: "Qwen4 layer"}
 
 func (s Sublayer) String() string {
 	if int(s) < len(sublayerNames) && sublayerNames[s] != "" {
@@ -64,6 +65,12 @@ func SublayersOf(ops []Op, backend string) ([]SublayerSpan, error) {
 			spans = append(spans, SublayerSpan{Kind: SublayerQwen4, From: i, To: i + 1})
 			i++
 			continue
+		case OpNorm:
+			if ops[i].Norm.Slot == SlotFinal && backend == "Metal" {
+				spans = append(spans, SublayerSpan{Kind: SublayerLoopNorm, From: i, To: i + 1})
+				i++
+				continue
+			}
 		}
 		end := i
 		for end < len(ops) && ops[end].Kind != OpResidual {
@@ -162,7 +169,7 @@ func CheckSublayerClaims(ops []Op, spans []SublayerSpan) error {
 		switch last := &ops[s.To-1]; {
 		case s.Parallel && s.Kind != SublayerAttention && s.Kind != SublayerDenseFFN:
 			return fmt.Errorf("the %v step over operations %d to %d is marked as a parallel block's half", s.Kind, s.From, s.To-1)
-		case s.Kind == SublayerGemma4MoE || s.Kind == SublayerPLE || s.Kind == SublayerLayerScale || s.Kind == SublayerInkling2 || s.Kind == SublayerQwen4:
+		case s.Kind == SublayerGemma4MoE || s.Kind == SublayerPLE || s.Kind == SublayerLayerScale || s.Kind == SublayerLoopNorm || s.Kind == SublayerInkling2 || s.Kind == SublayerQwen4:
 		case s.Parallel && s.Kind == SublayerAttention:
 			if k+1 == len(spans) || !spans[k+1].Parallel || spans[k+1].Kind != SublayerDenseFFN {
 				return fmt.Errorf("the parallel block's attention step over operations %d to %d is not followed by its dense FFN step", s.From, s.To-1)
@@ -236,6 +243,9 @@ func sublayerClaims(s SublayerSpan, o *Op) (core, claimed bool) {
 		return o.Kind == OpPLE, o.Kind == OpPLE
 	case SublayerLayerScale:
 		return o.Kind == OpLayerScale, o.Kind == OpLayerScale
+	case SublayerLoopNorm:
+		ok := o.Kind == OpNorm && o.Norm.Slot == SlotFinal
+		return ok, ok
 	case SublayerInkling2:
 		return o.Kind == OpInkling2, o.Kind == OpInkling2
 	case SublayerQwen4:
