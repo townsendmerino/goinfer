@@ -292,6 +292,7 @@ type resident struct {
 	pW8Rows                                                            [batchMaxSeqs + 1]Pipeline
 	pQKNorm, pRmsF32                                                   Pipeline // per-head QK-RMSNorm; Gemma sandwich in-place RMSNorm
 	pAttnGateHead                                                      Pipeline // head-wise attention output gate (delta_attn_gate_head)
+	pAttnGateSoftplus, pAttnGateSoftplusHead                           Pipeline // Laguna softplus attention output gate (element-wise / head-wise)
 	pGemvW8, pGemvW8Amax                                               Pipeline // int8 GEMV + fused block-argmax LM head
 	pCopyVec, pCopyU32                                                 Pipeline // copy_f32 (batched emb); copy_u32 (routing capture)
 	pLayerNorm, pActQuant                                              Pipeline // GPT-2 layernorm_quant, act_quant

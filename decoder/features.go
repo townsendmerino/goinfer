@@ -3,6 +3,7 @@ package decoder
 import (
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
@@ -106,7 +107,9 @@ func residentGateReasons(a *darch.Architecture, prog *layerProgram, backend stri
 		if gaps := table.Gaps(prog); len(gaps) > 0 {
 			out = append(out, residentGate{Kind: residentGateOperations, Reason: strings.Join(gaps, "; ")})
 		}
-		if missing := a.FeaturesOutsideProgram(); len(missing) > 0 {
+		if missing := slices.DeleteFunc(a.FeaturesOutsideProgram(), func(f darch.ResidentFeature) bool {
+			return table.PerLayerQueryHeads && f == darch.FeatPerLayerQueryHeads
+		}); len(missing) > 0 {
 			out = append(out, residentGate{Kind: residentGateFeatures, Missing: missing,
 				Reason: fmt.Sprintf("%s does not implement %v, which this model needs", backend, missing)})
 		}
@@ -133,8 +136,7 @@ func residentGateReasons(a *darch.Architecture, prog *layerProgram, backend stri
 }
 
 // residentBackendTables names the backends whose admission reads an operation-and-parameter table instead of a feature set.
-// The backend's walker checks the same
-// table at build.
+// The backend's walker checks the same table at build.
 var residentBackendTables = map[string]*program.Support{"metal": program.Metal, "cuda": program.CUDA}
 
 // residentDeclared reports whether backend declares what its resident implements: a feature set or a table.
@@ -150,7 +152,7 @@ func residentCovers(a *darch.Architecture, prog *layerProgram, backend string) b
 		if prog == nil {
 			prog = buildProgram(a, configExperts(a))
 		}
-		return t.Check(prog) == nil && len(a.FeaturesOutsideProgram()) == 0
+		return t.Check(prog) == nil && len(slices.DeleteFunc(a.FeaturesOutsideProgram(), func(f darch.ResidentFeature) bool { return t.PerLayerQueryHeads && f == darch.FeatPerLayerQueryHeads })) == 0
 	}
 	return len(missingFeatures(a.ResidentFeatures(), residentBackendFeatures[backend])) == 0
 }

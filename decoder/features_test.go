@@ -444,7 +444,7 @@ func TestMetalTable_noOverclaim(t *testing.T) {
 		t.Errorf("metal no longer claims GPT-J pairwise rotation (rope_pw, rope2_pw, rope_f16_pw, rope_mrope_f16_pw)")
 	}
 	if !(m.AttnWindow && m.AttnSoftcap && m.QKNormWhole && m.SandwichNorm && m.PostOnlyNorm && m.ParallelBlock && m.LayerNorm &&
-		m.OutBias && m.LearnedPos) {
+		m.OutBias && m.LearnedPos && m.OutGateSoftplus && m.PerLayerQueryHeads) {
 		t.Errorf("metal's decode table no longer claims a placement or form its kernels run: %+v", *m)
 	}
 	// The multi-sequence step's table: one layer shape, pre-norm attention and a gated dense FFN (metal/batch.go).

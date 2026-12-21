@@ -383,3 +383,70 @@ func TestMuseGlimmerResidentParityMetal(t *testing.T) {
 		})
 	}
 }
+
+// TestLagunaResident_tiny verifies Laguna's softplus attention output gate (head-wise / element-wise) and
+// per-layer query-head count run resident on Metal at int4 and int8int8, matching CPU on single-token decode
+// and ForwardN across both laguna-m1-tiny and laguna-xs2-tiny (varying HeadsPerLayer).
+func TestLagunaResident_tiny(t *testing.T) {
+	prompt := []int{1, 7, 13, 29, 41, 53, 67, 89}
+	for _, fx := range []struct{ name, path string }{
+		{"laguna-m1-tiny", "../../decoder/testdata/laguna-m1-tiny"},
+		{"laguna-xs2-tiny", "../../decoder/testdata/laguna-xs2-tiny"},
+	} {
+		fixture := fx.path
+		for _, quant := range []string{"int4", "int8int8"} {
+			t.Run(fx.name+"/"+quant, func(t *testing.T) {
+				cpu, err := decoder.Load(fixture, decoder.Options{Backend: "cpu", Quant: quant})
+				if err != nil {
+					t.Fatalf("load cpu: %v", err)
+				}
+				defer cpu.Close()
+				m, err := decoder.Load(fixture, decoder.Options{Backend: "metal", Quant: quant, ResidentContext: 64})
+				if err != nil {
+					t.Fatalf("load metal: %v", err)
+				}
+				defer m.Close()
+				a, ok := m.ResidentForwardForTest().(*metalResident)
+				if !ok || a == nil {
+					t.Fatalf("not resident on metal: %s", m.ResidentDecline())
+				}
+				cache := cpu.NewCache(len(prompt))
+				embs, want := make([][]float32, len(prompt)), make([][]float32, len(prompt))
+				for i, tok := range prompt {
+					lg, err := cpu.ForwardForTest(tok, cache)
+					if err != nil {
+						t.Fatalf("cpu forward[%d]: %v", i, err)
+					}
+					want[i] = slices.Clone(lg)
+					embs[i] = m.EmbedResidentForTest(tok)
+				}
+				a.Reset()
+				worstStep := 1.0
+				for i := range prompt {
+					got, err := a.Forward(embs[i], i)
+					if err != nil {
+						t.Fatalf("metal forward[%d]: %v", i, err)
+					}
+					worstStep = math.Min(worstStep, cosF(got, want[i]))
+					if argmaxF32(got) != argmaxF32(want[i]) {
+						t.Fatalf("step %d: metal argmax=%d != cpu argmax=%d (cos=%.6f)", i, argmaxF32(got), argmaxF32(want[i]), cosF(got, want[i]))
+					}
+				}
+				a.Reset()
+				rows, err := a.ForwardN(embs, 0)
+				if err != nil || len(rows) != len(prompt) {
+					t.Fatalf("metal ForwardN: %d rows, %v", len(rows), err)
+				}
+				worstBatch := 1.0
+				for i := range rows {
+					worstBatch = math.Min(worstBatch, cosF(rows[i], want[i]))
+				}
+				if worstStep < 0.999 || worstBatch < 0.999 {
+					t.Fatalf("laguna %s: worstStep=%.6f worstBatch=%.6f, want >= 0.999", quant, worstStep, worstBatch)
+				}
+				t.Logf("%s %s Metal resident PASS: worstStep=%.6f worstBatch=%.6f argmax=%d",
+					fx.name, quant, worstStep, worstBatch, argmaxF32(rows[len(rows)-1]))
+			})
+		}
+	}
+}

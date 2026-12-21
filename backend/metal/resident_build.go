@@ -44,7 +44,7 @@ type residentBuild struct {
 	maxFFNI          int
 	mk               func(wm *linalg.WeightMat) (Buffer, Buffer) // the layer upload helpers, which close over r and the alias
 	fuse             func(wms ...*linalg.WeightMat) (Buffer, Buffer)
-	geomCache        map[[4]int]*attnGeom
+	geomCache        map[[5]int]*attnGeom
 	kvWinSet         map[int]bool // the layers that read the window group (kvWindowLayers), taken once from the model's KV geometry
 	kvWinBlocks      int          // the blocks a slot's window group holds when its pool is bounded (windowPoolBlocks), 0 for the context's
 	attnGate, dnetOK bool
@@ -174,6 +174,7 @@ func (b *residentBuild) bindPipelines() {
 	r.gumbelNB = gumbelBlocks(V)
 	r.pQKNorm, r.pRmsF32 = pipe("qk_norm"), pipe("rmsnorm_f32")
 	r.pDnAttnGate, r.pAttnGateHead = pipe("delta_attn_gate"), pipe("delta_attn_gate_head")
+	r.pAttnGateSoftplus, r.pAttnGateSoftplusHead = pipe("attn_gate_softplus"), pipe("attn_gate_softplus_head")
 	r.embedNorm, r.embedNormEps = m.Weights().Arch.EmbedNorm, m.Weights().Arch.EmbedNormEps
 	r.qkNorm = shape.QKNorm
 	r.qkNormWhole = shape.QKNormWhole // Olmo 3/Olmo Hybrid
@@ -438,7 +439,7 @@ func (b *residentBuild) uploadLayers() error {
 	// Per-layer attention geometry, deduped by value (geom.go). Uniform families resolve every
 	// layer to one geom; Gemma 4's local/global interleave resolves to two. maxNHhd/maxKvDim size
 	// the shared per-token scratch to the widest layer (== the model shape for a uniform family).
-	geomCache := map[[4]int]*attnGeom{}
+	geomCache := map[[5]int]*attnGeom{}
 	q35, dnetOK := m.BackendView().Qwen35()
 	attnGate := q35.AttnGate
 	b.w, b.alias, b.mk, b.fuse, b.geomCache, b.attnGate, b.dnetOK = w, alias, mk, fuse, geomCache, attnGate, dnetOK
@@ -867,17 +868,17 @@ func (b *residentBuild) buildAttnKV(lb *layerBuild) error {
 		// Per-layer attention geometry — the whole point of the 9c seam. Uniform families resolve
 		// every layer to the same {hd, nKV, half, kEqV}; Gemma 4 varies hd/nKV/kEqV between its
 		// local and global layers. geomFor dedups by value so a uniform model shares one geom.
-		L.geom = r.geomFor(geomCache, lv.HeadDim(), lv.KVHeads(), len(invf), kEqV)
+		L.geom = r.geomFor(geomCache, b.w.Arch.HeadsAt(l), lv.HeadDim(), lv.KVHeads(), len(invf), kEqV)
 		if L.geom.hd > b.maxHd {
 			b.maxHd = L.geom.hd
 		}
 		if L.geom.kvDim > b.maxKvDim {
 			b.maxKvDim = L.geom.kvDim
 		}
-		if r.nH*L.geom.hd > b.maxNHhd {
-			b.maxNHhd = r.nH * L.geom.hd
+		if L.geom.nH*L.geom.hd > b.maxNHhd {
+			b.maxNHhd = L.geom.nH * L.geom.hd
 		}
-		if e := attnFAPartialFloats(L.geom.hd, r.nH, L.geom.nKV, r.faHD96); e > 0 {
+		if e := attnFAPartialFloats(L.geom.hd, L.geom.nH, L.geom.nKV, r.faHD96); e > 0 {
 			b.maxAttnFAPartial = max(b.maxAttnFAPartial, e)
 			// Cache nKV here: attention_fa is dense-GQA-only, so every eligible layer shares one nKV (canUseAttnFA's own
 			// gate is this same condition), and setPos can compute G and nSplit once per decode step instead of the
@@ -901,7 +902,7 @@ func (b *residentBuild) buildAttnKV(lb *layerBuild) error {
 			// L.qkvBias would be the wrong width for it and is simply unused.
 			qb, kb, vb := lw.QBias, lw.KBias, lw.VBias
 			if qb == nil {
-				qb, kb, vb = make([]float32, r.nH*L.geom.hd), make([]float32, L.geom.kvDim), make([]float32, L.geom.kvDim)
+				qb, kb, vb = make([]float32, L.geom.nH*L.geom.hd), make([]float32, L.geom.kvDim), make([]float32, L.geom.kvDim)
 			}
 			L.qkvBias = NewBufferFloatsOn(mem.LineDense, d, append(append(append([]float32{}, qb...), kb...), vb...))
 		}
@@ -1108,7 +1109,7 @@ func (b *residentBuild) checkWidths() error {
 		}
 		g := r.layers[l].geom
 		widthChecks = append(widthChecks,
-			bad8(fmt.Sprintf("layer %d attn q-width (nH·hd)", l), r.nH*g.hd),
+			bad8(fmt.Sprintf("layer %d attn q-width (nH·hd)", l), g.nH*g.hd),
 			bad8(fmt.Sprintf("layer %d attn kv-width (nKV·hd)", l), g.kvDim))
 		if fi := r.layers[l].ffnI; fi != 0 && fi != I {
 			widthChecks = append(widthChecks, bad8(fmt.Sprintf("layer %d intermediate", l), fi))
