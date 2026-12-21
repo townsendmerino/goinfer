@@ -2480,7 +2480,9 @@
     ],
     "internal/nemotrondecision": [
       "decoder",
-      "decoder/arch"
+      "decoder/arch",
+      "internal/testgate",
+      "tokenizer"
     ],
     "internal/runtime/batchplan": [
       "decoder/resident"
