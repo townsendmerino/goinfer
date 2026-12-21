@@ -41,3 +41,37 @@ func TestGranite_descriptor(t *testing.T) {
 		t.Errorf("MoE config wrong: %+v", arch.MoE)
 	}
 }
+
+func TestGraniteDense_residualMultiplier(t *testing.T) {
+	cfg := &Config{
+		ModelType:           "granite",
+		HiddenDim:           1024,
+		NumLayers:           28,
+		NumHeads:            16,
+		NumKVHeads:          4,
+		VocabSize:           133800,
+		IntermediateDim:     2048,
+		RMSNormEps:          1e-5,
+		RoPEGlobalBase:      10000000,
+		EmbeddingMultiplier: 12,
+		AttentionMultiplier: 0.015625,
+		ResidualMultiplier:  0.263,
+		LogitsScaling:       4,
+	}
+	arch, _, err := Resolve(cfg)
+	if err != nil {
+		t.Fatalf("Resolve(granite with residual_multiplier=0.263): %v", err)
+	}
+	if arch.Granite == nil || arch.Granite.ResidMul != float32(0.263) || arch.Granite.EmbMul != 12 {
+		t.Fatalf("Granite params = %+v, want EmbMul=12 ResidMul=0.263", arch.Granite)
+	}
+	// Default residual_multiplier=1.0 leaves Granite nil so standard dense Granite stays on the uniform path.
+	cfg.ResidualMultiplier = 1.0
+	arch1, _, err := Resolve(cfg)
+	if err != nil {
+		t.Fatalf("Resolve(granite with residual_multiplier=1.0): %v", err)
+	}
+	if arch1.Granite != nil {
+		t.Fatalf("expected Granite == nil for residual_multiplier=1.0, got %+v", arch1.Granite)
+	}
+}

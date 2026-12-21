@@ -45,10 +45,8 @@ func (c *Config) ValidateGraniteDense() error {
 		return fmt.Errorf("decoder(granite): rms_norm_eps must be >0, got %v", c.RMSNormEps)
 	case c.AttentionBias:
 		return fmt.Errorf("decoder(granite): attention_bias=true (q/k/v/o bias) not yet supported")
-	case c.ResidualMultiplier != 0 && c.ResidualMultiplier != 1:
-		return fmt.Errorf("decoder(granite): residual_multiplier=%v not yet supported — the generic "+
-			"forward path this family rides has no residual-scale hook (only granitemoehybrid's "+
-			"own-forward does); every released 4.2 size ships 1.0", c.ResidualMultiplier)
+	case c.ResidualMultiplier < 0:
+		return fmt.Errorf("decoder(granite): residual_multiplier=%v must be >=0", c.ResidualMultiplier)
 	}
 	return nil
 }

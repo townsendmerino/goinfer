@@ -89,6 +89,16 @@ stopped being where families came from once the axes were covered, which is what
      `int8int8` `argmax=80981` (exact), `cosine=0.995826`; `int4` `cosine=0.972118`. Real GGUF header
      (`openbmb/MiniCPM5-15B-A2.5B-GGUF` `Q4_K_M`) also matches `internal/runtime/ggufconfig/minicpm5.go` key-for-key.
      Parity record remains `experimental` pending owner promotion sign-off.
+   - **IBM Granite Docling v2 (500M / 2B, Apache-2.0, `granite_docling`, 2026-12-20 text backbone landed & verified):**
+     `ibm-granite/granite-docling-v2-500m` and `2b` carry outer `model_type: "granite_docling"` with
+     `text_config.model_type: "granite_docling_text"` (dense Granite, `residual_multiplier=0.263`, weights under
+     `model.text_model.*`). Unwrapped to `"granite"` in `decoder/config/config.go`, enabled `residual_multiplier != 1.0`
+     via `GraniteParams.ResidMul` in `internal/runtime/families/arch_granite.go`, and added `model.text_model.` prefix
+     detection in `internal/runtime/wbuild/weights.go`. Full 28-layer real `ibm-granite/granite-docling-v2-500m` verified
+     against `refforward@v0.26.0` f64 (`decoder/real_slice_oracle_test.go:TestRealSlice_realWeightOracle`, darwin/arm64
+     CPU): f32 `argmax=479` (exact), **6/6** continuation exact, `cosine=1.00000000`, `maxAbs=1.383e-05`; `int8int8`
+     `argmax=479` (exact), `cosine=0.99669649`. Remaining: `granite_docling_vision` tower (SigLIP-2 12L + density router
+     + coarse/fine deepstack mergers).
    - **15 back-catalogue experimental families (2026-12-20, real-weight slices checked):** 14 BF16 safetensors slices via
      `decoder/real_slice_oracle_test.go:TestRealSlice_realWeightOracle` (f32 CPU vs `refforward@v0.26.0` f64, darwin/arm64, 6/6
      continuation tokens exact and `cosine=1.00000000` on every family):
@@ -459,8 +469,11 @@ Clairic-flash a Qwen3.5-9B-shaped one (32 layers, hidden 4,096), both 3:1 Gated 
 xgrammar schema constraints, and a `systemone(model, processor, request)` entry point that returns typed answers with
 `valid`, `complete`, `confidence` and `p_null`. That is the same vendor and the same `/v1/systemone` surface as the Clef
 models goinfer already serves (Route C, `internal/clef`, the `joint_head.safetensors` load in serveapp) — a sibling
-head loader, not a new family. The head's internals live in `clairic_runtime/` (`backend.py`, `large.py`, `api.py`),
-which this check did not read; Gate 0 starts there. Two cautions carried from Clef: D13 found no quantized arm met the
+head loader, not a new family. **2026-12-20 scoping check:** `clairic_runtime/` is 70+ Python files (~450 KB, including
+`model.py` 110 KB, `backend.py` 72 KB, `receipt_totals.py` 21 KB, `table_rows.py` 20 KB, `grounding.py` 16 KB,
+`image_ragged_rows.py` 14 KB) combining a 2-layer TransformerDecoder routing head with domain-specific extraction
+heuristics and AR fallback — parked as its own dedicated multi-week task rather than a small `internal/clef` loader. Two
+cautions carried from Clef: D13 found no quantized arm met the
 registered 98% top-1 bar on Clef-flash, and Clef's route refuses images until P8a — Clairic's main inputs are images
 and PDF pages. Held with the parked decision-model work; when that un-parks, this is its most direct next item.
 Sources: Cloudflare's blog post `open-clairic` and the two Hugging Face repos `Cloudflare/clairic` and `Cloudflare/clairic-flash`.
