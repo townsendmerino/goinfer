@@ -9,23 +9,23 @@ import (
 
 type runeTok struct{}
 
-func (runeTok) Encode(text string, _ bool) []int {
+func (runeTok) Encode(text string, _ bool) ([]int, error) {
 	if text == "" {
-		return nil
+		return nil, nil
 	}
 	out := make([]int, 0, len(text))
 	for _, r := range text {
 		out = append(out, int(r))
 	}
-	return out
+	return out, nil
 }
 
-func (runeTok) Decode(ids []int) string {
+func (runeTok) Decode(ids []int) (string, error) {
 	var b strings.Builder
 	for _, id := range ids {
 		b.WriteRune(rune(id))
 	}
-	return b.String()
+	return b.String(), nil
 }
 
 func TestDecodeTextSpanAndTagSpans(t *testing.T) {

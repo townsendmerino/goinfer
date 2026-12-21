@@ -144,8 +144,13 @@ func unitParen(unit string) string {
 
 // Tokenizer is the narrow interface EncodePrompt needs from a tokenizer.
 type Tokenizer interface {
-	Encode(text string, addSpecial bool) []int
-	Decode(ids []int) string
+	Encode(text string, addSpecial bool) ([]int, error)
+	Decode(ids []int) (string, error)
+}
+
+func encTok(tok Tokenizer, text string) []int {
+	ids, _ := tok.Encode(text, false)
+	return ids
 }
 
 // EncodedField records the prompt position metadata for one field.
@@ -180,20 +185,20 @@ func EncodePrompt(tok Tokenizer, state string, fieldNames []string, fields map[s
 	if maxLength <= 0 {
 		maxLength = 8192
 	}
-	ids := append([]int(nil), tok.Encode(systemPrefix, false)...)
+	ids := append([]int(nil), encTok(tok, systemPrefix)...)
 	for _, name := range fieldNames {
 		spec := fields[name]
-		ids = append(ids, tok.Encode("- "+FormatFieldLine(name, spec)+"\n", false)...)
+		ids = append(ids, encTok(tok, "- "+FormatFieldLine(name, spec)+"\n")...)
 	}
 	if refDate != "" {
-		ids = append(ids, tok.Encode("Reference date: "+refDate+"\n", false)...)
+		ids = append(ids, encTok(tok, "Reference date: "+refDate+"\n")...)
 	}
-	ids = append(ids, tok.Encode(userPrefix, false)...)
+	ids = append(ids, encTok(tok, userPrefix)...)
 	mediaStart := len(ids)
 	ids = append(ids, mediaIDs...)
 	inputStart := len(ids)
 
-	suffix := tok.Encode(assistSuffix, false)
+	suffix := encTok(tok, assistSuffix)
 
 	type qBlock struct {
 		ids   []int
@@ -204,19 +209,19 @@ func EncodePrompt(tok Tokenizer, state string, fieldNames []string, fields map[s
 	qTotal := 0
 	for i, name := range fieldNames {
 		spec := fields[name]
-		line := tok.Encode("\n"+FormatFieldLine(name, spec), false)
+		line := encTok(tok, "\n"+FormatFieldLine(name, spec))
 		if len(line) > queryTokensCap {
 			line = line[:queryTokensCap]
 		}
 		b := append([]int(nil), line...)
-		b = append(b, tok.Encode(answerCue, false)...)
+		b = append(b, encTok(tok, answerCue)...)
 		qPos := len(b) - 1
 		var items []int
 		hk := spec.HeadKind()
 		if hk == "number_list" || hk == "date_list" {
 			items = make([]int, ListSlots)
 			for idx := range ListSlots {
-				b = append(b, tok.Encode(fmt.Sprintf("\n%d.", idx+1), false)...)
+				b = append(b, encTok(tok, fmt.Sprintf("\n%d.", idx+1))...)
 				items[idx] = len(b) - 1
 			}
 		}
@@ -227,7 +232,7 @@ func EncodePrompt(tok Tokenizer, state string, fieldNames []string, fields map[s
 	var slotBlocks [][]int
 	slotTotal := 0
 	if answerSlots && len(mediaIDs) > 0 {
-		slotID := tok.Encode(slotText, false)
+		slotID := encTok(tok, slotText)
 		if len(slotID) != 1 {
 			return nil, fmt.Errorf("clairic: answer slot token %q encoded to %d ids, want 1", slotText, len(slotID))
 		}
@@ -238,7 +243,7 @@ func EncodePrompt(tok Tokenizer, state string, fieldNames []string, fields map[s
 			if !ok {
 				continue
 			}
-			cue := tok.Encode("\n"+name+":", false)
+			cue := encTok(tok, "\n"+name+":")
 			if len(cue) > slotCueCap {
 				cue = cue[:slotCueCap]
 			}
@@ -263,7 +268,7 @@ func EncodePrompt(tok Tokenizer, state string, fieldNames []string, fields map[s
 	truncated := false
 	if len(mediaIDs) > 0 && strings.TrimSpace(text) == "" {
 		text = ""
-		inputIDs = tok.Encode("\n", false)
+		inputIDs = encTok(tok, "\n")
 		offsets = [][2]int{{0, 0}}
 	} else {
 		inputIDs, offsets = encodeWithOffsets(tok, text)
@@ -327,12 +332,12 @@ func EncodePrompt(tok Tokenizer, state string, fieldNames []string, fields map[s
 }
 
 func encodeWithOffsets(tok Tokenizer, text string) ([]int, [][2]int) {
-	ids := tok.Encode(text, false)
+	ids := encTok(tok, text)
 	offsets := make([][2]int, len(ids))
 	cursor := 0
 	totalRunes := len([]rune(text))
 	for i, id := range ids {
-		piece := tok.Decode([]int{id})
+		piece, _ := tok.Decode([]int{id})
 		n := len([]rune(piece))
 		end := min(cursor+n, totalRunes)
 		offsets[i] = [2]int{cursor, end}
