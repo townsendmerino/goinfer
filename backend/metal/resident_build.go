@@ -863,11 +863,9 @@ func (b *residentBuild) buildAttnKV(lb *layerBuild) error {
 		// what makes it differ). Its length is this layer's rhalf (rotated pairs/head). A DeltaNet
 		// layer has no attention geometry at all (see residLayer.delta's doc) — skip this whole
 		// block for it: no RoPE table, no geom (L.geom stays nil), no KV cache allocated.
-		invf := lv.RopeInvFreq()
-		mscale := float32(lv.RopeMscale())
+		invf, mscale := lv.RopeInvFreq(), float32(lv.RopeMscale())
 		if lp := m.Weights().Arch.Llama4; lp != nil && !lp.UseRope[l] {
-			invf = make([]float32, len(invf))
-			mscale = 1
+			invf, mscale = make([]float32, len(invf)), 1
 		}
 		if len(invf) > 0 { // GPT-2 (FeatLearnedPos): no RoPE at all, invf is empty — NewBufferFloats panics on empty; L.invf stays unused (rope dispatch is skipped)
 			L.invf = NewBufferFloatsOn(mem.LineDense, d, invf)
@@ -906,8 +904,8 @@ func (b *residentBuild) buildAttnKV(lb *layerBuild) error {
 					lw2 = 0x80000000 | uint32(lp.ChunkSize)
 				}
 				L.qkL2 = lp.UseQKNorm
-			} else if lp.AttnTemp {
-				L.hasAttnTemp = true
+			} else {
+				L.hasAttnTemp = lp.AttnTemp
 			}
 		}
 		L.window = lw2
@@ -1295,7 +1293,7 @@ func (b *residentBuild) sizeDecodeScratch() error {
 	// For the group sizes it was graded at (G = 6 and 7), attention_fa's first pass is the block-of-32 kernel
 	// attention_fa_blk at the fixed split count attnFABlkSplit (same grid shape, partial layout and combine). G =
 	// 2 to 8 take it too while attnFABlkAnyG; every other group size keeps attention_fa and its core-count rule.
-	if r.attnFANKV > 0 {
+	if r.attnFANKV > 0 && m.Weights().Arch.Llama4 == nil {
 		switch g := r.nH / r.attnFANKV; {
 		case r.layers[r.attnFALayer].geom.hd == 64: // attnFAHeadDimOK admitted hd = 64 only where blk64 exists
 			r.pAttnFA = pipe(fmt.Sprintf("attention_fa_blk64_g%d", g))
@@ -1384,10 +1382,7 @@ func (b *residentBuild) sizeDecodeScratch() error {
 	}
 	r.attnTempBeta, r.attnTempOrigMaxPos = m.BackendView().AttnTempParams()
 	if lp := m.Weights().Arch.Llama4; lp != nil && lp.AttnTemp {
-		r.attnTempBeta = lp.AttnScale
-		r.attnTempOrigMaxPos = lp.FloorScale
-		r.attnTempPosOffset = 1
-		r.hasPerLayerAttnTemp = true
+		r.attnTempBeta, r.attnTempOrigMaxPos, r.attnTempPosOffset, r.hasPerLayerAttnTemp = lp.AttnScale, lp.FloorScale, 1, true
 	}
 	// Scale-less v_norm plumbing for K=V layers (Gemma 4 globals): a unit-1.0 weight and the shared zero uniform (uZero, in the
 	// decode list) so qk_norm reduces to x·rms·1 on the V slot. Sized to the widest head.

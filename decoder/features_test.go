@@ -427,6 +427,7 @@ func TestMetalTable_noOverclaim(t *testing.T) {
 		program.FfnNonGated:    {program.ActGeluTanh, program.ActSiLU, program.ActReLU2},
 		program.FfnMoE:         {program.ActSiLU, program.ActGeluTanh},
 		program.FfnGptOss:      {program.ActSiLU, program.ActGeluTanh},
+		program.FfnLlama4MoE:   {program.ActSiLU},
 		program.FfnNemotronMoE: {program.ActReLU2},
 		program.FfnGemma4Dense: {program.ActSiLU, program.ActGeluTanh},
 	}
@@ -438,8 +439,8 @@ func TestMetalTable_noOverclaim(t *testing.T) {
 			t.Errorf("metal's %v activations are %v, want %v", f, m.FFN[f], acts)
 		}
 	}
-	if !slices.Equal(m.QKNorms, []program.QKNormForm{program.QKRMS}) || !slices.Equal(m.Ropes, []program.RopeKernel{program.RopeAtKernel}) {
-		t.Errorf("metal's QK-norm forms %v and rotation kernels %v, want the RMS form and the ropeAt kernel only", m.QKNorms, m.Ropes)
+	if !slices.Equal(m.QKNorms, []program.QKNormForm{program.QKRMS, program.QKL2}) || !slices.Equal(m.Ropes, []program.RopeKernel{program.RopeAtKernel, program.RopePairwiseKernel}) {
+		t.Errorf("metal's QK-norm forms %v and rotation kernels %v, want RMS+L2 and ropeAt+pairwise", m.QKNorms, m.Ropes)
 	}
 	if !m.PairwiseRope {
 		t.Errorf("metal no longer claims GPT-J pairwise rotation (rope_pw, rope2_pw, rope_f16_pw, rope_mrope_f16_pw)")
@@ -461,8 +462,8 @@ func TestMetalTable_noOverclaim(t *testing.T) {
 		s.DeltaONormEps || s.SandwichNorm || s.PostOnlyNorm || s.ParallelBlock || s.LayerNorm || s.OutBias || s.LearnedPos {
 		t.Errorf("metal's step table claims a parameter its per-row kernels do not run: %+v", *s)
 	}
-	if m.AttnChunk {
-		t.Errorf("metal claims chunked attention %v; no kernel implements it", m.AttnChunk)
+	if !m.AttnChunk {
+		t.Errorf("metal no longer claims chunked attention (Llama 4 chunked causal mask)")
 	}
 	if !m.DeltaNegEigval || !m.DeltaONormEps { // delta_gates' betaScale and the gated norm's own epsilon
 		t.Errorf("metal claims DeltaNet's widened write gate %v and its own output-norm epsilon %v; both have kernels", m.DeltaNegEigval, m.DeltaONormEps)
