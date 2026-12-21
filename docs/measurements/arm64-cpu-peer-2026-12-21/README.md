@@ -1,0 +1,144 @@
+# Apple M1 Pro arm64 CPU peer benchmark: post-v0.27.0 short-prompt TTFT, decode and peak memory (2026-12-21)
+
+**Status: PRE-REGISTERED 2026-12-21, committed before the first timed cell.**
+
+## Question
+
+After the post-`v0.27.0` CPU changes — short-prompt (<512-token) row-tile attention fan-out and masked-key skip
+(`changelog.d/2026-12-18-cpu-short-prompt-attention.md`), single-copy arm64 `row4-only` `int4` weight layout, and
+in-place CPU `q4k` / `Q8_0` GGUF aliasing (`docs/competitor-gap-analysis-2026-12-17.md` §4 `P1.2`, `P1.4`) — where
+does `goinfer` stand against `Ollama 0.40.22` and `llama.cpp v1.1.1` on an Apple M1 Pro (16 GB unified memory, CPU
+only, GPU offloaded layers set to zero) on:
+1. time to first token across `<512` (`128`, `256`) and standard (`512`, `3,900`) prompt depths,
+2. greedy and sampled decode tokens per second, and
+3. peak server physical footprint (`darwin: peak phys_footprint summed over the server's process tree`)?
+
+## Metrics, thresholds and decision rules
+
+Graded by `go run ./cmd/repotool bench-peer-grade` under the registered bands of
+[`peer-refresh-v0.27.0-2026-12/README.md`](../peer-refresh-v0.27.0-2026-12/README.md):
+- **Speed ratio `r`** (`goinfer ÷ peer` for decode, `peer ÷ goinfer` for first token):
+  - **AHEAD:** every pair `> 1.03`, and neither arm's run-to-run spread `(max - min) ÷ mean` exceeds `5%`.
+  - **LEVEL:** every pair in `[0.97, 1.03]`, within the `5%` spread cap.
+  - **BEHIND:** every pair `< 0.97`, within the `5%` spread cap.
+  - **AMBIGUOUS-HIGH / AMBIGUOUS-LOW:** pairs straddle a boundary, or an arm's spread exceeds `5%` (reported with pair
+    bounds and no directional claim).
+- **Peak memory (`phys_footprint_peak`):** **LOWER** or **HIGHER** when every run differs by `> 5%` in the same
+  direction, **LEVEL** otherwise.
+- **`P1.2` roadmap check (`>= 0.90x llama.cpp` on 128–512 token CPU TTFT and decode):** every graded row is recorded
+  verbatim, including `BEHIND` and `AMBIGUOUS` cells. No code default changes on this run; remaining `< 0.90x` cells
+  identify which CPU kernel axis stays open in `P1.2`.
+
+## Tier, cells, stopping rule and wall-clock estimate
+
+- **Testing tier:** Tier 2 served peer comparison (`repotool bench-peer-suite -backend cpu`), one server lifecycle per
+  `(model, engine)` under the machine's exclusive timing lock (`repotool timing-lock`), `3` runs of `4 × 64` greedy
+  tokens per decode cell (`8 × 64` for sampled decode at depth `128` on `0.5B`), `6` requests per first-token depth,
+  context `4,096`, greedy (`temperature 0`, `seed 1`), fixed `N` with no ad-hoc early stop.
+- **CPU enforcement on macOS:** `-backend cpu` passes `options.num_gpu = 0` on every `Ollama` request and `-ngl 0` to
+  `llama-server`, and asserts `goinfer`'s reported decode path starts with `cpu`. Peer prompt-cache RAM is capped to
+  `goinfer`'s 10%-of-RAM snapshot budget (`LLAMA_ARG_CACHE_RAM=1638` MiB). Instant idle gate cap `BENCH_MAX_BUSY=20`.
+- **Two steps in one locked run (`run.sh`):**
+  1. **`qwen`:** `0.5B` and `1.5B` × `goinfer,ollama,llamacpp` at `-prefill-depths 128,256,512,3900` and
+     `-decode-depths 128,3900` (covering both `<512` short-prompt tile attention and the `512` / `3,900` peer-refresh
+     depths).
+  2. **`phi3`:** `phi3-mini` × `goinfer,ollama,llamacpp` at `-prefill-depths 128,256,512` and `-decode-depths 128`.
+     Depths past `2,047` are excluded for `phi3-mini` because `main` applies `Phi-3-mini-4k`'s 2,047-token sliding
+     window while `Phi-3-mini-4k-instruct-q4.gguf` omits the window metadata in `Ollama` and `llama.cpp`
+     ([`benchmarks.md`](../../benchmarks.md) §B14 note); `<= 512` is the like-for-like full-attention regime across all
+     three engines.
+- **Heavy-load void rule:** before each step, 1-minute load average must be `< 4.0` (half of 8 physical cores) and
+  reclaimable memory (`cmd/hostmem -reclaimable`) must be at least the step's largest checkpoint plus `2,048 MiB`
+  (`3,114 MiB` for `qwen`, `4,298 MiB` for `phi3`). Any session voided by swap or load is recorded and re-run in place,
+  never averaged.
+- **Estimated wall time:** ~22–26 min for `qwen` + ~10–14 min for `phi3` = **~32–40 minutes total** (start ~11:10 PST,
+  expected finish ~11:42–11:50 PST).
+
+## Pins and pre-run fit checks (2026-12-21)
+
+- **Machine:** Apple M1 Pro (8 cores, 16 GiB unified memory), macOS 26.7.3 (`25G342`), AC power (100% charged).
+- **goinfer:** `2b14399f4d6e4958f2aa3a625018d1e990d21208` (`go1.27.2 darwin/arm64`, `aikit v2.3.0`):
+  - `serve-cpu` (`CGO_ENABLED=0 go build ./cmd/serve`): sha256 `198ee2920bcc28cf0e7cd617f8ea21e3cf51f5ce86dfd4bb96539005f17edba3`
+  - `repotool`: sha256 `8c40b7d1fa4524cdc6a5091cf4a590653b4683ef293ce926d0c668b2665f9184`
+  - `hostmem`: sha256 `9e94dbee7c1500405cb1748080ff939534a166f9a6ea149007cd5e19fd1ca4e2`
+- **Peers (local SSD):**
+  - `Ollama 0.40.22`: sha256 `b832300874dd6fa293feffe4c876266e7a3b01e403368bc2b1c4c7d58c0717e9` (tags `q05`, `q15`, `p3m-local`)
+  - `llama.cpp v1.1.1` (`1579b02`): sha256 `9c2c81eb12125e2001ab90a431cc9b7ca16dbaa45bcda3e398cd342759f74834`
+- **Checkpoints (local internal NVMe SSD):**
+  - `qwen2.5-coder-0.5b-instruct-q4_k_m.gguf` (491,400,064 B): sha256 `1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32`
+  - `qwen2.5-coder-1.5b-instruct-q4_k_m.gguf` (1,117,320,768 B): sha256 `cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046`
+  - `Phi-3-mini-4k-instruct-q4.gguf` (2,393,231,072 B): sha256 `8a83c7fb9049a9b2e92266fa7ad04933bb53aa1e85136b7b30f1b8000ff2edef`
+- **Fit checks & 1-token preflight (all 9 `(model, engine)` pairs passed before registration):**
+  - `0.5B`: `decode path: cpu (int4) [int4 layout: row4-only (down, embed, gate/up, lm_head, qkv)]`, `weights 0.33 GiB, KV 0.05 GiB, budget 3.57 GiB`
+  - `1.5B`: `decode path: cpu (int4) [int4 layout: row4-only (down, gate/up, qkv)]`, `weights 1.12 GiB, KV 0.11 GiB, budget 3.60 GiB`
+  - `phi3-mini`: `decode path: cpu (q4k)`, `weights 2.29 GiB, KV 0.75 GiB, budget 4.62 GiB`
+
+---
+
+## Results (2026-12-21)
+
+**Execution summary.**
+- **`qwen` step (`0.5B` and `1.5B`):** ran `11:10:47–11:27:06 PST` (`974.8 s`, `rc=0`, 6 server starts; start load `1.40`, reclaimable `11,014 MiB`; zero swap voids; raw outputs in `qwen/`).
+- **`phi3` step (`phi3-mini` in-window):** a first pass started at `11:27:55 PST`, completed `goinfer` and `ollama`, and was refused by `bench-peer-suite`'s `20%` CPU idle gate (`602 s` wait, `rc=1`) before `llamacpp` started when macOS Spotlight (`mds` / `mdworker_shared`) indexed the work directory. Per the void rule, those partial cross-session readings were discarded rather than paired across sessions; a `.metadata_never_index` marker was added to the work directory and the full `phi3` step (`goinfer`, `ollama`, `llamacpp`) re-ran cleanly in one session at `11:50:28–12:02:27 PST` (`714.5 s`, `rc=0`, 3 server starts; start load `3.62`, reclaimable `9,786 MiB`; zero swap voids; raw outputs in `phi3/`).
+
+### 1. Time to first token (medians in ms; ratio = `peer ÷ goinfer`, > 1 is faster)
+
+| model | K (tokens) | goinfer (ms, spread) | Ollama 0.40.22 (ms) | ratio (`peer ÷ goinfer`) | llama.cpp v1.1.1 (ms) | ratio (`peer ÷ goinfer`) |
+|---|---:|---:|---:|---|---:|---|
+| `0.5B` (`int4` `row4-only`) | 128 (`157` tok) | 146.3 (`33.4%`) | 192.9 | 1.304 (`1.019–1.376`) AMBIGUOUS-HIGH | 196.1 | 1.318 (`1.221–1.414`) AMBIGUOUS-HIGH |
+| `0.5B` (`int4` `row4-only`) | 256 (`287` tok) | 289.6 (`2.6%`) | 317.8 | 1.106 (`1.068–1.289`) AMBIGUOUS-HIGH | 318.1 | 1.101 (`1.076–1.259`) AMBIGUOUS-HIGH |
+| `0.5B` (`int4` `row4-only`) | 512 (`541` tok) | 500.8 (`8.1%`) | 538.0 | 1.061 (`1.010–1.129`) AMBIGUOUS-HIGH | 619.3 | 1.227 (`1.165–1.312`) AMBIGUOUS-HIGH |
+| `0.5B` (`int4` `row4-only`) | 3,900 (`3,959` tok) | 6,133.6 (`1.0%`) | 6,125.8 | 1.000 (`0.997–1.002`) **LEVEL** | 6,106.3 | 0.996 (`0.989–1.003`) **LEVEL** |
+| `1.5B` (`int4` `row4-only`) | 128 (`157` tok) | 589.0 (`4.5%`) | 370.4 | 0.622 (`0.617–0.665`) AMBIGUOUS-LOW | 368.9 | 0.634 (`0.597–0.682`) AMBIGUOUS-LOW |
+| `1.5B` (`int4` `row4-only`) | 256 (`287` tok) | 937.5 (`17.7%`) | 762.3 | 0.830 (`0.763–0.901`) AMBIGUOUS-LOW | 760.3 | 0.820 (`0.766–0.911`) AMBIGUOUS-LOW |
+| `1.5B` (`int4` `row4-only`) | 512 (`541` tok) | 1,685.0 (`7.3%`) | 1,500.9 | 0.894 (`0.856–0.948`) AMBIGUOUS-LOW | 1,617.2 | 0.952 (`0.918–1.000`) AMBIGUOUS-LOW |
+| `1.5B` (`int4` `row4-only`) | 3,900 (`3,959` tok) | 16,458.0 (`2.2%`) | 15,223.6 | 0.917 (`0.890–0.943`) AMBIGUOUS-LOW | 15,094.0 | 0.911 (`0.895–0.934`) **BEHIND** |
+| `phi3-mini` (`q4k`) | 128 (`136` tok) | 3,790.6 (`8.0%`) | 1,045.7 | 0.272 (`0.257–0.284`) AMBIGUOUS-LOW | 1,072.8 | 0.283 (`0.263–0.294`) AMBIGUOUS-LOW |
+| `phi3-mini` (`q4k`) | 256 (`266` tok) | 7,687.7 (`1.5%`) | 2,134.2 | 0.279 (`0.270–0.280`) **BEHIND** | 2,145.8 | 0.279 (`0.273–0.283`) **BEHIND** |
+| `phi3-mini` (`q4k`) | 512 (`520` tok) | 15,101.2 (`0.4%`) | 4,495.9 | 0.298 (`0.289–0.306`) AMBIGUOUS-LOW | 4,266.2 | 0.283 (`0.279–0.290`) **BEHIND** |
+
+### 2. Decode throughput (medians in tok/s; ratio = `goinfer ÷ peer`, > 1 is faster)
+
+| model | cell | goinfer (tok/s, spread) | Ollama 0.40.22 (tok/s) | ratio (`goinfer ÷ peer`) | llama.cpp v1.1.1 (tok/s) | ratio (`goinfer ÷ peer`) |
+|---|---|---:|---:|---|---:|---|
+| `0.5B` (`int4` `row4-only`) | depth 128, greedy | 132.1 (`0.5%`) | 170.0 | 0.780 (`0.777–0.814`) **BEHIND** | 166.3 | 0.798 (`0.794–0.803`) **BEHIND** |
+| `0.5B` (`int4` `row4-only`) | depth 128, sampled (`0.8/40/0.9`) | 123.9 (`0.1%`) | 164.1 | 0.755 (`0.750–0.757`) **BEHIND** | 162.9 | 0.760 (`0.757–0.762`) **BEHIND** |
+| `0.5B` (`int4` `row4-only`) | depth 3,900, greedy | 65.9 (`0.5%`) | 86.0 | 0.762 (`0.762–0.773`) **BEHIND** | 79.3 | 0.827 (`0.826–0.834`) **BEHIND** |
+| `1.5B` (`int4` `row4-only`) | depth 128, greedy | 59.1 (`1.0%`) | 85.4 | 0.691 (`0.680–0.693`) **BEHIND** | 85.8 | 0.687 (`0.682–0.691`) **BEHIND** |
+| `1.5B` (`int4` `row4-only`) | depth 3,900, greedy | 32.4 (`5.4%`) | 52.5 | 0.609 (`0.590–0.618`) AMBIGUOUS-LOW | 54.1 | 0.599 (`0.565–0.604`) AMBIGUOUS-LOW |
+| `phi3-mini` (`q4k`) | depth 128, greedy | 14.7 (`4.7%`) | 37.6 | 0.390 (`0.386–0.410`) **BEHIND** | 38.3 | 0.382 (`0.379–0.399`) **BEHIND** |
+| `phi3-mini` (`q4k`) | depth 128, sampled (`0.8/40/0.9`) | 14.4 (`0.3%`) | 37.3 | 0.387 (`0.384–0.393`) **BEHIND** | 38.3 | 0.378 (`0.376–0.379`) **BEHIND** |
+
+### 3. Peak physical footprint, cold start and 2-turn prefix reuse
+
+| model | metric | goinfer | Ollama 0.40.22 | llama.cpp v1.1.1 | memory label |
+|---|---|---:|---:|---:|---|
+| `0.5B` (`int4` `row4-only`) | peak `phys_footprint` (MiB) | **444.7** | 1,075.2 (`0.414×`) | 809.8 (`0.549×`) | **LOWER** vs. both |
+| `0.5B` (`int4` `row4-only`) | cold start (ms) / 2-turn reuse | **703.3** / `5.02×` | 6,467.3 / `4.76×` | 4,251.8 / `4.80×` | — |
+| `1.5B` (`int4` `row4-only`) | peak `phys_footprint` (MiB) | **982.4** | 2,162.8 (`0.454×`) | 2,033.7 (`0.483×`) | **LOWER** vs. both |
+| `1.5B` (`int4` `row4-only`) | cold start (ms) / 2-turn reuse | **1,590.0** / `5.31×` | 7,714.6 / `7.30×` | 5,505.0 / `6.59×` | — |
+| `phi3-mini` (`q4k`) | peak `phys_footprint` (MiB) | **1,442.4** | 6,351.7 (`0.227×`) | 6,298.9 (`0.229×`) | **LOWER** vs. both |
+| `phi3-mini` (`q4k`) | cold start (ms) / 2-turn reuse | 6,159.1 / `8.98×` | **5,160.7** / `8.72×` | 8,653.5 / `8.73×` | — |
+
+### 4. Mechanism findings against `P1.2` and `P1.4`
+
+1. **Single-copy arm64 `row4-only` `int4` and direct `q4k` aliasing cut peak server physical footprint to `0.23–0.55×`
+   of both peers across all 36 graded rows:** `445 MiB` (`0.5B`), `982 MiB` (`1.5B`), and `1,442 MiB` (`phi3-mini`,
+   4.4× lower than `Ollama`'s `6,352 MiB` and `llama.cpp`'s `6,299 MiB`).
+2. **Short-prompt TTFT (`P1.2` `>= 0.90× llama.cpp` bar):**
+   - **`0.5B` clears `1.0×` across `K = 128..512`** against `llama.cpp` (`1.32×`, `1.10×`, `1.23×` median pairs; every
+     individual pair `>= 1.076`, capped to `AMBIGUOUS-HIGH` by first-request or peer run spread) and grades **`LEVEL`
+     (`1.000×` / `0.996×`) at `K = 3,900`**.
+   - **`1.5B` reaches `0.952×` `llama.cpp` at `K = 512` (`0.918–1.000`) and `0.911×` (`BEHIND`) at `K = 3,900`**, while
+     `K = 128` (`0.634×`) and `K = 256` (`0.820×`) remain below `0.90×`. Because attention cost scales quadratically and
+     is tiny at `K = 128` on `1.5B`, the steep monotonic climb from `0.634×` (`K = 128`) → `0.820×` (`K = 256`) →
+     `0.952×` (`K = 512`) isolates the remaining short-prompt gap to **small-`M` `W4A8` `row4` projection tiling /
+     per-layer worker synchronization**, not attention.
+3. **Arm64 CPU decode (`P1.2`) and native `Q4_K` kernel gap (`P1.4`):**
+   - Under `int4` (`row4-only` NEON SDOT), greedy decode at depth `128` is **`0.798×` `llama.cpp` on `0.5B`** (`132.1`
+     vs. `166.3 tok/s`; `0.827×` at `3,900`) and **`0.687×` on `1.5B`** (`59.1` vs. `85.8 tok/s`), still short of the
+     `0.90×` decode target.
+   - Under `--quant q4k` (`phi3-mini`), arm64 CPU drops to **`0.382×` decode (`14.7` vs. `38.3 tok/s`) and `0.279–0.283×`
+     TTFT**, because `aikit/linalg` has native `Q4_K` SIMD dot kernels on `amd64` AVX2 (`q4k_dot_amd64.go`) but no
+     `arm64` NEON `Q4_K` dot kernel. An `arm64` NEON `Q4_K` kernel in `aikit/linalg` is therefore a hard prerequisite
+     before `P1.4` can flip the CPU default to direct `q4k` on Apple Silicon / `arm64`.

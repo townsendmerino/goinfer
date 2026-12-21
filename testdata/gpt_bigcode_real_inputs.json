@@ -1,0 +1,26 @@
+{
+ "meta": {
+  "prompt": "def fibonacci(n):\n    ",
+  "prompt_ids": [
+   563,
+   24240,
+   28663,
+   7,
+   77,
+   399,
+   246
+  ],
+  "vocab_size": 49280,
+  "note": "gpt_bigcode-santacoder released checkpoint, refforward float64 oracle"
+ },
+ "key_order": [
+  "note",
+  "prompt",
+  "prompt_ids",
+  "argmax",
+  "vocab_size",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ]
+}

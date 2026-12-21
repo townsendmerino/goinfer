@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
@@ -27,8 +28,8 @@ type BuildQuery struct {
 	WeightBytes, ExpertBytes int64
 
 	// The routed experts' geometry, 0 for a dense model: the layers that hold experts, the experts per layer, an expert's
-	// intermediate width, and the hidden width.
-	MoELayers, NumExperts, ExpertIntermediate, Hidden int
+	// intermediate width, the hidden width, and an expert's weight matrices (3 gated, 2 for Nemotron's non-gated experts).
+	MoELayers, NumExperts, ExpertIntermediate, Hidden, ExpertMatrices int
 	// ExpertCache is whether the load asks for an expert cache (Options.MoECacheExperts, or its knob).
 	ExpertCache bool
 	// StateBuffers is one KV slot's recurrent and conv state, in bytes per buffer, before any allocator's rounding; nil for a model
@@ -111,6 +112,7 @@ func defaultCUDABuildDemand(q BuildQuery) BuildDemand {
 		NumExperts:         q.NumExperts,
 		ExpertIntermediate: q.ExpertIntermediate,
 		Hidden:             q.Hidden,
+		ExpertMatrices:     q.ExpertMatrices,
 		StateBuffers:       q.StateBuffers,
 		CheckpointBuffers:  q.CheckpointBuffers,
 	})
@@ -161,7 +163,7 @@ func buildQuery(cfg *Config, a archFacts, opts Options, weightBytes, expertBytes
 	if a.resolved {
 		q.FeaturesCovered = a.covered
 		q.StateBuffers, q.CheckpointBuffers = slices.Clone(a.state), slices.Clone(a.checkpoint)
-		q.MoELayers, q.NumExperts, q.ExpertIntermediate, q.Hidden = a.moeLayers, a.numExperts, a.expertIntermediate, a.hidden
+		q.MoELayers, q.NumExperts, q.ExpertIntermediate, q.Hidden, q.ExpertMatrices = a.moeLayers, a.numExperts, a.expertIntermediate, a.hidden, a.expertMatrices
 	}
 	return q
 }
@@ -174,7 +176,7 @@ type archFacts struct {
 
 	state, checkpoint []int64
 
-	moeLayers, numExperts, expertIntermediate, hidden int
+	moeLayers, numExperts, expertIntermediate, hidden, expertMatrices int
 }
 
 // configFacts is archFacts without covered: what c resolved to says on any backend.
@@ -182,7 +184,15 @@ func configFacts(c *Config, arch *darch.Architecture) archFacts {
 	a := archFacts{resolved: true, state: memprice.StateBuffers(arch), checkpoint: memprice.RecurrentCheckpointBuffers(arch)}
 	if arch.MoE != nil && arch.MoE.NumExperts > 0 && arch.MoE.IntermediateDim > 0 {
 		a.moeLayers = max(c.NumLayers-max(arch.FirstKDense, 0), 0)
-		a.numExperts, a.expertIntermediate, a.hidden = arch.MoE.NumExperts, arch.MoE.IntermediateDim, c.HiddenDim
+		a.numExperts, a.expertIntermediate, a.hidden, a.expertMatrices = arch.MoE.NumExperts, arch.MoE.IntermediateDim, c.HiddenDim, 3
+		if arch.Nemotron != nil { // one block a layer: experts only in its MoE blocks, each an up and a down matrix
+			a.moeLayers, a.expertMatrices = 0, 2
+			for _, k := range arch.Nemotron.BlockKind {
+				if k == archparts.NemoMoE {
+					a.moeLayers++
+				}
+			}
+		}
 	}
 	return a
 }

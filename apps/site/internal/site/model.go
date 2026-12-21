@@ -42,7 +42,8 @@ func ParseProof(p string) Proof {
 	}
 	pr.Tier = "other"
 	switch {
-	case strings.HasPrefix(pr.Core, "full-oracle"), strings.HasPrefix(pr.Core, "real-oracle"):
+	case strings.HasPrefix(pr.Core, "full-oracle"), strings.HasPrefix(pr.Core, "real-oracle"),
+		strings.HasPrefix(pr.Core, "layer-slice"), strings.HasPrefix(pr.Core, "weight-diff"):
 		pr.Tier = "released"
 	case strings.HasPrefix(pr.Core, "tiny-oracle"):
 		pr.Tier = "fixture"

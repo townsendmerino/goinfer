@@ -40,7 +40,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Kimi K2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | LFM2.5 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | LFM3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| Laguna | ✅ | CPU | CPU | CPU |
+| Laguna | ✅ | CPU | CPU | ✅ resident |
 | Ling 3.0 | ✅ | CPU | CPU | ✅ resident |
 | Llama | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Llama 4 | ✅ | CPU | CPU | CPU |
@@ -102,8 +102,7 @@ features). Two load-time notes the taxonomy does not encode:
   (Metal's builder still declines Granite-4.0-H, backend/metal/mamba.go:buildMamba, until its own resident gate).
 - **Nemotron-H's row is generated from a DENSE representative config.** Real, downloadable
   Nemotron 3 Nano and 3.5 Lightning checkpoints add a fourth per-layer block kind (MoE
-  FFN) this representative config never exercises — WebGPU (G7 part 2) and Metal implement it;
-  CUDA still declines it, CPU-only. `DecodePath()`
+  FFN) this representative config never exercises; WebGPU, CUDA and Metal implement it. `DecodePath()`
   names this specific per-checkpoint gap for a loaded model; this table cannot, since its
   rows are one per architecture, not per checkpoint.
 - **Gemma 4's row is generated from a representative that is not an E-model.** The small E-models
@@ -133,7 +132,6 @@ admission runs.
 | Inkling 2 Mini | WebGPU | missing: `inkling2` |
 | Laguna | WebGPU | missing: `attn-output-gate-softplus`, `per-layer-query-heads` |
 | Laguna | CUDA | layer 0: operation 5 (out-gate): cuda does not implement this attention output gate; missing: `per-layer-query-heads` |
-| Laguna | Metal | layer 0: operation 5 (out-gate): metal does not implement this attention output gate; missing: `per-layer-query-heads` |
 | Ling 3.0 | WebGPU | missing: `kda` |
 | Ling 3.0 | CUDA | layer 0: operation 1 (kda): cuda has no step for it |
 | Llama 4 | WebGPU, Metal | runner shape: own forward, not bridged |

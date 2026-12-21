@@ -16,23 +16,23 @@ package metal
 // such layers must not share a geom.
 // History: docs/code-notes/metal.md#attnGeom.
 type attnGeom struct {
-	hd, nKV, kvDim, half int  // grid-sizing scalars; kvDim = nKV*hd, half = rotaryDim/2 (rotated pairs/head)
-	kEqV                 bool // attention_k_eq_v: V = v_norm(raw pre-RoPE k), no v_proj (Gemma 4 globals; 9c Step 3)
+	nH, hd, nKV, kvDim, half int  // grid-sizing scalars; kvDim = nKV*hd, half = rotaryDim/2 (rotated pairs/head)
+	kEqV                     bool // attention_k_eq_v: V = v_norm(raw pre-RoPE k), no v_proj (Gemma 4 globals; 9c Step 3)
 
 	// Kernel-arg uniform buffers (Metal passes geometry as MTLBuffers, not scalars). uNHhd (= nH*hd) serves both the qk-norm and
 	// the o-proj/quant sites.
-	uHd, uKvDim, uNKV, uNHhd, uHalf, uQtotal, uKtotal Buffer
+	uNH, uHd, uKvDim, uNKV, uNHhd, uHalf, uQtotal, uKtotal Buffer
 }
 
-// geomFor returns the attnGeom for {hd, nKV, half, kEqV}, cached by value so repeated (uniform) geometries share a single
+// geomFor returns the attnGeom for {nH, hd, nKV, half, kEqV}, cached by value so repeated (uniform) geometries share a single
 // object. The cache is caller-owned (a local in BuildResident). Its uniforms are decode's scratch: the decode list allocates them
 // once for each distinct geometry (decodeShape.buffers).
-func (r *resident) geomFor(cache map[[4]int]*attnGeom, hd, nKV, half int, kEqV bool) *attnGeom {
-	key := [4]int{hd, nKV, half, b2i(kEqV)}
+func (r *resident) geomFor(cache map[[5]int]*attnGeom, nH, hd, nKV, half int, kEqV bool) *attnGeom {
+	key := [5]int{nH, hd, nKV, half, b2i(kEqV)}
 	if g := cache[key]; g != nil {
 		return g
 	}
-	g := &attnGeom{hd: hd, nKV: nKV, kvDim: nKV * hd, half: half, kEqV: kEqV}
+	g := &attnGeom{nH: nH, hd: hd, nKV: nKV, kvDim: nKV * hd, half: half, kEqV: kEqV}
 	cache[key] = g
 	return g
 }

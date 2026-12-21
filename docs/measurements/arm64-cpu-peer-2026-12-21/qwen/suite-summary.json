@@ -1,0 +1,35 @@
+{
+  "backend": "cpu",
+  "concurrency": 0,
+  "decode_depths": [
+    128,
+    3900
+  ],
+  "decode_file": "~/goinfer-work/slice5-2026-12-21/cpu-peer-results/qwen/decode.json",
+  "engines": [
+    "goinfer",
+    "ollama",
+    "llamacpp"
+  ],
+  "idle_gate": "instant",
+  "legacy_starts_est": 42,
+  "load_cap": 0,
+  "models": [
+    "0.5B",
+    "1.5B"
+  ],
+  "ncomp": 4,
+  "prefill_depths": [
+    128,
+    256,
+    512,
+    3900
+  ],
+  "prefill_file": "~/goinfer-work/slice5-2026-12-21/cpu-peer-results/qwen/prefill.json",
+  "runs": 3,
+  "sampled_config": "temp0.8_topk40_topp0.9",
+  "server_starts": 6,
+  "swap_scope": "system",
+  "verify_nocache_once": true,
+  "wall_s": 974.8
+}

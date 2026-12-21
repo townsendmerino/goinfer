@@ -222,15 +222,11 @@ func (r *resident) checkAttentionWalk(L *residLayer, ops []program.Op) error {
 	}
 	if !gated && !g4 && i < len(ops) && ops[i].Kind == program.OpOutGate {
 		outGate = true
-		g := ops[i].Gate
-		if !g.Sigmoid {
-			return fmt.Errorf("the attention step's output gate is not sigmoid, which the walk does not emit")
-		}
 		if L.gRows == 0 {
 			return fmt.Errorf("the attention step has an output gate, and the build loaded no gate projection")
 		}
-		if L.gRows != r.nH*L.geom.hd && L.gRows != r.nH {
-			return fmt.Errorf("the attention step's output gate has %d rows, want %d (element-wise) or %d (head-wise)", L.gRows, r.nH*L.geom.hd, r.nH)
+		if L.gRows != L.geom.nH*L.geom.hd && L.gRows != L.geom.nH {
+			return fmt.Errorf("the attention step's output gate has %d rows, want %d (element-wise) or %d (head-wise)", L.gRows, L.geom.nH*L.geom.hd, L.geom.nH)
 		}
 		i++
 	}
@@ -382,7 +378,7 @@ func (r *resident) encodeAttentionWalk(e *Encoder, l int, ops []program.Op, x, u
 			}
 			r.attnCore(e, &a)
 		case program.OpOutGate:
-			r.attnOutGateProj(e, &a)
+			r.attnOutGateProj(e, &a, o.Gate.Sigmoid)
 		case program.OpGatedAttn, program.OpGemma4Attn: // the projection through the attention, then the output tail
 			if o.Kind == program.OpGatedAttn {
 				r.attnGatedQKV(e, &a)

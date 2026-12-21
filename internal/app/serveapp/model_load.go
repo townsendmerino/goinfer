@@ -17,10 +17,9 @@ import (
 	"github.com/townsendmerino/aikit/v2/tokenizer"
 	"github.com/townsendmerino/goinfer/chat"
 	"github.com/townsendmerino/goinfer/decoder"
-	"github.com/townsendmerino/goinfer/internal/clef"
 	"github.com/townsendmerino/goinfer/internal/codec"
+	"github.com/townsendmerino/goinfer/internal/deberta"
 	"github.com/townsendmerino/goinfer/internal/modernbert"
-	"github.com/townsendmerino/goinfer/internal/nemotrondecision"
 	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
 	"github.com/townsendmerino/goinfer/internal/runtime/mtp"
 	"github.com/townsendmerino/goinfer/internal/runtime/scheduler"
@@ -96,6 +95,9 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 	if modernbert.IsModernBERT(spec.path) {
 		return loadModernBERT(spec, cfg)
 	}
+	if deberta.IsDeBERTaV2(spec.path) {
+		return loadDeBERTa(spec, cfg)
+	}
 	// Resolve this model's knobs (per-model overrides over server-global defaults)
 	// and reject invalid enums up front.
 	opts := spec.options(&cfg)
@@ -103,7 +105,7 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 	if err != nil {
 		return nil, fmt.Errorf("--model %q: %w", spec.path, err)
 	}
-	clefHead, nemDecCfg, err := loadDecisionSidecars(spec, opts.Quant)
+	sidecars, err := loadDecisionSidecars(spec, opts.Quant)
 	if err != nil {
 		return nil, err
 	}
@@ -210,21 +212,8 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 		}
 	}
 	lm.decideSpec(cfg.spec == "ngram")
-	if clefHead != nil {
-		if tk == nil {
-			return nil, fmt.Errorf("--model %q is a Clef model but has no tokenizer.json: its record encoder tokenizes the schema fragment by fragment", spec.path)
-		}
-		if lm.decisions.clef, err = clef.NewModel(model, clefHead, clef.TokenizerFunc(tk), 0); err != nil {
-			return nil, fmt.Errorf("--model %q: %w", spec.path, err)
-		}
-	}
-	if nemDecCfg != nil {
-		if tk == nil {
-			return nil, fmt.Errorf("--model %q is a Nemotron Decision model but has no tokenizer.json", spec.path)
-		}
-		if lm.decisions.nemotron, err = nemotrondecision.NewModel(model, nemDecCfg, nemotrondecision.TokenizerFunc(tk)); err != nil {
-			return nil, fmt.Errorf("--model %q: %w", spec.path, err)
-		}
+	if err := attachDecisionSidecars(lm, sidecars, model, tk, spec.path); err != nil {
+		return nil, err
 	}
 	if cfg.maxQueue > 0 {
 		lm.queue = scheduler.NewQueue(1, cfg.maxQueue)
@@ -256,12 +245,7 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 	for _, line := range modelBanner(lm, bannerCfg) {
 		fmt.Fprintf(os.Stderr, "  %s\n", line)
 	}
-	if lm.decisions.clef != nil {
-		fmt.Fprintf(os.Stderr, "  decisions: route C (clef), joint head %d-wide (CPU, f32), backbone through PromptHiddenAll: on the device when the model is resident on a backend that implements it (CUDA), the CPU otherwise, POST /v1/systemone\n", clefHead.Cfg.Width)
-	}
-	if lm.decisions.nemotron != nil {
-		fmt.Fprintf(os.Stderr, "  decisions: nemotron-decision (bidirectional ministral3, max %d questions, readout token %d), POST /v1/systemone\n", nemDecCfg.MaxQuestions, nemDecCfg.ReadoutTokenID)
-	}
+	logDecisionSidecars(lm, sidecars)
 	if h := lm.decisions.head; h != nil {
 		how := "weights merged"
 		if h.AdapterDir() != "" {
@@ -314,6 +298,35 @@ func loadModernBERT(spec modelSpec, cfg config) (*loadedModel, error) {
 	lm.residence.reload = func(ctx context.Context) (*loadedModel, error) { return loadModernBERT(spec, cfg) }
 	fmt.Fprintf(os.Stderr, "loaded %q: %d-layer modernbert cross-encoder (hidden %d, max_pos %d, pool %s) in %s [POST /v1/rerank]\n",
 		name, mb.Cfg.NumHiddenLayers, mb.Cfg.HiddenSize, mb.Cfg.MaxPositionEmbeddings, mb.Cfg.ClassifierPooling, time.Since(t0).Round(time.Millisecond))
+	return lm, nil
+}
+
+// loadDeBERTa loads a DeBERTa-v2/v3 sequence-classification / cross-encoder checkpoint for POST /v1/rerank.
+func loadDeBERTa(spec modelSpec, cfg config) (*loadedModel, error) {
+	t0 := time.Now()
+	db, err := deberta.Load(spec.path)
+	if err != nil {
+		return nil, fmt.Errorf("--model %q: %w", spec.path, err)
+	}
+	name := spec.name
+	if name == "" {
+		if len(cfg.models) == 1 && cfg.name != "" {
+			name = cfg.name
+		} else {
+			name = servedNameFor(spec.path)
+		}
+	}
+	lm := &loadedModel{
+		decisions:     decisionState{deberta: db},
+		modelIdentity: modelIdentity{tk: db.Tokenizer(), closer: db, vocab: db.Cfg.VocabSize, name: name, fp: modelFingerprint(spec.path, "f32"), source: spec.path},
+	}
+	if cfg.maxQueue > 0 {
+		lm.queue = scheduler.NewQueue(1, cfg.maxQueue)
+	}
+	spec.name = name
+	lm.residence.reload = func(ctx context.Context) (*loadedModel, error) { return loadDeBERTa(spec, cfg) }
+	fmt.Fprintf(os.Stderr, "loaded %q: %d-layer deberta-v2 cross-encoder (hidden %d, max_pos %d, labels %d) in %s [POST /v1/rerank]\n",
+		name, db.Cfg.NumHiddenLayers, db.Cfg.HiddenSize, db.Cfg.MaxPositionEmbeddings, db.NumLabels(), time.Since(t0).Round(time.Millisecond))
 	return lm, nil
 }
 

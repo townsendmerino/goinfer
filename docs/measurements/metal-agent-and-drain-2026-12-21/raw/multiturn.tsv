@@ -1,0 +1,4 @@
+family	model	turn1_status	turn1_prompt_tok	turn1_s	turn2_status	turn2_prompt_tok	turn2_reused_tok	turn2_s	verdict
+qwen2_coder_1_5b	qwen2.5-coder-1.5b-instruct-q4_k_m	200	333	1.02	200	390	368	0.41	PASS
+gemma3_4b	gemma-3-4b-it-Q4_K_M	200	313	0.95	200	345	323	0.37	PASS
+phi3_mini	Phi-3-mini-4k-instruct-q4	200	360	1.50	200	386	370	0.57	PASS

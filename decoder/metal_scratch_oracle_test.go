@@ -20,8 +20,8 @@ func (m *Model) metalDecodeScratchByFamily(slots int) int64 {
 	var f32, bytes, u32s int64 // f32 elements, bytes, and 4-byte uniforms
 	w := m.Weights()
 	type geomKey struct {
-		hd, nKV, half int
-		kEqV          bool
+		lnH, hd, nKV, half int
+		kEqV               bool
 	}
 	geoms := map[geomKey]bool{}
 	nHhd, kvDim, fa, attn, layerFFN := 0, 0, 0, 0, 0
@@ -36,11 +36,11 @@ func (m *Model) metalDecodeScratchByFamily(slots int) int64 {
 	for l := range nL {
 		mixer, hasFFN := m.BackendView().Layer(l).Ops()
 		if mixer == MixerAttention {
-			hd, kv := m.BackendView().Layer(l).HeadDim(), m.BackendView().Layer(l).KVHeads()
+			lnH, hd, kv := w.Arch.HeadsAt(l), m.BackendView().Layer(l).HeadDim(), m.BackendView().Layer(l).KVHeads()
 			kEqV := m.BackendView().Layer(l).VFromK() && m.BackendView().Layer(l).KVSrc() == l
-			geoms[geomKey{hd, kv, len(m.BackendView().Layer(l).RopeInvFreq()), kEqV}] = true
-			nHhd, kvDim = max(nHhd, nH*hd), max(kvDim, kv*hd)
-			fa = max(fa, memprice.MetalAttnFAPartialFloats(hd, nH, kv))
+			geoms[geomKey{lnH, hd, kv, len(m.BackendView().Layer(l).RopeInvFreq()), kEqV}] = true
+			nHhd, kvDim = max(nHhd, lnH*hd), max(kvDim, kv*hd)
+			fa = max(fa, memprice.MetalAttnFAPartialFloats(hd, lnH, kv))
 			attn++
 		}
 		if l >= len(w.Layers) {

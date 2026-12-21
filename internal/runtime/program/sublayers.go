@@ -146,7 +146,9 @@ func ffnSublayer(f FFNForm, backend string) (Sublayer, bool) {
 		return SublayerNonGatedFFN, true
 	case FfnMoE, FfnGptOss:
 		return SublayerMoE, true
-	case FfnNemotronMoE, FfnLlama4MoE:
+	case FfnNemotronMoE:
+		return SublayerMoE, backend == "Metal" || backend == "CUDA"
+	case FfnLlama4MoE:
 		return SublayerMoE, backend == "Metal"
 	case FfnGated, FfnGemma4Dense:
 		return SublayerDenseFFN, true

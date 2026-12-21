@@ -159,7 +159,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text (+ vision tower)",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "layer-slice 100.0%/1.00000"
   },
   {
     "name": "deepseek_v2",
@@ -425,7 +425,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "layer-slice 100.0%/1.00000"
   },
   {
     "name": "glm4",
@@ -473,7 +473,7 @@
     "loaders": "safetensors",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "layer-slice 100.0%/1.00000"
   },
   {
     "name": "glm4_moe",
@@ -497,7 +497,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "layer-slice 100.0%/1.00000"
   },
   {
     "name": "glm_ocr",
@@ -710,7 +710,7 @@
     "loaders": "safetensors",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "full-oracle 100.0%/1.00000"
   },
   {
     "name": "hunyuan_v1_dense",
@@ -758,7 +758,7 @@
     "loaders": "safetensors",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "layer-slice 100.0%/1.00000"
   },
   {
     "name": "inkling2_loop",
@@ -783,7 +783,7 @@
     "loaders": "GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "layer-slice 100.0%/0.99853"
   },
   {
     "name": "internlm2",
@@ -881,7 +881,7 @@
     "tied_lm_head": false,
     "loaders": "safetensors, GGUF",
     "modality": "text",
-    "gpu_residency_eligible": false,
+    "gpu_residency_eligible": true,
     "parity": "real-oracle 100.0%/0.99390"
   },
   {
@@ -931,7 +931,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": false,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000 +coherent"
+    "parity": "layer-slice 100.0%/0.99974"
   },
   {
     "name": "llama-nsa",
@@ -956,7 +956,7 @@
     "loaders": "safetensors",
     "modality": "text",
     "gpu_residency_eligible": false,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "full-oracle 100.0%/1.00000"
   },
   {
     "name": "mellum",
@@ -1004,7 +1004,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "layer-slice 100.0%/1.00000"
   },
   {
     "name": "mistral3",
@@ -1078,7 +1078,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "layer-slice 100.0%/1.00000"
   },
   {
     "name": "muse_glimmer",
@@ -1177,7 +1177,7 @@
     "loaders": "safetensors",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "layer-slice 100.0%/1.00000"
   },
   {
     "name": "olmo2",
@@ -1285,7 +1285,7 @@
     "loaders": "safetensors",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "full-oracle 100.0%/1.00000"
   },
   {
     "name": "qwen2",
@@ -1507,7 +1507,7 @@
     "loaders": "safetensors",
     "modality": "text (+ vision tower)",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "layer-slice 100.0%/1.00000"
   },
   {
     "name": "seed_oss",
@@ -1531,7 +1531,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "layer-slice 100.0%/1.00000"
   },
   {
     "name": "smollm3",
@@ -1627,7 +1627,7 @@
     "loaders": "safetensors",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "full-oracle 100.0%/1.00000"
   },
   {
     "name": "starcoder2",
@@ -1699,7 +1699,7 @@
     "loaders": "safetensors",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "layer-slice 100.0%/1.00000"
   },
   {
     "name": "gpt-oss",

@@ -350,7 +350,7 @@ func inheritedMethod(m string) (inner, rev string, ok bool) {
 }
 
 func cpuCarriedMethod(m string) bool {
-	return m == "full-forward-oracle" || m == "weightDiff" || strings.HasPrefix(m, "shared-path (via ")
+	return m == "full-forward-oracle" || m == "weightDiff" || m == "layer-slice" || strings.HasPrefix(m, "shared-path (via ")
 }
 
 // identityInheritance decides one family. arch is this machine's GOARCH (runtime.GOARCH in the CLI; a parameter so the

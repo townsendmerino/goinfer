@@ -6,40 +6,100 @@ import (
 	"fmt"
 	"net/http"
 
+	"os"
+
+	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/systemone"
+	"github.com/townsendmerino/goinfer/internal/clairic"
 	"github.com/townsendmerino/goinfer/internal/clef"
 	"github.com/townsendmerino/goinfer/internal/decide"
 	"github.com/townsendmerino/goinfer/internal/nemotrondecision"
+	"github.com/townsendmerino/goinfer/tokenizer"
 )
 
 const routeNemotronDecision = "nemotron-decision"
 
 var isNemotronDecisionDir = nemotrondecision.IsDecisionDir
 
-func loadDecisionSidecars(spec modelSpec, quant string) (*clef.Head, *nemotrondecision.Config, error) {
-	var clefHead *clef.Head
+type decisionSidecars struct {
+	clef     *clef.Head
+	nemotron *nemotrondecision.Config
+	clairic  *clairic.Head
+}
+
+func loadDecisionSidecars(spec modelSpec, quant string) (decisionSidecars, error) {
+	var out decisionSidecars
 	var err error
 	if isClefDir(spec.path) {
 		if spec.head != nil {
-			return nil, nil, fmt.Errorf("--model %q carries joint_head.safetensors (a Clef model) and also head=%s (a JEV head): an entry is one or the other", spec.path, *spec.head)
+			return out, fmt.Errorf("--model %q carries joint_head.safetensors (a Clef model) and also head=%s (a JEV head): an entry is one or the other", spec.path, *spec.head)
 		}
 		if err := clefQuantRefusal(quant); err != nil {
-			return nil, nil, fmt.Errorf("--model %q: %w", spec.path, err)
+			return out, fmt.Errorf("--model %q: %w", spec.path, err)
 		}
-		if clefHead, err = clef.LoadHead(spec.path); err != nil {
-			return nil, nil, fmt.Errorf("--model %q: %w", spec.path, err)
+		if out.clef, err = clef.LoadHead(spec.path); err != nil {
+			return out, fmt.Errorf("--model %q: %w", spec.path, err)
 		}
 	}
-	var nemDecCfg *nemotrondecision.Config
 	if isNemotronDecisionDir(spec.path) {
-		if spec.head != nil || clefHead != nil {
-			return nil, nil, fmt.Errorf("--model %q carries decision.json (a Nemotron Decision model) and another decision head: an entry is one or the other", spec.path)
+		if spec.head != nil || out.clef != nil {
+			return out, fmt.Errorf("--model %q carries decision.json (a Nemotron Decision model) and another decision head: an entry is one or the other", spec.path)
 		}
-		if nemDecCfg, err = nemotrondecision.LoadConfig(spec.path); err != nil {
-			return nil, nil, fmt.Errorf("--model %q: %w", spec.path, err)
+		if out.nemotron, err = nemotrondecision.LoadConfig(spec.path); err != nil {
+			return out, fmt.Errorf("--model %q: %w", spec.path, err)
 		}
 	}
-	return clefHead, nemDecCfg, nil
+	if clairic.IsClairicDir(spec.path) {
+		if spec.head != nil || out.clef != nil || out.nemotron != nil {
+			return out, fmt.Errorf("--model %q carries clair_head.safetensors (a Clairic model) and another decision head: an entry is one or the other", spec.path)
+		}
+		if out.clairic, err = clairic.LoadHead(spec.path); err != nil {
+			return out, fmt.Errorf("--model %q: %w", spec.path, err)
+		}
+	}
+	return out, nil
+}
+
+func attachDecisionSidecars(lm *loadedModel, sidecars decisionSidecars, model *decoder.Model, tk *tokenizer.Tokenizer, path string) error {
+	var err error
+	if sidecars.clef != nil {
+		if tk == nil {
+			return fmt.Errorf("--model %q is a Clef model but has no tokenizer.json: its record encoder tokenizes the schema fragment by fragment", path)
+		}
+		if lm.decisions.clef, err = clef.NewModel(model, sidecars.clef, clef.TokenizerFunc(tk), 0); err != nil {
+			return fmt.Errorf("--model %q: %w", path, err)
+		}
+	}
+	if sidecars.nemotron != nil {
+		if tk == nil {
+			return fmt.Errorf("--model %q is a Nemotron Decision model but has no tokenizer.json", path)
+		}
+		if lm.decisions.nemotron, err = nemotrondecision.NewModel(model, sidecars.nemotron, nemotrondecision.TokenizerFunc(tk)); err != nil {
+			return fmt.Errorf("--model %q: %w", path, err)
+		}
+	}
+	if sidecars.clairic != nil {
+		if tk == nil {
+			return fmt.Errorf("--model %q is a Clairic model but has no tokenizer.json", path)
+		}
+		if lm.decisions.clairic, err = clairic.NewModel(model, sidecars.clairic, tk, 0); err != nil {
+			return fmt.Errorf("--model %q: %w", path, err)
+		}
+		lm.decisions.clairic.SetVLHooks(clairicVLHooks(lm))
+	}
+	return nil
+}
+
+func logDecisionSidecars(lm *loadedModel, sidecars decisionSidecars) {
+	if lm.decisions.clef != nil {
+		fmt.Fprintf(os.Stderr, "  decisions: route C (clef), joint head %d-wide (CPU, f32), backbone through PromptHiddenAll: on the device when the model is resident on a backend that implements it (CUDA), the CPU otherwise, POST /v1/systemone\n", sidecars.clef.Cfg.Width)
+	}
+	if lm.decisions.nemotron != nil {
+		fmt.Fprintf(os.Stderr, "  decisions: nemotron-decision (bidirectional ministral3, max %d questions, readout token %d), POST /v1/systemone\n", sidecars.nemotron.MaxQuestions, sidecars.nemotron.ReadoutTokenID)
+	}
+	if lm.decisions.clairic != nil {
+		fmt.Fprintf(os.Stderr, "  decisions: clairic (%s readout, hidden %d, route %d x %dL), POST /v1/systemone\n", sidecars.clairic.Cfg.Readout, sidecars.clairic.Cfg.HiddenSize, sidecars.clairic.Cfg.RouteWidth, sidecars.clairic.Cfg.RouteLayers)
+	}
 }
 
 func (s *server) isNemotronDecisionModel(name string) bool {

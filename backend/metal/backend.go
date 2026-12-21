@@ -120,7 +120,9 @@ func residentPreBuild(m residentModel) (plan metalCtxPlan, from int, err error) 
 	if err := program.Metal.Check(m.Program()); err != nil {
 		return plan, 0, decoder.DeclineResident("%v", err)
 	}
-	if missing := slices.DeleteFunc(m.FeaturesOutsideProgram(), func(f decoder.ResidentFeature) bool { return program.Metal.LoopedLayers && f == darch.FeatLoopedLayers }); len(missing) > 0 {
+	if missing := slices.DeleteFunc(m.FeaturesOutsideProgram(), func(f decoder.ResidentFeature) bool {
+		return (program.Metal.PerLayerQueryHeads && f == darch.FeatPerLayerQueryHeads) || (program.Metal.LoopedLayers && f == darch.FeatLoopedLayers)
+	}); len(missing) > 0 {
 		return plan, 0, decoder.DeclineResident("metal does not implement %v, which this model needs", missing)
 	}
 	// An explicit -ctx above metalCtxCapMax cannot be honoured (a fixed-size kernel score buffer, not a tunable budget): refuse it

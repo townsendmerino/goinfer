@@ -9,12 +9,12 @@
     "internal/runtime/families/arch_modern_dense_wave4.go"
   ],
   "deps_hash": "sha256:036edb367415d2e505d9f486e541e8dbf66268981b29fc8dfdb2ff7adfefd5ac",
-  "status": "experimental",
-  "validated_at": "f4f5fefc8",
-  "date": "2026-12-07",
-  "reference": "refforward v0.22.0 f64, anchored to the transformers 5.15.0 float64 golden, re-derived under 5.16.1 (HeliumForCausalLM, tiny random)",
-  "machine": "darwin-arm64",
-  "method": "tiny-golden",
+  "status": "validated",
+  "validated_at": "703f6952d",
+  "date": "2026-12-21",
+  "reference": "refforward v0.26.0 float64 (kyutai/helium-1-preview-2b, HeliumForCausalLM)",
+  "machine": "linux-amd64",
+  "method": "full-forward-oracle",
   "metrics": {
     "argmax_pct": 100.0,
     "cosine_min": 1.0,

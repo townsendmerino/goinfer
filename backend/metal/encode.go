@@ -243,7 +243,7 @@ func (r *resident) w8RowsOK() bool {
 		return false
 	}
 	for _, L := range r.layers {
-		if L.ffnI%16 != 0 || (L.geom != nil && (r.nH*L.geom.hd)%16 != 0) {
+		if L.ffnI%16 != 0 || (L.geom != nil && (L.geom.nH*L.geom.hd)%16 != 0) {
 			return false
 		}
 	}
@@ -480,7 +480,7 @@ func (r *resident) canUseAttnFA(l int) bool {
 		return false
 	}
 	g := L.geom
-	return g != nil && attnFAHeadDimOK(g.hd, r.nH, g.nKV, r.faHD96On()) && attnFAGroupOK(r.nH, g.nKV) && r.planNKeys() >= r.attnFAFloor()
+	return g != nil && g.nH == r.nH && attnFAHeadDimOK(g.hd, r.nH, g.nKV, r.faHD96On()) && attnFAGroupOK(r.nH, g.nKV) && r.planNKeys() >= r.attnFAFloor()
 }
 
 // attnFASplitFor picks S so kvHead*S clears 2x attnFACoreCount (the attention_fa lane's registered rule),
@@ -559,7 +559,7 @@ func (r *resident) encodeAttentionResidualWith(e *Encoder, l int, x Buffer, uPos
 	if a.L.qGate {
 		r.attnOutGate(e, &a)
 	} else if a.L.gRows > 0 {
-		r.attnOutGateProj(e, &a)
+		r.attnOutGateProj(e, &a, a.L.walk.Attn.OutGateParams.Sigmoid)
 	}
 	out := attnOutFused
 	switch {

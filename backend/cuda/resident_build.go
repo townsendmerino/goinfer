@@ -185,7 +185,7 @@ func (s *buildState) admit() error {
 			return decline(fmt.Errorf("MoE nE=%d exceeds moe_route's MOE_MAX_E=%d", nE, capE))
 		case nGroup > capG:
 			return decline(fmt.Errorf("MoE nGroup=%d exceeds moe_route's MOE_MAX_G=%d", nGroup, capG))
-		case bv.GatedAct() != 1: // decoder.ActSiLU — decoder/mlp.go errors on any other
+		case bv.GatedAct() != 1 && !nonGatedMoE(m.Program()): // decoder.ActSiLU — decoder/mlp.go errors on any other
 			return decline(fmt.Errorf("MoE experts are SwiGLU-only, arch act=%d", bv.GatedAct()))
 		case shape.Sandwich:
 			return decline(fmt.Errorf("MoE + sandwich norms: the combine accumulates straight into " +
@@ -232,14 +232,11 @@ func (s *buildState) admit() error {
 		}
 	}
 
-	// Mamba-2 hybrid geometry (Nemotron-H). A block of that family carries one operation (cudaMixerOf), and its non-gated MoE blocks are not built
-	// here: they decline by name, as does Granite-4.0-H, and an int8 load (buildMambaParams).
+	// Mamba-2 hybrid geometry (Nemotron-H). A block of that family carries one operation (cudaMixerOf); Granite-4.0-H and an int8
+	// load decline by name (buildMambaParams).
 	mambaP, mambaErr := buildMambaParams(m)
 	if mambaErr != nil {
 		return decline(mambaErr)
-	}
-	if mambaP != nil && isMoE {
-		return decline(fmt.Errorf("Nemotron-H's non-gated relu² MoE blocks are not built on CUDA"))
 	}
 
 	sandwich := shape.Sandwich
@@ -919,7 +916,7 @@ func (s *buildState) uploadLayer(r *cudaResident, l int) error {
 			L.attnGate = r.upW(h.attnGate)
 		}
 	}
-	if h.mixer == decoder.MixerNone {
+	if h.mixer == decoder.MixerNone && !h.isMoE {
 		L.u, L.d = r.upW(h.u), r.upW(h.d)
 		L.ffnI = L.u.N
 	} else if !h.isMoE && h.ffn {

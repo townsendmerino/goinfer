@@ -9,12 +9,12 @@
     "internal/runtime/families/arch_modern_dense_wave4.go"
   ],
   "deps_hash": "sha256:036edb367415d2e505d9f486e541e8dbf66268981b29fc8dfdb2ff7adfefd5ac",
-  "status": "experimental",
-  "validated_at": "b9453ffa4",
-  "date": "2026-12-15",
-  "reference": "refforward v0.22.0 f64, checked against the transformers 5.16.1 float64 golden of scripts/pin_tiny_released_values.py (SeedOssForCausalLM, tiny random, head_dim decoupled); refforward's anchor is the transformers 5.15.0 float64 golden",
+  "status": "validated",
+  "validated_at": "fe1d1be75",
+  "date": "2026-12-20",
+  "reference": "refforward v0.26.0 float64 (ByteDance-Seed/Seed-OSS-36B-Instruct 2-layer BF16 slice, SeedOssForCausalLM, f32 CPU)",
   "machine": "darwin-arm64",
-  "method": "tiny-golden",
+  "method": "layer-slice",
   "metrics": {
     "argmax_pct": 100.0,
     "cosine_min": 1.0,

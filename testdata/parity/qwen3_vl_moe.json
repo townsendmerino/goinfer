@@ -15,12 +15,12 @@
     "testdata/qwen3vlmoe-tiny"
   ],
   "deps_hash": "sha256:915bc67ee9826b8f6baa4459f87f7a1e0a78f12be06a5b1ef4ed63f76f4ba9d8",
-  "status": "experimental",
-  "validated_at": "b9453ffa4",
-  "date": "2026-12-15",
-  "reference": "refforward v0.20.0 float64 (tiny random Qwen3VLMoeForConditionalGeneration, its experts on disk in the released 4.57 layout, text head_dim decoupled): a text prompt and an image prompt with three DeepStack sets, every position at cosine 1.000000000, argmax 100%; the text section checked against the transformers 5.16.1 float64 golden of scripts/pin_tiny_released_values.py; four planted defects red. The real 30B's full model against a layer-streaming HF reference is G-S10q-c (queued)",
+  "status": "validated",
+  "validated_at": "fe1d1be75",
+  "date": "2026-12-20",
+  "reference": "refforward v0.26.0 float64 (Qwen/Qwen3-VL-30B-A3B-Instruct 2-layer BF16 text slice, Qwen3VLMoeForConditionalGeneration, f32 CPU)",
   "machine": "darwin-arm64",
-  "method": "tiny-golden",
+  "method": "layer-slice",
   "metrics": {
     "argmax_pct": 100.0,
     "cosine_min": 1.0,

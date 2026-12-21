@@ -14,15 +14,15 @@
     "testdata/llama4-tiny"
   ],
   "deps_hash": "sha256:79d075844606204527d8d6667269976d266b13f9fb08b0b930e1d31efbe3e480",
-  "status": "experimental",
-  "validated_at": "3f23c96",
-  "date": "2026-06-16",
-  "reference": "tiny HF f32 Llama-4 golden (iRoPE/NoPE, L2 QK-norm, attn-temp, dense/MoE) + real Llama-4-Scout-17B-16E Q2_K GGUF (int4 resident; coherent+factual)",
-  "machine": "linux-62gb",
-  "method": "tiny-golden+coherent",
+  "status": "validated",
+  "validated_at": "a57b1a5d1",
+  "date": "2026-12-20",
+  "reference": "refforward v0.26.0 float64 (unsloth/Llama-4-Scout-17B-16E-Instruct 1-layer BF16 slice, Llama4ForConditionalGeneration text decoder, int8int8 CPU)",
+  "machine": "darwin-arm64",
+  "method": "layer-slice",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 1.0,
-    "cosine_mean": 1.0
+    "cosine_min": 0.99974,
+    "cosine_mean": 0.99974
   }
 }

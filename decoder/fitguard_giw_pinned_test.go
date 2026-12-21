@@ -1,6 +1,7 @@
 package decoder
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -126,5 +127,22 @@ func TestDecideGIWFit_withoutTheExpertCacheTheSameMemoryAdmits(t *testing.T) {
 	}
 	if d := decideGIWFit(cfg, Options{Backend: "cuda"}); d.err != nil || d.need != 0 {
 		t.Errorf("without --moe-cache-experts: err %v, need %d; want admitted with nothing priced", d.err, d.need)
+	}
+}
+
+// Nemotron 3's experts sit only in its MoE blocks, one block a layer, and each is an up and a down matrix (non-gated relu²): the pinned copy
+// of nemotron3nano-tiny (2 MoE blocks of 6 layers, 4 experts of 32x64) is 2 x 4 x 2 x 32 x 64 int4 weights with their scales.
+func TestGiwPinnedExpertBytes_nemotronMoEBlocksOnly(t *testing.T) {
+	withFakeCUDACompiled(t)
+	cfg, err := loadConfig(os.DirFS("../testdata/nemotron3nano-tiny"), "config.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.HiddenDim != 64 || cfg.MoeIntermediateSize != 32 {
+		t.Fatalf("VOID: the fixture's geometry moved (hidden %d, experts of %d)", cfg.HiddenDim, cfg.MoeIntermediateSize)
+	}
+	const want = 2 * 4 * 2 * 32 * 64 * 9 / 16
+	if got := giwPinnedExpertBytes(cfg, Options{Backend: "cuda", MoECacheExperts: true}); got != want {
+		t.Errorf("nemotron3nano-tiny pinned expert bytes %d, want %d", got, want)
 	}
 }

@@ -165,8 +165,7 @@ func renderHardwareMD(rows []hwRow, verified string) []byte {
 	b.WriteString("  (Metal's builder still declines Granite-4.0-H, backend/metal/mamba.go:buildMamba, until its own resident gate).\n")
 	b.WriteString("- **Nemotron-H's row is generated from a DENSE representative config.** Real, downloadable\n")
 	b.WriteString("  Nemotron 3 Nano and 3.5 Lightning checkpoints add a fourth per-layer block kind (MoE\n")
-	b.WriteString("  FFN) this representative config never exercises — WebGPU (G7 part 2) and Metal implement it;\n")
-	b.WriteString("  CUDA still declines it, CPU-only. `DecodePath()`\n")
+	b.WriteString("  FFN) this representative config never exercises; WebGPU, CUDA and Metal implement it. `DecodePath()`\n")
 	b.WriteString("  names this specific per-checkpoint gap for a loaded model; this table cannot, since its\n")
 	b.WriteString("  rows are one per architecture, not per checkpoint.\n")
 	b.WriteString("- **Gemma 4's row is generated from a representative that is not an E-model.** The small E-models\n")
@@ -349,7 +348,7 @@ func TestHardwareMatrix_declineReasonsNotHidden(t *testing.T) {
 		want               []string
 		exact              string
 	}{
-		{modelType: "laguna", backend: "metal", want: []string{"(out-gate): metal does not implement this attention output gate", "`per-layer-query-heads`"}},
+		{modelType: "laguna", backend: "cuda", want: []string{"(out-gate): cuda does not implement this attention output gate", "`per-layer-query-heads`"}},
 		{modelType: "granitemoehybrid", backend: "cuda", exact: "runner shape: " + archparts.RunnerShapeBringUp},
 		{modelType: "granitemoehybrid", backend: "webgpu", exact: "runner shape: " + archparts.RunnerShapeBringUp},
 		{modelType: "llama4_text", backend: "cuda", want: []string{"runner shape: " + archparts.RunnerShapeOwnForward, "cuda does not implement the de-interleaving (mlaRope) rotation"}},
