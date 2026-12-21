@@ -133,6 +133,16 @@ func (r *resident) attnVNorm(e *Encoder, a *attnEnc) {
 	e.Dispatch(r.pQKNorm, g.nKV*tgReduceAttn, tgReduceAttn, r.qkv.At(a.vOff), r.vNormUnit, r.vNormUnit, r.uZero, g.uNKV, g.uHd, r.uZero, r.uEps, r.uZero)
 }
 
+// attnQKL2Norm is Llama 4's parameter-free per-head L2/RMS QK-norm after RoPE: qk_norm with unit-1.0 weight and addOne=0.
+func (r *resident) attnQKL2Norm(e *Encoder, a *attnEnc) {
+	g := a.g
+	grid := (r.nH + g.nKV) * tgReduceAttn
+	if a.L.kvShared {
+		grid = r.nH * tgReduceAttn
+	}
+	e.Dispatch(r.pQKNorm, grid, tgReduceAttn, r.qkv, r.vNormUnit, r.vNormUnit, r.uNH, g.uNKV, g.uHd, g.uNHhd, r.uEps, r.uZero)
+}
+
 // attnRope is the rotation of Q and K, with the query's temperature scale. One merged dispatch for both Q and K (rope2, kernels.go)
 // instead of two: gid<qTotal addresses Q at offset 0, gid>=qTotal addresses K at offset g.uNHhd (the fused qkv buffer's kOff, in
 // elements) — V (at vOff) is untouched either way.
@@ -142,7 +152,11 @@ func (r *resident) attnRope(e *Encoder, a *attnEnc) {
 	if L.kvShared {
 		ropeN = r.nH * g.half // Q only: rope2's gid < qTotal branch
 	}
-	e.Dispatch(r.pRope2, ropeN, 64, r.qkv, L.invf, g.uHd, a.rp, g.uQtotal, g.uKtotal, g.uHalf, L.mscale, g.uNHhd, a.uQTemp)
+	uQT := a.uQTemp
+	if r.hasPerLayerAttnTemp && !L.hasAttnTemp {
+		uQT = r.vNormUnit // 1.0f: RoPE layers on Llama 4 do not apply query temperature scaling
+	}
+	e.Dispatch(r.pRope2, ropeN, 64, r.qkv, L.invf, g.uHd, a.rp, g.uQtotal, g.uKtotal, g.uHalf, L.mscale, g.uNHhd, uQT)
 }
 
 // attnCore stores the position's K and V and attends: the int8 cache's kernels, the split-KV attention at its depths, or the
