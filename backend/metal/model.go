@@ -175,6 +175,8 @@ type residLayer struct {
 	delta *deltaNetLayer
 	// sconv non-nil marks an LFM2/LFM3 gated short-convolution mixer layer (shortconv.go).
 	sconv *shortConvLayer
+	// kda non-nil marks a Bailing Hybrid (Ling 3.0) Kimi Delta Attention layer (kda.go).
+	kda *kdaLayer
 	// qGate marks a SOFTMAX layer of the SAME family: q_proj emits [query ‖ gate] per head at
 	// double width and the attention context is scaled by sigmoid(gate) before o_proj. dnQw/dnQs
 	// is that double-width Q projection, separate from the (still fused) K‖V in qkvW/qkvS — see
@@ -320,6 +322,7 @@ type resident struct {
 	batchFwdState
 	execState
 	dnetState
+	kdaState
 	shortConvState
 	mambaState
 	mlaState

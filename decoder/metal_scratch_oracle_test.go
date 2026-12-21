@@ -160,6 +160,12 @@ func (m *Model) metalDecodeScratchByFamily(slots int) int64 {
 		bytes += int64(max(qLoRA, 4) + nH*vHead + 4*(3+5+5+7+3)) // qaQ, ctxQ, and the five packed shapes
 		u32s += 5
 	}
+	if kp := w.Arch.KDA; kp != nil { // KDA mixer's per-token rows, int8 gated input, and uniforms
+		dim := kp.NumHeads * kp.HeadDim
+		f32 += int64(13*dim + kp.NumHeads + 1)
+		bytes += int64(dim)
+		u32s += 7
+	}
 	if moeOK { // the generic MoE's router, shared expert and k slots
 		_, _, gptOss := m.BackendView().GptOssAct()
 		f32 += int64(nE + k + 1 + H)

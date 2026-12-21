@@ -98,6 +98,9 @@ func (r *resident) allocRecurrentSlots(m residentModel, n int) error {
 	if err := r.allocDeltaNetSlots(m, n); err != nil {
 		return err
 	}
+	if err := r.allocKDASlots(m, n); err != nil {
+		return err
+	}
 	if err := r.allocShortConvSlots(m, n); err != nil {
 		return err
 	}

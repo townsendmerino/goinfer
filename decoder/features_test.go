@@ -271,7 +271,7 @@ var admissionGolden = map[string][]string{
 	"gpt_oss":          {"cuda", "metal", "webgpu"},
 	"granitemoehybrid": {"cuda", "metal", "webgpu"}, // feature-admitted everywhere; the runner-shape bring-up gate keeps it on the CPU (hardware matrix)
 	"kimi_k2":          {"cuda", "metal", "webgpu"}, // feature-admitted; all three backends now route up to 512 experts
-	"bailing_hybrid":   {},                          // FeatKDA undeclared everywhere -- new this pass
+	"bailing_hybrid":   {"metal"},                   // Metal implements OpKDA + gated OpMLA + MoE
 	"llama-nsa":        {},                          // FeatNSA undeclared everywhere -- CPU-only sparse attention
 	"llama_nsa":        {},                          // underscore alias for llama-nsa
 	// GLM-OCR: every backend has pairwise rope kernels (cuda.TestGlmOcrResidentParityCUDA, metal.TestGlmOcrResidentParityMetal,
@@ -417,7 +417,7 @@ func TestResidentAdmission_matrix(t *testing.T) {
 func TestMetalTable_noOverclaim(t *testing.T) {
 	m := program.Metal
 	kinds := []program.OpKind{program.OpNorm, program.OpProjQKV, program.OpQKNorm, program.OpRope, program.OpAttnTemp,
-		program.OpAttention, program.OpOutGate, program.OpProjO, program.OpFFN, program.OpResidual, program.OpMLA, program.OpMamba2, program.OpDeltaNet,
+		program.OpAttention, program.OpOutGate, program.OpProjO, program.OpFFN, program.OpResidual, program.OpMLA, program.OpMamba2, program.OpDeltaNet, program.OpKDA,
 		program.OpShortConv, program.OpGatedAttn, program.OpGemma4Attn, program.OpGemma4MoE, program.OpPLE, program.OpLayerScale, program.OpInkling2, program.OpQwen4}
 	if !slices.Equal(m.Kinds, kinds) {
 		t.Errorf("metal's kinds are %v, want %v", m.Kinds, kinds)

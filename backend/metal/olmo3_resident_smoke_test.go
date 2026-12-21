@@ -447,3 +447,52 @@ func TestNanbeigeResident_tiny(t *testing.T) {
 		})
 	}
 }
+
+// TestBailingHybridResident_tiny verifies Ling 3.0 (bailing_hybrid: KDA linear layers +
+// head-wise gated MLA layers + DeepSeekMoE FFN) runs resident on Metal at int4, matching
+// CPU forward across a multi-token prompt with exact argmax and cosine >= 0.999.
+func TestBailingHybridResident_tiny(t *testing.T) {
+	const fixture = "../../testdata/bailing_hybrid-tiny"
+	prompt := []int{1, 7, 13, 29, 41, 53, 67, 89, 101, 113}
+	cpu, err := decoder.Load(fixture, decoder.Options{Backend: "cpu", Quant: "int4"})
+	if err != nil {
+		t.Fatalf("load cpu: %v", err)
+	}
+	defer cpu.Close()
+	m, err := decoder.Load(fixture, decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 64})
+	if err != nil {
+		t.Fatalf("load metal: %v", err)
+	}
+	defer m.Close()
+	a, ok := m.ResidentForwardForTest().(*metalResident)
+	if !ok || a == nil {
+		t.Fatalf("not resident on metal: %s", m.ResidentDecline())
+	}
+	cache := cpu.NewCache(len(prompt))
+	embs, want := make([][]float32, len(prompt)), make([][]float32, len(prompt))
+	for i, tok := range prompt {
+		lg, err := cpu.ForwardForTest(tok, cache)
+		if err != nil {
+			t.Fatalf("cpu forward[%d]: %v", i, err)
+		}
+		want[i] = slices.Clone(lg)
+		embs[i] = m.EmbedResidentForTest(tok)
+	}
+	a.Reset()
+	worst := 1.0
+	for i := range prompt {
+		got, err := a.Forward(embs[i], i)
+		if err != nil {
+			t.Fatalf("metal forward[%d]: %v", i, err)
+		}
+		c := cosF(got, want[i])
+		worst = math.Min(worst, c)
+		if argmaxF32(got) != argmaxF32(want[i]) {
+			t.Fatalf("step %d: metal argmax=%d != cpu argmax=%d (cos=%.6f)", i, argmaxF32(got), argmaxF32(want[i]), c)
+		}
+	}
+	if worst < 0.999 {
+		t.Fatalf("bailing_hybrid int4: worst cos=%.6f, want >= 0.999", worst)
+	}
+	t.Logf("bailing_hybrid-tiny int4 Metal resident PASS: worstStep=%.6f (%d/%d argmax-exact)", worst, len(prompt), len(prompt))
+}

@@ -232,7 +232,7 @@ func tableHasSteps(s *program.Support, p *program.Program) error {
 // Kimi Delta Attention.
 func TestSublayers_consumeEveryOperationOnce(t *testing.T) {
 	plantedTable := *program.Metal
-	plantedTable.Kinds = append(slices.Clone(program.Metal.Kinds), program.OpKDA)
+	plantedTable.Kinds = slices.DeleteFunc(slices.Clone(program.Metal.Kinds), func(k program.OpKind) bool { return k == program.OpKDA })
 	compared, red, tableRed, declined := 0, 0, 0, 0
 	for _, dir := range shapeTestFixtures(t) {
 		name := filepath.Base(dir)

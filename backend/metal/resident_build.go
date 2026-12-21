@@ -243,22 +243,25 @@ func (b *residentBuild) buildMixers() error {
 	if r.q4, err = buildQwen4(d, m, b.plan, pipe, H, nL, r.preciseMath); err != nil { // Qwen4-MoE; nil otherwise; error ⇒ decline
 		return err
 	}
-	if r.dnet, err = buildDeltaNet(d, m, pipe); err != nil { // Gated-DeltaNet mixer; nil otherwise; error ⇒ decline
+	if r.dnet, err = buildDeltaNet(d, m, pipe); err != nil {
 		return err
 	}
-	if r.sconv, err = buildShortConv(m); err != nil { // LFM2/LFM3 gated short-conv; nil otherwise; error ⇒ decline
+	if err = r.initKDA(m, pipe); err != nil {
+		return err
+	}
+	if r.sconv, err = buildShortConv(m); err != nil {
 		return err
 	}
 	if r.sconv != nil {
 		r.pScStep = pipe("short_conv_step")
 	}
-	if r.mamba, err = buildMamba(m); err != nil { // Mamba-2 mixer; nil otherwise; error ⇒ decline
+	if r.mamba, err = buildMamba(m); err != nil {
 		return err
 	}
 	if r.mamba != nil {
 		r.buildMambaPipes(pipe)
 	}
-	if r.mla, err = buildMLA(m, r.nH, H); err != nil { // MLA; nil otherwise; error ⇒ decline
+	if r.mla, err = buildMLA(m, r.nH, H); err != nil {
 		return err
 	}
 	if r.mla != nil {
@@ -266,11 +269,8 @@ func (b *residentBuild) buildMixers() error {
 		r.mlaS = buildMLAScratch(d, m)
 	}
 	if r.dnet != nil {
-		r.pDnConv, r.pDnGates = pipe("delta_conv"), pipe("delta_gates")
-		r.pDnNorm, r.pDnRule, r.pDnGNorm = pipe("delta_norm"), pipe("delta_rule"), pipe("delta_gnorm")
-		r.pDnQSplit = pipe("delta_qsplit")
-		r.pDnConvSeq, r.pDnGatesRows, r.pDnNormRows = pipe("delta_conv_seq"), pipe("delta_gates_rows"), pipe("delta_norm_rows")
-		r.pDnRuleSeq, r.pDnGNormRows, r.pDnProjW8Rows = pipe("delta_rule_seq"), pipe("delta_gnorm_rows"), pipe("delta_proj_w8_rows")
+		r.pDnConv, r.pDnGates, r.pDnNorm, r.pDnRule, r.pDnGNorm, r.pDnQSplit = pipe("delta_conv"), pipe("delta_gates"), pipe("delta_norm"), pipe("delta_rule"), pipe("delta_gnorm"), pipe("delta_qsplit")
+		r.pDnConvSeq, r.pDnGatesRows, r.pDnNormRows, r.pDnRuleSeq, r.pDnGNormRows, r.pDnProjW8Rows = pipe("delta_conv_seq"), pipe("delta_gates_rows"), pipe("delta_norm_rows"), pipe("delta_rule_seq"), pipe("delta_gnorm_rows"), pipe("delta_proj_w8_rows")
 		r.pDnRuleSeqTG, r.pDnConvSeqReg = pipe("delta_rule_seq_tg"), pipe("delta_conv_seq_reg")
 	}
 	b.addOne, b.win = addOne, win
@@ -536,15 +536,18 @@ func (b *residentBuild) buildMixer(lb *layerBuild) error {
 	l, lw, lv, L, mixer, isAttn := lb.l, lb.lw, lb.lv, &lb.L, lb.mixer, lb.isAttn
 	isDelta := b.dnetOK && mixer == decoder.MixerDeltaNet
 	if isDelta {
-		// Gated-DeltaNet mixer layer: no attention projections, no KV cache, no geometry at
-		// all — see metal/deltanet.go and residLayer.delta's doc. L.geom stays nil and
-		// r.kc[l]/r.vc[l] stay zero-value; encodeLayer never calls encodeAttention for this
-		// layer, so nothing downstream dereferences them.
+		// Gated-DeltaNet mixer layer (deltanet.go): no KV cache or attention geometry.
 		DL, e := buildDeltaNetLayer(d, m, l, r.dnet, mk)
 		if e != nil {
 			return e
 		}
 		L.delta = DL
+	} else if mixer == decoder.MixerKDA {
+		KL, e := buildKDALayer(d, m, l, r.kda, mk)
+		if e != nil {
+			return e
+		}
+		L.kda = KL
 	} else if mixer == decoder.MixerShortConv {
 		if r.sconv == nil {
 			return fmt.Errorf("metal: layer %d is a short-conv layer but the model gives no LFM2 geometry", l)
@@ -1312,7 +1315,7 @@ func (b *residentBuild) sizeDecodeScratch() error {
 	r.attnFAPartialLen = maxAttnFAPartial
 	r.decode = decodeShape{H: H, V: V, I: I, nH: nH, nHhd: maxNHhd, kvDim: maxKvDim, guDim: guDim, faPartial: maxAttnFAPartial,
 		q4k: r.q4kLane, attnScale: m.AttnScale(), normEps: m.NormEps(), postNormEps: m.Weights().Arch.PostEps(m.NormEps()), act: uint32(m.BackendView().GatedAct()), addOne: addOne, window: uint32(win),
-		gumbelNB: r.gumbelNB, nL: nL, pleP: r.pleP, dnet: r.dnet, sconv: r.sconv, mamba: r.mamba, mla: r.mla}
+		gumbelNB: r.gumbelNB, nL: nL, pleP: r.pleP, dnet: r.dnet, kda: r.kda, sconv: r.sconv, mamba: r.mamba, mla: r.mla}
 	if r.layerNormBias {
 		r.decode.lnHasBias = 1
 	}
