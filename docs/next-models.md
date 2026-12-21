@@ -87,7 +87,7 @@ stopped being where families came from once the axes were covered, which is what
      `int8int8` `argmax=80981` (exact), `cosine=0.995826`; `int4` `cosine=0.972118`. Real GGUF header
      (`openbmb/MiniCPM5-15B-A2.5B-GGUF` `Q4_K_M`) also matches `internal/runtime/ggufconfig/minicpm5.go` key-for-key.
      Parity record remains `experimental` pending owner promotion sign-off.
-   - **14 back-catalogue experimental families (2026-12-20, real BF16 slices checked):** verified via
+   - **15 back-catalogue experimental families (2026-12-20, real-weight slices checked):** 14 BF16 safetensors slices via
      `decoder/real_slice_oracle_test.go:TestRealSlice_realWeightOracle` (f32 CPU vs `refforward@v0.26.0` f64, darwin/arm64, 6/6
      continuation tokens exact and `cosine=1.00000000` on every family):
      - `helium` (`kyutai/helium-1-preview-2b`, 2L): `argmax=16125`, `maxAbs=7.868e-06`.
@@ -112,8 +112,14 @@ stopped being where families came from once the axes were covered, which is what
        scaling branch f64): `argmax=17867` (exact), `cosine=0.99974112`, 4/6 continuation exact (caught & fixed composite
        `"llama4"` -> `"llama4_text"` unwrapping in `decoder/config/config.go` and `language_model.` tensor prefix
        detection in `internal/runtime/wbuild/weights_families.go`).
-     - Parity records remain `experimental` pending owner promotion sign-off. Remaining 1 of 17 tiny-oracle families:
-       `inkling2_loop` (`ggml-org/Inkling-2-Mini-GGUF` `IQ4_NL` 17.63 GB / `Q8_0` 27.82 GB on the 64 GB Linux box; `IK3`).
+     - `inkling2_loop` (`ggml-org/Inkling-2-Mini-GGUF` `Inkling-2-Mini-Q8_0.gguf`, 4L real-weight Q8_0 slice: layers
+       `[0, 5, 6, 11]` -> `[0, 1, 2, 3]`, `block_size=2`, `loop=[2,4) x 2` = 6 visits covering SWA, full attention,
+       looped SWA/full + cross-pass controllers, 128-expert top-8 SITU MoE, attention residuals, short convs, softcap
+       30.0, unpadded vocab 200058; `decoder/inkling2_real_test.go:TestInkling2Real_dump` at `int8` `DirectLoad: true`
+       vs `llama.cpp` 1.2.0 CPU, darwin/arm64): `argmax=137949` (exact), **6/6** greedy continuation tokens exact
+       (`137949 31512 34672 21820 18178 23643`), `cosine=0.99853432` across all 200,058 logits.
+     - All **17 of 17** experimental tiny-oracle families (`qwen4_moe`, `minicpm5_moe`, and the 15 above) now have
+       real-weight slice checks recorded. Parity records remain `experimental` pending owner promotion sign-off.
 
 ### Releases 2026-12-04 – 12-19, filtered
 
