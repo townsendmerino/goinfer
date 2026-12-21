@@ -1,3 +1,3 @@
 # goinfer
 
-See `AGENTS.md` and `CLAUDE.md` in this directory: they bind every agent that works in this tree.
+See `AGENTS.md` in this directory: it is the project's canonical instruction file and binds every agent working in this tree.

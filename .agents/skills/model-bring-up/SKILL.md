@@ -1,0 +1,1 @@
+../../../.claude/skills/model-bring-up/SKILL.md

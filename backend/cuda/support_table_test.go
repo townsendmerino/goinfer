@@ -14,7 +14,7 @@ import (
 
 // G-S8c: this build's live tower registrations equal CUDA's row of
 // multimodal's declaration (the Whisper encoder included) and its Whisper decoder device equals WhisperDecoderDeclared, and CUDA
-// implements the hybrid image prefill exactly where decoder declares it (dense hybrids).
+// implements the hybrid image prefill exactly where decoder declares it (dense and MoE hybrids).
 func TestSupportTable_cudaDeclarations(t *testing.T) {
 	var extra []string
 	if slices.Contains(embeddinggemma2.AudioAccelerators(), "cuda") {
@@ -29,7 +29,7 @@ func TestSupportTable_cudaDeclarations(t *testing.T) {
 	}
 	_, hybrid := any((*cudaResident)(nil)).(decoder.ResidentHybridMRoPEPrefill)
 	if hybrid != decoder.HybridImagePrefillDeclared("cuda", false) {
-		t.Errorf("CUDA implements ResidentHybridMRoPEPrefill: %v; decoder declares it for CUDA's dense hybrids: %v", hybrid, decoder.HybridImagePrefillDeclared("cuda", false))
+		t.Errorf("CUDA implements ResidentHybridMRoPEPrefill: %v; decoder declares it for CUDA's hybrids: %v", hybrid, decoder.HybridImagePrefillDeclared("cuda", false))
 	}
 	if reg := slices.Contains(whisper.Devices(), "cuda"); reg != multimodal.WhisperDecoderDeclared("cuda") {
 		t.Errorf("CUDA registers a Whisper decoder device: %v; multimodal declares one: %v", reg, multimodal.WhisperDecoderDeclared("cuda"))

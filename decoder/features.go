@@ -108,7 +108,7 @@ func residentGateReasons(a *darch.Architecture, prog *layerProgram, backend stri
 			out = append(out, residentGate{Kind: residentGateOperations, Reason: strings.Join(gaps, "; ")})
 		}
 		if missing := slices.DeleteFunc(a.FeaturesOutsideProgram(), func(f darch.ResidentFeature) bool {
-			return table.PerLayerQueryHeads && f == darch.FeatPerLayerQueryHeads
+			return (table.PerLayerQueryHeads && f == darch.FeatPerLayerQueryHeads) || (table.LoopedLayers && f == darch.FeatLoopedLayers)
 		}); len(missing) > 0 {
 			out = append(out, residentGate{Kind: residentGateFeatures, Missing: missing,
 				Reason: fmt.Sprintf("%s does not implement %v, which this model needs", backend, missing)})
@@ -151,7 +151,9 @@ func residentCovers(a *darch.Architecture, prog *layerProgram, backend string) b
 		if prog == nil {
 			prog = buildProgram(a, configExperts(a))
 		}
-		return t.Check(prog) == nil && len(slices.DeleteFunc(a.FeaturesOutsideProgram(), func(f darch.ResidentFeature) bool { return t.PerLayerQueryHeads && f == darch.FeatPerLayerQueryHeads })) == 0
+		return t.Check(prog) == nil && len(slices.DeleteFunc(a.FeaturesOutsideProgram(), func(f darch.ResidentFeature) bool {
+			return (t.PerLayerQueryHeads && f == darch.FeatPerLayerQueryHeads) || (t.LoopedLayers && f == darch.FeatLoopedLayers)
+		})) == 0
 	}
 	return len(missingFeatures(a.ResidentFeatures(), residentBackendFeatures[backend])) == 0
 }

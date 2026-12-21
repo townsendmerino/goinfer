@@ -121,7 +121,7 @@ func residentPreBuild(m residentModel) (plan metalCtxPlan, from int, err error) 
 		return plan, 0, decoder.DeclineResident("%v", err)
 	}
 	if missing := slices.DeleteFunc(m.FeaturesOutsideProgram(), func(f decoder.ResidentFeature) bool {
-		return program.Metal.PerLayerQueryHeads && f == darch.FeatPerLayerQueryHeads
+		return (program.Metal.PerLayerQueryHeads && f == darch.FeatPerLayerQueryHeads) || (program.Metal.LoopedLayers && f == darch.FeatLoopedLayers)
 	}); len(missing) > 0 {
 		return plan, 0, decoder.DeclineResident("metal does not implement %v, which this model needs", missing)
 	}

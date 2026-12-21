@@ -10,10 +10,10 @@ import (
 // cannot say more than the code does.
 
 // HybridImagePrefillDeclared reports whether backend's resident image prefill builds a Gated-DeltaNet hybrid's recurrent
-// state itself (ResidentHybridMRoPEPrefill) for a hybrid with (moe) or without MoE layers (CUDA and Metal, dense only).
+// state itself (ResidentHybridMRoPEPrefill) for a hybrid with (moe) or without MoE layers (CUDA both, Metal dense only).
 // Without it a hybrid's image turn prefills and decodes on the CPU (GenerateQwenVLDeepstackSpans).
 func HybridImagePrefillDeclared(backend string, moe bool) bool {
-	return (backend == "cuda" || backend == "metal") && !moe
+	return backend == "cuda" || backend == "metal" && !moe
 }
 
 // gemma4ImageDecodeResident is GenerateGemma4VLSpans's rule for decoding on the resident after a Gemma 4 image turn: a

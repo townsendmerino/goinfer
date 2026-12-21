@@ -262,16 +262,16 @@ func (r *cudaResident) PrefillMRoPEDeepstackLast(ctx context.Context, embeddings
 // HybridMRoPEPrefill satisfies decoder.ResidentHybridMRoPEPrefill: for a Gated-DeltaNet hybrid (Qwen3.5+),
 // PrefillMRoPELast builds the recurrent state itself, because prefillCore runs the DeltaNet recurrence over the spliced
 // rows (prefillDeltaNetRows) and rotates the full-attention layers by the m-RoPE positions in the model's layout
-// (rope_kv_mrope_batched, mode 1 for Qwen3.5's interleaved one); gated by
-// TestGenerateQwenVL_hybridResidentPrefillMatchesCPU. A hybrid with MoE layers is not claimed (no MoE hybrid image gate
-// exists) and stays on the CPU prefill.
+// (rope_kv_mrope_batched, mode 1 for Qwen3.5's interleaved one); an MoE layer's FFN runs row by row off the batched
+// residual, fully resident or through the expert cache. Gated by TestGenerateQwenVL_hybridResidentPrefillMatchesCPU (dense)
+// and TestGenerateQwenVL_moeHybridResidentPrefillMatchesCPU (MoE).
 func (r *cudaResident) HybridMRoPEPrefill() bool {
 	if !r.mropePrefillReady {
 		return false
 	}
 	delta := false
 	for l := range r.layers {
-		if r.layers[l].isMoE || r.layers[l].g4moe {
+		if r.layers[l].g4moe {
 			return false
 		}
 		delta = delta || r.layers[l].isDeltaNet()

@@ -257,7 +257,7 @@ var admissionGolden = map[string][]string{
 	"olmicro":           {"cuda", "metal", "webgpu"},
 	"muse_glimmer":      {"cuda", "metal", "webgpu"},
 	"muse_glimmer_text": {"cuda", "metal", "webgpu"},
-	"nanbeige":          {},
+	"nanbeige":          {"metal"},
 	"lfm2":              {"cuda", "metal", "webgpu"},
 	"inkling2_loop":     {"cuda", "metal"},           // CUDA and Metal implement OpInkling2; WebGPU declines it
 	"lfm2_vl":           {"cuda", "metal", "webgpu"}, // the same lfm2 decoder
@@ -445,7 +445,7 @@ func TestMetalTable_noOverclaim(t *testing.T) {
 		t.Errorf("metal no longer claims GPT-J pairwise rotation (rope_pw, rope2_pw, rope_f16_pw, rope_mrope_f16_pw)")
 	}
 	if !(m.AttnWindow && m.AttnSoftcap && m.QKNormWhole && m.SandwichNorm && m.PostOnlyNorm && m.ParallelBlock && m.LayerNorm &&
-		m.OutBias && m.LearnedPos && m.OutGateSoftplus && m.PerLayerQueryHeads) {
+		m.OutBias && m.LearnedPos && m.OutGateSoftplus && m.PerLayerQueryHeads && m.LoopedLayers) {
 		t.Errorf("metal's decode table no longer claims a placement or form its kernels run: %+v", *m)
 	}
 	// The multi-sequence step's table: one layer shape, pre-norm attention and a gated dense FFN (metal/batch.go).
