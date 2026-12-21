@@ -310,6 +310,9 @@ func (d *Device) ReleaseObjects() {
 	}
 	if cx != nil {
 		_ = cx.Close()
+		if len(objs) > 0 {
+			trimHostAllocator()
+		}
 	}
 	if ReleasedForTest != nil && cx != nil {
 		ReleasedForTest(d)
