@@ -17,11 +17,9 @@ import (
 	"github.com/townsendmerino/aikit/v2/tokenizer"
 	"github.com/townsendmerino/goinfer/chat"
 	"github.com/townsendmerino/goinfer/decoder"
-	"github.com/townsendmerino/goinfer/internal/clef"
 	"github.com/townsendmerino/goinfer/internal/codec"
 	"github.com/townsendmerino/goinfer/internal/deberta"
 	"github.com/townsendmerino/goinfer/internal/modernbert"
-	"github.com/townsendmerino/goinfer/internal/nemotrondecision"
 	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
 	"github.com/townsendmerino/goinfer/internal/runtime/mtp"
 	"github.com/townsendmerino/goinfer/internal/runtime/scheduler"
@@ -107,7 +105,7 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 	if err != nil {
 		return nil, fmt.Errorf("--model %q: %w", spec.path, err)
 	}
-	clefHead, nemDecCfg, err := loadDecisionSidecars(spec, opts.Quant)
+	sidecars, err := loadDecisionSidecars(spec, opts.Quant)
 	if err != nil {
 		return nil, err
 	}
@@ -214,21 +212,8 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 		}
 	}
 	lm.decideSpec(cfg.spec == "ngram")
-	if clefHead != nil {
-		if tk == nil {
-			return nil, fmt.Errorf("--model %q is a Clef model but has no tokenizer.json: its record encoder tokenizes the schema fragment by fragment", spec.path)
-		}
-		if lm.decisions.clef, err = clef.NewModel(model, clefHead, clef.TokenizerFunc(tk), 0); err != nil {
-			return nil, fmt.Errorf("--model %q: %w", spec.path, err)
-		}
-	}
-	if nemDecCfg != nil {
-		if tk == nil {
-			return nil, fmt.Errorf("--model %q is a Nemotron Decision model but has no tokenizer.json", spec.path)
-		}
-		if lm.decisions.nemotron, err = nemotrondecision.NewModel(model, nemDecCfg, nemotrondecision.TokenizerFunc(tk)); err != nil {
-			return nil, fmt.Errorf("--model %q: %w", spec.path, err)
-		}
+	if err := attachDecisionSidecars(lm, sidecars, model, tk, spec.path); err != nil {
+		return nil, err
 	}
 	if cfg.maxQueue > 0 {
 		lm.queue = scheduler.NewQueue(1, cfg.maxQueue)
@@ -260,12 +245,7 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 	for _, line := range modelBanner(lm, bannerCfg) {
 		fmt.Fprintf(os.Stderr, "  %s\n", line)
 	}
-	if lm.decisions.clef != nil {
-		fmt.Fprintf(os.Stderr, "  decisions: route C (clef), joint head %d-wide (CPU, f32), backbone through PromptHiddenAll: on the device when the model is resident on a backend that implements it (CUDA), the CPU otherwise, POST /v1/systemone\n", clefHead.Cfg.Width)
-	}
-	if lm.decisions.nemotron != nil {
-		fmt.Fprintf(os.Stderr, "  decisions: nemotron-decision (bidirectional ministral3, max %d questions, readout token %d), POST /v1/systemone\n", nemDecCfg.MaxQuestions, nemDecCfg.ReadoutTokenID)
-	}
+	logDecisionSidecars(lm, sidecars)
 	if h := lm.decisions.head; h != nil {
 		how := "weights merged"
 		if h.AdapterDir() != "" {
