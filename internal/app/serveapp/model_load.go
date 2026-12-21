@@ -19,6 +19,7 @@ import (
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/clef"
 	"github.com/townsendmerino/goinfer/internal/codec"
+	"github.com/townsendmerino/goinfer/internal/deberta"
 	"github.com/townsendmerino/goinfer/internal/modernbert"
 	"github.com/townsendmerino/goinfer/internal/nemotrondecision"
 	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
@@ -95,6 +96,9 @@ func servedNameFor(path string) string {
 func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel, error) {
 	if modernbert.IsModernBERT(spec.path) {
 		return loadModernBERT(spec, cfg)
+	}
+	if deberta.IsDeBERTaV2(spec.path) {
+		return loadDeBERTa(spec, cfg)
 	}
 	// Resolve this model's knobs (per-model overrides over server-global defaults)
 	// and reject invalid enums up front.
@@ -314,6 +318,35 @@ func loadModernBERT(spec modelSpec, cfg config) (*loadedModel, error) {
 	lm.residence.reload = func(ctx context.Context) (*loadedModel, error) { return loadModernBERT(spec, cfg) }
 	fmt.Fprintf(os.Stderr, "loaded %q: %d-layer modernbert cross-encoder (hidden %d, max_pos %d, pool %s) in %s [POST /v1/rerank]\n",
 		name, mb.Cfg.NumHiddenLayers, mb.Cfg.HiddenSize, mb.Cfg.MaxPositionEmbeddings, mb.Cfg.ClassifierPooling, time.Since(t0).Round(time.Millisecond))
+	return lm, nil
+}
+
+// loadDeBERTa loads a DeBERTa-v2/v3 sequence-classification / cross-encoder checkpoint for POST /v1/rerank.
+func loadDeBERTa(spec modelSpec, cfg config) (*loadedModel, error) {
+	t0 := time.Now()
+	db, err := deberta.Load(spec.path)
+	if err != nil {
+		return nil, fmt.Errorf("--model %q: %w", spec.path, err)
+	}
+	name := spec.name
+	if name == "" {
+		if len(cfg.models) == 1 && cfg.name != "" {
+			name = cfg.name
+		} else {
+			name = servedNameFor(spec.path)
+		}
+	}
+	lm := &loadedModel{
+		decisions:     decisionState{deberta: db},
+		modelIdentity: modelIdentity{tk: db.Tokenizer(), closer: db, vocab: db.Cfg.VocabSize, name: name, fp: modelFingerprint(spec.path, "f32"), source: spec.path},
+	}
+	if cfg.maxQueue > 0 {
+		lm.queue = scheduler.NewQueue(1, cfg.maxQueue)
+	}
+	spec.name = name
+	lm.residence.reload = func(ctx context.Context) (*loadedModel, error) { return loadDeBERTa(spec, cfg) }
+	fmt.Fprintf(os.Stderr, "loaded %q: %d-layer deberta-v2 cross-encoder (hidden %d, max_pos %d, labels %d) in %s [POST /v1/rerank]\n",
+		name, db.Cfg.NumHiddenLayers, db.Cfg.HiddenSize, db.Cfg.MaxPositionEmbeddings, db.NumLabels(), time.Since(t0).Round(time.Millisecond))
 	return lm, nil
 }
 
