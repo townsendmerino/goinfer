@@ -164,3 +164,67 @@ Graded by `go run ./cmd/repotool bench-peer-grade` under the registered bands of
   at least checkpoint size plus `2,048 MiB` before each step; fixed `N`).
 - **Expected wall time:** ~4 min for `phi3` (`128,256,512` prefill, `128` decode) + ~11 min for `qwen` (`0.5B,1.5B` at
   `128,256,512,3900` prefill, `128,3900` decode) = **~15 minutes total**.
+
+### Follow-up pins and execution summary (2026-12-21)
+
+- **Machine & environment:** Same Apple M1 Pro (8 cores, 16 GiB unified memory), macOS 26.7.3 (`25G342`), AC power, local
+  internal NVMe SSD checkpoints (`1d961463...`, `cc324af0...`, `8a83c7fb...`) and `llama.cpp v1.1.1` (`1579b02`, sha256
+  `9c2c81eb...`), `LLAMA_ARG_CACHE_RAM=1638`, `BENCH_MAX_BUSY=20`.
+- **goinfer:** `c8cdb67e2751a5b21d95f4c5fc6069052586c040` (`go1.27.2 darwin/arm64`,
+  `aikit v2.3.1-0.20261221213325-33ba71857b64`):
+  - `serve-cpu` (`CGO_ENABLED=0 go build ./cmd/serve`): sha256 `f2624f7546fe915bf1e95e81209b929d6145e71ac94245733d2f42b6506698a3`
+  - `repotool`: sha256 `58abebe806c2a615b306455a216508e31ca50201430d7f4d935a2043e40fd72d`
+  - `hostmem`: sha256 `c9f075705bfbd7d6c0239b3962090b1871f06ab6c2310b5a6b36240e1d3ae2d5`
+- **Execution:**
+  - **`phi3-post153` (`phi3-mini`, `--quant q4k`):** ran `13:51:34–13:56:55 PST` (`316.8 s`, `rc=0`, 2 server starts; start
+    load `2.32`, reclaimable `10,322 MiB`; zero swap or load voids; raw outputs in `phi3-post153/`).
+  - **`qwen-post153` (`0.5B` and `1.5B`, `int4` `row4-only`, default `f16` KV):** settled `60 s` after `phi3` until
+    `load_1m = 3.74` (`reclaimable = 10,457 MiB`), then ran `13:57:55–14:08:40 PST` (`640.9 s`, `rc=0`, 4 server starts; zero
+    swap voids; 6 cells whose start followed an active phase had `load_1m` in `4.56–8.48` and were automatically marked `VOID`
+    at start by `bench-peer-suite` and re-run in place after load settled below `4.0`; raw outputs in `qwen-post153/`).
+
+### Follow-up results vs. `llama.cpp v1.1.1` (same-session interleaved)
+
+#### 1. Time to first token (medians in ms; ratio = `peer ÷ goinfer`, > 1 is faster)
+
+| model | K (tokens) | goinfer before (ratio) | goinfer post-`aikit#153` (ms, spread) | llama.cpp v1.1.1 (ms) | post-`aikit#153` ratio (`peer ÷ goinfer`) |
+|---|---:|---|---:|---:|---|
+| `phi3-mini` (`q4k`) | 128 (`136` tok) | 3,790.6 ms (`0.283×`) | **1,215.9** (`10.2%`) | 1,175.8 | **0.964** (`0.894–1.011`) AMBIGUOUS-LOW |
+| `phi3-mini` (`q4k`) | 256 (`266` tok) | 7,687.7 ms (`0.279×`) | **2,478.5** (`1.2%`) | 2,381.6 | **0.959** (`0.956–0.970`) **BEHIND** |
+| `phi3-mini` (`q4k`) | 512 (`520` tok) | 15,101.2 ms (`0.283×`) | **4,755.3** (`1.2%`) | 4,651.3 | **0.981** (`0.964–0.986`) AMBIGUOUS-LOW |
+| `0.5B` (`int4` `row4-only`) | 128 (`157` tok) | 146.3 ms (`1.318×`) | **147.8** (`19.5%`) | 283.8 | **1.852** (`1.276–2.655`) AMBIGUOUS-HIGH |
+| `0.5B` (`int4` `row4-only`) | 256 (`287` tok) | 289.6 ms (`1.101×`) | **288.8** (`3.7%`) | 362.4 | **1.249** (`1.135–1.445`) AMBIGUOUS-HIGH |
+| `0.5B` (`int4` `row4-only`) | 512 (`541` tok) | 500.8 ms (`1.227×`) | **502.8** (`4.4%`) | 646.1 | **1.259** (`1.239–1.409`) AMBIGUOUS-HIGH |
+| `0.5B` (`int4` `row4-only`) | 3,900 (`3,959` tok) | 6,133.6 ms (`0.996×`) | **6,210.1** (`2.7%`) | 6,339.2 | **1.023** (`1.007–1.049`) AMBIGUOUS-HIGH |
+| `1.5B` (`int4` `row4-only`) | 128 (`157` tok) | 589.0 ms (`0.634×`) | **575.5** (`7.3%`) | 448.8 | **0.781** (`0.719–1.044`) AMBIGUOUS-LOW |
+| `1.5B` (`int4` `row4-only`) | 256 (`287` tok) | 937.5 ms (`0.820×`) | **955.2** (`24.3%`) | 806.0 | **0.856** (`0.801–0.972`) AMBIGUOUS-LOW |
+| `1.5B` (`int4` `row4-only`) | 512 (`541` tok) | 1,685.0 ms (`0.952×`) | **1,600.0** (`15.1%`) | 1,718.0 | **1.054** (`0.992–1.093`) AMBIGUOUS-HIGH |
+| `1.5B` (`int4` `row4-only`) | 3,900 (`3,959` tok) | 16,458.0 ms (`0.911×`) | **16,563.6** (`3.4%`) | 15,522.7 | **0.934** (`0.914–0.948`) AMBIGUOUS-LOW |
+
+#### 2. Decode throughput and peak physical footprint vs. `llama.cpp v1.1.1`
+
+| model | cell | goinfer before (ratio) | goinfer post-`aikit#153` (tok/s, spread) | llama.cpp v1.1.1 (tok/s) | post-`aikit#153` ratio (`goinfer ÷ peer`) | peak `phys_footprint` (goinfer vs. peer) |
+|---|---|---|---:|---:|---|---|
+| `phi3-mini` (`q4k`) | depth 128, greedy | 14.7 tok/s (`0.382×`) | **21.0** (`0.5%`) | 35.2 | **0.595** (`0.583–0.596`) **BEHIND** | **2,219.5** vs. 6,284.1 MiB (`0.353×`, **LOWER**) |
+| `phi3-mini` (`q4k`) | depth 128, sampled (`0.8/40/0.9`) | 14.4 tok/s (`0.378×`) | **20.8** (`0.7%`) | 34.4 | **0.607** (`0.576–0.645`) AMBIGUOUS-LOW | (cold start **1,903.0** vs. 4,724.3 ms) |
+| `0.5B` (`int4` `row4-only`) | depth 128, greedy | 132.1 tok/s (`0.798×`) | **139.9** (`1.2%`) | 165.1 | **0.847** (`0.841–0.850`) **BEHIND** | **454.4** vs. 805.0 MiB (`0.564×`, **LOWER**) |
+| `0.5B` (`int4` `row4-only`) | depth 128, sampled (`0.8/40/0.9`) | 123.9 tok/s (`0.760×`) | **129.0** (`0.6%`) | 160.0 | **0.805** (`0.800–0.811`) **BEHIND** | (cold start **702.6** vs. 1,263.2 ms) |
+| `0.5B` (`int4` `row4-only`) | depth 3,900, greedy | 65.9 tok/s (`0.827×`) | **71.9** (`1.5%`) | 78.9 | **0.911** (`0.899–0.912`) **BEHIND** | (2-turn cache reuse `5.05×` vs. `4.68×`) |
+| `1.5B` (`int4` `row4-only`) | depth 128, greedy | 59.1 tok/s (`0.687×`) | **60.3** (`0.3%`) | 83.6 | **0.722** (`0.707–0.728`) **BEHIND** | **1,040.2** vs. 2,031.5 MiB (`0.512×`, **LOWER**) |
+| `1.5B` (`int4` `row4-only`) | depth 3,900, greedy | 32.4 tok/s (`0.599×`) | **32.6** (`1.5%`) | 53.5 | **0.603** (`0.599–0.695`) AMBIGUOUS-LOW | (cold start **1,575.2** vs. 2,496.8 ms) |
+
+#### 3. Updated `P1.2` and `P1.4` takeaways
+
+1. **`arm64` `--quant q4k` prefill now clears `P1.2`'s `>= 0.90×` bar across `K = 128..512` (`0.959–0.981×` `llama.cpp`), and
+   `q4k` decode rises ~1.56× in peer ratio (`0.382×` → `0.595×`, `21.0 tok/s`):** the `4×2` L1d-paneled NEON SDOT `Q5_K`/`Q6_K`
+   prefill tiles and `MatmulKQuantBatch` projection fusion closed the entire `3.1–3.2×` `phi3-mini` prefill gap (`4,755 ms` vs.
+   `4,651 ms` at `K = 512`) and cut 1-token cold start from `6,159 ms` to `1,903 ms` (`2.48×` faster than `llama.cpp`) at
+   `0.353×` of `llama.cpp`'s peak memory. Remaining `arm64` `q4k` decode work (`21.0` vs. `35.2 tok/s`) is `M = 1` worker
+   synchronization and `Q4_K`/`Q5_K`/`Q6_K` row-group memory-level parallelism across the M1 Pro's 6 P-cores + 2 E-cores (where
+   `arm64` `int4` `row4-only` remains faster on `M = 1` decode, keeping `--quant int4` as the faster CPU default for `P1.4` until
+   multi-core `M = 1` K-quant fan-out closes the remaining gap).
+2. **`arm64` `f16` & `G = 7` grouped GQA decode attention lifts `0.5B` long-context decode past `0.90×` (`0.827×` → `0.911×` at
+   depth `3,900`, `0.798×` → `0.847×` at depth `128`):** `1.5B` (`G = 6`, `1.12 GiB` weights vs. `112 MiB` `f16` KV at `3,900`)
+   is projection-bandwidth-bound on `M = 1` (`0.722×` at `128`, `0.603×` at `3,900`), isolating the remaining `arm64` `int4`
+   decode and `1.5B` `K = 128..256` (`0.781–0.856×`) TTFT gap to `W4A8` `row4` per-layer worker fan-out and heterogeneous
+   P/E-core scheduling.
