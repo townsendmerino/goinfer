@@ -383,3 +383,67 @@ func TestMuseGlimmerResidentParityMetal(t *testing.T) {
 		})
 	}
 }
+
+// TestNanbeigeResident_tiny verifies Nanbeige's looped-layer stack + inter-loop FinalNorm (SublayerLoopNorm)
+// runs resident on Metal at int4 and int8int8, matching CPU on single-token decode and batched prefill (PrefillLast).
+func TestNanbeigeResident_tiny(t *testing.T) {
+	const fixture = "../../decoder/testdata/nanbeige-tiny"
+	prompt := []int{1, 7, 42, 100, 5, 19, 2, 13, 88, 3}
+	for _, quant := range []string{"int4", "int8int8"} {
+		t.Run(quant, func(t *testing.T) {
+			cpu, err := decoder.Load(fixture, decoder.Options{Backend: "cpu", Quant: quant})
+			if err != nil {
+				t.Fatalf("load cpu: %v", err)
+			}
+			defer cpu.Close()
+			m, err := decoder.Load(fixture, decoder.Options{Backend: "metal", Quant: quant, ResidentContext: 64})
+			if err != nil {
+				t.Fatalf("load metal: %v", err)
+			}
+			defer m.Close()
+			a, ok := m.ResidentForwardForTest().(*metalResident)
+			if !ok || a == nil {
+				t.Fatalf("not resident on metal: %s", m.ResidentDecline())
+			}
+			if !a.r.layers[1].loopNorm || a.r.layers[0].loopNorm || a.r.layers[3].loopNorm {
+				t.Fatalf("unexpected loopNorm flags: [%v %v %v %v]",
+					a.r.layers[0].loopNorm, a.r.layers[1].loopNorm, a.r.layers[2].loopNorm, a.r.layers[3].loopNorm)
+			}
+			cache := cpu.NewCache(len(prompt))
+			embs, want := make([][]float32, len(prompt)), make([][]float32, len(prompt))
+			for i, tok := range prompt {
+				lg, err := cpu.ForwardForTest(tok, cache)
+				if err != nil {
+					t.Fatalf("cpu forward[%d]: %v", i, err)
+				}
+				want[i] = slices.Clone(lg)
+				embs[i] = m.EmbedResidentForTest(tok)
+			}
+			a.Reset()
+			worstStep := 1.0
+			for i := range prompt {
+				got, err := a.Forward(embs[i], i)
+				if err != nil {
+					t.Fatalf("metal forward[%d]: %v", i, err)
+				}
+				worstStep = math.Min(worstStep, cosF(got, want[i]))
+				if argmaxF32(got) != argmaxF32(want[i]) {
+					t.Fatalf("step %d: metal argmax=%d != cpu argmax=%d (cos=%.6f)", i, argmaxF32(got), argmaxF32(want[i]), cosF(got, want[i]))
+				}
+			}
+			a.Reset()
+			lastN := a.r.PrefillLast(embs, 0)
+			if lastN == nil {
+				t.Fatalf("metal PrefillLast: %v", a.r.takeExecErr())
+			}
+			cosN := cosF(lastN, want[len(want)-1])
+			if worstStep < 0.999 || cosN < 0.999 {
+				t.Fatalf("nanbeige %s: worstStep=%.6f cosN=%.6f, want >= 0.999", quant, worstStep, cosN)
+			}
+			if argmaxF32(lastN) != argmaxF32(want[len(want)-1]) {
+				t.Fatalf("PrefillLast argmax=%d != cpu argmax=%d (cos=%.6f)", argmaxF32(lastN), argmaxF32(want[len(want)-1]), cosN)
+			}
+			t.Logf("nanbeige-tiny %s Metal resident PASS: worstStep=%.6f prefillLast=%.6f argmax=%d", quant, worstStep, cosN, argmaxF32(lastN))
+		})
+	}
+}

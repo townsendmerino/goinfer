@@ -51,7 +51,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Mistral | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Mixtral | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Muse Glimmer | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| Nanbeige | ✅ | CPU | CPU | CPU |
+| Nanbeige | ✅ | CPU | CPU | ✅ resident |
 | Nemotron-H | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | OLMo 1 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | OLMoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -142,7 +142,6 @@ admission runs.
 | Llama-NSA / MoBA | WebGPU, CUDA, Metal | runner shape: own forward, not bridged; missing: `nsa` |
 | Nanbeige | WebGPU | missing: `looped-layers` |
 | Nanbeige | CUDA | layer 1: operation 9 (norm): cuda has no step for it; missing: `looped-layers` |
-| Nanbeige | Metal | layer 1: operation 9 (norm): metal has no step for it; missing: `looped-layers` |
 | Phi-3 / Phi-4 | WebGPU, CUDA, Metal | activation hazard: int8 activations, per row (see the note) |
 
 The runner-shape reasons: **own forward, not bridged** is a family whose layers run its own loop on the CPU, which no

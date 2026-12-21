@@ -885,6 +885,8 @@ func (ps *prefillPass) layers() bool {
 				ps.pleBlock(l, L)
 			case stepLayerScale:
 				ps.layerScaleBlock(L)
+			case stepLoopNorm:
+				ps.e.Dispatch(ps.pf.pRms, ps.M*tgReduceNorm, tgReduceNorm, ps.xF, ps.r.finalNorm, ps.xF, ps.uH, ps.uEpsX, ps.r.uAddOne)
 			default:
 				panic(fmt.Sprintf("metal: the batched prefill has no block for the %v step, and prefillStepsDecline admits none", st))
 			}

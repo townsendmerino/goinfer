@@ -35,6 +35,7 @@ type Support struct {
 	LayerNorm     bool // a norm of form NormLayer, the head's included
 	OutBias       bool // an output projection with a bias
 	LearnedPos    bool // learned position embeddings
+	LoopedLayers  bool // looped decoder layers + optional inter-loop FinalNorm (Nanbeige)
 
 	// RecurrentSlots is the recurrent operation kinds (OpKind.Recurrent) whose state the backend keeps once per KV slot.
 	// A recurrent kind not listed is held once per layer, so a model with it keeps one slot (RecurrentSlotsCover).
@@ -109,7 +110,7 @@ func (s *Support) HasStep(o *Op) bool {
 		return false
 	}
 	if o.Kind == OpNorm && o.Norm.Slot == SlotFinal {
-		return false
+		return s.LoopedLayers
 	}
 	_, ok := s.FFN[o.FFN.Form]
 	return o.Kind != OpFFN || ok
@@ -179,7 +180,7 @@ var Metal = &Support{
 	Ropes:        []RopeKernel{RopeAtKernel, RopeMLAKernel},
 	PairwiseRope: true, AttnChunk: true, OutGateSigmoid: true,
 	AttnWindow: true, AttnSoftcap: true, QKNormWhole: true,
-	SandwichNorm: true, PostOnlyNorm: true, ParallelBlock: true, LayerNorm: true, OutBias: true, LearnedPos: true, ResidualScale: true,
+	SandwichNorm: true, PostOnlyNorm: true, ParallelBlock: true, LayerNorm: true, OutBias: true, LearnedPos: true, ResidualScale: true, LoopedLayers: true,
 	DeltaNegEigval: true, DeltaONormEps: true, // delta_gates' betaScale and the gated norm's own epsilon (uDnBetaScale, uDnONormEps)
 	RecurrentSlots: []OpKind{OpDeltaNet, OpMamba2, OpShortConv}, // metal's useKVSlot binds each slot's own Gated-DeltaNet and Mamba-2 windows and states, and short-conv windows
 }
