@@ -18,7 +18,7 @@ kernel void attention(device const float* q[[buffer(0)]], device const half* kc[
     uint qh[[threadgroup_position_in_grid]],
     uint tid[[thread_index_in_threadgroup]], uint tgs[[threads_per_threadgroup]]) {
     uint kvDim = nKV*hd; uint kvh = qh/(nH/nKV);
-    uint winStart = (window>0u && nKeys>window) ? nKeys-window : 0u;
+    uint winStart = (window & 0x80000000u) ? ((nKeys > 0u && (window & 0x7fffffffu) > 0u) ? (((nKeys - 1u) / (window & 0x7fffffffu)) * (window & 0x7fffffffu)) : 0u) : ((window>0u && nKeys>window) ? nKeys-window : 0u);
     uint nWin = nKeys - winStart;
     device const float* qr = q + qh*hd;
     device const half*  kb = kc + kvh*hd;   // f16 KV; dot/accum stay in f32 -> parity-neutral
@@ -257,7 +257,7 @@ kernel void attention_fa(
     const uint hd = 128u;
     const uint kvDim = nKV * hd;
     uint kvh = tgid / nSplit, split = tgid % nSplit;
-    uint winStart = (window > 0u && nKeys > window) ? nKeys - window : 0u;
+    uint winStart = (window & 0x80000000u) ? ((nKeys > 0u && (window & 0x7fffffffu) > 0u) ? (((nKeys - 1u) / (window & 0x7fffffffu)) * (window & 0x7fffffffu)) : 0u) : ((window > 0u && nKeys > window) ? nKeys - window : 0u);
     uint nWin = nKeys - winStart;
     uint chunkLen = (nWin + nSplit - 1u) / nSplit;
     uint chunkStart = winStart + split * chunkLen;

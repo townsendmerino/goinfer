@@ -46,6 +46,11 @@ func Discover(cand string) string {
 	switch towerfit.VisionModelType(cand) {
 	case "qwen2_5_vl", "gemma4", "qwen3_asr", "voxtral", "mistral3", "lfm2_vl":
 		return cand
+	case "muse_glimmer", "llama4":
+		if towers.HasVisionConfig(cand) {
+			return cand
+		}
+		return ""
 	}
 	if towers.IsQwen35VisionDir(cand) || towers.IsGlmOcrVisionDir(cand) {
 		return cand
@@ -109,6 +114,10 @@ func Attach(dir string, o Options, targets []Target) error {
 		return loadPixtralVisionTower(targets, dir)
 	case "lfm2_vl":
 		return loadLfm2VLVisionTower(targets, dir)
+	case "muse_glimmer":
+		return loadMuseGlimmerVisionTower(targets, dir)
+	case "llama4":
+		return loadLlama4VisionTower(targets, dir)
 	}
 	tb := o.Tower.TowerBackend()
 	floatDefault := o.Tower.VisionQuant == "" && (tb == "cuda" || tb == "metal") && !int8Tower
@@ -435,6 +444,62 @@ func loadLfm2VLVisionTower(targets []Target, dir string) error {
 		}
 		t.SetVision(&towers.Lfm2VLTower{Enc: enc, Proj: proj, PP: pp, ImgTok: id})
 		fmt.Fprintf(os.Stderr, "loaded LFM2-VL vision tower for %q (SigLIP2 NaFlex, %d layers, image token id %d, tower on CPU, float32) from %s\n", t.TowerName(), enc.Cfg.NumHiddenLayers, id, dir)
+	}
+	return nil
+}
+
+func loadMuseGlimmerVisionTower(targets []Target, dir string) error {
+	enc, pp, err := towers.LoadMuseGlimmer(dir)
+	if err != nil {
+		return err
+	}
+	for _, t := range targets {
+		if h := t.TowerModel().Config().HiddenDim; enc.Cfg.TextHiddenSize > 0 && h != enc.Cfg.TextHiddenSize {
+			_ = enc.Close()
+			return fmt.Errorf("muse_glimmer: the vision projector emits %d-wide rows and %q's decoder takes %d", enc.Cfg.TextHiddenSize, t.TowerName(), h)
+		}
+		tk := t.TowerTokenizer()
+		id, ok := tk.TokenID(multimodal.MuseGlimmerImageToken)
+		if !ok {
+			_ = enc.Close()
+			return fmt.Errorf("vision: tokenizer has no %q token (needed to place image embeddings)", multimodal.MuseGlimmerImageToken)
+		}
+		for _, s := range []string{multimodal.MuseGlimmerImageStart, multimodal.MuseGlimmerImageEnd} {
+			if _, ok := tk.TokenID(s); !ok {
+				_ = enc.Close()
+				return fmt.Errorf("vision: tokenizer has no %q token", s)
+			}
+		}
+		t.SetVision(&towers.MuseGlimmerTower{Enc: enc, PP: pp, ImgTok: id})
+		fmt.Fprintf(os.Stderr, "loaded Muse Glimmer vision tower for %q (%d layers, image patch token id %d, tower on CPU, float32) from %s\n", t.TowerName(), enc.Cfg.NumHiddenLayers, id, dir)
+	}
+	return nil
+}
+
+func loadLlama4VisionTower(targets []Target, dir string) error {
+	enc, pp, err := towers.LoadLlama4(dir)
+	if err != nil {
+		return err
+	}
+	for _, t := range targets {
+		if h := t.TowerModel().Config().HiddenDim; enc.Cfg.TextHiddenSize > 0 && h != enc.Cfg.TextHiddenSize {
+			_ = enc.Close()
+			return fmt.Errorf("llama4: the vision projector emits %d-wide rows and %q's decoder takes %d", enc.Cfg.TextHiddenSize, t.TowerName(), h)
+		}
+		tk := t.TowerTokenizer()
+		id, ok := tk.TokenID(multimodal.Llama4ImageToken)
+		if !ok {
+			_ = enc.Close()
+			return fmt.Errorf("vision: tokenizer has no %q token (needed to place image embeddings)", multimodal.Llama4ImageToken)
+		}
+		for _, s := range []string{multimodal.Llama4ImageStart, multimodal.Llama4ImageEnd, multimodal.Llama4ImageMarker} {
+			if _, ok := tk.TokenID(s); !ok {
+				_ = enc.Close()
+				return fmt.Errorf("vision: tokenizer has no %q token", s)
+			}
+		}
+		t.SetVision(&towers.Llama4Tower{Enc: enc, PP: pp, ImgTok: id})
+		fmt.Fprintf(os.Stderr, "loaded Llama 4 vision tower for %q (%d layers, tile %d, patch token id %d, tower on CPU, float32) from %s\n", t.TowerName(), enc.Cfg.NumHiddenLayers, enc.Cfg.ImageSize, id, dir)
 	}
 	return nil
 }

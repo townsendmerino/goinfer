@@ -8,9 +8,8 @@ import (
 )
 
 // TestMetalPricing_followsThePathThatRuns: the fit guard prices a Metal
-// load as resident only when BuildQuery.FeaturesCovered, which reads Metal's table. Llama 4 runs on the CPU under Metal,
-// so it is priced as the CPU path (f32 KV, the whole context), while plain Llama and Nemotron 3 Nano (whose MoE block
-// Metal implements) are priced as Metal-resident.
+// load as resident only when BuildQuery.FeaturesCovered, which reads Metal's table. Plain Llama, Llama 4, and
+// Nemotron 3 Nano (whose MoE blocks Metal implements) are all priced as Metal-resident.
 func TestMetalPricing_followsThePathThatRuns(t *testing.T) {
 	opts := Options{Backend: "metal"}
 	nemo, err := loadConfig(os.DirFS("../testdata/nemotron3nano-tiny"), "config.json")
@@ -23,7 +22,7 @@ func TestMetalPricing_followsThePathThatRuns(t *testing.T) {
 		resident bool
 	}{
 		{"llama (control)", representativeConfig("llama"), true},
-		{"llama4_text", representativeConfig("llama4_text"), false},
+		{"llama4_text", representativeConfig("llama4_text"), true},
 		{"nemotron3nano-tiny", nemo, true},
 	} {
 		q := BuildQueryFor(c.cfg, opts, 1<<20, 0, false)

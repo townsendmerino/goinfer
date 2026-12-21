@@ -196,6 +196,9 @@ type residLayer struct {
 	ink *inkling2VisitLayer
 	// q4 non-nil marks a Qwen4-MoE layer (qwen4.go): 4-stream gated residual, GDN or QSA mixer, sparse MoE, optional PLE.
 	q4 *qwen4Layer
+	// Llama 4 per-layer attention attributes: parameter-free L2 QK-norm after RoPE, and NoPE-layer query temperature.
+	qkL2        bool
+	hasAttnTemp bool
 	// ffn is whether a feed-forward block follows the mixer (decoder.Model.ResidentLayerOps); false on Nemotron-H's
 	// Mamba and attention blocks.
 	ffn bool
@@ -322,47 +325,49 @@ type resident struct {
 	mlaState
 
 	// Model geometry and feature flags.
-	H, nL, nH, I, V    int
-	ctxCap             int          // resolved resident KV capacity in positions (resolveMetalCtxCap)
-	built              metalCtxPlan // the build's plan (residentPreBuild's) less its fit choice, which ctxPlan's readers ask again
-	g4VNorm            bool
-	qkNorm             bool
-	qkNormWhole        bool
-	sandwich           bool
-	postOnly           bool
-	layerNorm          bool
-	layerNormBias      bool
-	nonGatedMLP        bool
-	outBias            bool
-	learnedPos         bool
-	pairwiseRoPE       bool
-	parallelBlock      bool
-	attnSink           bool
-	w8, w8Attn         bool
-	preciseMath        bool
-	prefillOK          bool
-	moeStep            bool
-	recurrentStep      bool
-	gemma4Step         bool
-	pagedNoHead        bool
-	ksd7Old            bool
-	promptStepOff      bool
-	curNKeys           int
-	encNKeys           int
-	encLayer           int
-	stepHeadroom       int64
-	credit             liveCredit // what the live reading already excludes of this build
-	stepDecline        string
-	finalSoftcap       float32
-	attnSoftcap        float32
-	embedScale         float32
-	embedNorm          []float32
-	embedNormEps       float64
-	logitScale         float32
-	gptossAlpha        float64
-	gptossLimit        float64
-	attnTempBeta       float64
-	attnTempOrigMaxPos float64
+	H, nL, nH, I, V     int
+	ctxCap              int          // resolved resident KV capacity in positions (resolveMetalCtxCap)
+	built               metalCtxPlan // the build's plan (residentPreBuild's) less its fit choice, which ctxPlan's readers ask again
+	g4VNorm             bool
+	qkNorm              bool
+	qkNormWhole         bool
+	sandwich            bool
+	postOnly            bool
+	layerNorm           bool
+	layerNormBias       bool
+	nonGatedMLP         bool
+	outBias             bool
+	learnedPos          bool
+	pairwiseRoPE        bool
+	parallelBlock       bool
+	attnSink            bool
+	w8, w8Attn          bool
+	preciseMath         bool
+	prefillOK           bool
+	moeStep             bool
+	recurrentStep       bool
+	gemma4Step          bool
+	pagedNoHead         bool
+	ksd7Old             bool
+	promptStepOff       bool
+	curNKeys            int
+	encNKeys            int
+	encLayer            int
+	stepHeadroom        int64
+	credit              liveCredit // what the live reading already excludes of this build
+	stepDecline         string
+	finalSoftcap        float32
+	attnSoftcap         float32
+	embedScale          float32
+	embedNorm           []float32
+	embedNormEps        float64
+	logitScale          float32
+	gptossAlpha         float64
+	gptossLimit         float64
+	attnTempBeta        float64
+	attnTempOrigMaxPos  float64
+	attnTempPosOffset   int
+	hasPerLayerAttnTemp bool
 
 	// Host/model weights, layers, and MoE/prefill/batch owners.
 	embed                    *linalg.WeightMat
