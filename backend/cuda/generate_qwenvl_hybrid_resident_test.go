@@ -372,3 +372,186 @@ func TestGenerateQwenVL_hybridImageTurnResumesAtKeep(t *testing.T) {
 		t.Errorf("image last: resumed at the block's start %v, cold %v", resumedB, coldB)
 	}
 }
+
+// An image turn on a Qwen3.5+ MoE hybrid (qwen3_5_moe-tiny: three Gated-DeltaNet layers, one full-attention layer, every layer's FFN
+// routed) prefills and decodes on the CUDA resident, fully resident and through the expert cache with two slots of four experts, against
+// the CPU at int4 over the same prompt and image features (standing in for a tower, as the fixture is text-only; its config's
+// mrope_section, which a text turn never reads, is set to [2 1 1] to fit its rotary half of 4). Each arm must claim the
+// hybrid m-RoPE prefill and rotate by the interleaved layout; its last-token logits after the image must be within 0.9999 cosine of the
+// CPU's and drop below that with the image rows rotated as text (the plant); two turns, the second a strict extension, must take the
+// resident prefill and give the CPU's greedy continuation. The expert-cache arm's logits must be bit-identical to the resident arm's,
+// with misses counted.
+func TestGenerateQwenVL_moeHybridResidentPrefillMatchesCPU(t *testing.T) {
+	requireCUDADevice(t)
+	path := moeHybridImageFixture(t)
+	cpuM, err := decoder.Load(path, decoder.Options{Quant: "int4"})
+	if err != nil {
+		t.Fatalf("load (cpu): %v", err)
+	}
+	defer cpuM.Close()
+	hidden, _, _, _, _, _, vocab := cpuM.Dims()
+	const side, merge = 4, 2
+	imageToken := vocab - 1
+	text := func(seed, n int) []int {
+		ids := make([]int, n)
+		for i := range ids {
+			ids[i] = (seed + i*53 + 11) % (vocab - 1)
+		}
+		return ids
+	}
+	feats := make([]float32, side*side*hidden)
+	for i := range feats {
+		feats[i] = float32((i*37)%193)/193*0.5 - 0.25
+	}
+	grid := [][3]int{{1, merge * side, merge * side}}
+	const imgStart = 12
+	ids := slices.Concat(text(1, imgStart), slices.Repeat([]int{imageToken}, side*side), text(2, 10))
+	mropePos, err := decoder.MRopePositionsForTest(ids, imageToken, grid, merge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	textPos, err := decoder.MRopePositionsForTest(ids, -1, nil, merge) // every row rotated as text: the plant
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLogits, err := cpuM.PrefillLogitsQwenVLForTest(context.Background(), ids, feats, imgStart, side*side, mropePos, cpuM.NewCache(len(ids)+8))
+	if err != nil {
+		t.Fatalf("cpu prefill: %v", err)
+	}
+	run := func(m *decoder.Model, ids []int) ([]int, *decoder.Generation) {
+		stream, gen := m.GenerateQwenVL(context.Background(), ids, imgStart, side*side, 0xfeed,
+			func() ([]float32, error) { return feats, nil }, grid, merge, imageToken, 8, decoder.SamplingParams{})
+		var out []int
+		for id := range stream {
+			out = append(out, id)
+		}
+		if e := gen.Err(); e != nil {
+			t.Fatalf("generation: %v", e)
+		}
+		return out, gen
+	}
+	var residentLogits []float32
+	for _, arm := range []struct {
+		name  string
+		cache bool
+	}{{"resident", false}, {"expert cache, 2 slots", true}} {
+		o := decoder.Options{Backend: "cuda", Quant: "int4", ResidentContext: 512, MoECacheExperts: arm.cache}
+		if arm.cache {
+			o.MoECacheSlots = 2
+		}
+		gpuM, err := decoder.Load(path, o)
+		if err != nil {
+			t.Fatalf("%s: load (cuda): %v", arm.name, err)
+		}
+		r := mustResident(t, gpuM)
+		if !r.HybridMRoPEPrefill() {
+			gpuM.Close()
+			t.Fatalf("%s: the resident does not claim the hybrid m-RoPE prefill for an MoE hybrid", arm.name)
+		}
+		if !decoder.HybridImagePrefillDeclared("cuda", true) {
+			t.Errorf("%s: the resident claims an MoE hybrid's image prefill and the support table does not declare it", arm.name)
+		}
+		if arm.cache && (!r.cacheExperts || r.cacheSlots != 2) {
+			gpuM.Close()
+			t.Fatalf("%s: the expert cache did not engage with 2 slots (cacheExperts=%v, slots=%d)", arm.name, r.cacheExperts, r.cacheSlots)
+		}
+		if r.mropeMode != 1 {
+			gpuM.Close()
+			t.Fatalf("%s: m-RoPE mode %d for the interleaved Qwen3.5 layout, want 1", arm.name, r.mropeMode)
+		}
+		r.Reset()
+		got, _, err := gpuM.ResidentMRoPEPrefillForTest(context.Background(), r, ids, feats, imgStart, side*side, mropePos)
+		if err != nil {
+			gpuM.Close()
+			t.Fatalf("%s: resident m-RoPE prefill: %v", arm.name, err)
+		}
+		got = slices.Clone(got)
+		c := logitCos(got, wantLogits)
+		r.Reset()
+		planted, _, err := gpuM.ResidentMRoPEPrefillForTest(context.Background(), r, ids, feats, imgStart, side*side, textPos)
+		if err != nil {
+			gpuM.Close()
+			t.Fatalf("%s: resident m-RoPE prefill (plant): %v", arm.name, err)
+		}
+		cp := logitCos(planted, wantLogits)
+		t.Logf("%s: resident vs CPU last-token logits cosine %.6f; image rows rotated as text %.6f", arm.name, c, cp)
+		if c < 0.9999 {
+			t.Errorf("%s: resident vs CPU last-token logits cosine %.6f < 0.9999 (same int4 weights, same image features)", arm.name, c)
+		}
+		if cp >= 0.9999 {
+			t.Errorf("%s: the image rows rotated as text stay at cosine %.6f: the gate cannot see the image rotation", arm.name, cp)
+		}
+		if !arm.cache {
+			residentLogits = got
+		} else {
+			for j := range got {
+				if math.Float32bits(got[j]) != math.Float32bits(residentLogits[j]) {
+					t.Errorf("%s: logit %d is %v, the resident arm's %v: the cache must not change a bit", arm.name, j, got[j], residentLogits[j])
+					break
+				}
+			}
+		}
+		r.Reset()
+		for turn, ids := range [][]int{ids, slices.Concat(ids, text(3, 3))} {
+			want, cg := run(cpuM, ids)
+			got, gg := run(gpuM, ids)
+			if cg.ImgPrefillResident {
+				t.Fatalf("%s, turn %d: the CPU reference reports a resident prefill", arm.name, turn+1)
+			}
+			if !gg.ImgPrefillResident {
+				t.Fatalf("%s, turn %d: the resident prefill did not run (%s)", arm.name, turn+1, gg.ImgPrefillDecline)
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("%s, turn %d: resident continuation %v, CPU %v", arm.name, turn+1, got, want)
+			} else {
+				t.Logf("%s, turn %d: %v, the CPU's", arm.name, turn+1, got)
+			}
+		}
+		if arm.cache {
+			if _, misses := r.CacheStatsForTest(); misses == 0 {
+				t.Errorf("%s: the cache never missed: the arm did not exercise a copied-in expert", arm.name)
+			}
+		}
+		gpuM.Close()
+	}
+}
+
+// moeHybridImageFixture is decoder/testdata/qwen3_5_moe-tiny in a temporary directory, its weights linked and its config's mrope_section
+// set to [2 1 1] (the rotary half of its 32-wide heads at partial_rotary_factor 0.25 is 4).
+func moeHybridImageFixture(t *testing.T) string {
+	t.Helper()
+	src, err := filepath.Abs("../../decoder/testdata/qwen3_5_moe-tiny")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(src, "model.safetensors")); err != nil {
+		t.Fatalf("the tracked fixture is missing: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(src, "config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	rp, ok := cfg["rope_parameters"].(map[string]any)
+	if !ok {
+		t.Fatal("the fixture's config has no rope_parameters")
+	}
+	rp["mrope_section"] = []int{2, 1, 1}
+	dir := t.TempDir()
+	out, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), out, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"model.safetensors", "generation_config.json"} {
+		if err := os.Symlink(filepath.Join(src, f), filepath.Join(dir, f)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
