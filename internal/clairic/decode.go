@@ -3,6 +3,7 @@ package clairic
 import (
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -493,4 +494,175 @@ func argmaxF32(v []float32) int {
 		}
 	}
 	return best
+}
+
+var numeralRunRe = regexp.MustCompile(`(?:\.\d+|\d+(?:[,. '\x{00a0}]\d+)*)`)
+
+// CopiedNumber checks the number_pointer head (copy_gate + copy_query span) and copies an overlapping printed numeral
+// from text when gate >= 0.5 and gate*prob >= 0.5, matching clairic_runtime/model.py:copied_number.
+func CopiedNumber(copyScores [][]float32, copyGate float32, numLogits []float32, text string, offsets [][2]int, decimals *int, readout float64) (DecodedNumber, [2]int, bool) {
+	if len(copyScores) == 0 || len(offsets) == 0 || text == "" {
+		return DecodedNumber{}, [2]int{}, false
+	}
+	gate := float64(sigmoidf(copyGate))
+	if gate < 0.5 {
+		return DecodedNumber{}, [2]int{}, false
+	}
+	bestVal := math.Inf(-1)
+	bestT, bestL := 0, 0
+	for t, row := range copyScores {
+		for l, v := range row {
+			if float64(v) > bestVal {
+				bestVal = float64(v)
+				bestT, bestL = t, l
+			}
+		}
+	}
+	var sumExp float64
+	for _, row := range copyScores {
+		for _, v := range row {
+			if !math.IsInf(float64(v), -1) {
+				sumExp += math.Exp(float64(v) - bestVal)
+			}
+		}
+	}
+	prob := 1.0 / sumExp
+	conf := gate * prob
+	if conf < 0.5 || bestT >= len(offsets) {
+		return DecodedNumber{}, [2]int{}, false
+	}
+	last := min(bestT+bestL, len(offsets)-1)
+	cs, ce := offsets[bestT][0], offsets[last][1]
+	runes := []rune(text)
+	for cs < ce && cs < len(runes) && !unicode.IsLetter(runes[cs]) && !unicode.IsDigit(runes[cs]) {
+		cs++
+	}
+	// Find printed numerals overlapping [cs, ce) in rune coordinates.
+	byteToRune := make([]int, len(text)+1)
+	ri := 0
+	for bi := range text {
+		byteToRune[bi] = ri
+		ri++
+	}
+	byteToRune[len(text)] = ri
+
+	matches := numeralRunRe.FindAllStringIndex(text, -1)
+	bestIdx := -1
+	bestDist := math.MaxInt
+	for i, loc := range matches {
+		rs, re := byteToRune[loc[0]], byteToRune[loc[1]]
+		if rs < ce && re > cs {
+			d := absInt(rs-cs) + absInt(re-ce)
+			if d < bestDist {
+				bestDist = d
+				bestIdx = i
+			}
+		}
+	}
+	if bestIdx < 0 {
+		return DecodedNumber{}, [2]int{}, false
+	}
+	loc := matches[bestIdx]
+	printed := text[loc[0]:loc[1]]
+	mag, ok := parsePrintedNumeral(printed)
+	if !ok {
+		return DecodedNumber{}, [2]int{}, false
+	}
+	signLog := logSoftmax(numLogits[:2])
+	expLog := logSoftmax(numLogits[2 : 2+ExponentClasses])
+	neg := argmaxF64(signLog) == 1
+	wantExp := argmaxF64(expLog)
+
+	// Exponent check unless copy_gate is very confident (>= 0.9).
+	if gate < 0.9 && mag > 0 {
+		gotExp := int(math.Floor(math.Log10(mag))) - MinExponent + 1
+		if gotExp != wantExp {
+			return DecodedNumber{}, [2]int{}, false
+		}
+	}
+	val := mag
+	if decimals != nil {
+		sc := math.Pow10(*decimals)
+		val = math.Floor(val*sc+0.5) / sc
+	}
+	if val == 0 {
+		return DecodedNumber{IsInt: true, Confidence: conf}, [2]int{byteToRune[loc[0]], byteToRune[loc[1]]}, true
+	}
+	if neg {
+		val = -val
+	}
+	// Veto power-of-10 rescaling mismatches (e.g., 482.5 million vs 482500000).
+	if readout != 0 && sameSignificantDigits(readout, val) && math.Abs(readout-val) > 1e-9 {
+		return DecodedNumber{}, [2]int{}, false
+	}
+	span := [2]int{byteToRune[loc[0]], byteToRune[loc[1]]}
+	if (decimals != nil && *decimals == 0) || (math.Trunc(val) == val && math.Abs(val) < float64(int64(1)<<53)) {
+		iv := int64(math.Round(val))
+		return DecodedNumber{Value: float64(iv), IntValue: iv, IsInt: true, Confidence: conf}, span, true
+	}
+	return DecodedNumber{Value: val, Confidence: conf}, span, true
+}
+
+func parsePrintedNumeral(s string) (float64, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, false
+	}
+	// Strip spaces/apostrophes used as thousands separators; handle standard US comma thousands.
+	cleaned := strings.NewReplacer(" ", "", "\u00a0", "", "'", "").Replace(s)
+	if strings.Contains(cleaned, ",") && strings.Contains(cleaned, ".") {
+		if strings.LastIndex(cleaned, ",") < strings.LastIndex(cleaned, ".") {
+			cleaned = strings.ReplaceAll(cleaned, ",", "")
+		} else {
+			cleaned = strings.ReplaceAll(cleaned, ".", "")
+			cleaned = strings.ReplaceAll(cleaned, ",", ".")
+		}
+	} else if strings.Count(cleaned, ",") > 1 {
+		cleaned = strings.ReplaceAll(cleaned, ",", "")
+	} else if strings.Contains(cleaned, ",") {
+		parts := strings.Split(cleaned, ",")
+		if len(parts[1]) == 3 {
+			cleaned = parts[0] + parts[1]
+		} else {
+			cleaned = parts[0] + "." + parts[1]
+		}
+	}
+	v, err := strconv.ParseFloat(cleaned, 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0, false
+	}
+	return math.Abs(v), true
+}
+
+func sameSignificantDigits(a, b float64) bool {
+	sa := strings.TrimRight(strings.ReplaceAll(strconv.FormatFloat(math.Abs(a), 'e', 8, 64)[:10], ".", ""), "0")
+	sb := strings.TrimRight(strings.ReplaceAll(strconv.FormatFloat(math.Abs(b), 'e', 8, 64)[:10], ".", ""), "0")
+	return sa != "" && sa == sb
+}
+
+func absInt(x int) int {
+	if x < 0 {
+		return -x
+	}
+	return x
+}
+
+// DecodeSpelledAnswer decodes answer-slot token IDs up to endID (newline) and returns the trimmed string and mean confidence.
+func DecodeSpelledAnswer(tok Tokenizer, ids []int, logProbs []float64, endID int) (string, float64) {
+	cut := len(ids)
+	for i, id := range ids {
+		if id == endID {
+			cut = i
+			break
+		}
+	}
+	if cut == 0 {
+		return "", 0
+	}
+	text, _ := tok.Decode(ids[:cut])
+	var sumLP float64
+	for i := range cut {
+		sumLP += logProbs[i]
+	}
+	return strings.TrimSpace(text), math.Exp(sumLP / float64(cut))
 }

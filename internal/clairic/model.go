@@ -3,9 +3,11 @@ package clairic
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 )
 
@@ -13,6 +15,25 @@ import (
 type Backbone interface {
 	PromptHiddenAll(ctx context.Context, ids []int) ([][]float32, error)
 	HiddenSize() int
+}
+
+// VLSpan locates one image's placeholder token span in a prompt.
+type VLSpan struct {
+	Pos int
+	Len int
+}
+
+// VLHooks supplies optional multimodal image encoding, VL hidden-state prefill, and LM-head slot readout.
+type VLHooks struct {
+	EncodeImages    func(ctx context.Context, images []ImageInput) (mediaIDs []int, spans []VLSpan, feats []float32, grids [][3]int, merge, imageTok int, err error)
+	PromptHiddenAll func(ctx context.Context, ids []int, spans []VLSpan, feats []float32, grids [][3]int, merge, imageTok int) ([][]float32, error)
+	SlotTopToken    func(state []float32) (id int, logProb float64)
+}
+
+// ImageInput holds one decoded image attached to a System One: Extract request.
+type ImageInput struct {
+	ContentType string
+	Data        []byte
 }
 
 // RequestError marks a client-invalid extraction request (HTTP 422).
@@ -32,6 +53,7 @@ type ExtractOptions struct {
 type ExtractRequest struct {
 	Model         string
 	State         string
+	Images        []ImageInput
 	FieldNames    []string
 	Fields        map[string]FieldSpec
 	ReferenceDate string
@@ -56,12 +78,13 @@ type ExtractResult struct {
 	Usage     ExtractUsage
 }
 
-// Model pairs a backbone, tokenizer, and Clairic extraction head.
+// Model pairs a backbone, tokenizer, Clairic extraction head, and optional multimodal hooks.
 type Model struct {
 	Head     *Head
 	backbone Backbone
 	tok      Tokenizer
 	maxLen   int
+	vl       *VLHooks
 }
 
 // NewModel validates dimensions and returns a ready Clairic extraction Model.
@@ -78,14 +101,18 @@ func NewModel(backbone Backbone, head *Head, tok Tokenizer, maxLen int) (*Model,
 	return &Model{Head: head, backbone: backbone, tok: tok, maxLen: maxLen}, nil
 }
 
+// SetVLHooks attaches multimodal image encoding, VL prefill, and answer-slot readout callbacks.
+func (m *Model) SetVLHooks(h *VLHooks) { m.vl = h }
+
 // ParseRequestJSON parses a Clairic System One: Extract JSON body, preserving field declaration order.
 func ParseRequestJSON(body []byte) (*ExtractRequest, error) {
 	var raw struct {
-		Model         string          `json:"model"`
-		State         json.RawMessage `json:"state"`
-		Fields        json.RawMessage `json:"fields"`
-		ReferenceDate string          `json:"reference_date"`
-		Options       ExtractOptions  `json:"options"`
+		Model         string            `json:"model"`
+		State         json.RawMessage   `json:"state"`
+		Images        []json.RawMessage `json:"images"`
+		Fields        json.RawMessage   `json:"fields"`
+		ReferenceDate string            `json:"reference_date"`
+		Options       ExtractOptions    `json:"options"`
 	}
 	if err := json.Unmarshal(body, &raw); err != nil {
 		return nil, &RequestError{Msg: "invalid JSON body: " + err.Error()}
@@ -94,8 +121,12 @@ func ParseRequestJSON(body []byte) (*ExtractRequest, error) {
 	if err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(stateStr) == "" {
-		return nil, &RequestError{Msg: "state must be non-empty"}
+	images, err := parseImages(raw.Images)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(stateStr) == "" && len(images) == 0 {
+		return nil, &RequestError{Msg: "state must be non-empty when no images are sent"}
 	}
 	names, fields, err := parseOrderedFields(raw.Fields)
 	if err != nil {
@@ -107,11 +138,67 @@ func ParseRequestJSON(body []byte) (*ExtractRequest, error) {
 	return &ExtractRequest{
 		Model:         raw.Model,
 		State:         stateStr,
+		Images:        images,
 		FieldNames:    names,
 		Fields:        fields,
 		ReferenceDate: raw.ReferenceDate,
 		Options:       raw.Options,
 	}, nil
+}
+
+func parseImages(raw []json.RawMessage) ([]ImageInput, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	out := make([]ImageInput, 0, len(raw))
+	for i, item := range raw {
+		trimmed := bytes.TrimSpace(item)
+		if len(trimmed) == 0 {
+			continue
+		}
+		if trimmed[0] == '"' {
+			var uri string
+			if err := json.Unmarshal(trimmed, &uri); err != nil {
+				return nil, &RequestError{Msg: fmt.Sprintf("images[%d]: %v", i, err)}
+			}
+			img, err := decodeDataURI(uri)
+			if err != nil {
+				return nil, &RequestError{Msg: fmt.Sprintf("images[%d]: %v", i, err)}
+			}
+			out = append(out, img)
+			continue
+		}
+		var obj struct {
+			ContentType string `json:"content_type"`
+			Base64      string `json:"base64"`
+		}
+		if err := json.Unmarshal(trimmed, &obj); err != nil {
+			return nil, &RequestError{Msg: fmt.Sprintf("images[%d]: %v", i, err)}
+		}
+		data, err := base64.StdEncoding.DecodeString(obj.Base64)
+		if err != nil {
+			return nil, &RequestError{Msg: fmt.Sprintf("images[%d]: invalid base64: %v", i, err)}
+		}
+		out = append(out, ImageInput{ContentType: obj.ContentType, Data: data})
+	}
+	return out, nil
+}
+
+func decodeDataURI(uri string) (ImageInput, error) {
+	rest, ok := strings.CutPrefix(uri, "data:")
+	if !ok {
+		return ImageInput{}, fmt.Errorf("expected data: URI")
+	}
+	meta, b64, ok := strings.Cut(rest, ",")
+	if !ok {
+		return ImageInput{}, fmt.Errorf("missing comma in data URI")
+	}
+	ct := strings.TrimSuffix(meta, ";base64")
+	data, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		return ImageInput{}, fmt.Errorf("invalid base64: %w", err)
+	}
+	return ImageInput{ContentType: ct, Data: data}, nil
 }
 
 func parseStateString(raw json.RawMessage) (string, error) {
@@ -186,11 +273,38 @@ func validateFieldSpec(name string, s FieldSpec) error {
 
 // Extract runs the backbone and Clairic head for one request and decodes every requested field.
 func (m *Model) Extract(ctx context.Context, req *ExtractRequest) (*ExtractResult, error) {
-	ep, err := EncodePrompt(m.tok, req.State, req.FieldNames, req.Fields, req.ReferenceDate, nil, m.maxLen, false)
+	var (
+		mediaIDs []int
+		spans    []VLSpan
+		feats    []float32
+		grids    [][3]int
+		merge    int
+		imageTok int
+	)
+	if len(req.Images) > 0 {
+		if m.vl == nil || m.vl.EncodeImages == nil || m.vl.PromptHiddenAll == nil {
+			return nil, &RequestError{Msg: "this Clairic model has no vision tower loaded for image inputs"}
+		}
+		var err error
+		mediaIDs, spans, feats, grids, merge, imageTok, err = m.vl.EncodeImages(ctx, req.Images)
+		if err != nil {
+			return nil, err
+		}
+	}
+	ep, err := EncodePrompt(m.tok, req.State, req.FieldNames, req.Fields, req.ReferenceDate, mediaIDs, m.maxLen, m.Head.Cfg.AnswerSlots)
 	if err != nil {
 		return nil, &RequestError{Msg: err.Error()}
 	}
-	hidden, err := m.backbone.PromptHiddenAll(ctx, ep.InputIDs)
+	var hidden [][]float32
+	if len(req.Images) > 0 {
+		shifted := make([]VLSpan, len(spans))
+		for i, sp := range spans {
+			shifted[i] = VLSpan{Pos: ep.MediaStart + sp.Pos, Len: sp.Len}
+		}
+		hidden, err = m.vl.PromptHiddenAll(ctx, ep.InputIDs, shifted, feats, grids, merge, imageTok)
+	} else {
+		hidden, err = m.backbone.PromptHiddenAll(ctx, ep.InputIDs)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -198,31 +312,32 @@ func (m *Model) Extract(ctx context.Context, req *ExtractRequest) (*ExtractResul
 	if err != nil {
 		return nil, err
 	}
-	answers := decodeAllFields(out, ep, req.Options.IncludeQuantiles)
+	answers := m.decodeAllFields(hidden, out, ep, len(req.Images) > 0, req.Options.IncludeQuantiles)
 	stateToks := ep.InputStop - ep.InputStart
+	imgToks := len(mediaIDs)
 	return &ExtractResult{
 		Answers:   answers,
 		Truncated: ep.Truncated,
 		StateText: ep.Text,
 		Usage: ExtractUsage{
 			StateTokens:  stateToks,
-			SchemaTokens: len(ep.InputIDs) - stateToks,
+			ImageTokens:  imgToks,
+			SchemaTokens: len(ep.InputIDs) - stateToks - imgToks,
 			InputTokens:  len(ep.InputIDs),
 			Passes:       1,
 		},
 	}, nil
 }
 
-func decodeAllFields(out *HeadOutput, ep *EncodedPrompt, includeQuantiles bool) map[string]map[string]any {
+func (m *Model) decodeAllFields(hidden [][]float32, out *HeadOutput, ep *EncodedPrompt, hasImages, includeQuantiles bool) map[string]map[string]any {
 	idxText, idxTags, idxNum, idxDate, idxTime, idxEst, idxNumList, idxDateList := 0, 0, 0, 0, 0, 0, 0, 0
 	answers := make(map[string]map[string]any, len(ep.Fields))
 	for pos, f := range ep.Fields {
 		pNull := float64(sigmoidf(out.Null[pos]))
 		switch f.Kind {
 		case "estimate":
-			est := decodeEstimateField(out, idxEst, f.Spec, includeQuantiles)
+			answers[f.Name] = decodeEstimateField(out, idxEst, f.Spec, includeQuantiles)
 			idxEst++
-			answers[f.Name] = est
 		case "text_list":
 			vals, spans, conf := DecodeTagSpans(out.Tags[idxTags], out.Trim, ep.Text, ep.Offsets)
 			idxTags++
@@ -241,28 +356,16 @@ func decodeAllFields(out *HeadOutput, ep *EncodedPrompt, includeQuantiles bool) 
 			case "text":
 				txt, sp, c := DecodeTextSpan(out.Text[idxText], out.Trim, ep.Text, ep.Offsets)
 				idxText++
-				val, conf = txt, c
-				pred["span"] = []int{sp[0], sp[1]}
-			case "number":
-				var grp *[NumberGroups][GroupClasses]float32
-				if len(out.NumberGroups) > idxNum {
-					grp = &out.NumberGroups[idxNum]
-				}
-				dn := DecodeNumber(out.Number[idxNum], f.Spec.AllowedDecimals(), grp)
-				idxNum++
-				if dn.IsInt {
-					val = dn.IntValue
+				if ep.Text == "" {
+					val, conf = nil, c
+					pred["span"] = nil
 				} else {
-					val = dn.Value
+					val, conf = txt, c
+					pred["span"] = []int{sp[0], sp[1]}
 				}
-				conf = dn.Confidence
-				if f.Spec.Type == "duration" {
-					u := f.Spec.Unit
-					if u == "" {
-						u = "seconds"
-					}
-					pred["unit"] = u
-				}
+			case "number":
+				val, conf = m.decodeScalarNumber(out, idxNum, f.Spec, ep, hasImages, pred)
+				idxNum++
 			case "date":
 				val, conf = DecodeDate(out.Date[idxDate])
 				idxDate++
@@ -286,7 +389,104 @@ func decodeAllFields(out *HeadOutput, ep *EncodedPrompt, includeQuantiles bool) 
 			answers[f.Name] = pred
 		}
 	}
+	if (hasImages || ep.Text == "") && m.Head.Cfg.AnswerSlots && m.vl != nil && m.vl.SlotTopToken != nil {
+		m.applyAnswerSlots(hidden, ep, answers)
+	}
 	return answers
+}
+
+func (m *Model) decodeScalarNumber(out *HeadOutput, idx int, spec FieldSpec, ep *EncodedPrompt, hasImages bool, pred map[string]any) (any, float64) {
+	var grp *[NumberGroups][GroupClasses]float32
+	if len(out.NumberGroups) > idx {
+		grp = &out.NumberGroups[idx]
+	}
+	dn := DecodeNumber(out.Number[idx], spec.AllowedDecimals(), grp)
+	if !hasImages && ep.Text != "" && len(out.NumberCopy) > idx && len(out.NumberCopyGate) > idx {
+		if copied, sp, ok := CopiedNumber(out.NumberCopy[idx], out.NumberCopyGate[idx], out.Number[idx], ep.Text, ep.Offsets, spec.AllowedDecimals(), dn.Value); ok {
+			dn = copied
+			pred["span"] = []int{sp[0], sp[1]}
+			pred["source"] = "input"
+		}
+	}
+	if spec.Type == "duration" {
+		u := spec.Unit
+		if u == "" {
+			u = "seconds"
+		}
+		pred["unit"] = u
+	}
+	if dn.IsInt {
+		return dn.IntValue, dn.Confidence
+	}
+	return dn.Value, dn.Confidence
+}
+
+func (m *Model) applyAnswerSlots(hidden [][]float32, ep *EncodedPrompt, answers map[string]map[string]any) {
+	var (
+		fieldIdx     []int
+		fieldQueries []int
+		kinds        []int
+		positions    [][]int
+	)
+	for i, f := range ep.Fields {
+		if len(f.AnswerSlots) == 0 || (f.Kind != "text" && f.Kind != "text_list") {
+			continue
+		}
+		kName := f.Kind
+		if kName == "text_list" {
+			kName = "tags"
+		}
+		kIdx := slices.Index(RouteKinds[:], kName)
+		if kIdx < 0 {
+			continue
+		}
+		fieldIdx = append(fieldIdx, i)
+		fieldQueries = append(fieldQueries, f.QueryPos)
+		kinds = append(kinds, kIdx)
+		positions = append(positions, f.AnswerSlots)
+	}
+	if len(positions) == 0 {
+		return
+	}
+	slotStates, err := m.Head.AnswerSlotStates(hidden, fieldQueries, kinds, positions, ep.InputStop)
+	if err != nil {
+		return
+	}
+	endToks := encTok(m.tok, "\n")
+	endID := -1
+	if len(endToks) > 0 {
+		endID = endToks[0]
+	}
+	for row, fi := range fieldIdx {
+		f := ep.Fields[fi]
+		ids := make([]int, len(slotStates[row]))
+		lps := make([]float64, len(slotStates[row]))
+		for j, st := range slotStates[row] {
+			ids[j], lps[j] = m.vl.SlotTopToken(st)
+		}
+		spelled, conf := DecodeSpelledAnswer(m.tok, ids, lps, endID)
+		if spelled == "" {
+			continue
+		}
+		pred := answers[f.Name]
+		if f.Kind == "text_list" {
+			parts := strings.Split(spelled, " | ")
+			cleaned := make([]string, 0, len(parts))
+			for _, p := range parts {
+				if s := strings.TrimSpace(p); s != "" {
+					cleaned = append(cleaned, s)
+				}
+			}
+			pred["value"] = cleaned
+			pred["confidence"] = conf
+		} else {
+			pred["guess"] = spelled
+			pred["confidence"] = conf
+			if pNull, ok := pred["p_null"].(float64); !ok || pNull < f.Spec.EffectiveNullThreshold() {
+				pred["value"] = spelled
+			}
+		}
+	}
 }
 
 func decodeEstimateField(out *HeadOutput, row int, spec FieldSpec, includeQuantiles bool) map[string]any {
