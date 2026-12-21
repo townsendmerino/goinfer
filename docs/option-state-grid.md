@@ -155,6 +155,7 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 - `ResidentRecurrentStepDefault`: tells the backend at load that ResidentRecurrentStep is the caller's default, not a choice
 - `SidecarFor`: a planner's stand-in for the sidecar a load would build first: the weights in that sidecar's layout, the host copy as it maps them
 - `attnSoftcapOff`: a test seam applied in withResidency at load: it zeroes the arch's attention softcap before the CPU program and the resident are built; the paths run whatever was built
+- `keepGGUFPages`: a test seam read once in withResidency after the resident build, choosing whether the host mapping's pages are advised away; no path reads it afterwards
 - `moeSlowFloor`: a test seam read when a paged or mapped MoE load is checked against the working-set floor, before its sidecar is built and at load
 - `noSelfTest`: the resident self-test's own fixture loads; read by the self-test at load
 - `planResidency`: FitQuery's open of a .giw, PlanResidentLoad's open and the sidecar self-check's, which build no resident and are closed before they run anything
