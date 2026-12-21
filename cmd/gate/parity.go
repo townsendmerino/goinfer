@@ -147,6 +147,10 @@ var parityRealckptGates = []gateCheck{
 	{"qwen2moe-oracle", "TestQwen2MoeReal_oracle"},
 	{"bailing-hybrid-real", "TestBailingHybridReal_gate"},
 	{"glm-ocr-real", "TestGlmOcrReal_gate"},
+	{"gpt-bigcode-real", "TestGPTBigCodeReal_gate"},
+	{"qwen1-real", "TestQwen1Real_gate"},
+	{"llama-nsa-real", "TestLlamaNSAReal_gate"},
+	{"helium-real", "TestHeliumReal_gate"},
 }
 
 // Not listed here or in realckptNotRequired: cuda/qwen25vl_resident_real_test.go's
@@ -179,6 +183,10 @@ var emitGates = []gateCheck{
 	{"qwen2_5_vl", "TestQwen25VLReal_gate"},
 	{"qwen3_vl", "TestQwen3VLReal_gate"}, // Qwen3-VL-2B text forward against HF f32; the image prompt is TestQwen3VLImageReal (needs a pinned HF image reference whose generator was removed, so not a required gate)
 	{"glm_ocr", "TestGlmOcrReal_gate"},
+	{"gpt_bigcode", "TestGPTBigCodeReal_gate"},
+	{"qwen", "TestQwen1Real_gate"},
+	{"llama-nsa", "TestLlamaNSAReal_gate"},
+	{"helium", "TestHeliumReal_gate"},
 }
 
 // assetNeverBuilt names required gates whose asset has NEVER been built anywhere, so no invocation can
@@ -536,6 +544,10 @@ var neverConfirmed = map[string]string{
 var awaitingFirstConfirmation = map[string]string{
 	"TestBailingHybridReal_gate": "2026-12-05: registered; passes on its own, not yet in a sweep",
 	"TestGlmOcrReal_gate":        "2026-12-18: registered; passes on its own (Apple M1 Pro, f32), not yet in a sweep",
+	"TestGPTBigCodeReal_gate":    "2026-12-21: registered; passes on its own (linux-amd64, f32), not yet in a sweep",
+	"TestQwen1Real_gate":         "2026-12-21: registered; passes on its own (linux-amd64, f32), not yet in a sweep",
+	"TestLlamaNSAReal_gate":      "2026-12-21: registered; passes on its own (linux-amd64, f32), not yet in a sweep",
+	"TestHeliumReal_gate":        "2026-12-21: registered; passes on its own (linux-amd64, f32), not yet in a sweep",
 }
 
 // realckptNotRequired names a gate-shaped test in a `//go:build realckpt` file that the sweep RUNS but does

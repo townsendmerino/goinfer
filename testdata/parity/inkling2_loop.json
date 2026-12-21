@@ -14,18 +14,19 @@
     "internal/runtime/wbuild/gguf_build_inkling2.go",
     "internal/runtime/cpuengine/inkling2_host.go",
     "decoder/inkling2_test.go",
-    "scripts/inkling2/convert_tiny.py"
+    "scripts/inkling2/convert_tiny.py",
+    "decoder/inkling2_real_test.go"
   ],
-  "deps_hash": "sha256:7d2ec3b051249e16578194a5e8f8a463bc5fc3335eea68144aae398c393f96b4",
-  "status": "experimental",
-  "validated_at": "9982a0e8b",
-  "date": "2026-12-15",
-  "reference": "HF f32 (transformers Inkling2LoopForCausalLM tiny at 8e094f8970 (5.25.0.dev0, torch 2.14.0), converted by llama.cpp's convert_hf_to_gguf at 9fa7a33cbb; head_dim and swa_head_dim 32 decoupled from hidden/heads 16 by scripts/pin_tiny_head_dim.py; every visit and the logits of a 12-token prompt)",
+  "deps_hash": "sha256:d8c4ed7fc323d08b6b8a414d5d9b96bf171fb296611b9a98019633b4e5841a68",
+  "status": "validated",
+  "validated_at": "4ccda1b56",
+  "date": "2026-12-20",
+  "reference": "llama.cpp 1.2.0 CPU (ggml-org/Inkling-2-Mini-GGUF Inkling-2-Mini-Q8_0.gguf 4-layer Q8_0 slice: layers [0,5,6,11] with 2x loop = 6 visits covering SWA, full attention, cross-pass controllers, 128-expert top-8 SITU MoE, attention residuals, short convs, softcap 30.0; int8 DirectLoad CPU)",
   "machine": "darwin-arm64",
-  "method": "tiny-golden",
+  "method": "layer-slice",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 1.0,
-    "cosine_mean": 1.0
+    "cosine_min": 0.99853,
+    "cosine_mean": 0.99853
   }
 }

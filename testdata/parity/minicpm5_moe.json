@@ -10,15 +10,16 @@
     "decoder/minicpm5_test.go",
     "internal/runtime/families/arch_minicpm5.go",
     "internal/runtime/ggufconfig/minicpm5.go",
-    "decoder/config/mlp_layer_types.go"
+    "decoder/config/mlp_layer_types.go",
+    "decoder/minicpm5_slice_test.go"
   ],
-  "deps_hash": "sha256:e2834e4fef3d57ca3367a8d981be95471b83e117261f57f260091c89ffc4aacb",
-  "status": "experimental",
-  "validated_at": "63d9a64ad",
-  "date": "2026-12-14",
-  "reference": "refforward v0.26.0 f64, anchored to transformers 5.27.1 MiniCPM5MoeForCausalLM (testdata/anchor_minicpm5_moe.py, tiny random)",
+  "deps_hash": "sha256:c27ea92e125c97f54461da6c5bad60d28540ddbf5755d058c0643fe51771b359",
+  "status": "validated",
+  "validated_at": "8174c78b5",
+  "date": "2026-12-20",
+  "reference": "refforward v0.26.0 float64 (openbmb/MiniCPM5-15B-A2.5B 2-layer BF16 slice: leading dense + 160-expert top-16 sigmoid MoE + embed + norm + lm_head, f32 CPU)",
   "machine": "darwin-arm64",
-  "method": "tiny-golden",
+  "method": "layer-slice",
   "metrics": {
     "argmax_pct": 100.0,
     "cosine_min": 1.0,

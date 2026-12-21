@@ -1,0 +1,25 @@
+{
+ "meta": {
+  "prompt": "The capital of France is",
+  "prompt_ids": [
+   1,
+   389,
+   2164,
+   367,
+   1562,
+   379
+  ],
+  "vocab_size": 48000,
+  "note": "helium-1-preview-2b released checkpoint, refforward float64 oracle"
+ },
+ "key_order": [
+  "note",
+  "prompt",
+  "prompt_ids",
+  "argmax",
+  "vocab_size",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ]
+}
