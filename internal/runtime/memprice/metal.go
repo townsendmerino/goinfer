@@ -250,6 +250,9 @@ var MetalRowTerms = map[string]func(p *program.Program, d MetalDecodeRows, slots
 	"nemotronmoe-router": func(_ *program.Program, d MetalDecodeRows, slots int) (int64, int64, int64) {
 		return MetalMoETerms(d, slots, "nemotronmoe", true, 0)
 	},
+	"llama4moe-router": func(_ *program.Program, d MetalDecodeRows, slots int) (int64, int64, int64) {
+		return MetalMoETerms(d, slots, "llama4moe", true, 0)
+	},
 	"g4moe-router": func(_ *program.Program, d MetalDecodeRows, slots int) (int64, int64, int64) {
 		nE, k, H := d.Widest["g4moe-router"], d.Widest["g4moe-experts"], d.Widest["h"]
 		bytes := int64(0)

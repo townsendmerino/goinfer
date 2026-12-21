@@ -136,9 +136,8 @@ admission runs.
 | Ling 3.0 | WebGPU | missing: `kda` |
 | Ling 3.0 | CUDA | layer 0: operation 1 (kda): cuda has no step for it |
 | Ling 3.0 | Metal | layer 0: operation 1 (kda): metal has no step for it |
-| Llama 4 | WebGPU | runner shape: own forward, not bridged |
+| Llama 4 | WebGPU, Metal | runner shape: own forward, not bridged |
 | Llama 4 | CUDA | runner shape: own forward, not bridged; layer 0: operation 2 (rope): cuda does not implement the de-interleaving (mlaRope) rotation; layer 0: operation 3 (qk-norm): cuda does not implement the parameter-free L2 QK-norm; layer 1: operation 8 (ffn): cuda has no block for the FFN form Llama 4 MoE |
-| Llama 4 | Metal | runner shape: own forward, not bridged; layer 0: operation 2 (rope): metal does not implement the de-interleaving (mlaRope) rotation; layer 0: operation 3 (qk-norm): metal does not implement the parameter-free L2 QK-norm; layer 1: operation 8 (ffn): metal has no block for the FFN form Llama 4 MoE |
 | Llama-NSA / MoBA | WebGPU, CUDA, Metal | runner shape: own forward, not bridged; missing: `nsa` |
 | Nanbeige | WebGPU | missing: `looped-layers` |
 | Nanbeige | CUDA | layer 1: operation 9 (norm): cuda has no step for it; missing: `looped-layers` |

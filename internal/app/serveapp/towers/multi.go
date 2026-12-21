@@ -60,7 +60,7 @@ func ImageSpans(runs [][2]int, preps []ImagePrep, kind string) ([]ImageSpan, [][
 			continue
 		}
 		if runs[r][1] != p.N {
-			unit := map[string]string{"qwen": "pads", "gemma4": "soft tokens", "gemma3": "soft tokens", "pixtral": "tokens", "lfm2vl": "tokens"}[kind]
+			unit := map[string]string{"qwen": "pads", "gemma4": "soft tokens", "gemma3": "soft tokens", "pixtral": "tokens", "lfm2vl": "tokens", "muse_glimmer": "patches", "llama4": "patches"}[kind]
 			return nil, nil, fmt.Errorf("image placeholder run = %d %s, want %d (tokenizer/template mismatch)", runs[r][1], unit, p.N)
 		}
 		spans = append(spans, ImageSpan{Pos: runs[r][0], Len: p.N, Hash: p.Hash, Video: p.Video, TimeStep: p.TimeStep})
@@ -159,7 +159,7 @@ func AssembleImagesPrompt(a ImagesPromptArgs) (VisionInput, error) {
 	if err != nil {
 		return VisionInput{}, err
 	}
-	causal := kind == "pixtral" || kind == "lfm2vl"
+	causal := kind == "pixtral" || kind == "lfm2vl" || kind == "muse_glimmer" || kind == "llama4"
 	vi := VisionInput{
 		IDs:      ids,
 		Qwen:     kind == "qwen",

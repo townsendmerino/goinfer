@@ -133,7 +133,7 @@ func ggmlExpertsDecline(backend string, f AdmitFacts) string {
 // runner can express the arch and the load-time precision policy admits it.
 func admitRunner(f AdmitFacts, shape string) string {
 	a := f.Arch
-	if shape != "" && !(a.Nemotron != nil && a.MoE != nil && nemotronMoEResident(f.Backend)) && !(shape == archparts.RunnerShapeRoPE && (f.Backend == "metal" || f.Backend == "cuda" || isWebGPUBackend(f.Backend))) {
+	if shape != "" && !(a.Nemotron != nil && a.MoE != nil && nemotronMoEResident(f.Backend)) && !(a.Llama4 != nil && f.Backend == "metal") && !(shape == archparts.RunnerShapeRoPE && (f.Backend == "metal" || f.Backend == "cuda" || isWebGPUBackend(f.Backend))) {
 		return "arch is not eligible for the resident decode runner: " + shape
 	}
 	// Nemotron-H resident is default-on at int4 only: its int4 disagreements with f32 are all at near-tied positions.
