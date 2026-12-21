@@ -85,6 +85,7 @@ func attachDecisionSidecars(lm *loadedModel, sidecars decisionSidecars, model *d
 		if lm.decisions.clairic, err = clairic.NewModel(model, sidecars.clairic, tk, 0); err != nil {
 			return fmt.Errorf("--model %q: %w", path, err)
 		}
+		lm.decisions.clairic.SetVLHooks(clairicVLHooks(lm))
 	}
 	return nil
 }

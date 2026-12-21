@@ -133,3 +133,57 @@ func TestDecodeNumber_withGroups(t *testing.T) {
 		t.Fatalf("DecodeNumber with group override = %+v, want 456", res)
 	}
 }
+
+func TestCopiedNumber_copiesPrintedNumeral(t *testing.T) {
+	text := "Q3 revenue was $482.5 million in fiscal year 2026."
+	_, offsets := encodeWithOffsets(runeTok{}, text)
+	scores := make([][]float32, len(offsets))
+	for i := range scores {
+		scores[i] = make([]float32, MaxSpan)
+		for l := range MaxSpan {
+			scores[i][l] = -50
+		}
+	}
+	// Point to "482.5" starting at rune 16, len 5 (index 4).
+	scores[16][4] = 10
+	numLogits := make([]float32, NumberWidth)
+	numLogits[0] = 5     // positive
+	numLogits[2+15] = 10 // exponent 10^2 (class = 2 - (-12) + 1 = 15)
+
+	dec := 1
+	copied, sp, ok := CopiedNumber(scores, 4.0, numLogits, text, offsets, &dec, 482.0)
+	if !ok {
+		t.Fatal("CopiedNumber returned ok=false, want true")
+	}
+	if copied.IsInt || math.Abs(copied.Value-482.5) > 1e-9 || sp != [2]int{16, 21} {
+		t.Fatalf("CopiedNumber = (%+v, %v), want (482.5, [16 21])", copied, sp)
+	}
+}
+
+func TestDecodeSpelledAnswer(t *testing.T) {
+	tok := runeTok{}
+	ids, _ := tok.Encode("Acme Corp\nignored", false)
+	lps := make([]float64, len(ids))
+	for i := range lps {
+		lps[i] = -0.05
+	}
+	endIDs, _ := tok.Encode("\n", false)
+	got, conf := DecodeSpelledAnswer(tok, ids, lps, endIDs[0])
+	if got != "Acme Corp" || conf < 0.9 {
+		t.Fatalf("DecodeSpelledAnswer = (%q, %.4f), want (\"Acme Corp\", >0.9)", got, conf)
+	}
+}
+
+func TestEncodePrompt_evidenceAnswerSlots(t *testing.T) {
+	fields := map[string]FieldSpec{
+		"vendor": {Type: "text", Instructions: "Vendor"},
+		"total":  {Type: "number"},
+	}
+	ep, err := EncodePrompt(runeTok{}, "Acme $10", []string{"vendor", "total"}, fields, "", nil, 4096, true)
+	if err != nil {
+		t.Fatalf("EncodePrompt(answerSlots=true): %v", err)
+	}
+	if len(ep.Fields[0].AnswerSlots) != 80 || len(ep.Fields[1].AnswerSlots) != 32 {
+		t.Fatalf("unexpected answer slot counts: text=%d number=%d", len(ep.Fields[0].AnswerSlots), len(ep.Fields[1].AnswerSlots))
+	}
+}

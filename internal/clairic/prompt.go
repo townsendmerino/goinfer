@@ -9,15 +9,17 @@ import (
 )
 
 const (
-	systemPreamble = "Fill each field from the input with a value of its type. Text copies a span of the input. Numbers, dates, times, datetimes, and durations are read from the input or worked out from it. A list holds every matching value in input order. A field is not stated when the input does not determine it. Estimates predict a value inside the declared range."
-	systemPrefix   = "<|im_start|>system\n" + systemPreamble + "\nFields:\n"
-	userPrefix     = "<|im_end|>\n<|im_start|>user\n"
-	assistSuffix   = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n"
-	answerCue      = "\nAnswer:"
-	slotText       = "_"
-	queryTokensCap = 256
-	slotCueCap     = 32
-	minInputTokens = 16
+	systemPreamble         = "Fill each field from the input with a value of its type. Text copies a span of the input. Numbers, dates, times, datetimes, and durations are read from the input or worked out from it. A list holds every matching value in input order. A field is not stated when the input does not determine it. Estimates predict a value inside the declared range."
+	evidenceSystemPreamble = "Fill each field with a value of its type, following its instructions and the question's scope. For document-specific extraction, use the supplied input and return not stated when the requested information is missing. Preserve exact text, names and numbers unless normalization or a derived answer is requested. General factual questions may use reliable prior knowledge unless the instructions restrict answers to the supplied evidence; return not stated when the answer cannot be determined reliably. A list holds every matching item in the requested order, including repeated items. Estimates and forecasts predict distributions over the declared range and supported below-range or above-range outcomes. Follow the requested units, time intervals and horizons."
+	systemPrefix           = "<|im_start|>system\n" + systemPreamble + "\nFields:\n"
+	evidenceSystemPrefix   = "<|im_start|>system\n" + evidenceSystemPreamble + "\nFields:\n"
+	userPrefix             = "<|im_end|>\n<|im_start|>user\n"
+	assistSuffix           = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n"
+	answerCue              = "\nAnswer:"
+	slotText               = "_"
+	queryTokensCap         = 256
+	slotCueCap             = 32
+	minInputTokens         = 16
 )
 
 var slotCounts = map[string]int{
@@ -73,6 +75,10 @@ func (s FieldSpec) EffectiveNullThreshold() float64 {
 
 // FormatFieldLine formats the schema/query description line matching clairic_runtime/schema.py:field_line.
 func FormatFieldLine(name string, s FieldSpec) string {
+	return formatFieldLine(name, s, false)
+}
+
+func formatFieldLine(name string, s FieldSpec, preserveInstructions bool) string {
 	unit := strings.TrimSpace(s.Unit)
 	var head string
 	switch s.Type {
@@ -111,7 +117,10 @@ func FormatFieldLine(name string, s FieldSpec) string {
 		}
 		head = s.Type + opts + unitParen(unit)
 	}
-	instr := strings.Join(strings.Fields(s.Instructions), " ")
+	instr := s.Instructions
+	if !preserveInstructions {
+		instr = strings.Join(strings.Fields(instr), " ")
+	}
 	if instr != "" {
 		return fmt.Sprintf("%s: %s. %s", name, head, instr)
 	}
@@ -177,6 +186,7 @@ type EncodedPrompt struct {
 }
 
 // EncodePrompt encodes a Clairic extraction prompt and builds Views for Head.ForwardStates.
+// When answerSlots is true, uses evidence-v1 construction (EVIDENCE_SYSTEM_PREAMBLE + text_answer_slots).
 // mediaIDs may be nil for text-only requests; when non-empty, mediaIDs are inserted before the input text.
 func EncodePrompt(tok Tokenizer, state string, fieldNames []string, fields map[string]FieldSpec, refDate string, mediaIDs []int, maxLength int, answerSlots bool) (*EncodedPrompt, error) {
 	if len(fieldNames) == 0 {
@@ -185,10 +195,15 @@ func EncodePrompt(tok Tokenizer, state string, fieldNames []string, fields map[s
 	if maxLength <= 0 {
 		maxLength = 8192
 	}
-	ids := append([]int(nil), encTok(tok, systemPrefix)...)
+	completeField := answerSlots
+	prefix := systemPrefix
+	if completeField {
+		prefix = evidenceSystemPrefix
+	}
+	ids := append([]int(nil), encTok(tok, prefix)...)
 	for _, name := range fieldNames {
 		spec := fields[name]
-		ids = append(ids, encTok(tok, "- "+FormatFieldLine(name, spec)+"\n")...)
+		ids = append(ids, encTok(tok, "- "+formatFieldLine(name, spec, completeField)+"\n")...)
 	}
 	if refDate != "" {
 		ids = append(ids, encTok(tok, "Reference date: "+refDate+"\n")...)
@@ -209,8 +224,8 @@ func EncodePrompt(tok Tokenizer, state string, fieldNames []string, fields map[s
 	qTotal := 0
 	for i, name := range fieldNames {
 		spec := fields[name]
-		line := encTok(tok, "\n"+FormatFieldLine(name, spec))
-		if len(line) > queryTokensCap {
+		line := encTok(tok, "\n"+formatFieldLine(name, spec, completeField))
+		if !completeField && len(line) > queryTokensCap {
 			line = line[:queryTokensCap]
 		}
 		b := append([]int(nil), line...)
@@ -231,7 +246,7 @@ func EncodePrompt(tok Tokenizer, state string, fieldNames []string, fields map[s
 
 	var slotBlocks [][]int
 	slotTotal := 0
-	if answerSlots && len(mediaIDs) > 0 {
+	if answerSlots {
 		slotID := encTok(tok, slotText)
 		if len(slotID) != 1 {
 			return nil, fmt.Errorf("clairic: answer slot token %q encoded to %d ids, want 1", slotText, len(slotID))
@@ -244,7 +259,7 @@ func EncodePrompt(tok Tokenizer, state string, fieldNames []string, fields map[s
 				continue
 			}
 			cue := encTok(tok, "\n"+name+":")
-			if len(cue) > slotCueCap {
+			if !completeField && len(cue) > slotCueCap {
 				cue = cue[:slotCueCap]
 			}
 			sb := make([]int, 0, len(cue)+cnt)
