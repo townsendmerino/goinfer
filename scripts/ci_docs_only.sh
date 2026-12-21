@@ -49,9 +49,9 @@ set -u
 
 read_re='ReadFile|ReadAll|Open\(|OpenFile|Stat\(|Lstat\(|ReadDir|WalkDir|Glob\(|filepath\.Join|path\.Join|go:embed|Path'
 
-# read_by_go PATH -> exit 0 if some non-vendor, read-shaped Go line names PATH (repo-relative): the path itself, or each of
+# read_by_go_one PATH -> exit 0 if some non-vendor, read-shaped Go line names PATH (repo-relative): the path itself, or each of
 # its components as a quoted literal, in order.
-read_by_go() {
+read_by_go_one() {
   local path="$1" base comps re c
   base="$(basename "$path")"
   re=""
@@ -60,6 +60,29 @@ read_by_go() {
     re="${re:+$re.*}\"$(printf '%s' "$c" | sed 's/[][\.*^$+?(){}|]/\\&/g')\""
   done
   git grep -F -e "$base" -- '*.go' ':!vendor' 2>/dev/null | grep -E "$read_re" | grep -qE -e "$(printf '%s' "$path" | sed 's/[][\.*^$+?(){}|]/\\&/g')" -e "$re"
+}
+
+# read_by_go PATH -> exit 0 if Go code reads PATH directly or through a symlink resolving to PATH.
+read_by_go() {
+  local path="$1" mode link target resolved
+  read_by_go_one "$path" && return 0
+  while IFS=$'\t' read -r mode link; do
+    [ -n "$link" ] || continue
+    if [ -L "$link" ]; then
+      target="$(readlink "$link" 2>/dev/null)" || continue
+    else
+      case "$mode" in 120000\ *) ;; *) continue ;; esac
+      target="$(git cat-file -p "HEAD:$link" 2>/dev/null)" || continue
+    fi
+    case "$link" in
+      */*) resolved="${link%/*}/$target" ;;
+      *)   resolved="$target" ;;
+    esac
+    if [ "$resolved" = "$path" ] && read_by_go_one "$link"; then
+      return 0
+    fi
+  done <<<"$( { git ls-files -s 2>/dev/null; find . -maxdepth 3 -type l 2>/dev/null | sed 's|^\./|120000 -\t|'; } )"
+  return 1
 }
 
 selfcheck() {
@@ -95,7 +118,7 @@ class_of() {
   esac
   [ "$WIDE" = 1 ] || { echo code; return; }
   case "$1" in
-    README.md) echo code ;;
+    README.md|AGENTS.md|CLAUDE.md) echo code ;;
     changelog.d/*) echo docs ;;
     apps/site/cmd/*|apps/site/*.go|apps/site/go.mod|apps/site/go.sum|apps/site/wrangler.jsonc) echo code ;;
     apps/site/*) echo docs ;;

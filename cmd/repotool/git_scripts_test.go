@@ -89,6 +89,11 @@ func TestCIDocsOnly(t *testing.T) {
 			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 				t.Fatal(err)
 			}
+			if fi, err := os.Lstat(full); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+				if err := os.Remove(full); err != nil {
+					t.Fatal(err)
+				}
+			}
 			f, err := os.OpenFile(full, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 			if err != nil {
 				t.Fatal(err)
@@ -176,7 +181,7 @@ func TestCIDocsOnly(t *testing.T) {
 			}
 		}
 		for _, path := range []string{
-			"README.md", "CHANGELOG.md", "CLAUDE.md", "apps/site/data/claims.json", "docs/env-vars.md",
+			"README.md", "CHANGELOG.md", "AGENTS.md", "CLAUDE.md", "apps/site/data/claims.json", "docs/env-vars.md",
 			"decoder/doc.go", "scripts/readme_smoke.sh", ".github/workflows/ci.yml", "testdata/env_reads.txt",
 		} {
 			if got := cls(map[string]string{path: "\n"}, nil); got != "full" {
