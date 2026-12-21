@@ -69,15 +69,22 @@ STAMP=$(date +%Y%m%dT%H%M%S)
 check_void_gate() {
   local step=$1 ckpt=$2
   local need_mib=$(( $(stat -f %z "$ckpt") / 1048576 + 2048 ))
-  local free_mib=$(( $("$HM" -reclaimable) / 1048576 ))
-  local la
-  la=$(sysctl -n vm.loadavg | awk '{print $2}')
-  echo "== void-rule check ($step) $(ts): load_1m=$la (cap 4.0) reclaimable=${free_mib}MiB (need ${need_mib}MiB)"
-  if awk -v l="$la" 'BEGIN{exit !(l>=4.0)}' || [ "$free_mib" -lt "$need_mib" ]; then
-    echo "REFUSED ($step): heavy-load void gate not met (load_1m=$la, reclaimable=${free_mib}MiB < ${need_mib}MiB)"
-    return 75
-  fi
-  return 0
+  local waited=0 free_mib la
+  while :; do
+    free_mib=$(( $("$HM" -reclaimable) / 1048576 ))
+    la=$(sysctl -n vm.loadavg | awk '{print $2}')
+    if awk -v l="$la" 'BEGIN{exit !(l<4.0)}' && [ "$free_mib" -ge "$need_mib" ]; then
+      echo "== void-rule check ($step) $(ts): load_1m=$la (cap 4.0) reclaimable=${free_mib}MiB (need ${need_mib}MiB) OK"
+      return 0
+    fi
+    if [ "$waited" -ge 420 ]; then
+      echo "REFUSED ($step) $(ts): heavy-load void gate not met after ${waited}s (load_1m=$la, reclaimable=${free_mib}MiB < ${need_mib}MiB)"
+      return 75
+    fi
+    echo "== void-rule settle ($step) $(ts): load_1m=$la (cap 4.0) reclaimable=${free_mib}MiB (need ${need_mib}MiB); waiting (${waited}/420s)"
+    sleep 15
+    waited=$((waited + 15))
+  done
 }
 
 run_step() {
@@ -96,20 +103,25 @@ run_step() {
   return "$rc"
 }
 
+STEPS=${STEPS:-qwen phi3}
 rc=0
-run_step qwen "$P15" \
-  -models 0.5B,1.5B \
-  -engines goinfer,ollama,llamacpp \
-  -backend cpu \
-  -prefill-depths 128,256,512,3900 \
-  -decode-depths 128,3900 || rc=$?
+if [[ " $STEPS " == *" qwen "* ]]; then
+  run_step qwen "$P15" \
+    -models 0.5B,1.5B \
+    -engines goinfer,ollama,llamacpp \
+    -backend cpu \
+    -prefill-depths 128,256,512,3900 \
+    -decode-depths 128,3900 || rc=$?
+fi
 
-run_step phi3 "$PPHI" \
-  -models phi3-mini \
-  -engines goinfer,ollama,llamacpp \
-  -backend cpu \
-  -prefill-depths 128,256,512 \
-  -decode-depths 128 || rc=$?
+if [[ " $STEPS " == *" phi3 "* ]]; then
+  run_step phi3 "$PPHI" \
+    -models phi3-mini \
+    -engines goinfer,ollama,llamacpp \
+    -backend cpu \
+    -prefill-depths 128,256,512 \
+    -decode-depths 128 || rc=$?
+fi
 
 echo "finished    $(ts) rc=$rc" | tee -a "$LOG/provenance-cpu-$STAMP.txt"
 exit "$rc"
