@@ -1,5 +1,3 @@
-//go:build cuda
-
 package gpudev
 
 import "testing"
