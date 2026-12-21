@@ -23,6 +23,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/stores"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/towerload"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/wirecore"
+	"github.com/townsendmerino/goinfer/internal/clairic"
 	"github.com/townsendmerino/goinfer/internal/clef"
 	"github.com/townsendmerino/goinfer/internal/cost"
 	"github.com/townsendmerino/goinfer/internal/deberta"
@@ -67,6 +68,7 @@ type modelCaches struct {
 type decisionState struct {
 	head        *decide.Head            // trained decision head (Route B), nil for label scoring
 	clef        *clef.Model             // Clef joint-head model (Route C), set when model dir has joint_head.safetensors
+	clairic     *clairic.Model          // Clairic typed-extraction head model, set when model dir has clair_head.safetensors
 	nemotron    *nemotrondecision.Model // Nemotron 3.5 Decision bidirectional model, set when model dir has decision.json + decision_template.jinja
 	modernbert  *modernbert.Model       // ModernBERT cross-encoder reranker, set when model dir has model_type "modernbert"
 	deberta     *deberta.Model          // DeBERTa-v2/v3 cross-encoder reranker, set when model dir has model_type "deberta-v2"
