@@ -9,7 +9,7 @@ package gateidentity
 //   - the run used real checkpoints, not the tiny fixtures (a tiny fixture cannot reach the shape-dependent kernel
 //     paths a released checkpoint does);
 //   - the backend is the CPU, and the inner method is one the CPU reference carries (full-forward-oracle, weightDiff,
-//     shared-path). A real-model-oracle row validated a GPU-resident path, which only that backend can inherit;
+//     layer-slice, shared-path). A real-model-oracle row validated a GPU-resident path, which only that backend can inherit;
 //   - this machine's arch is the arch the row was validated on (the CPU reference is bit-identical within an arch, not
 //     across);
 //   - <old-rev> is the row's validated_at, and <new-rev> is HEAD (the merge stamps HEAD);

@@ -12,6 +12,7 @@ func TestIdentityInheritedMethod(t *testing.T) {
 	}{
 		{"identity-inherited (full-forward-oracle @ 310a2e44)", true, true, "full-forward-oracle", "310a2e44"},
 		{"identity-inherited (real-model-oracle @ abc1234)", true, true, "real-model-oracle", "abc1234"},
+		{"identity-inherited (layer-slice @ abc1234)", true, true, "layer-slice", "abc1234"},
 		{"identity-inherited (shared-path (via deepseek_v3) @ 0b74e671)", true, true, "shared-path (via deepseek_v3)", "0b74e671"},
 		{"identity-inherited (tiny-golden @ 310a2e44)", false, true, "tiny-golden", "310a2e44"},
 		{"identity-inherited (full-forward-oracle)", false, false, "", ""},

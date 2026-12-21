@@ -1,0 +1,24 @@
+{
+ "meta": {
+  "prompt": "The capital of France is",
+  "prompt_ids": [
+   785,
+   6722,
+   315,
+   9625,
+   374
+  ],
+  "vocab_size": 151936,
+  "note": "Qwen-1_8B released checkpoint, refforward float64 oracle (ids are whole-word tiktoken ranks)"
+ },
+ "key_order": [
+  "note",
+  "prompt",
+  "prompt_ids",
+  "argmax",
+  "vocab_size",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ]
+}

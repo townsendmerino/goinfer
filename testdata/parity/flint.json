@@ -16,12 +16,12 @@
     "testdata/flint-tiny"
   ],
   "deps_hash": "sha256:f483209316a3fce8aa5464132f162e620cb6ca5a926b2ef33288bb08774724ce",
-  "status": "experimental",
-  "validated_at": "9982a0e8b",
-  "date": "2026-12-15",
-  "reference": "HF f32 (FlintForCausalLM tiny + window-513 boundary golden from transformers 0ea108daf169 (PR #49824), installed from GitHub at that commit (5.21.0.dev0) with torch 2.14.0; head_dim 32 decoupled from hidden/heads 16 by scripts/pin_tiny_head_dim.py)",
+  "status": "validated",
+  "validated_at": "a57b1a5d1",
+  "date": "2026-12-20",
+  "reference": "HF f32 (RecursiveSI/flint 3-layer BF16 slice: layers 0-1 dense full/NoPE + layer 2 256-expert sliding-window MoE with attention sinks, transformers FlintForCausalLM float32, f32 CPU)",
   "machine": "darwin-arm64",
-  "method": "tiny-golden",
+  "method": "layer-slice",
   "metrics": {
     "argmax_pct": 100.0,
     "cosine_min": 1.0,

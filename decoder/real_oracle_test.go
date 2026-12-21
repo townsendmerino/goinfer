@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
+	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
 // realLogitOracle loads ckpt at int8, replays the golden's prompt ids, and gates
@@ -109,6 +110,99 @@ func realLogitOracleQuant(t *testing.T, ckpt, golden, wantArch, family, referenc
 		}
 	}
 	emitParityRow(t, family, "real-model-oracle", reference, 100.0, float64(cos), float64(cos))
+}
+
+// realF32Oracle is the f32 counterpart of realLogitOracle for a released checkpoint small enough to load at f32 beside its
+// refforward float64 golden: argmax, last-logit cosine at the 0.9999 bar the sub-2B f32 gates hold, and the greedy
+// continuation, then a full-forward-oracle row. ResidentContext is pinned to the prompt, so a long declared context does
+// not size the KV cache.
+func realF32Oracle(t *testing.T, ckpt, golden, wantArch, family, reference string) {
+	t.Helper()
+	raw, err := readGolden(golden)
+	if err != nil {
+		t.Skipf("no golden (%v) — go generate -tags realckpt -run refforward ./decoder/", err)
+	}
+	var g struct {
+		PromptIDs       []int     `json:"prompt_ids"`
+		Argmax          int       `json:"argmax"`
+		LastLogits      []float32 `json:"last_logits"`
+		NNew            int       `json:"n_new"`
+		ContinuationIDs []int     `json:"continuation_ids"`
+	}
+	if err := json.Unmarshal(raw, &g); err != nil {
+		t.Fatalf("parse golden: %v", err)
+	}
+	m, err := Load(ckpt, Options{ResidentContext: len(g.PromptIDs) + g.NNew + 8})
+	if errors.Is(err, ErrWontFitResident) {
+		t.Skipf("fit-guard declined on this box: %v", err)
+	}
+	if err != nil {
+		t.Fatalf("Load(%s): %v", ckpt, err)
+	}
+	defer m.Close()
+	if m.w.Arch.Name != wantArch {
+		t.Fatalf("arch = %q, want %s", m.w.Arch.Name, wantArch)
+	}
+	cache := m.NewCache(len(g.PromptIDs) + g.NNew)
+	var logits []float32
+	for _, id := range g.PromptIDs {
+		if logits, err = m.forward(id, cache); err != nil {
+			t.Fatalf("forward: %v", err)
+		}
+	}
+	gotArg := sampling.Argmax(logits)
+	cos := logitCosine(logits, g.LastLogits)
+	t.Logf("%s parity: argmax got=%d want=%d | logit cosine=%.6f", family, gotArg, g.Argmax, cos)
+	if gotArg != g.Argmax {
+		t.Errorf("last argmax = %d, want %d", gotArg, g.Argmax)
+	}
+	if cos < 0.9999 {
+		t.Errorf("last-logit cosine %.6f < 0.9999", cos)
+	}
+	got := make([]int, 0, g.NNew)
+	for range g.NNew {
+		id := sampling.Argmax(logits)
+		got = append(got, id)
+		if logits, err = m.forward(id, cache); err != nil {
+			t.Fatalf("continuation forward: %v", err)
+		}
+	}
+	t.Logf("%s continuation got=%v want=%v", family, got, g.ContinuationIDs)
+	for i := range g.ContinuationIDs {
+		if got[i] != g.ContinuationIDs[i] {
+			t.Errorf("continuation[%d] = %d, want %d", i, got[i], g.ContinuationIDs[i])
+			break
+		}
+	}
+	emitParityRow(t, family, "full-forward-oracle", reference, 100.0, float64(cos), float64(cos))
+}
+
+// TestGPTBigCodeReal_gate checks bigcode/gpt_bigcode-santacoder (1.1B, multi-query attention) at f32.
+func TestGPTBigCodeReal_gate(t *testing.T) {
+	testgate.RequireHeavy(t)
+	realF32Oracle(t, assetPath(t, "GOINFER_SANTACODER"), "../testdata/gpt_bigcode_real_golden.json.gz", "gpt_bigcode", "gpt_bigcode",
+		"refforward v0.22.0 float64 (bigcode/gpt_bigcode-santacoder, GPTBigCodeForCausalLM)")
+}
+
+// TestQwen1Real_gate checks Qwen/Qwen-1_8B (QWenLMHeadModel, first-generation Qwen) at f32.
+func TestQwen1Real_gate(t *testing.T) {
+	testgate.RequireHeavy(t)
+	realF32Oracle(t, assetPath(t, "GOINFER_QWEN1_1_8B"), "../testdata/qwen1_real_golden.json.gz", "qwen", "qwen",
+		"refforward v0.22.0 float64 (Qwen/Qwen-1_8B, QWenLMHeadModel)")
+}
+
+// TestLlamaNSAReal_gate checks zen-E/NSA-1B (LlamaNSAForCausalLM) at f32.
+func TestLlamaNSAReal_gate(t *testing.T) {
+	testgate.RequireHeavy(t)
+	realF32Oracle(t, assetPath(t, "GOINFER_NSA_1B"), "../testdata/llama_nsa_real_golden.json.gz", "llama-nsa", "llama-nsa",
+		"refforward v0.24.0 float64 (zen-E/NSA-1B, LlamaNSAForCausalLM)")
+}
+
+// TestHeliumReal_gate checks kyutai/helium-1-preview-2b (HeliumForCausalLM) at f32.
+func TestHeliumReal_gate(t *testing.T) {
+	testgate.RequireHeavy(t)
+	realF32Oracle(t, assetPath(t, "GOINFER_HELIUM_2B"), "../testdata/helium_real_golden.json.gz", "helium", "helium",
+		"refforward v0.26.0 float64 (kyutai/helium-1-preview-2b, HeliumForCausalLM)")
 }
 
 // oracleCosFloor is the last-logit cosine bar for a T3 real-model oracle, BY PRECISION. int4 is a coarser grid than int8, so
