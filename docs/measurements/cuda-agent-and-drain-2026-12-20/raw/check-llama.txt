@@ -1,0 +1,18 @@
+goinfer check → http://127.0.0.1:18440
+
+models list ...............  ok    1 model · cuda-resident (q4k)
+chat, streamed ............  ok    TTFT 0.04s · 308.3 tok/s · usage present
+tools, OpenAI .............  ok    call get_weather({"city": "Paris"}) → result → answer in 2 turns
+tools, harness-scale ......  skip  model did not call the tool under a harness-scale (12-tool) schema — no tool call: the model wrote a call to "get_weather" as text (finish_reason="length")
+tools, harness, Messages ..  skip  model did not call the tool under a harness-scale (12-tool) schema on /v1/messages (stop_reason="max_tokens") — too small for tool use, or its template has no tool section
+tools, selection ..........  FAIL  0 of 4 jobs got the right call among 11 tools; for edit_file: wrote a call to "edit_file" as text; for read_file: wrote a call to "read_file" as text; for grep: no call (finish_reason="length", replied "<|python_tag|>{\"function\":{\"description\"…"); for run_command: wrote a call to "run_command" as text
+tools, forced call ........  ok    forced_tool_call grammar: call edit_file({"path": "calc/add.go", "old_str…) among 11 tools
+tools, agent request ......  FAIL  no tool call for a request built from opencode v2.5.1's source (4355 prompt tokens, 12 tools, a task that names no tool): finish_reason="length", replied "Here's the updated function that includes the `edit` and `subagent` tools:  ```j…"; the model replied with a markdown-fenced block and no call: "{\"function\":{\"description\":\"Edit the con…"
+structured output .........  ok    {"type":"integer"} → 366
+stop sequences ............  ok    not leaked · finish_reason="stop"
+count_tokens ..............  ok    50 tokens, matches usage
+shared preamble reused ....  ok    reused 960 of 1787 prompt tokens (own 0, shared 960, host 0); kv_share "on"
+vision ....................  skip  no vision tower loaded (start the server with --vision <dir> to check this row)
+long prompt (~2000 words) .  ok    TTFT 0.28s · 298.1 tok/s · usage present
+
+2 of 14 checks FAILED

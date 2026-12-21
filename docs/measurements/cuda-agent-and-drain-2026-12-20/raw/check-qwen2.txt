@@ -1,0 +1,18 @@
+goinfer check → http://127.0.0.1:18440
+
+models list ...............  ok    1 model · cuda-resident (q4k)
+chat, streamed ............  ok    TTFT 0.16s · 82.3 tok/s · usage present
+tools, OpenAI .............  ok    call get_weather({"city": "Paris"}) → result → answer in 2 turns
+tools, harness-scale ......  ok    call get_weather({"city": "Paris"}) among 12 tools, from a short request that names the tool
+tools, harness, Messages ..  ok    call get_weather({"city":"Paris"}) among 12 tools, from a short request that names the tool
+tools, selection ..........  ok    4 of 4 jobs got the right call among 11 tools, arguments valid; the requests are short and name no tool
+tools, forced call ........  ok    forced_tool_call grammar: call edit_file({"new_string": "return a + b", "…) among 11 tools
+tools, agent request ......  FAIL  no tool call for a request built from opencode v2.5.1's source (4415 prompt tokens, 12 tools, a task that names no tool): finish_reason="stop", replied "It seems like you want to fix an issue with addition and subtraction operations.…"
+structured output .........  ok    {"type":"integer"} → 366
+stop sequences ............  ok    not leaked · finish_reason="stop"
+count_tokens ..............  ok    44 tokens, matches usage
+shared preamble reused ....  ok    reused 960 of 1766 prompt tokens (own 0, shared 960, host 0); kv_share "on"
+vision ....................  skip  no vision tower loaded (start the server with --vision <dir> to check this row)
+long prompt (~2000 words) .  ok    TTFT 1.27s · usage present
+
+1 of 14 checks FAILED

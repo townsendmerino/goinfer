@@ -28,6 +28,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/decide"
 	"github.com/townsendmerino/goinfer/internal/modernbert"
 	"github.com/townsendmerino/goinfer/internal/nemotrondecision"
+	"github.com/townsendmerino/goinfer/internal/runtime/mtp"
 	samplingp "github.com/townsendmerino/goinfer/internal/runtime/sampling"
 	"github.com/townsendmerino/goinfer/internal/runtime/scheduler"
 	"github.com/townsendmerino/goinfer/tokenizer"
@@ -100,6 +101,7 @@ type modelSpecConfig struct {
 	grammarSpec  bool   // grammar-fused speculation is in use on a session, which needs less of the model than n-gram does
 	specAdaptive bool
 	blockSpec    blockDrafter
+	mtpHead      *mtp.Head
 	sampling     *decoder.RecommendedSampling
 }
 

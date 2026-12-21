@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -21,6 +22,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/modernbert"
 	"github.com/townsendmerino/goinfer/internal/nemotrondecision"
 	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
+	"github.com/townsendmerino/goinfer/internal/runtime/mtp"
 	"github.com/townsendmerino/goinfer/internal/runtime/scheduler"
 	"github.com/townsendmerino/goinfer/pull"
 )
@@ -197,6 +199,14 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 	if cfg.spec == "ngram" {
 		if err := model.SpecDecodeConflict(); err != nil {
 			return nil, fmt.Errorf("--spec ngram: %w", err)
+		}
+	}
+	if lm.blockSpec == nil && (cfg.spec == "mtp" || cfg.spec == "ngram") {
+		if fi, statErr := os.Stat(spec.path); statErr == nil && fi.IsDir() {
+			if head, mtpErr := mtp.Open(spec.path, model.Weights().Arch); mtpErr == nil {
+				lm.mtpHead = head
+				log.Printf("mtp: attached built-in %s draft head for %q", head.Kind(), name)
+			}
 		}
 	}
 	lm.decideSpec(cfg.spec == "ngram")
