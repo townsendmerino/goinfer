@@ -1604,6 +1604,7 @@
       "internal/embedders",
       "internal/guard/servecheck",
       "internal/guard/swapguard",
+      "internal/modernbert",
       "internal/nemotrondecision",
       "internal/runtime/mem",
       "internal/runtime/modelload",
@@ -1831,6 +1832,9 @@
       "decoder",
       "internal/runtime/logs",
       "internal/runtime/mem/probe"
+    ],
+    "internal/modernbert": [
+      "tokenizer"
     ],
     "internal/nemotrondecision": [
       "decoder",

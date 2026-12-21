@@ -18,6 +18,7 @@ import (
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/clef"
 	"github.com/townsendmerino/goinfer/internal/codec"
+	"github.com/townsendmerino/goinfer/internal/modernbert"
 	"github.com/townsendmerino/goinfer/internal/nemotrondecision"
 	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
 	"github.com/townsendmerino/goinfer/internal/runtime/scheduler"
@@ -90,6 +91,9 @@ func servedNameFor(path string) string {
 // and returns it as a *loadedModel. The served name is the spec's name=, else (a
 // single unnamed --model) --served-model-name, else the file/dir basename.
 func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel, error) {
+	if modernbert.IsModernBERT(spec.path) {
+		return loadModernBERT(spec, cfg)
+	}
 	// Resolve this model's knobs (per-model overrides over server-global defaults)
 	// and reject invalid enums up front.
 	opts := spec.options(&cfg)
@@ -271,6 +275,35 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 	spec.name = name
 	lm.residence.reload = func(ctx context.Context) (*loadedModel, error) { return loadDecoder(ctx, spec, cfg) }
 	loaded = true
+	return lm, nil
+}
+
+// loadModernBERT loads a ModernBERT sequence-classification / cross-encoder checkpoint for POST /v1/rerank.
+func loadModernBERT(spec modelSpec, cfg config) (*loadedModel, error) {
+	t0 := time.Now()
+	mb, err := modernbert.Load(spec.path)
+	if err != nil {
+		return nil, fmt.Errorf("--model %q: %w", spec.path, err)
+	}
+	name := spec.name
+	if name == "" {
+		if len(cfg.models) == 1 && cfg.name != "" {
+			name = cfg.name
+		} else {
+			name = servedNameFor(spec.path)
+		}
+	}
+	lm := &loadedModel{
+		decisions:     decisionState{modernbert: mb},
+		modelIdentity: modelIdentity{tk: mb.Tokenizer(), closer: mb, vocab: mb.Cfg.VocabSize, name: name, fp: modelFingerprint(spec.path, "f32"), source: spec.path},
+	}
+	if cfg.maxQueue > 0 {
+		lm.queue = scheduler.NewQueue(1, cfg.maxQueue)
+	}
+	spec.name = name
+	lm.residence.reload = func(ctx context.Context) (*loadedModel, error) { return loadModernBERT(spec, cfg) }
+	fmt.Fprintf(os.Stderr, "loaded %q: %d-layer modernbert cross-encoder (hidden %d, max_pos %d, pool %s) in %s [POST /v1/rerank]\n",
+		name, mb.Cfg.NumHiddenLayers, mb.Cfg.HiddenSize, mb.Cfg.MaxPositionEmbeddings, mb.Cfg.ClassifierPooling, time.Since(t0).Round(time.Millisecond))
 	return lm, nil
 }
 

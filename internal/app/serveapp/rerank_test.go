@@ -2,6 +2,7 @@ package serveapp
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -263,3 +264,154 @@ func (rerankTok) EncodePlain(s string) ([]int, error) {
 	return map[string][]int{"yes": {0}, "no": {1}}[s], nil
 }
 func (rerankTok) EncodeChatSystem(string, string) ([]int, error) { return []int{1, 2, 3}, nil }
+
+// tinyModernBERTCheckpoint writes a 1-layer ModernBERT cross-encoder checkpoint with a tiny vocab.
+func tinyModernBERTCheckpoint(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	const (
+		vocab = 11
+		h     = 4
+		inter = 4
+	)
+	cfg := `{
+  "model_type": "modernbert",
+  "architectures": ["ModernBertForSequenceClassification"],
+  "hidden_size": 4,
+  "intermediate_size": 4,
+  "num_hidden_layers": 1,
+  "num_attention_heads": 2,
+  "vocab_size": 11,
+  "max_position_embeddings": 64,
+  "cls_token_id": 1,
+  "sep_token_id": 2,
+  "pad_token_id": 0,
+  "classifier_pooling": "cls",
+  "global_attn_every_n_layers": 3,
+  "local_attention": 16,
+  "global_rope_theta": 160000.0,
+  "local_rope_theta": 10000.0,
+  "norm_eps": 1e-5
+}`
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tokJSON := `{
+  "version": "1.0",
+  "added_tokens": [
+    {"id": 0, "content": "[PAD]", "special": true},
+    {"id": 1, "content": "[CLS]", "special": true},
+    {"id": 2, "content": "[SEP]", "special": true}
+  ],
+  "normalizer": null,
+  "pre_tokenizer": {"type": "WhitespaceSplit"},
+  "model": {
+    "type": "BPE",
+    "vocab": {"[PAD]": 0, "[CLS]": 1, "[SEP]": 2, "q": 3, "a": 4, "b": 5, "c": 6, "<unk>": 7, "<bos>": 8, "<eos>": 9, "qa": 10},
+    "merges": ["q a"]
+  }
+}`
+	if err := os.WriteFile(filepath.Join(dir, "tokenizer.json"), []byte(tokJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	type tensorSpec struct {
+		name  string
+		shape []int
+		data  []float32
+	}
+	ones := func(n int) []float32 {
+		s := make([]float32, n)
+		for i := range s {
+			s[i] = 1
+		}
+		return s
+	}
+	fill := func(n int, v float32) []float32 {
+		s := make([]float32, n)
+		for i := range s {
+			s[i] = v
+		}
+		return s
+	}
+	tokEmb := make([]float32, vocab*h)
+	for i := range tokEmb {
+		tokEmb[i] = float32((i%vocab)+1) * 0.1
+	}
+	specs := []tensorSpec{
+		{"model.embeddings.tok_embeddings.weight", []int{vocab, h}, tokEmb},
+		{"model.embeddings.norm.weight", []int{h}, ones(h)},
+		{"model.layers.0.attn.Wqkv.weight", []int{3 * h, h}, fill(3*h*h, 0.05)},
+		{"model.layers.0.attn.Wo.weight", []int{h, h}, fill(h*h, 0.05)},
+		{"model.layers.0.mlp_norm.weight", []int{h}, ones(h)},
+		{"model.layers.0.mlp.Wi.weight", []int{2 * inter, h}, fill(2*inter*h, 0.05)},
+		{"model.layers.0.mlp.Wo.weight", []int{h, inter}, fill(h*inter, 0.05)},
+		{"model.final_norm.weight", []int{h}, ones(h)},
+		{"head.dense.weight", []int{h, h}, fill(h*h, 0.1)},
+		{"head.norm.weight", []int{h}, ones(h)},
+		{"classifier.weight", []int{1, h}, []float32{0.5, -0.25, 0.3, 0.1}},
+		{"classifier.bias", []int{1}, []float32{0.2}},
+	}
+	header := map[string]any{}
+	var body []byte
+	for _, ts := range specs {
+		start := len(body)
+		for _, v := range ts.data {
+			var b [4]byte
+			binary.LittleEndian.PutUint32(b[:], math.Float32bits(v))
+			body = append(body, b[:]...)
+		}
+		header[ts.name] = map[string]any{
+			"dtype":        "F32",
+			"shape":        ts.shape,
+			"data_offsets": []int{start, len(body)},
+		}
+	}
+	hb, err := json.Marshal(header)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []byte
+	var lb [8]byte
+	binary.LittleEndian.PutUint64(lb[:], uint64(len(hb)))
+	out = append(out, lb[:]...)
+	out = append(out, hb...)
+	out = append(out, body...)
+	if err := os.WriteFile(filepath.Join(dir, "model.safetensors"), out, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestRerank_modernBERT(t *testing.T) {
+	dir := tinyModernBERTCheckpoint(t)
+	h, closer, err := NewHandler([]string{"-model", "mb=" + dir})
+	if err != nil {
+		t.Fatalf("NewHandler: %v", err)
+	}
+	defer closer.Close()
+
+	rep := postRerank(t, h, `{"model":"mb","query":"q","documents":["a","b","c"],"top_n":2,"return_documents":true}`)
+	if rep.Model != "mb" {
+		t.Fatalf("model = %q, want mb", rep.Model)
+	}
+	if rep.Goinfer.Route != "modernbert-cross-encoder" {
+		t.Fatalf("route = %q, want modernbert-cross-encoder", rep.Goinfer.Route)
+	}
+	if len(rep.Results) != 2 {
+		t.Fatalf("len(results) = %d, want 2", len(rep.Results))
+	}
+	if rep.Results[0].Score < rep.Results[1].Score {
+		t.Fatalf("results not sorted descending: %v < %v", rep.Results[0].Score, rep.Results[1].Score)
+	}
+	for i, r := range rep.Results {
+		if r.Score <= 0 || r.Score >= 1 {
+			t.Fatalf("result[%d] score %v outside (0, 1)", i, r.Score)
+		}
+		if r.Document == nil || r.Document.Text == "" {
+			t.Fatalf("result[%d] missing document text", i)
+		}
+	}
+	if rep.Usage.Prompt != 15 || rep.Usage.Total != 15 {
+		t.Fatalf("usage = %+v, want 15 tokens (3 docs * 5 tokens each)", rep.Usage)
+	}
+}
