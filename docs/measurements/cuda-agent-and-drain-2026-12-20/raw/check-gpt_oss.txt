@@ -1,0 +1,18 @@
+goinfer check → http://127.0.0.1:18440
+
+models list ...............  ok    1 model · cuda-resident (int4)
+chat, streamed ............  ok    TTFT 1.88s · 32.2 tok/s · 27 of 29 tokens reasoning · usage present
+tools, OpenAI .............  ok    call get_weather({"city":"Paris"}) → result → answer in 2 turns
+tools, harness-scale ......  ok    call get_weather({"city":"Paris"}) among 12 tools, from a short request that names the tool
+tools, harness, Messages ..  ok    call get_weather({"city":"Paris"}) among 12 tools, from a short request that names the tool
+tools, selection ..........  FAIL  3 of 4 jobs got the right call among 11 tools; for grep: path is "./", want "internal"
+tools, forced call ........  ok    forced_tool_call grammar: call edit_file({"path":"calc/add.go","old_strin…) among 11 tools
+tools, agent request ......  skip  a request built from opencode v2.5.1's source (3689 tokens, 12 tools) would take at least 1m6s to read here (prefill 56 tok/s), over -agent-budget 1m0s; -agent-budget 0 runs it
+structured output .........  FAIL  {"type":"integer"} → 1, want 366 (truncated at the first complete digit? M-27)
+stop sequences ............  ok    not leaked · finish_reason="stop"
+count_tokens ..............  ok    82 tokens, matches usage
+shared preamble reused ....  skip  this load cannot share rows across conversations: none: one KV slot
+vision ....................  skip  no vision tower loaded (start the server with --vision <dir> to check this row)
+long prompt (~2000 words) .  ok    TTFT 20.67s · 33.3 tok/s · 5 of 5 tokens reasoning · usage present
+
+2 of 14 checks FAILED

@@ -1,0 +1,18 @@
+goinfer check → http://127.0.0.1:18440
+
+models list ...............  ok    1 model · cuda-resident (q4k)
+chat, streamed ............  ok    TTFT 0.11s · 70.8 tok/s · 35 of 44 tokens reasoning · usage present
+tools, OpenAI .............  ok    call get_weather({"city": "Paris"}) → result → answer in 2 turns
+tools, harness-scale ......  ok    call get_weather({"city": "Paris"}) among 12 tools, from a short request that names the tool
+tools, harness, Messages ..  ok    call get_weather({"city":"Paris"}) among 12 tools, from a short request that names the tool
+tools, selection ..........  ok    4 of 4 jobs got the right call among 11 tools, arguments valid; the requests are short and name no tool
+tools, forced call ........  ok    forced_tool_call grammar: call edit_file({"path": "calc/add.go", "old_str…) among 11 tools
+tools, agent request ......  FAIL  no tool call for a request built from opencode v2.5.1's source (4415 prompt tokens, 12 tools, a task that names no tool): finish_reason="stop", replied "The request \"Add subtracts. Fix it.\" is unclear. Could you please provide more c…"
+structured output .........  FAIL  {"type":"integer"} → 6666666666666666, want 366 (truncated at the first complete digit? M-27)
+stop sequences ............  ok    not leaked · finish_reason="stop"
+count_tokens ..............  ok    23 tokens, matches usage
+shared preamble reused ....  skip  this load cannot share rows across conversations: none: one KV slot
+vision ....................  skip  no vision tower loaded (start the server with --vision <dir> to check this row)
+long prompt (~2000 words) .  ok    TTFT 1.53s · 55.8 tok/s · 5 of 5 tokens reasoning · usage present
+
+2 of 14 checks FAILED
