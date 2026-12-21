@@ -257,7 +257,7 @@ var admissionGolden = map[string][]string{
 	"olmicro":           {"cuda", "metal", "webgpu"},
 	"muse_glimmer":      {"cuda", "metal", "webgpu"},
 	"muse_glimmer_text": {"cuda", "metal", "webgpu"},
-	"nanbeige":          {},
+	"nanbeige":          {"metal"},
 	"lfm2":              {"cuda", "metal", "webgpu"},
 	"inkling2_loop":     {"cuda", "metal"},           // CUDA and Metal implement OpInkling2; WebGPU declines it
 	"lfm2_vl":           {"cuda", "metal", "webgpu"}, // the same lfm2 decoder
