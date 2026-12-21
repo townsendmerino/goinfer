@@ -270,7 +270,8 @@ type Options struct {
 	// attnSoftcapOff drops the attention-score softcap, CPU and resident alike (SetAttnSoftcapOffForTest).
 	attnSoftcapOff bool
 	// moeSlowFloor, when positive, replaces the working-set floor this load's MoE refusal reads (SetMoESlowFloorForTest).
-	moeSlowFloor float64
+	moeSlowFloor  float64
+	keepGGUFPages bool // leaves Weights.GGUF's pages resident after a CUDA resident build (SetKeepGGUFPagesForTest)
 }
 
 // Validate checks the stringly-typed knobs against their allowed values, so an

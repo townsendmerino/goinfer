@@ -104,7 +104,7 @@ func SublayersOf(ops []Op, backend string) ([]SublayerSpan, error) {
 		var fs Sublayer
 		if ffn >= 0 {
 			var ok bool
-			if fs, ok = ffnSublayer(ops[ffn].FFN.Form); !ok {
+			if fs, ok = ffnSublayer(ops[ffn].FFN.Form, backend); !ok {
 				return nil, fmt.Errorf("operation %d (ffn) is the FFN form %v, which has no step on %s", ffn, ops[ffn].FFN.Form, backend)
 			}
 		}
@@ -134,12 +134,14 @@ func SublayersOf(ops []Op, backend string) ([]SublayerSpan, error) {
 }
 
 // ffnSublayer is the sublayer an FFN operation of form f is, and false for a form no sublayer kind computes.
-func ffnSublayer(f FFNForm) (Sublayer, bool) {
+func ffnSublayer(f FFNForm, backend string) (Sublayer, bool) {
 	switch f {
 	case FfnNonGated:
 		return SublayerNonGatedFFN, true
 	case FfnMoE, FfnGptOss:
 		return SublayerMoE, true
+	case FfnNemotronMoE:
+		return SublayerMoE, backend == "Metal"
 	case FfnGated, FfnGemma4Dense:
 		return SublayerDenseFFN, true
 	}
@@ -149,7 +151,7 @@ func ffnSublayer(f FFNForm) (Sublayer, bool) {
 // sublayerForms is the FFN forms each FFN step's block computes. CheckSublayerClaims reads it rather than ffnSublayer, so a form ffnSublayer
 // sends to the wrong step goes red.
 var sublayerForms = map[Sublayer][]FFNForm{
-	SublayerMoE:         {FfnMoE, FfnGptOss},
+	SublayerMoE:         {FfnMoE, FfnGptOss, FfnNemotronMoE},
 	SublayerNonGatedFFN: {FfnNonGated},
 	SublayerDenseFFN:    {FfnGated, FfnGemma4Dense},
 }

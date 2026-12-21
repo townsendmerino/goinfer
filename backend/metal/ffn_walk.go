@@ -103,11 +103,14 @@ func (r *resident) checkFFNWalk(L *residLayer, sp stepSpan, ops []program.Op) er
 		if fw.InputMode != program.FFNInNorm || fw.InputNorm.Form != program.NormRMS {
 			return fmt.Errorf("the %v step's input norm has form %v, want RMSNorm", st, fw.InputNorm.Form)
 		}
-		if fw.FFN.Form != program.FfnMoE && fw.FFN.Form != program.FfnGptOss {
-			return fmt.Errorf("the %v step's FFN form is %v, want MoE or gpt-oss MoE", st, fw.FFN.Form)
+		if fw.FFN.Form != program.FfnMoE && fw.FFN.Form != program.FfnGptOss && fw.FFN.Form != program.FfnNemotronMoE {
+			return fmt.Errorf("the %v step's FFN form is %v, want MoE, gpt-oss MoE, or Nemotron MoE", st, fw.FFN.Form)
 		}
 		if (fw.FFN.Form == program.FfnGptOss) != r.moe.isGptOss {
 			return fmt.Errorf("the %v step's FFN form is %v, and the build's gpt-oss router is %v", st, fw.FFN.Form, r.moe.isGptOss)
+		}
+		if (fw.FFN.Form == program.FfnNemotronMoE) != r.moe.isNemotron {
+			return fmt.Errorf("the %v step's FFN form is %v, and the build's Nemotron MoE flag is %v", st, fw.FFN.Form, r.moe.isNemotron)
 		}
 		if fw.OutMode != program.OutFusedResidual {
 			return fmt.Errorf("the %v step's output mode is %d, want fused residual", st, fw.OutMode)
@@ -239,7 +242,7 @@ func (r *resident) encodeFFNWalk(e *Encoder, st layerStep, l int, L *residLayer,
 			}
 		case program.OpFFN:
 			switch o.FFN.Form {
-			case program.FfnMoE, program.FfnGptOss:
+			case program.FfnMoE, program.FfnGptOss, program.FfnNemotronMoE:
 				r.encodeMoERouteForForm(e, L, o.FFN.Form)
 				r.encodeMoEExperts(e, L, x)
 				if r.moeCap.idx != (Buffer{}) {

@@ -427,6 +427,7 @@ func TestMetalTable_noOverclaim(t *testing.T) {
 		program.FfnNonGated:    {program.ActGeluTanh, program.ActSiLU, program.ActReLU2},
 		program.FfnMoE:         {program.ActSiLU, program.ActGeluTanh},
 		program.FfnGptOss:      {program.ActSiLU, program.ActGeluTanh},
+		program.FfnNemotronMoE: {program.ActReLU2},
 		program.FfnGemma4Dense: {program.ActSiLU, program.ActGeluTanh},
 	}
 	if len(m.FFN) != len(ffn) {

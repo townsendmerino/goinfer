@@ -24,7 +24,6 @@ func TestSublayersOf_parallelAndForms(t *testing.T) {
 		ops  []Op
 	}{
 		{"Llama 4's MoE", []Op{norm, ffn(FfnLlama4MoE), res}},
-		{"Nemotron's MoE", []Op{norm, ffn(FfnNemotronMoE), res}},
 		{"an unknown FFN form", []Op{norm, ffn(FfnGemma4Dense + 1), res}},
 		{"a DeltaNet mixer and an FFN, two outputs", []Op{norm, {Kind: OpDeltaNet}, ffn(FfnGated), two}},
 		{"attention and a MoE FFN, two outputs", cat(attn, []Op{ffn(FfnMoE), two})},
@@ -45,6 +44,10 @@ func TestSublayersOf_parallelAndForms(t *testing.T) {
 	parallel := cat(attn, []Op{ffn(FfnGated), two})
 	if spans, err := SublayersOf(parallel, "Metal"); err != nil || CheckSublayerClaims(parallel, spans) != nil {
 		t.Errorf("a parallel block (attention, a gated FFN, a residual of both): %v", err)
+	}
+	nemoMoE := []Op{norm, ffn(FfnNemotronMoE), res}
+	if spans, err := SublayersOf(nemoMoE, "Metal"); err != nil || CheckSublayerClaims(nemoMoE, spans) != nil || len(spans) != 1 || spans[0].Kind != SublayerMoE {
+		t.Errorf("Nemotron's MoE: spans=%v err=%v, want 1 SublayerMoE span", spans, err)
 	}
 }
 
