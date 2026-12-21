@@ -97,8 +97,7 @@ func SublayersOf(ops []Op, backend string) ([]SublayerSpan, error) {
 		var fs Sublayer
 		if ffn >= 0 {
 			var ok bool
-			// Nemotron's MoE (non-gated experts, an ungated shared expert) has a step on CUDA only.
-			if fs, ok = ffnSublayer(ops[ffn].FFN.Form); !ok || ops[ffn].FFN.Form == FfnNemotronMoE && backend != "CUDA" {
+			if fs, ok = ffnSublayer(ops[ffn].FFN.Form, backend); !ok {
 				return nil, fmt.Errorf("operation %d (ffn) is the FFN form %v, which has no step on %s", ffn, ops[ffn].FFN.Form, backend)
 			}
 		}
@@ -128,12 +127,14 @@ func SublayersOf(ops []Op, backend string) ([]SublayerSpan, error) {
 }
 
 // ffnSublayer is the sublayer an FFN operation of form f is, and false for a form no sublayer kind computes.
-func ffnSublayer(f FFNForm) (Sublayer, bool) {
+func ffnSublayer(f FFNForm, backend string) (Sublayer, bool) {
 	switch f {
 	case FfnNonGated:
 		return SublayerNonGatedFFN, true
-	case FfnMoE, FfnGptOss, FfnNemotronMoE:
+	case FfnMoE, FfnGptOss:
 		return SublayerMoE, true
+	case FfnNemotronMoE:
+		return SublayerMoE, backend == "Metal" || backend == "CUDA"
 	case FfnGated, FfnGemma4Dense:
 		return SublayerDenseFFN, true
 	}

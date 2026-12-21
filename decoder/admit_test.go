@@ -43,7 +43,7 @@ func TestAdmit_table(t *testing.T) {
 		{"q4k on cuda passes", "llama", AdmitFacts{Backend: "cuda", Residency: true, QuantLabel: "q4k", ProjsInt4: true}, ""},
 		{"auto metal keeps f32 on the CPU", "llama4_text", AdmitFacts{Backend: "metal", Residency: true, BackendAuto: true, QuantLabel: "f32"}, "-backend auto keeps this f32 model on the CPU"},
 		{"auto metal int4 passes", "llama", AdmitFacts{Backend: "metal", Residency: true, BackendAuto: true, QuantLabel: "int4"}, ""},
-		{"nemotron MoE on metal named", nemoMoE, AdmitFacts{Backend: "metal", Residency: true, ProjsInt4: true}, "Nemotron-H MoE FFN block has no GPU resident implementation on metal"},
+		{"nemotron MoE on metal overrides the shape", nemoMoE, AdmitFacts{Backend: "metal", Residency: true, ProjsInt4: true}, ""},
 		{"nemotron MoE on cuda overrides the shape", nemoMoE, AdmitFacts{Backend: "cuda", Residency: true, ProjsInt4: true}, ""},
 		{"nemotron MoE on webgpu overrides the shape", nemoMoE, AdmitFacts{Backend: "webgpu", Residency: true, ProjsInt4: true}, ""},
 		{"nemotron MoE on webgpu-subgroup overrides the shape", nemoMoE, AdmitFacts{Backend: "webgpu-subgroup", Residency: true, ProjsInt4: true}, ""},

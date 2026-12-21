@@ -608,7 +608,7 @@ func (ps *prefillPass) moeBlock(l int, L *residLayer) bool {
 	r, pf := ps.r, ps.pf
 	fw := &L.walk.FFN
 	normW, _ := r.ffnNormWeights(L, fw.InputNorm.Slot)
-	if r.knobValue("GOINFER_MOE_EXPERT_MAJOR") == "0" {
+	if r.moe.isNemotron || r.knobValue("GOINFER_MOE_EXPERT_MAJOR") == "0" {
 		// Fallback to row-by-row path for A/B testing
 		for m := range ps.M {
 			row := ps.xF.At(m * ps.H * 2)

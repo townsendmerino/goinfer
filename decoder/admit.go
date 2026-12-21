@@ -78,16 +78,18 @@ func admitWhy(f AdmitFacts, ad Admission) string {
 		return why
 	}
 	if a := f.Arch; a.Nemotron != nil && a.MoE != nil && !nemotronMoEResident(f.Backend) {
-		// Nemotron 3's MoE FFN block has no GPU resident implementation on metal. The runner-shape gate below declines it too,
-		// but only generically; this names the gap (cuda and webgpu implement the block).
-		return "Nemotron-H MoE FFN block has no GPU resident implementation on metal (dense Nemotron-H/Nano-9B-v2 is unaffected; cuda and webgpu implement it)"
+		// Nemotron 3's MoE FFN block has no GPU resident implementation here. The runner-shape gate below declines it too,
+		// but only generically; this names the gap.
+		return "Nemotron-H MoE FFN block has no GPU resident implementation on " + f.Backend + " (dense Nemotron-H/Nano-9B-v2 is unaffected; cuda, metal and webgpu implement it)"
 	}
 	return admitResident(f, ad)
 }
 
 // nemotronMoEResident reports whether backend's resident implements Nemotron 3's MoE FFN block, whose runner-shape decline it
 // overrides.
-func nemotronMoEResident(backend string) bool { return backend == "cuda" || isWebGPUBackend(backend) }
+func nemotronMoEResident(backend string) bool {
+	return backend == "cuda" || backend == "metal" || isWebGPUBackend(backend)
+}
 
 // admitResident is the admission after the backend and precision checks: the runner shape and its precision policy, then, for a
 // backend that declares its resident features, the activation-group gate and every capability gate. A backend that declares no

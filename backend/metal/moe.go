@@ -62,6 +62,7 @@ type moeResident struct {
 	// encodeMoERoute and encodeMoEExperts — the bias semantics genuinely differ (see the kernel docs in moeKernels),
 	// not just an added parameter. Zero-value Pipelines/Buffers for every other family.
 	isGptOss                 bool
+	isNemotron               bool // Nemotron 3 Nano / 3.5 Lightning: non-gated relu² experts (Up only, no Gate) + ungated relu² shared expert
 	pRouteGptOss, pActGptOss Pipeline
 	pDownWaccBias            Pipeline
 	uAlpha, uLimit, uHasBias Buffer
@@ -191,7 +192,11 @@ func pagedExpertsInt4(m residentModel) bool {
 	allowNative := bv.Weights().Arch.Inkling2 != nil
 	for _, lw := range m.Weights().Layers {
 		if ex := lw.Experts; len(ex) > 0 {
-			for _, wm := range []*linalg.WeightMat{&ex[0].Gate, &ex[0].Up, &ex[0].Down} {
+			mats := []*linalg.WeightMat{&ex[0].Up, &ex[0].Down}
+			if ex[0].Gate.Rows() > 0 {
+				mats = append(mats, &ex[0].Gate)
+			}
+			for _, wm := range mats {
 				if _, _, ok := int4DirectWords(wm); ok {
 					continue
 				}
@@ -243,17 +248,23 @@ func buildMoE(d *Device, m residentModel, plan metalCtxPlan, pipe func(string) P
 		return nil, fmt.Errorf("metal MoE: nE=%d / nGroup=%d exceeds the router cap (%d / %d)", nE, nGroup, capE, capG)
 	}
 	_, _, isGptOss := m.BackendView().GptOssAct()
+	isNemotron := m.Weights().Arch.Nemotron != nil
 	mo := &moeResident{
 		pRouter: pipe("gemv_wf32_a8"), pRoute: pipe("moe_route_sg"),
 		pSharedGate:   pipe("shared_gate_combine"),
 		isGptOss:      isGptOss,
+		isNemotron:    isNemotron,
 		nE:            nE,
 		k:             k,
 		inter:         inter,
 		sharedInter:   sharedInter,
 		sharedUngated: sharedUngated,
 	}
-	mo.pGU, mo.pDownWacc, mo.guR, mo.downR = moeExpertRows(pipe, 2*inter, H, !isGptOss)
+	guRows := 2 * inter
+	if isNemotron {
+		guRows = inter
+	}
+	mo.pGU, mo.pDownWacc, mo.guR, mo.downR = moeExpertRows(pipe, guRows, H, !isGptOss)
 	if isGptOss {
 		alpha, limit, _ := m.BackendView().GptOssAct()
 		mo.pRouteGptOss = pipe("route_gptoss_sg")
@@ -289,7 +300,7 @@ func buildMoE(d *Device, m residentModel, plan metalCtxPlan, pipe func(string) P
 	sc.f32(&mo.rWgt, k)
 	sc.f32(&mo.shGl, 1)
 	sc.f32(&mo.shDown, H)
-	if !isGptOss && (2*inter)%8 == 0 && H%8 == 0 { // 8 rows per 256-thread threadgroup, per slot
+	if !isGptOss && !isNemotron && (2*inter)%8 == 0 && H%8 == 0 { // 8 rows per 256-thread threadgroup, per slot
 		mo.kSlots = true
 		mo.pGUk, mo.pDownK = pipe("dp03_gemv_w4a8_moe_k"), pipe("dp03_gemv_w4a8_moe_down_k")
 		mo.pSwRows, mo.pCombine = pipe("mc3_swiglu_quant_rows"), pipe("moe_combine_k")
@@ -349,146 +360,14 @@ func buildMoELayer(d *Device, m residentModel, l int, lw *darch.LayerWeights, mo
 		ml.routerBias = NewBufferFloatsOn(mem.LineDense, d, make([]float32, mo.nE)) // zeros → sel = score
 	}
 	if mo.paged {
-		// Paged: do not stack the experts (the multi-GB set paging exists to avoid). Build a bounded LRU slot pool and
-		// a stage fn reading expert e's W4A8 bytes from the layer's own WeightMats on demand; per-expert buffer sizes
-		// come from expert 0. Mirrors buildGemma4MoELayer's paged branch, with byte-copy staging as the baseline and
-		// the pread fast path below on top of it.
-		gw0, gs0, ok1 := int4DirectWords(&lw.Experts[0].Gate)
-		uw0, us0, ok1u := int4DirectWords(&lw.Experts[0].Up)
-		dw0, ds0, ok2 := int4DirectWords(&lw.Experts[0].Down)
-		if !ok1 || !ok1u || !ok2 {
-			panic("metal MoE paging: experts are not int4-direct (unreachable: buildMoE declines first, errPagedExpertsNotInt4)")
-		}
-		nGuW, nGuS := len(gw0)+len(uw0), len(gs0)+len(us0)
-		experts := lw.Experts // capture (aliases the model's own weights; kept alive by the Model)
-		// Each expert's f16 scales are read from its own WeightMats (Int4ScalesF16), which a .giw
-		// aliases from the mapping, rather than from a build-time heap cache that would hold the same bits again.
-		stage := func(e int) ([]byte, []uint16, []byte, []uint16) {
-			gw, _ := int4DirectBytesOnly(&experts[e].Gate)
-			uw, _ := int4DirectBytesOnly(&experts[e].Up)
-			dw, _ := int4DirectBytesOnly(&experts[e].Down)
-			// gate|up fused per row-block: the stacked (non-paged) layout is gate rows THEN up rows
-			// per expert (int4Concat(gate,up) order), so a slot must reproduce that concatenation —
-			// gemv_w4a8_moe reads row r < inter as gate, r >= inter as up, off the SAME buffer.
-			guBytes := slices.Concat(gw, uw)
-			guS := slices.Concat(experts[e].Gate.Int4ScalesF16(), experts[e].Up.Int4ScalesF16())
-			return guBytes, guS, dw, experts[e].Down.Int4ScalesF16()
-		}
-		ml.pool = newExpertPool(d, mo.slots, nGuW, nGuS, len(dw0), len(ds0), stage)
-		// pread staging: resolve each expert's nibble file offsets within the .giw mmap (pure pointer arithmetic:
-		// MmapByteOffset does not touch the pages), then stage by pread'ing straight into the slot's UMA words: zero
-		// mmap faults, one large sequential read per projection.
-		//
-		// Three reads per expert, not gemma4's two: this shape keeps gate and up as separate tensors (gemma4's bundle
-		// hands over one already-fused gate|up span), so the slot's fused gate|up buffer is filled in two ranges, gate
-		// at byte 0 and up at byte len(gate), reproducing the byte-copy path's append(gw, uw...) and hence the stacked
-		// layout gemv_w4a8_moe reads. The f16 scales are pread the same way, into the two halves of the slot's gate|up
-		// scale range and the down scale buffer, when every expert's lie in the mapping (a .giw);
-		// otherwise they are copied from the WeightMats (an older file converts them onto the heap at load).
-		//
-		// Falls back to the byte-copy path if the fd is absent or any expert's nibbles are not .giw-mmap-backed (a
-		// requantized HF/safetensors load): every offset must resolve for pread to be correct, so this is
-		// all-or-nothing per layer, never per expert.
-		if mo.giwFile != nil {
-			type expertSpan struct {
-				gOff, uOff, dOff    int64
-				gLen, uLen, dLen    int
-				gsOff, usOff, dsOff int64 // the f16 scales' file offsets, when scalesInFile
-			}
-			spans := make([]expertSpan, len(experts))
-			resolved, scalesInFile := true, true
-			for ei := range experts {
-				gq, _, _, okg := experts[ei].Gate.Int4F16()
-				uq, _, _, oku := experts[ei].Up.Int4F16()
-				dq, _, _, okd := experts[ei].Down.Int4F16()
-				if !okg || !oku || !okd {
-					resolved = false
-					break
-				}
-				gOff, ok1 := m.MmapByteOffset(gq)
-				uOff, ok2 := m.MmapByteOffset(uq)
-				dOff, ok3 := m.MmapByteOffset(dq)
-				if !ok1 || !ok2 || !ok3 {
-					resolved = false
-					break
-				}
-				spans[ei] = expertSpan{gOff: gOff, uOff: uOff, dOff: dOff, gLen: len(gq), uLen: len(uq), dLen: len(dq)}
-				var okgs, okus, okds bool
-				spans[ei].gsOff, okgs = scaleFileOffset(m, experts[ei].Gate.Int4ScalesF16())
-				spans[ei].usOff, okus = scaleFileOffset(m, experts[ei].Up.Int4ScalesF16())
-				spans[ei].dsOff, okds = scaleFileOffset(m, experts[ei].Down.Int4ScalesF16())
-				scalesInFile = scalesInFile && okgs && okus && okds
-			}
-			if resolved {
-				fd := int(mo.giwFile.Fd())
-				pool := ml.pool
-				pool.stagePread = func(ei int, sl expertSlot) {
-					sp := spans[ei]
-					// The three spans write disjoint destination ranges (gate and up are different byte offsets within the slot's
-					// gate|up region; down is a separate buffer), and pread on a shared fd is positional, so they are issued
-					// concurrently. Errors are collected and panicked from this goroutine, not the spawned ones, so
-					// BuildResident's recover() still sees them; a panic in an unrecovered goroutine would crash the whole
-					// process.
-					//
-					// Use preadRangeIntoPoolSlot, not preadRangeIntoU32Buf(fd, sl.guW, ...): sl.guW is a Buffer.At()-offset view,
-					// and U32s() ignores that offset (expertSlot's comment), which would silently pread every expert into slot 0.
-					// preadRangeIntoPoolSlot addresses the pool's base buffer by slot number (sl.slot) plus the within-slot
-					// sub-offset (0 for gate, sp.gLen for up).
-					var wg sync.WaitGroup
-					var errG, errU, errD error
-					wg.Go(func() {
-						errG = preadRangeIntoPoolSlot(fd, pool.guW, sl.slot, pool.nGuW, 0, sp.gOff, sp.gLen)
-					})
-					wg.Go(func() {
-						errU = preadRangeIntoPoolSlot(fd, pool.guW, sl.slot, pool.nGuW, sp.gLen, sp.uOff, sp.uLen)
-					})
-					wg.Go(func() {
-						errD = preadRangeIntoPoolSlot(fd, pool.dW, sl.slot, pool.nDW, 0, sp.dOff, sp.dLen)
-					})
-					// With the scales in the file, they are three more disjoint ranges: gate's and
-					// up's fill the two halves of the slot's gate|up scale range, down's its own buffer.
-					var errGS, errUS, errDS error
-					gsLen := 2 * len(experts[ei].Gate.Int4ScalesF16())
-					if scalesInFile {
-						wg.Go(func() {
-							errGS = preadScalesIntoPoolSlot(fd, pool.guS, sl.slot, pool.nGuS, 0, sp.gsOff, gsLen)
-						})
-						wg.Go(func() {
-							errUS = preadScalesIntoPoolSlot(fd, pool.guS, sl.slot, pool.nGuS, gsLen, sp.usOff, 2*pool.nGuS-gsLen)
-						})
-						wg.Go(func() {
-							errDS = preadScalesIntoPoolSlot(fd, pool.dS, sl.slot, pool.nDS, 0, sp.dsOff, 2*pool.nDS)
-						})
-					}
-					wg.Wait()
-					for _, e := range []struct {
-						what string
-						err  error
-					}{{"gate", errG}, {"up", errU}, {"down", errD}, {"gate scales", errGS}, {"up scales", errUS}, {"down scales", errDS}} {
-						if e.err != nil {
-							panic(fmt.Sprintf("metal MoE pread %s expert %d: %v", e.what, ei, e.err))
-						}
-					}
-					if scalesInFile {
-						pool.scalePreads.Add(1)
-						return
-					}
-					// An older file: the scales are the WeightMats' heap copies, converted at load. Gate's
-					// then up's fill the slot's gate|up scale range; the views are built from the pool's
-					// base buffer by slot number, because Buffer.At sets an absolute offset rather than
-					// adding to one.
-					gs := experts[ei].Gate.Int4ScalesF16()
-					base := sl.slot * pool.nGuS * 2
-					copyU16sToBuf(pool.guS.At(base), gs)
-					copyU16sToBuf(pool.guS.At(base+2*len(gs)), experts[ei].Up.Int4ScalesF16())
-					copyU16sToBuf(sl.dS, experts[ei].Down.Int4ScalesF16())
-				}
-			}
-		}
+		ml.pool = buildMoEPagedPool(d, m, lw, mo)
 	} else {
 		guMats := make([]*linalg.WeightMat, 0, 2*len(lw.Experts))
 		for e := range lw.Experts {
-			guMats = append(guMats, &lw.Experts[e].Gate, &lw.Experts[e].Up)
+			if !mo.isNemotron {
+				guMats = append(guMats, &lw.Experts[e].Gate)
+			}
+			guMats = append(guMats, &lw.Experts[e].Up)
 		}
 		downMats := make([]*linalg.WeightMat, 0, len(lw.Experts))
 		for e := range lw.Experts {
@@ -504,11 +383,15 @@ func buildMoELayer(d *Device, m residentModel, l int, lw *darch.LayerWeights, mo
 	}
 	if mo.sharedInter > 0 {
 		var e error
+		shUpMats := []*linalg.WeightMat{&lw.SharedExpert.Gate, &lw.SharedExpert.Up}
+		if mo.isNemotron {
+			shUpMats = []*linalg.WeightMat{&lw.SharedExpert.Up}
+		}
 		if mo.w8 {
-			ml.shGuW, ml.shGuS = int8ConcatOn(mem.LineDense, d, mo.alias, &lw.SharedExpert.Gate, &lw.SharedExpert.Up)
+			ml.shGuW, ml.shGuS = int8ConcatOn(mem.LineDense, d, mo.alias, shUpMats...)
 			ml.shDW, ml.shDS, e = int8BufAOn(mem.LineDense, d, mo.alias, &lw.SharedExpert.Down)
 		} else {
-			ml.shGuW, ml.shGuS = int4ConcatAOn(mem.LineDense, d, mo.alias, &lw.SharedExpert.Gate, &lw.SharedExpert.Up)
+			ml.shGuW, ml.shGuS = int4ConcatAOn(mem.LineDense, d, mo.alias, shUpMats...)
 			ml.shDW, ml.shDS, e = int4BufAOn(mem.LineDense, d, mo.alias, &lw.SharedExpert.Down)
 		}
 		if e != nil {
@@ -523,6 +406,107 @@ func buildMoELayer(d *Device, m residentModel, l int, lw *darch.LayerWeights, mo
 		ml.expDBias = NewBufferFloatsOn(mem.LineExperts, d, m.BackendView().Layer(l).GptOssExpertDownBias())
 	}
 	return ml
+}
+
+func buildMoEPagedPool(d *Device, m residentModel, lw *darch.LayerWeights, mo *moeResident) *expertPool {
+	experts := lw.Experts
+	uw0, us0, ok1u := int4DirectWords(&experts[0].Up)
+	dw0, ds0, ok2 := int4DirectWords(&experts[0].Down)
+	var gw0 []uint32
+	var gs0 []uint16
+	ok1 := true
+	if !mo.isNemotron {
+		gw0, gs0, ok1 = int4DirectWords(&experts[0].Gate)
+	}
+	if !ok1 || !ok1u || !ok2 {
+		panic("metal MoE paging: experts are not int4-direct (unreachable: buildMoE declines first, errPagedExpertsNotInt4)")
+	}
+	nGuW, nGuS := len(gw0)+len(uw0), len(gs0)+len(us0)
+	stage := func(e int) ([]byte, []uint16, []byte, []uint16) {
+		uw, _ := int4DirectBytesOnly(&experts[e].Up)
+		dw, _ := int4DirectBytesOnly(&experts[e].Down)
+		if mo.isNemotron {
+			return uw, experts[e].Up.Int4ScalesF16(), dw, experts[e].Down.Int4ScalesF16()
+		}
+		gw, _ := int4DirectBytesOnly(&experts[e].Gate)
+		return slices.Concat(gw, uw), slices.Concat(experts[e].Gate.Int4ScalesF16(), experts[e].Up.Int4ScalesF16()), dw, experts[e].Down.Int4ScalesF16()
+	}
+	pool := newExpertPool(d, mo.slots, nGuW, nGuS, len(dw0), len(ds0), stage)
+	if mo.giwFile != nil && !mo.isNemotron {
+		attachMoEPread(m, lw, mo.giwFile, pool)
+	}
+	return pool
+}
+
+func attachMoEPread(m residentModel, lw *darch.LayerWeights, giwFile *os.File, pool *expertPool) {
+	experts := lw.Experts
+	type expertSpan struct {
+		gOff, uOff, dOff    int64
+		gLen, uLen, dLen    int
+		gsOff, usOff, dsOff int64
+	}
+	spans := make([]expertSpan, len(experts))
+	resolved, scalesInFile := true, true
+	for ei := range experts {
+		gq, _, _, okg := experts[ei].Gate.Int4F16()
+		uq, _, _, oku := experts[ei].Up.Int4F16()
+		dq, _, _, okd := experts[ei].Down.Int4F16()
+		if !okg || !oku || !okd {
+			resolved = false
+			break
+		}
+		gOff, ok1 := m.MmapByteOffset(gq)
+		uOff, ok2 := m.MmapByteOffset(uq)
+		dOff, ok3 := m.MmapByteOffset(dq)
+		if !ok1 || !ok2 || !ok3 {
+			resolved = false
+			break
+		}
+		spans[ei] = expertSpan{gOff: gOff, uOff: uOff, dOff: dOff, gLen: len(gq), uLen: len(uq), dLen: len(dq)}
+		var okgs, okus, okds bool
+		spans[ei].gsOff, okgs = scaleFileOffset(m, experts[ei].Gate.Int4ScalesF16())
+		spans[ei].usOff, okus = scaleFileOffset(m, experts[ei].Up.Int4ScalesF16())
+		spans[ei].dsOff, okds = scaleFileOffset(m, experts[ei].Down.Int4ScalesF16())
+		scalesInFile = scalesInFile && okgs && okus && okds
+	}
+	if !resolved {
+		return
+	}
+	fd := int(giwFile.Fd())
+	pool.stagePread = func(ei int, sl expertSlot) {
+		sp := spans[ei]
+		var wg sync.WaitGroup
+		var errG, errU, errD, errGS, errUS, errDS error
+		wg.Go(func() { errG = preadRangeIntoPoolSlot(fd, pool.guW, sl.slot, pool.nGuW, 0, sp.gOff, sp.gLen) })
+		wg.Go(func() { errU = preadRangeIntoPoolSlot(fd, pool.guW, sl.slot, pool.nGuW, sp.gLen, sp.uOff, sp.uLen) })
+		wg.Go(func() { errD = preadRangeIntoPoolSlot(fd, pool.dW, sl.slot, pool.nDW, 0, sp.dOff, sp.dLen) })
+		gsLen := 2 * len(experts[ei].Gate.Int4ScalesF16())
+		if scalesInFile {
+			wg.Go(func() { errGS = preadScalesIntoPoolSlot(fd, pool.guS, sl.slot, pool.nGuS, 0, sp.gsOff, gsLen) })
+			wg.Go(func() {
+				errUS = preadScalesIntoPoolSlot(fd, pool.guS, sl.slot, pool.nGuS, gsLen, sp.usOff, 2*pool.nGuS-gsLen)
+			})
+			wg.Go(func() { errDS = preadScalesIntoPoolSlot(fd, pool.dS, sl.slot, pool.nDS, 0, sp.dsOff, 2*pool.nDS) })
+		}
+		wg.Wait()
+		for _, e := range []struct {
+			what string
+			err  error
+		}{{"gate", errG}, {"up", errU}, {"down", errD}, {"gate scales", errGS}, {"up scales", errUS}, {"down scales", errDS}} {
+			if e.err != nil {
+				panic(fmt.Sprintf("metal MoE pread %s expert %d: %v", e.what, ei, e.err))
+			}
+		}
+		if scalesInFile {
+			pool.scalePreads.Add(1)
+			return
+		}
+		gs := experts[ei].Gate.Int4ScalesF16()
+		base := sl.slot * pool.nGuS * 2
+		copyU16sToBuf(pool.guS.At(base), gs)
+		copyU16sToBuf(pool.guS.At(base+2*len(gs)), experts[ei].Up.Int4ScalesF16())
+		copyU16sToBuf(sl.dS, experts[ei].Down.Int4ScalesF16())
+	}
 }
 
 // f32Mat uploads a full-precision WeightMat (router / shared-gate) to a Metal f32 buffer.
@@ -612,6 +596,12 @@ func (r *resident) encodeMoEExperts(e *Encoder, L *residLayer, dst Buffer) {
 		return
 	}
 	for j := 0; j < mo.k; j++ {
+		if mo.isNemotron {
+			e.DispatchTG(mo.pGU, rowsGrid(mo.inter, mo.guR), 256, r.H*2, ml.expGuW, ml.expGuS, r.mq, r.mSc, r.gu, r.uH, mo.rIdx, mo.uSlot[j], mo.uInter)
+			e.Dispatch(r.pActQuant, 256, 256, r.gu, r.dq, r.dSc, mo.uInter, r.uAct)
+			e.DispatchTG(mo.pDownWacc, rowsGrid(r.H, mo.downR), 256, mo.inter*2, ml.expDW, ml.expDS, r.dq, r.dSc, dst, mo.uInter, mo.rIdx, mo.rWgt, mo.uSlot[j], r.uH)
+			continue
+		}
 		e.DispatchTG(mo.pGU, rowsGrid(2*mo.inter, mo.guR), 256, r.H*2, ml.expGuW, ml.expGuS, r.mq, r.mSc, r.gu, r.uH, mo.rIdx, mo.uSlot[j], mo.uInter2)
 		if mo.isGptOss {
 			e.Dispatch(mo.pActGptOss, 256, 256, r.gu, r.gu.At(mo.inter*4), r.dq, r.dSc, mo.uInter,
@@ -658,6 +648,12 @@ func (r *resident) encodeMoERoutedPaged(e *Encoder, L *residLayer, pool *expertP
 	mo := r.moe
 	ml := L.moe
 	for j := from; j < to; j++ {
+		if mo.isNemotron {
+			e.DispatchTG(mo.pGU, rowsGrid(mo.inter, mo.guR), 256, r.H*2, pool.guW, pool.guS, r.mq, r.mSc, r.gu, r.uH, mo.slotIdx, mo.uSlot[j], mo.uInter)
+			e.Dispatch(r.pActQuant, 256, 256, r.gu, r.dq, r.dSc, mo.uInter, r.uAct)
+			e.DispatchTG(mo.pDownWacc, rowsGrid(r.H, mo.downR), 256, mo.inter*2, pool.dW, pool.dS, r.dq, r.dSc, r.x, mo.uInter, mo.slotIdx, mo.rWgt, mo.uSlot[j], r.uH)
+			continue
+		}
 		e.DispatchTG(mo.pGU, rowsGrid(2*mo.inter, mo.guR), 256, r.H*2, pool.guW, pool.guS, r.mq, r.mSc, r.gu, r.uH, mo.slotIdx, mo.uSlot[j], mo.uInter2)
 		if mo.isGptOss {
 			// mo.rIdx, not slotIdx: this kernel's idx feeds ONLY biasOff, and the gate/up bias
@@ -680,6 +676,12 @@ func (r *resident) encodeMoESharedExpert(e *Encoder, L *residLayer, dst Buffer) 
 	mo := r.moe
 	ml := L.moe
 	if mo.sharedInter > 0 {
+		if mo.isNemotron {
+			r.gemvExt(e, gemvExtKSA, mo.sharedInter, r.H, ml.shGuW, ml.shGuS, r.mq, r.mSc, r.gu, r.uH)
+			e.Dispatch(r.pActQuant, 256, 256, r.gu, r.dq, r.dSc, mo.uSharedInter, r.uAct)
+			r.gemvExt(e, gemvExtKResid, r.H, mo.sharedInter, ml.shDW, ml.shDS, r.dq, r.dSc, dst, mo.uSharedInter)
+			return
+		}
 		r.gemvExt(e, gemvExtKSA, 2*mo.sharedInter, r.H, ml.shGuW, ml.shGuS, r.mq, r.mSc, r.gu, r.uH)
 		e.Dispatch(r.pSw, 256, 256, r.gu, r.gu.At(mo.sharedInter*4), r.dq, r.dSc, mo.uSharedInter, r.uAct)
 		if mo.sharedUngated {

@@ -102,8 +102,7 @@ features). Two load-time notes the taxonomy does not encode:
   (Metal's builder still declines Granite-4.0-H, backend/metal/mamba.go:buildMamba, until its own resident gate).
 - **Nemotron-H's row is generated from a DENSE representative config.** Real, downloadable
   Nemotron 3 Nano and 3.5 Lightning checkpoints add a fourth per-layer block kind (MoE
-  FFN) this representative config never exercises — WebGPU and CUDA implement it; Metal
-  still declines it, CPU-only. `DecodePath()`
+  FFN) this representative config never exercises; WebGPU, CUDA and Metal implement it. `DecodePath()`
   names this specific per-checkpoint gap for a loaded model; this table cannot, since its
   rows are one per architecture, not per checkpoint.
 - **Gemma 4's row is generated from a representative that is not an E-model.** The small E-models

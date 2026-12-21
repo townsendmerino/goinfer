@@ -770,7 +770,6 @@ load's facts, `Admit` (`decoder/admit.go`), which applies them in this order:
    - The backend can build residents at all.
    - Native Q4_K has a resident kernel (CUDA and Metal).
    - `-backend auto` on Metal keeps a model on the CPU unless it is int4, q4k, or int8int8 that runs natively.
-   - Nemotron-H's MoE block is named as a gap on Metal.
 2. **Runner shape and precision policy** (`admitRunner`). The architecture must be one the
    uniform-layer runners can express.
    - An own-forward family passes only once it has been bridged. Gemma 4, gpt-oss and the DeltaNet
@@ -1223,7 +1222,7 @@ Every import from one goinfer package to another, by repository-relative directo
 | `cmd/serve` | `internal/app/serveapp` |  |
 | `cmd/testcmdtags` | `internal/guard/testcmdtags` |  |
 | `constrain` |  | `tokenizer` |
-| `decoder` | `chat`, `constrain`, `decoder/arch`, `decoder/config`, `decoder/fit`, `decoder/resident`, `internal/codec`, `internal/cost`, `internal/runtime/adapter`, `internal/runtime/archparts`, `internal/runtime/blockdraft`, `internal/runtime/cpuengine`, `internal/runtime/diskfree`, `internal/runtime/f16`, `internal/runtime/families`, `internal/runtime/ggufconfig`, `internal/runtime/giw`, `internal/runtime/giwcodec`, `internal/runtime/giwkv`, `internal/runtime/hybridattn`, `internal/runtime/kvmgr`, `internal/runtime/kvsnap`, `internal/runtime/logs`, `internal/runtime/loraload`, `internal/runtime/mem`, `internal/runtime/mem/probe`, `internal/runtime/memprice`, `internal/runtime/normact`, `internal/runtime/paging`, `internal/runtime/program`, `internal/runtime/residency`, `internal/runtime/rope`, `internal/runtime/sampling`, `internal/runtime/sidecar`, `internal/runtime/specdecode`, `internal/runtime/vlprep`, `internal/runtime/wbuild`, `internal/testassets`, `tokenizer` | `decoder/quant`, `internal/audio`, `internal/diag/sb2census`, `internal/fidelity`, `internal/guard/paritykey`, `internal/runtime/inkling2`, `internal/runtime/qwen4`, `internal/testgate`, `internal/vision`, `multimodal` |
+| `decoder` | `chat`, `constrain`, `decoder/arch`, `decoder/config`, `decoder/fit`, `decoder/resident`, `internal/codec`, `internal/cost`, `internal/runtime/adapter`, `internal/runtime/archparts`, `internal/runtime/blockdraft`, `internal/runtime/cpuengine`, `internal/runtime/diskfree`, `internal/runtime/f16`, `internal/runtime/families`, `internal/runtime/ggufconfig`, `internal/runtime/giw`, `internal/runtime/giwcodec`, `internal/runtime/giwkv`, `internal/runtime/hybridattn`, `internal/runtime/kvmgr`, `internal/runtime/kvsnap`, `internal/runtime/logs`, `internal/runtime/loraload`, `internal/runtime/mem`, `internal/runtime/mem/probe`, `internal/runtime/memprice`, `internal/runtime/normact`, `internal/runtime/paging`, `internal/runtime/program`, `internal/runtime/residency`, `internal/runtime/rope`, `internal/runtime/sampling`, `internal/runtime/sidecar`, `internal/runtime/specdecode`, `internal/runtime/vlprep`, `internal/runtime/wbuild`, `internal/testassets`, `tokenizer` | `decoder/quant`, `internal/audio`, `internal/diag/sb2census`, `internal/fidelity`, `internal/guard/paritykey`, `internal/runtime/inkling2`, `internal/runtime/mtp`, `internal/runtime/qwen4`, `internal/testgate`, `internal/vision`, `multimodal` |
 | `decoder/arch` | `decoder/config`, `internal/runtime/archparts`, `internal/runtime/kvmgr`, `internal/runtime/program`, `internal/runtime/rope` |  |
 | `decoder/fit` | `internal/runtime/mem` |  |
 | `decoder/resident` | `internal/cost`, `internal/runtime/adapter` |  |
@@ -1303,6 +1302,7 @@ Every import from one goinfer package to another, by repository-relative directo
 | `internal/runtime/mamba2` | `internal/runtime/hybridattn` |  |
 | `internal/runtime/memprice` | `decoder/arch`, `internal/runtime/archparts`, `internal/runtime/kvmgr`, `internal/runtime/mem`, `internal/runtime/program`, `internal/runtime/rope` |  |
 | `internal/runtime/modelload` | `decoder`, `decoder/fit`, `internal/guard/swapguard`, `internal/runtime/giw`, `internal/runtime/logs`, `internal/runtime/mem`, `internal/runtime/prequant`, `internal/runtime/sidecar`, `pull`, `tokenizer` | `internal/testassets`, `internal/testpath` |
+| `internal/runtime/mtp` | `decoder/arch`, `internal/runtime/normact`, `internal/runtime/rope` | `internal/runtime/archparts` |
 | `internal/runtime/paging` | `decoder/arch`, `internal/runtime/logs`, `internal/runtime/mem`, `internal/runtime/mem/probe` |  |
 | `internal/runtime/prequant` | `decoder` |  |
 | `internal/runtime/qwen4` | `decoder/arch`, `internal/runtime/archparts`, `internal/runtime/rope` |  |

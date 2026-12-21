@@ -171,6 +171,7 @@ var Metal = &Support{
 		FfnNonGated:    {ActGeluTanh, ActSiLU, ActReLU2},
 		FfnMoE:         {ActSiLU, ActGeluTanh},
 		FfnGptOss:      {ActSiLU, ActGeluTanh},
+		FfnNemotronMoE: {ActReLU2},
 		FfnGemma4Dense: {ActSiLU, ActGeluTanh},
 	},
 	QKNorms:      []QKNormForm{QKRMS},

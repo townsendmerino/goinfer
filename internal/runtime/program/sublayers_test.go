@@ -24,7 +24,6 @@ func TestSublayersOf_parallelAndForms(t *testing.T) {
 		ops  []Op
 	}{
 		{"Llama 4's MoE", []Op{norm, ffn(FfnLlama4MoE), res}},
-		{"Nemotron's MoE, which has no step on Metal", []Op{norm, ffn(FfnNemotronMoE), res}},
 		{"an unknown FFN form", []Op{norm, ffn(FfnGemma4Dense + 1), res}},
 		{"a DeltaNet mixer and an FFN, two outputs", []Op{norm, {Kind: OpDeltaNet}, ffn(FfnGated), two}},
 		{"attention and a MoE FFN, two outputs", cat(attn, []Op{ffn(FfnMoE), two})},
@@ -46,10 +45,14 @@ func TestSublayersOf_parallelAndForms(t *testing.T) {
 	if spans, err := SublayersOf(parallel, "Metal"); err != nil || CheckSublayerClaims(parallel, spans) != nil {
 		t.Errorf("a parallel block (attention, a gated FFN, a residual of both): %v", err)
 	}
-	nemotronMoE := []Op{norm, ffn(FfnNemotronMoE), res}
-	if spans, err := SublayersOf(nemotronMoE, "CUDA"); err != nil || CheckSublayerClaims(nemotronMoE, spans) != nil ||
-		len(spans) != 1 || spans[0].Kind != SublayerMoE {
-		t.Errorf("Nemotron's MoE block: steps %v, %v; want one MoE step", spans, err)
+	nemoMoE := []Op{norm, ffn(FfnNemotronMoE), res}
+	for _, be := range []string{"Metal", "CUDA"} {
+		if spans, err := SublayersOf(nemoMoE, be); err != nil || CheckSublayerClaims(nemoMoE, spans) != nil || len(spans) != 1 || spans[0].Kind != SublayerMoE {
+			t.Errorf("Nemotron's MoE on %s: spans=%v err=%v, want 1 SublayerMoE span", be, spans, err)
+		}
+	}
+	if _, err := SublayersOf(nemoMoE, "WebGPU"); err == nil {
+		t.Error("Nemotron's MoE on WebGPU, whose resident does not walk sublayers: accepted, want a decline")
 	}
 }
 
