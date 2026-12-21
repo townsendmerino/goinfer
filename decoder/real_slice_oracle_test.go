@@ -47,9 +47,19 @@ func TestRealSlice_realWeightOracle(t *testing.T) {
 		t.Fatalf("parse golden: %v", err)
 	}
 
-	m, err := Load(ckpt, Options{Backend: "cpu", ResidentContext: 256})
+	quant := os.Getenv("GOINFER_REAL_SLICE_QUANT")
+	opts := Options{Backend: "cpu", ResidentContext: 256}
+	switch quant {
+	case "", "f32":
+		quant = "f32"
+	case "int8int8":
+		opts.Quant = "int8int8"
+	default:
+		t.Fatalf("unsupported GOINFER_REAL_SLICE_QUANT=%q", quant)
+	}
+	m, err := Load(ckpt, opts)
 	if err != nil {
-		t.Fatalf("Load(%s): %v", ckpt, err)
+		t.Fatalf("Load(%s, %s): %v", ckpt, quant, err)
 	}
 	defer m.Close()
 
@@ -69,16 +79,20 @@ func TestRealSlice_realWeightOracle(t *testing.T) {
 			maxAbs = d
 		}
 	}
-	t.Logf("%s real slice (f32 CPU vs refforward f64): argmax=%d (want %d) cosine=%.8f maxAbs=%.3e",
-		m.w.Arch.Name, gotArgmax, g.Argmax, cos, maxAbs)
+	t.Logf("%s real slice (%s CPU vs refforward f64): argmax=%d (want %d) cosine=%.8f maxAbs=%.3e",
+		m.w.Arch.Name, quant, gotArgmax, g.Argmax, cos, maxAbs)
 	if gotArgmax != g.Argmax {
 		t.Fatalf("argmax got=%d want=%d (cosine=%.8f maxAbs=%.3e)", gotArgmax, g.Argmax, cos, maxAbs)
 	}
-	if cos < 0.99999 {
-		t.Fatalf("cosine=%.8f < 0.99999", cos)
-	}
-	if maxAbs > 1e-2 {
-		t.Fatalf("maxAbs=%.3e > 1e-2", maxAbs)
+	if quant == "f32" {
+		if cos < 0.99999 {
+			t.Fatalf("cosine=%.8f < 0.99999", cos)
+		}
+		if maxAbs > 1e-2 {
+			t.Fatalf("maxAbs=%.3e > 1e-2", maxAbs)
+		}
+	} else if cos < 0.99 {
+		t.Fatalf("cosine=%.8f < 0.99", cos)
 	}
 
 	cont := []int{gotArgmax}
@@ -92,9 +106,11 @@ func TestRealSlice_realWeightOracle(t *testing.T) {
 		cont = append(cont, cur)
 	}
 	t.Logf("%s continuation: got=%v want=%v", m.w.Arch.Name, cont, g.ContinuationIDs)
-	for i := range g.ContinuationIDs {
-		if cont[i] != g.ContinuationIDs[i] {
-			t.Fatalf("continuation mismatch at %d: got %v want %v", i, cont, g.ContinuationIDs)
+	if quant == "f32" {
+		for i := range g.ContinuationIDs {
+			if cont[i] != g.ContinuationIDs[i] {
+				t.Fatalf("continuation mismatch at %d: got %v want %v", i, cont, g.ContinuationIDs)
+			}
 		}
 	}
 }

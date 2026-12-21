@@ -679,6 +679,11 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 		if c.ModelType == "mistral3" && tcHeader.ModelType != "" && tcHeader.ModelType != "ministral3" && tcHeader.ModelType != "mistral" && tcHeader.ModelType != "mistral3" {
 			c.ModelType = tcHeader.ModelType
 		}
+		// Llama 4 (Scout/Maverick) ships under outer model_type "llama4" with text_config.model_type "llama4_text".
+		// Preserve the inner "llama4_text" so it routes to the llama4_text adapter.
+		if c.ModelType == "llama4" && tcHeader.ModelType == "llama4_text" {
+			c.ModelType = tcHeader.ModelType
+		}
 	}
 	if c.ModelType == "qwen4_moe" || c.ModelType == "qwen4_moe_text" {
 		src := b
