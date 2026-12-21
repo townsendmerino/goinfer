@@ -1602,6 +1602,7 @@
       "internal/clef",
       "internal/codec",
       "internal/cost",
+      "internal/deberta",
       "internal/decide",
       "internal/embedders",
       "internal/guard/servecheck",
@@ -1774,6 +1775,9 @@
     "internal/codec": [
       "chat",
       "multimodal",
+      "tokenizer"
+    ],
+    "internal/deberta": [
       "tokenizer"
     ],
     "internal/decide": [
