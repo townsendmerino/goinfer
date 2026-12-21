@@ -138,13 +138,44 @@ A heap profile across cycles would separate them. The server has no pprof endpoi
 At the measured rate, a server that cycles models a few hundred times grows by gigabytes. Until this is resolved, the
 soak supports "device memory, fds and threads are reclaimed", not "unload/reload is memory-neutral".
 
+### Follow-up: heap and `/proc/<pid>/smaps` profile, and the unload trim (2026-12-21)
+
+A 12-cycle heap and `/proc/<pid>/smaps` profile on the same hardware isolated two sources, neither a Go object leak
+(`pprof` `inuse_space` delta between cycle 1 and cycle 12 after `debug.FreeOSMemory()` was 0 bytes, with `HeapAlloc`
+at 2.9–3.9 MiB and goroutines flat):
+
+1. **Unscavenged Go heap spans (~1.33 GiB):** `internal/app/serveapp/liveness.go:server.startDrain` closed the model
+   without calling `decoder.ReturnFreedMemory()`, leaving freed heap spans counted in Linux `RssAnon` (`MADV_FREE`)
+   until a subsequent reload's `releaseHostMemory()` scavenged against a higher heap watermark.
+2. **Untrimmed glibc per-thread `malloc` arenas (~26–36 MiB a cycle):** `libcuda.so`'s PTX JIT allocates and frees tens
+   of MiB on each CUDA context's pinned OS thread; across cycles Go schedules new context executors across its OS
+   thread pool, leaving freed C heap pages resident in distinct 64 MiB-aligned glibc thread arenas unless trimmed.
+
+Calling `decoder.ReturnFreedMemory()` when the last holder finishes draining (after clearing the unloaded entry's idle
+timer and per-entry heap caches) and calling glibc `malloc_trim(0)` via `purego` when
+`backend/cuda/internal/gpudev/cuda.go:Device.ReleaseObjects` closes a context that loaded modules or streams
+(`backend/cuda/internal/gpudev/malloc_trim_linux.go:trimHostAllocator`) were re-measured over 20 cycles on the same
+setup (base commit `3c15ac68035bbee67918abbe16205bacd7a9630d` plus the fix; binary sha256
+`87269675089b0c597a745ce4bb927ba665831dada05efb85b0ad4d1e034e98dd`; `raw/soak-20-trimmed.tsv`):
+
+| run | cycle | VmRSS | RssAnon | RssFile | VmHWM |
+|---|---|---|---|---|---|
+| 20 (trimmed) | start (both loaded) | 1457 | 1236 | 125 | 2504 |
+| 20 (trimmed) | 1 (unloaded) | 116 | 58 | 41 | 2504 |
+| 20 (trimmed) | 10 (unloaded) | 159 | 102 | 41 | 2598 |
+| 20 (trimmed) | 20 (unloaded) | 204 | 146 | 41 | 2635 |
+
+All 80 chats returned 200 (2 in flight at every unload), device VRAM returned to 0 process MiB (538 MiB device
+baseline) on every unload, goroutines at exit stayed 53, unloaded `RssAnon` fell from 1,446–1,995 MiB to 58–146 MiB,
+and peak `VmHWM` stayed at 2,635 MiB instead of 4,235 MiB.
+
 ## Files
 
 - `run.sh` drives both phases. Run it under `go run ./cmd/repotool timing-lock run --wait 7200 --label <label> -- bash run.sh …`.
 - `probe.py` has the `multiturn` and `soak` subcommands.
 - `raw/check-<family>.txt` holds `goinfer-serve check`'s output for each family.
 - `raw/multiturn.tsv` holds the two-turn reuse probe results.
-- `raw/soak-20.tsv` and `raw/soak-60.tsv` hold one row a phase per cycle, with the columns described under Method.
+- `raw/soak-20.tsv`, `raw/soak-60.tsv` and `raw/soak-20-trimmed.tsv` hold one row a phase per cycle, with the columns described under Method.
 - `raw/goroutines.tsv` holds the goroutines in the SIGQUIT dump at exit.
 - `raw/structured-cpu.tsv` holds the CPU-backend structured-output cross-check.
 

@@ -102,8 +102,7 @@ features). Two load-time notes the taxonomy does not encode:
   (Metal's builder still declines Granite-4.0-H, backend/metal/mamba.go:buildMamba, until its own resident gate).
 - **Nemotron-H's row is generated from a DENSE representative config.** Real, downloadable
   Nemotron 3 Nano and 3.5 Lightning checkpoints add a fourth per-layer block kind (MoE
-  FFN) this representative config never exercises — WebGPU (G7 part 2) and Metal implement it;
-  CUDA still declines it, CPU-only. `DecodePath()`
+  FFN) this representative config never exercises; WebGPU, CUDA and Metal implement it. `DecodePath()`
   names this specific per-checkpoint gap for a loaded model; this table cannot, since its
   rows are one per architecture, not per checkpoint.
 - **Gemma 4's row is generated from a representative that is not an E-model.** The small E-models
@@ -136,9 +135,8 @@ admission runs.
 | Ling 3.0 | WebGPU | missing: `kda` |
 | Ling 3.0 | CUDA | layer 0: operation 1 (kda): cuda has no step for it |
 | Ling 3.0 | Metal | layer 0: operation 1 (kda): metal has no step for it |
-| Llama 4 | WebGPU | runner shape: own forward, not bridged |
+| Llama 4 | WebGPU, Metal | runner shape: own forward, not bridged |
 | Llama 4 | CUDA | runner shape: own forward, not bridged; layer 0: operation 2 (rope): cuda does not implement the de-interleaving (mlaRope) rotation; layer 0: operation 3 (qk-norm): cuda does not implement the parameter-free L2 QK-norm; layer 1: operation 8 (ffn): cuda has no block for the FFN form Llama 4 MoE |
-| Llama 4 | Metal | runner shape: own forward, not bridged; layer 0: operation 2 (rope): metal does not implement the de-interleaving (mlaRope) rotation; layer 0: operation 3 (qk-norm): metal does not implement the parameter-free L2 QK-norm; layer 1: operation 8 (ffn): metal has no block for the FFN form Llama 4 MoE |
 | Llama-NSA / MoBA | WebGPU, CUDA, Metal | runner shape: own forward, not bridged; missing: `nsa` |
 | Nanbeige | WebGPU | missing: `looped-layers` |
 | Nanbeige | CUDA | layer 1: operation 9 (norm): cuda has no step for it; missing: `looped-layers` |

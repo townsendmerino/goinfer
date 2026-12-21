@@ -184,11 +184,18 @@ func (r *resident) checkAttentionWalk(L *residLayer, ops []program.Op) error {
 		return fmt.Errorf("the attention step's input norm has form %v, and the build's layers take %v", in, want)
 	}
 	i := 1
-	var qkNorm, rope, temp, core, gated, g4, outGate bool
+	var qkNorm, qkL2, rope, temp, core, gated, g4, outGate bool
 	for ; i < len(ops) && ops[i].Kind != program.OpProjO && !core; i++ {
 		switch o := &ops[i]; o.Kind {
 		case program.OpProjQKV:
 		case program.OpQKNorm:
+			if o.QKNorm.Form == program.QKL2 {
+				qkL2 = true
+				if float32(o.QKNorm.Eps) != r.decode.normEps {
+					return fmt.Errorf("the attention step's L2 QK-norm has epsilon %g, which the norm uniform does not hold", o.QKNorm.Eps)
+				}
+				continue
+			}
 			qkNorm = true
 			if o.QKNorm.Whole != r.qkNormWhole {
 				return fmt.Errorf("the attention step's QK-norm is whole %v, and the build's is %v", o.QKNorm.Whole, r.qkNormWhole)
@@ -229,11 +236,13 @@ func (r *resident) checkAttentionWalk(L *residLayer, ops []program.Op) error {
 		return fmt.Errorf("the attention step has an output gate %v, and the build loaded a gate projection %v", outGate, L.gRows > 0)
 	case !gated && !g4 && qkNorm != r.qkNorm:
 		return fmt.Errorf("the attention step has a QK-norm %v, and the build's layers %v", qkNorm, r.qkNorm)
+	case !gated && !g4 && qkL2 != L.qkL2:
+		return fmt.Errorf("the attention step has an L2 QK-norm %v, and the build's layer has %v", qkL2, L.qkL2)
 	case !gated && !g4 && rope && r.learnedPos:
 		return fmt.Errorf("the attention step rotates, and the build's positions are learned")
 	case !gated && !g4 && !rope && !r.learnedPos && !rotatesByNothing(L):
 		return fmt.Errorf("the attention step does not rotate, and its layer's table does (a NoPE layer's is all zeros at scale 1)")
-	case temp && !rope && !gated && !g4:
+	case temp && !rope && !gated && !g4 && r.learnedPos:
 		return fmt.Errorf("the attention step scales the query's temperature with no rotation, whose dispatch carries the scale")
 	case !gated && !g4 && r.attnVNormNeededAt(L):
 		return fmt.Errorf("the attention step's layer takes Gemma 4's v_norm, which only its attention operation emits")
@@ -351,7 +360,11 @@ func (r *resident) encodeAttentionWalk(e *Encoder, l int, ops []program.Op, x, u
 		case program.OpProjQKV:
 			r.attnProjQKV(e, &a)
 		case program.OpQKNorm:
-			r.attnQKNorm(e, &a, o.QKNorm.Whole)
+			if o.QKNorm.Form == program.QKL2 {
+				r.attnQKL2Norm(e, &a)
+			} else {
+				r.attnQKNorm(e, &a, o.QKNorm.Whole)
+			}
 		case program.OpAttnTemp: // the rotation's dispatch carries the query's temperature
 		case program.OpRope:
 			r.attnRope(e, &a)

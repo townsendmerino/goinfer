@@ -63,7 +63,9 @@ type moeResident struct {
 	// not just an added parameter. Zero-value Pipelines/Buffers for every other family.
 	isGptOss                 bool
 	isNemotron               bool // Nemotron 3 Nano / 3.5 Lightning: non-gated relu² experts (Up only, no Gate) + ungated relu² shared expert
+	isLlama4                 bool // Llama 4: sigmoid top-k input-scaled SwiGLU experts + ungated shared expert
 	pRouteGptOss, pActGptOss Pipeline
+	pSwLlama4                Pipeline
 	pDownWaccBias            Pipeline
 	uAlpha, uLimit, uHasBias Buffer
 
@@ -249,16 +251,24 @@ func buildMoE(d *Device, m residentModel, plan metalCtxPlan, pipe func(string) P
 	}
 	_, _, isGptOss := m.BackendView().GptOssAct()
 	isNemotron := m.Weights().Arch.Nemotron != nil
+	isLlama4 := m.Weights().Arch.Llama4 != nil
+	if isLlama4 {
+		sigmoid, norm, scale, sharedUngated = true, false, 1, true
+	}
 	mo := &moeResident{
 		pRouter: pipe("gemv_wf32_a8"), pRoute: pipe("moe_route_sg"),
 		pSharedGate:   pipe("shared_gate_combine"),
 		isGptOss:      isGptOss,
 		isNemotron:    isNemotron,
+		isLlama4:      isLlama4,
 		nE:            nE,
 		k:             k,
 		inter:         inter,
 		sharedInter:   sharedInter,
 		sharedUngated: sharedUngated,
+	}
+	if isLlama4 {
+		mo.pSwLlama4 = pipe("swiglu_quant_llama4")
 	}
 	guRows := 2 * inter
 	if isNemotron {
@@ -607,6 +617,9 @@ func (r *resident) encodeMoEExperts(e *Encoder, L *residLayer, dst Buffer) {
 			e.Dispatch(mo.pActGptOss, 256, 256, r.gu, r.gu.At(mo.inter*4), r.dq, r.dSc, mo.uInter,
 				ml.expGuBias, mo.biasIdx(), mo.uSlot[j], mo.uHasBias, mo.uAlpha, mo.uLimit)
 			e.DispatchTG(mo.pDownWaccBias, r.H*32, 256, mo.inter*2, ml.expDW, ml.expDS, r.dq, r.dSc, dst, mo.uInter, mo.rIdx, mo.rWgt, mo.uSlot[j], r.uH, ml.expDBias, mo.biasIdx())
+		} else if mo.isLlama4 {
+			e.Dispatch(mo.pSwLlama4, 256, 256, r.gu, r.gu.At(mo.inter*4), r.dq, r.dSc, mo.uInter, mo.rWgt, mo.uSlot[j])
+			e.DispatchTG(mo.pDownWacc, rowsGrid(r.H, mo.downR), 256, mo.inter*2, ml.expDW, ml.expDS, r.dq, r.dSc, dst, mo.uInter, mo.rIdx, r.vNormUnit, mo.uSlot[j], r.uH)
 		} else {
 			e.Dispatch(r.pSw, 256, 256, r.gu, r.gu.At(mo.inter*4), r.dq, r.dSc, mo.uInter, r.uAct)
 			e.DispatchTG(mo.pDownWacc, rowsGrid(r.H, mo.downR), 256, mo.inter*2, ml.expDW, ml.expDS, r.dq, r.dSc, dst, mo.uInter, mo.rIdx, mo.rWgt, mo.uSlot[j], r.uH)
@@ -661,6 +674,9 @@ func (r *resident) encodeMoERoutedPaged(e *Encoder, L *residLayer, pool *expertP
 			e.Dispatch(mo.pActGptOss, 256, 256, r.gu, r.gu.At(mo.inter*4), r.dq, r.dSc, mo.uInter,
 				ml.expGuBias, mo.biasIdx(), mo.uSlot[j], mo.uHasBias, mo.uAlpha, mo.uLimit)
 			e.DispatchTG(mo.pDownWaccBias, r.H*32, 256, mo.inter*2, pool.dW, pool.dS, r.dq, r.dSc, r.x, mo.uInter, mo.slotIdx, mo.rWgt, mo.uSlot[j], r.uH, ml.expDBias, mo.biasIdx())
+		} else if mo.isLlama4 {
+			e.Dispatch(mo.pSwLlama4, 256, 256, r.gu, r.gu.At(mo.inter*4), r.dq, r.dSc, mo.uInter, mo.rWgt, mo.uSlot[j])
+			e.DispatchTG(mo.pDownWacc, rowsGrid(r.H, mo.downR), 256, mo.inter*2, pool.dW, pool.dS, r.dq, r.dSc, r.x, mo.uInter, mo.slotIdx, r.vNormUnit, mo.uSlot[j], r.uH)
 		} else {
 			e.Dispatch(r.pSw, 256, 256, r.gu, r.gu.At(mo.inter*4), r.dq, r.dSc, mo.uInter, r.uAct)
 			e.DispatchTG(mo.pDownWacc, rowsGrid(r.H, mo.downR), 256, mo.inter*2, pool.dW, pool.dS, r.dq, r.dSc, r.x, mo.uInter, mo.slotIdx, mo.rWgt, mo.uSlot[j], r.uH)

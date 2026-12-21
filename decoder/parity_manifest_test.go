@@ -484,11 +484,13 @@ func TestParityManifest_fresh(t *testing.T) {
 //	full-forward-oracle   cosine/argmax vs a full bf16 forward of a released checkpoint
 //	real-model-oracle     int8-resident vs a bf16 reference (when both won't co-reside)
 //	weightDiff            GGUF-vs-safetensors to Q8_0 tolerance, when no oracle is feasible
+//	layer-slice           cosine/argmax vs a real-weight multi-layer slice covering every block type when full depth exceeds host capacity
 //	shared-path (via X)   an alias family riding X's already-validated forward AND deps_hash
 var t3Methods = map[string]bool{
 	"full-forward-oracle": true,
 	"real-model-oracle":   true,
 	"weightDiff":          true,
+	"layer-slice":         true,
 }
 
 func isT3Method(m string) bool {

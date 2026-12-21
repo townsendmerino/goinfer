@@ -175,11 +175,12 @@ var Metal = &Support{
 		FfnMoE:         {ActSiLU, ActGeluTanh},
 		FfnGptOss:      {ActSiLU, ActGeluTanh},
 		FfnNemotronMoE: {ActReLU2},
+		FfnLlama4MoE:   {ActSiLU},
 		FfnGemma4Dense: {ActSiLU, ActGeluTanh},
 	},
-	QKNorms:      []QKNormForm{QKRMS},
-	Ropes:        []RopeKernel{RopeAtKernel},
-	PairwiseRope: true, OutGateSigmoid: true, OutGateSoftplus: true, PerLayerQueryHeads: true,
+	QKNorms:      []QKNormForm{QKRMS, QKL2},
+	Ropes:        []RopeKernel{RopeAtKernel, RopeMLAKernel},
+	PairwiseRope: true, AttnChunk: true, OutGateSigmoid: true, OutGateSoftplus: true, PerLayerQueryHeads: true,
 	AttnWindow: true, AttnSoftcap: true, QKNormWhole: true,
 	SandwichNorm: true, PostOnlyNorm: true, ParallelBlock: true, LayerNorm: true, OutBias: true, LearnedPos: true, ResidualScale: true, LoopedLayers: true,
 	DeltaNegEigval: true, DeltaONormEps: true, // delta_gates' betaScale and the gated norm's own epsilon (uDnBetaScale, uDnONormEps)
@@ -264,6 +265,7 @@ var CUDA = &Support{
 		FfnNonGated:    {ActReLU2, ActGeluTanh},
 		FfnMoE:         {ActSiLU},
 		FfnGptOss:      {ActSiLU},
+		FfnNemotronMoE: {ActReLU2},
 		FfnGemma4Dense: {ActGeluTanh},
 	},
 	QKNorms:      []QKNormForm{QKRMS},
@@ -287,7 +289,7 @@ var CUDAStep = func() *Support {
 	})
 	s.FFN = map[FFNForm][]ActKind{}
 	for f, acts := range CUDA.FFN {
-		if f != FfnMoE && f != FfnGptOss {
+		if f != FfnMoE && f != FfnGptOss && f != FfnNemotronMoE {
 			s.FFN[f] = acts
 		}
 	}

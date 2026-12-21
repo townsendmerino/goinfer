@@ -10,7 +10,7 @@ kernel void attention_i8(device const float* q[[buffer(0)]], device const char* 
     uint qh[[threadgroup_position_in_grid]],
     uint tid[[thread_index_in_threadgroup]], uint tgs[[threads_per_threadgroup]]) {
     uint kvDim = nKV*hd; uint kvh = qh/(nH/nKV);
-    uint winStart = (window>0u && nKeys>window) ? nKeys-window : 0u;
+    uint winStart = (window & 0x80000000u) ? ((nKeys > 0u && (window & 0x7fffffffu) > 0u) ? (((nKeys - 1u) / (window & 0x7fffffffu)) * (window & 0x7fffffffu)) : 0u) : ((window>0u && nKeys>window) ? nKeys-window : 0u);
     uint nWin = nKeys - winStart;
     device const float* qr = q + qh*hd;
     device const char*  kb = kc + kvh*hd;

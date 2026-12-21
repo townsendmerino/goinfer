@@ -416,3 +416,70 @@ func cosineF32(a, b []float32) float64 {
 	}
 	return dot / (math.Sqrt(na) * math.Sqrt(nb))
 }
+
+// TestLlama4Resident_tiny verifies Llama 4's Metal residency (interleaved mlaRope, post-RoPE L2
+// QK-norm, NoPE-layer attention temperature tuning with pos+1, chunked attention, and input-scaled
+// sigmoid MoE + ungated shared expert) on testdata/llama4-tiny across int4 and int8int8.
+func TestLlama4Resident_tiny(t *testing.T) {
+	if _, err := CreateSystemDefaultDevice(); err != nil {
+		t.Skipf("no metal device: %v", err)
+	}
+	const path = "../../testdata/llama4-tiny"
+	// 10 tokens so floor((pos+1)/4) exercises 0, 1, and 2 on the NoPE layer (layer 2).
+	prompt := []int{1, 5, 11, 19, 23, 7, 31, 42, 13, 29}
+
+	for _, quant := range []string{"int4", "int8int8"} {
+		t.Run(quant, func(t *testing.T) {
+			mCPU, err := decoder.Load(path, decoder.Options{Backend: "cpu", Quant: quant})
+			if err != nil {
+				t.Fatalf("CPU load: %v", err)
+			}
+			defer mCPU.Close()
+			cCPU := mCPU.NewCache(64)
+			cpuLogits := make([][]float32, len(prompt))
+			for i, id := range prompt {
+				lg, err := mCPU.ForwardForTest(id, cCPU)
+				if err != nil {
+					t.Fatalf("CPU forward[%d]: %v", i, err)
+				}
+				cpuLogits[i] = slices.Clone(lg)
+			}
+
+			mMetal, err := decoder.Load(path, decoder.Options{Backend: "metal", Quant: quant, ResidentContext: 64})
+			if err != nil {
+				t.Fatalf("Metal load: %v", err)
+			}
+			defer mMetal.Close()
+			if !mMetal.ResidentActive() {
+				t.Fatalf("llama4-tiny (%s) did not go resident on Metal: %s", quant, mMetal.ResidentDecline())
+			}
+			res, err := buildResident(mMetal, metalCtxPlan{})
+			if err != nil {
+				t.Fatalf("buildResident: %v", err)
+			}
+			defer res.Close()
+			if res.moe == nil || !res.moe.isLlama4 {
+				t.Fatalf("resident moe=%v isLlama4=%v, want true", res.moe != nil, res.moe != nil && res.moe.isLlama4)
+			}
+
+			worstCos := 1.0
+			for i, id := range prompt {
+				got := res.Forward(id, i)
+				if got == nil {
+					t.Fatalf("Metal Forward[%d]: %v", i, res.takeExecErr())
+				}
+				cos := cosineF32(got, cpuLogits[i])
+				if cos < worstCos {
+					worstCos = cos
+				}
+				if cos < 0.999 {
+					t.Fatalf("step %d: Metal vs CPU cosine = %.6f < 0.999", i, cos)
+				}
+				if argmaxF32(got) != argmaxF32(cpuLogits[i]) {
+					t.Fatalf("step %d: Metal argmax=%d != CPU argmax=%d (cos=%.6f)", i, argmaxF32(got), argmaxF32(cpuLogits[i]), cos)
+				}
+			}
+			t.Logf("Llama4 Metal resident (%s) OK: worst step cos=%.6f (%d/%d argmax-exact)", quant, worstCos, len(prompt), len(prompt))
+		})
+	}
+}

@@ -146,6 +146,8 @@ func (r *resident) decodeRowsCheck(declared map[string]int) error {
 			prefix = "gptoss"
 		} else if mo.isNemotron {
 			prefix = "nemotronmoe"
+		} else if mo.isLlama4 {
+			prefix = "llama4moe"
 		}
 		want[prefix+"-router"], want[prefix+"-experts"], want[prefix+"-weights"] = mo.nE, mo.k, mo.k
 	}

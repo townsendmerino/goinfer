@@ -313,7 +313,7 @@ var admissionGolden = map[string][]string{
 	// Dense Granite 4.2: empty feature profile (see archFeatureProfile's note), so it is
 	// admitted everywhere llama is — same backends, same reason.
 	"granite":     {"cuda", "metal", "webgpu"},
-	"llama4_text": {"webgpu"}, // Metal's and CUDA's tables have no de-interleaving (mlaRope) rotation, L2 QK-norm or Llama 4 MoE form; the runner shape keeps it on the CPU everywhere
+	"llama4_text": {"metal", "webgpu"}, // Metal implements mlaRope, L2 QK-norm, chunked attention, and Llama 4 MoE; CUDA does not yet
 	// mellum reaches cuda and metal by the SAME coupling with VERY DIFFERENT evidence, so the two rows are not
 	// interchangeable. cuda: FeatRopeMscale (declared for gpt-oss's YaRN) was the fifth of mellumArchitecture's required
 	// features {MoE, PerLayerRoPE, QKNorm, RopeMscale, SlidingWindow}, so it admitted Mellum for free; that coupling was
@@ -427,6 +427,7 @@ func TestMetalTable_noOverclaim(t *testing.T) {
 		program.FfnNonGated:    {program.ActGeluTanh, program.ActSiLU, program.ActReLU2},
 		program.FfnMoE:         {program.ActSiLU, program.ActGeluTanh},
 		program.FfnGptOss:      {program.ActSiLU, program.ActGeluTanh},
+		program.FfnLlama4MoE:   {program.ActSiLU},
 		program.FfnNemotronMoE: {program.ActReLU2},
 		program.FfnGemma4Dense: {program.ActSiLU, program.ActGeluTanh},
 	}
@@ -438,8 +439,8 @@ func TestMetalTable_noOverclaim(t *testing.T) {
 			t.Errorf("metal's %v activations are %v, want %v", f, m.FFN[f], acts)
 		}
 	}
-	if !slices.Equal(m.QKNorms, []program.QKNormForm{program.QKRMS}) || !slices.Equal(m.Ropes, []program.RopeKernel{program.RopeAtKernel}) {
-		t.Errorf("metal's QK-norm forms %v and rotation kernels %v, want the RMS form and the ropeAt kernel only", m.QKNorms, m.Ropes)
+	if !slices.Equal(m.QKNorms, []program.QKNormForm{program.QKRMS, program.QKL2}) || !slices.Equal(m.Ropes, []program.RopeKernel{program.RopeAtKernel, program.RopeMLAKernel}) {
+		t.Errorf("metal's QK-norm forms %v and rotation kernels %v, want RMS+L2 and ropeAt+MLA", m.QKNorms, m.Ropes)
 	}
 	if !m.PairwiseRope {
 		t.Errorf("metal no longer claims GPT-J pairwise rotation (rope_pw, rope2_pw, rope_f16_pw, rope_mrope_f16_pw)")
@@ -461,8 +462,8 @@ func TestMetalTable_noOverclaim(t *testing.T) {
 		s.DeltaONormEps || s.SandwichNorm || s.PostOnlyNorm || s.ParallelBlock || s.LayerNorm || s.OutBias || s.LearnedPos {
 		t.Errorf("metal's step table claims a parameter its per-row kernels do not run: %+v", *s)
 	}
-	if m.AttnChunk {
-		t.Errorf("metal claims chunked attention %v; no kernel implements it", m.AttnChunk)
+	if !m.AttnChunk {
+		t.Errorf("metal no longer claims chunked attention (Llama 4 chunked causal mask)")
 	}
 	if !m.DeltaNegEigval || !m.DeltaONormEps { // delta_gates' betaScale and the gated norm's own epsilon
 		t.Errorf("metal claims DeltaNet's widened write gate %v and its own output-norm epsilon %v; both have kernels", m.DeltaNegEigval, m.DeltaONormEps)

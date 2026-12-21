@@ -123,11 +123,8 @@ func (m *Model) constrained(ctx context.Context, g constrain.Grammar, system str
 	stop := slices.Concat(m.stopIDs(), o.Sampling.StopIDs)
 	mask := constrain.NewMasker(g, m.tokenBytes(), stop).StopWhenComplete()
 	o.Sampling.LogitProcessor, o.Sampling.LogitProcessorGate = mask.Process, nil
-	// The grammar governs the first token, so the prompt must not end inside an open think block.
-	tmpl := m.template(o)
-	if tmpl != nil && tmpl.PromptOpensThinkFor(turns) {
-		tmpl = tmpl.WithThinking(chat.ThinkOff)
-	}
+	// The grammar governs the first token, so render thinking-off (or open Harmony's final channel).
+	tmpl := m.template(o).ForConstrainedOutput()
 	var ids []int
 	r, err := m.tokens(ctx, m.generator(), tmpl, system, turns, o, func(id int) (bool, error) {
 		ids = append(ids, id)

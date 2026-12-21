@@ -339,3 +339,51 @@ func TestThinkModes_delimitersDecodeToTheirSurfaceForm(t *testing.T) {
 	}
 	t.Logf("%d delimiter tokens decoded and compared", ran)
 }
+
+func TestForConstrainedOutput(t *testing.T) {
+	turns := []Turn{{Role: "user", Content: "Reply with 366."}}
+	var nilTmpl *Template
+	if nilTmpl.ForConstrainedOutput() != nil {
+		t.Fatal("nil ForConstrainedOutput must stay nil")
+	}
+	for _, plain := range []*Template{ChatML(), Llama3(), Mistral(), Gemma3(), DeepSeekV3()} {
+		if got := plain.ForConstrainedOutput(); got != plain {
+			t.Errorf("%s: non-thinking template changed pointer", plain.Name())
+		}
+	}
+	for _, g := range loadThinkGoldens(t) {
+		tmpl, err := Detect(Meta{ChatTemplate: g.ChatTemplate})
+		if err != nil {
+			t.Fatalf("%s: %v", g.Checkpoint, err)
+		}
+		on := tmpl.WithThinking(ThinkOn)
+		if !on.ThinkingPossible() {
+			t.Fatalf("%s: ThinkOn must permit thinking", g.Checkpoint)
+		}
+		co := on.ForConstrainedOutput()
+		if co.ThinkingPossible() || co.PromptOpensThink() {
+			t.Errorf("%s: ForConstrainedOutput still permits thinking (possible=%v opens=%v)", g.Checkpoint, co.ThinkingPossible(), co.PromptOpensThink())
+		}
+	}
+	for _, encTmpl := range []*Template{Qwen4(), Glm45(), Inkling2()} {
+		co := encTmpl.ForConstrainedOutput()
+		if co.ThinkingPossible() || co.PromptOpensThink() {
+			t.Errorf("%s: ForConstrainedOutput still permits thinking", encTmpl.Name())
+		}
+	}
+	hm := Harmony().WithReasoningEffort("high").ForConstrainedOutput()
+	if hm.ThinkingPossible() {
+		t.Error("Harmony ForConstrainedOutput still reports ThinkingPossible")
+	}
+	rendered := hm.Render("", turns)
+	if !strings.Contains(rendered, "Reasoning: high\n\n") || !strings.HasSuffix(rendered, "<|start|>assistant<|channel|>final<|message|>") {
+		t.Errorf("Harmony ForConstrainedOutput rendered unexpected prompt: %q", rendered)
+	}
+	segs := hm.RenderSegments("", turns)
+	if n := len(segs); n < 3 || !segs[n-3].Special || segs[n-3].Text != "<|channel|>" || segs[n-2].Special || segs[n-2].Text != "final" || !segs[n-1].Special || segs[n-1].Text != "<|message|>" {
+		t.Errorf("Harmony ForConstrainedOutput trailing segments = %+v", segs[max(0, len(segs)-3):])
+	}
+	if hm.GenerationTail("", turns) != "" {
+		t.Errorf("Harmony ForConstrainedOutput GenerationTail = %q, want empty (matches history final header)", hm.GenerationTail("", turns))
+	}
+}

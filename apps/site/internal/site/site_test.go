@@ -27,6 +27,8 @@ func TestParseProof(t *testing.T) {
 	}{
 		{"full-oracle 100.0%/1.00000", "released", false, new(100.0), new(1.0), "", false},
 		{"real-oracle 77.5%/0.99069", "released", false, new(77.5), new(0.99069), "", false},
+		{"layer-slice 100.0%/1.00000", "released", false, new(100.0), new(1.0), "", false},
+		{"weight-diff 100.0%/0.99990", "released", false, new(100.0), new(0.99990), "", false},
 		{"experimental: real-oracle 100.0%/0.98988", "released", true, new(100.0), new(0.98988), "", false},
 		{"experimental: tiny-oracle 100.0%/1.00000 +coherent", "fixture", true, new(100.0), new(1.0), "", true},
 		{"shared-path: deepseek_v3", "shared", false, nil, nil, "deepseek_v3", false},
