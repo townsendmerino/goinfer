@@ -87,7 +87,7 @@ stopped being where families came from once the axes were covered, which is what
      `int8int8` `argmax=80981` (exact), `cosine=0.995826`; `int4` `cosine=0.972118`. Real GGUF header
      (`openbmb/MiniCPM5-15B-A2.5B-GGUF` `Q4_K_M`) also matches `internal/runtime/ggufconfig/minicpm5.go` key-for-key.
      Parity record remains `experimental` pending owner promotion sign-off.
-   - **12 back-catalogue experimental families (2026-12-20, real BF16 slices checked):** verified via
+   - **14 back-catalogue experimental families (2026-12-20, real BF16 slices checked):** verified via
      `decoder/real_slice_oracle_test.go:TestRealSlice_realWeightOracle` (f32 CPU vs `refforward@v0.26.0` f64, darwin/arm64, 6/6
      continuation tokens exact and `cosine=1.00000000` on every family):
      - `helium` (`kyutai/helium-1-preview-2b`, 2L): `argmax=16125`, `maxAbs=7.868e-06`.
@@ -106,9 +106,14 @@ stopped being where families came from once the axes were covered, which is what
      - `dots1` (`rednote-hilab/dots.llm1.inst`, 2L: dense + 128-expert MoE): `argmax=49855`, `maxAbs=3.815e-06` (caught &
        fixed missing per-expert templates in `arch_wave9_moe.go`).
      - `llama-nsa` (`zen-E/NSA-1B`, 2L): `argmax=93789`, `maxAbs=5.722e-06`.
-     - Parity records remain `experimental` pending owner promotion sign-off. Remaining 3 tiny-oracle families:
-       `llama4_text` (already has real `Llama-4-Scout-17B-16E Q2_K` GGUF coherent check; `refforward@v0.26.0` lacks
-       `llama3` RoPE scaling), `flint` (NVFP4/MLX), and `inkling2_loop` (GGUF/custom).
+     - `flint` (`RecursiveSI/flint`, 3L BF16: layers 0–1 dense full/NoPE + layer 2 256-expert sliding-window MoE with
+       attention sinks): `argmax=27609`, 6/6 continuation exact, `cosine=1.00000000`, `maxAbs=3.815e-05`.
+     - `llama4_text` (`unsloth/Llama-4-Scout-17B-16E-Instruct`, 1L BF16, `int8int8` CPU vs `refforward` `llama3` RoPE
+       scaling branch f64): `argmax=17867` (exact), `cosine=0.99974112`, 4/6 continuation exact (caught & fixed composite
+       `"llama4"` -> `"llama4_text"` unwrapping in `decoder/config/config.go` and `language_model.` tensor prefix
+       detection in `internal/runtime/wbuild/weights_families.go`).
+     - Parity records remain `experimental` pending owner promotion sign-off. Remaining 1 of 17 tiny-oracle families:
+       `inkling2_loop` (`ggml-org/Inkling-2-Mini-GGUF` `IQ4_NL` 17.63 GB / `Q8_0` 27.82 GB on the 64 GB Linux box; `IK3`).
 
 ### Releases 2026-12-04 – 12-19, filtered
 
