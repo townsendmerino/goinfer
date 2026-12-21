@@ -70,9 +70,10 @@ type templateCore struct {
 }
 
 type templateThinking struct {
-	reason *Reasoning
-	think  ThinkMode
-	effort string
+	reason       *Reasoning
+	think        ThinkMode
+	effort       string
+	harmonyFinal bool
 }
 
 type templateTools struct {
@@ -134,6 +135,13 @@ func (t *Template) RenderSegments(system string, turns []Turn) []Segment {
 		segs = t.renderThinking(system, turns)
 	} else {
 		segs = t.render(system, turns)
+	}
+	if t.harmonyFinal {
+		segs = append(segs[:len(segs):len(segs)],
+			Segment{Text: "<|channel|>", Special: true},
+			Segment{Text: "final", Special: false},
+			Segment{Text: "<|message|>", Special: true},
+		)
 	}
 	if t.bos != "" {
 		segs = append([]Segment{{Text: t.bos, Special: true}}, segs...)

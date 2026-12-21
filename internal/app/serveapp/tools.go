@@ -54,7 +54,7 @@ func (s *server) serveChatToolsWith(w http.ResponseWriter, r *http.Request, req 
 	}
 	tm := lm.templateFor(ts)
 	if toolsConstrainedFromStart(forcedTool(req.ToolChoice, tools, endsWithToolResult(turns)), toolChoiceMode(req.ToolChoice) == "function", openAIUnionMode(req.ToolChoice), tools) {
-		tm = lm.constrainedTemplate(ts)
+		tm = lm.constrainedToolTemplate(ts)
 	}
 	ns := requestNamespace(r)
 	enc, err := lm.encodePromptIn(tm, system, turns, tools, nil, ns)

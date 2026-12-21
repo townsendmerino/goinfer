@@ -73,9 +73,19 @@ func (lm *loadedModel) templateFor(ts thinkSettings) *chat.Template {
 	return t.WithThinking(ts.Mode)
 }
 
+// constrainedTemplate renders a request whose reply body is constrained from token 0 (JSON Schema, JSON object):
+// thinking templates switch to their thinking-off rendering, and Harmony opens its final channel directly.
 func (lm *loadedModel) constrainedTemplate(ts thinkSettings) *chat.Template {
+	return lm.templateFor(ts).ForConstrainedOutput()
+}
+
+// constrainedToolTemplate renders a request whose tool call is constrained from token 0: templates whose prompt
+// already opens a <think> block (Qwen3.5, Qwen4) close it so the forced <tool_call> does not land inside <think>,
+// while templates whose prompt ends at the role header (Qwen3, Harmony) stay there so Harmony's commentary-channel
+// call grammar and Qwen3's multi-turn tool-call KV prefix reuse both align.
+func (lm *loadedModel) constrainedToolTemplate(ts thinkSettings) *chat.Template {
 	t := lm.templateFor(ts)
-	if t.PromptOpensThink() {
+	if t != nil && t.PromptOpensThink() {
 		return t.WithThinking(chat.ThinkOff)
 	}
 	return t

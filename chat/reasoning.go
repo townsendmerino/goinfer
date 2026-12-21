@@ -128,7 +128,7 @@ func (t *Template) ThinkingPossible() bool {
 		return false
 	}
 	if t != nil && t.name == "harmony" {
-		return true
+		return !t.harmonyFinal
 	}
 	if t != nil && t.name == "inkling2" {
 		return t.think != ThinkOff
@@ -138,6 +138,22 @@ func (t *Template) ThinkingPossible() bool {
 	}
 	on, ok := t.reason.EffectiveOn(t.think)
 	return !ok || on
+}
+
+// ForConstrainedOutput returns a copy of t whose generation prompt suppresses reasoning so a token-0 output
+// grammar (JSON Schema, JSON object, GenerateStruct) governs the answer directly instead of colliding with an
+// opening reasoning tag or analysis channel. Templates that cannot emit reasoning or have no non-thinking prompt
+// form are returned unchanged.
+func (t *Template) ForConstrainedOutput() *Template {
+	if t == nil || !t.ThinkingPossible() || t.name == "flint" {
+		return t
+	}
+	if t.name == "harmony" {
+		c := *t
+		c.harmonyFinal = true
+		return &c
+	}
+	return t.WithThinking(ThinkOff)
 }
 
 // PromptOpensThinkFor reports whether the generation prompt for turns ends inside an open think block.
