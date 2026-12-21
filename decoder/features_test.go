@@ -251,7 +251,7 @@ var admissionGolden = map[string][]string{
 	// query-head count are unimplemented everywhere, and both are silent failures if
 	// skipped (the gate multiplies the whole attention context; a wrong head count
 	// mis-shapes q/o). CPU-only until a bridge lands.
-	"laguna": {},
+	"laguna": {"metal"},
 	// spark2_5: admitted on cuda, metal, and webgpu (sigmoid attention output gate, exact-erf gated GELU, and mixed-length RoPE).
 	"spark2_5":          {"cuda", "metal", "webgpu"},
 	"olmicro":           {"cuda", "metal", "webgpu"},
