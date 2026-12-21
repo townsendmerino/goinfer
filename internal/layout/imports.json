@@ -1931,6 +1931,11 @@
       "pull",
       "tokenizer"
     ],
+    "internal/runtime/mtp": [
+      "decoder/arch",
+      "internal/runtime/normact",
+      "internal/runtime/rope"
+    ],
     "internal/runtime/paging": [
       "decoder/arch",
       "internal/runtime/logs",
@@ -2244,6 +2249,7 @@
       "internal/runtime/mem",
       "internal/runtime/mem/probe",
       "internal/runtime/memprice",
+      "internal/runtime/mtp",
       "internal/runtime/normact",
       "internal/runtime/paging",
       "internal/runtime/program",
@@ -2545,6 +2551,10 @@
       "internal/testpath",
       "pull",
       "tokenizer"
+    ],
+    "internal/runtime/mtp": [
+      "decoder/arch",
+      "internal/runtime/archparts"
     ],
     "internal/runtime/qwen4": [
       "decoder/arch",
