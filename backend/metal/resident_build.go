@@ -1467,16 +1467,14 @@ func (b *residentBuild) pinResidencySet() {
 			r.residency = rs
 		}
 	}
-
 }
 
 // finish records the weight alias, uploads the m-RoPE axis table, builds the per-layer steps, and allocates the recurrent checkpoint and the
 // batched decode step, the last of the build.
 func (b *residentBuild) finish() error {
 	m, d, r := b.m, b.d, b.r
-	alias := b.alias
-	r.alias = alias
-	if line := alias.summary(); line != "" {
+	r.alias = b.alias
+	if line := b.alias.summary(); line != "" {
 		logs.InfoText(line)
 	}
 	// The m-RoPE prefill's per-pair axis table, from the decoder's own layout rule; nil for a model without a
