@@ -225,9 +225,9 @@ func TestS16MRoPEPrefill_tiny(t *testing.T) {
 			got, metalRes := gen(m)
 			cpu.Close()
 			fmt.Printf("[S16 G-S16a] %s through GenerateQwenVL: resident prefill %v, tokens %v (today's path %v)\n", label, metalRes, got, want)
-			// The hybrid is not claimed (HybridMRoPEPrefill is not implemented on Metal): its image turn must stay on today's path.
-			if cpuRes || metalRes != !fx.hybrid {
-				t.Errorf("%s: resident prefill flags today's path %v / new %v, want false / %v", label, cpuRes, metalRes, !fx.hybrid)
+			// Both non-hybrid (Qwen2.5-VL) and dense hybrid (Qwen3.5-VL) run their image prefill resident on Metal.
+			if cpuRes || !metalRes {
+				t.Errorf("%s: resident prefill flags today's path %v / new %v, want false / true", label, cpuRes, metalRes)
 			}
 			if fmt.Sprint(got) != fmt.Sprint(want) {
 				t.Errorf("%s: the new path's greedy tokens %v, today's path's %v", label, got, want)
