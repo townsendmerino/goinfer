@@ -133,7 +133,7 @@ func ffnSublayer(f FFNForm, backend string) (Sublayer, bool) {
 		return SublayerNonGatedFFN, true
 	case FfnMoE, FfnGptOss:
 		return SublayerMoE, true
-	case FfnNemotronMoE:
+	case FfnNemotronMoE, FfnLlama4MoE:
 		return SublayerMoE, backend == "Metal"
 	case FfnGated, FfnGemma4Dense:
 		return SublayerDenseFFN, true
@@ -144,7 +144,7 @@ func ffnSublayer(f FFNForm, backend string) (Sublayer, bool) {
 // sublayerForms is the FFN forms each FFN step's block computes. CheckSublayerClaims reads it rather than ffnSublayer, so a form ffnSublayer
 // sends to the wrong step goes red.
 var sublayerForms = map[Sublayer][]FFNForm{
-	SublayerMoE:         {FfnMoE, FfnGptOss, FfnNemotronMoE},
+	SublayerMoE:         {FfnMoE, FfnGptOss, FfnNemotronMoE, FfnLlama4MoE},
 	SublayerNonGatedFFN: {FfnNonGated},
 	SublayerDenseFFN:    {FfnGated, FfnGemma4Dense},
 }

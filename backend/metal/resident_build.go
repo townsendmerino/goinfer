@@ -148,7 +148,7 @@ func (b *residentBuild) bindPipelines() {
 	r.pRope, r.pRope2, r.pKv, r.pAttn = pipe("rope"), pipe("rope2"), pipe("kv_store"), pipe("attention")
 	// Pairwise rope: a GPT-J pairwise family (Cohere, Command-R7B, Aya,
 	// GLM-OCR) binds the pairwise twins into the same fields, so no dispatch site changes; every other family keeps these.
-	if r.pairwiseRoPE = bv.PairwiseRoPE(); r.pairwiseRoPE {
+	if r.pairwiseRoPE = bv.PairwiseRoPE() || m.Weights().Arch.Llama4 != nil; r.pairwiseRoPE {
 		r.pRope, r.pRope2 = pipe("rope_pw"), pipe("rope2_pw")
 	}
 	r.pSw, r.pRes = pipe("swiglu_quant"), pipe("residual")
@@ -365,6 +365,7 @@ func (b *residentBuild) selectLanes() error {
 	r.prefillOK = len(missing) == 0 && !m.HasPerLayerGeometry() &&
 		!(r.moe != nil && r.moe.paged) && dnetOK && !r.kvF32 &&
 		!r.attnSink && // gpt-oss's sink and clamped, biased SwiGLU are in no prefill kernel; explicit, so a feature-map edit cannot admit it
+		m.Weights().Arch.Llama4 == nil && // Llama 4 runs sequential Metal decode (post-RoPE QKL2, NoPE AttnTemp, chunked attn, input-scaled MoE)
 		prefillStepsDecline(m.Program()) == "" // a step with no batched block: MLA's latent attention, Gemma 4's MoE block
 
 	return nil
@@ -860,9 +861,14 @@ func (b *residentBuild) buildAttnKV(lb *layerBuild) error {
 		// layer has no attention geometry at all (see residLayer.delta's doc) — skip this whole
 		// block for it: no RoPE table, no geom (L.geom stays nil), no KV cache allocated.
 		invf := lv.RopeInvFreq()
+		mscale := float32(lv.RopeMscale())
+		if lp := m.Weights().Arch.Llama4; lp != nil && !lp.UseRope[l] {
+			invf = make([]float32, len(invf))
+			mscale = 1
+		}
 		if len(invf) > 0 { // GPT-2 (FeatLearnedPos): no RoPE at all, invf is empty — NewBufferFloats panics on empty; L.invf stays unused (rope dispatch is skipped)
 			L.invf = NewBufferFloatsOn(mem.LineDense, d, invf)
-			L.mscale = NewBufferFloatsOn(mem.LineDense, d, []float32{float32(lv.RopeMscale())}) // 1.0 for every family without YaRN
+			L.mscale = NewBufferFloatsOn(mem.LineDense, d, []float32{mscale}) // 1.0 for every family without YaRN
 		}
 		// Per-layer attention geometry — the whole point of the 9c seam. Uniform families resolve
 		// every layer to the same {hd, nKV, half, kEqV}; Gemma 4 varies hd/nKV/kEqV between its
@@ -890,6 +896,16 @@ func (b *residentBuild) buildAttnKV(lb *layerBuild) error {
 		lw2 := uint32(0) // 0 = full causal; only local layers carry the window
 		if lv.IsLocal() {
 			lw2 = uint32(win)
+		}
+		if lp := m.Weights().Arch.Llama4; lp != nil {
+			if lp.UseRope[l] {
+				if lp.ChunkSize > 0 {
+					lw2 = 0x80000000 | uint32(lp.ChunkSize)
+				}
+				L.qkL2 = lp.UseQKNorm
+			} else if lp.AttnTemp {
+				L.hasAttnTemp = true
+			}
 		}
 		L.window = lw2
 		if !L.qGate {
@@ -1364,6 +1380,12 @@ func (b *residentBuild) sizeDecodeScratch() error {
 		r.uDnONormEps = r.uEps
 	}
 	r.attnTempBeta, r.attnTempOrigMaxPos = m.BackendView().AttnTempParams()
+	if lp := m.Weights().Arch.Llama4; lp != nil && lp.AttnTemp {
+		r.attnTempBeta = lp.AttnScale
+		r.attnTempOrigMaxPos = lp.FloorScale
+		r.attnTempPosOffset = 1
+		r.hasPerLayerAttnTemp = true
+	}
 	// Scale-less v_norm plumbing for K=V layers (Gemma 4 globals): a unit-1.0 weight and the shared zero uniform (uZero, in the
 	// decode list) so qk_norm reduces to x·rms·1 on the V slot. Sized to the widest head.
 	ones := make([]float32, maxHd)

@@ -23,7 +23,7 @@ kernel void attention_fa_blk(
     const uint hd = 128u;
     const uint kvDim = nKV * hd;
     const uint kvh = tgid / nSplit, split = tgid % nSplit;
-    const uint winStart = (window > 0u && nKeys > window) ? nKeys - window : 0u;
+    const uint winStart = (window & 0x80000000u) ? ((nKeys > 0u && (window & 0x7fffffffu) > 0u) ? (((nKeys - 1u) / (window & 0x7fffffffu)) * (window & 0x7fffffffu)) : 0u) : ((window > 0u && nKeys > window) ? nKeys - window : 0u);
     const uint nWin = nKeys - winStart;
     const uint chunkLen = (nWin + nSplit - 1u) / nSplit;
     const uint chunkStart = winStart + split * chunkLen;
@@ -157,7 +157,7 @@ kernel void attention_fa_blk64(
     const uint hd = 64u;
     const uint kvDim = nKV * hd;
     const uint kvh = tgid / nSplit, split = tgid % nSplit;
-    const uint winStart = (window > 0u && nKeys > window) ? nKeys - window : 0u;
+    const uint winStart = (window & 0x80000000u) ? ((nKeys > 0u && (window & 0x7fffffffu) > 0u) ? (((nKeys - 1u) / (window & 0x7fffffffu)) * (window & 0x7fffffffu)) : 0u) : ((window > 0u && nKeys > window) ? nKeys - window : 0u);
     const uint nWin = nKeys - winStart;
     const uint chunkLen = (nWin + nSplit - 1u) / nSplit;
     const uint chunkStart = winStart + split * chunkLen;
@@ -275,7 +275,7 @@ kernel void attention_fa_blk96(
     const uint hd = 96u;
     const uint kvDim = nKV * hd;
     const uint kvh = tgid / nSplit, split = tgid % nSplit;
-    const uint winStart = (window > 0u && nKeys > window) ? nKeys - window : 0u;
+    const uint winStart = (window & 0x80000000u) ? ((nKeys > 0u && (window & 0x7fffffffu) > 0u) ? (((nKeys - 1u) / (window & 0x7fffffffu)) * (window & 0x7fffffffu)) : 0u) : ((window > 0u && nKeys > window) ? nKeys - window : 0u);
     const uint nWin = nKeys - winStart;
     const uint chunkLen = (nWin + nSplit - 1u) / nSplit;
     const uint chunkStart = winStart + split * chunkLen;
