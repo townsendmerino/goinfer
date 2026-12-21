@@ -75,6 +75,7 @@ func TestQ4K_fusedG32ResidentBitIdentical(t *testing.T) {
 // the CPU's against a load that keeps the pages (decoder.SetKeepGGUFPagesForTest). Runs on the synthetic two-layer Q4_K
 // llama, and on Qwen2.5-Coder-1.5B Q4_K_M when GOINFER_QWEN15_GGUF or the default local path names it.
 func TestGGUFPagesDroppedAfterResidentUpload(t *testing.T) {
+	requireCUDADevice(t)
 	tiny := filepath.Join(t.TempDir(), "testdata/llama-q4k-tiny.gguf") // a written fixture, in the small heavy group
 	if err := os.MkdirAll(filepath.Dir(tiny), 0o755); err != nil {
 		t.Fatal(err)
