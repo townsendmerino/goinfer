@@ -136,6 +136,7 @@ type residLayer struct {
 	g4moe                         *gemma4MoeLayer // non-nil ⇒ Gemma-4 parallel dense‖MoE FFN (gemma4_moe.go)
 	uLayerScalar                  Buffer          // Gemma 4 dense layer's output scalar; zero Buffer when 1 or absent
 	layerScaleRead                bool            // the build read the layer's output scalar (any value), so its steps end with the layer scale
+	loopNorm                      bool            // Nanbeige inter-loop FinalNorm after this visit's FFN residual
 	// ffnI is this dense layer's FFN width and uFFNI its uniform. Equal to the model's I (and r.uI) for every family
 	// except a Gemma 4 E-model, whose KV-shared layers are double-wide.
 	ffnI  int
