@@ -233,6 +233,7 @@ func (t *Template) WithReasoningEffort(effort string) *Template {
 	}
 	c := harmonyTemplate(e)
 	c.think = t.think
+	c.harmonyFinal = t.harmonyFinal
 	return c
 }
 

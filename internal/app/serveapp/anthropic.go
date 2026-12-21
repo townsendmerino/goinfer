@@ -131,7 +131,7 @@ func (s *server) serveMessagesWith(w http.ResponseWriter, r *http.Request, req a
 		}
 		tools = anthropicTools(req.Tools)
 		if anthropicToolsConstrainedFromStart(mode, name, tools) {
-			tm = lm.constrainedTemplate(ts)
+			tm = lm.constrainedToolTemplate(ts)
 		}
 	}
 	ns := requestNamespace(r)
@@ -272,7 +272,7 @@ func (s *server) serveCountTokensWith(w http.ResponseWriter, req anthropicReq, l
 	if mode, name := anthropicToolMode(req.ToolChoice); len(req.Tools) > 0 && mode != "none" && lm.tmpl != nil && lm.tmpl.SupportsTools() {
 		tools = anthropicTools(req.Tools)
 		if anthropicToolsConstrainedFromStart(mode, name, tools) {
-			tm = lm.constrainedTemplate(ts)
+			tm = lm.constrainedToolTemplate(ts)
 		}
 	}
 	ids, _, err := lm.encodePrompt(tm, system, turns, tools, s.idsCheckFor(lm, nil, carriers))

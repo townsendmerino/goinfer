@@ -330,8 +330,10 @@ func TestResolveThink(t *testing.T) {
 	}
 }
 
-// The constrained-request rule: a prompt that ends inside an open think block contradicts a grammar that demands its
-// first token, so constrainedTemplate renders such a request thinking-off — and leaves every other request alone.
+// The constrained-request rule: a token-0 output grammar collides with any reasoning tag or analysis channel the model
+// would emit first, so constrainedTemplate switches thinking templates (whether the prompt opens <think> or the model
+// opens it at token 0) to their thinking-off rendering, opens Harmony's final channel for structured output while
+// leaving Harmony at <|start|>assistant for forced tool calls, and returns non-thinking templates unchanged.
 func TestConstrainedTemplate(t *testing.T) {
 	nine := templateFromGolden(t, "qwen3.5-9b")
 	lm := &loadedModel{modelIdentity: modelIdentity{tmpl: nine.WithThinking(chat.ThinkTemplate)}} // a server whose default opens the block
@@ -340,16 +342,44 @@ func TestConstrainedTemplate(t *testing.T) {
 		t.Fatal("setup: the 9B under ThinkTemplate must open the block")
 	}
 	ct := lm.constrainedTemplate(thinkSettings{})
-	if ct.PromptOpensThink() || !strings.HasSuffix(ct.Render("", user), "<think>\n\n</think>\n\n") {
-		t.Fatalf("constrained render still opens the block: %q", ct.Render("", user))
+	if ct.PromptOpensThink() || ct.ThinkingPossible() || !strings.HasSuffix(ct.Render("", user), "<think>\n\n</think>\n\n") {
+		t.Fatalf("constrained render still permits thinking: %q", ct.Render("", user))
 	}
 	if !lm.templateFor(thinkSettings{}).PromptOpensThink() {
 		t.Fatal("an unconstrained request must keep the server's mode")
 	}
-	// A model that never opens a block is returned unchanged.
-	q3 := &loadedModel{modelIdentity: modelIdentity{tmpl: templateFromGolden(t, "qwen3-4b")}}
-	if q3.constrainedTemplate(thinkSettings{}) != q3.tmpl {
-		t.Fatal("a template whose prompt does not open a block must pass through")
+
+	// Qwen3 (PromptOpensThink == false, ThinkingPossible == true): structured output writes the closed <think> block
+	// so JSON tokens do not collide with <think> at token 0, while forced tool calls keep the bare assistant header so
+	// turn-2 tool history reuses turn 1's KV prefix and tool-call tokens without a GenerationTail mismatch.
+	q3 := &loadedModel{modelIdentity: modelIdentity{tmpl: templateFromGolden(t, "qwen3-4b").WithThinking(chat.ThinkTemplate)}}
+	if q3.tmpl.PromptOpensThink() || !q3.tmpl.ThinkingPossible() {
+		t.Fatal("setup: qwen3-4b has ThinkingPossible without PromptOpensThink")
+	}
+	q3Struct := q3.constrainedTemplate(thinkSettings{})
+	if q3Struct.ThinkingPossible() || !strings.HasSuffix(q3Struct.Render("", user), "<think>\n\n</think>\n\n") {
+		t.Fatalf("qwen3-4b structured render did not close <think>: %q", q3Struct.Render("", user))
+	}
+	if q3.constrainedToolTemplate(thinkSettings{}) != q3.tmpl {
+		t.Fatal("qwen3-4b tool render must keep bare assistant header for multi-turn tool KV reuse")
+	}
+
+	// Harmony (gpt-oss): structured output opens <|channel|>final<|message|>, while forced tool calls keep
+	// <|start|>assistant where harmonyCalls.CallsGrammar begins.
+	hm := &loadedModel{modelIdentity: modelIdentity{tmpl: chat.Harmony()}}
+	hStruct := hm.constrainedTemplate(thinkSettings{})
+	if hStruct.ThinkingPossible() || !strings.HasSuffix(hStruct.Render("", user), "<|start|>assistant<|channel|>final<|message|>") {
+		t.Fatalf("harmony structured render did not open final channel: %q", hStruct.Render("", user))
+	}
+	hTool := hm.constrainedToolTemplate(thinkSettings{})
+	if !strings.HasSuffix(hTool.Render("", user), "<|start|>assistant") {
+		t.Fatalf("harmony tool render altered <|start|>assistant prefix: %q", hTool.Render("", user))
+	}
+
+	// A non-thinking template passes through unchanged.
+	plain := &loadedModel{modelIdentity: modelIdentity{tmpl: chat.ChatML()}}
+	if plain.constrainedTemplate(thinkSettings{}) != plain.tmpl || plain.constrainedToolTemplate(thinkSettings{}) != plain.tmpl {
+		t.Fatal("a non-thinking template must pass through unchanged")
 	}
 }
 
