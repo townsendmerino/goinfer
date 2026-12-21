@@ -1,0 +1,3 @@
+model	backend	content	completion_tokens
+Qwen3-8B-Q4_K_M	cpu	"\t-10000000000000"	16
+gpt-oss-20b-MXFP4	cpu	" 0"	2

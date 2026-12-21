@@ -1,0 +1,5 @@
+family	model	turn1_status	turn1_prompt_tokens	turn2_status	turn2_prompt_tokens	turn2_reused_tokens	turn1_s	turn2_s	verdict
+qwen2	qwen2.5-7b-instruct-q4_k_m	200	246	200	267	247	0.825	0.100	PASS
+qwen3	Qwen3-8B-Q4_K_M	200	246	200	267	246	1.128	0.323	PASS
+llama	llama-3.2-1b-instruct-q4_k_m	200	268	200	291	271	0.173	0.026	PASS
+gpt_oss	gpt-oss-20b-MXFP4	200	307	200	329	308	5.889	0.773	PASS
