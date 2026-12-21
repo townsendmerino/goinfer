@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/aikit/v2/safetensors"
+	"github.com/townsendmerino/goinfer/internal/runtime/vlprep"
 )
 
 // D11's gate: the final-norm hidden state at EVERY prompt position must
@@ -431,4 +432,127 @@ func cloneRows(r [][]float32) [][]float32 {
 		out[i] = slices.Clone(r[i])
 	}
 	return out
+}
+
+func TestPromptHiddenAllQwenVL_matchesPerTokenAndLogits(t *testing.T) {
+	dir := filepath.Join("selftestdata", "qwen35vl-tiny")
+	m, err := Load(dir, Options{})
+	if err != nil {
+		t.Fatalf("Load %s: %v", dir, err)
+	}
+	t.Cleanup(func() { _ = m.Close() })
+
+	const (
+		imgTok = 251
+		merge  = 2
+	)
+	ids := []int{2, 250, imgTok, imgTok, imgTok, imgTok, 252, 7, 13, 21}
+	spans := []ImageSpan{{Pos: 2, Len: 4}}
+	grids := [][3]int{{1, 4, 4}}
+	hs := m.HiddenSize()
+	feats := make([]float32, 4*hs)
+	for i := range feats {
+		feats[i] = float32((i*17+3)%23-11) * 0.05
+	}
+
+	ctx := context.Background()
+	rows, err := PromptHiddenAllQwenVL(ctx, m, ids, spans, feats, grids, merge, imgTok)
+	if err != nil {
+		t.Fatalf("PromptHiddenAllQwenVL: %v", err)
+	}
+	if len(rows) != len(ids) {
+		t.Fatalf("got %d rows, want %d", len(rows), len(ids))
+	}
+	for i, r := range rows {
+		if len(r) != hs {
+			t.Fatalf("row %d len %d, want %d", i, len(r), hs)
+		}
+		for _, v := range r {
+			if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+				t.Fatalf("row %d has non-finite value", i)
+			}
+		}
+	}
+
+	// Batched path must match per-token path at every position.
+	mropePos, err := vlprep.MRoPEPositions(ids, spans, grids, merge, imgTok)
+	if err != nil {
+		t.Fatalf("MRoPEPositions: %v", err)
+	}
+	e := m.cpuEngine()
+	seqFlat, err := vlprep.PrefillHiddenAllQwenVL(ctx, &e, true, ids, spans, feats, mropePos, m.cpuCache(m.NewCache(len(ids))))
+	if err != nil {
+		t.Fatalf("per-token PrefillHiddenAllQwenVL: %v", err)
+	}
+	for pos := range rows {
+		want := seqFlat[pos*hs : (pos+1)*hs]
+		var ne, nw float64
+		for j := range hs {
+			d := float64(rows[pos][j]) - float64(want[j])
+			ne += d * d
+			nw += float64(want[j]) * float64(want[j])
+		}
+		if rel := math.Sqrt(ne / nw); rel > 1e-5 {
+			t.Fatalf("pos %d: batched vs per-token rel L2 %.3g > 1e-5", pos, rel)
+		}
+	}
+
+	// Last row projected through LM head must match prefillLogitsQwenVLSpans.
+	wantLogits, err := m.prefillLogitsQwenVLSpans(ctx, ids, spans, feats, mropePos, m.NewCache(len(ids)))
+	if err != nil {
+		t.Fatalf("prefillLogitsQwenVLSpans: %v", err)
+	}
+	gotLogits := e.LogitsFromNormed(rows[len(rows)-1], m.cpuCache(m.NewCache(1)))
+	var maxDiff float64
+	for i := range wantLogits {
+		maxDiff = math.Max(maxDiff, math.Abs(float64(gotLogits[i]-wantLogits[i])))
+	}
+	if maxDiff > 1e-5 {
+		t.Fatalf("last-row logits max diff %.3g > 1e-5", maxDiff)
+	}
+
+	// Perturbing image features must leave pre-image rows unchanged and alter image/post-image rows.
+	feats2 := slices.Clone(feats)
+	for i := range feats2 {
+		feats2[i] = -feats2[i] + 0.25
+	}
+	rows2, err := PromptHiddenAllQwenVL(ctx, m, ids, spans, feats2, grids, merge, imgTok)
+	if err != nil {
+		t.Fatalf("PromptHiddenAllQwenVL perturbed: %v", err)
+	}
+	for pos := range 2 {
+		for j := range hs {
+			if rows[pos][j] != rows2[pos][j] {
+				t.Fatalf("pre-image pos %d dim %d changed (%v vs %v)", pos, j, rows[pos][j], rows2[pos][j])
+			}
+		}
+	}
+	var postDiff float64
+	for j := range hs {
+		postDiff = math.Max(postDiff, math.Abs(float64(rows[len(ids)-1][j]-rows2[len(ids)-1][j])))
+	}
+	if postDiff < 1e-4 {
+		t.Fatalf("post-image final row barely changed (%.3g); image features not spliced", postDiff)
+	}
+
+	// Non-aliasing check.
+	row1Before := slices.Clone(rows[1])
+	rows[0] = append(rows[0], 999)
+	clear(rows[0])
+	if !slices.Equal(rows[1], row1Before) {
+		t.Fatal("mutating row 0 aliased row 1")
+	}
+
+	// Refuses bad inputs and cancelled context.
+	if _, err := PromptHiddenAllQwenVL(ctx, m, nil, spans, feats, grids, merge, imgTok); err == nil {
+		t.Error("empty prompt accepted")
+	}
+	if _, err := PromptHiddenAllQwenVL(ctx, m, ids, spans, feats[:hs], grids, merge, imgTok); err == nil {
+		t.Error("short imageFeats accepted")
+	}
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := PromptHiddenAllQwenVL(cancelled, m, ids, spans, feats, grids, merge, imgTok); err == nil {
+		t.Error("cancelled context accepted")
+	}
 }
