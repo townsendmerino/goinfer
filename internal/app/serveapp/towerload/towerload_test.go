@@ -55,16 +55,20 @@ func TestModalities(t *testing.T) {
 		dir          string
 		image, audio bool
 	}{
-		"Qwen2.5-VL":          {dir(`{"model_type":"qwen2_5_vl"}`), true, false},
-		"Gemma 4 with audio":  {dir(`{"model_type":"gemma4","audio_config":{"hidden_size":8}}`), true, true},
-		"Gemma 4, no audio":   {dir(`{"model_type":"gemma4","audio_config":null}`), true, false},
-		"Qwen3-ASR":           {dir(`{"model_type":"qwen3_asr"}`), false, true},
-		"Voxtral":             {dir(`{"model_type":"voxtral"}`), false, true},
-		"text only":           {dir(`{"model_type":"llama"}`), false, false},
-		"no such directory":   {filepath.Join(t.TempDir(), "absent"), false, false},
-		"Qwen3.5, no vision":  {dir(`{"model_type":"qwen3_5"}`), false, false},
-		"Pixtral (Mistral 3)": {dir(`{"model_type":"mistral3"}`), true, false},
-		"LFM2-VL":             {dir(`{"model_type":"lfm2_vl"}`), true, false},
+		"Qwen2.5-VL":             {dir(`{"model_type":"qwen2_5_vl"}`), true, false},
+		"Gemma 4 with audio":     {dir(`{"model_type":"gemma4","audio_config":{"hidden_size":8}}`), true, true},
+		"Gemma 4, no audio":      {dir(`{"model_type":"gemma4","audio_config":null}`), true, false},
+		"Qwen3-ASR":              {dir(`{"model_type":"qwen3_asr"}`), false, true},
+		"Voxtral":                {dir(`{"model_type":"voxtral"}`), false, true},
+		"text only":              {dir(`{"model_type":"llama"}`), false, false},
+		"no such directory":      {filepath.Join(t.TempDir(), "absent"), false, false},
+		"Qwen3.5, no vision":     {dir(`{"model_type":"qwen3_5"}`), false, false},
+		"Pixtral (Mistral 3)":    {dir(`{"model_type":"mistral3"}`), true, false},
+		"LFM2-VL":                {dir(`{"model_type":"lfm2_vl"}`), true, false},
+		"Muse Glimmer vision":    {dir(`{"model_type":"muse_glimmer","vision_config":{"hidden_size":64}}`), true, false},
+		"Muse Glimmer text-only": {dir(`{"model_type":"muse_glimmer"}`), false, false},
+		"Llama 4 vision":         {dir(`{"model_type":"llama4","vision_config":{"hidden_size":64}}`), true, false},
+		"Llama 4 text-only":      {dir(`{"model_type":"llama4"}`), false, false},
 	} {
 		if img, aud := Modalities(c.dir); img != c.image || aud != c.audio {
 			t.Errorf("%s: image %v, audio %v; want %v, %v", name, img, aud, c.image, c.audio)

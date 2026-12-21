@@ -89,7 +89,7 @@ func TowerInt8(modelType, visionQuant, backend string) bool {
 		return false
 	}
 	switch modelType {
-	case "qwen2_5_vl", "qwen3_5", "qwen3_5_moe", "qwen3_vl", "qwen3_vl_moe", "qwen4_moe", "gemma4", "glm_ocr", "mistral3", "lfm2_vl":
+	case "qwen2_5_vl", "qwen3_5", "qwen3_5_moe", "qwen3_vl", "qwen3_vl_moe", "qwen4_moe", "gemma4", "glm_ocr", "mistral3", "lfm2_vl", "muse_glimmer", "llama4":
 		return false
 	}
 	return (backend == "webgpu" || backend == "cuda") && modelType != "gemma3"

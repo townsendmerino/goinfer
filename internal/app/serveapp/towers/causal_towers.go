@@ -1,7 +1,10 @@
 package towers
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/media"
 	"github.com/townsendmerino/goinfer/internal/vision"
@@ -158,4 +161,140 @@ func LoadPixtral(dir string) (*vision.PixtralVisionEncoder, *multimodal.PixtralP
 		return nil, nil, pp, fmt.Errorf("pixtral: the processor's patch %d is not the tower's %d", pp.PatchSize, enc.Cfg.PatchSize)
 	}
 	return enc, proj, pp, nil
+}
+
+// HasVisionConfig reports whether dir/config.json defines a non-null vision_config object.
+func HasVisionConfig(dir string) bool {
+	raw, err := os.ReadFile(filepath.Join(dir, "config.json"))
+	if err != nil {
+		return false
+	}
+	var c struct {
+		Vision json.RawMessage `json:"vision_config"`
+	}
+	return json.Unmarshal(raw, &c) == nil && len(c.Vision) > 0 && string(c.Vision) != "null"
+}
+
+// MuseGlimmerTower holds Muse Glimmer 1.5's vision encoder (including adapter, projection,
+// and perception_emb_norm) and preprocessing config.
+type MuseGlimmerTower struct {
+	Enc    *vision.MuseGlimmerVisionEncoder
+	PP     multimodal.MuseGlimmerPreprocessConfig
+	ImgTok int
+}
+
+func (m *MuseGlimmerTower) Family() string { return "Muse Glimmer" }
+func (m *MuseGlimmerTower) Kind() string   { return "muse_glimmer" }
+func (m *MuseGlimmerTower) ImageTok() int  { return m.ImgTok }
+
+func (m *MuseGlimmerTower) Close() {
+	if m.Enc != nil {
+		_ = m.Enc.Close()
+	}
+}
+
+func (m *MuseGlimmerTower) Prep(hidden int, img media.ImageRef) (ImagePrep, error) {
+	patches, grid, err := multimodal.MuseGlimmerPreprocess(img.Data, m.PP)
+	if err != nil {
+		return ImagePrep{}, err
+	}
+	merge := m.Enc.Cfg.MergeSize
+	n := (grid[0] * grid[1] * grid[2]) / (merge * merge)
+	p := ImagePrep{
+		N:     n,
+		Hash:  multimodal.HashImageBytes(img.Data),
+		Grid:  grid,
+		Block: multimodal.MuseGlimmerImageBlock(n),
+	}
+	p.Features = func() ([]float32, error) {
+		f, err := m.Enc.Forward(patches, [][3]int{grid})
+		if err != nil {
+			return nil, fmt.Errorf("muse_glimmer vision tower: %w", err)
+		}
+		if len(f) != n*hidden {
+			return nil, fmt.Errorf("muse_glimmer vision tower emitted %d values, want %d", len(f), n*hidden)
+		}
+		return f, nil
+	}
+	return p, nil
+}
+
+// LoadMuseGlimmer loads Muse Glimmer's vision encoder and preprocessing config from dir.
+func LoadMuseGlimmer(dir string) (*vision.MuseGlimmerVisionEncoder, multimodal.MuseGlimmerPreprocessConfig, error) {
+	enc, err := vision.LoadMuseGlimmerVisionEncoder(dir)
+	if err != nil {
+		return nil, multimodal.MuseGlimmerPreprocessConfig{}, fmt.Errorf("load muse_glimmer vision tower (%s): %w", dir, err)
+	}
+	pp, err := multimodal.LoadMuseGlimmerPreprocessConfig(dir)
+	if err != nil {
+		_ = enc.Close()
+		return nil, pp, err
+	}
+	if pp.PatchSize != enc.Cfg.PatchSize {
+		_ = enc.Close()
+		return nil, pp, fmt.Errorf("muse_glimmer: processor patch %d != tower patch %d", pp.PatchSize, enc.Cfg.PatchSize)
+	}
+	return enc, pp, nil
+}
+
+// Llama4Tower holds Llama 4's vision encoder (with adapter and optional multi_modal_projector)
+// and preprocessing config.
+type Llama4Tower struct {
+	Enc    *vision.Llama4VisionEncoder
+	PP     multimodal.Llama4PreprocessConfig
+	ImgTok int
+}
+
+func (l *Llama4Tower) Family() string { return "Llama 4" }
+func (l *Llama4Tower) Kind() string   { return "llama4" }
+func (l *Llama4Tower) ImageTok() int  { return l.ImgTok }
+
+func (l *Llama4Tower) Close() {
+	if l.Enc != nil {
+		_ = l.Enc.Close()
+	}
+}
+
+func (l *Llama4Tower) Prep(hidden int, img media.ImageRef) (ImagePrep, error) {
+	lay, err := multimodal.Llama4Preprocess(img.Data, l.PP)
+	if err != nil {
+		return ImagePrep{}, err
+	}
+	runs := multimodal.Llama4RunLens(lay.RatioH, lay.RatioW, lay.PatchesPerTile)
+	n := lay.NumTiles * lay.PatchesPerTile
+	p := ImagePrep{
+		N:       n,
+		RunLens: runs,
+		Hash:    multimodal.HashImageBytes(img.Data),
+		Block:   multimodal.Llama4ImageBlock(lay.RatioH, lay.RatioW, lay.PatchesPerTile),
+	}
+	p.Features = func() ([]float32, error) {
+		f, err := l.Enc.Forward(lay.Pixels, lay.NumTiles)
+		if err != nil {
+			return nil, fmt.Errorf("llama4 vision tower: %w", err)
+		}
+		if len(f) != n*hidden {
+			return nil, fmt.Errorf("llama4 vision tower emitted %d values, want %d", len(f), n*hidden)
+		}
+		return f, nil
+	}
+	return p, nil
+}
+
+// LoadLlama4 loads Llama 4's vision encoder and preprocessing config from dir.
+func LoadLlama4(dir string) (*vision.Llama4VisionEncoder, multimodal.Llama4PreprocessConfig, error) {
+	enc, err := vision.LoadLlama4VisionEncoder(dir)
+	if err != nil {
+		return nil, multimodal.Llama4PreprocessConfig{}, fmt.Errorf("load llama4 vision tower (%s): %w", dir, err)
+	}
+	pp, err := multimodal.LoadLlama4PreprocessConfig(dir)
+	if err != nil {
+		_ = enc.Close()
+		return nil, pp, err
+	}
+	if pp.PatchSize != enc.Cfg.PatchSize || pp.TileSize != enc.Cfg.ImageSize {
+		_ = enc.Close()
+		return nil, pp, fmt.Errorf("llama4: processor tile/patch %d/%d != tower %d/%d", pp.TileSize, pp.PatchSize, enc.Cfg.ImageSize, enc.Cfg.PatchSize)
+	}
+	return enc, pp, nil
 }
