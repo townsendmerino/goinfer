@@ -139,8 +139,11 @@ func (s metalKVSub) SetKVSlotBusy(slot int, busy bool) { s.a.SetKVSlotBusy(slot,
 func (s metalKVSub) KVNoEvictHeadroom(slot, needRows, donorSlot, sharedRows int, ephemeral []bool) bool {
 	return s.a.KVNoEvictHeadroom(slot, needRows, donorSlot, sharedRows, ephemeral)
 }
-func (s metalKVSub) SetKVSlotNoEvict(slot int, on bool, ephemeral []bool) {
-	s.a.SetKVSlotNoEvict(slot, on, ephemeral)
+func (s metalKVSub) SetKVSlotNoEvict(slot int, on bool) {
+	s.a.SetKVSlotNoEvict(slot, on)
+}
+func (s metalKVSub) SetKVSlotEphemeral(slot int, ephemeral bool) {
+	s.a.SetKVSlotEphemeral(slot, ephemeral)
 }
 func (s metalKVSub) KVPool() dresident.KVPoolDetail      { return s.a.KVPool() }
 func (s metalKVSub) ReusableKV(prefix int) int           { return s.a.ReusableKV(prefix) }

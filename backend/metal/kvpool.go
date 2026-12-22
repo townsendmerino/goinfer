@@ -1062,17 +1062,21 @@ func (a *metalResident) SetKVSlotBusy(slot int, busy bool) {
 }
 
 // SetKVSlotNoEvict implements resident.KVSubsystem.
-func (a *metalResident) SetKVSlotNoEvict(slot int, on bool, ephemeral []bool) {
+func (a *metalResident) SetKVSlotNoEvict(slot int, on bool) {
 	r := a.r
 	if r == nil || slot < 0 || slot >= len(r.kvSlotSt) {
 		return
 	}
 	r.kvSlotSt[slot].noEvict.Store(on)
-	if on {
-		for i := range r.kvSlotSt {
-			r.kvSlotSt[i].ephemeral.Store(i < len(ephemeral) && ephemeral[i])
-		}
+}
+
+// SetKVSlotEphemeral implements resident.KVSubsystem.
+func (a *metalResident) SetKVSlotEphemeral(slot int, ephemeral bool) {
+	r := a.r
+	if r == nil || slot < 0 || slot >= len(r.kvSlotSt) {
+		return
 	}
+	r.kvSlotSt[slot].ephemeral.Store(ephemeral)
 }
 
 // KVNoEvictHeadroom implements resident.KVSubsystem.
@@ -1081,16 +1085,19 @@ func (a *metalResident) KVNoEvictHeadroom(slot, needRows, donorSlot, sharedRows 
 	if r == nil || len(r.kvRefs) == 0 || slot < 0 || slot >= len(r.kvSlotSt) {
 		return true
 	}
+	r.stopExec()
 	g := &r.kvGroup
 	needBlocks := kvBlocksFor(needRows)
+	var sharedIDs []uint32
 	if donorSlot >= 0 && donorSlot < len(r.kvSlotSt) && donorSlot != slot && !r.kvSlotSt[donorSlot].released && !r.kvSlotSt[donorSlot].stopped {
-		shared := 0
-		for b := 0; b < sharedRows/kvmgr.BlockRows && b < g.kvTabBlocks; b++ {
-			if *g.kvRow(donorSlot, b) != 0 {
-				shared++
+		nBlocks := min(sharedRows/kvmgr.BlockRows, g.kvTabBlocks)
+		sharedIDs = make([]uint32, 0, nBlocks)
+		for b := range nBlocks {
+			if id := *g.kvRow(donorSlot, b); id != 0 {
+				sharedIDs = append(sharedIDs, id)
 			}
 		}
-		needBlocks = max(0, needBlocks-shared)
+		needBlocks = max(0, needBlocks-len(sharedIDs))
 	}
 	free := (len(g.kvRefs) - 1) - g.kvInUse
 	avail := kvmgr.NoEvictAvailableBlocks(free, len(r.kvSlotSt),
@@ -1098,7 +1105,7 @@ func (a *metalResident) KVNoEvictHeadroom(slot, needRows, donorSlot, sharedRows 
 			return t == slot || (!r.kvSlotSt[t].busy.Load() && t < len(ephemeral) && ephemeral[t])
 		},
 		func(t int) []uint32 { return g.kvTabU32[t*g.kvTabBlocks : (t+1)*g.kvTabBlocks] },
-		func(id uint32) int32 { return g.kvRefs[id] })
+		func(id uint32) int32 { return g.kvRefs[id] }, sharedIDs)
 	return avail >= needBlocks
 }
 

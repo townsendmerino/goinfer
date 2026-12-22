@@ -181,7 +181,9 @@ func (r *cudaResident) kvEvictIdleFor(s int, noEvict bool) bool {
 		return false
 	}
 	n := r.kvHeld(best)
-	r.kvDemote(best, s)
+	if !noEvict && (best >= len(r.kvSlotEphem) || !r.kvSlotEphem[best]) {
+		r.kvDemote(best, s)
+	}
 	r.kvReleaseAll(best, kvGroupFull)
 	r.kvReleaseAll(best, kvGroupWin)
 	r.kvEvicted[best] = true
@@ -214,15 +216,20 @@ func (r *cudaResident) SetKVSlotBusy(slot int, busy bool) {
 }
 
 // SetKVSlotNoEvict implements resident.KVSubsystem.
-func (r *cudaResident) SetKVSlotNoEvict(slot int, on bool, ephemeral []bool) {
+func (r *cudaResident) SetKVSlotNoEvict(slot int, on bool) {
 	_ = r.do(func() error {
 		if slot >= 0 && slot < len(r.kvSlotNoEvict) {
 			r.kvSlotNoEvict[slot] = on
 		}
-		if on {
-			for i := range r.kvSlotEphem {
-				r.kvSlotEphem[i] = i < len(ephemeral) && ephemeral[i]
-			}
+		return nil
+	})
+}
+
+// SetKVSlotEphemeral implements resident.KVSubsystem.
+func (r *cudaResident) SetKVSlotEphemeral(slot int, ephemeral bool) {
+	_ = r.do(func() error {
+		if slot >= 0 && slot < len(r.kvSlotEphem) {
+			r.kvSlotEphem[slot] = ephemeral
 		}
 		return nil
 	})
@@ -240,22 +247,24 @@ func (r *cudaResident) KVNoEvictHeadroom(slot, needRows, donorSlot, sharedRows i
 			return nil
 		}
 		needBlocks := kvBlocksFor(needRows)
+		var sharedIDs []int32
 		if donorSlot >= 0 && donorSlot < len(r.kvTabs) && donorSlot != slot && !r.kvReleased(donorSlot) && r.kvDemoted[donorSlot] == nil {
-			shared := 0
 			ids := r.kvTabs[donorSlot].ids[kvGroupFull]
-			for b := 0; b < sharedRows/kvBlock && b < len(ids); b++ {
+			nBlocks := min(sharedRows/kvBlock, len(ids))
+			sharedIDs = make([]int32, 0, nBlocks)
+			for b := range nBlocks {
 				if ids[b] != 0 {
-					shared++
+					sharedIDs = append(sharedIDs, ids[b])
 				}
 			}
-			needBlocks = max(0, needBlocks-shared)
+			needBlocks = max(0, needBlocks-len(sharedIDs))
 		}
 		avail := kvmgr.NoEvictAvailableBlocks(p.Free(), len(r.kvTabs),
 			func(t int) bool {
 				return t == slot || (!r.kvSlotBusy[t] && t < len(ephemeral) && ephemeral[t])
 			},
 			func(t int) []int32 { return r.kvTabs[t].ids[kvGroupFull] },
-			p.Refs)
+			p.Refs, sharedIDs)
 		ok = avail >= needBlocks
 		return nil
 	})

@@ -2,13 +2,17 @@ package serveapp
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/townsendmerino/goinfer/engine"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/jobs"
 )
 
@@ -120,4 +124,77 @@ func TestKVNoEvict_HeaderParsingAndScopePropagation(t *testing.T) {
 	if len(scopes) != 1 || !scopes[0].ReadOnly || !scopes[0].NoEvict {
 		t.Fatalf("/v1/jobs scope = %+v, want ReadOnly=true NoEvict=true", scopes)
 	}
+}
+
+type vlTestEngine struct {
+	tokens []int
+	err    error
+}
+
+func (e vlTestEngine) Start(_ context.Context, _ engine.Request) *engine.Stream {
+	ch := make(chan int, len(e.tokens))
+	for _, id := range e.tokens {
+		ch <- id
+	}
+	close(ch)
+	err := e.err
+	return engine.NewStream(ch, func() *engine.Report { return &engine.Report{Err: err} }, nil)
+}
+
+func TestKVNoEvict_DriveVLReplyPrefixDelayedUntilFirstToken(t *testing.T) {
+	f := newFastRig(t, "hello", true)
+	helloIDs, err := f.lm.tk.Encode("hello", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const prefix = "language English<asr_text>"
+	vi := visionInput{ReplyPrefix: prefix, ASR: true, ImgPos: 1, ImgLen: 2}
+	gr := genRequest{
+		promptIDs: []int{1, 2, 3},
+		maxTokens: 16,
+		readOnly:  true,
+		noEvict:   true,
+	}
+
+	t.Run("declined turn never calls onText so SSE 200 is not committed", func(t *testing.T) {
+		f.lm.fakeEngine = vlTestEngine{err: errKVNoEvictDeclined}
+		var chunks []string
+		_, gerr := f.lm.driveVL(context.Background(), gr, vi, nil, nil, func(s string) {
+			chunks = append(chunks, s)
+		})
+		if !errors.Is(gerr, errKVNoEvictDeclined) {
+			t.Fatalf("driveVL err = %v, want errKVNoEvictDeclined", gerr)
+		}
+		if len(chunks) != 0 {
+			t.Fatalf("onText called on declined NoEvict VL turn: chunks=%q, want none", chunks)
+		}
+	})
+
+	t.Run("admitted turn emits ReplyPrefix before first generated token", func(t *testing.T) {
+		f.lm.fakeEngine = vlTestEngine{tokens: helloIDs}
+		var chunks []string
+		_, gerr := f.lm.driveVL(context.Background(), gr, vi, nil, nil, func(s string) {
+			chunks = append(chunks, s)
+		})
+		if gerr != nil {
+			t.Fatalf("driveVL err = %v, want nil", gerr)
+		}
+		if len(chunks) < 2 || chunks[0] != prefix {
+			t.Fatalf("chunks = %q, want prefix %q first followed by answer", chunks, prefix)
+		}
+	})
+
+	t.Run("admitted empty completion still emits ReplyPrefix once", func(t *testing.T) {
+		f.lm.fakeEngine = vlTestEngine{}
+		var chunks []string
+		_, gerr := f.lm.driveVL(context.Background(), gr, vi, nil, nil, func(s string) {
+			chunks = append(chunks, s)
+		})
+		if gerr != nil {
+			t.Fatalf("driveVL err = %v, want nil", gerr)
+		}
+		if !slices.Equal(chunks, []string{prefix}) {
+			t.Fatalf("chunks = %q, want [%q]", chunks, prefix)
+		}
+	})
 }

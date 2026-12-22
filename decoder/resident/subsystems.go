@@ -252,8 +252,11 @@ type KVSubsystem interface {
 	// exclusively held by slot or idle ephemeral slots, without evicting or reclaiming any non-ephemeral slot.
 	KVNoEvictHeadroom(slot, needRows, donorSlot, sharedRows int, ephemeral []bool) bool
 	// SetKVSlotNoEvict toggles the per-slot non-evicting pool guard: while on, pool allocation for slot may reclaim
-	// blocks only from idle slots marked true in ephemeral and never evicts or reclaims from a non-ephemeral slot.
-	SetKVSlotNoEvict(slot int, on bool, ephemeral []bool)
+	// blocks only from idle slots marked ephemeral via SetKVSlotEphemeral and never evicts or reclaims from a non-ephemeral slot.
+	SetKVSlotNoEvict(slot int, on bool)
+	// SetKVSlotEphemeral records whether slot currently holds an ephemeral (read-only/no-evict) sequence so active
+	// no-evict guards observe live slot transitions during concurrent batched decode.
+	SetKVSlotEphemeral(slot int, ephemeral bool)
 	// KVPool is the optional capability of a resident whose slots share one block pool to say what it holds.
 	KVPool() KVPoolDetail
 

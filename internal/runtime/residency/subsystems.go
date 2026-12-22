@@ -138,7 +138,8 @@ func (NoopKV) KVSlots() int                                      { return 1 }
 func (NoopKV) UseKVSlot(int) error                               { return nil }
 func (NoopKV) SetKVSlotBusy(int, bool)                           {}
 func (NoopKV) KVNoEvictHeadroom(int, int, int, int, []bool) bool { return true }
-func (NoopKV) SetKVSlotNoEvict(int, bool, []bool)                {}
+func (NoopKV) SetKVSlotNoEvict(int, bool)                        {}
+func (NoopKV) SetKVSlotEphemeral(int, bool)                      {}
 func (NoopKV) KVPool() resident.KVPoolDetail                     { return resident.KVPoolDetail{} }
 func (NoopKV) ReusableKV(prefix int) int                         { return prefix }
 func (NoopKV) ReusableKVSlotAvailable() bool                     { return false }

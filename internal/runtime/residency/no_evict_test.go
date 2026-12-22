@@ -3,28 +3,33 @@ package residency
 import (
 	"errors"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
 )
 
 // pagedFakeResident is a minimal paged KV resident implementing resident.Forward + resident.SubsystemProvider
-// to test Host.AcquireIn, KVNoEvictHeadroom, SetKVSlotNoEvict, and Batcher.MarkSlot without a GPU.
+// to test Host.AcquireIn, KVNoEvictHeadroom, SetKVSlotNoEvict, SetKVSlotEphemeral, and Batcher.MarkSlot without a GPU.
 type pagedFakeResident struct {
 	NoopKV
-	slots      int
-	bound      int
-	pool       kvmgr.BlockPool
-	tabs       [][]int32
-	busy       []bool
-	noEvict    []bool
-	ephem      []bool
-	uses       []uint64
-	tick       uint64
-	evictions  []int
-	canCopy    bool
-	noEvictSet int
-	noEvictClr int
+	mu          sync.Mutex
+	slots       int
+	bound       int
+	pool        kvmgr.BlockPool
+	tabs        [][]int32
+	busy        []bool
+	noEvict     []bool
+	ephem       []bool
+	uses        []uint64
+	tick        uint64
+	evictions   []int
+	canCopy     bool
+	noEvictSet  int
+	noEvictClr  int
+	onDisarm    func(slot int)
+	onClearBusy func(slot int)
 }
 
 func newPagedFakeResident(slots, usableBlocks int) *pagedFakeResident {
@@ -63,12 +68,19 @@ func (f *pagedFakeResident) UseKVSlot(i int) error {
 	return nil
 }
 func (f *pagedFakeResident) SetKVSlotBusy(slot int, busy bool) {
+	if !busy && f.onClearBusy != nil {
+		f.onClearBusy(slot)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if slot >= 0 && slot < len(f.busy) {
 		f.busy[slot] = busy
 	}
 }
 func (f *pagedFakeResident) KVCopierAvailable() bool { return f.canCopy && f.slots > 1 }
 func (f *pagedFakeResident) CopyKV(src, dst, start, end int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	for b := start / kvmgr.BlockRows; b < end/kvmgr.BlockRows; b++ {
 		id := f.tabs[src][b]
 		if id == 0 {
@@ -82,34 +94,47 @@ func (f *pagedFakeResident) CopyKV(src, dst, start, end int) error {
 	}
 	return nil
 }
-func (f *pagedFakeResident) SetKVSlotNoEvict(slot int, on bool, ephemeral []bool) {
+func (f *pagedFakeResident) SetKVSlotNoEvict(slot int, on bool) {
+	if !on && f.onDisarm != nil {
+		f.onDisarm(slot)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if slot >= 0 && slot < len(f.noEvict) {
 		f.noEvict[slot] = on
 	}
 	if on {
 		f.noEvictSet++
-		for i := range f.ephem {
-			f.ephem[i] = i < len(ephemeral) && ephemeral[i]
-		}
 	} else {
 		f.noEvictClr++
 	}
 }
+func (f *pagedFakeResident) SetKVSlotEphemeral(slot int, ephemeral bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if slot >= 0 && slot < len(f.ephem) {
+		f.ephem[slot] = ephemeral
+	}
+}
 func (f *pagedFakeResident) KVNoEvictHeadroom(slot, needRows, donorSlot, sharedRows int, ephemeral []bool) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	needBlocks := kvmgr.BlocksFor(needRows)
+	var sharedIDs []int32
 	if donorSlot >= 0 && donorSlot < f.slots && donorSlot != slot {
-		shared := 0
-		for b := 0; b < sharedRows/kvmgr.BlockRows && b < len(f.tabs[donorSlot]); b++ {
-			if f.tabs[donorSlot][b] != 0 {
-				shared++
+		nBlocks := min(sharedRows/kvmgr.BlockRows, len(f.tabs[donorSlot]))
+		sharedIDs = make([]int32, 0, nBlocks)
+		for b := range nBlocks {
+			if id := f.tabs[donorSlot][b]; id != 0 {
+				sharedIDs = append(sharedIDs, id)
 			}
 		}
-		needBlocks = max(0, needBlocks-shared)
+		needBlocks = max(0, needBlocks-len(sharedIDs))
 	}
 	avail := kvmgr.NoEvictAvailableBlocks(f.pool.Free(), f.slots,
 		func(t int) bool { return t == slot || (!f.busy[t] && t < len(ephemeral) && ephemeral[t]) },
 		func(t int) []int32 { return f.tabs[t] },
-		f.pool.Refs)
+		f.pool.Refs, sharedIDs)
 	return avail >= needBlocks
 }
 
@@ -343,11 +368,180 @@ func TestNoEvict_TwoSlotPagedHeadroomAndVictimGuard(t *testing.T) {
 
 	// Verify Batcher.MarkSlot(slot, false) clears SetKVSlotNoEvict cleanly too.
 	bt := NewBatcher(res, 2, 2, 2, 2, nil, nil)
-	res.SetKVSlotNoEvict(1, true, []bool{false, true})
+	res.SetKVSlotNoEvict(1, true)
 	bt.MarkSlot(1, true)
 	bt.MarkSlot(1, false)
 	if res.noEvict[1] {
 		t.Fatalf("Batcher.MarkSlot(1, false) did not clear noEvict guard")
+	}
+}
+
+func TestNoEvict_LiveEphemeralUpdateProtectsConcurrentMainSlot(t *testing.T) {
+	// 3 slots, 6 usable blocks:
+	// - slot 0: main (2 blocks)
+	// - slot 2: idle ephemeral (2 blocks)
+	// - slot 1: concurrent NoEvict turn (1 block -> 1 block free)
+	// While slot 1 is still decoding, a non-ephemeral main turn takes over previously-ephemeral slot 2 and finishes.
+	// Slot 1 must NOT be able to evict slot 2 when growing past the 1 remaining free block.
+	res := newPagedFakeResident(3, 6)
+	h, _ := makeHost(res)
+
+	main0 := seqTokens(127, 1)
+	acq0 := h.AcquireIn(main0, nil, 0, nil, KVScope{})
+	done0 := h.BeginTurn(acq0)
+	if err := res.allocBlocks(acq0.Slot, 2); err != nil {
+		t.Fatal(err)
+	}
+	h.CommitIDs(main0, []int{1}, nil, 0)
+	done0()
+
+	// Seed slot 2 as an ephemeral slot (use slot 1 briefly as main, then let's place ephemeral directly in slot 1 or 2).
+	ephemSeed := seqTokens(127, 2)
+	acqE := h.AcquireIn(ephemSeed, nil, 0, nil, KVScope{ReadOnly: true, NoEvict: true})
+	if acqE.NoEvictDeclined {
+		t.Fatalf("seed ephemeral declined: %+v", acqE)
+	}
+	ephemSlot := acqE.Slot
+	doneE := h.BeginTurn(acqE)
+	if err := res.allocBlocks(ephemSlot, 2); err != nil {
+		t.Fatal(err)
+	}
+	h.CommitIDs(ephemSeed, []int{2}, nil, 0)
+	doneE()
+	if !res.ephem[ephemSlot] {
+		t.Fatalf("ephemSlot %d not marked ephemeral after commit", ephemSlot)
+	}
+
+	// Start concurrent NoEvict turn on the remaining empty slot.
+	sidePrompt := seqTokens(63, 3)
+	acqSide := h.AcquireIn(sidePrompt, nil, 0, nil, KVScope{ReadOnly: true, NoEvict: true})
+	if acqSide.NoEvictDeclined || acqSide.Slot == ephemSlot || acqSide.Slot == acq0.Slot {
+		t.Fatalf("concurrent NoEvict = %+v, want empty spare slot", acqSide)
+	}
+	sideSlot := acqSide.Slot
+	doneSide := h.BeginTurn(acqSide)
+	defer doneSide()
+	res.SetKVSlotBusy(sideSlot, true)
+	if err := res.allocBlocks(sideSlot, 1); err != nil {
+		t.Fatal(err)
+	}
+
+	// While sideSlot is busy with noEvict=true, a non-ephemeral main turn acquires ephemSlot and finishes.
+	busy := make([]bool, 3)
+	busy[sideSlot] = true
+	main2 := seqTokens(127, 4)
+	acqMain2 := h.AcquireIn(main2, nil, 0, busy, KVScope{})
+	if acqMain2.Slot != ephemSlot {
+		t.Fatalf("non-ephemeral main turn picked slot %d, want previously-ephemeral slot %d", acqMain2.Slot, ephemSlot)
+	}
+	// Backend ephemeral bit must clear immediately on acquire, before CommitIDs.
+	if res.ephem[ephemSlot] {
+		t.Fatalf("slot %d still marked ephemeral after non-ephemeral acquire", ephemSlot)
+	}
+	doneMain2 := h.BeginTurn(acqMain2)
+	h.CommitIDs(main2, []int{4}, nil, 0)
+	doneMain2()
+	if res.ephem[ephemSlot] {
+		t.Fatalf("slot %d marked ephemeral after non-ephemeral commit", ephemSlot)
+	}
+
+	// Now sideSlot grows past the 1 remaining free block (needs 3 total): must hit ErrKVPoolFull and NEVER evict ephemSlot or slot 0.
+	if err := res.allocBlocks(sideSlot, 3); !errors.Is(err, ErrKVPoolFull) {
+		t.Fatalf("sideSlot growth = %v, want ErrKVPoolFull", err)
+	}
+	if len(res.evictions) != 0 || res.held(ephemSlot) != 2 || res.held(acq0.Slot) != 2 {
+		t.Fatalf("concurrent non-ephemeral slot evicted: evictions=%v held(main0)=%d held(main2)=%d",
+			res.evictions, res.held(acq0.Slot), res.held(ephemSlot))
+	}
+}
+
+func TestBatcher_MarkSlotReleaseDisarmsBeforeUnlock(t *testing.T) {
+	res := newPagedFakeResident(2, 8)
+	bt := NewBatcher(res, 2, 2, 2, 2, nil, nil)
+
+	// 1. Deterministic ordering check: both SetKVSlotNoEvict(slot, false) and SetKVSlotBusy(slot, false)
+	// must execute while Batcher.BusySlots()[slot] is still true.
+	var sawBusyOnDisarm, sawBusyOnClear atomic.Bool
+	res.onDisarm = func(slot int) {
+		sawBusyOnDisarm.Store(bt.BusySlots()[slot])
+	}
+	res.onClearBusy = func(slot int) {
+		sawBusyOnClear.Store(bt.BusySlots()[slot])
+	}
+	res.SetKVSlotNoEvict(0, true)
+	bt.MarkSlot(0, true)
+	bt.MarkSlot(0, false)
+	if !sawBusyOnDisarm.Load() || !sawBusyOnClear.Load() {
+		t.Fatalf("backend disarm ran after slotBusy=false: disarm=%v clearBusy=%v",
+			sawBusyOnDisarm.Load(), sawBusyOnClear.Load())
+	}
+
+	// 2. Concurrent -race stress: once BusySlots()[0] observes false, a newly-admitted turn arming
+	// SetKVSlotNoEvict(0, true) + MarkSlot(0, true) must never have its flags wiped by the releasing goroutine.
+	res.onDisarm, res.onClearBusy = nil, nil
+	for range 200 {
+		res.SetKVSlotNoEvict(0, true)
+		bt.MarkSlot(0, true)
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			bt.MarkSlot(0, false)
+		}()
+		go func() {
+			defer wg.Done()
+			for bt.BusySlots()[0] {
+			}
+			res.SetKVSlotNoEvict(0, true)
+			bt.MarkSlot(0, true)
+		}()
+		wg.Wait()
+		res.mu.Lock()
+		armed, busy := res.noEvict[0], res.busy[0]
+		res.mu.Unlock()
+		if !armed || !busy {
+			t.Fatalf("concurrent MarkSlot release wiped newly-admitted turn flags: noEvict=%v busy=%v", armed, busy)
+		}
+		bt.MarkSlot(0, false)
+	}
+}
+
+func TestNoEvict_HeadroomSharedEphemeralDonorNoDoubleCount(t *testing.T) {
+	// 3 slots, 5 usable blocks:
+	// - slot 0 (main): 3 blocks
+	// - slot 1 (idle ephemeral donor): 2 blocks -> 0 free blocks remaining
+	// - slot 2 (empty): spare slot
+	// A NoEvict prompt sharing all 2 blocks (128 rows) from slot 1 plus 64 new rows needs 3 total blocks
+	// (2 shared by ref + 1 new block). Because slot 1's 2 blocks are pinned by CopyKV, available = 0 < 1 -> MUST decline.
+	res := newPagedFakeResident(3, 5)
+	h, _ := makeHost(res)
+
+	main0 := seqTokens(191, 1) // 3 blocks
+	a0 := h.AcquireIn(main0, nil, 0, nil, KVScope{})
+	d0 := h.BeginTurn(a0)
+	if err := res.allocBlocks(a0.Slot, 3); err != nil {
+		t.Fatal(err)
+	}
+	h.CommitIDs(main0, []int{1}, nil, 0)
+	d0()
+
+	donorPrompt := seqTokens(127, 2) // BlocksFor(128) = 2 blocks; after 1 generated token, slot 1 holds 128 rows (2 full blocks)
+	a1 := h.AcquireIn(donorPrompt, nil, 0, nil, KVScope{ReadOnly: true, NoEvict: true})
+	if a1.NoEvictDeclined {
+		t.Fatalf("donor seed declined: %+v", a1)
+	}
+	d1 := h.BeginTurn(a1)
+	if err := res.allocBlocks(a1.Slot, 2); err != nil {
+		t.Fatal(err)
+	}
+	h.CommitIDs(donorPrompt, []int{2}, nil, 0)
+	d1()
+
+	// Prompt shares 128 rows (2 full blocks) with ephemeral donor slot 1 + 64 new rows -> needs 1 new block, 0 available.
+	nextPrompt := append(append(slices.Clone(donorPrompt), 2), seqTokens(64, 9)...)
+	acq := h.AcquireIn(nextPrompt, nil, 0, nil, KVScope{ReadOnly: true, NoEvict: true})
+	if !acq.NoEvictDeclined || acq.Slot != -1 {
+		t.Fatalf("shared ephemeral donor double-counted: acq=%+v, want NoEvictDeclined=true", acq)
 	}
 }
 

@@ -128,8 +128,10 @@ const (
 	anthropicOverloaded = 529
 )
 
+var errKVNoEvictDeclined = decoder.ErrKVNoEvictDeclined
+
 func isKVNoEvictDeclined(err error) bool {
-	return errors.Is(err, decoder.ErrKVNoEvictDeclined)
+	return errors.Is(err, errKVNoEvictDeclined)
 }
 
 func writeAnthropicNoEvictDeclined(w http.ResponseWriter) {

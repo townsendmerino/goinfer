@@ -41,7 +41,7 @@ func TestNoEvictAvailableBlocks(t *testing.T) {
 	got := NoEvictAvailableBlocks(p.Free(), len(tabs),
 		func(s int) bool { return s == 1 || (!busy[s] && ephem[s]) },
 		func(s int) []int32 { return tabs[s] },
-		p.Refs)
+		p.Refs, nil)
 	if got != 4 {
 		t.Fatalf("NoEvictAvailableBlocks = %d, want 4", got)
 	}
@@ -52,7 +52,7 @@ func TestNoEvictAvailableBlocks(t *testing.T) {
 	got2 := NoEvictAvailableBlocks(p.Free(), len(tabs),
 		func(s int) bool { return s == 1 || (!busy[s] && ephem[s]) },
 		func(s int) []int32 { return tabs[s] },
-		p.Refs)
+		p.Refs, nil)
 	if got2 != 4 {
 		t.Fatalf("NoEvictAvailableBlocks with ephem-ephem shared block = %d, want 4", got2)
 	}
@@ -63,8 +63,47 @@ func TestNoEvictAvailableBlocks(t *testing.T) {
 	got3 := NoEvictAvailableBlocks(p.Free(), len(tabs),
 		func(s int) bool { return s == 1 || (!busy[s] && ephem[s]) },
 		func(s int) []int32 { return tabs[s] },
-		p.Refs)
+		p.Refs, nil)
 	if got3 != 3 {
 		t.Fatalf("NoEvictAvailableBlocks with busy-shared block = %d, want 3", got3)
+	}
+}
+
+func TestNoEvictAvailableBlocks_SharedDonorNotDoubleCounted(t *testing.T) {
+	// Pool of 6 blocks (null 0 + usable 1..5), all allocated (free=0).
+	// Slot 0 (main): owns [1, 2]
+	// Slot 1 (target, empty): []
+	// Slot 2 (idle ephemeral donor): owns [3, 4, 5]
+	p := NewBlockPool(6, nil)
+	for range 5 {
+		if _, ok := p.Take(); !ok {
+			t.Fatal("unexpected empty pool")
+		}
+	}
+	tabs := [][]int32{
+		{1, 2, 0},
+		{0, 0, 0},
+		{3, 4, 5},
+	}
+	ephem := []bool{false, false, true}
+
+	// When donor slot 2 shares blocks [3, 4] into slot 1 via CopyKV, those blocks stay pinned
+	// (their refcount rises to 2) and must NOT also be counted as reclaimable by evicting slot 2.
+	// Only unshared block 5 is reclaimable (1).
+	got := NoEvictAvailableBlocks(p.Free(), len(tabs),
+		func(s int) bool { return s == 1 || ephem[s] },
+		func(s int) []int32 { return tabs[s] },
+		p.Refs, []int32{3, 4})
+	if got != 1 {
+		t.Fatalf("NoEvictAvailableBlocks with shared [3,4] = %d, want 1", got)
+	}
+
+	// When every block of donor slot 2 is shared ([3, 4, 5]), reclaimable must be 0.
+	gotAll := NoEvictAvailableBlocks(p.Free(), len(tabs),
+		func(s int) bool { return s == 1 || ephem[s] },
+		func(s int) []int32 { return tabs[s] },
+		p.Refs, []int32{3, 4, 5})
+	if gotAll != 0 {
+		t.Fatalf("NoEvictAvailableBlocks with all donor blocks shared = %d, want 0", gotAll)
 	}
 }

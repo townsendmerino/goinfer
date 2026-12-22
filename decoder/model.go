@@ -858,7 +858,7 @@ func (r *genRun) prefillResident(scope KVScope, acq *kvAcquired) bool {
 	r.err = costSpan(r.resCost, cost.FromContext(r.ctx), cost.Prefill, func() (int, error) {
 		var perr error
 		r.logits, perr = m.residentPrefillSeedMarked(r.ctx, r.prompt, acq.Reuse, r.lora != nil, mk)
-		return prefillComputed(len(r.prompt), acq.Reuse), perr
+		return prefillComputed(len(r.prompt), acq.Reuse), residency.PrefillPoolErr(scope, perr)
 	})
 	if r.err != nil {
 		if !kvPoolFullEnds(r.g, r.err, 0) {
@@ -1000,7 +1000,7 @@ func (m *Model) generateInto(ctx context.Context, out chan<- int, g *Generation,
 			if r.err == nil {
 				r.logits, r.err = m.mc3Prefill(r.ctx, r.mc3, r.mc3Slot, r.prompt, acq.Reuse)
 			}
-			if kvPoolFullEnds(r.g, r.err, 0) {
+			if r.err = residency.PrefillPoolErr(scope, r.err); kvPoolFullEnds(r.g, r.err, 0) {
 				return
 			}
 			if r.err != nil {

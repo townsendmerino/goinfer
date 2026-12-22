@@ -146,16 +146,27 @@ func PickBorrowerVictim(slots, skip int, canReclaim func(slot int) bool, excess 
 }
 
 // NoEvictAvailableBlocks returns how many blocks in a paged pool are free or exclusively held by reclaimable slots
-// (the target slot itself or idle ephemeral slots), without counting blocks still referenced by any non-ephemeral slot.
-func NoEvictAvailableBlocks[T ~int32 | ~uint32](free, slots int, canReclaim func(slot int) bool, tab func(slot int) []T, refs func(id T) int32) int {
+// (the target slot itself or idle ephemeral slots), without counting blocks still referenced by any non-ephemeral slot
+// or pinned by sharedIDs (physical blocks a donor will share into the target slot via CopyKV).
+func NoEvictAvailableBlocks[T ~int32 | ~uint32](free, slots int, canReclaim func(slot int) bool, tab func(slot int) []T, refs func(id T) int32, sharedIDs []T) int {
 	avail := free
+	var pinned map[T]bool
+	for _, id := range sharedIDs {
+		if id == 0 {
+			continue
+		}
+		if pinned == nil {
+			pinned = map[T]bool{}
+		}
+		pinned[id] = true
+	}
 	var reclaim map[T]int32
 	for t := range slots {
 		if !canReclaim(t) {
 			continue
 		}
 		for _, id := range tab(t) {
-			if id == 0 {
+			if id == 0 || pinned[id] {
 				continue
 			}
 			if reclaim == nil {

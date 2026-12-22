@@ -227,9 +227,11 @@ func (d Local) generate(ctx context.Context, req Request) *Stream {
 	done := func() { d.Pool.Checkin(sess) }
 	if !d.Model.ResidentActive() { // an adapter's turn on a resident runs under the zero scope
 		ctx = decoder.WithKVScope(ctx, req.Scope) // where a windowed session keeps its way back to
+	} else if req.Scope.ReadOnly || req.Scope.NoEvict {
+		ctx = decoder.WithKVScope(ctx, decoder.KVScope{ReadOnly: req.Scope.ReadOnly || req.Scope.NoEvict, NoEvict: req.Scope.NoEvict})
 	}
 	switch {
-	case req.NoSpeculation:
+	case req.NoSpeculation || (d.Model.ResidentActive() && req.Scope.NoEvict):
 		// goinfer_confidence needs plain constrained decode: the speculative paths below drive the masker without
 		// Process (grammar-fused) or batch verify positions past what is accepted (n-gram), and the capture records
 		// in Process, one call per emitted position.
