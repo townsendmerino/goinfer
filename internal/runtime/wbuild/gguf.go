@@ -214,17 +214,9 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 	// for a plain load; a permutation for the RoPE-permuted q/k projections).
 	streamMat := func(name string, out, in int, mode QuantMode, rowSrc func(r int) int) (linalg.WeightMat, error) {
 		defer releaseUnaliased(alias, name)
-		var q4k bool
-		if dims, ok := g.Dims(name); ok {
-			if len(dims) != 2 || dims[0] != in || dims[1] != out {
-				return linalg.WeightMat{}, fmt.Errorf("decoder(gguf): %q dims %v, want [in=%d, out=%d]", name, dims, in, out)
-			}
-			var wm linalg.WeightMat
-			var kept bool
-			var err error
-			if wm, mode, q4k, kept, err = stored.storedMat(name, out, in, mode, rowSrc); kept || err != nil {
-				return wm, err
-			}
+		wm, mode, q4k, ok, err := stored.tryStored(name, out, out, in, mode, rowSrc, "decoder(gguf)")
+		if ok || err != nil {
+			return wm, err
 		}
 		dims, into, err := scaledRowDequantizer(sc, name)
 		if err != nil {
@@ -236,7 +228,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 		rowInto := func(r int, dst []float32) error { return ggufRowFiltered(&h, name, into, rowSrc(r), dst) }
 		// streamMat covers everything mat/permMat do not route to streamMatBatched (o_proj, down_proj, router, any other
 		// non-batched, non-embedding layer tensor), so skipRow4 applies here as in quantizeWMSkipRow4.
-		wm, err := h.StreamQuantizedLayer(out, in, mode, needCanonical, skipRow4, rowInto)
+		wm, err = h.StreamQuantizedLayer(out, in, mode, needCanonical, skipRow4, rowInto)
 		if q4k && err == nil && sink == nil {
 			w.NoteKQuant(g, name, wm, in, rowSrc)
 		}
@@ -247,17 +239,9 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 	// allows it. See quantizeBatchedProjWM for the safety argument.
 	streamMatBatched := func(name string, out, in int, mode QuantMode, rowSrc func(r int) int) (linalg.WeightMat, error) {
 		defer releaseUnaliased(alias, name)
-		var q4k bool
-		if dims, ok := g.Dims(name); ok {
-			if len(dims) != 2 || dims[0] != in || dims[1] != out {
-				return linalg.WeightMat{}, fmt.Errorf("decoder(gguf): %q dims %v, want [in=%d, out=%d]", name, dims, in, out)
-			}
-			var wm linalg.WeightMat
-			var kept bool
-			var err error
-			if wm, mode, q4k, kept, err = stored.storedMat(name, out, in, mode, rowSrc); kept || err != nil {
-				return wm, err
-			}
+		wm, mode, q4k, ok, err := stored.tryStored(name, out, out, in, mode, rowSrc, "decoder(gguf)")
+		if ok || err != nil {
+			return wm, err
 		}
 		dims, into, err := scaledRowDequantizer(sc, name)
 		if err != nil {
@@ -266,7 +250,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 		if len(dims) != 2 || dims[0] != in || dims[1] != out {
 			return linalg.WeightMat{}, fmt.Errorf("decoder(gguf): %q dims %v, want [in=%d, out=%d]", name, dims, in, out)
 		}
-		wm, err := h.StreamQuantizedBatchedProj(out, in, mode, needCanonical, skipRow4, func(r int, dst []float32) error {
+		wm, err = h.StreamQuantizedBatchedProj(out, in, mode, needCanonical, skipRow4, func(r int, dst []float32) error {
 			return ggufRowFiltered(&h, name, into, rowSrc(r), dst)
 		})
 		if q4k && err == nil && sink == nil {
@@ -422,17 +406,9 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 		defer releaseUnaliased(alias, name)
 		mode := MatmulQuant(quant, name)
 		rowSrc := func(r int) int { return (rowStart + r) * in }
-		var q4k bool
-		if dims, ok := g.Dims(name); ok {
-			if len(dims) != 2 || dims[0] != in || dims[1] != outTotal {
-				return linalg.WeightMat{}, fmt.Errorf("decoder(gguf-phi3): %q dims %v, want [in=%d, out=%d]", name, dims, in, outTotal)
-			}
-			var wm linalg.WeightMat
-			var kept bool
-			var err error
-			if wm, mode, q4k, kept, err = stored.storedMat(name, rows, in, mode, rowSrc); kept || err != nil {
-				return wm, err
-			}
+		wm, mode, q4k, ok, err := stored.tryStored(name, outTotal, rows, in, mode, rowSrc, "decoder(gguf-phi3)")
+		if ok || err != nil {
+			return wm, err
 		}
 		dims, into, err := scaledRowDequantizer(sc, name)
 		if err != nil {
@@ -443,7 +419,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 		}
 		rowInto := func(r int, dst []float32) error { return ggufRowFiltered(&h, name, into, rowSrc(r), dst) }
 		// Each piece is a Q/K/V or gate/up projection, so it takes their layout policy.
-		wm, err := h.StreamQuantizedBatchedProj(rows, in, mode, needCanonical, skipRow4, rowInto)
+		wm, err = h.StreamQuantizedBatchedProj(rows, in, mode, needCanonical, skipRow4, rowInto)
 		if q4k && err == nil && sink == nil {
 			w.NoteKQuant(g, name, wm, in, rowSrc)
 		}

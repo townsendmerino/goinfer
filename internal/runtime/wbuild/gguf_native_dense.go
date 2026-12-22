@@ -58,6 +58,19 @@ func (s *storedMats) storedMat(name string, out, in int, m QuantMode, rowSrc fun
 	return wm, QuantInt8I8, true, ok, err
 }
 
+// tryStored checks tensor name's 2-D [in, outTotal] shape and attempts storedMat before the caller opens
+// scaledRowDequantizer, so nativeDenseMat can consume a .scale companion without a double mark.
+func (s *storedMats) tryStored(name string, outTotal, out, in int, mode QuantMode, rowSrc func(r int) int, errTag string) (wm linalg.WeightMat, newMode QuantMode, kquant, ok bool, err error) {
+	dims, has := s.alias.g.Dims(name)
+	if !has {
+		return wm, mode, false, false, nil
+	}
+	if len(dims) != 2 || dims[0] != in || dims[1] != outTotal {
+		return wm, mode, false, false, fmt.Errorf("%s: %q dims %v, want [in=%d, out=%d]", errTag, name, dims, in, outTotal)
+	}
+	return s.storedMat(name, out, in, mode, rowSrc)
+}
+
 // nativeDenseMat is q4kMat for the low-bit kinds under Options.NativeDense: the file's own blocks, whatever the load's
 // quant. A 1-element F32 .scale companion tensor not claimed by the family is consumed here and passed to WrapGGML as
 // outScale. ok is false, with a nil error, for a tensor of any other type or with a family-claimed scale.
