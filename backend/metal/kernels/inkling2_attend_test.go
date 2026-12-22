@@ -28,7 +28,7 @@ func TestInkling2AttendI8_equalsF32OnTheSameKV(t *testing.T) {
 		return p
 	}
 	pI8, pF32 := pipe("ink2_attend_i8"), pipe("ink2_attend_f32")
-	const nH, nKV, hd, nKeys, dRel, extent = 8, 2, 32, 96, 16, 64
+	const nH, nKV, hd, nKeys, dRel, extent, tg = 8, 2, 32, 96, 16, 64, 128 // tg: the threadgroup the resident dispatches it with
 	const kvDim = nKV * hd
 	rng := rand.New(rand.NewSource(7))
 	random := func(n int, scale float32) []float32 {
@@ -59,9 +59,9 @@ func TestInkling2AttendI8_equalsF32OnTheSameKV(t *testing.T) {
 	cq := d.NewCommandQueue()
 	for _, window := range []uint32{0, 40} {
 		i8Out, f32Out := d.NewBufferLen(nH*hd), d.NewBufferLen(nH*hd)
-		cq.Run1D(pI8, nH*tgReduceAttn, tgReduceAttn, q, kc, vc, ks, vs, rel, bias, sinks, gate, i8Out,
+		cq.Run1D(pI8, nH*tg, tg, q, kc, vc, ks, vs, rel, bias, sinks, gate, i8Out,
 			u(nH), u(nKV), u(hd), u(dRel), u(extent), u(window), u(nKeys), scale, kvIdentityTable(d))
-		cq.Run1D(pF32, nH*tgReduceAttn, tgReduceAttn, q, kf, vf, rel, bias, sinks, gate, f32Out,
+		cq.Run1D(pF32, nH*tg, tg, q, kf, vf, rel, bias, sinks, gate, f32Out,
 			u(nH), u(nKV), u(hd), u(dRel), u(extent), u(window), u(nKeys), scale, kvIdentityTable(d))
 		got, want := i8Out.Floats(), f32Out.Floats()
 		worst, peak := 0.0, 0.0
