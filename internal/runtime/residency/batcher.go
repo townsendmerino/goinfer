@@ -315,16 +315,30 @@ func (b *TokenCoalescer) ExitDecode() {
 	b.mu.Unlock()
 }
 
-// MarkSlot records a holder's slot as in use (true) or free (false).
+// MarkSlot records a holder's slot as in use (true) or free (false). When releasing a slot, backend busy and no-evict
+// flags are cleared before slotBusy[slot] becomes false so a newly-admitted turn on the same slot can never race them.
 func (b *Batcher) MarkSlot(slot int, busy bool) {
+	if busy {
+		b.mu.Lock()
+		if slot >= 0 && slot < len(b.slotBusy) {
+			b.slotBusy[slot] = true
+		}
+		b.mu.Unlock()
+		if slot >= 0 {
+			ResolveSubsystems(b.stepper).KV.SetKVSlotBusy(slot, true)
+		}
+		return
+	}
+	if slot >= 0 {
+		kv := ResolveSubsystems(b.stepper).KV
+		kv.SetKVSlotNoEvict(slot, false)
+		kv.SetKVSlotBusy(slot, false)
+	}
 	b.mu.Lock()
 	if slot >= 0 && slot < len(b.slotBusy) {
-		b.slotBusy[slot] = busy
+		b.slotBusy[slot] = false
 	}
 	b.mu.Unlock()
-	if slot >= 0 {
-		ResolveSubsystems(b.stepper).KV.SetKVSlotBusy(slot, busy)
-	}
 }
 
 // BusySlots is a snapshot of the slots holders are using, for residentAcquire (called inside exclusive).

@@ -1,6 +1,7 @@
 package serveapp
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -132,28 +133,72 @@ func (s *server) serveResponsesWith(w http.ResponseWriter, r *http.Request, req 
 	inTok := len(gr.promptIDs)
 
 	if req.Stream {
-		ss, ok := sseStart(w)
-		if !ok {
-			return
+		noEvict := gr.kvScopeFor(r.Context()).NoEvict
+		var (
+			ss           *sseWriter
+			rs           *respStream
+			streamCtx    context.Context
+			cancelStream context.CancelFunc
+			stopBeat     = func() {}
+		)
+		ensureSSE := func() {
+			if ss != nil {
+				return
+			}
+			ss, _ = sseStart(w)
+			rs = newRespStream(ss, id)
+			if mint != nil {
+				rs.SetMintBlob(mint.blob)
+			}
+			rs.Emit("response.created", map[string]any{"response": responseObject(id, lm.name, created, "in_progress", []any{}, inTok, 0)})
 		}
-		streamCtx, cancelStream := ss.CancelOnFail(r.Context())
-		defer cancelStream()
-		rs := newRespStream(ss, id)
-		if mint != nil {
-			rs.SetMintBlob(mint.blob)
+		if noEvict {
+			if _, ok := w.(http.Flusher); !ok {
+				writeErr(w, http.StatusInternalServerError, "streaming unsupported")
+				return
+			}
+			streamCtx, cancelStream = context.WithCancel(r.Context())
+			defer cancelStream()
+		} else {
+			var ok bool
+			ss, ok = sseStart(w)
+			if !ok {
+				return
+			}
+			streamCtx, cancelStream = ss.CancelOnFail(r.Context())
+			defer cancelStream()
+			rs = newRespStream(ss, id)
+			if mint != nil {
+				rs.SetMintBlob(mint.blob)
+			}
+			rs.Emit("response.created", map[string]any{"response": responseObject(id, lm.name, created, "in_progress", []any{}, inTok, 0)})
+			stopBeat = sseHeartbeat(ss)
+			defer stopBeat()
 		}
-		rs.Emit("response.created", map[string]any{"response": responseObject(id, lm.name, created, "in_progress", []any{}, inTok, 0)})
 		if gr.think != nil {
-			gr.think.SetOnReasoning(rs.ReasoningDelta)
+			gr.think.SetOnReasoning(func(t string) {
+				ensureSSE()
+				rs.ReasoningDelta(t)
+				if noEvict && ss.Err() != nil {
+					cancelStream()
+				}
+			})
 		}
 		var sb strings.Builder
-		stopBeat := sseHeartbeat(ss)
-		defer stopBeat()
 		res, gerr := lm.drive(streamCtx, gr, s.gens, s.jobs, func(t string) {
 			sb.WriteString(t)
+			ensureSSE()
 			rs.Delta(t)
+			if noEvict && ss.Err() != nil {
+				cancelStream()
+			}
 		})
 		stopBeat()
+		if ss == nil && isKVNoEvictDeclined(gerr) {
+			writeOpenAINoEvictDeclined(w)
+			return
+		}
+		ensureSSE()
 		if gerr != nil {
 			sseEvent(ss, "error", map[string]any{"type": "error", "message": "generation failed: " + gerr.Error()})
 			sseDone(ss)
@@ -172,6 +217,10 @@ func (s *server) serveResponsesWith(w http.ResponseWriter, r *http.Request, req 
 	var sb strings.Builder
 	res, gerr := lm.drive(r.Context(), gr, s.gens, s.jobs, func(t string) { sb.WriteString(t) })
 	if gerr != nil {
+		if isKVNoEvictDeclined(gerr) {
+			writeOpenAINoEvictDeclined(w)
+			return
+		}
 		writeServerErr(w, "generation failed: "+gerr.Error())
 		return
 	}
@@ -235,25 +284,66 @@ func (s *server) serveVisionResponses(w http.ResponseWriter, r *http.Request, lm
 	defer lm.exit()
 	inTok := len(gr.promptIDs)
 	if req.Stream {
-		ss, ok := sseStart(w)
-		if !ok {
-			return
+		noEvict := gr.kvScopeFor(r.Context()).NoEvict
+		var (
+			ss           *sseWriter
+			rs           *respStream
+			streamCtx    context.Context
+			cancelStream context.CancelFunc
+			stopBeat     = func() {}
+		)
+		ensureSSE := func() {
+			if ss != nil {
+				return
+			}
+			ss, _ = sseStart(w)
+			rs = newRespStream(ss, id)
+			rs.Emit("response.created", map[string]any{"response": responseObject(id, lm.name, created, "in_progress", []any{}, inTok, 0)})
 		}
-		streamCtx, cancelStream := ss.CancelOnFail(r.Context())
-		defer cancelStream()
-		rs := newRespStream(ss, id)
-		rs.Emit("response.created", map[string]any{"response": responseObject(id, lm.name, created, "in_progress", []any{}, inTok, 0)})
+		if noEvict {
+			if _, ok := w.(http.Flusher); !ok {
+				writeErr(w, http.StatusInternalServerError, "streaming unsupported")
+				return
+			}
+			streamCtx, cancelStream = context.WithCancel(r.Context())
+			defer cancelStream()
+		} else {
+			var ok bool
+			ss, ok = sseStart(w)
+			if !ok {
+				return
+			}
+			streamCtx, cancelStream = ss.CancelOnFail(r.Context())
+			defer cancelStream()
+			rs = newRespStream(ss, id)
+			rs.Emit("response.created", map[string]any{"response": responseObject(id, lm.name, created, "in_progress", []any{}, inTok, 0)})
+			stopBeat = sseHeartbeat(ss)
+			defer stopBeat()
+		}
 		if gr.think != nil {
-			gr.think.SetOnReasoning(rs.ReasoningDelta)
+			gr.think.SetOnReasoning(func(t string) {
+				ensureSSE()
+				rs.ReasoningDelta(t)
+				if noEvict && ss.Err() != nil {
+					cancelStream()
+				}
+			})
 		}
 		var sb strings.Builder
-		stopBeat := sseHeartbeat(ss)
-		defer stopBeat()
 		res, gerr := lm.driveVL(streamCtx, gr, vi, s.gens, s.jobs, func(t string) {
 			sb.WriteString(t)
+			ensureSSE()
 			rs.Delta(t)
+			if noEvict && ss.Err() != nil {
+				cancelStream()
+			}
 		})
 		stopBeat()
+		if ss == nil && isKVNoEvictDeclined(gerr) {
+			writeOpenAINoEvictDeclined(w)
+			return
+		}
+		ensureSSE()
 		if gerr != nil {
 			sseEvent(ss, "error", map[string]any{"type": "error", "message": "generation failed: " + gerr.Error()})
 			sseDone(ss)
@@ -271,6 +361,10 @@ func (s *server) serveVisionResponses(w http.ResponseWriter, r *http.Request, lm
 	var sb strings.Builder
 	res, gerr := lm.driveVL(r.Context(), gr, vi, s.gens, s.jobs, func(t string) { sb.WriteString(t) })
 	if gerr != nil {
+		if isKVNoEvictDeclined(gerr) {
+			writeOpenAINoEvictDeclined(w)
+			return
+		}
 		writeServerErr(w, "generation failed: "+gerr.Error())
 		return
 	}
@@ -330,27 +424,67 @@ func (s *server) respondTools(w http.ResponseWriter, r *http.Request, lm *loaded
 	}
 	defer lm.exit()
 	inTok := len(gr.promptIDs)
+	noEvict := gr.kvScopeFor(r.Context()).NoEvict
 	var ss *sseWriter
-	if req.Stream {
-		var ok bool
-		if ss, ok = sseStart(w); !ok {
+	var rs *respStream
+	turnCtx := r.Context()
+	var cancelTurn context.CancelFunc
+	ensureSSE := func() {
+		if ss != nil || !req.Stream {
 			return
 		}
-	}
-	var onProse func(string)
-	var rs *respStream
-	if ss != nil {
+		ss, _ = sseStart(w)
 		rs = newRespStream(ss, id)
 		if mint != nil {
 			rs.SetMintBlob(mint.blob)
 		}
 		rs.Emit("response.created", map[string]any{"response": responseObject(id, lm.name, created, "in_progress", []any{}, inTok, 0)})
-		onProse = rs.Delta
-		if gr.think != nil {
-			gr.think.SetOnReasoning(rs.ReasoningDelta)
+	}
+	if req.Stream {
+		if noEvict {
+			if _, ok := w.(http.Flusher); !ok {
+				writeErr(w, http.StatusInternalServerError, "streaming unsupported")
+				return
+			}
+			turnCtx, cancelTurn = context.WithCancel(r.Context())
+			defer cancelTurn()
+		} else {
+			var ok bool
+			if ss, ok = sseStart(w); !ok {
+				return
+			}
+			rs = newRespStream(ss, id)
+			if mint != nil {
+				rs.SetMintBlob(mint.blob)
+			}
+			rs.Emit("response.created", map[string]any{"response": responseObject(id, lm.name, created, "in_progress", []any{}, inTok, 0)})
 		}
 	}
-	t, gerr := s.runToolTurn(r.Context(), lm, gr, tools, ss, onProse)
+	var onProse func(string)
+	if req.Stream {
+		onProse = func(t string) {
+			ensureSSE()
+			rs.Delta(t)
+			if noEvict && ss.Err() != nil {
+				cancelTurn()
+			}
+		}
+		if gr.think != nil {
+			gr.think.SetOnReasoning(func(t string) {
+				ensureSSE()
+				rs.ReasoningDelta(t)
+				if noEvict && ss.Err() != nil {
+					cancelTurn()
+				}
+			})
+		}
+	}
+	t, gerr := s.runToolTurn(turnCtx, lm, gr, tools, ss, onProse)
+	if ss == nil && isKVNoEvictDeclined(gerr) {
+		writeOpenAINoEvictDeclined(w)
+		return
+	}
+	ensureSSE()
 	if gerr != nil {
 		if ss != nil {
 			msg := gerr.Error()

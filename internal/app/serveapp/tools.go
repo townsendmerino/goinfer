@@ -1,6 +1,7 @@
 package serveapp
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"os"
@@ -85,22 +86,56 @@ func (s *server) serveChatToolsWith(w http.ResponseWriter, r *http.Request, req 
 	gr.id = id
 	created := time.Now().Unix()
 
+	noEvict := gr.kvScopeFor(r.Context()).NoEvict
 	var ss *sseWriter
+	turnCtx := r.Context()
+	var cancelTurn context.CancelFunc
+	ensureSSE := func() {
+		if ss == nil && req.Stream {
+			ss, _ = sseStart(w)
+		}
+	}
 	if req.Stream {
-		var ok bool
-		if ss, ok = sseStart(w); !ok {
-			return
+		if noEvict {
+			if _, ok := w.(http.Flusher); !ok {
+				writeErr(w, http.StatusInternalServerError, "streaming unsupported")
+				return
+			}
+			turnCtx, cancelTurn = context.WithCancel(r.Context())
+			defer cancelTurn()
+		} else {
+			var ok bool
+			if ss, ok = sseStart(w); !ok {
+				return
+			}
 		}
 	}
 	var onProse func(string)
 	var rb strings.Builder
-	if ss != nil {
-		onProse = func(out string) { sseSend(ss, chatChunk(id, created, lm.name, delta{Content: out}, nil)) }
-		s.routeThink(lm, &gr, tm, turns, ts, func(t string) { sseSend(ss, chatChunk(id, created, lm.name, delta{ReasoningContent: t}, nil)) })
+	if req.Stream {
+		onProse = func(out string) {
+			ensureSSE()
+			sseSend(ss, chatChunk(id, created, lm.name, delta{Content: out}, nil))
+			if noEvict && ss.Err() != nil {
+				cancelTurn()
+			}
+		}
+		s.routeThink(lm, &gr, tm, turns, ts, func(t string) {
+			ensureSSE()
+			sseSend(ss, chatChunk(id, created, lm.name, delta{ReasoningContent: t}, nil))
+			if noEvict && ss.Err() != nil {
+				cancelTurn()
+			}
+		})
 	} else {
 		s.routeThink(lm, &gr, tm, turns, ts, func(t string) { rb.WriteString(t) })
 	}
-	t, gerr := s.runToolTurn(r.Context(), lm, gr, tools, ss, onProse)
+	t, gerr := s.runToolTurn(turnCtx, lm, gr, tools, ss, onProse)
+	if ss == nil && isKVNoEvictDeclined(gerr) {
+		writeOpenAINoEvictDeclined(w)
+		return
+	}
+	ensureSSE()
 	if errors.Is(gerr, errProseDiverged) {
 		sseErr(ss, gerr.Error())
 		sseDone(ss)

@@ -843,11 +843,11 @@ type genRun struct {
 	completed      bool
 }
 
-// prefillResident prefills r.prompt into the slot acq bound, past its reused rows, and saves the recurrent checkpoint at its end
-// with the logits that start decode. An exact repeat restored from a seeded checkpoint (acq.CkptSeed) has its state at the prompt's
-// end and those logits already: it prefills and saves nothing, and the commit keeps the checkpoint it restored. It reports false when
-// the prefill failed, with r.g.err set unless the KV pool ran out (kvPoolFullEnds).
+// prefillResident prefills r.prompt into acq's bound slot, saves any recurrent checkpoint, and reports whether prefill succeeded.
 func (r *genRun) prefillResident(scope KVScope, acq *kvAcquired) bool {
+	if r.g.err = residency.DeclineErr(*acq); r.g.err != nil {
+		return false
+	}
 	m := r.m
 	r.resCost = m.residentCostFor(cost.FromContext(r.ctx), false)
 	if acq.CkptSeed != nil {
@@ -858,7 +858,7 @@ func (r *genRun) prefillResident(scope KVScope, acq *kvAcquired) bool {
 	r.err = costSpan(r.resCost, cost.FromContext(r.ctx), cost.Prefill, func() (int, error) {
 		var perr error
 		r.logits, perr = m.residentPrefillSeedMarked(r.ctx, r.prompt, acq.Reuse, r.lora != nil, mk)
-		return prefillComputed(len(r.prompt), acq.Reuse), perr
+		return prefillComputed(len(r.prompt), acq.Reuse), residency.PrefillPoolErr(scope, perr)
 	})
 	if r.err != nil {
 		if !kvPoolFullEnds(r.g, r.err, 0) {
@@ -985,7 +985,7 @@ func (m *Model) generateInto(ctx context.Context, out chan<- int, g *Generation,
 				acq = m.resHost().AcquireIn(r.prompt, nil, kvAdapterID(r.lora), r.mc3.BusySlots(), scope)
 				r.mc3Slot = acq.Slot
 				if r.mc3Slot < 0 {
-					r.err = fmt.Errorf("decoder: no free resident KV slot for a concurrent generation")
+					r.err = residency.AcquireSlotErr(acq)
 					return
 				}
 				r.mc3.MarkSlot(r.mc3Slot, true)
@@ -1000,7 +1000,7 @@ func (m *Model) generateInto(ctx context.Context, out chan<- int, g *Generation,
 			if r.err == nil {
 				r.logits, r.err = m.mc3Prefill(r.ctx, r.mc3, r.mc3Slot, r.prompt, acq.Reuse)
 			}
-			if kvPoolFullEnds(r.g, r.err, 0) {
+			if r.err = residency.PrefillPoolErr(scope, r.err); kvPoolFullEnds(r.g, r.err, 0) {
 				return
 			}
 			if r.err != nil {
@@ -1021,7 +1021,7 @@ func (m *Model) generateInto(ctx context.Context, out chan<- int, g *Generation,
 		} else {
 			scope = residency.ScopeWithCheckpoint(scope, m.resHost().RecurrentCheckpointer() != nil) // recurrent checkpoint: this path restores, and saves after its prefill
 			acq = m.resHost().AcquireIn(r.prompt, nil, kvAdapterID(r.lora), nil, scope)              // binds the resident KV slot this prompt will use
-			m.resHost().ForgetIDs()
+			defer m.resHost().BeginTurn(acq)()
 			if !r.prefillResident(scope, &acq) {
 				return
 			}

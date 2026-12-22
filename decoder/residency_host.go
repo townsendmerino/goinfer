@@ -18,12 +18,12 @@ type (
 )
 
 var (
-	ErrKVPoolFull                 = residency.ErrKVPoolFull
-	stderrKV            io.Writer = os.Stderr
-	kvSnapMinPrompt               = 2048
-	kvAdapterIDs        atomic.Uint64
-	kvAllowanceOverride int
-	kvInPlaceCapOff     bool
+	ErrKVPoolFull, ErrKVNoEvictDeclined           = residency.ErrKVPoolFull, residency.ErrKVNoEvictDeclined
+	stderrKV                            io.Writer = os.Stderr
+	kvSnapMinPrompt                               = 2048
+	kvAdapterIDs                        atomic.Uint64
+	kvAllowanceOverride                 int
+	kvInPlaceCapOff                     bool
 )
 
 func kvAdapterID(rt *loraRuntime) uint64 {

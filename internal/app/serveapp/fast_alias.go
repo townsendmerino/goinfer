@@ -2,8 +2,11 @@ package serveapp
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
+
+	"github.com/townsendmerino/goinfer/decoder"
 )
 
 // The fast alias: a served model N is also reachable as "N-fast". Same weights, same chat template, the same KV slot; a request
@@ -68,6 +71,7 @@ func (s *server) fastRoute(r *http.Request, model *string) (fast bool) {
 }
 
 type kvReadOnlyKey struct{}
+type kvNoEvictKey struct{}
 
 func withKVReadOnly(ctx context.Context) context.Context {
 	return context.WithValue(ctx, kvReadOnlyKey{}, true)
@@ -81,16 +85,69 @@ func kvReadOnlyFrom(ctx context.Context) bool {
 	return ro
 }
 
+func withKVNoEvict(ctx context.Context) context.Context {
+	return context.WithValue(ctx, kvNoEvictKey{}, true)
+}
+
+func kvNoEvictFrom(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	ne, _ := ctx.Value(kvNoEvictKey{}).(bool)
+	return ne
+}
+
 func kvReadOnlyHeader(r *http.Request) bool {
 	v := strings.TrimSpace(r.Header.Get("X-Goinfer-KV-Read-Only"))
 	return v == "1" || strings.EqualFold(v, "true")
 }
 
-// routeKVReadOnly marks r's context read-only for KV eviction and snapshot admission when the request routed through
-// the fast alias or set X-Goinfer-KV-Read-Only.
+func kvNoEvictHeader(r *http.Request) bool {
+	v := strings.TrimSpace(r.Header.Get("X-Goinfer-KV-No-Evict"))
+	return v == "1" || strings.EqualFold(v, "true")
+}
+
+// routeKVReadOnly marks r's context read-only (and non-evicting when X-Goinfer-KV-No-Evict is set) for KV eviction
+// and snapshot admission.
 func routeKVReadOnly(r *http.Request, fast bool) *http.Request {
-	if fast || kvReadOnlyHeader(r) {
-		return r.WithContext(withKVReadOnly(r.Context()))
+	noEvict := kvNoEvictHeader(r)
+	if !fast && !kvReadOnlyHeader(r) && !noEvict {
+		return r
 	}
-	return r
+	ctx := withKVReadOnly(r.Context())
+	if noEvict {
+		ctx = withKVNoEvict(ctx)
+	}
+	return r.WithContext(ctx)
+}
+
+const (
+	kvDeclinedHeader    = "X-Goinfer-KV-Declined"
+	kvDeclinedNoRoom    = "no_evict_room"
+	kvNoEvictMessage    = "no non-evicting KV slot available for ephemeral request; retry"
+	anthropicOverloaded = 529
+)
+
+var errKVNoEvictDeclined = decoder.ErrKVNoEvictDeclined
+
+func isKVNoEvictDeclined(err error) bool {
+	return errors.Is(err, errKVNoEvictDeclined)
+}
+
+func writeAnthropicNoEvictDeclined(w http.ResponseWriter) {
+	w.Header().Set("Retry-After", "1")
+	w.Header().Set(kvDeclinedHeader, kvDeclinedNoRoom)
+	writeAnthropicErr(w, anthropicOverloaded, "overloaded_error", kvNoEvictMessage)
+}
+
+func writeOpenAINoEvictDeclined(w http.ResponseWriter) {
+	w.Header().Set("Retry-After", "1")
+	w.Header().Set(kvDeclinedHeader, kvDeclinedNoRoom)
+	writeJSON(w, http.StatusServiceUnavailable, map[string]any{
+		"error": map[string]any{
+			"message": kvNoEvictMessage,
+			"type":    "server_error",
+			"code":    "kv_cache_busy",
+		},
+	})
 }

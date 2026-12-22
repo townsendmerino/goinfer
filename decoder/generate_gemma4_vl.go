@@ -27,24 +27,7 @@ func (m *Model) prefillLogitsGemma4VLBidirectionalSpans(ctx context.Context, ids
 	return vlprep.PrefillGemma4VLBidirectionalSpans(ctx, &e, ids, imageEmbeds, spans, m.cpuCache(cache))
 }
 
-// GenerateGemma4VL streams a continuation for a Gemma 4 multimodal prompt, in the shape of GenerateVL and
-// GenerateQwenVL.
-//
-// Prefill dispatches between two forwards depending on the checkpoint: sequential (prefillLogitsGemma4VL, causal) or
-// batched (prefillLogitsGemma4VLBidirectional, use_bidirectional_attention: "vision"). Decode is always the unchanged
-// per-token path: a decode token is never inside the image block again, so no masking distinction applies after prefill.
-//
-// Resident GPU decode (docs/multimodal.md): when the model has a resident, the CPU prefill's KV is uploaded through the
-// generic residentUploadPrefill bridge (the one GenerateVL uses) and decode runs resident. The bridge skips KV-shared
-// layers, which own no KV, and embedResident carries the PLE inputs, so the E-model class is admitted wherever a backend
-// can run it (gemma4ImageDecodeResident holds the rule); a backend that declines the E-model shape at load keeps decoding
-// on the CPU after an image. A causal, non-E Gemma 4 also keeps decoding on the CPU after an image: widening to it is
-// untested on CUDA.
-//
-// imgHash, imgPos and imgLen are also what the resident commit records as this turn's residentImageBlock, so a later
-// turn's prefix scan (residentReuseLen) can tell this image's span from ordinary text: Gemma 4's soft-token placeholder
-// ids are content-independent, so two different images of the same size produce identical ids, and without a block
-// record the scan cannot tell them apart.
+// GenerateGemma4VL streams a continuation for a single-image Gemma 4 multimodal prompt; see GenerateGemma4VLSpans.
 func (m *Model) GenerateGemma4VL(ctx context.Context, ids []int, imgPos, imgLen int, imgHash uint64, features func() ([]float32, error), maxTokens int, sp SamplingParams) (<-chan int, *Generation) {
 	return m.GenerateGemma4VLSpans(ctx, ids, []ImageSpan{{Pos: imgPos, Len: imgLen, Hash: imgHash}}, features, maxTokens, sp)
 }
@@ -68,15 +51,21 @@ func (m *Model) GenerateGemma4VLSpans(ctx context.Context, ids []int, spans []Im
 		if g.err = m.checkPromptIDs("decoder.GenerateGemma4VL", ids, unread); g.err != nil {
 			return
 		}
+		eModel := gemma4IsEModel(m.w.Arch)
+		if m.resident != nil && (eModel != bidirectional || gemma4ImageDecodeResident(bidirectional, eModel)) && kvScopeOf(ctx).NoEvict && m.tryClaimResident() {
+			err := m.resHost().CheckNoEvictVL(ids, residentImageClaimsOf(spans), kvScopeOf(ctx))
+			atomic.StoreInt32(&m.resBusy, 0)
+			if err != nil {
+				g.err = err
+				return
+			}
+		}
 		feats, err := features()
 		if err != nil {
 			g.err = err
 			return
 		}
-		eModel := gemma4IsEModel(m.w.Arch)
-		// An E-model's or a bidirectional checkpoint's image turn prefills on the resident when the backend takes it, from the
-		// rows the CPU path would run (gemma4VLResidentPrefill). A decline falls through to the CPU prefill and upload below,
-		// unchanged.
+		// An E-model's or a bidirectional checkpoint's image turn prefills on the resident when the backend takes it; a decline falls through to CPU prefill + upload.
 		if eModel != bidirectional {
 			if done := m.gemma4VLResidentPrefill(ctx, out, g, ids, feats, spans, maxTokens, sp); done {
 				return
@@ -94,26 +83,28 @@ func (m *Model) GenerateGemma4VLSpans(ctx context.Context, ids []int, spans []Im
 			return
 		}
 
-		useGPU := false
-		gpuPos := 0
-		committed := false
-		if gemma4ImageDecodeResident(bidirectional, eModel) && m.tryClaimResident() { // support_table.go reads the same rule
-			// The resident cache is about to hold this turn's content. If decode completes naturally, residentCommitIDs below
-			// records it and this defer's forget is skipped (committed=true); any other exit (error, cancel, or the upload never
-			// engaging) forgets unconditionally, as in GenerateVL's upload bridge.
-			defer func() {
-				if !committed {
-					m.resHost().ForgetIDsIn(kvScopeOf(ctx))
+		useGPU, gpuPos, committed := false, 0, false
+		if gemma4ImageDecodeResident(bidirectional, eModel) {
+			if _, doneNE, ok := claimVL(m, ctx, ids, nil, g); ok {
+				defer func() {
+					if !committed {
+						m.resHost().ForgetIDsIn(kvScopeOf(ctx))
+					}
+					doneNE()
+					atomic.StoreInt32(&m.resBusy, 0)
+				}()
+				if uerr := m.residentUploadPrefill(cache); uerr == nil {
+					useGPU, g.DecodeResident = true, true
+					gpuPos = len(ids)
+					if c, clamped := m.clampToResidentCap(gpuPos, maxTokens); clamped {
+						maxTokens, g.BudgetClamped = c, true
+					}
+				} else if m.resHost().PrefillPoolErr(kvScopeOf(ctx), uerr) == ErrKVNoEvictDeclined {
+					g.err = ErrKVNoEvictDeclined
+					return
 				}
-				atomic.StoreInt32(&m.resBusy, 0)
-			}()
-			if uerr := m.residentUploadPrefill(cache); uerr == nil {
-				useGPU = true
-				g.DecodeResident = true
-				gpuPos = len(ids)
-				if c, clamped := m.clampToResidentCap(gpuPos, maxTokens); clamped {
-					maxTokens, g.BudgetClamped = c, true
-				}
+			} else if g.err != nil {
+				return
 			}
 		}
 
@@ -177,20 +168,23 @@ func (m *Model) gemma4VLResidentPrefill(ctx context.Context, out chan<- int, g *
 			return sr.Logits, err
 		}
 	}
-	if !m.tryClaimResident() {
-		return false
+	_, doneNE, ok := claimVL(m, ctx, ids, nil, g)
+	if !ok {
+		return g.err != nil
 	}
-	rows, err := build(ids, feats, spans)
-	if err != nil { // a malformed image run is the CPU path's to report; it is not this one's to panic on
+	defer func() {
+		doneNE()
 		atomic.StoreInt32(&m.resBusy, 0)
+	}()
+	rows, err := build(ids, feats, spans)
+	if err != nil {
 		return false
 	}
-	m.resHost().ForgetIDsIn(kvScopeOf(ctx)) // the prefill overwrites the resident cache from position 0
+	m.resHost().ForgetIDsIn(kvScopeOf(ctx))
 	m.resHost().WritesFromZero()
 	logits, err := prefill(rows)
 	if err != nil {
-		atomic.StoreInt32(&m.resBusy, 0)
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		if err = m.resHost().PrefillPoolErr(kvScopeOf(ctx), err); errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrKVNoEvictDeclined) {
 			g.err = err
 			return true
 		}
@@ -214,6 +208,5 @@ func (m *Model) gemma4VLResidentPrefill(ctx context.Context, out chan<- int, g *
 	} else {
 		m.resHost().ForgetIDsIn(kvScopeOf(ctx))
 	}
-	atomic.StoreInt32(&m.resBusy, 0)
 	return true
 }

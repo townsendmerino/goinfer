@@ -85,7 +85,7 @@ func (h *Host) CheckpointRestore(prompt []int, acq *KVAcquired) {
 func (h *Host) CheckpointSave(prompt []int, sc KVScope, seed []float32) (time.Duration, bool) {
 	*h.Ckpt = SavedCheckpoint{}
 	rc := h.RecurrentCheckpointer()
-	if rc == nil || sc.ReadOnly {
+	if rc == nil || sc.ReadOnly || sc.NoEvict {
 		return 0, false
 	}
 	t0 := time.Now()

@@ -132,10 +132,19 @@ type metalKVSub struct {
 	a *metalResident
 }
 
-func (s metalKVSub) KVSlotterAvailable() bool            { return true }
-func (s metalKVSub) KVSlots() int                        { return s.a.KVSlots() }
-func (s metalKVSub) UseKVSlot(i int) error               { return s.a.UseKVSlot(i) }
-func (s metalKVSub) SetKVSlotBusy(slot int, busy bool)   { s.a.SetKVSlotBusy(slot, busy) }
+func (s metalKVSub) KVSlotterAvailable() bool          { return true }
+func (s metalKVSub) KVSlots() int                      { return s.a.KVSlots() }
+func (s metalKVSub) UseKVSlot(i int) error             { return s.a.UseKVSlot(i) }
+func (s metalKVSub) SetKVSlotBusy(slot int, busy bool) { s.a.SetKVSlotBusy(slot, busy) }
+func (s metalKVSub) KVNoEvictHeadroom(slot, needRows, donorSlot, sharedRows int, ephemeral []bool) bool {
+	return s.a.KVNoEvictHeadroom(slot, needRows, donorSlot, sharedRows, ephemeral)
+}
+func (s metalKVSub) SetKVSlotNoEvict(slot int, on bool) {
+	s.a.SetKVSlotNoEvict(slot, on)
+}
+func (s metalKVSub) SetKVSlotEphemeral(slot int, ephemeral bool) {
+	s.a.SetKVSlotEphemeral(slot, ephemeral)
+}
 func (s metalKVSub) KVPool() dresident.KVPoolDetail      { return s.a.KVPool() }
 func (s metalKVSub) ReusableKV(prefix int) int           { return s.a.ReusableKV(prefix) }
 func (s metalKVSub) ReusableKVSlotAvailable() bool       { return true }
