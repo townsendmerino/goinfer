@@ -17,10 +17,9 @@ package decoder
 // seed-oss and qwen3vlmoe fixtures carry the config values their released checkpoints set, written by
 // scripts/pin_tiny_released_values.py, whose float64 transformers goldens those lines' output was checked against.
 //
-// llama-nsa's line is a shell command, so it needs sh and gunzip: its weights are committed as
-// testdata/llama_nsa_tiny.safetensors.gz and its config as testdata/llama_nsa_tiny_config.json, the same two files
-// TestLlamaNSATiny_textParity loads, and refforward reads a checkpoint directory. The line unpacks both into
-// testdata/.llama-nsa-tiny (gitignored), runs refforward on it and removes it.
+// llama-nsa and inkling2_loop use shell commands, so they need sh and gunzip: each packs its safetensors weights
+// (.safetensors.gz) and config (_config.json) as separate files rather than a directory fixture so the committed-fixture
+// census stays untouched. Each line unpacks into a gitignored scratch directory, runs refforward, and removes it.
 // Regenerate them all (about 15 s) with
 //
 //	GOWORK=off go generate -run refforward ./decoder/
@@ -112,3 +111,4 @@ package decoder
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.24.0 decode -ckpt testdata/olmicro-tiny -inputs testdata/olmicro_tiny_text_inputs.json -out testdata/olmicro_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.24.0 decode -ckpt testdata/qwen4-moe-tiny -inputs testdata/qwen4_moe_tiny_text_inputs.json -out testdata/qwen4_moe_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
 //go:generate sh -c "rm -rf testdata/.llama-nsa-tiny && mkdir testdata/.llama-nsa-tiny && gunzip -c testdata/llama_nsa_tiny.safetensors.gz >testdata/.llama-nsa-tiny/model.safetensors && cp testdata/llama_nsa_tiny_config.json testdata/.llama-nsa-tiny/config.json && go run github.com/townsendmerino/refforward/cmd/refforward@v0.24.0 decode -ckpt testdata/.llama-nsa-tiny -inputs testdata/llama_nsa_tiny_text_inputs.json -out testdata/llama_nsa_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6 && rm -rf testdata/.llama-nsa-tiny"
+//go:generate sh -c "rm -rf testdata/.inkling2-loop-tiny && mkdir testdata/.inkling2-loop-tiny && gunzip -c testdata/inkling2_loop_tiny.safetensors.gz >testdata/.inkling2-loop-tiny/model.safetensors && cp testdata/inkling2_loop_tiny_config.json testdata/.inkling2-loop-tiny/config.json && go run github.com/townsendmerino/refforward/cmd/refforward@v0.30.0 decode -ckpt testdata/.inkling2-loop-tiny -inputs testdata/inkling2_loop_tiny_text_inputs.json -out testdata/inkling2_loop_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6 && rm -rf testdata/.inkling2-loop-tiny"

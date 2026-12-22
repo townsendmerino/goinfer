@@ -1,0 +1,15 @@
+{
+ "meta": {
+  "note": "tiny-random Inkling2LoopForCausalLM (6 physical layers, loop [2,4)x3 = 10 visits, decoupled head_dim=32, SWA/full hybrid, AttnRes blocks of 2, 8-expert top-2 SITU MoE, softcap 5.0). float64 reference logits from refforward v0.30.0 (go generate -run 'refforward.*inkling2' ./decoder/). Anchored to transformers Inkling2LoopForCausalLM in refforward docs/anchors.md (Inkling 2 Loop).",
+  "prompt_ids": [3, 17, 42, 5, 88, 23, 23, 61, 7, 70, 11, 54]
+ },
+ "key_order": [
+  "note",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ],
+ "expect_continuation_ids": [59, 32, 75, 77, 31, 44]
+}
