@@ -71,7 +71,7 @@ func TestR1_decodeFidelityGate(t *testing.T) {
 		t.Fatalf("metal resident not built for this model")
 	}
 	if rf.r.decodeLaneW4F16 {
-		t.Fatalf("lane ON at load despite GOINFER_METAL_DECODE_LANE=\"\"")
+		t.Fatalf("lane ON at load despite GOINFER_METAL_DECODE_LANE=\"w4a8\"")
 	}
 	tk, err := tokenizer.LoadGGUF(path)
 	if err != nil {

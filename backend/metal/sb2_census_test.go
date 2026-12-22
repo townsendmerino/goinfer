@@ -1306,7 +1306,7 @@ func TestMixerWalk_plantsGoRed(t *testing.T) {
 				ops := L.stepOps[i]
 				fused = fused || st == stepDeltaNet || (st == stepAttention && ops[len(ops)-1].Kind == program.OpResidual &&
 					ops[len(ops)-2].Kind == program.OpProjO)
-				addOne = addOne || (ops[0].Norm.AddOne && ops[0].Norm.Form == program.NormRMS && !a.r.q4kLane && !(st == stepAttention && a.r.canUseF16Lane(l)))
+				addOne = addOne || (ops[0].Norm.AddOne && ops[0].Norm.Form == program.NormRMS && !a.r.q4kLane)
 			}
 		}
 		clean := mixerWalkObserve(t, m, a)

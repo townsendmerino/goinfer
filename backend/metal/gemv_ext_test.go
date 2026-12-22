@@ -3,13 +3,17 @@
 package metal
 
 import (
+	"bytes"
+	"log/slog"
 	"math"
 	"math/rand"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	dresident "github.com/townsendmerino/goinfer/decoder/resident"
 )
 
 // TestGemvExt_bitIdentical is D-B04's identity gate (docs/audit-metal-2026-09-30.md): teacher-forced decode on the tiny
@@ -242,6 +246,87 @@ func TestW4F16QMV_residentDecodeLane(t *testing.T) {
 		}
 	})
 
+	t.Run("excluded_mla_deepseek_tiny_bit_identical", func(t *testing.T) {
+		p := filepath.Join("../../testdata/deepseek-tiny")
+		w4a8, _, _, cleanOff := runFixture(t, p, "w4a8", toks)
+		cleanOff()
+
+		w4f16, counts, rOn, cleanOn := runFixture(t, p, "", toks)
+		defer cleanOn()
+		for l := range rOn.nL {
+			if rOn.canUseF16Lane(l) {
+				t.Fatalf("deepseek-tiny (MLA) layer %d: canUseF16Lane = true, want false", l)
+			}
+		}
+		if counts[rOn.pQmvF16BiasExact] != 0 || counts[rOn.pQmvF16Resid] != 0 || counts[rOn.pQmvF16Swiglu] != 0 {
+			t.Errorf("deepseek-tiny dispatched W4F16 kernels despite MLA exclusion: qkv=%d resid=%d swiglu=%d",
+				counts[rOn.pQmvF16BiasExact], counts[rOn.pQmvF16Resid], counts[rOn.pQmvF16Swiglu])
+		}
+		for pos := range w4a8 {
+			for i := range w4a8[pos] {
+				if math.Float32bits(w4a8[pos][i]) != math.Float32bits(w4f16[pos][i]) {
+					t.Fatalf("deepseek-tiny pos %d logit[%d] differed under default W4F16 (%v vs %v)",
+						pos, i, w4a8[pos][i], w4f16[pos][i])
+				}
+			}
+		}
+	})
+
+	t.Run("excluded_kda_bailing_hybrid_tiny_bit_identical", func(t *testing.T) {
+		p := filepath.Join("../../testdata/bailing_hybrid-tiny")
+		w4a8, _, _, cleanOff := runFixture(t, p, "w4a8", toks)
+		cleanOff()
+
+		w4f16, counts, rOn, cleanOn := runFixture(t, p, "", toks)
+		defer cleanOn()
+		for l := range rOn.nL {
+			if rOn.canUseF16Lane(l) {
+				t.Fatalf("bailing_hybrid-tiny (KDA) layer %d: canUseF16Lane = true, want false", l)
+			}
+		}
+		if counts[rOn.pQmvF16BiasExact] != 0 || counts[rOn.pQmvF16Resid] != 0 || counts[rOn.pQmvF16Swiglu] != 0 {
+			t.Errorf("bailing_hybrid-tiny dispatched W4F16 kernels despite KDA exclusion: qkv=%d resid=%d swiglu=%d",
+				counts[rOn.pQmvF16BiasExact], counts[rOn.pQmvF16Resid], counts[rOn.pQmvF16Swiglu])
+		}
+		for pos := range w4a8 {
+			for i := range w4a8[pos] {
+				if math.Float32bits(w4a8[pos][i]) != math.Float32bits(w4f16[pos][i]) {
+					t.Fatalf("bailing_hybrid-tiny pos %d logit[%d] differed under default W4F16 (%v vs %v)",
+						pos, i, w4a8[pos][i], w4f16[pos][i])
+				}
+			}
+		}
+	})
+
+	t.Run("env_parsing_trimmed_case_and_unknown_warning", func(t *testing.T) {
+		var buf bytes.Buffer
+		decoder.SetLogger(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelWarn})))
+		defer decoder.SetLogger(nil)
+
+		for _, tc := range []struct {
+			in      string
+			want    bool
+			wantWrn bool
+		}{
+			{"", true, false},
+			{"w4f16", true, false},
+			{" W4F16 ", true, false},
+			{"w4a8", false, false},
+			{" W4A8 ", false, false},
+			{"bogus-lane", true, true},
+		} {
+			buf.Reset()
+			got := metalDecodeLaneW4F16(tc.in)
+			if got != tc.want {
+				t.Errorf("metalDecodeLaneW4F16(%q) = %v, want %v", tc.in, got, tc.want)
+			}
+			hasWrn := strings.Contains(buf.String(), "unrecognized GOINFER_METAL_DECODE_LANE")
+			if hasWrn != tc.wantWrn {
+				t.Errorf("metalDecodeLaneW4F16(%q) warning=%v (%q), want %v", tc.in, hasWrn, buf.String(), tc.wantWrn)
+			}
+		}
+	})
+
 	t.Run("batched_step_active_and_bit_identical_under_default_w4f16", func(t *testing.T) {
 		t.Setenv("GOINFER_METAL_DECODE_LANE", "")
 		p := filepath.Join("../../testdata/llama-tiny")
@@ -272,8 +357,9 @@ func TestW4F16QMV_residentDecodeLane(t *testing.T) {
 			t.Fatalf("BatchStepRange = (%d, %d), batch=%v; want active B>=2 batching under default W4F16", lo, hi, r.batch != nil)
 		}
 
+		// Unequal-depth rows: slot 0 runs pos 0..3 while slot 1 is pre-populated at pos 0..1 and batched at pos 2..5.
 		seq0 := []int{1, 7, 13, 5}
-		seq1 := []int{9, 2, 11, 3}
+		seq1 := []int{9, 2, 11, 3, 15, 6}
 		emb := func(id int) []float32 {
 			e := make([]float32, r.H)
 			r.embed.Row(id, e)
@@ -295,29 +381,51 @@ func TestW4F16QMV_residentDecodeLane(t *testing.T) {
 				ref[s][pos] = slices.Clone(lg)
 			}
 		}
-		// Batched B=2 StepBatch on reset slots 0 and 1.
+		// Batched B=2 StepBatch on reset slots with unequal depths (slot 0 at 0..3, slot 1 at 2..5).
 		for s := range 2 {
 			if err := a.UseKVSlot(s); err != nil {
 				t.Fatalf("UseKVSlot(%d): %v", s, err)
 			}
 			a.Reset()
 		}
-		for pos := range seq0 {
-			out, _, err := r.forwardMulti([]batchSeq{
-				{slot: 0, pos: pos, emb: emb(seq0[pos])},
-				{slot: 1, pos: pos, emb: emb(seq1[pos])},
+		if err := a.UseKVSlot(1); err != nil {
+			t.Fatalf("UseKVSlot(1): %v", err)
+		}
+		for pos := range 2 {
+			if _, err := a.Forward(emb(seq1[pos]), pos); err != nil {
+				t.Fatalf("pre-populate slot 1 pos %d: %v", pos, err)
+			}
+		}
+		counts := map[Pipeline]int{}
+		r.d.SetDispatchHook(func(pl Pipeline) { counts[pl]++ })
+		defer r.d.SetDispatchHook(nil)
+		const steps = 4
+		for i := range steps {
+			pos0, pos1 := i, i+2
+			out, err := a.StepBatch([]dresident.BatchSeq{
+				{Slot: 0, Pos: pos0, Emb: emb(seq0[pos0])},
+				{Slot: 1, Pos: pos1, Emb: emb(seq1[pos1])},
 			})
 			if err != nil {
-				t.Fatalf("forwardMulti pos %d: %v", pos, err)
+				t.Fatalf("StepBatch step %d (pos %d/%d): %v", i, pos0, pos1, err)
 			}
-			for s := range 2 {
-				for j, v := range out[s] {
-					if math.Float32bits(v) != math.Float32bits(ref[s][pos][j]) {
-						t.Fatalf("slot %d pos %d logit[%d]: forwardMulti %v != Forward %v under default W4F16",
-							s, pos, j, v, ref[s][pos][j])
-					}
+			for j, v := range out[0].Logits {
+				if math.Float32bits(v) != math.Float32bits(ref[0][pos0][j]) {
+					t.Fatalf("slot 0 pos %d logit[%d]: StepBatch %v != Forward %v under default W4F16",
+						pos0, j, v, ref[0][pos0][j])
 				}
 			}
+			for j, v := range out[1].Logits {
+				if math.Float32bits(v) != math.Float32bits(ref[1][pos1][j]) {
+					t.Fatalf("slot 1 pos %d logit[%d]: StepBatch %v != Forward %v under default W4F16",
+						pos1, j, v, ref[1][pos1][j])
+				}
+			}
+		}
+		wantQKV := steps * 2 * r.nL
+		if counts[r.pQmvF16BiasExact] != wantQKV || counts[r.pQmvF16Resid] != 2*wantQKV || counts[r.pQmvF16Swiglu] != wantQKV || counts[r.pSw] != 0 {
+			t.Errorf("StepBatch W4F16 dispatches = (qkv:%d resid:%d swiglu:%d pSw:%d), want (%d %d %d 0)",
+				counts[r.pQmvF16BiasExact], counts[r.pQmvF16Resid], counts[r.pQmvF16Swiglu], counts[r.pSw], wantQKV, 2*wantQKV, wantQKV)
 		}
 	})
 }

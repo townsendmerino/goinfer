@@ -609,6 +609,16 @@ func (r *resident) buildBatch() {
 		return
 	}
 	r.batch = b
+	allF16 := len(r.layers) > 0
+	for l := range r.layers {
+		if !r.canUseF16Lane(l) {
+			allF16 = false
+			break
+		}
+	}
+	if allF16 {
+		return // every layer runs W4F16 kernels; rowsQKV/rowsGU are never read
+	}
 	r.calibrateRows()
 }
 

@@ -17,6 +17,7 @@ import (
 //	GOINFER_METAL_MC3=1 GOINFER_METAL_MC3_MODEL=$HOME/models/qwen2.5-7b-instruct-q4_k_m.int4.metal.giw \
 //	  go test -tags goinfer_testhooks -count=1 -run '^TestEP02_stepAB$' -v ./metal/
 func TestEP02_stepAB(t *testing.T) {
+	t.Setenv("GOINFER_METAL_DECODE_LANE", "w4a8") // exercises W4A8 mc3AdjRowsOn per-row vs adjacent GEMVs
 	const maxB, D, reps, tokens = 4, 128, 7, 12
 	_, r := mc3RealResident(t, maxB, D+64)
 	prev := mc3AdjRowsOn

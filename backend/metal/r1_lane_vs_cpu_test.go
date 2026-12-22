@@ -109,7 +109,7 @@ func TestR1_laneVsCPU(t *testing.T) {
 	}
 	r := rf.r
 	if r.decodeLaneW4F16 {
-		t.Fatalf("lane ON at load despite GOINFER_METAL_DECODE_LANE=\"\"")
+		t.Fatalf("lane ON at load despite GOINFER_METAL_DECODE_LANE=\"w4a8\"")
 	}
 	r.decodeLaneW4F16 = true
 	elig := 0
