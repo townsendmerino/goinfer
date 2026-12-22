@@ -703,6 +703,27 @@ gemmMMAMinRows: tensor cores lose below a warp's worth of rows, and §4 L3 pre-r
 gemv_w4a8_rn — the EXACT path — as the M<16 path for that reason. 16 is two m8n8k16 M-tiles.
 ```
 
+## gemm_w4a8_mma.cu and gemm_g32_mma.cu: loads ahead of the products
+
+Each K step's weights are loaded before the previous step's MMAs run and staged in shared memory beside the activations, so a
+block waits on memory while it still has products to compute. The fold order is the one the kernels had, so every output is the same
+bits. Whole prefill time against the kernels before, median of interleaved pairs, all won, logits and the whole KV cache bit-equal.
+RTX 2070 SUPER (8 GB), driver 620.70.06, 2026-12-22, in process, greedy, checkpoints on local NVMe.
+
+| model | tokens | before | after | speedup | pairs |
+|---|---|---|---|---|---|
+| Qwen2.5-Coder-1.5B q4_k_m, `int4` | 512 | 81.4 ms | 47.6 ms | 1.70x | 10 |
+| | 1,024 | 155.3 ms | 94.5 ms | 1.64x | 10 |
+| | 3,900 | 620.1 ms | 403.7 ms | 1.54x | 10 |
+| Qwen2.5-Coder-1.5B q4_k_m, `q4k` | 512 | 79.2 ms | 70.6 ms | 1.12x | 10 |
+| | 1,024 | 147.9 ms | 136.0 ms | 1.09x | 10 |
+| | 3,900 | 608.4 ms | 562.6 ms | 1.08x | 10 |
+| Phi-3-mini-4k q4, `q4k` | 512 | 194.2 ms | 181.8 ms | 1.07x | 10 |
+| | 3,900 | 2,076 ms | 1,975 ms | 1.05x | 10 |
+| Qwen2.5-7B q4_k_m, `int4` | 512 | 359.5 ms | 216.0 ms | 1.66x | 5 |
+| | 3,900 | 2,847 ms | 1,767 ms | 1.61x | 5 |
+| Gemma 3 1B q4_k_m, `int4` | 512 | 53.7 ms | 33.5 ms | 1.61x | 10 |
+
 ## BuildResident: KV slots partially granted
 
 Moved from `backend/cuda/backend.go` (the comment in the body of `BuildResident`) on 2026-10-09.

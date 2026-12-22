@@ -69,7 +69,7 @@ func TestGemmMMA_matchesCuDefines(t *testing.T) {
 	// Each define times its unit is the launchgeom value: GWARPS counts warps, so it is compared as GWARPS*32 and a thread
 	// count that is not a multiple of 32 cannot match by truncation.
 	for name, want := range map[string]struct{ value, unit int }{
-		"GBM": {GemmMMABM, 1}, "GBN": {GemmMMABN, 1}, "GWARPS": {GemmMMAThreads, 32}, "GKSTEP": {GemmMMAKStep, 1}, "GAPAD": {GemmMMAAPad, 1},
+		"GBM": {GemmMMABM, 1}, "GBN": {GemmMMABN, 1}, "GWARPS": {GemmMMAThreads, 32}, "GKSTEP": {GemmMMAKStep, 1}, "GAPAD": {GemmMMAAPad, 1}, "GWPAD": {GemmMMAWPad, 1},
 	} {
 		m := regexp.MustCompile(`(?m)^#define ` + name + ` (\d+)\b`).FindSubmatch(b)
 		if m == nil {
@@ -90,6 +90,7 @@ func TestGemmG32MMA_matchesCuDefines(t *testing.T) {
 	for name, want := range map[string]struct{ value, unit int }{
 		"G32BM": {GemmG32MMABM, 1}, "G32BN": {GemmG32MMABN, 1}, "G32WARPS": {GemmG32MMAThreads, 32},
 		"G32KSTEP": {GemmG32MMAKStep, 1}, "G32APAD": {GemmG32MMAAPad, 1}, "G32SPAD": {GemmG32MMASPad, 1},
+		"G32SPAD6": {GemmG32MMASPad6, 1}, "G32WPAD": {GemmG32MMAWPad, 1}, "G32W6": {GemmG32MMAW6, 1},
 	} {
 		m := regexp.MustCompile(`(?m)^#define ` + name + ` (\d+)\b`).FindSubmatch(b)
 		if m == nil {

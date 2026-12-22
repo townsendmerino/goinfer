@@ -85,6 +85,8 @@ func TestGemmMMA_vsExact(t *testing.T) {
 		{"D7/gate-up", 18944, 3584},
 		{"D7/down", 3584, 18944},
 		{"odd-N", 1543, 1536}, // N not a multiple of the 64-wide block tile: the write guards
+		// A last step partly filled (K%128 = 32, 64, 96), whose scales are not 8-byte aligned.
+		{"k-tail 32", 1543, 1568}, {"k-tail 64", 1543, 1600}, {"k-tail 96", 1543, 1632}, {"k-32", 65, 32},
 	}
 	for _, sh := range shapes {
 		t.Run(sh.name, func(t *testing.T) {
