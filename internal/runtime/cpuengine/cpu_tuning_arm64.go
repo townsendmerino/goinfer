@@ -33,7 +33,7 @@ const activationFanoutThreshold = 8192
 // it on unmeasured. GOINFER_CPU_FUSED_GATEUP=1 forces it on for that measurement.
 const FusedGateUpDefault = false
 
-// W4A8BatchDefault the one fork/join for q/k/v (weightmat.go) is on for amd64 only. Here it read a
-// null on the 7B (docs/measurements/w4a8-batch-7b-2026-09-20.md) and has not been measured on the current tree.
-// Off until the Mac measures it; GOINFER_W4A8_BATCH=1 forces it on for that measurement.
-const W4A8BatchDefault = false
+// W4A8BatchDefault fuses a layer's q/k/v and gate/up into one W4A8 fork/join per group (linalg.MatmulBTBatchInto).
+// Bit-identical to per-projection MatmulBTW4A8Into with zero resident-memory overhead; see
+// docs/code-notes/decoder.md#w4a8BatchEnabled.
+const W4A8BatchDefault = true

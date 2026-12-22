@@ -26,8 +26,17 @@ func MatmulW4A8Batch(be Backend, ws *linalg.Workspace, a []float32, M, K, group 
 	if qb, ok := be.(QuantBatchBackend4); ok && actGroup == 0 && qb.MatmulW4A8Batch(a, M, K, group, ops) {
 		return
 	}
+	if activeHooks().W4A8PreOff {
+		for _, op := range ops {
+			MatmulWS(be, ws, op.W, a, op.Dst, M)
+		}
+		return
+	}
 	ws.SetActQuantGroup(actGroup)
 	linalg.MatmulBTBatchInto(ws, a, M, ops)
+	if c := activeHooks().W4A8PreCalls; c != nil {
+		c.Add(int64(len(ops)))
+	}
 }
 
 // IsW8A8 reports whether w uses the int8×int8 (W8A8) path — the only one with a
@@ -42,6 +51,19 @@ func IsW8A8(w *linalg.WeightMat) bool {
 // WMW4A8Op builds the matching op shape for it.
 func IsW4A8(w *linalg.WeightMat) bool {
 	return w.IsInt4()
+}
+
+// IsCPUKQuant reports whether w is a CPU-native K-quant or Q8_0 weight that linalg.MatmulBTBatchInto fuses under one
+// per-32 activation quantization and one column fan-out.
+func IsCPUKQuant(w *linalg.WeightMat) bool {
+	k := w.Kind()
+	return k == "q4k" || k == "q5k" || k == "q6k" || k == linalg.KindQ8_0
+}
+
+// MatmulKQuantBatch runs a batch of K-quant or Q8_0 projections sharing one activation at Int4ParThreshold.
+func MatmulKQuantBatch(ws *linalg.Workspace, a []float32, M int, ops []linalg.BatchOp) {
+	ws.SetThreshold(Int4ParThreshold)
+	linalg.MatmulBTBatchInto(ws, a, M, ops)
 }
 
 // WMW4A8Op builds one linalg.BatchOp for the batched W4A8 dispatch and reports w's weight group, which a GPU batch
@@ -298,5 +320,5 @@ func MatmulInto(ws *linalg.Workspace, be Backend, w *linalg.WeightMat, a, dst []
 		w.MatmulBTW4A8Into(ws, a, dst, M)
 		return
 	}
-	Matmul(be, w, a, dst, M)
+	MatmulWS(be, ws, w, a, dst, M)
 }

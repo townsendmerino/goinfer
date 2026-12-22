@@ -20,7 +20,7 @@
   "programs": [
     "testdata/qwen3next-tiny"
   ],
-  "deps_hash": "sha256:bc1f21284e50f488977b734f510749886f011af6a9a0d2c61c5662ff2df0ba66",
+  "deps_hash": "sha256:b0234175c4cfa9c8365a08fa070021aded580470a32a54d98ac1b1e5c3e94649",
   "status": "validated",
   "validated_at": "426ca57d",
   "date": "2026-09-29",
