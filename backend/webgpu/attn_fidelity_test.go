@@ -1161,3 +1161,241 @@ func museGlimmerParityWebGPU(t *testing.T, ckpt string, o decoder.Options, plant
 	p.prefillRan = err == nil
 	return p
 }
+
+// attnSplitFidelityPositions is the decode steps scored for each prompt. The prefill's own position is left out: both arms
+// share it.
+const attnSplitFidelityPositions = 32
+
+// attnSplitFidelityPrompt is one prompt, long enough that every decode step is past the lane's floor: passages of
+// attnFidelityTexts taken from a start at a stride, then an instruction.
+type attnSplitFidelityPrompt struct {
+	Cell                              string
+	Start, Stride, Texts, Instruction int
+}
+
+func (p attnSplitFidelityPrompt) id() string {
+	return fmt.Sprintf("%s|s%d|d%d|n%d|i%d", p.Cell, p.Start, p.Stride, p.Texts, p.Instruction)
+}
+
+func (p attnSplitFidelityPrompt) text() string {
+	n := len(attnFidelityTexts)
+	parts := make([]string, p.Texts)
+	for k := range parts {
+		// Every pass over the set steps the start by one, so no two passes read alike.
+		parts[k] = attnFidelityTexts[(p.Start+k*p.Stride+k/n)%n]
+	}
+	return "<|im_start|>user\n" + attnFidelityInstructions[p.Instruction] + "\n\n" + strings.Join(parts, "\n\n") + "<|im_end|>\n<|im_start|>assistant\n"
+}
+
+// attnSplitFidelitySet is the gate's prompts: 32 of about 2,300 rows, which fill 20 of the lane's 32 chunks, and 8 of
+// about 5,000, which fill them all.
+func attnSplitFidelitySet() []attnSplitFidelityPrompt {
+	var ps []attnSplitFidelityPrompt
+	for _, stride := range []int{1, 3, 5, 7} {
+		for start := range len(attnFidelityTexts) {
+			ps = append(ps, attnSplitFidelityPrompt{"floor", start, stride, 26, (start + stride) % len(attnFidelityInstructions)})
+		}
+	}
+	for start := range len(attnFidelityTexts) {
+		ps = append(ps, attnSplitFidelityPrompt{"full", start, 3, 56, start % len(attnFidelityInstructions)})
+	}
+	return ps
+}
+
+// TestAttnSplitFidelity grades split-KV decode attention against the exact kernel it replaces past the floor: both arms
+// decode the float32 CPU model's own greedy tokens after one shared prefill, and each position is scored against that
+// model's logits. It runs when GOINFER_ATTN_SPLIT_FIDELITY_OUT names the directory its records go in, on the checkpoint
+// GOINFER_ATTN_SPLIT_FIDELITY_DIR (default ~/models/qwen2.5-0.5b-instruct), and resumes from the live log there.
+// GOINFER_ATTN_SPLIT_FIDELITY_DEFECT=1 feeds the candidate the token before the right one on eight prompts, which must turn
+// it red; GOINFER_ATTN_SPLIT_FIDELITY_PLAN=1 prints the prompts' hash and lengths and loads no model.
+func TestAttnSplitFidelity(t *testing.T) {
+	out := os.Getenv("GOINFER_ATTN_SPLIT_FIDELITY_OUT")
+	if out == "" {
+		t.Skip("set GOINFER_ATTN_SPLIT_FIDELITY_OUT to the directory the records go in")
+	}
+	home, _ := os.UserHomeDir()
+	dir := os.Getenv("GOINFER_ATTN_SPLIT_FIDELITY_DIR")
+	if dir == "" {
+		dir = filepath.Join(home, "models", "qwen2.5-0.5b-instruct")
+	}
+	for _, root := range []string{"/Volumes/", "/srv/models"} {
+		if strings.HasPrefix(dir, root) {
+			t.Fatalf("%s is the archive, not a place to measure from", dir)
+		}
+	}
+	defect := os.Getenv("GOINFER_ATTN_SPLIT_FIDELITY_DEFECT") == "1"
+	began := time.Now()
+	say := func(format string, a ...any) {
+		fmt.Fprintf(os.Stderr, "%s [%5.0fs] %s\n", time.Now().Format("15:04:05"), time.Since(began).Seconds(), fmt.Sprintf(format, a...))
+	}
+	tk, err := tokenizer.Load(filepath.Join(dir, "tokenizer.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := attnSplitFidelitySet()
+	all := make([][]int, len(set))
+	rows := map[string][]int{}
+	for i, p := range set {
+		if all[i], err = tk.Encode(p.text(), false); err != nil {
+			t.Fatal(err)
+		}
+		rows[p.Cell] = append(rows[p.Cell], len(all[i]))
+	}
+	say("%d prompts, prompt-set hash %s, rows by cell %v", len(set), fidelity.PromptSetHash(all), rows)
+	if defect {
+		set = set[:8]
+	}
+	if os.Getenv("GOINFER_ATTN_SPLIT_FIDELITY_PLAN") == "1" {
+		return
+	}
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	livePath := filepath.Join(out, "positions-live.jsonl")
+	done := map[string]attnFidelityLine{}
+	if f, err := os.Open(livePath); err == nil {
+		sc := bufio.NewScanner(f)
+		sc.Buffer(make([]byte, 1<<20), 1<<26)
+		for sc.Scan() {
+			var l attnFidelityLine
+			if json.Unmarshal(sc.Bytes(), &l) == nil && l.ID != "" {
+				done[l.ID] = l
+			}
+		}
+		f.Close()
+	}
+	live, err := os.OpenFile(livePath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer live.Close()
+
+	mR, err := decoder.Load(dir, decoder.Options{Backend: "cpu", Quant: "f32"})
+	if err != nil {
+		t.Fatalf("the float32 reference: %v", err)
+	}
+	defer mR.Close()
+	m, err := decoder.Load(dir, decoder.Options{Backend: "webgpu", Quant: "int4", ResidentContext: 8192})
+	if err != nil {
+		t.Fatalf("the int4 resident: %v", err)
+	}
+	defer m.Close()
+	rd, ok := m.ResidentForwardForTest().(*residentDecoder)
+	if !ok {
+		t.Fatalf("the model is not resident on WebGPU: %s", m.ResidentDecline())
+	}
+	minKeys := kernels.ContextAttnSplitMinKeys(rd.c)
+	floor := *minKeys
+	say("backend %s, %d prompts to grade, lane floor %d keys, planted defect %v, %d prompts already in %s",
+		rd.c.Backend(), len(set), floor, defect, len(done), livePath)
+
+	ctx := context.Background()
+	for i, p := range set {
+		if _, ok := done[p.id()]; ok {
+			continue
+		}
+		ids := all[i]
+		n := len(ids)
+		if n+1 < floor {
+			t.Fatalf("%s is %d rows: its first steps are below the lane's floor of %d keys", p.id(), n, floor)
+		}
+		cR := mR.NewCache(n + attnSplitFidelityPositions + 1)
+		l, err := mR.PrefillLogitsForTest(ctx, ids, cR)
+		if err != nil {
+			t.Fatalf("%s: reference prefill: %v", p.id(), err)
+		}
+		toks := []int{argmax(l)}
+		var ref [][]float32
+		for k := range attnSplitFidelityPositions {
+			if l, err = mR.ForwardForTest(toks[k], cR); err != nil {
+				t.Fatalf("%s: reference step %d: %v", p.id(), k, err)
+			}
+			ref = append(ref, slices.Clone(l))
+			toks = append(toks, argmax(l))
+		}
+		rd.Reset()
+		embs := make([][]float32, n)
+		for r, id := range ids {
+			embs[r] = slices.Clone(m.EmbedResidentForTest(id))
+		}
+		*minKeys = floor
+		if _, err := rd.PrefillLast(ctx, embs, 0); err != nil {
+			t.Fatalf("%s: resident prefill: %v", p.id(), err)
+		}
+		// Each arm rewinds to the shared prefill and overwrites the other's rows.
+		arm := func(minimum int, stale bool) (pos []fidelity.Position, raw [][]float32) {
+			*minKeys = minimum
+			for k := range attnSplitFidelityPositions {
+				tok := toks[k]
+				if stale {
+					tok = append([]int{ids[n-1]}, toks...)[k]
+				}
+				l, err := rd.Forward(m.EmbedResidentForTest(tok), n+k)
+				if err != nil {
+					t.Fatalf("%s: resident step %d: %v", p.id(), k, err)
+				}
+				raw = append(raw, slices.Clone(l))
+				pos = append(pos, mropeScore(ref[k], l))
+			}
+			return pos, raw
+		}
+		line := attnFidelityLine{ID: p.id(), Cell: p.Cell, Rows: n, Tokens: toks}
+		var rawExact, rawSplit [][]float32
+		line.Exact, rawExact = arm(kernels.AttnSplitOff, false)
+		line.Candidate, rawSplit = arm(floor, defect)
+		for k := range rawExact {
+			if !slices.EqualFunc(rawExact[k], rawSplit[k], func(a, b float32) bool { return math.Float32bits(a) == math.Float32bits(b) }) {
+				line.Differ++
+			}
+		}
+		b, _ := json.Marshal(line)
+		if _, err := live.Write(append(b, '\n')); err != nil {
+			t.Fatal(err)
+		}
+		done[p.id()] = line
+		say("prompt %d of %d %s: %d rows; the arms' logits differ at %d of %d positions", i+1, len(set), p.id(), n, line.Differ, attnSplitFidelityPositions)
+	}
+
+	cells := []fidelity.Cell{{Name: "floor"}, {Name: "full"}}
+	differ, positions := 0, 0
+	for _, p := range set {
+		l := done[p.id()]
+		c := &cells[0]
+		if p.Cell == "full" {
+			c = &cells[1]
+		}
+		c.Prompts = append(c.Prompts, fidelity.Prompt{ID: l.ID, Candidate: l.Candidate, Exact: l.Exact})
+		differ += l.Differ
+		positions += len(l.Exact)
+	}
+	if defect {
+		cells = cells[:1]
+	}
+	if differ == 0 {
+		t.Fatalf("the two arms wrote the same logits at all %d positions: the lane never ran", positions)
+	}
+	pf, err := os.Create(filepath.Join(out, "positions.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pf.Close()
+	if err := fidelity.WritePositions(pf, cells); err != nil {
+		t.Fatal(err)
+	}
+	v, err := fidelity.NonInferior(cells, fidelity.Criteria{AgreeMarginPts: 2, KLMargin: 0.10, Alpha: 0.05})
+	if err != nil {
+		t.Fatal(err)
+	}
+	show := func(name string, s fidelity.Summary) {
+		say("%s: %d prompts, %d positions; agreement split %.2f%% exact %.2f%% (difference %+.2f pts, lower bound %+.2f); mean KL split %.4f exact %.4f (ratio %.3f, upper bound %.3f); hard flips split %d exact %d",
+			name, s.Prompts, s.Positions, s.AgreeCandPct, s.AgreeExactPct, s.AgreeDiffPts, s.AgreeDiffLCB, s.MeanKLCand, s.MeanKLExact, s.KLRatio, s.KLRatioUCB, s.FlipsCand, s.FlipsExact)
+	}
+	for _, c := range cells {
+		show(c.Name, v.PerCell[c.Name])
+	}
+	show("pooled", v.Pooled)
+	say("the arms' logits differ at %d of %d positions; hard flips pass %v, agreement pass %v, KL pass %v %s", differ, positions, v.FlipsPass, v.AgreePass, v.KLPass, strings.Join(v.Reasons, "; "))
+	if v.Pass == defect {
+		t.Errorf("non-inferior: %v, with the planted defect: %v", v.Pass, defect)
+	}
+}

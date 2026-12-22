@@ -195,6 +195,7 @@ func New() (*Context, error) {
 		pipeline:    pipeline,
 		layout:      pipeline.GetBindGroupLayout(0),
 		hasDP4A:     probeDP4A(device),
+		attnPipes:   attnPipes{attnSplit: attnSplit{minKeys: attnSplitMinKeys}},
 		quantNarrow: QuantNarrowForTest.Load(),
 		gemmPipes:   gemmPipes{gemmTile: gemmTileDefault()},
 	}, nil

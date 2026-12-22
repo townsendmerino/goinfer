@@ -133,6 +133,9 @@ func ContextTiledLayout(x *Context) **wgpu.BindGroupLayout { return &x.tiledLayo
 
 func ContextTiledPipeline(x *Context) **wgpu.ComputePipeline { return &x.tiledPipeline }
 
+// ContextAttnSplitMinKeys is the depth the split-KV decode lane starts at; a runner reads it for every token.
+func ContextAttnSplitMinKeys(x *Context) *int { return &x.attnSplit.minKeys }
+
 func ContextW4MultiPin(x *Context) *int { return &x.w4MultiPin }
 
 func DecodeRunnerBaseSteps(x *DecodeRunner) *[]RunStep { return &x.baseSteps }
