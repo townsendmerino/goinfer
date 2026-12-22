@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
@@ -108,6 +109,81 @@ func TestInkling2Tiny_matchesTransformers(t *testing.T) {
 		}
 	}
 	t.Logf("worst cosine: visits %.8f, logits %.8f", worstHidden, worstLogit)
+}
+
+// TestInkling2Tiny_textParity verifies the Inkling 2 Loop CPU forward on inkling2-loop-tiny.gguf against
+// refforward's float64 golden (decoder/testdata/inkling2_loop_tiny_text_golden.json, generated in
+// refforward_goldens_test.go): final prompt logits, exact argmax, and greedy continuation.
+func TestInkling2Tiny_textParity(t *testing.T) {
+	raw, err := os.ReadFile("testdata/inkling2_loop_tiny_text_golden.json")
+	if err != nil {
+		t.Fatalf("read golden: %v", err)
+	}
+	var g struct {
+		PromptIDs       []int     `json:"prompt_ids"`
+		Argmax          int       `json:"argmax"`
+		LastLogits      []float64 `json:"last_logits"`
+		NNew            int       `json:"n_new"`
+		ContinuationIDs []int     `json:"continuation_ids"`
+	}
+	if err := json.Unmarshal(raw, &g); err != nil {
+		t.Fatalf("parse golden: %v", err)
+	}
+
+	m, err := Load(inkling2TinyDir+"/inkling2-loop-tiny.gguf", Options{Quant: "f32"})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	defer m.Close()
+	if m.w.Arch.Name != "inkling2_loop" {
+		t.Fatalf("arch.Name = %q, want inkling2_loop", m.w.Arch.Name)
+	}
+
+	cache := m.NewCache(len(g.PromptIDs) + g.NNew)
+	var logits []float32
+	for p, id := range g.PromptIDs {
+		logits, err = m.forward(id, cache)
+		if err != nil {
+			t.Fatalf("prompt position %d: %v", p, err)
+		}
+	}
+	if len(logits) != len(g.LastLogits) {
+		t.Fatalf("logits len = %d, want %d", len(logits), len(g.LastLogits))
+	}
+	gotArgmax := sampling.Argmax(logits)
+	if gotArgmax != g.Argmax {
+		t.Errorf("argmax = %d, want %d", gotArgmax, g.Argmax)
+	}
+	var dot, na, nb, maxAbs float64
+	for i, w := range g.LastLogits {
+		a := float64(logits[i])
+		dot += a * w
+		na += a * a
+		nb += w * w
+		if d := math.Abs(a - w); d > maxAbs {
+			maxAbs = d
+		}
+	}
+	cos := dot / (math.Sqrt(na) * math.Sqrt(nb))
+	if cos < 0.999999 {
+		t.Errorf("logits cosine = %.10f, want >= 0.999999", cos)
+	}
+	if maxAbs > 1e-4 {
+		t.Errorf("logits maxAbs = %.6e, want <= 1e-4", maxAbs)
+	}
+
+	cont := []int{gotArgmax}
+	for len(cont) < g.NNew {
+		next, err := m.forward(cont[len(cont)-1], cache)
+		if err != nil {
+			t.Fatalf("continuation step %d: %v", len(cont), err)
+		}
+		cont = append(cont, sampling.Argmax(next))
+	}
+	if !slices.Equal(cont, g.ContinuationIDs) {
+		t.Errorf("continuation = %v, want %v", cont, g.ContinuationIDs)
+	}
+	t.Logf("argmax=%d cos=%.10f maxAbs=%.3e continuation=%v", gotArgmax, cos, maxAbs, cont)
 }
 
 // TestInkling2_kvPricedAsStored holds the KV plan to the cache: past the window, a local visit's cache still holds every

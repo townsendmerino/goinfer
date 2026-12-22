@@ -346,6 +346,10 @@ decoder/testdata/spark2-5-tiny/*.py
 # unpacks from llama_nsa_tiny.safetensors.gz and llama_nsa_tiny_config.json, and removes when refforward succeeds.
 decoder/testdata/.llama-nsa-tiny/
 
+# inkling2_loop: scratch checkpoint directory that the inkling2 //go:generate line in decoder/refforward_goldens_test.go
+# unpacks from inkling2_loop_tiny.safetensors.gz and inkling2_loop_tiny_config.json, and removes when refforward succeeds.
+decoder/testdata/.inkling2-loop-tiny/
+
 # Aion 1.0 Instruct (aion_instruct) tiny fixture: weights and config.json tracked for CI T1 parity.
 !decoder/testdata/aion-instruct-tiny/model.safetensors
 
