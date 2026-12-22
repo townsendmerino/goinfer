@@ -94,7 +94,8 @@ refuse it by name, and it builds no sidecar. A source that is not already 16-bit
 
 ### `--native-dense`: a GGUF's 1.6 to 4.5-bit blocks as stored (CPU)
 
-Attention and MLP tensors that a GGUF stores as `Q2_0`, `MXFP4`, `NVFP4`, `IQ1_S`, `IQ2_XXS`, `IQ2_XS` or `IQ2_S` are re-quantized to
+Attention and MLP tensors that a GGUF stores as `Q2_0`, `MXFP4`, `NVFP4`, `IQ1_S`, `IQ1_M`, `IQ2_XXS`, `IQ2_XS`, `IQ2_S`, `IQ3_XXS`,
+`IQ3_S`, `IQ4_NL` or `IQ4_XS` are re-quantized to
 `--quant` by default. `--native-dense` (`Options.NativeDense`) keeps them as the file's own blocks, mapped in place, and every other
 tensor still loads at `--quant`. The second rounding goes away and the weights take the file's size. Their kernels decode the blocks
 into f32 and are slower than the int8 and int4 ones, so it is an opt-in for when memory or the file's exact weights matter more than

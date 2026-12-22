@@ -134,13 +134,13 @@
    "name": "native-dense",
    "group": "Memory and swap safety",
    "type": "bool",
-   "summary": "Keep a GGUF's dense attention and MLP tensors stored as `Q2_0`, `MXFP4`, `NVFP4`, `IQ1_S` or `IQ2_*` as the file's own blocks, mapped in place, instead of re-quantizing them to `--quant`. Less memory and the file's exact weights, at slower decode and prefill than `int8` or `int4`. CPU only (`--backend cpu`), read from the `.gguf` itself; a file with no such tensor is refused."
+   "summary": "Keep a GGUF's dense attention and MLP tensors stored as `Q2_0`, `MXFP4`, `NVFP4`, `IQ1_*`, `IQ2_*`, `IQ3_*` or `IQ4_*` as the file's own blocks, mapped in place, instead of re-quantizing them to `--quant`. Less memory and the file's exact weights, at slower decode and prefill than `int8` or `int4`. CPU only (`--backend cpu`), read from the `.gguf` itself; a file with no such tensor is refused."
   },
   {
    "name": "native-experts",
    "group": "Memory and swap safety",
    "type": "bool",
-   "summary": "Keep a GGUF's low-bit MoE expert tensors (`Q2_0`, `MXFP4`, `NVFP4`, `IQ1_S`, `IQ2_*`) as the file's own blocks instead of re-quantizing them to `--quant`. On by default for Inkling 2 (CPU, CUDA, Metal). Another MoE family needs an explicit `--native-experts=true` and runs on the CPU."
+   "summary": "Keep a GGUF's low-bit MoE expert tensors (`Q2_0`, `MXFP4`, `NVFP4`, `IQ1_*`, `IQ2_*`, `IQ3_*`, `IQ4_*`) as the file's own blocks instead of re-quantizing them to `--quant`. On by default for Inkling 2 (CPU; CUDA and Metal for GPU-supported kinds). Another MoE family needs an explicit `--native-experts=true` and runs on the CPU."
   },
   {
    "name": "moe-cache-slots",
