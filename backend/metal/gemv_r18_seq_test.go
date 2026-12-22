@@ -50,6 +50,7 @@ func r18DownKernel(c string) string {
 }
 
 func TestR18InSequence(t *testing.T) {
+	t.Setenv("GOINFER_METAL_DECODE_LANE", "w4a8") // exercises W4A8 R18 rows-per-simdgroup GEMVs
 	if os.Getenv("GOINFER_METAL_R18_SEQ") != "1" {
 		t.Skip("set GOINFER_METAL_R18_SEQ=1 (loads a real checkpoint; minutes of GPU time)")
 	}

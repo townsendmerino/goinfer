@@ -103,17 +103,17 @@ func mc3LoadCheckpoint(t *testing.T, slots, ctx int) (*decoder.Model, *resident)
 	return m, r
 }
 
-// mc3RealResident is mc3LoadCheckpoint for the plain dense W4A8 decode path S1 covers.
+// mc3RealResident is mc3LoadCheckpoint for the plain dense decode path S1 covers.
 func mc3RealResident(t *testing.T, slots, ctx int) (*decoder.Model, *resident) {
 	t.Helper()
 	m, r := mc3LoadCheckpoint(t, slots, ctx)
 	if r.moe != nil || r.g4moe != nil || r.sandwich || r.postOnly || r.parallelBlock || r.kvI8 || r.layerNorm ||
-		r.decodeLaneW4F16 || r.nonGatedMLP || r.outBias || r.loraLayers != nil || r.qkNormWhole || r.learnedPos { // per-head QK-norm (Qwen3) is in the step since E-P07
-		t.Skip("MC3 S1 covers the plain dense W4A8 decode path only")
+		r.nonGatedMLP || r.outBias || r.loraLayers != nil || r.qkNormWhole || r.learnedPos { // per-head QK-norm (Qwen3) is in the step since E-P07
+		t.Skip("MC3 S1 covers the plain dense decode path only")
 	}
 	for _, L := range r.layers {
 		if L.qGate || L.delta != nil || L.geom == nil || L.geom.kEqV {
-			t.Skip("MC3 S1 covers the plain dense W4A8 decode path only")
+			t.Skip("MC3 S1 covers the plain dense decode path only")
 		}
 	}
 	if got := len(r.kvSlotBufs); got < slots {
@@ -1434,6 +1434,7 @@ func mc3IdentityOn(t *testing.T, r *resident, depths []int) {
 //
 //	GOINFER_METAL_MC3=1 go test -tags goinfer_testhooks -count=1 -run '^TestMC3Step_rowsPathBitIdentical$' -v ./metal/
 func TestMC3Step_rowsPathBitIdentical(t *testing.T) {
+	t.Setenv("GOINFER_METAL_DECODE_LANE", "w4a8") // exercises W4A8 rowsQKV/rowsGU per-row vs fragment parity
 	for _, c := range []struct {
 		name string
 		rows int

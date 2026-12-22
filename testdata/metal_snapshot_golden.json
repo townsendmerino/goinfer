@@ -50,29 +50,29 @@
       "model": "llama-attnfa-tiny",
       "quant": "int4",
       "depth": 900,
-      "argmax": 196,
-      "sha256": "7c048328927fd230fca9263a83d9da99bd591a138a9fc58a6e9f74de79a7f9e4"
+      "argmax": 174,
+      "sha256": "4d18faae9dbbbcf780209193058e76ce659f38c6c3339e470b2f0a2ca927130e"
     },
     {
       "model": "llama-attnfa-tiny",
       "quant": "int4",
       "depth": 1022,
-      "argmax": 41,
-      "sha256": "ec117fdb8c2d7053b960d5c66bfeba1a5051a19c603a84d68abb98ed41c71ed7"
+      "argmax": 196,
+      "sha256": "07a8192c61ab32c6e49933fb91e032c5af88af319a2f12338a803ea783fed82c"
     },
     {
       "model": "llama-attnfa-tiny",
       "quant": "int4",
       "depth": 1023,
       "argmax": 196,
-      "sha256": "abee6cb9716420e539d22bd0fb01637becfce70d67cc1ac1cbb8f3e927d53f3d"
+      "sha256": "d6a66c1ffb49ba10853c335ba1952d7132bc7345b1a2b4fa0d687e860964934f"
     },
     {
       "model": "llama-attnfa-tiny",
       "quant": "int4",
       "depth": 1100,
-      "argmax": 41,
-      "sha256": "51be3ff8d50c7c37a3f1af79020dd5bfb32912d967362a5f87f5891669727ddb"
+      "argmax": 196,
+      "sha256": "08028bf46f5c1608452cb01222856736ec2a1c02a2b560cab2fa8ef392bb044c"
     }
   ]
 }

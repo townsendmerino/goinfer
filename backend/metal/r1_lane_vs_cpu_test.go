@@ -48,8 +48,8 @@ func TestR1_laneVsCPU(t *testing.T) {
 	if _, err := os.Stat(path); err != nil {
 		t.Skipf("no fixture at %s", path)
 	}
-	t.Setenv("GOINFER_METAL_DECODE_LANE", "")   // lane OFF at load; toggled at runtime below
-	t.Setenv("GOINFER_CPU_FAST_ATTENTION", "0") // exact f64-accumulating CPU attention (reference)
+	t.Setenv("GOINFER_METAL_DECODE_LANE", "w4a8") // lane OFF at load; toggled at runtime below
+	t.Setenv("GOINFER_CPU_FAST_ATTENTION", "0")   // exact f64-accumulating CPU attention (reference)
 
 	logf := func(format string, args ...any) {
 		t.Helper()
@@ -109,7 +109,7 @@ func TestR1_laneVsCPU(t *testing.T) {
 	}
 	r := rf.r
 	if r.decodeLaneW4F16 {
-		t.Fatalf("lane ON at load despite GOINFER_METAL_DECODE_LANE=\"\"")
+		t.Fatalf("lane ON at load despite GOINFER_METAL_DECODE_LANE=\"w4a8\"")
 	}
 	r.decodeLaneW4F16 = true
 	elig := 0
