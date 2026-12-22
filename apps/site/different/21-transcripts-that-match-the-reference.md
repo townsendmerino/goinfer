@@ -5,7 +5,7 @@ order: 21
 summary: "OpenAI's transcription endpoint from a Whisper written in Go. On whisper-small its text equals HuggingFace's on all 73 test clips."
 stand: "goinfer answers OpenAI's `/v1/audio/transcriptions` from a Whisper written in Go, in the same binary that serves chat. Its output is compared with HuggingFace transformers on the same checkpoint, clip by clip."
 measured: 2026-10-11
-reviewed: ""
+reviewed: 2026-12-21
 facts:
   - {label: "endpoint", value: "OpenAI's POST /v1/audio/transcriptions, five response formats"}
   - {label: "against transformers, whisper-small", value: "73/73 clips with the same text, 6.70% word error rate on both sides"}
