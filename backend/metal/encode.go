@@ -3,8 +3,10 @@
 package metal
 
 import (
+	"fmt"
 	"strings"
 
+	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
@@ -31,6 +33,7 @@ type w4f16Lane struct {
 	pQmvF16BiasExact, pQmvF16Resid Pipeline
 	pQmvF16Swiglu                  Pipeline
 	decodeLaneW4F16                bool
+	actQuantHazard                 string // decoder.ActivationQuantHazard reason for this model, "" when none
 	axF16, mxF16, cxF16            Buffer // half-typed activation buffers (QKV-in, gate/up-in, o-proj-in)
 }
 
@@ -319,6 +322,30 @@ func (r *resident) canUseF16Lane(l int) bool {
 	}
 	L := &r.layers[l]
 	return L.moe == nil && L.g4moe == nil && L.mla == nil && L.kda == nil && !L.recurrent() && !L.qGate && L.gRows == 0
+}
+
+// checkActQuantHazard verifies at build time that a family carrying decoder.ActivationQuantHazard
+// runs either on the f32-activation q4k lane or with every layer on the f16-activation W4F16 lane.
+func (r *resident) checkActQuantHazard(archName string) error {
+	why := decoder.ActivationQuantHazard(archName)
+	r.actQuantHazard = why
+	if why == "" || r.q4kLane {
+		return nil
+	}
+	for l := range r.layers {
+		if !r.canUseF16Lane(l) {
+			return fmt.Errorf("metal: layer %d cannot use W4F16 lane, and %s", l, why)
+		}
+	}
+	return nil
+}
+
+// finishLayerSteps builds per-layer walk steps and enforces checkActQuantHazard once all layer flags are populated.
+func (b *residentBuild) finishLayerSteps() error {
+	if err := b.r.buildLayerSteps(b.m.Program()); err != nil {
+		return fmt.Errorf("metal: %w", err)
+	}
+	return b.r.checkActQuantHazard(b.w.Arch.Name)
 }
 
 // attnFACoreCount is the GPU core count attention_fa's split count targets (kvHead x S >= 2x the core count): 14, the

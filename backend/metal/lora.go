@@ -130,6 +130,9 @@ func (r *resident) SetAdapter(layers []adapter.ResidentAdapterLayer) error {
 	if r.q4kLane { // the resident LoRA kernels read the int8 activations this lane never makes
 		return fmt.Errorf("metal: a LoRA adapter is not supported on a --quant q4k model")
 	}
+	if r.actQuantHazard != "" { // LoRA disables W4F16 and reads per-row int8 activations
+		return fmt.Errorf("metal: a LoRA adapter requires W4A8 int8 activations, and %s", r.actQuantHazard)
+	}
 	if loraLayersIdentical(layers, r.loraCacheSrc) {
 		r.loraLayers = r.loraCached
 		return nil

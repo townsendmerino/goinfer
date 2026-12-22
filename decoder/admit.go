@@ -1,6 +1,8 @@
 package decoder
 
 import (
+	"strings"
+
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
@@ -19,6 +21,7 @@ type AdmitFacts struct {
 	ProjsInt4   bool   // the resident projections load as int4 (Model.residentProjsInt4)
 	GGMLExperts bool   // routed experts are held in a native GGUF kind (Options.NativeExperts)
 	SSMResident bool   // the GOINFER_SSM_RESIDENT knob is set for this load: Granite's bring-up gate, Nemotron-H's int8 opt-in
+	MetalW4F16  bool   // Metal's default W4F16 lane is active (GOINFER_METAL_DECODE_LANE != "w4a8")
 
 	program *layerProgram // Arch's program when the caller has it (Model.admitProgram); nil, Admit builds it
 }
@@ -55,23 +58,20 @@ func Admit(f AdmitFacts) Admission {
 	return ad
 }
 
-// admitActSafe reports whether the load's activations clear ActivationQuantHazard on backend key: per-32 activation scales over
-// int8 resident projections (W8A8) do; int4 does not yet. Metal's q4k lane quantizes no activation, so the hazard does not apply.
+// admitActSafe reports whether activations clear ActivationQuantHazard on backend key: W8A8 per-32 scales, Metal's
+// q4k lane, or Metal's default W4F16 int4 lane (plain dense; backend/metal enforces all-layer W4F16 at build time).
 func admitActSafe(f AdmitFacts, key string) bool {
 	if key == "metal" {
-		return f.QuantLabel == "q4k"
+		return f.QuantLabel == "q4k" || (f.QuantLabel == "int4" && f.ProjsInt4 && f.MetalW4F16)
 	}
 	return f.ActGroup == 32 && !f.ProjsInt4
 }
 
 func admitWhy(f AdmitFacts, ad Admission) string {
 	if !f.Residency {
-		// Either the CPU backend (expected), or a GPU backend name that resolved to the CPU fallback because the module wasn't
-		// built in (`--backend cuda` without `-tags cuda`): NewBackend returns a cpuBackend + a note there.
 		return "backend does not implement residency (not built in, or the CPU backend)"
 	}
 	if f.QuantLabel == "q4k" && f.Backend != "cuda" && f.Backend != "metal" {
-		// CUDA has gemv_q4k_g32 and Metal the q4k lane; WebGPU has no Q4_K kernel yet.
 		return "--quant q4k (native Q4_K) has no resident kernel on " + f.Backend + " yet"
 	}
 	if why := autoMetalPrecision(f.BackendAuto, f.Backend, f.QuantLabel); why != "" {
@@ -153,7 +153,7 @@ func archAdmitFacts(a *darch.Architecture, backend string) AdmitFacts {
 // admitFacts gathers the facts Admit reads from a loaded model.
 func (m *Model) admitFacts() AdmitFacts {
 	f := AdmitFacts{Arch: m.w.Arch, QuantLabel: m.Quant(), BackendAuto: m.opts.BackendAuto, ActGroup: m.opts.ActQuantGroup,
-		ProjsInt4: m.residentProjsInt4(), GGMLExperts: wbuild.CountNativeGGML(m.w) > 0, SSMResident: m.knobs.get(knobSSMResident) != ""}
+		ProjsInt4: m.residentProjsInt4(), GGMLExperts: wbuild.CountNativeGGML(m.w) > 0, SSMResident: m.knobs.get(knobSSMResident) != "", MetalW4F16: !strings.EqualFold(strings.TrimSpace(m.knobs.get("GOINFER_METAL_DECODE_LANE")), "w4a8")}
 	if m.be != nil {
 		f.Backend = m.be.Name()
 		_, f.Residency = m.be.(ResidencyBackend)

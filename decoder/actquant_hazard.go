@@ -7,11 +7,11 @@ import (
 	"strings"
 )
 
-// ActivationQuantHazard names why a family's output is unusable under int8 ACTIVATION quantization,
-// or "" when none is known. Every W4A8/W8A8 path (int4, int8int8, int4mix on the CPU, and every
-// resident GPU projection, since no GPU backend has an f32-activation GEMV) scales each activation
-// row by one max/127. A family whose projection inputs carry massive outliers loses nearly all of
-// each row to rounding.
+// ActivationQuantHazard names why a family's output is unusable under per-row int8 ACTIVATION quantization,
+// or "" when none is known. Every W4A8/W8A8 path (int4, int8int8, int4mix on the CPU, and GPU W4A8/W8A8
+// projections; Metal's f32-activation q4k lane and plain-dense f16-activation W4F16 int4 lane avoid int8
+// activations, with backend/metal enforcing all-layer W4F16 eligibility at build time) scales each activation
+// row by one max/127. A family whose projection inputs carry massive outliers loses nearly all of each row.
 //
 // Phi-3-mini is the measured case: the down_proj input's max/rms is about 80-90 in most
 // layers, so a per-row scale rounds nearly the whole row to zero, and int4 and int8int8 lose the logits while weight-only

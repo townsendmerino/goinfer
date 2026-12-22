@@ -94,8 +94,8 @@ func residentGateReasons(a *darch.Architecture, prog *layerProgram, backend stri
 		return []residentGate{{Kind: residentGateBackend, Reason: fmt.Sprintf("backend %q declares no resident feature set", backend)}}
 	}
 	var out []residentGate
-	// No resident GPU backend has an f32-activation projection, so a family whose output int8 activations destroy runs on the CPU at
-	// weight-only precision instead of fast and wrong. Checked here rather than in decodeRunnerDecline so the generated matrix shows it.
+	// Resident W4A8/W8A8 GPU projections quantize activations to int8, so a hazard family declines unless actSafe clears it
+	// (per-32 W8A8, Metal q4k, or Metal W4F16). Checked here rather than in decodeRunnerDecline so the matrix shows it.
 	if why := ActivationQuantHazard(a.Name); why != "" && !(actSafe && (backend == "cuda" || backend == "metal" || backend == "webgpu")) {
 		out = append(out, residentGate{Kind: residentGateActHazard,
 			Reason: "every resident " + backend + " projection quantizes activations to int8, and " + why})
