@@ -5,6 +5,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"math"
 	"math/rand"
+	"runtime"
 	"sync/atomic"
 	"testing"
 )
@@ -64,8 +65,7 @@ func runDecodeAttend(t *testing.T, arch *darch.Architecture, cache *KVCache, q [
 }
 
 // withGroupedKernels forces the grouped path's platform gate on for one test: these tests exist to exercise and
-// wire-prove the grouped path (Go fallback included), whatever this architecture's shipped default is
-// (cpu_tuning_other.go turns it off on non-arm64, where the fallback is slower than per-head).
+// wire-prove the grouped path (Go fallback included), whatever this architecture's shipped default is.
 func withGroupedKernels(t *testing.T) {
 	t.Helper()
 	prev := cpuengine.AttnGroupedKernels
@@ -224,19 +224,90 @@ func TestAttendGroupedLayer_manyWorkers(t *testing.T) {
 	}
 }
 
-// TestAttendGroupedHeads_wrongGroupSizeStaysUngrouped: a GQA ratio other than attnGroupedNEONSize must never
-// take the grouped path, even above the nWin gate and with grouping enabled (aikit's NEON port is specialized to
-// exactly that group size; see attnGroupedNEONSize).
+// TestAttendGroupedHeads_wrongGroupSizeStaysUngrouped: a GQA ratio the grouped kernels gain nothing at must never take the grouped
+// path, even above the key-count floor and with grouping enabled. Three heads a group gain nothing on any architecture, and 2, 4 and
+// 8 nothing outside amd64.
 func TestAttendGroupedHeads_wrongGroupSizeStaysUngrouped(t *testing.T) {
-	arch := &darch.Architecture{NumHeads: 8, NumKVHeads: 2, HeadDim: 64, AttnScale: 1 / math.Sqrt(64)} // group=4
-	const nKeys = 200
-	cache, q := syntheticDecodeCache(t, arch, nKeys, 0x511B)
+	withGroupedKernels(t)
+	groups := []int{1, 3}
+	if runtime.GOARCH != "amd64" {
+		groups = append(groups, 2, 4, 8)
+	}
+	for _, group := range groups {
+		arch := &darch.Architecture{NumHeads: 2 * group, NumKVHeads: 2, HeadDim: 64, AttnScale: 1 / math.Sqrt(64)}
+		const nKeys = 200
+		cache, q := syntheticDecodeCache(t, arch, nKeys, 0x511B)
 
-	t.Setenv("GOINFER_ATTN_GROUPED", "1")
-	before := atomic.LoadInt64(&cpuengine.AttnGroupedRuns)
-	runDecodeAttend(t, arch, cache, q, nKeys)
-	if got := atomic.LoadInt64(&cpuengine.AttnGroupedRuns) - before; got != 0 {
-		t.Fatalf("group=4 (!= attnGroupedNEONSize=%d): attnGroupedRuns advanced by %d, want 0", attnGroupedNEONSize, got)
+		t.Setenv("GOINFER_ATTN_GROUPED", "1")
+		before := atomic.LoadInt64(&cpuengine.AttnGroupedRuns)
+		runDecodeAttend(t, arch, cache, q, nKeys)
+		if got := atomic.LoadInt64(&cpuengine.AttnGroupedRuns) - before; got != 0 {
+			t.Fatalf("group=%d: AttnGroupedRuns advanced by %d, want 0", group, got)
+		}
+	}
+}
+
+// TestAttendGroupedHeads_amd64Groups: on amd64 2, 4 and 8 heads a group take the grouped path too, f32 and binary16 cache, one
+// worker and many, and equal the per-head path bit for bit. The head widths cover value slices that divide the head evenly (64,
+// 128), leave a short last slice (72) and cannot be cut in whole blocks at all (97).
+func TestAttendGroupedHeads_amd64Groups(t *testing.T) {
+	if runtime.GOARCH != "amd64" {
+		t.Skip("only amd64 groups 2, 4 and 8 heads")
+	}
+	withGroupedKernels(t)
+	const nKeys = 203
+	for _, group := range []int{2, 4, 8} {
+		for _, hd := range []int{64, 72, 97, 128} {
+			for _, f16 := range []bool{false, true} {
+				arch := &darch.Architecture{NumLayers: 1, NumHeads: 2 * group, NumKVHeads: 2, HeadDim: hd, AttnScale: 1 / math.Sqrt(float64(hd))}
+				kvDim, qDim := arch.NumKVHeads*hd, arch.NumHeads*hd
+				cc := cpuengine.NewCacheForArch(arch, nKeys+1, false, f16, nil)
+				rng := rand.New(rand.NewSource(int64(0x5140 + 1000*group + hd)))
+				draw := func(n int) []float32 {
+					x := make([]float32, n)
+					for i := range x {
+						x[i] = float32(rng.NormFloat64()) * 0.1
+					}
+					return x
+				}
+				for range nKeys {
+					cc.Append(0, draw(kvDim), draw(kvDim))
+				}
+				q := draw(qDim)
+				ap := cpuengine.AttnParamsFor(arch, cc, true)
+				syncCPUHooks()
+				run := func(workers int) []float32 {
+					pool := make([]headWorkerScratch, workers)
+					for i := range pool { // no grouped scratch: the path grows its own
+						pool[i] = headWorkerScratch{QH: make([]float32, hd), CH: make([]float32, hd), Scores: make([]float32, nKeys), AvAcc: make([]float64, hd)}
+					}
+					ctx := make([]float32, qDim)
+					rs := cc.RowStride(kvDim)
+					if f16 {
+						cpuengine.AttendBatchedHeadsKV(q, ctx, nil, nil, cc.KeysH[0][:nKeys*rs], cc.ValsH[0][:nKeys*rs], rs, 0, cc, 0, nKeys-1, 1, ap, arch, true, pool)
+					} else {
+						k, v, _ := cc.LayerRows(0, kvDim)
+						cpuengine.AttendBatchedHeadsKV(q, ctx, k[:nKeys*rs], v[:nKeys*rs], nil, nil, rs, 0, cc, 0, nKeys-1, 1, ap, arch, true, pool)
+					}
+					return ctx
+				}
+				t.Setenv("GOINFER_ATTN_GROUPED", "0")
+				want := run(1)
+				t.Setenv("GOINFER_ATTN_GROUPED", "1")
+				for _, workers := range []int{1, maxAttnWorkers} {
+					before := atomic.LoadInt64(&cpuengine.AttnGroupedRuns)
+					got := run(workers)
+					if n := atomic.LoadInt64(&cpuengine.AttnGroupedRuns) - before; n != int64(arch.NumKVHeads) {
+						t.Fatalf("group=%d hd=%d f16=%v workers=%d: AttnGroupedRuns advanced by %d, want %d", group, hd, f16, workers, n, arch.NumKVHeads)
+					}
+					for i := range want {
+						if math.Float32bits(got[i]) != math.Float32bits(want[i]) {
+							t.Fatalf("group=%d hd=%d f16=%v workers=%d idx=%d: grouped %v, per head %v", group, hd, f16, workers, i, got[i], want[i])
+						}
+					}
+				}
+			}
+		}
 	}
 }
 

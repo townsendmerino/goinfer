@@ -135,7 +135,7 @@ func oneRowVLPrompt(m *Model, n int) (ids []int, spans []ImageSpan, feats []floa
 }
 
 // TestPrefillChunked_oneRowExactPassGrouped: a chunked prefill whose last pass is one row, run with exact attention, over a
-// model whose query heads come 6 or 7 to a kv head, equals the single pass bit for bit. That last pass is the only batched
+// model whose query heads come 2, 4, 6, 7 or 8 to a kv head, equals the single pass bit for bit. That last pass is the only batched
 // pass that can be K == 1, and with exact attention and 128 or more keys it is eligible for the grouped attention kernels,
 // whose scratch the batched forward's pool must carry.
 //
@@ -153,6 +153,9 @@ func TestPrefillChunked_oneRowExactPassGrouped(t *testing.T) {
 		{"qwen3.5-image-group6-default-options", "qwen35vl-tiny", 12, 2, 2, Options{}, true},
 		{"llama-group6-exact", "llama-tiny", 12, 2, 1, Options{ExactPrefill: true}, false},
 		{"llama-group7-exact", "llama-tiny", 14, 2, 1, Options{ExactPrefill: true}, false},
+		{"llama-group2-exact", "llama-tiny", 4, 2, 1, Options{ExactPrefill: true}, false},
+		{"llama-group4-exact", "llama-tiny", 8, 2, 1, Options{ExactPrefill: true}, false},
+		{"llama-group8-exact", "llama-tiny", 16, 2, 1, Options{ExactPrefill: true}, false},
 	}
 	for _, c := range cells {
 		t.Run(c.name, func(t *testing.T) {
@@ -182,10 +185,12 @@ func TestPrefillChunked_oneRowExactPassGrouped(t *testing.T) {
 			if passes != 2 {
 				t.Fatalf("the chunked arm ran %d batched passes, want 2 (the second one row)", passes)
 			}
-			// The grouped kernels take group 6 or 7 on arm64 and amd64: a zero count where they apply means the one-row pass
-			// never reached them.
+			// The grouped kernels take group 6 or 7 on arm64 and amd64, and 2, 4 and 8 on amd64: a zero count where they apply
+			// means the one-row pass never reached them.
 			group := c.nH / c.nKV
-			if want := cpuengine.AttnGroupedKernels && (group == 6 || (group == 7 && (runtime.GOARCH == "amd64" || runtime.GOARCH == "arm64"))); want && grouped == 0 {
+			amd64 := runtime.GOARCH == "amd64"
+			takes := group == 6 || (group == 7 && (amd64 || runtime.GOARCH == "arm64")) || (amd64 && (group == 2 || group == 4 || group == 8))
+			if cpuengine.AttnGroupedKernels && takes && grouped == 0 {
 				t.Errorf("group %d on %s: the one-row exact pass took no grouped kernel", group, runtime.GOARCH)
 			}
 			kd, first := kvDiff(cw, cc)

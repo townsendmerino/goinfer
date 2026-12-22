@@ -9,6 +9,9 @@ package cpuengine
 // (linalg/attn_acc64_group_arm64.s); on arm64 the grouped path runs them.
 var AttnGroupedKernels = true
 
+// attnGroupedMaxHeads is the largest query-head group groupedAVDims takes here; the decode pool's grouped scratch is sized for it.
+const attnGroupedMaxHeads = 7
+
 // DecodeAttnOneHeadPerWorker off: decode attention keeps MaxAttnWorkers, the M1 Pro's P-core count (decodeAttnWorkerCap).
 var DecodeAttnOneHeadPerWorker = false
 

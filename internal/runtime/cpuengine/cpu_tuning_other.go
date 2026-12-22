@@ -5,10 +5,13 @@ package cpuengine
 // Architecture-conditional CPU decode defaults (see cpu_tuning_arm64.go). Both measured on the
 // Ryzen 7 3700X, docs/measurements/cpu-decode-attribution-2026-09-22-linux.md.
 
-// AttnGroupedKernels aikit ships the grouped acc64 attention kernels as NEON only (linalg/attn_acc64_group_other.go
-// returns 0 blocks, so the whole group falls to the Go path). On every other architecture the "grouped" path is a
-// pure-Go loop that is slower than the per-head path on the 1.5B's 6-heads-per-KV geometry. Off until a port exists.
+// AttnGroupedKernels aikit's grouped acc64 attention kernels have an AVX2 port on amd64 (linalg/attn/attn_acc64_group_amd64.s
+// for 6 and 7 heads, attn_acc64_rows_amd64.s for the others). On an architecture without one a grouped call is the same work as
+// separate heads.
 var AttnGroupedKernels = true
+
+// attnGroupedMaxHeads is the largest query-head group groupedAVDims takes here; the decode pool's grouped scratch is sized for it.
+const attnGroupedMaxHeads = 8
 
 // ActivationFanoutEnabled enables parallelElementwise above activationFanoutThreshold.
 var ActivationFanoutEnabled = true
