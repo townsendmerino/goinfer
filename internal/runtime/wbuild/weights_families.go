@@ -683,13 +683,20 @@ func buildLlama4Weights(cfg *config.Config, arch *darch.Architecture, st *safete
 	q := func(m linalg.WeightMat) linalg.WeightMat {
 		return h.QuantizeLayerWM(m, quant, needCanonical, skipRow4)
 	}
-	if w.Embed, err = loadEmbedTable(st, "model.embed_tokens.weight", vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h); err != nil {
+	topPrefix := ""
+	for _, n := range st.Names() {
+		if n == "language_model.model.embed_tokens.weight" {
+			topPrefix = "language_model."
+			break
+		}
+	}
+	if w.Embed, err = loadEmbedTable(st, topPrefix+"model.embed_tokens.weight", vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h); err != nil {
 		return nil, err
 	}
-	if w.FinalNorm, err = st.TensorF32("model.norm.weight", hidden); err != nil {
+	if w.FinalNorm, err = st.TensorF32(topPrefix+"model.norm.weight", hidden); err != nil {
 		return nil, err
 	}
-	if err := loadLMHead(st, "lm_head.weight", w, arch, func(n string) (linalg.WeightMat, error) {
+	if err := loadLMHead(st, topPrefix+"lm_head.weight", w, arch, func(n string) (linalg.WeightMat, error) {
 		return loadEmbedTable(st, n, vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h)
 	}); err != nil {
 		return nil, err
@@ -697,7 +704,7 @@ func buildLlama4Weights(cfg *config.Config, arch *darch.Architecture, st *safete
 
 	loadLayer := func(i int) error {
 		l := &w.Layers[i]
-		p := fmt.Sprintf("model.layers.%d.", i)
+		p := fmt.Sprintf("%smodel.layers.%d.", topPrefix, i)
 		var e error
 		if l.PreAttnNorm, e = st.TensorF32(p+"input_layernorm.weight", hidden); e != nil {
 			return e

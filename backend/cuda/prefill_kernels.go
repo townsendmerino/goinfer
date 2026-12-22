@@ -237,15 +237,23 @@ func (r *cudaResident) bRmsB(x, w Buffer, N int, qOut, sOut Buffer, M int) error
 		Arg(qOut), Arg(sOut))
 }
 
-// bNormF32B is the batched counterpart of normF32 (Gemma sandwich post-norm): a plain in-place
-// f32 RMSNorm of an [M, H] sublayer output, one block per row (grid.y = m), blockDim 256 to match
-// the decode reduction tree. No-op when the arch declares no sandwich norms (empty weight buffer).
+// bNormPostF32B is the batched counterpart of normPostF32: bNormF32B at postEps.
+func (r *cudaResident) bNormPostF32B(x, w Buffer, H, M int) error {
+	return r.bNormF32EpsB(x, w, H, M, r.postEps)
+}
+
+// bNormF32B is the batched counterpart of normF32: a plain in-place f32 RMSNorm of an [M, H] matrix, one block per row
+// (grid.y = m), blockDim 256 to match the decode reduction tree. No-op on an empty weight buffer.
 func (r *cudaResident) bNormF32B(x, w Buffer, H, M int) error {
+	return r.bNormF32EpsB(x, w, H, M, r.eps)
+}
+
+func (r *cudaResident) bNormF32EpsB(x, w Buffer, H, M int, eps float32) error {
 	if w.Len() == 0 {
 		return nil
 	}
 	return r.launch(r.bNormF32, LaunchConfig{GridX: 1, GridY: uint32(M), GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1, SharedMemBytes: 256 * 4},
-		Arg(x), Arg(w), gpu.ArgValue(int32(H)), gpu.ArgValue(r.eps), gpu.ArgValue(r.addOneArg()), gpu.ArgValue(int32(M)))
+		Arg(x), Arg(w), gpu.ArgValue(int32(H)), gpu.ArgValue(eps), gpu.ArgValue(r.addOneArg()), gpu.ArgValue(int32(M)))
 }
 
 // The fused attention kernel's launch geometry (package launchgeom has the contracts).

@@ -1,0 +1,25 @@
+{
+ "meta": {
+  "prompt": "The capital of France is",
+  "prompt_ids": [
+   128000,
+   791,
+   6864,
+   315,
+   9822,
+   374
+  ],
+  "vocab_size": 128256,
+  "note": "nsa-1b released checkpoint, refforward float64 oracle"
+ },
+ "key_order": [
+  "note",
+  "prompt",
+  "prompt_ids",
+  "argmax",
+  "vocab_size",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ]
+}

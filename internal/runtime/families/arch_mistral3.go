@@ -98,6 +98,7 @@ func ministral3Architecture(cfg *Config) (*darch.Architecture, *archparts.Tensor
 		AttnTempOrigMaxPos: attnTemp.OrigMaxPos,
 		SlidingWindow:      cfg.SlidingWindow, // 0 ⇒ full attention — confirmed null on the real release
 		LayerIsGlobal:      layerIsGlobal,
+		Bidirectional:      cfg.IsCausal.IsFalse(),
 		RoPELocalBase:      base,
 		RoPEGlobalBase:     base,
 		RotaryDim:          cfg.RotaryDim(),

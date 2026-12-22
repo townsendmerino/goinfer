@@ -26,11 +26,12 @@ const (
 	stepFFNOnly                       // static: nonGatedMLP
 	stepInkling2                      // dynamic: inkling2Visit
 	stepQwen4                         // dynamic: qwen4Step
+	stepMoEOnly                       // static: moeOnlyPre, an FFN-only MoE block's norm and router
 	stepTail                          // dynamic, then static: layerTail, the router readback and expert DMA, then segC
 )
 
 var cudaStepNames = [...]string{stepQKV: "qkv", stepAttnGap: "attnGap", stepMLA: "mla", stepOutFFN: "outFFN",
-	stepDeltaNet: "deltaNet", stepShortConv: "shortConv", stepMamba: "mamba", stepFFNOnly: "ffnOnly", stepInkling2: "inkling2", stepQwen4: "qwen4", stepTail: "tail"}
+	stepDeltaNet: "deltaNet", stepShortConv: "shortConv", stepMamba: "mamba", stepFFNOnly: "ffnOnly", stepInkling2: "inkling2", stepQwen4: "qwen4", stepMoEOnly: "moeOnly", stepTail: "tail"}
 
 func (s cudaStep) String() string {
 	if int(s) < len(cudaStepNames) && cudaStepNames[s] != "" {
@@ -62,6 +63,7 @@ var cudaSublayerSteps = []struct {
 	{[]program.Sublayer{program.SublayerShortConv, program.SublayerDenseFFN}, false, shortConvSteps},
 	{[]program.Sublayer{program.SublayerMamba}, false, mambaSteps},         // Nemotron-H's Mamba-2 block
 	{[]program.Sublayer{program.SublayerNonGatedFFN}, false, ffnOnlySteps}, // Nemotron-H's MLP block
+	{[]program.Sublayer{program.SublayerMoE}, false, moeOnlySteps},         // Nemotron 3's MoE block
 	{[]program.Sublayer{program.SublayerInkling2}, false, inkling2Steps},   // Inkling 2 visit
 	{[]program.Sublayer{program.SublayerQwen4}, false, qwen4Steps},         // Qwen4-MoE layer
 }
@@ -73,6 +75,7 @@ var (
 	shortConvSteps = []cudaStep{stepShortConv, stepTail}
 	mambaSteps     = []cudaStep{stepMamba, stepTail}
 	ffnOnlySteps   = []cudaStep{stepFFNOnly, stepTail}
+	moeOnlySteps   = []cudaStep{stepMoEOnly, stepTail}
 	inkling2Steps  = []cudaStep{stepInkling2}
 	qwen4Steps     = []cudaStep{stepQwen4}
 )
@@ -247,6 +250,8 @@ func (r *cudaResident) runStep(st cudaStep, Ly *cudaLayer, l, pos, ropePos int, 
 		return r.mambaMixer(Ly)
 	case stepFFNOnly:
 		return r.nonGatedMLP(Ly)
+	case stepMoEOnly:
+		return r.moeOnlyPre(Ly)
 	case stepInkling2:
 		return r.inkling2Visit(Ly, l, pos)
 	case stepQwen4:

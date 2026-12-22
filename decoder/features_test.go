@@ -251,13 +251,13 @@ var admissionGolden = map[string][]string{
 	// query-head count are unimplemented everywhere, and both are silent failures if
 	// skipped (the gate multiplies the whole attention context; a wrong head count
 	// mis-shapes q/o). CPU-only until a bridge lands.
-	"laguna": {},
+	"laguna": {"metal"},
 	// spark2_5: admitted on cuda, metal, and webgpu (sigmoid attention output gate, exact-erf gated GELU, and mixed-length RoPE).
 	"spark2_5":          {"cuda", "metal", "webgpu"},
 	"olmicro":           {"cuda", "metal", "webgpu"},
-	"muse_glimmer":      {"webgpu"},
-	"muse_glimmer_text": {"webgpu"},
-	"nanbeige":          {},
+	"muse_glimmer":      {"cuda", "metal", "webgpu"},
+	"muse_glimmer_text": {"cuda", "metal", "webgpu"},
+	"nanbeige":          {"metal"},
 	"lfm2":              {"cuda", "metal", "webgpu"},
 	"inkling2_loop":     {"cuda", "metal"},           // CUDA and Metal implement OpInkling2; WebGPU declines it
 	"lfm2_vl":           {"cuda", "metal", "webgpu"}, // the same lfm2 decoder
@@ -271,7 +271,7 @@ var admissionGolden = map[string][]string{
 	"gpt_oss":          {"cuda", "metal", "webgpu"},
 	"granitemoehybrid": {"cuda", "metal", "webgpu"}, // feature-admitted everywhere; the runner-shape bring-up gate keeps it on the CPU (hardware matrix)
 	"kimi_k2":          {"cuda", "metal", "webgpu"}, // feature-admitted; all three backends now route up to 512 experts
-	"bailing_hybrid":   {},                          // FeatKDA undeclared everywhere -- new this pass
+	"bailing_hybrid":   {"metal"},                   // Metal implements OpKDA + gated OpMLA + MoE
 	"llama-nsa":        {},                          // FeatNSA undeclared everywhere -- CPU-only sparse attention
 	"llama_nsa":        {},                          // underscore alias for llama-nsa
 	// GLM-OCR: every backend has pairwise rope kernels (cuda.TestGlmOcrResidentParityCUDA, metal.TestGlmOcrResidentParityMetal,
@@ -313,7 +313,7 @@ var admissionGolden = map[string][]string{
 	// Dense Granite 4.2: empty feature profile (see archFeatureProfile's note), so it is
 	// admitted everywhere llama is — same backends, same reason.
 	"granite":     {"cuda", "metal", "webgpu"},
-	"llama4_text": {"webgpu"}, // Metal's and CUDA's tables have no de-interleaving (mlaRope) rotation, L2 QK-norm or Llama 4 MoE form; the runner shape keeps it on the CPU everywhere
+	"llama4_text": {"metal", "webgpu"}, // Metal implements mlaRope, L2 QK-norm, chunked attention, and Llama 4 MoE; CUDA does not yet
 	// mellum reaches cuda and metal by the SAME coupling with VERY DIFFERENT evidence, so the two rows are not
 	// interchangeable. cuda: FeatRopeMscale (declared for gpt-oss's YaRN) was the fifth of mellumArchitecture's required
 	// features {MoE, PerLayerRoPE, QKNorm, RopeMscale, SlidingWindow}, so it admitted Mellum for free; that coupling was
@@ -350,8 +350,8 @@ var admissionGolden = map[string][]string{
 	// TestQwen35ResidentParityMetal.
 	"qwen3_5":          {"cuda", "metal", "webgpu"},
 	"qwen3_5_text":     {"cuda", "metal", "webgpu"},
-	"qwen4_moe":        {"cuda", "metal"}, // CUDA and Metal implement OpQwen4; WebGPU declines it
-	"qwen4_moe_text":   {"cuda", "metal"}, // same as qwen4_moe
+	"qwen4_moe":        {"cuda", "metal", "webgpu"}, // CUDA, Metal, and WebGPU implement Qwen4 residency (TestQwen4_webgpuResidentParity)
+	"qwen4_moe_text":   {"cuda", "metal", "webgpu"}, // same as qwen4_moe
 	"qwen3_5_moe":      {"cuda", "metal", "webgpu"},
 	"qwen3_5_moe_text": {"cuda", "metal", "webgpu"},
 	"qwen3_next":       {"cuda", "metal", "webgpu"}, // same arch.qwen35 != nil bridge qwen3_5_moe uses — reused directly, not a new one
@@ -417,7 +417,7 @@ func TestResidentAdmission_matrix(t *testing.T) {
 func TestMetalTable_noOverclaim(t *testing.T) {
 	m := program.Metal
 	kinds := []program.OpKind{program.OpNorm, program.OpProjQKV, program.OpQKNorm, program.OpRope, program.OpAttnTemp,
-		program.OpAttention, program.OpOutGate, program.OpProjO, program.OpFFN, program.OpResidual, program.OpMLA, program.OpMamba2, program.OpDeltaNet,
+		program.OpAttention, program.OpOutGate, program.OpProjO, program.OpFFN, program.OpResidual, program.OpMLA, program.OpMamba2, program.OpDeltaNet, program.OpKDA,
 		program.OpShortConv, program.OpGatedAttn, program.OpGemma4Attn, program.OpGemma4MoE, program.OpPLE, program.OpLayerScale, program.OpInkling2, program.OpQwen4}
 	if !slices.Equal(m.Kinds, kinds) {
 		t.Errorf("metal's kinds are %v, want %v", m.Kinds, kinds)
@@ -427,6 +427,8 @@ func TestMetalTable_noOverclaim(t *testing.T) {
 		program.FfnNonGated:    {program.ActGeluTanh, program.ActSiLU, program.ActReLU2},
 		program.FfnMoE:         {program.ActSiLU, program.ActGeluTanh},
 		program.FfnGptOss:      {program.ActSiLU, program.ActGeluTanh},
+		program.FfnLlama4MoE:   {program.ActSiLU},
+		program.FfnNemotronMoE: {program.ActReLU2},
 		program.FfnGemma4Dense: {program.ActSiLU, program.ActGeluTanh},
 	}
 	if len(m.FFN) != len(ffn) {
@@ -437,14 +439,14 @@ func TestMetalTable_noOverclaim(t *testing.T) {
 			t.Errorf("metal's %v activations are %v, want %v", f, m.FFN[f], acts)
 		}
 	}
-	if !slices.Equal(m.QKNorms, []program.QKNormForm{program.QKRMS}) || !slices.Equal(m.Ropes, []program.RopeKernel{program.RopeAtKernel}) {
-		t.Errorf("metal's QK-norm forms %v and rotation kernels %v, want the RMS form and the ropeAt kernel only", m.QKNorms, m.Ropes)
+	if !slices.Equal(m.QKNorms, []program.QKNormForm{program.QKRMS, program.QKL2}) || !slices.Equal(m.Ropes, []program.RopeKernel{program.RopeAtKernel, program.RopeMLAKernel}) {
+		t.Errorf("metal's QK-norm forms %v and rotation kernels %v, want RMS+L2 and ropeAt+MLA", m.QKNorms, m.Ropes)
 	}
 	if !m.PairwiseRope {
 		t.Errorf("metal no longer claims GPT-J pairwise rotation (rope_pw, rope2_pw, rope_f16_pw, rope_mrope_f16_pw)")
 	}
 	if !(m.AttnWindow && m.AttnSoftcap && m.QKNormWhole && m.SandwichNorm && m.PostOnlyNorm && m.ParallelBlock && m.LayerNorm &&
-		m.OutBias && m.LearnedPos) {
+		m.OutBias && m.LearnedPos && m.OutGateSoftplus && m.PerLayerQueryHeads && m.LoopedLayers) {
 		t.Errorf("metal's decode table no longer claims a placement or form its kernels run: %+v", *m)
 	}
 	// The multi-sequence step's table: one layer shape, pre-norm attention and a gated dense FFN (metal/batch.go).
@@ -460,8 +462,8 @@ func TestMetalTable_noOverclaim(t *testing.T) {
 		s.DeltaONormEps || s.SandwichNorm || s.PostOnlyNorm || s.ParallelBlock || s.LayerNorm || s.OutBias || s.LearnedPos {
 		t.Errorf("metal's step table claims a parameter its per-row kernels do not run: %+v", *s)
 	}
-	if m.AttnChunk {
-		t.Errorf("metal claims chunked attention %v; no kernel implements it", m.AttnChunk)
+	if !m.AttnChunk {
+		t.Errorf("metal no longer claims chunked attention (Llama 4 chunked causal mask)")
 	}
 	if !m.DeltaNegEigval || !m.DeltaONormEps { // delta_gates' betaScale and the gated norm's own epsilon
 		t.Errorf("metal claims DeltaNet's widened write gate %v and its own output-norm epsilon %v; both have kernels", m.DeltaNegEigval, m.DeltaONormEps)
@@ -497,6 +499,7 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 			darch.FeatAttnOutputGateSigmoid, // separate sigmoid g_proj before o_proj (gpu.TestAttnOutputGateResidentParityWebGPU, kernels.TestAttnGateInPlace_perElementAndPerHead)
 			darch.FeatGatedGELUErf,          // exact-erf gated GELU MLP: kernels.TestGegluErfUp_matchesErf tells erf from tanh; gpu.TestSpark25ResidentParityWebGPU sees SiLU
 			darch.FeatPostNormEps,           // separate epsilon on post-attention / post-MLP sandwich norms (gpu.TestMuseGlimmerResidentParityWebGPU, kernels.TestPostNormEps_decodeAndPrefill)
+			darch.FeatQwen4,                 // Qwen4-MoE: 4-stream HC, GDN + QSA sparse attention, PLE, MoE (webgpu.TestQwen4_webgpuResidentParity)
 		},
 	}
 	// CUDA's admission reads its operation table; the evidence each
@@ -534,7 +537,7 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 		darch.FeatGatedGELUErf: true, darch.FeatNonGatedGELUErf: true, // FeatGatedActUnknown is left out on purpose: it names no kernel
 		darch.FeatNonGatedGELUTanh: true, darch.FeatNonGatedSiLU: true, darch.FeatNonGatedReLU2: true, // FeatNonGatedActUnknown likewise
 		darch.FeatAttnOutputGateSoftplus: true, darch.FeatAttnOutputGateSigmoid: true, darch.FeatPerLayerQueryHeads: true,
-		darch.FeatInkling2: true, darch.FeatShortConv: true, darch.FeatPostNormEps: true,
+		darch.FeatInkling2: true, darch.FeatShortConv: true, darch.FeatPostNormEps: true, darch.FeatQwen4: true,
 	}
 	for be, set := range residentBackendFeatures {
 		for f := range set {

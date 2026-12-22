@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/decoder"
@@ -157,5 +158,127 @@ func TestNewModel_refusesAMismatchedPair(t *testing.T) {
 	}
 	if _, err := NewModel(nil, m.head, chunkTokenize, 0); err == nil {
 		t.Error("a nil backbone was accepted")
+	}
+}
+
+// TestPipeline_qwen4BackboneClef2 verifies the Clef 2 path end to end on the committed qwen4-moe-tiny
+// backbone (model_type qwen4_moe_text, hc_count=4, hidden_size=64) paired with a head config carrying
+// Clef 2's dropout key:
+//  1. PromptHiddenAll returns FinalMixer-collapsed [L][HiddenSize] vectors (matching HF Qwen4MoeTextModel's
+//     outputs.last_hidden_state, not 4*HiddenSize), whose last row equals PromptHidden bit-for-bit and whose
+//     lm_head dot product reproduces Forward logits.
+//  2. clef.NewModel + Decide runs all three question types (noul, choice, score) and multi-question requests
+//     on the qwen4_moe backbone with normalized probabilities that depend on the request.
+func TestPipeline_qwen4BackboneClef2(t *testing.T) {
+	bb, err := decoder.Load("../../decoder/testdata/qwen4-moe-tiny", decoder.Options{})
+	if err != nil {
+		t.Fatalf("load qwen4-moe-tiny: %v", err)
+	}
+	t.Cleanup(func() { _ = bb.Close() })
+
+	// 1. Confirm Qwen 4 "final hidden state" semantics across its four residual streams.
+	ids := []int{5, 17, 42, 99, 12, 88}
+	all, err := bb.PromptHiddenAll(context.Background(), ids)
+	if err != nil {
+		t.Fatalf("PromptHiddenAll(qwen4-moe-tiny): %v", err)
+	}
+	if len(all) != len(ids) {
+		t.Fatalf("PromptHiddenAll returned %d rows, want %d", len(all), len(ids))
+	}
+	for i, row := range all {
+		if len(row) != bb.HiddenSize() {
+			t.Fatalf("row %d width = %d, want HiddenSize %d (FinalMixer-collapsed)", i, len(row), bb.HiddenSize())
+		}
+	}
+	last, err := bb.PromptHidden(context.Background(), ids)
+	if err != nil {
+		t.Fatalf("PromptHidden(qwen4-moe-tiny): %v", err)
+	}
+	for j := range last {
+		if all[len(all)-1][j] != last[j] {
+			t.Fatalf("PromptHiddenAll[last][%d] = %v, PromptHidden[%d] = %v", j, all[len(all)-1][j], j, last[j])
+		}
+	}
+	// Check that lm_head dot PromptHiddenAll[last] matches PromptLogitsMany (confirming no extra norm is missing).
+	logitsBatch, err := bb.PromptLogitsMany(context.Background(), [][]int{ids})
+	if err != nil {
+		t.Fatalf("PromptLogitsMany(qwen4-moe-tiny): %v", err)
+	}
+	fwdLogits := logitsBatch[0]
+	row := make([]float32, bb.HiddenSize())
+	for _, tok := range []int{0, 17, 127, 255} {
+		if err := bb.OutputEmbeddingRow(tok, row); err != nil {
+			t.Fatalf("OutputEmbeddingRow(%d): %v", tok, err)
+		}
+		var dot float32
+		for j, v := range last {
+			dot += v * row[j]
+		}
+		if d := math.Abs(float64(dot - fwdLogits[tok])); d > 1e-4 {
+			t.Fatalf("lm_head[%d] · PromptHiddenAll[last] = %v, Forward logit = %v (diff %g > 1e-4)", tok, dot, fwdLogits[tok], d)
+		}
+	}
+
+	// 2. Pair qwen4-moe-tiny with a Clef-2-style head config carrying "dropout": 0.1.
+	hdir := t.TempDir()
+	rawCfg, err := os.ReadFile("testdata/tiny/joint_head_config.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfgMap map[string]any
+	if err := json.Unmarshal(rawCfg, &cfgMap); err != nil {
+		t.Fatal(err)
+	}
+	cfgMap["dropout"] = 0.1
+	cfgOut, err := json.Marshal(cfgMap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hdir, "joint_head_config.json"), cfgOut, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	weights, err := os.ReadFile("testdata/tiny/joint_head.safetensors")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hdir, "joint_head.safetensors"), weights, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	head, err := LoadHead(hdir)
+	if err != nil {
+		t.Fatalf("LoadHead(clef2): %v", err)
+	}
+	m, err := NewModel(bb, head, chunkTokenize, 0)
+	if err != nil {
+		t.Fatalf("NewModel(qwen4-moe-tiny, clef2 head): %v", err)
+	}
+
+	req1 := []byte(`{"state":{"t":"refund","n":12},"questions":{"a":{"type":"noul","instructions":"Refund?"},"b":{"type":"choice","instructions":"Team","criteria":{"bill":"billing","sup":"support"}},"c":{"type":"score","instructions":"Risk","criteria":["lo","hi"]}}}`)
+	req2 := []byte(`{"state":{"t":"spam","n":0},"questions":{"a":{"type":"noul","instructions":"Refund?"},"b":{"type":"choice","instructions":"Team","criteria":{"bill":"billing","sup":"support"}},"c":{"type":"score","instructions":"Risk","criteria":["lo","hi"]}}}`)
+	res1, err := m.Decide(context.Background(), req1)
+	if err != nil {
+		t.Fatalf("Decide(req1): %v", err)
+	}
+	res2, err := m.Decide(context.Background(), req2)
+	if err != nil {
+		t.Fatalf("Decide(req2): %v", err)
+	}
+	if len(res1.Answers) != 3 {
+		t.Fatalf("got %d answers, want 3", len(res1.Answers))
+	}
+	for _, a := range res1.Answers {
+		var sum float64
+		for _, p := range a.Probs {
+			if math.IsNaN(p) || p < 0 || p > 1 {
+				t.Fatalf("question %q invalid prob %v", a.ID, p)
+			}
+			sum += p
+		}
+		if math.Abs(sum-1) > 1e-9 {
+			t.Fatalf("question %q probs sum to %v", a.ID, sum)
+		}
+	}
+	if math.Abs(res1.Answers[0].Probs[0]-res2.Answers[0].Probs[0]) < 1e-4 {
+		t.Fatalf("qwen4 Clef 2 answer did not move with state: %.6f vs %.6f", res1.Answers[0].Probs[0], res2.Answers[0].Probs[0])
 	}
 }

@@ -97,9 +97,9 @@ var supportRows = []supportRow{
 	{"Qwen2.5-VL", "qwen2_5_vl", multimodal.TowerQwen25VL, rep("qwen2_5_vl", nil),
 		"WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU).", nil},
 	{"Qwen3.5+ dense", "qwen3_5", multimodal.TowerQwen3, rep("qwen3_5", nil),
-		"A hybrid's image turn decodes resident only where the backend builds its recurrent state (CUDA); text turns are resident where the decoder column of docs/hardware-matrix.md says (2026-10-09). WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU).", nil},
+		"A hybrid's image turn decodes resident only where the backend builds its recurrent state (CUDA, Metal); text turns are resident where the decoder column of docs/hardware-matrix.md says (2026-12-20). WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU).", nil},
 	{"Qwen3.5+ MoE", "qwen3_5_moe", multimodal.TowerQwen3, rep("qwen3_5_moe", nil),
-		"Served on CUDA (S6, 2026-10-09).", nil},
+		"Served on CUDA (S6, 2026-10-09). An image turn decodes resident on CUDA, with every expert resident or through `--moe-cache-experts` (2026-12-20); Metal and WebGPU decode it on the CPU.", nil},
 	{"Qwen3-VL", "qwen3_vl", multimodal.TowerQwen3, rep("qwen3_vl", nil),
 		"DeepStack. Several images in one message take the CPU prefill and upload (2026-10-09). WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU).", nil},
 	{"Qwen3-VL MoE", "qwen3_vl_moe", multimodal.TowerQwen3, rep("qwen3_vl_moe", nil),
@@ -225,16 +225,24 @@ func TestSupportTable_plantedDefects(t *testing.T) {
 	for _, r := range supportRows {
 		byLabel[r.label] = r
 	}
-	// The error this table once had: Qwen3.5+ on Metal decoding an image turn on the GPU. The cell must read CPU, and a Metal
-	// hybrid image prefill (a declaration that would make it GPU) is not declared.
-	if got := supportCell(t, byLabel["Qwen3.5+ dense"], "metal"); got != "GPU / CPU" {
-		t.Errorf("Qwen3.5+ dense on Metal: %q, want GPU / CPU (the tower is Metal's, the image turn decodes on the CPU)", got)
+	// A hybrid's image turn decodes on the GPU only where the backend builds its recurrent state (CUDA for dense and MoE
+	// hybrids, Metal for dense ones; WebGPU still decodes on the CPU).
+	if got := supportCell(t, byLabel["Qwen3.5+ dense"], "webgpu"); got != "GPU / CPU" {
+		t.Errorf("Qwen3.5+ dense on WebGPU: %q, want GPU / CPU (the tower is WebGPU's, the image turn decodes on the CPU)", got)
 	}
-	if HybridImagePrefillDeclared("metal", false) {
-		t.Error("a hybrid image prefill is declared for Metal, which implements none")
+	if HybridImagePrefillDeclared("webgpu", false) {
+		t.Error("a hybrid image prefill is declared for WebGPU, which implements none")
 	}
-	if got := supportCell(t, byLabel["Qwen3.5+ dense"], "cuda"); got != "GPU / GPU" {
-		t.Errorf("Qwen3.5+ dense on CUDA: %q, want GPU / GPU (CUDA builds a dense hybrid's state in its image prefill)", got)
+	for _, be := range []string{"cuda", "metal"} {
+		if got := supportCell(t, byLabel["Qwen3.5+ dense"], be); got != "GPU / GPU" {
+			t.Errorf("Qwen3.5+ dense on %s: %q, want GPU / GPU (%s builds a dense hybrid's state in its image prefill)", be, got, be)
+		}
+	}
+	if got := supportCell(t, byLabel["Qwen3.5+ MoE"], "cuda"); got != "GPU / GPU" {
+		t.Errorf("Qwen3.5+ MoE on CUDA: %q, want GPU / GPU (CUDA builds an MoE hybrid's state in its image prefill)", got)
+	}
+	if got := supportCell(t, byLabel["Qwen3.5+ MoE"], "metal"); got != "GPU / CPU" {
+		t.Errorf("Qwen3.5+ MoE on Metal: %q, want GPU / CPU (Metal's hybrid image prefill is for dense hybrids)", got)
 	}
 	// WebGPU's towers are the default since the speed gates (S12-defaults): Gemma 4's cell reads GPU for the tower. A tower no backend
 	// declares (Pixtral, SigLIP2 NaFlex) reads CPU there, as on every backend.
@@ -273,8 +281,8 @@ func TestSupportTable_plantedDefects(t *testing.T) {
 	}
 	// A README cell that differs from the doc's: the two blocks share every cell, so one edited cell differs.
 	doc, readme := generateSupportTable(t, true), generateSupportTable(t, false)
-	if !strings.Contains(doc, "| Qwen3.5+ dense (`qwen3_5`) | CPU / CPU | GPU / GPU | GPU / CPU | GPU / CPU |") ||
-		!strings.Contains(readme, "| Qwen3.5+ dense (`qwen3_5`) | CPU / CPU | GPU / GPU | GPU / CPU | GPU / CPU |") {
+	if !strings.Contains(doc, "| Qwen3.5+ dense (`qwen3_5`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / CPU |") ||
+		!strings.Contains(readme, "| Qwen3.5+ dense (`qwen3_5`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / CPU |") {
 		t.Errorf("the README and doc blocks do not carry the same Qwen3.5+ row:\n%s\n%s", doc, readme)
 	}
 	mutated, _ := spliceSupportBlock(supportBegin+"\n"+supportEnd, strings.Replace(readme, "GPU / CPU", "GPU / GPU", 1))

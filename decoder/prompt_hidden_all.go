@@ -5,30 +5,13 @@ import (
 	"fmt"
 	"slices"
 	"sync/atomic"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/vlprep"
 )
 
-// PromptHiddenAll returns the final-norm hidden state at EVERY position of prompt: HF's last_hidden_state[0, :] (which
-// is output_hidden_states[-1]), K rows of HiddenDim. It is what a head that reads all positions consumes (Route C:
-// Clef's joint schema head, docs/measurements/decisions-d10-clef-2026-10-02.md);
-// PromptHidden returns only the last row.
-//
-// A resident backend that implements ResidualAllAvailable answers first: the whole prompt runs on the device, the
-// residual stream of every row comes back, and the final norm is applied HERE on the host in f32, so the rows are not the
-// int8-requantized vectors HiddenLastAvailable returns. Its numerics are the device kernels', not the CPU reference's (the
-// backend modules bound the difference); a decline falls through to the CPU exactly as if there were no resident, and a
-// cancellation returns. Otherwise it takes the same CPU paths PromptHidden takes, in the same order, so the last row is
-// the row PromptHidden returns on a model with no resident:
-//   - a family on the generic batched path (canBatchN): runLayersFromEmbedN, whose last step applies the final norm to each row;
-//   - Qwen3.5 (qwen35BatchN): runLayersQwen35N, which returns the post-final-norm rows;
-//   - everything else, and K == 1: one runLayers per token in a fresh cache, then the final norm on a copy of each row (h aliases the
-//     decode scratch and cpuengine.Normalize mutates in place).
-//
-// Memory is K x HiddenDim f32 (a 4K-token prompt on a 5120-wide model is about 84 MB), on top of the K x HiddenDim activations the forward
-// itself holds; the length bound is checkHiddenIDs's. The rows are the caller's to keep or modify. ctx is checked once per layer (the
-// Qwen3.5 batched path) or per token (the sequential path), so a long prompt can be abandoned.
-//
-// The batched paths are bounded against the sequential one by TestPromptHiddenAll_batchedMatchesSequential; they are not claimed bit-identical,
-// since a batched cpuengine.Matmul may reduce in another order than its matvec.
+// PromptHiddenAll returns the post-final-norm hidden state at every position of prompt (K rows of HiddenDim).
+// A resident backend supporting ResidualAllAvailable answers first with host f32 final norm, falling back to CPU on decline.
+// Returned rows are caller-owned; ctx is checked per layer or token.
 func (m *Model) PromptHiddenAll(ctx context.Context, prompt []int) ([][]float32, error) {
 	parent := ctx
 	ctx, done, err := m.enterCall(ctx)
@@ -79,8 +62,7 @@ func (m *Model) promptHiddenAll(ctx context.Context, prompt []int) ([][]float32,
 	return m.promptHiddenAllSequential(ctx, prompt)
 }
 
-// residualAllResident is PromptHiddenAll's resident path: embed on the host (the embedding the plain resident forward uses), hand the sequence to the backend, and apply the
-// final norm to each returned residual row in f32. The caller holds the resident claim.
+// residualAllResident embeds on the host, runs the sequence on the resident, and applies host f32 final norm. Caller holds resident claim.
 func (m *Model) residualAllResident(ctx context.Context, ids []int) ([][]float32, error) {
 	a := m.w.Arch
 	m.resHost().ForgetScratch()
@@ -105,8 +87,7 @@ func (m *Model) residualAllResident(ctx context.Context, ids []int) ([][]float32
 	return rows, nil
 }
 
-// promptHiddenAllSequential is PromptHiddenAll's per-token path (the one PromptHidden's fallback is), callable directly so a test can
-// bound the batched paths against it.
+// promptHiddenAllSequential is PromptHiddenAll's per-token fallback.
 func (m *Model) promptHiddenAllSequential(ctx context.Context, prompt []int) ([][]float32, error) {
 	a := m.w.Arch
 	cache := m.NewCache(len(prompt))
@@ -127,8 +108,7 @@ func (m *Model) promptHiddenAllSequential(ctx context.Context, prompt []int) ([]
 	return out, nil
 }
 
-// splitRows cuts a flat [K*hidden] buffer into K rows that share it. The buffer is the forward's own fresh allocation (the embedded input
-// the batched path consumed), not a scratch another call reuses, so the rows are safe to hand out.
+// splitRows cuts a flat [K*hidden] buffer into K cap-limited rows.
 func splitRows(flat []float32, k, hidden int) [][]float32 {
 	rows := make([][]float32, k)
 	for i := range rows {
@@ -137,10 +117,7 @@ func splitRows(flat []float32, k, hidden int) [][]float32 {
 	return rows
 }
 
-// OutputEmbeddingRow writes the LM head's row for token id (HiddenDim wide, the raw output-embedding row, not normalised) into dst: the separate lm_head
-// when the family has one, the input embedding when the head is tied. It is what a head that scores tokens by their output embedding consumes (Clef's
-// joint head averages these over each option's tokens, docs/measurements/decisions-d10-clef-2026-10-02.md). The row is read from the weights as LOADED,
-// so a quantized load returns the dequantized row of the quantized weight: the quantization is part of the arm being run, not hidden from it.
+// OutputEmbeddingRow writes the LM head's raw row for token id into dst (or Embed when tied), as loaded.
 func (m *Model) OutputEmbeddingRow(id int, dst []float32) error {
 	_, done, err := m.enterCall(context.Background())
 	if err != nil {
@@ -169,3 +146,26 @@ func (m *Model) outputEmbeddingRow(id int, dst []float32) error {
 
 // HiddenSize is the model's hidden width (the width PromptHiddenAll rows and OutputEmbeddingRow rows have).
 func (m *Model) HiddenSize() int { return m.w.Arch.HiddenDim }
+
+// PromptHiddenAllQwenVL returns post-final-norm hidden states for every position of a Qwen-VL multimodal prompt.
+func PromptHiddenAllQwenVL(ctx context.Context, m *Model, ids []int, spans []ImageSpan, imageFeats []float32, grids [][3]int, merge, imageToken int) ([][]float32, error) {
+	parent := ctx
+	ctx, done, err := m.enterCall(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	if err := m.checkHiddenIDs("decoder.PromptHiddenAllQwenVL", ids); err != nil {
+		return nil, m.closeErr(parent, err)
+	}
+	mropePos, err := vlprep.MRoPEPositions(ids, spans, grids, merge, imageToken)
+	if err != nil {
+		return nil, m.closeErr(parent, err)
+	}
+	e := m.cpuEngine()
+	flat, err := vlprep.PrefillHiddenAllQwenVL(ctx, &e, qwen35VLPerToken, ids, spans, imageFeats, mropePos, m.cpuCache(m.NewCache(len(ids))))
+	if err != nil {
+		return nil, m.closeErr(parent, err)
+	}
+	return splitRows(flat, len(ids), m.w.Arch.HiddenDim), m.closeErr(parent, nil)
+}

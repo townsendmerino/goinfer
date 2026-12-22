@@ -188,11 +188,17 @@ func (m *Model) funcs(cfg Config) template.FuncMap {
 		"otherGap": func() string { return "Never measured on a machine like yours, so no speed is shown." },
 		"anySpeed": func(c *Checkpoint) bool { return len(c.Speed) > 0 },
 		"speedOf":  func(c *Checkpoint, key string) *Speed { return c.Speed[key] },
-		"ttftOf":   func(c *Checkpoint, key string) []*TTFT { return c.TTFT[key] },
-		"ms":       msText,
-		"msBar":    msBar,
-		"ttftVs":   ttftVsText,
-		"fitOf":    func(c *Checkpoint, key string) Fit { return c.Fit[key] },
+		"writing":  func(c *Checkpoint, key string) *Chart { return m.Speeds.Writing(c.ID, key) },
+		"charts":   m.Speeds.ForCheckpoint,
+		"unvetted": func(f *Family) []*ModelSpeed { return m.Speeds.Unvetted(f.Name) },
+		"uncharted": func(c *Checkpoint) []Machine {
+			return slices.DeleteFunc(slices.Clone(m.Machines), func(mc Machine) bool { return m.Speeds.Writing(c.ID, mc.Key) != nil })
+		},
+		"ttftOf": func(c *Checkpoint, key string) []*TTFT { return c.TTFT[key] },
+		"ms":     msText,
+		"msBar":  msBar,
+		"ttftVs": ttftVsText,
+		"fitOf":  func(c *Checkpoint, key string) Fit { return c.Fit[key] },
 	}
 }
 
@@ -252,6 +258,9 @@ func Build(root, out string, cfg Config) (*Report, error) {
 		return nil, err
 	}
 	if err := CheckClaims(root, in); err != nil {
+		return nil, err
+	}
+	if err := CheckSpeed(root, in); err != nil {
 		return nil, err
 	}
 	if err := CheckOllama(root, in); err != nil {

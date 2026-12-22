@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"sync"
 
+	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/wirecore"
 )
 
@@ -168,6 +169,10 @@ func (lm *loadedModel) closeEntryNatives() {
 	if lm.audio != nil {
 		lm.audio.Close()
 	}
+	if lm.mtpHead != nil {
+		_ = lm.mtpHead.Close()
+		lm.mtpHead = nil
+	}
 }
 
 // visionShare counts the registry entries holding one startup vision tower. release reports whether the caller was the
@@ -198,17 +203,19 @@ func (v *visionShare) release() bool {
 // draining). ml may be nil only if the model was never retained (defensive) — then there is nothing
 // to drain and we skip Close (leak-not-crash).
 func (s *server) startDrain(lm *loadedModel, ml *modelLiveness, last bool) <-chan struct{} {
+	name := lm.name
+	lm.residence.idle.arm(keepNever, nil)
 	done := make(chan struct{})
 	s.regMu.Lock()
 	if s.draining == nil {
 		s.draining = map[string]int{}
 	}
-	s.draining[lm.name]++
+	s.draining[name]++
 	s.regMu.Unlock()
 
 	go func() {
 		defer close(done)
-		defer recoverDrain(lm.name)
+		defer recoverDrain(name)
 		// Deferred before the drain lock, so it runs after that lock is released: resolveAndLock takes ml.rw.RLock
 		// while holding regMu.RLock, so taking regMu while holding ml.rw would deadlock against a sibling entry's
 		// request (a base unloaded while its adapter still serves). A drain that panicked stays marked (recoverDrain).
@@ -218,8 +225,8 @@ func (s *server) startDrain(lm *loadedModel, ml *modelLiveness, last bool) <-cha
 				return
 			}
 			s.regMu.Lock()
-			if s.draining[lm.name]--; s.draining[lm.name] <= 0 {
-				delete(s.draining, lm.name)
+			if s.draining[name]--; s.draining[name] <= 0 {
+				delete(s.draining, name)
 			}
 			s.regMu.Unlock()
 		}()
@@ -244,10 +251,17 @@ func (s *server) startDrain(lm *loadedModel, ml *modelLiveness, last bool) <-cha
 			}()
 		}
 		lm.closeEntryNatives()
+		c := lm.livenessKey()
+		lm.sessions = nil
+		lm.caches = modelCaches{}
+		lm.tk = nil
+		lm = nil
 		if last {
-			if c := lm.livenessKey(); c != nil {
+			if c != nil {
 				_ = c.Close()
+				c = nil
 			}
+			decoder.ReturnFreedMemory()
 		}
 		freed = true
 	}()

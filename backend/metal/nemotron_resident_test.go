@@ -4,9 +4,11 @@ package metal
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"testing"
 
@@ -289,5 +291,195 @@ func residentTier1(t *testing.T, path, label string) {
 		map[bool]string{true: "PASS", false: "FAIL"}[pass])
 	if !pass {
 		t.Errorf("%s misses G2-R's bars (min cosine >= 0.88, argmax >= 50%%)", label)
+	}
+}
+
+// TestNemotronMoEResident_tiny verifies Nemotron 3 Nano / 3.5 Lightning's MoE FFN block (FfnNemotronMoE:
+// non-gated relu² routed experts + ungated relu² shared expert alongside Mamba-2 and NoPE attention layers)
+// runs resident on Metal at int4, matching CPU int4 on both single-token decode and batched prefill, and
+// matching identically under paged expert caching.
+func TestNemotronMoEResident_tiny(t *testing.T) {
+	const path = "../../testdata/nemotron3nano-tiny"
+	prompt := []int{1, 7, 13, 29, 41, 53, 67, 89}
+
+	mCPU, err := decoder.Load(path, decoder.Options{Backend: "cpu", Quant: "int4"})
+	if err != nil {
+		t.Fatalf("CPU load: %v", err)
+	}
+	defer mCPU.Close()
+	cCPU := mCPU.NewCache(64)
+	var cpuLogits [][]float32
+	for _, id := range prompt {
+		l, err := mCPU.ForwardForTest(id, cCPU)
+		if err != nil {
+			t.Fatalf("CPU forward: %v", err)
+		}
+		cpuLogits = append(cpuLogits, slices.Clone(l))
+	}
+
+	mMetal, err := decoder.Load(path, decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 64})
+	if err != nil {
+		t.Fatalf("Metal load: %v", err)
+	}
+	defer mMetal.Close()
+	if !mMetal.ResidentActive() {
+		t.Fatalf("nemotron3nano-tiny did not go resident on Metal: %s", mMetal.ResidentDecline())
+	}
+
+	// 1. Single-token resident decode step-by-step against CPU int4.
+	res, err := buildResident(mMetal, metalCtxPlan{})
+	if err != nil {
+		t.Fatalf("buildResident: %v", err)
+	}
+	defer res.Close()
+	if res.moe == nil || !res.moe.isNemotron {
+		t.Fatalf("resident moe=%v isNemotron=%v, want true", res.moe != nil, res.moe != nil && res.moe.isNemotron)
+	}
+	res.resetRecurrent()
+	var lastDecode []float32
+	for i, id := range prompt {
+		got := res.Forward(id, i)
+		if got == nil {
+			t.Fatalf("Metal Forward[%d]: %v", i, res.takeExecErr())
+		}
+		lastDecode = slices.Clone(got)
+		cos := cosineF32(got, cpuLogits[i])
+		if cos < 0.999 {
+			t.Fatalf("step %d: Metal vs CPU cosine = %.6f < 0.999", i, cos)
+		}
+		if argmaxF32(got) != argmaxF32(cpuLogits[i]) {
+			t.Fatalf("step %d: Metal argmax=%d != CPU argmax=%d (cos=%.6f)", i, argmaxF32(got), argmaxF32(cpuLogits[i]), cos)
+		}
+	}
+
+	// 2. Batched prefill (PrefillLast) against CPU int4 on the last prompt position.
+	res.resetRecurrent()
+	gotN := res.PrefillLast(getEmbs(res, prompt), 0)
+	if gotN == nil {
+		t.Fatalf("Metal PrefillLast: %v", res.takeExecErr())
+	}
+	lastCPU := cpuLogits[len(cpuLogits)-1]
+	cosN := cosineF32(gotN, lastCPU)
+	if cosN < 0.999 {
+		t.Fatalf("PrefillLast vs CPU cosine = %.6f < 0.999", cosN)
+	}
+	if argmaxF32(gotN) != argmaxF32(lastCPU) {
+		t.Fatalf("PrefillLast argmax=%d != CPU argmax=%d (cos=%.6f)", argmaxF32(gotN), argmaxF32(lastCPU), cosN)
+	}
+
+	// 3. Paged MoE (2 slots for 4 experts) matches CPU int4 decode.
+	mPaged, err := decoder.Load(path, decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 64, MoECacheSlots: 2})
+	if err != nil {
+		t.Fatalf("Metal paged load: %v", err)
+	}
+	defer mPaged.Close()
+	if !mPaged.ResidentActive() {
+		t.Fatalf("paged nemotron3nano-tiny did not go resident on Metal: %s", mPaged.ResidentDecline())
+	}
+	rPaged, err := buildResident(mPaged, metalCtxPlan{})
+	if err != nil {
+		t.Fatalf("buildResident paged: %v", err)
+	}
+	defer rPaged.Close()
+	if !rPaged.moe.paged {
+		t.Fatal("expected paged MoE resident with MoECacheSlots=2")
+	}
+	rPaged.resetRecurrent()
+	var lastPaged []float32
+	for i, id := range prompt {
+		lastPaged = rPaged.ForwardEmb(mPaged.EmbedResidentForTest(id), i)
+		if lastPaged == nil {
+			t.Fatalf("Metal paged ForwardEmb[%d]: %v", i, rPaged.takeExecErr())
+		}
+	}
+	cosP := cosineF32(lastPaged, lastCPU)
+	if cosP < 0.999 {
+		t.Fatalf("paged Metal vs CPU cosine = %.6f < 0.999", cosP)
+	}
+	if argmaxF32(lastPaged) != argmaxF32(lastCPU) {
+		t.Fatalf("paged Metal argmax=%d != CPU argmax=%d (cos=%.6f)", argmaxF32(lastPaged), argmaxF32(lastCPU), cosP)
+	}
+	t.Logf("nemotron3nano-tiny Metal resident PASS: decode cos=%.6f, prefillN cos=%.6f, paged cos=%.6f, argmax=%d",
+		cosineF32(lastDecode, lastCPU), cosN, cosP, argmaxF32(gotN))
+}
+
+func cosineF32(a, b []float32) float64 {
+	var dot, na, nb float64
+	for i := range a {
+		x, y := float64(a[i]), float64(b[i])
+		dot += x * y
+		na += x * x
+		nb += y * y
+	}
+	if na == 0 || nb == 0 {
+		return 0
+	}
+	return dot / (math.Sqrt(na) * math.Sqrt(nb))
+}
+
+// TestLlama4Resident_tiny verifies Llama 4's Metal residency (interleaved mlaRope, post-RoPE L2
+// QK-norm, NoPE-layer attention temperature tuning with pos+1, chunked attention, and input-scaled
+// sigmoid MoE + ungated shared expert) on testdata/llama4-tiny across int4 and int8int8.
+func TestLlama4Resident_tiny(t *testing.T) {
+	if _, err := CreateSystemDefaultDevice(); err != nil {
+		t.Skipf("no metal device: %v", err)
+	}
+	const path = "../../testdata/llama4-tiny"
+	// 10 tokens so floor((pos+1)/4) exercises 0, 1, and 2 on the NoPE layer (layer 2).
+	prompt := []int{1, 5, 11, 19, 23, 7, 31, 42, 13, 29}
+
+	for _, quant := range []string{"int4", "int8int8"} {
+		t.Run(quant, func(t *testing.T) {
+			mCPU, err := decoder.Load(path, decoder.Options{Backend: "cpu", Quant: quant})
+			if err != nil {
+				t.Fatalf("CPU load: %v", err)
+			}
+			defer mCPU.Close()
+			cCPU := mCPU.NewCache(64)
+			cpuLogits := make([][]float32, len(prompt))
+			for i, id := range prompt {
+				lg, err := mCPU.ForwardForTest(id, cCPU)
+				if err != nil {
+					t.Fatalf("CPU forward[%d]: %v", i, err)
+				}
+				cpuLogits[i] = slices.Clone(lg)
+			}
+
+			mMetal, err := decoder.Load(path, decoder.Options{Backend: "metal", Quant: quant, ResidentContext: 64})
+			if err != nil {
+				t.Fatalf("Metal load: %v", err)
+			}
+			defer mMetal.Close()
+			if !mMetal.ResidentActive() {
+				t.Fatalf("llama4-tiny (%s) did not go resident on Metal: %s", quant, mMetal.ResidentDecline())
+			}
+			res, err := buildResident(mMetal, metalCtxPlan{})
+			if err != nil {
+				t.Fatalf("buildResident: %v", err)
+			}
+			defer res.Close()
+			if res.moe == nil || !res.moe.isLlama4 {
+				t.Fatalf("resident moe=%v isLlama4=%v, want true", res.moe != nil, res.moe != nil && res.moe.isLlama4)
+			}
+
+			worstCos := 1.0
+			for i, id := range prompt {
+				got := res.Forward(id, i)
+				if got == nil {
+					t.Fatalf("Metal Forward[%d]: %v", i, res.takeExecErr())
+				}
+				cos := cosineF32(got, cpuLogits[i])
+				if cos < worstCos {
+					worstCos = cos
+				}
+				if cos < 0.999 {
+					t.Fatalf("step %d: Metal vs CPU cosine = %.6f < 0.999", i, cos)
+				}
+				if argmaxF32(got) != argmaxF32(cpuLogits[i]) {
+					t.Fatalf("step %d: Metal argmax=%d != CPU argmax=%d (cos=%.6f)", i, argmaxF32(got), argmaxF32(cpuLogits[i]), cos)
+				}
+			}
+			t.Logf("Llama4 Metal resident (%s) OK: worst step cos=%.6f (%d/%d argmax-exact)", quant, worstCos, len(prompt), len(prompt))
+		})
 	}
 }

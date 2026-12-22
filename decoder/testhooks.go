@@ -587,6 +587,9 @@ func (m *Model) QwenVLTeacherForcedLogitsForTest(ctx context.Context, ids, path 
 // alike (Options.attnSoftcapOff).
 func SetAttnSoftcapOffForTest(o *Options, on bool) { o.attnSoftcapOff = on }
 
+// SetKeepGGUFPagesForTest keeps a CUDA load's GGUF mapping resident after its resident build (Options.keepGGUFPages).
+func SetKeepGGUFPagesForTest(o *Options, on bool) { o.keepGGUFPages = on }
+
 // SetMoESlowFloorForTest makes a load under o refuse a paged or mapped CPU MoE whose predicted rate is under floor tok/s
 // instead of under the registered floor (Options.moeSlowFloor): a tiny fixture always predicts a fast rate.
 func SetMoESlowFloorForTest(o *Options, floor float64) { o.moeSlowFloor = floor }

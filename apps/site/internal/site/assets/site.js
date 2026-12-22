@@ -35,7 +35,7 @@
     var mem = +$("#o-mem").value, g = $("#o-gpu").value;
     $$(".fitslot").forEach(function (slot) {
       var t = $(".fitother", slot); if (!t) return;
-      var f = otherFit(+slot.dataset.bytes, slot.dataset.moe === "1", slot.dataset.gpu === "1", mem, g);
+      var f = otherFit(+slot.dataset.bytes, slot.dataset.moe === "1", slot.dataset.gpu.split(" ").indexOf(g === "apple" ? "apple" : "nv") >= 0, mem, g);
       t.textContent = "";
       t.appendChild(span("fit " + f[0], f[0] === "no" ? "won't fit" : f[0]));
       if (f[1]) { t.appendChild(document.createTextNode(" ")); t.appendChild(span("fitnote", f[1])); }
@@ -54,6 +54,18 @@
   setMachine(start, false);
   $$("#mseg button").forEach(function (b) { b.addEventListener("click", function () { setMachine(b.dataset.m, true); }); });
   ["#o-mem", "#o-gpu"].forEach(function (s) { var e = $(s); if (e) e.addEventListener("change", fillOther); });
+
+  /* which machines' charts show (the Models page only); without this script they all do */
+  var showbar = $("#showbar");
+  if (showbar) {
+    showbar.hidden = false;
+    $$("#sseg button").forEach(function (b) {
+      b.addEventListener("click", function () {
+        showbar.parentNode.dataset.show = b.dataset.m;
+        $$("#sseg button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      });
+    });
+  }
 
   /* the ledger filters (the Models page only) */
   var ledger = $("#ledger");

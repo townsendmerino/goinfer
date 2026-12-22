@@ -185,8 +185,9 @@ func staticResidentDecline(m residentModel) error {
 	if kvI8, kvF16 := kvDelivered == "i8", kvDelivered == "f16"; kvI8 || kvF16 {
 		_, _, _, _, _, _, _, _, mlaOK := mlaParams(m.BackendView().Spec())
 		_, _, _, _, _, attnGate, dnetOK := qwen35Params(m.BackendView().Spec())
-		if family := map[bool]string{true: "nemotron"}[nemoOK] + map[bool]string{true: "qwen3_5"}[dnetOK && attnGate] +
-			map[bool]string{true: "mla"}[mlaOK]; family != "" && !quantKVDeclineOffForTest {
+		q4OK := m.Weights().Arch.Qwen4 != nil
+		if family := map[bool]string{true: "nemotron"}[nemoOK] + map[bool]string{true: "qwen3_5"}[dnetOK && attnGate && !q4OK] +
+			map[bool]string{true: "qwen4_moe"}[q4OK] + map[bool]string{true: "mla"}[mlaOK]; family != "" && !quantKVDeclineOffForTest {
 			flag := map[bool]string{true: "--kv i8"}[kvI8] + map[bool]string{true: "--kv f16"}[kvF16]
 			return decoder.DeclineResident("%s does not implement %s KV on webgpu (only the generic GQA path does); "+
 				"drop the flag to use the resident path", family, flag)
@@ -298,6 +299,14 @@ func (b *webgpuBackend) BuildResident(m *decoder.Model) (resident.Forward, bool,
 	// docs/code-notes/gpu.md#webgpuBackend.BuildResident.nogqa.
 
 	bs := b.newBuild(m, avail0)
+	if bs.w.Arch.Qwen4 != nil {
+		qr, err := buildQwen4Resident(bs)
+		if err != nil {
+			bs.rd.release()
+			return nil, false, err
+		}
+		return qr, true, nil
+	}
 	rd := bs.rd
 	fail := func(err error) (resident.Forward, bool, error) { rd.release(); return nil, false, err }
 

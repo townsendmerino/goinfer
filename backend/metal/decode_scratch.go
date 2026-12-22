@@ -17,12 +17,14 @@ type decodeShape struct {
 	q4k                bool
 	qkWholeHD          int // the whole-vector qk_norm's width; 0 where the family has none
 	attnScale, normEps float32
-	act, addOne        uint32 // the gated MLP's activation and RMSNorm's (1 + w), as their uniforms hold them
-	window             uint32 // the model's sliding window, 0 for full causal attention
-	lnHasBias          uint32 // 1 where the family's LayerNorm carries a bias
-	gumbelNB           int    // the device sampler's blocks over the vocabulary
-	nL, pleP           int    // the layer count and Gemma 4's per-layer-embedding width; pleP 0 without the branch
+	postNormEps        float32 // the post-attention and post-MLP norms' epsilon; normEps unless the arch has its own
+	act, addOne        uint32  // the gated MLP's activation and RMSNorm's (1 + w), as their uniforms hold them
+	window             uint32  // the model's sliding window, 0 for full causal attention
+	lnHasBias          uint32  // 1 where the family's LayerNorm carries a bias
+	gumbelNB           int     // the device sampler's blocks over the vocabulary
+	nL, pleP           int     // the layer count and Gemma 4's per-layer-embedding width; pleP 0 without the branch
 	dnet               *dnetParams
+	kda                *kdaParams
 	sconv              *shortConvParams
 	mamba              *mambaParams
 	mla                *mlaParams
@@ -91,10 +93,14 @@ func (r *resident) decodeRowsCheck(declared map[string]int) error {
 		}
 		switch {
 		case L.moe != nil:
-			at("gate", r.moe.inter)
+			if !r.moe.isNemotron {
+				at("gate", r.moe.inter)
+			}
 			at("up", r.moe.inter)
 			if r.moe.sharedInter > 0 {
-				at("shared-gate", r.moe.sharedInter)
+				if !r.moe.isNemotron {
+					at("shared-gate", r.moe.sharedInter)
+				}
 				at("shared-up", r.moe.sharedInter)
 			}
 		case L.g4moe != nil:
@@ -118,6 +124,11 @@ func (r *resident) decodeRowsCheck(declared map[string]int) error {
 	if s.outGateDim > 0 {
 		want["attn-gate"] = max(want["attn-gate"], s.nHhd)
 	}
+	if kp := s.kda; kp != nil {
+		want["kda-q"], want["kda-k"], want["kda-v"], want["kda-conv"] = kp.dim, kp.dim, kp.dim, 3*kp.dim
+		want["kda-qn"], want["kda-kn"], want["kda-f"], want["kda-decay"] = kp.dim, kp.dim, kp.dim, kp.dim
+		want["kda-bt"], want["kda-g"], want["kda-core"], want["kda-gated"] = kp.nH, kp.dim, kp.dim, kp.dim
+	}
 	if sc := s.sconv; sc != nil {
 		want["sc-proj"], want["sc-y"] = 3*sc.convDim, sc.convDim
 	}
@@ -139,6 +150,10 @@ func (r *resident) decodeRowsCheck(declared map[string]int) error {
 		prefix := "moe"
 		if mo.isGptOss {
 			prefix = "gptoss"
+		} else if mo.isNemotron {
+			prefix = "nemotronmoe"
+		} else if mo.isLlama4 {
+			prefix = "llama4moe"
 		}
 		want[prefix+"-router"], want[prefix+"-experts"], want[prefix+"-weights"] = mo.nE, mo.k, mo.k
 	}
@@ -243,6 +258,9 @@ func (s decodeShape) coreBuffers(l *scratchList, r *resident) {
 	u32(&r.uNH, uint32(s.nH))
 	f32Of(&r.uScale, s.attnScale)
 	f32Of(&r.uEps, s.normEps)
+	if s.postNormEps != s.normEps { // else buildResident binds uEps itself
+		f32Of(&r.uPostEps, s.postNormEps)
+	}
 	u32(&r.uPos, 0)
 	u32(&r.uNKeys, 1)
 	u32(&r.uRopePos, 0)
@@ -320,6 +338,29 @@ func (s decodeShape) mixerBuffers(l *scratchList, r *resident) {
 	} else if s.outGateDim > 0 { // separate attention output gate (OpOutGate)
 		buf(stepFloats, &r.dnAGate, s.nHhd)
 	}
+	if kp := s.kda; kp != nil { // Kimi Delta Attention (Ling 3.0): projections, conv, norm, decay, recurrence, gated norm
+		buf(stepFloats, &r.kdaQ, kp.dim)
+		buf(stepFloats, &r.kdaK, kp.dim)
+		buf(stepFloats, &r.kdaV, kp.dim)
+		buf(stepFloats, &r.kdaConv, 3*kp.dim)
+		buf(stepFloats, &r.kdaQn, kp.dim)
+		buf(stepFloats, &r.kdaKn, kp.dim)
+		buf(stepFloats, &r.kdaF, kp.dim)
+		buf(stepFloats, &r.kdaDecay, kp.dim)
+		buf(stepFloats, &r.kdaBt, kp.nH)
+		buf(stepFloats, &r.kdaG, kp.dim)
+		buf(stepFloats, &r.kdaCore, kp.dim)
+		buf(stepFloats, &r.kdaGated, kp.dim)
+		buf(stepBytes, &r.kdaGq, kp.dim)
+		buf(stepFloats, &r.kdaGSc, 1)
+		u32(&r.uKdaDim, uint32(kp.dim))
+		u32(&r.uKdaK, uint32(kp.convK))
+		u32(&r.uKdaH, uint32(kp.nH))
+		u32(&r.uKdaD, uint32(kp.d))
+		f32Of(&r.uKdaQScale, kp.qScale)
+		f32Of(&r.uKdaLowerBound, kp.lowerBound)
+		u32(&r.uKdaVBase, uint32(2*kp.dim))
+	}
 	if sc := s.sconv; sc != nil {
 		buf(stepFloats, &r.scProj, 3*sc.convDim)
 		buf(stepFloats, &r.scY, sc.convDim)
@@ -390,12 +431,13 @@ func (s decodeShape) mlaBuffers(l *scratchList, r *resident) {
 func (s decodeShape) layerUniforms(l *scratchList, r *resident) {
 	u32 := l.u32
 	for _, g := range s.geoms {
+		u32(&g.uNH, uint32(g.nH))
 		u32(&g.uHd, uint32(g.hd))
 		u32(&g.uKvDim, uint32(g.kvDim))
 		u32(&g.uNKV, uint32(g.nKV))
-		u32(&g.uNHhd, uint32(s.nH*g.hd))
+		u32(&g.uNHhd, uint32(g.nH*g.hd))
 		u32(&g.uHalf, uint32(g.half))
-		u32(&g.uQtotal, uint32(s.nH*g.half))
+		u32(&g.uQtotal, uint32(g.nH*g.half))
 		u32(&g.uKtotal, uint32(g.nKV*g.half))
 	}
 	for l := range r.layers { // the q4k lane's segments: each one's row count

@@ -163,6 +163,13 @@ func (m *Engine) RunLayersFromEmbedN(reqCtx context.Context, h []float32, cache 
 // suffix being prefilled, rather than on this pass's rows: a chunked prefill (Model.PrefillLogits) passes every chunk the
 // suffix's length, so a short last chunk keeps the suffix's attention path and its rows equal a single pass's.
 func (m *Engine) RunLayersFromEmbedNFloor(reqCtx context.Context, h []float32, cache *Cache, fastAttn bool, floorK int, ps *PrefillPassScratch) ([]float32, error) {
+	if m.W.Arch.Bidirectional && cache.ImgBlocks == nil && cache.TreeMask == nil && cache.Seams.WalkBatchPlant != PlantBatchNoBidirectional {
+		K := len(h) / m.W.Arch.HiddenDim
+		if K > 1 {
+			start := cache.Pos()
+			cache.SetImageBlocks([][2]int{{start, start + K}})
+		}
+	}
 	return m.WalkBatch(reqCtx, m.Program(), h, cache, fastAttn, floorK, ps, nil)
 }
 

@@ -10,14 +10,12 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 )
 
-// BackendModelView is a read-only view over a loaded Model's architecture,
-// global geometry, and per-layer resident metadata, obtained via m.BackendView().
+// BackendModelView is a read-only view over a loaded Model's architecture and resident metadata.
 type BackendModelView struct {
 	m *Model
 }
 
-// ResidentLayerView is a read-only view of one decoder layer's resident
-// operations, geometry, RoPE schedule, and family-specific mixer/FFN weights.
+// ResidentLayerView is a read-only view of one decoder layer's resident metadata and weights.
 type ResidentLayerView struct {
 	m *Model
 	i int
@@ -221,6 +219,8 @@ func (lv ResidentLayerView) Ops() (mixer ResidentMixer, ffn bool) {
 		return MixerDeltaNet, true
 	case a.Granite != nil && a.IsMambaLayer(i):
 		return MixerMamba, true
+	case a.KDA != nil && a.IsLinearLayer(i):
+		return MixerKDA, true
 	case a.MLA != nil:
 		return MixerMLA, true
 	case a.Inkling2 != nil:

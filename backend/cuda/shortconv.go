@@ -148,7 +148,7 @@ func (r *cudaResident) shortConvMixer(Ly *cudaLayer, l int) error {
 			gpu.ArgValue(int32(r.hidden)), gpu.ArgValue(int32(p.convDim/4)), gpu.ArgValue(int32(0))); e != nil {
 			return e
 		}
-		if e := r.normF32(r.oO, Ly.postAttnNorm); e != nil {
+		if e := r.normPostF32(r.oO, Ly.postAttnNorm); e != nil {
 			return e
 		}
 		return r.launch(r.fRes, g1cfg(r.hidden, 256), Arg(r.x), Arg(r.oO), gpu.ArgValue(int32(r.hidden)))

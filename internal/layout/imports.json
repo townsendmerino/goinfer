@@ -1229,6 +1229,9 @@
     "apps/site/cmd/build": [
       "site/internal/site"
     ],
+    "apps/site/cmd/speed": [
+      "site/internal/site"
+    ],
     "backend/cuda": [
       "backend/cuda/internal/fitdecide",
       "backend/cuda/internal/gpudev",
@@ -1340,10 +1343,12 @@
       "decoder/resident",
       "internal/cost",
       "internal/runtime/adapter",
+      "internal/runtime/archparts",
       "internal/runtime/cpuengine",
       "internal/runtime/logs",
       "internal/runtime/mem",
       "internal/runtime/program",
+      "internal/runtime/qwen4",
       "internal/runtime/residency"
     ],
     "backend/webgpu/cmd/chat": [
@@ -1493,7 +1498,9 @@
     "engine": [
       "constrain",
       "decoder",
-      "internal/cost"
+      "internal/cost",
+      "internal/runtime/mtp",
+      "internal/runtime/normact"
     ],
     "engine/enginetest": [
       "engine"
@@ -1592,15 +1599,20 @@
       "internal/app/serveapp/towers",
       "internal/app/serveapp/wirecore",
       "internal/audio",
+      "internal/clairic",
       "internal/clef",
       "internal/codec",
       "internal/cost",
+      "internal/deberta",
       "internal/decide",
       "internal/embedders",
       "internal/guard/servecheck",
       "internal/guard/swapguard",
+      "internal/modernbert",
+      "internal/nemotrondecision",
       "internal/runtime/mem",
       "internal/runtime/modelload",
+      "internal/runtime/mtp",
       "internal/runtime/prequant",
       "internal/runtime/sampling",
       "internal/runtime/scheduler",
@@ -1766,6 +1778,9 @@
       "multimodal",
       "tokenizer"
     ],
+    "internal/deberta": [
+      "tokenizer"
+    ],
     "internal/decide": [
       "chat",
       "decoder",
@@ -1825,6 +1840,13 @@
       "decoder",
       "internal/runtime/logs",
       "internal/runtime/mem/probe"
+    ],
+    "internal/modernbert": [
+      "tokenizer"
+    ],
+    "internal/nemotrondecision": [
+      "decoder",
+      "tokenizer"
     ],
     "internal/runtime/archparts": [
       "internal/runtime/hybridattn",
@@ -1917,6 +1939,11 @@
       "pull",
       "tokenizer"
     ],
+    "internal/runtime/mtp": [
+      "decoder/arch",
+      "internal/runtime/normact",
+      "internal/runtime/rope"
+    ],
     "internal/runtime/paging": [
       "decoder/arch",
       "internal/runtime/logs",
@@ -1928,7 +1955,8 @@
     ],
     "internal/runtime/qwen4": [
       "decoder/arch",
-      "internal/runtime/archparts"
+      "internal/runtime/archparts",
+      "internal/runtime/rope"
     ],
     "internal/runtime/residency": [
       "decoder/arch",
@@ -2153,7 +2181,9 @@
       "internal/runtime/mem",
       "internal/runtime/mem/probe",
       "internal/runtime/program",
+      "internal/runtime/sampling",
       "internal/runtime/whisper",
+      "internal/testassets",
       "internal/testgate",
       "internal/vision",
       "internal/wrappedupload",
@@ -2227,6 +2257,7 @@
       "internal/runtime/mem",
       "internal/runtime/mem/probe",
       "internal/runtime/memprice",
+      "internal/runtime/mtp",
       "internal/runtime/normact",
       "internal/runtime/paging",
       "internal/runtime/program",
@@ -2260,7 +2291,8 @@
     "engine": [
       "constrain",
       "decoder",
-      "internal/cost"
+      "internal/cost",
+      "internal/runtime/mtp"
     ],
     "engine/enginetest": [
       "engine"
@@ -2326,12 +2358,14 @@
       "internal/app/serveapp/towers",
       "internal/app/serveapp/wirecore",
       "internal/audio",
+      "internal/clairic",
       "internal/clef",
       "internal/codec",
       "internal/config",
       "internal/cost",
       "internal/decide",
       "internal/guard/swapguard",
+      "internal/nemotrondecision",
       "internal/runtime/giw",
       "internal/runtime/kvmgr",
       "internal/runtime/mem",
@@ -2464,6 +2498,12 @@
       "decoder",
       "internal/runtime/mem/probe"
     ],
+    "internal/nemotrondecision": [
+      "decoder",
+      "decoder/arch",
+      "internal/testgate",
+      "tokenizer"
+    ],
     "internal/runtime/batchplan": [
       "decoder/resident"
     ],
@@ -2522,9 +2562,14 @@
       "pull",
       "tokenizer"
     ],
-    "internal/runtime/qwen4": [
+    "internal/runtime/mtp": [
       "decoder/arch",
       "internal/runtime/archparts"
+    ],
+    "internal/runtime/qwen4": [
+      "decoder/arch",
+      "internal/runtime/archparts",
+      "internal/runtime/rope"
     ],
     "internal/runtime/residency": [
       "internal/runtime/kvmgr"

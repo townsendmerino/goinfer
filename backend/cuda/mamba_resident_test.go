@@ -93,7 +93,7 @@ func residentLockstepCUDA(t *testing.T, dir, quant string, steps int) lockstepRe
 // TestNemotronResidentCUDA_tinyAgainstControl is OP2b's gate M on CUDA: nemotron-tiny resident on CUDA against the CPU at int4, 32 steps of greedy lockstep,
 // graded from position 2, the bar relative to llama-tiny through the same harness in the same run: min logit cosine at least the control's minus 0.001,
 // argmax agreement on at least the control's count minus 2. With mamba_conv reading its input one element off (mambaConvShiftForTest) in the CUDA build only,
-// the same comparison must fail. nemotron3nano-tiny, whose MoE blocks decline by name (the decoder's admission says so before the build is asked; the build's own MoE decline is the backstop), is checked for exactly that decline.
+// the same comparison must fail. nemotron3nano-tiny, the MoE form, is TestNemotronMoEResidentCUDA_tinyAgainstControl's.
 func TestNemotronResidentCUDA_tinyAgainstControl(t *testing.T) {
 	requireCUDADevice(t)
 	defer nemotronFeaturesForTest()()
@@ -115,16 +115,6 @@ func TestNemotronResidentCUDA_tinyAgainstControl(t *testing.T) {
 		t.Errorf("%s: the planted conv defect stayed inside the band: gate M cannot see a broken Mamba kernel", quant)
 	}
 
-	m, err := decoder.Load(filepath.Join("../../testdata/nemotron3nano-tiny"), decoder.Options{Backend: "cuda", Quant: quant})
-	if err != nil {
-		t.Fatalf("load nemotron3nano-tiny: %v", err)
-	}
-	defer m.Close()
-	if m.ResidentForwardForTest() != nil {
-		t.Error("nemotron3nano-tiny went resident on CUDA, whose build has no non-gated MoE")
-	} else if why := m.ResidentDecline(); !strings.Contains(why, "Nemotron-H MoE FFN block has no GPU resident implementation") {
-		t.Errorf("nemotron3nano-tiny declines with %q, want the decoder's Nemotron-H MoE decline by name", why)
-	}
 }
 
 // greedyReplyCUDA feeds prompt to the resident from position 0 (which resets its recurrent state) and returns n greedy tokens after it.
@@ -874,5 +864,225 @@ func TestInkling2_cudaKVF16(t *testing.T) {
 				t.Error("f16 KV logits equal f32's at every position: the f16 path did not run")
 			}
 		})
+	}
+}
+
+// nemotronMoENearTie is the routing margin under which a position is not graded on its logit cosine: the gap between the k-th and
+// the (k+1)-th expert's selection score (sigmoid plus the correction bias) at a MoE layer, read on the CPU. CUDA routes on its own
+// quantized activation, so an expert pair closer than this can swap, which moves that position's logits by more than any dense
+// difference and is not a defect of the block.
+const nemotronMoENearTie = 0.002
+
+// TestNemotronMoEResidentCUDA_tinyAgainstControl is gate M for Nemotron 3's MoE block on CUDA: nemotron3nano-tiny (Mamba-2, attention and two
+// MoE blocks of non-gated relu² experts with an ungated shared expert) resident on CUDA against the CPU at int4, 32 steps of greedy lockstep
+// off the CPU, against llama-tiny through residentLockstepCUDA in the same run. It must go resident; its argmax must agree on at least the
+// control's count minus 2; and its min logit cosine, over positions from 2 where no MoE layer's CPU routing margin is under nemotronMoENearTie,
+// must be at least the control's minus 0.001, with at most a quarter of the positions so excused. With the shared expert dropped on the CUDA
+// side only, the same comparison must fail.
+func TestNemotronMoEResidentCUDA_tinyAgainstControl(t *testing.T) {
+	requireCUDADevice(t)
+	const steps, quant = 32, "int4"
+	ctrl := residentLockstepCUDA(t, "llama-tiny", quant, steps)
+	pass := func(s nanoReading) bool {
+		return s.minCos >= ctrl.minCos-0.001 && s.exact >= ctrl.exact-2 && s.graded >= 3*(steps-2)/4
+	}
+	nano := nemotronMoELockstep(t, quant, steps, nil)
+	t.Logf("%s: control llama-tiny min cosine %.6f, argmax %d/%d; nemotron3nano-tiny min cosine %.6f over %d graded positions (%d near-tie), argmax %d/%d -> %s",
+		quant, ctrl.minCos, ctrl.exact, ctrl.steps, nano.minCos, nano.graded, nano.ties, nano.exact, nano.steps, map[bool]string{true: "pass", false: "FAIL"}[pass(nano)])
+	if !pass(nano) {
+		t.Errorf("%s: nemotron3nano-tiny on CUDA is outside the control's band", quant)
+	}
+	planted := nemotronMoELockstep(t, quant, steps, func(r *cudaResident) {
+		for l := range r.layers {
+			r.layers[l].walk.FFN.FFN.MoE.SharedIntermediateDim = 0 // moeMLPPost skips the shared expert
+		}
+	})
+	t.Logf("%s: plant (shared expert dropped, CUDA only): min cosine %.6f over %d graded, argmax %d/%d -> %s", quant, planted.minCos, planted.graded,
+		planted.exact, planted.steps, map[bool]string{true: "passes, which it must not", false: "fails, as it must"}[pass(planted)])
+	if pass(planted) {
+		t.Errorf("%s: the dropped shared expert stayed inside the band: the gate cannot see a broken MoE block", quant)
+	}
+}
+
+// nanoReading is a lockstepReading whose cosine skips near-tie positions: graded positions count toward minCos, ties are excused.
+type nanoReading struct {
+	minCos       float64
+	exact, steps int
+	graded, ties int
+}
+
+// nemotronMoELockstep is residentLockstepCUDA for nemotron3nano-tiny, with plant (when non-nil) applied to the CUDA resident after its build and
+// each position's MoE routing margin read from the CPU's per-layer residuals.
+func nemotronMoELockstep(t *testing.T, quant string, steps int, plant func(*cudaResident)) nanoReading {
+	t.Helper()
+	path := filepath.Join("../../testdata/nemotron3nano-tiny")
+	mg, err := decoder.Load(path, decoder.Options{Backend: "cuda", Quant: quant})
+	if err != nil {
+		t.Fatalf("load (cuda): %v", err)
+	}
+	defer mg.Close()
+	rf := mg.ResidentForwardForTest()
+	if rf == nil {
+		t.Fatalf("cuda resident DECLINED nemotron3nano-tiny at %s (%s): %s", quant, mg.DecodePath(), mg.ResidentDecline())
+	}
+	r := rf.(*cudaResident)
+	moeLayers := 0
+	for l := range r.layers {
+		if r.layers[l].nonGatedExperts() {
+			moeLayers++
+		}
+	}
+	if moeLayers == 0 {
+		t.Fatal("no CUDA layer runs Nemotron's MoE block: the fixture no longer tests it")
+	}
+	if plant != nil {
+		plant(r)
+	}
+	mc, err := decoder.Load(path, decoder.Options{Quant: quant})
+	if err != nil {
+		t.Fatalf("load (cpu): %v", err)
+	}
+	defer mc.Close()
+	_, _, _, _, _, _, vocab := mc.Dims()
+	seed := []int{1, 17 % vocab, 113 % vocab, 29 % vocab, 71 % vocab, 5 % vocab}
+	cache := mc.NewCache(steps + 2)
+	st := nanoReading{minCos: 1, steps: steps}
+	tok := seed[0]
+	for i := range steps {
+		cl, cp, err := mc.ForwardLayerCaptureLogitsForTest(tok, cache)
+		if err != nil {
+			t.Fatalf("cpu forward: %v", err)
+		}
+		gl, err := rf.Forward(mc.EmbedResidentForTest(tok), i)
+		if err != nil {
+			t.Fatalf("cuda forward: %v", err)
+		}
+		if allZero(cl) || allZero(gl) {
+			t.Fatalf("step %d: a logit row is all zeros (cpu %v, cuda %v): the reading is void", i, allZero(cl), allZero(gl))
+		}
+		if i >= 2 {
+			if nanoRoutingMargin(mc, cp.Out) < nemotronMoENearTie {
+				st.ties++
+			} else {
+				c, _ := cosF32(cl, gl)
+				if math.IsNaN(c) {
+					c = 0
+				}
+				st.minCos = min(st.minCos, c)
+				st.graded++
+			}
+		}
+		if argmaxF(cl) == argmaxF(gl) {
+			st.exact++
+		}
+		if i+1 < len(seed) {
+			tok = seed[i+1]
+		} else {
+			tok = argmaxF(cl)
+		}
+	}
+	return st
+}
+
+// nanoRoutingMargin is the smallest routing margin over m's MoE layers for one token, from the CPU's per-layer residuals out: each MoE
+// layer's input (the previous layer's output) RMS-normed by the block's pre-norm, through the f32 router, sigmoid plus the correction
+// bias, and the gap between the top-k-th and the next selection score (the fixture routes in one group).
+func nanoRoutingMargin(m *decoder.Model, out [][]float32) float64 {
+	w := m.Weights()
+	mo := w.Arch.MoE
+	margin := math.Inf(1)
+	for l := 1; l < len(w.Layers); l++ {
+		lw := &w.Layers[l]
+		if lw.Experts == nil {
+			continue
+		}
+		h := out[l-1]
+		var ss float64
+		for _, v := range h {
+			ss += float64(v) * float64(v)
+		}
+		inv := 1 / math.Sqrt(ss/float64(len(h))+float64(m.NormEps()))
+		router, _ := lw.Router.F32()
+		sel := make([]float64, mo.NumExperts)
+		for x := range sel {
+			var d float64
+			for i, v := range h {
+				d += float64(router[x*len(h)+i]) * float64(v) * inv * float64(lw.PreAttnNorm[i])
+			}
+			sel[x] = 1 / (1 + math.Exp(-d))
+			if lw.RouterBias != nil {
+				sel[x] += float64(lw.RouterBias[x])
+			}
+		}
+		slices.Sort(sel)
+		slices.Reverse(sel)
+		margin = min(margin, sel[mo.TopK-1]-sel[mo.TopK])
+	}
+	return margin
+}
+
+// TestNemotronMoECacheCUDA_bitIdentical is Nemotron 3's MoE block under the expert cache (MoECacheExperts) with two slots a layer,
+// top-k, so that routed experts miss and are copied in: nemotron3nano-tiny's logits must be bit-identical to the fully resident build's
+// at every one of 32 greedy positions, and the cache must have counted misses.
+func TestNemotronMoECacheCUDA_bitIdentical(t *testing.T) {
+	requireCUDADevice(t)
+	const steps = 32
+	path := filepath.Join("../../testdata/nemotron3nano-tiny")
+	load := func(cache bool) (*decoder.Model, *cudaResident) {
+		o := decoder.Options{Backend: "cuda", Quant: "int4", MoECacheExperts: cache}
+		if cache {
+			o.MoECacheSlots = 2
+		}
+		m, err := decoder.Load(path, o)
+		if err != nil {
+			t.Fatalf("load (cache=%v): %v", cache, err)
+		}
+		rf := m.ResidentForwardForTest()
+		if rf == nil {
+			m.Close()
+			t.Fatalf("cuda resident DECLINED nemotron3nano-tiny (cache=%v): %s", cache, m.ResidentDecline())
+		}
+		r := rf.(*cudaResident)
+		if cache && (!r.cacheExperts || r.cacheSlots != 2) {
+			m.Close()
+			t.Fatalf("the expert cache did not engage with 2 slots (cacheExperts=%v, slots=%d): both arms would run the resident path", r.cacheExperts, r.cacheSlots)
+		}
+		return m, r
+	}
+	mf, full := load(false)
+	defer mf.Close()
+	mc, cached := load(true)
+	defer mc.Close()
+	_, _, _, _, _, _, vocab := mf.Dims()
+	seed := []int{1, 17 % vocab, 113 % vocab, 29 % vocab, 71 % vocab, 5 % vocab}
+	tok := seed[0]
+	for i := range steps {
+		a, err := full.Forward(mf.EmbedResidentForTest(tok), i)
+		if err != nil {
+			t.Fatalf("resident forward: %v", err)
+		}
+		a = slices.Clone(a)
+		b, err := cached.Forward(mc.EmbedResidentForTest(tok), i)
+		if err != nil {
+			t.Fatalf("cached forward: %v", err)
+		}
+		if allZero(a) {
+			t.Fatalf("step %d: the resident logit row is all zeros: the reading is void", i)
+		}
+		for j := range a {
+			if math.Float32bits(a[j]) != math.Float32bits(b[j]) {
+				t.Fatalf("step %d: logit %d differs: resident %v, cached %v", i, j, a[j], b[j])
+			}
+		}
+		if i+1 < len(seed) {
+			tok = seed[i+1]
+		} else {
+			tok = argmaxF(a)
+		}
+	}
+	hits, misses := cached.CacheStatsForTest()
+	t.Logf("nemotron3nano-tiny, 2 slots of 4 experts: %d positions bit-identical to the resident build; cache hits %d, misses %d", steps, hits, misses)
+	if misses == 0 {
+		t.Fatal("the cache never missed: the comparison did not exercise a copied-in expert")
 	}
 }

@@ -90,7 +90,7 @@ func (r *resident) bindStepRows(seqs []batchSeq) {
 		r.addLearnedPosTo(b.xB.Floats()[m*r.H:(m+1)*r.H], q.pos)
 		b.uPos[m].SetU32(uint32(q.pos))
 		b.uNKeys[m].SetU32(uint32(q.pos + 1))
-		scale := batchplan.AttnTempScale(q.pos, r.attnTempBeta, r.attnTempOrigMaxPos)
+		scale := batchplan.AttnTempScale(q.pos+r.attnTempPosOffset, r.attnTempBeta, r.attnTempOrigMaxPos)
 		b.uQTemp[m].Floats()[0] = scale
 		b.posB.U32s()[m] = uint32(q.pos)
 		b.nKeysB.U32s()[m] = uint32(q.pos + 1)

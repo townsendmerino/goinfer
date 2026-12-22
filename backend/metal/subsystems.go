@@ -116,6 +116,7 @@ func (s metalPrefillSub) ImageBlocksPrefillAvailable() bool { return true }
 func (s metalPrefillSub) PrefillImageBlocksLast(ctx context.Context, embeddings [][]float32, startPos int, blocks [][2]int) ([]float32, error) {
 	return s.a.PrefillImageBlocksLast(ctx, embeddings, startPos, blocks)
 }
+func (s metalPrefillSub) HybridMRoPEPrefill() bool    { return s.a.HybridMRoPEPrefill() }
 func (s metalPrefillSub) MRoPEPrefillAvailable() bool { return true }
 func (s metalPrefillSub) PrefillMRoPELast(ctx context.Context, embeddings [][]float32, startPos int, mropePos [][3]int) ([]float32, error) {
 	return s.a.PrefillMRoPELast(ctx, embeddings, startPos, mropePos)

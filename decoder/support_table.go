@@ -10,11 +10,11 @@ import (
 // cannot say more than the code does.
 
 // HybridImagePrefillDeclared reports whether backend's resident image prefill builds a Gated-DeltaNet hybrid's recurrent
-// state itself (ResidentHybridMRoPEPrefill) for a hybrid with (moe) or without MoE layers. Without it a hybrid's image turn
-// takes neither the resident reuse path nor the upload bridge, and prefills and decodes on the CPU (GenerateQwenVLDeepstackSpans).
-// Declared here, beside the resident features, so the table is computed without the backend modules; each backend's test
-// proves its implementation matches. CUDA, dense hybrids only: no MoE hybrid image gate exists (cuda's HybridMRoPEPrefill).
-func HybridImagePrefillDeclared(backend string, moe bool) bool { return backend == "cuda" && !moe }
+// state itself (ResidentHybridMRoPEPrefill) for a hybrid with (moe) or without MoE layers (CUDA both, Metal dense only).
+// Without it a hybrid's image turn prefills and decodes on the CPU (GenerateQwenVLDeepstackSpans).
+func HybridImagePrefillDeclared(backend string, moe bool) bool {
+	return backend == "cuda" || backend == "metal" && !moe
+}
 
 // gemma4ImageDecodeResident is GenerateGemma4VLSpans's rule for decoding on the resident after a Gemma 4 image turn: a
 // bidirectional ("vision") checkpoint or an E-model; a causal, non-E Gemma 4 keeps decoding on the CPU.

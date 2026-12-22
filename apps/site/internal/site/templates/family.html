@@ -47,6 +47,7 @@
         <div class="blk"><h3>Good for, and what it needs</h3>
           {{if $c.GoodFor}}<p class="prose">{{cap $c.GoodFor}}.</p>{{end}}
           {{if $c.Needs}}<p class="prose">{{$c.Needs}}</p>{{end}}
+          {{if and (not $f.GPUResident) $f.RunsOnGPU}}<p class="prose">Runs on a GPU: measured on {{$f.MeasuredOn}}. {{$f.GPUNote}}</p>{{end}}
           {{if $c.Note}}<p class="prose">{{$c.Note}}</p>{{end}}
           {{if and (not $c.GoodFor) (not $c.Needs) (not $c.Note)}}<p class="prose">Nothing recorded yet.</p>{{end}}
         </div>
@@ -59,10 +60,12 @@
       </div>
       <div>
         {{if eq $i 0}}{{template "howsure" $f}}{{end}}
-        <div class="blk"><h3>Measured speed · decode, tokens per second</h3>
+        {{$ms := charts $c}}{{$un := uncharted $c}}
+        {{if $ms}}<div class="blk"><h3>Measured speed and memory</h3><p class="prose"><a href="#{{$c.ID}}-speed">Beside other engines, in charts below</a>, on {{range $j, $b := $ms.Blocks}}{{if $j}}, {{end}}{{$b.Machine.Short}}{{end}}.</p></div>{{end}}
+        {{if $un}}<div class="blk"><h3>{{if $ms}}Speed measured without another engine · tokens per second{{else}}Measured speed · decode, tokens per second{{end}}</h3>
           <div class="speeds">
             {{$max := smax $c}}
-            {{range machines}}{{$mc := .}}{{$s := speedOf $c .Key}}
+            {{range $un}}{{$mc := .}}{{$s := speedOf $c .Key}}
             <div>
               <div class="mach"><span><span class="yp mv" data-m="{{.Key}}">your pick · </span>{{.Name}}</span><small>{{.Path}}{{if $s}}{{if $s.Date}} · {{$s.Date}}{{end}}{{end}}</small></div>
               {{if and $s $s.Tok}}
@@ -75,11 +78,12 @@
             </div>
             {{end}}
           </div>
-          <p class="prose" style="margin-top:12px;font-size:12.5px">{{$m.Method}} Full method in <a href="{{cfg.GitHubURL}}/blob/main/docs/benchmarks.md">benchmarks</a>.</p>
+          <p class="prose" style="margin-top:12px;font-size:12.5px">{{if and (not $ms) (anySpeed $c)}}{{$m.Method}} {{end}}Full method in <a href="{{cfg.GitHubURL}}/blob/main/docs/benchmarks.md">benchmarks</a>.</p>
         </div>
-        <div class="blk"><h3>Measured speed · time to first token, milliseconds (shorter is faster)</h3>
+        {{end}}
+        {{if not $ms}}<div class="blk"><h3>Measured speed · time to first token, milliseconds (shorter is faster)</h3>
           <div class="speeds">
-            {{range machines}}{{$rows := ttftOf $c .Key}}
+            {{range $un}}{{$rows := ttftOf $c .Key}}
             <div>
               <div class="mach"><span><span class="yp mv" data-m="{{.Key}}">your pick · </span>{{.Name}}</span><small>{{.Path}}</small></div>
               {{range $rows}}
@@ -95,15 +99,17 @@
           </div>
           <p class="prose" style="margin-top:12px;font-size:12.5px">From sending the request to the first streamed token, request overhead included. Every request carries a fresh prompt, so no prompt cache serves it, and both engines ran in the same session on the same machine. A row is ahead or behind only when every pair agrees, and level within 3%; when either engine's own runs spread more than 5%, it is not graded. Full method in <a href="{{cfg.GitHubURL}}/blob/main/docs/benchmarks.md">benchmarks</a>.</p>
         </div>
+        {{end}}
       </div>
     </div>
+    {{with $ms}}<div class="fams" id="{{$c.ID}}-speed"><h3 class="fh">Speed and memory beside other engines</h3>{{template "modelspeed" .}}</div>{{end}}
   </section>
   {{end}}
   {{else}}
   <div class="pgrid">
     <div>
       <div class="blk"><h3>Get it</h3>
-        {{if $f.HasGGUF}}<p class="prose">No vetted checkpoint yet. You can pull any GGUF of this family by repo and quant. goinfer checks it fits before downloading, but nobody here has timed it.</p>
+        {{if $f.HasGGUF}}<p class="prose">No vetted checkpoint yet. You can pull any GGUF of this family by repo and quant. goinfer checks it fits before downloading{{if not (unvetted $f)}}, but nobody here has timed it{{end}}.</p>
         <div class="copy"><code>goinfer-chat pull &lt;owner&gt;/&lt;repo&gt;:&lt;quant&gt;</code><button type="button">copy</button></div>
         {{else}}<p class="prose">goinfer can't fetch this one yet. Download the safetensors folder with your usual tool, then point goinfer at it.</p>
         <div class="copy"><code>goinfer-serve -model ./path/to/checkpoint-folder</code><button type="button">copy</button></div>{{end}}
@@ -112,11 +118,13 @@
     </div>
     <div>
       {{template "howsure" $f}}
-      <div class="blk"><h3>Measured speed · decode, tokens per second</h3><p class="nm2">not measured — no vetted checkpoint to measure</p></div>
+      <div class="blk"><h3>Measured speed</h3>{{if unvetted $f}}<p class="prose">No vetted checkpoint. One model of this family was measured beside another engine: the charts are below.</p>{{else}}<p class="nm2">not measured — no vetted checkpoint to measure</p>{{end}}</div>
     </div>
   </div>
   {{end}}
 
+  {{range unvetted $f}}<section class="ckblock fams"><h2 class="ckh">{{.Name}} · speed only, not a vetted checkpoint</h2>{{template "modelspeed" .}}</section>
+  {{end}}
   <details class="arch"><summary>Architecture, for the curious</summary>
     <dl class="kv">
       <dt>model_type</dt><dd>{{join $f.ModelTypes ", "}}</dd>
@@ -129,7 +137,7 @@
       <dt>activation</dt><dd>{{$f.Activation}}</dd>
       <dt>tied head</dt><dd>{{if $f.TiedLMHead}}yes{{else}}no{{end}}</dd>
       <dt>modality</dt><dd>{{$f.Modality}}</dd>
-      <dt>GPU-resident</dt><dd>{{if $f.GPUResident}}eligible{{else}}no{{end}}</dd>
+      <dt>GPU-resident</dt><dd>{{if $f.GPUResident}}eligible{{else if $f.RunsOnGPU}}measured on {{$f.MeasuredOn}}{{else}}no{{end}}</dd>
     </dl>
     <div class="raw">registry description: {{$f.Description}}</div>
   </details>

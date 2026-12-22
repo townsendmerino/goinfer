@@ -12,6 +12,7 @@ import (
 
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
+	"github.com/townsendmerino/goinfer/internal/testassets"
 )
 
 // TestOlmo3ResidentSmokeMetal is the smoke gate for FeatPostOnlyNorm + FeatQKNormWhole: the model goes resident, no logit of a 24-token decode or of the batched prefill is NaN, and the prefill is batched.
@@ -285,4 +286,280 @@ func testOlmoFamilyResidentSmoke(t *testing.T, ckpt, quant string) {
 		}
 		t.Logf("Olmo 3 batched prefill succeeded with %d tokens", ntok)
 	}
+}
+
+// TestMuseGlimmerResidentParityMetal holds Muse Glimmer resident on Metal to the CPU at the same quant, token by token and
+// through ForwardN, over four times its sliding window. It is the gate on the second epsilon (FeatPostNormEps): the
+// post-attention and post-MLP norms run at post_norm_eps, and with rms_norm_eps planted there both paths must fall under the
+// bar. It also holds the order of the logit scale and the softcap (transformLogits), which this family alone has both of.
+// It runs on testassets.WriteMuseGlimmerScaled's copy of muse-glimmer-tiny, since on the committed fixture the sublayer
+// outputs dwarf both epsilons. The CPU keeps an f32 KV cache, so the f32 cells are held tighter than the default f16 ones.
+// The attention output gate keeps the family off the batched prefill, which is checked too.
+func TestMuseGlimmerResidentParityMetal(t *testing.T) {
+	const n, plantMargin = 16, 0.002
+	fixture := t.TempDir()
+	if err := testassets.WriteMuseGlimmerScaled(fixture, "../../decoder/testdata/muse-glimmer-tiny"); err != nil {
+		t.Fatal(err) // the source fixture is committed
+	}
+	for _, tc := range []struct {
+		quant, kv string
+		bar       float64
+	}{
+		{"int4", "f32", 0.99999}, {"int8int8", "f32", 0.99999},
+		{"int4", "f16", 0.997}, {"int8int8", "f16", 0.998},
+	} {
+		quant, bar := tc.quant, tc.bar
+		t.Run(quant+"_kv"+tc.kv, func(t *testing.T) {
+			cpu, err := decoder.Load(fixture, decoder.Options{Backend: "cpu", Quant: quant})
+			if err != nil {
+				t.Fatalf("load cpu: %v", err)
+			}
+			defer cpu.Close()
+			m, err := decoder.Load(fixture, decoder.Options{Backend: "metal", Quant: quant, KVPrecision: tc.kv})
+			if err != nil {
+				t.Fatalf("load metal: %v", err)
+			}
+			defer m.Close()
+			a, ok := m.ResidentForwardForTest().(*metalResident)
+			if !ok || a == nil {
+				t.Fatalf("not resident on metal: %s", m.ResidentDecline())
+			}
+			r := a.r
+			if r.uPostEps == r.uEps || r.uPostEps.Floats()[0] != 1e-8 || m.NormEps() == 1e-8 {
+				t.Fatalf("the resident holds no post-norm epsilon of its own (model norm %g, fixture post 1e-8)", m.NormEps())
+			}
+			if r.prefillOK {
+				t.Error("prefillOK is true; the batched prefill has no attention output gate")
+			}
+
+			_, _, _, _, _, _, vocab := cpu.Dims()
+			cache := cpu.NewCache(n)
+			embs, want := make([][]float32, n), make([][]float32, n)
+			for i := range n {
+				tok := (i*29 + 5) % vocab
+				lg, err := cpu.ForwardForTest(tok, cache)
+				if err != nil {
+					t.Fatalf("cpu forward[%d]: %v", i, err)
+				}
+				want[i] = slices.Clone(lg)
+				embs[i] = m.EmbedResidentForTest(tok)
+			}
+			// worst is the worst cosine against the CPU, token by token and through ForwardN.
+			worst := func() (step, batch float64) {
+				step, batch = 1, 1
+				a.Reset()
+				for i := range n {
+					got, err := a.Forward(embs[i], i)
+					if err != nil {
+						t.Fatalf("metal forward[%d]: %v", i, err)
+					}
+					step = math.Min(step, cosF(got, want[i]))
+				}
+				a.Reset()
+				rows, err := a.ForwardN(embs, 0)
+				if err != nil || len(rows) != n {
+					t.Fatalf("metal ForwardN: %d rows, %v", len(rows), err)
+				}
+				for i := range rows {
+					batch = math.Min(batch, cosF(rows[i], want[i]))
+				}
+				return step, batch
+			}
+			step, batch := worst()
+			t.Logf("%s, %s KV: worst cosine against the CPU %.9f token by token, %.9f through ForwardN", quant, tc.kv, step, batch)
+			if !(step >= bar && batch >= bar) {
+				t.Errorf("outside the bar %g: %.9f token by token, %.9f through ForwardN", bar, step, batch)
+			}
+
+			saved := r.uPostEps
+			r.uPostEps = r.uEps
+			defer func() { r.uPostEps = saved }()
+			step, batch = worst()
+			t.Logf("planted rms_norm_eps on the post norms: %.6f token by token, %.6f through ForwardN", step, batch)
+			if !(step < bar-plantMargin && batch < bar-plantMargin) {
+				t.Errorf("the post norms at rms_norm_eps read %.6f and %.6f, not under the bar %g by %g: the test does not see it",
+					step, batch, bar, plantMargin)
+			}
+		})
+	}
+}
+
+// TestLagunaResident_tiny verifies Laguna's softplus attention output gate (head-wise / element-wise) and
+// per-layer query-head count run resident on Metal at int4 and int8int8, matching CPU on single-token decode
+// and ForwardN across both laguna-m1-tiny and laguna-xs2-tiny (varying HeadsPerLayer).
+func TestLagunaResident_tiny(t *testing.T) {
+	prompt := []int{1, 7, 13, 29, 41, 53, 67, 89}
+	for _, fx := range []struct{ name, path string }{
+		{"laguna-m1-tiny", "../../decoder/testdata/laguna-m1-tiny"},
+		{"laguna-xs2-tiny", "../../decoder/testdata/laguna-xs2-tiny"},
+	} {
+		fixture := fx.path
+		for _, quant := range []string{"int4", "int8int8"} {
+			t.Run(fx.name+"/"+quant, func(t *testing.T) {
+				cpu, err := decoder.Load(fixture, decoder.Options{Backend: "cpu", Quant: quant})
+				if err != nil {
+					t.Fatalf("load cpu: %v", err)
+				}
+				defer cpu.Close()
+				m, err := decoder.Load(fixture, decoder.Options{Backend: "metal", Quant: quant, ResidentContext: 64})
+				if err != nil {
+					t.Fatalf("load metal: %v", err)
+				}
+				defer m.Close()
+				a, ok := m.ResidentForwardForTest().(*metalResident)
+				if !ok || a == nil {
+					t.Fatalf("not resident on metal: %s", m.ResidentDecline())
+				}
+				cache := cpu.NewCache(len(prompt))
+				embs, want := make([][]float32, len(prompt)), make([][]float32, len(prompt))
+				for i, tok := range prompt {
+					lg, err := cpu.ForwardForTest(tok, cache)
+					if err != nil {
+						t.Fatalf("cpu forward[%d]: %v", i, err)
+					}
+					want[i] = slices.Clone(lg)
+					embs[i] = m.EmbedResidentForTest(tok)
+				}
+				a.Reset()
+				worstStep := 1.0
+				for i := range prompt {
+					got, err := a.Forward(embs[i], i)
+					if err != nil {
+						t.Fatalf("metal forward[%d]: %v", i, err)
+					}
+					worstStep = math.Min(worstStep, cosF(got, want[i]))
+					if argmaxF32(got) != argmaxF32(want[i]) {
+						t.Fatalf("step %d: metal argmax=%d != cpu argmax=%d (cos=%.6f)", i, argmaxF32(got), argmaxF32(want[i]), cosF(got, want[i]))
+					}
+				}
+				a.Reset()
+				rows, err := a.ForwardN(embs, 0)
+				if err != nil || len(rows) != len(prompt) {
+					t.Fatalf("metal ForwardN: %d rows, %v", len(rows), err)
+				}
+				worstBatch := 1.0
+				for i := range rows {
+					worstBatch = math.Min(worstBatch, cosF(rows[i], want[i]))
+				}
+				if worstStep < 0.999 || worstBatch < 0.999 {
+					t.Fatalf("laguna %s: worstStep=%.6f worstBatch=%.6f, want >= 0.999", quant, worstStep, worstBatch)
+				}
+				t.Logf("%s %s Metal resident PASS: worstStep=%.6f worstBatch=%.6f argmax=%d",
+					fx.name, quant, worstStep, worstBatch, argmaxF32(rows[len(rows)-1]))
+			})
+		}
+	}
+}
+
+// TestNanbeigeResident_tiny verifies Nanbeige's looped-layer stack + inter-loop FinalNorm (SublayerLoopNorm)
+// runs resident on Metal at int4 and int8int8, matching CPU on single-token decode and batched prefill (PrefillLast).
+func TestNanbeigeResident_tiny(t *testing.T) {
+	const fixture = "../../decoder/testdata/nanbeige-tiny"
+	prompt := []int{1, 7, 42, 100, 5, 19, 2, 13, 88, 3}
+	for _, quant := range []string{"int4", "int8int8"} {
+		t.Run(quant, func(t *testing.T) {
+			cpu, err := decoder.Load(fixture, decoder.Options{Backend: "cpu", Quant: quant})
+			if err != nil {
+				t.Fatalf("load cpu: %v", err)
+			}
+			defer cpu.Close()
+			m, err := decoder.Load(fixture, decoder.Options{Backend: "metal", Quant: quant, ResidentContext: 64})
+			if err != nil {
+				t.Fatalf("load metal: %v", err)
+			}
+			defer m.Close()
+			a, ok := m.ResidentForwardForTest().(*metalResident)
+			if !ok || a == nil {
+				t.Fatalf("not resident on metal: %s", m.ResidentDecline())
+			}
+			if !a.r.layers[1].loopNorm || a.r.layers[0].loopNorm || a.r.layers[3].loopNorm {
+				t.Fatalf("unexpected loopNorm flags: [%v %v %v %v]",
+					a.r.layers[0].loopNorm, a.r.layers[1].loopNorm, a.r.layers[2].loopNorm, a.r.layers[3].loopNorm)
+			}
+			cache := cpu.NewCache(len(prompt))
+			embs, want := make([][]float32, len(prompt)), make([][]float32, len(prompt))
+			for i, tok := range prompt {
+				lg, err := cpu.ForwardForTest(tok, cache)
+				if err != nil {
+					t.Fatalf("cpu forward[%d]: %v", i, err)
+				}
+				want[i] = slices.Clone(lg)
+				embs[i] = m.EmbedResidentForTest(tok)
+			}
+			a.Reset()
+			worstStep := 1.0
+			for i := range prompt {
+				got, err := a.Forward(embs[i], i)
+				if err != nil {
+					t.Fatalf("metal forward[%d]: %v", i, err)
+				}
+				worstStep = math.Min(worstStep, cosF(got, want[i]))
+				if argmaxF32(got) != argmaxF32(want[i]) {
+					t.Fatalf("step %d: metal argmax=%d != cpu argmax=%d (cos=%.6f)", i, argmaxF32(got), argmaxF32(want[i]), cosF(got, want[i]))
+				}
+			}
+			a.Reset()
+			lastN := a.r.PrefillLast(embs, 0)
+			if lastN == nil {
+				t.Fatalf("metal PrefillLast: %v", a.r.takeExecErr())
+			}
+			cosN := cosF(lastN, want[len(want)-1])
+			if worstStep < 0.999 || cosN < 0.999 {
+				t.Fatalf("nanbeige %s: worstStep=%.6f cosN=%.6f, want >= 0.999", quant, worstStep, cosN)
+			}
+			if argmaxF32(lastN) != argmaxF32(want[len(want)-1]) {
+				t.Fatalf("PrefillLast argmax=%d != cpu argmax=%d (cos=%.6f)", argmaxF32(lastN), argmaxF32(want[len(want)-1]), cosN)
+			}
+			t.Logf("nanbeige-tiny %s Metal resident PASS: worstStep=%.6f prefillLast=%.6f argmax=%d", quant, worstStep, cosN, argmaxF32(lastN))
+		})
+	}
+}
+
+// TestBailingHybridResident_tiny verifies Ling 3.0 (bailing_hybrid: KDA linear layers +
+// head-wise gated MLA layers + DeepSeekMoE FFN) runs resident on Metal at int4, matching
+// CPU forward across a multi-token prompt with exact argmax and cosine >= 0.999.
+func TestBailingHybridResident_tiny(t *testing.T) {
+	const fixture = "../../testdata/bailing_hybrid-tiny"
+	prompt := []int{1, 7, 13, 29, 41, 53, 67, 89, 101, 113}
+	cpu, err := decoder.Load(fixture, decoder.Options{Backend: "cpu", Quant: "int4"})
+	if err != nil {
+		t.Fatalf("load cpu: %v", err)
+	}
+	defer cpu.Close()
+	m, err := decoder.Load(fixture, decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 64})
+	if err != nil {
+		t.Fatalf("load metal: %v", err)
+	}
+	defer m.Close()
+	a, ok := m.ResidentForwardForTest().(*metalResident)
+	if !ok || a == nil {
+		t.Fatalf("not resident on metal: %s", m.ResidentDecline())
+	}
+	cache := cpu.NewCache(len(prompt))
+	embs, want := make([][]float32, len(prompt)), make([][]float32, len(prompt))
+	for i, tok := range prompt {
+		lg, err := cpu.ForwardForTest(tok, cache)
+		if err != nil {
+			t.Fatalf("cpu forward[%d]: %v", i, err)
+		}
+		want[i] = slices.Clone(lg)
+		embs[i] = m.EmbedResidentForTest(tok)
+	}
+	a.Reset()
+	worst := 1.0
+	for i := range prompt {
+		got, err := a.Forward(embs[i], i)
+		if err != nil {
+			t.Fatalf("metal forward[%d]: %v", i, err)
+		}
+		c := cosF(got, want[i])
+		worst = math.Min(worst, c)
+		if argmaxF32(got) != argmaxF32(want[i]) {
+			t.Fatalf("step %d: metal argmax=%d != cpu argmax=%d (cos=%.6f)", i, argmaxF32(got), argmaxF32(want[i]), c)
+		}
+	}
+	if worst < 0.999 {
+		t.Fatalf("bailing_hybrid int4: worst cos=%.6f, want >= 0.999", worst)
+	}
+	t.Logf("bailing_hybrid-tiny int4 Metal resident PASS: worstStep=%.6f (%d/%d argmax-exact)", worst, len(prompt), len(prompt))
 }

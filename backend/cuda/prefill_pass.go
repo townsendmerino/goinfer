@@ -429,7 +429,7 @@ func (p *prefillPass) stepAttn(l int, Ly *cudaLayer, g *prefillLayerGeom) error 
 			return e
 		}
 		if aw.OutMode == program.OutPostNormResidual {
-			if e := r.bNormF32B(sbB, Ly.postAttnNorm, hidden, M); e != nil {
+			if e := r.bNormPostF32B(sbB, Ly.postAttnNorm, hidden, M); e != nil {
 				return e
 			}
 		}
@@ -716,7 +716,7 @@ func (p *prefillPass) stepDenseFFN(l int, Ly *cudaLayer, g *prefillLayerGeom) er
 			return e
 		}
 		if fw.OutMode == program.OutPostNormResidual {
-			if e := r.bNormF32B(sbB, Ly.postMLPNorm, hidden, M); e != nil {
+			if e := r.bNormPostF32B(sbB, Ly.postMLPNorm, hidden, M); e != nil {
 				return e
 			}
 		}

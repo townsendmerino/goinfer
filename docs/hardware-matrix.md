@@ -40,8 +40,8 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Kimi K2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | LFM2.5 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | LFM3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| Laguna | ✅ | CPU | CPU | CPU |
-| Ling 3.0 | ✅ | CPU | CPU | CPU |
+| Laguna | ✅ | CPU | CPU | ✅ resident |
+| Ling 3.0 | ✅ | CPU | CPU | ✅ resident |
 | Llama | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Llama 4 | ✅ | CPU | CPU | CPU |
 | Llama-NSA / MoBA | ✅ | CPU | CPU | CPU |
@@ -50,8 +50,8 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Ministral 3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Mistral | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Mixtral | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| Muse Glimmer | ✅ | ✅ resident | CPU | CPU |
-| Nanbeige | ✅ | CPU | CPU | CPU |
+| Muse Glimmer | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| Nanbeige | ✅ | CPU | CPU | ✅ resident |
 | Nemotron-H | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | OLMo 1 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | OLMoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -72,7 +72,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Qwen3-VL MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Qwen3.5-MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Qwen3.8 | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| Qwen4-MoE | ✅ | CPU | ✅ resident | ✅ resident |
+| Qwen4-MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Seed-OSS | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | SmolLM3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Spark-X2.5 | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -102,8 +102,7 @@ features). Two load-time notes the taxonomy does not encode:
   (Metal's builder still declines Granite-4.0-H, backend/metal/mamba.go:buildMamba, until its own resident gate).
 - **Nemotron-H's row is generated from a DENSE representative config.** Real, downloadable
   Nemotron 3 Nano and 3.5 Lightning checkpoints add a fourth per-layer block kind (MoE
-  FFN) this representative config never exercises — WebGPU implements it (G7 part 2);
-  CUDA and Metal still decline it, CPU-only. `DecodePath()`
+  FFN) this representative config never exercises; WebGPU, CUDA and Metal implement it. `DecodePath()`
   names this specific per-checkpoint gap for a loaded model; this table cannot, since its
   rows are one per architecture, not per checkpoint.
 - **Gemma 4's row is generated from a representative that is not an E-model.** The small E-models
@@ -133,20 +132,14 @@ admission runs.
 | Inkling 2 Mini | WebGPU | missing: `inkling2` |
 | Laguna | WebGPU | missing: `attn-output-gate-softplus`, `per-layer-query-heads` |
 | Laguna | CUDA | layer 0: operation 5 (out-gate): cuda does not implement this attention output gate; missing: `per-layer-query-heads` |
-| Laguna | Metal | layer 0: operation 5 (out-gate): metal does not implement this attention output gate; missing: `per-layer-query-heads` |
 | Ling 3.0 | WebGPU | missing: `kda` |
 | Ling 3.0 | CUDA | layer 0: operation 1 (kda): cuda has no step for it |
-| Ling 3.0 | Metal | layer 0: operation 1 (kda): metal has no step for it |
-| Llama 4 | WebGPU | runner shape: own forward, not bridged |
+| Llama 4 | WebGPU, Metal | runner shape: own forward, not bridged |
 | Llama 4 | CUDA | runner shape: own forward, not bridged; layer 0: operation 2 (rope): cuda does not implement the de-interleaving (mlaRope) rotation; layer 0: operation 3 (qk-norm): cuda does not implement the parameter-free L2 QK-norm; layer 1: operation 8 (ffn): cuda has no block for the FFN form Llama 4 MoE |
-| Llama 4 | Metal | runner shape: own forward, not bridged; layer 0: operation 2 (rope): metal does not implement the de-interleaving (mlaRope) rotation; layer 0: operation 3 (qk-norm): metal does not implement the parameter-free L2 QK-norm; layer 1: operation 8 (ffn): metal has no block for the FFN form Llama 4 MoE |
 | Llama-NSA / MoBA | WebGPU, CUDA, Metal | runner shape: own forward, not bridged; missing: `nsa` |
-| Muse Glimmer | CUDA, Metal | missing: `post-norm-eps` |
 | Nanbeige | WebGPU | missing: `looped-layers` |
 | Nanbeige | CUDA | layer 1: operation 9 (norm): cuda has no step for it; missing: `looped-layers` |
-| Nanbeige | Metal | layer 1: operation 9 (norm): metal has no step for it; missing: `looped-layers` |
 | Phi-3 / Phi-4 | WebGPU, CUDA, Metal | activation hazard: int8 activations, per row (see the note) |
-| Qwen4-MoE | WebGPU | missing: `qwen4` |
 
 The runner-shape reasons: **own forward, not bridged** is a family whose layers run its own loop on the CPU, which no
 GPU runner reproduces. **Local and global RoPE tables differ in length** is

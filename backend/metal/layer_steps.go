@@ -18,6 +18,7 @@ type (
 const (
 	stepAttention   = program.SublayerAttention
 	stepDeltaNet    = program.SublayerDeltaNet
+	stepKDA         = program.SublayerKDA
 	stepShortConv   = program.SublayerShortConv
 	stepMamba       = program.SublayerMamba
 	stepMLA         = program.SublayerMLA
@@ -27,6 +28,7 @@ const (
 	stepDenseFFN    = program.SublayerDenseFFN
 	stepPLE         = program.SublayerPLE
 	stepLayerScale  = program.SublayerLayerScale
+	stepLoopNorm    = program.SublayerLoopNorm
 	stepInkling2    = program.SublayerInkling2
 	stepQwen4       = program.SublayerQwen4
 )
@@ -97,6 +99,8 @@ func (r *resident) loadedSteps(L *residLayer) []layerStep {
 	switch {
 	case L.delta != nil:
 		s = append(s, stepDeltaNet)
+	case L.kda != nil:
+		s = append(s, stepKDA)
 	case L.sconv != nil:
 		s = append(s, stepShortConv)
 	case L.mamba != nil:
@@ -125,11 +129,14 @@ func (r *resident) loadedSteps(L *residLayer) []layerStep {
 	if L.layerScaleRead {
 		s = append(s, stepLayerScale)
 	}
+	if L.loopNorm {
+		s = append(s, stepLoopNorm)
+	}
 	return s
 }
 
 // prefillBlocks is the steps Metal's batched prefill has a block for (resident.prefillLastImgSrc).
-var prefillBlocks = []layerStep{stepAttention, stepDeltaNet, stepMamba, stepMoE, stepDenseFFN, stepNonGatedFFN, stepPLE, stepLayerScale}
+var prefillBlocks = []layerStep{stepAttention, stepDeltaNet, stepMamba, stepMoE, stepDenseFFN, stepNonGatedFFN, stepPLE, stepLayerScale, stepLoopNorm}
 
 // prefillStepsDecline is why the batched prefill cannot run p, or "": a layer whose operations match no step, or a step the
 // pass has no block for (MLA's latent attention, Gemma 4's MoE block), named with its layer.

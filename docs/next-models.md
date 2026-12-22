@@ -15,7 +15,7 @@
 |---|---|---|---|
 | 1 | Nemotron 3 Nano (`G4`) | **landed**, T3'd on a real checkpoint; Nemotron 3.5 Lightning confirmed config-identical, no registry change | [`completed/task-families-2026-09.md`](completed/task-families-2026-09.md) F2 |
 | 2 | Qwen3-Next (`G5`) | **landed**, resident on WebGPU, CUDA and Metal | matrix |
-| 3 | Laguna (`G6`) | **landed**, CPU path (softplus attention gating and per-layer RoPE scales were the new primitives, as scoped) | matrix |
+| 3 | Laguna (`G6`) | **landed**, CPU, CUDA and Metal-resident (softplus attention gating and per-layer RoPE scales were the new primitives, as scoped) | matrix |
 | 4 | gpt-oss residency (`G7`) | **landed**, resident on all three backends. The one real forward its gate demanded found three silent wiring defects that a 100%-green kernel suite could not see — the lesson `G8` now rests on | [`completed/queue-correctness.md`](completed/queue-correctness.md) |
 | 5 | DeepSeek V4-Flash (`G8`) | **PARKED — unvalidatable here.** 0.16 TB against 62 GB of host RAM; no configuration runs one whole forward on hardware this project has. The fp8 prerequisite is half lifted: e4m3 with blockwise f32 scales reads (`decoder/quant/fp8.go`), V4's `ue8m0` scale format does not | a private queue |
 
@@ -35,9 +35,11 @@ stopped being where families came from once the axes were covered, which is what
 
 ### What landed since the 2026-12-01 check
 
-- **Qwen4-35B-A3B** (`qwen4_moe`): CPU and now Metal-resident (PT9c, a11916012); its tiktoken tokenizer matches the
-  reference IDs (2f5e3aa07); chat and tool-call encoding follow `encoding_qwen4.py` (6180c05f5). Still
-  `experimental: tiny-oracle`, and the matrix lists safetensors only.
+- **Qwen4-35B-A3B** (`qwen4_moe`): CPU, CUDA, and Metal-resident (PT9c, `50deae726` / `a11916012`), with `qwen4exp` GGUF
+  loading and demand-paged PLE (PT9b, `fece4c882`), a 4-layer real-weight slice check on both safetensors BF16->f32 and
+  GGUF Q4_K_M (PT9a, `5bd5a2757`), tiktoken tokenizer parity (`2f5e3aa07`), and `encoding_qwen4.py` chat/tool-call
+  encoding (`6180c05f5`). Promoted to `validated` (`layer-slice`, 2026-12-21); the capability matrix lists
+  `safetensors, GGUF`.
 - **New families:** Muse Glimmer 30B (`muse_glimmer`, full-oracle, GGUF), MiniCPM5-15B-A2.5B (`minicpm5_moe`,
   tiny-oracle, GGUF), Nanbeige4.3-3B (`nanbeige`, full-oracle, GGUF), plus a back catalogue — `arcee`, `ernie4_5`,
   `exaone4`, `glm4`, `glm`, `helium`, `hunyuan_v1_dense`, `hunyuan_v1_moe`, `llama-nsa`, `olmo`, `olmo2`, `olmoe`, `qwen`,
@@ -57,26 +59,89 @@ stopped being where families came from once the axes were covered, which is what
    the real weights through the existing adapter, check the new template renders, and check the INT4 checkpoint's
    layout (NVFP4 reads today; the INT4 QAT format is unchecked). Int4 is ~15–16 GB of text weights: the Linux box, or
    tight on the 16 GB Mac.
-2. **Finish Qwen4-35B-A3B.** The forward, tokenizer, chat encoding and Metal residency are in; what is left is a check
-   against the real weights (the slice-oracle route in the private Qwen scoping note — BF16 is 114 GB) and a GGUF row in
-   the matrix. Clef 2 (next) rides on it. Qwen4-27B is still unreleased; transformers' docs have referenced
-   `Qwen/Qwen4-27B` since 2026-12-03.
-3. **Clef 2 (Cloudflare, 2026-12-12, Apache-2.0) — after item 2.** The same release shape and `/v1/systemone` surface as
-   Clef 1 (`joint_head.safetensors`, `joint_schema_model.py`, the identical system prompt), on a Qwen4-35B-A3B backbone.
-   Known changes: `internal/clef/head.go:LoadHead` refuses its new `dropout` key (inert at inference; accept and ignore
-   it), the backbone type moves from `qwen3_5` to `qwen4_moe`, the head's hidden size is 2,048, and the head reads the
-   final hidden state — confirm what that means with Qwen 4's four residual streams. Decision models load at `int8int8`,
-   ~57 GB here: the Linux box. Images (up to 32 per request) are a later phase.
-4. **Nemotron 3.5 Decision 8B (NVIDIA, 2026-12-15, OpenMDW-1.1) — a decision model that fits every box.** Per NVIDIA's
-   card, a Ministral 3 dense transformer with **bidirectional** attention, developed from Nemotron-Labs-Diffusion-8B,
-   that returns a probability per option without generating text; up to 512 questions with 256 options each, 128K
-   context. Custom code: `modeling_nemotron_decision.py`, `decision_attention.py`, `decision.json`,
-   `decision_template.jinja`. The decoder rides `internal/runtime/families/arch_mistral3.go:ministral3Architecture`;
-   what is new is a non-causal mask over the prompt and its scoring readout — read the modeling code first. The HF card
-   did not load from here; facts are from build.nvidia.com and NGC.
-5. **Real-weight checks for the cheap tiny-oracle families.** MiniCPM5-15B-A2.5B (fits every box) first; then the
-   back-catalogue families still at tiny-oracle (`helium`, `olmoe`, `qwen`, `seed_oss`, `glm`, `gpt_bigcode`, `dots1`,
-   `hunyuan_v1_moe`) where a released checkpoint fits.
+2. **Qwen4-35B-A3B follow-ups (optional; text/GGUF/vision/MTP/CUDA/Metal/WebGPU are done).** The 4-layer real-weight
+   slice check, `qwen4exp` GGUF loading, vision tower (`b848b73b1`), tokenizer, chat encoding, built-in MTP head
+   speculation, and CUDA + Metal + WebGPU residency have all landed (so Clef 2 below is unblocked on the text backbone),
+   and the family is promoted to `validated` (`layer-slice`, 2026-12-21). Remaining Qwen 4 item: an optional full-depth
+   oracle if one is ever run via disk offload. Qwen4-27B is still unreleased;
+   transformers' docs have referenced `Qwen/Qwen4-27B` since 2026-12-03.
+3. **Clef 2 (Cloudflare, 2026-12-12, Apache-2.0) — code ready; real-weight check on Linux box open.** The same release
+   shape and `/v1/systemone` surface as Clef 1 (`joint_head.safetensors`, `joint_schema_model.py`, the identical system
+   prompt), on a Qwen4-35B-A3B (`qwen4_moe`, `hidden_size: 2048`) backbone. Code changes landed:
+   `internal/clef/head.go:LoadHead` accepts the optional `dropout` key (inert at inference), `TestHead_matchesReference`
+   reads `head.Cfg.HiddenSize` instead of hardcoding 4096, and Qwen 4's `last_hidden_state` is confirmed to be the
+   `FinalMixer`-collapsed `[hidden_size]` vector (`PromptHiddenAll` + `TestPipeline_qwen4BackboneClef2`). Remaining:
+   real-weight check on the Linux box (`int8int8`, ~57 GB). Images (up to 32 per request) are a later phase.
+4. **Nemotron 3.5 Decision 8B (NVIDIA, 2026-12-15, OpenMDW-1.1) — code + real 2-layer BF16 slice checked.** Per NVIDIA's
+   `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16` checkpoint, a Ministral 3 dense transformer (`model_type: ministral3`,
+   `is_causal: false`) with **bidirectional** attention that returns a probability per option without generating text;
+   up to 512 questions with 256 options each, 128K context (`decision.json`, `decision_template.jinja`,
+   `modeling_nemotron_decision.py`). Code landed: `is_causal: false` / `Architecture.Bidirectional` + `FeatBidirectional`
+   on `ministral3Architecture` and `cpuengine` `RunLayersFromEmbedNFloor`, `internal/nemotrondecision` encoder & `lm_head`
+   option scorer, and `/v1/systemone` `route: "nemotron-decision"` wiring in `serveapp`. Real-weight 2-layer BF16 slice
+   checked (`internal/nemotrondecision/real_slice_test.go:TestNemotronDecision_realSliceOracle`, darwin/arm64 CPU vs
+   PyTorch `Ministral3ForCausalLM` `is_causal=False` fp32): token-for-token prompt & candidate ID match (175 + 152 tokens),
+   f32 `maxAbsProbDiff=1.272e-07` (`choice`) / `3.672e-08` (`noul`); `int8int8` argmax exact (`maxAbsProbDiff=5.484e-02`).
+5. **Real-weight checks for the cheap tiny-oracle families.**
+   - **MiniCPM5-15B-A2.5B (`minicpm5_moe`, 2026-12-20, real 2-layer BF16 slice checked):** verified
+     `openbmb/MiniCPM5-15B-A2.5B` layers 0–1 (leading dense layer + 160-expert top-16 sigmoid-routed MoE + embed + norm +
+     `lm_head`) against `refforward@v0.26.0` f64 (`decoder/minicpm5_slice_test.go:TestMiniCPM5Slice_realWeightOracle`,
+     darwin/arm64 CPU): f32 `argmax=80981` (exact), 6/6 continuation tokens exact, `cosine=1.00000000`, `maxAbs=1.335e-05`;
+     `int8int8` `argmax=80981` (exact), `cosine=0.995826`; `int4` `cosine=0.972118`. Real GGUF header
+     (`openbmb/MiniCPM5-15B-A2.5B-GGUF` `Q4_K_M`) also matches `internal/runtime/ggufconfig/minicpm5.go` key-for-key.
+     Promoted to `validated` (`layer-slice`, 2026-12-21).
+   - **IBM Granite Docling v2 (500M / 2B, Apache-2.0, `granite_docling`, 2026-12-20 text backbone landed & verified):**
+     `ibm-granite/granite-docling-v2-500m` and `2b` carry outer `model_type: "granite_docling"` with
+     `text_config.model_type: "granite_docling_text"` (dense Granite, `residual_multiplier=0.263`, weights under
+     `model.text_model.*`). Unwrapped to `"granite"` in `decoder/config/config.go`, enabled `residual_multiplier != 1.0`
+     via `GraniteParams.ResidMul` in `internal/runtime/families/arch_granite.go`, and added `model.text_model.` prefix
+     detection in `internal/runtime/wbuild/weights.go`. Full 28-layer real `ibm-granite/granite-docling-v2-500m` verified
+     against `refforward@v0.26.0` f64 (`decoder/real_slice_oracle_test.go:TestRealSlice_realWeightOracle`, darwin/arm64
+     CPU): f32 `argmax=479` (exact), **6/6** continuation exact, `cosine=1.00000000`, `maxAbs=1.383e-05`; `int8int8`
+     `argmax=479` (exact), `cosine=0.99669649`. Vision tower (`internal/vision/granite_docling_encoder.go:GraniteDoclingVisionEncoder`:
+     12L ViT + density router + `coarse`/`fine` pixel-shuffle connectors + rolled 2D sinusoidal pos-embed + 3
+     `deepstack_mergers`) verified on real `ibm-granite/granite-docling-v2-500m` weights vs PyTorch fp32
+     (`internal/vision/granite_docling_real_test.go:TestGraniteDoclingVision_realWeightOracle`, darwin/arm64 CPU):
+     `cosine=1.00000000` on `coarse`/`fine` `pooler_output` (`maxAbs=3.624e-05` / `4.101e-05`) and all 6 `deepstack`
+     outputs, density router `diff=3.353e-08`. Multimodal 1-D causal VL prefill + packed DeepStack injection wired in
+     `3a98b1d0f` (2026-12-20).
+   - **15 back-catalogue experimental families (2026-12-20, real-weight slices checked):** 14 BF16 safetensors slices via
+     `decoder/real_slice_oracle_test.go:TestRealSlice_realWeightOracle` (f32 CPU vs `refforward@v0.26.0` f64, darwin/arm64, 6/6
+     continuation tokens exact and `cosine=1.00000000` on every family):
+     - `helium` (`kyutai/helium-1-preview-2b`, 2L): `argmax=16125`, `maxAbs=7.868e-06`.
+     - `glm` (`THUDM/glm-4-9b-chat-hf`, 2L): `argmax=261`, `maxAbs=1.287e-05`.
+     - `seed_oss` (`ByteDance-Seed/Seed-OSS-36B-Instruct`, 2L): `argmax=196`, `maxAbs=6.676e-06`.
+     - `mixtral` (`mistralai/Mixtral-8x7B-v0.1`, 2L): `argmax=15738`, `maxAbs=8.106e-06`.
+     - `olmoe` (`allenai/OLMoE-1B-7B-0924`, 2L): `argmax=1528`, `maxAbs=5.722e-06` (caught & fixed missing per-expert
+       `ExpertGate`/`ExpertUp`/`ExpertDown` templates in `internal/runtime/families/arch_wave9_moe.go`).
+     - `qwen` (`Qwen/Qwen-1_8B`, 2L): `argmax=29515`, `maxAbs=1.669e-05`.
+     - `gpt_bigcode` (`bigcode/gpt_bigcode-santacoder`, 2L): `argmax=46954`, `maxAbs=5.245e-06`.
+     - `qwen3_vl_moe` (`Qwen/Qwen3-VL-30B-A3B-Instruct`, 2L): `argmax=27817`, `maxAbs=7.272e-06`.
+     - `glm4_moe` (`zai-org/GLM-4.5-Air`, 2L: dense + 128-expert MoE): `argmax=42000`, `maxAbs=5.424e-06`.
+     - `hunyuan_v1_moe` (`tencent/Hunyuan-A13B-Instruct`, 1L MoE): `argmax=39867`, `maxAbs=3.433e-05` (caught & fixed
+       missing per-expert templates in `arch_wave9_moe.go`; uniform per-layer config lists collapsed for
+       `refforward@v0.26.0`, already accepted natively by `goinfer`).
+     - `dots1` (`rednote-hilab/dots.llm1.inst`, 2L: dense + 128-expert MoE): `argmax=49855`, `maxAbs=3.815e-06` (caught &
+       fixed missing per-expert templates in `arch_wave9_moe.go`).
+     - `llama-nsa` (`zen-E/NSA-1B`, 2L): `argmax=93789`, `maxAbs=5.722e-06`.
+     - `flint` (`RecursiveSI/flint`, 3L BF16: layers 0–1 dense full/NoPE + layer 2 256-expert sliding-window MoE with
+       attention sinks): `argmax=27609`, 6/6 continuation exact, `cosine=1.00000000`, `maxAbs=3.815e-05`.
+     - `llama4_text` (`unsloth/Llama-4-Scout-17B-16E-Instruct`, 1L BF16, `int8int8` CPU vs `refforward` `llama3` RoPE
+       scaling branch f64): `argmax=17867` (exact), `cosine=0.99974112`, 4/6 continuation exact (caught & fixed composite
+       `"llama4"` -> `"llama4_text"` unwrapping in `decoder/config/config.go` and `language_model.` tensor prefix
+       detection in `internal/runtime/wbuild/weights_families.go`).
+     - `inkling2_loop` (`ggml-org/Inkling-2-Mini-GGUF` `Inkling-2-Mini-Q8_0.gguf`, 4L real-weight Q8_0 slice: layers
+       `[0, 5, 6, 11]` -> `[0, 1, 2, 3]`, `block_size=2`, `loop=[2,4) x 2` = 6 visits covering SWA, full attention,
+       looped SWA/full + cross-pass controllers, 128-expert top-8 SITU MoE, attention residuals, short convs, softcap
+       30.0, unpadded vocab 200058; `decoder/inkling2_real_test.go:TestInkling2Real_dump` at `int8` `DirectLoad: true`
+       vs `llama.cpp` 1.2.0 CPU, darwin/arm64): `argmax=137949` (exact), **6/6** greedy continuation tokens exact
+       (`137949 31512 34672 21820 18178 23643`), `cosine=0.99853432` across all 200,058 logits.
+     - All **17 of 17** previously experimental families (`qwen4_moe`, `minicpm5_moe`, and the 15 above) are now
+       `validated` in `testdata/parity/*.json` (`71/71` validated, 2026-12-21): `gpt_bigcode`, `qwen`, `llama-nsa`, and
+       `helium` via full-model `full-forward-oracle` gates (`decoder/real_oracle_test.go:TestGPTBigCodeReal_gate`,
+       `decoder/real_oracle_test.go:TestQwen1Real_gate`, `decoder/real_oracle_test.go:TestLlamaNSAReal_gate`,
+       `decoder/real_oracle_test.go:TestHeliumReal_gate` on released checkpoints at f32 vs `refforward` float64,
+       `cosine=1.000000` and 8/8 greedy continuation exact), and the remaining 13 families via `layer-slice`.
 
 ### Releases 2026-12-04 – 12-19, filtered
 
@@ -102,8 +167,9 @@ stopped being where families came from once the axes were covered, which is what
 > Read 2026-12-04 from the posted `config.json`, the model card, the repo's file listing and the Hugging Face launch post.
 > This overtakes the 2026-12-01 check's "no open-weight Qwen4 exists yet", written three days earlier.
 
-> **Status 2026-12-19:** the forward, tokenizer, chat encoding and Metal residency landed; the real-weight check
-> and GGUF are open — see the 2026-12-19 section above.
+> **Status 2026-12-21:** the forward, 4-layer real-weight slice check (`validated` via `layer-slice`), GGUF loader,
+> vision tower (`b848b73b1`), tokenizer, chat encoding, built-in MTP speculative loop, and CUDA + Metal + WebGPU
+> residency have landed — see the 2026-12-19 section above.
 
 **The first mid-size checkpoint of the Qwen4 architecture, under Apache-2.0, and the trigger the Qwen3.8-Flash-Next
 scoping note was waiting for.** `Qwen/Qwen4-35B-A3B` (2026-12-04): `model_type` `qwen4_moe`
@@ -232,7 +298,9 @@ current tracks.
   to keep the work parked until the current tracks are done, are in `tasks/parked/task-constrained-confidence.md`
   (2026-10-26 note). For this backlog:
   - most are Qwen3.5 or Gemma 4 E-model recipes on families goinfer runs;
-  - Laya, NLI, Decima and Largha need an encoder family (ModernBERT, DeBERTa or mmBERT) goinfer does not have;
+  - Laya, NLI, Decima and Largha need an encoder family (ModernBERT, DeBERTa or mmBERT) goinfer did not have then
+    (2026-12-20..21: ModernBERT and DeBERTa-v2/v3 `/v1/rerank` cross-encoders and Clairic `/v1/systemone` typed
+    extraction landed; mmBERT and System-One NLI/Laya/Decima/Largha head wiring remain open);
   - d1 needs `lfm2` on a GPU.
 
 ## Field check — 2026-11-03 (releases 2026-10-26 to 11-03)
@@ -276,7 +344,7 @@ Field check for this doc covering open-weight releases from **2026-10-26 to 2026
   - `MiniCPM-OCR-Jev` ([`config.json`](https://huggingface.co/openbmb/MiniCPM-OCR-Jev/blob/main/config.json)): outer `"model_type": "qwen3_5"`, `"architectures": ["Qwen3_5ForConditionalGeneration"]`, `"problem_type": "single_label_classification"`; nested `text_config` has `"model_type": "qwen3_5_text"`, 24 layers (`hidden_size: 2048`, `intermediate_size: 6144`, `head_dim: 256`, `full_attention_interval: 4`, `linear_conv_kernel_dim: 4`).
 - **Size:** 1.3B (`MiniCPM-OCR-1.0`, ~0.8 GB int4 / ~2.6 GB BF16) and 2.0B (`MiniCPM-OCR-Jev`, ~1.2 GB int4 / ~4.0 GB BF16) ([OCR-1.0 card](https://huggingface.co/openbmb/MiniCPM-OCR-1.0), [OCR-Jev card](https://huggingface.co/openbmb/MiniCPM-OCR-Jev)). Both fit the 8 GB RTX 2070 SUPER and 16 GB M1 Pro, and both text decoders are `qwen3_5_text` ([`internal/runtime/families/arch_qwen3_5.go`](../internal/runtime/families/arch_qwen3_5.go)).
 - **Existing `goinfer` adapter check:**
-  - `MiniCPM-OCR-1.0`: **Text backbone yes (with alias); full VLM no.** `loadConfig` ([`decoder/config.go`](../decoder/config.go)) flattens `text_config` and re-applies outer `"model_type": "minicpm_ocr"`, which is not in [`internal/runtime/families/registry.go`](../internal/runtime/families/registry.go). Aliasing `"minicpm_ocr"` to `qwen35DenseArchitecture` ([`internal/runtime/families/arch_qwen3_5.go`](../internal/runtime/families/arch_qwen3_5.go)) serves the text decoder.
+  - `MiniCPM-OCR-1.0`: **Text backbone landed & verified (2026-12-20); full VLM open.** `decoder/config/config.go` unwraps outer `"model_type": "minicpm_ocr"` with nested `"text_config.model_type": "qwen3_5_text"` to `"qwen3_5"` (tensors under `model.language_model.*`). Full 24-layer real `openbmb/MiniCPM-OCR-1.0` text decoder verified against `refforward@v0.26.0` f64 (`decoder/real_slice_oracle_test.go:TestRealSlice_realWeightOracle`, darwin/arm64 CPU): f32 `argmax=900` (exact), **6/6** continuation exact, `cosine=1.00000000`, `maxAbs=4.840e-05`; `int8int8` `argmax=900` (exact), `cosine=0.95749450`.
   - `MiniCPM-OCR-Jev`: Outer `"model_type": "qwen3_5"` **is** registered ([`internal/runtime/families/registry.go`](../internal/runtime/families/registry.go)), **but** it replaces `lm_head` with a binary classification head (`problem_type: "single_label_classification"`) for OCR quality scoring (`0..1`), making it a trained-head verifier ([`docs/tasks/parked/task-constrained-confidence.md`](tasks/parked/task-constrained-confidence.md) Route B/C).
 - **New primitives needed:** None for the `qwen3_5_text` decoder; `MiniCPM-OCR-1.0` needs the SigLIP + mid-layer window-attention resampler (`insert_layer_id: 6`, `4x` token compression) in `aikit` for vision-in OCR, and `MiniCPM-OCR-Jev` needs its binary classifier readout head.
 - **Cost class:** **CHEAP** for text-decoder / verifier-head wiring on `qwen3_5` (days); vision encoder + resampler follows [`docs/multimodal.md`](multimodal.md).
@@ -413,8 +481,11 @@ Clairic-flash a Qwen3.5-9B-shaped one (32 layers, hidden 4,096), both 3:1 Gated 
 xgrammar schema constraints, and a `systemone(model, processor, request)` entry point that returns typed answers with
 `valid`, `complete`, `confidence` and `p_null`. That is the same vendor and the same `/v1/systemone` surface as the Clef
 models goinfer already serves (Route C, `internal/clef`, the `joint_head.safetensors` load in serveapp) — a sibling
-head loader, not a new family. The head's internals live in `clairic_runtime/` (`backend.py`, `large.py`, `api.py`),
-which this check did not read; Gate 0 starts there. Two cautions carried from Clef: D13 found no quantized arm met the
+head loader, not a new family. **2026-12-20 scoping check:** `clairic_runtime/` is 70+ Python files (~450 KB, including
+`model.py` 110 KB, `backend.py` 72 KB, `receipt_totals.py` 21 KB, `table_rows.py` 20 KB, `grounding.py` 16 KB,
+`image_ragged_rows.py` 14 KB) combining a 2-layer TransformerDecoder routing head with domain-specific extraction
+heuristics and AR fallback — parked as its own dedicated multi-week task rather than a small `internal/clef` loader. Two
+cautions carried from Clef: D13 found no quantized arm met the
 registered 98% top-1 bar on Clef-flash, and Clef's route refuses images until P8a — Clairic's main inputs are images
 and PDF pages. Held with the parked decision-model work; when that un-parks, this is its most direct next item.
 Sources: Cloudflare's blog post `open-clairic` and the two Hugging Face repos `Cloudflare/clairic` and `Cloudflare/clairic-flash`.

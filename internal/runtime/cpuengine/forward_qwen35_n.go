@@ -23,7 +23,7 @@ func (m *Engine) Qwen35BatchN(K int, cache *Cache) bool {
 // keeps the exclusion for its other callers (prefix sharing documents "no m-RoPE" as a precondition).
 func (m *Engine) Qwen35BatchNAnyPos(K int, cache *Cache) bool {
 	a := m.W.Arch
-	return K > 1 && a.Qwen35 != nil && !a.Qwen35.PlainFullAttn && a.NormPlacementLinear == nil &&
+	return K > 1 && a.Qwen35 != nil && a.Qwen4 == nil && !a.Qwen35.PlainFullAttn && a.NormPlacementLinear == nil &&
 		a.NormPlacement == darch.NormPre2 && m.LayerPager == nil && cache.CaptureLayers == nil && cache.TreeMask == nil &&
 		!cache.LocalAny && m.W.Embed.Rows() != 0 &&
 		(a.MoE != nil || a.Act == darch.ActSiLU)

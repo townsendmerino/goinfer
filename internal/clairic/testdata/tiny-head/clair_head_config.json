@@ -1,0 +1,16 @@
+{
+  "hidden_size": 32,
+  "bins": 16,
+  "pointer_width": 16,
+  "readout": "lexical",
+  "route_width": 24,
+  "route_layers": 2,
+  "route_heads": 4,
+  "slot_rank": 8,
+  "estimate_lexical": true,
+  "span_trim": true,
+  "answer_slots": true,
+  "answer_slot_routing": true,
+  "number_groups": false,
+  "number_pointer": true
+}

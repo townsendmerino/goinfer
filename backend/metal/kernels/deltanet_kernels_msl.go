@@ -245,6 +245,22 @@ kernel void delta_attn_gate_head(device float* ctx[[buffer(0)]], device const fl
     ctx[t] = ctx[t] / (1.0f + exp(-gate[t / hd]));
 }
 
+// attn_gate_softplus: element-wise ctx[t] *= softplus(gate[t]), in place, before o_proj (Laguna).
+kernel void attn_gate_softplus(device float* ctx[[buffer(0)]], device const float* gate[[buffer(1)]],
+    constant uint& n[[buffer(2)]], uint t[[thread_position_in_grid]]) {
+    if (t >= n) return;
+    float g = gate[t];
+    ctx[t] *= (g > 20.0f ? g : log(1.0f + exp(g)));
+}
+
+// attn_gate_softplus_head: head-wise ctx[t] *= softplus(gate[t / hd]), in place, before o_proj (Laguna).
+kernel void attn_gate_softplus_head(device float* ctx[[buffer(0)]], device const float* gate[[buffer(1)]],
+    constant uint& n[[buffer(2)]], constant uint& hd[[buffer(3)]], uint t[[thread_position_in_grid]]) {
+    if (t >= n) return;
+    float g = gate[t / hd];
+    ctx[t] *= (g > 20.0f ? g : log(1.0f + exp(g)));
+}
+
 // short_conv_step: LFM2/LFM3 gated depthwise causal short convolution (NO activation).
 // proj is [3*convDim] = [B | C | x]; convW is [convDim, K]; win is [(K-1)*convDim] (oldest first).
 kernel void short_conv_step(

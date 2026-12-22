@@ -136,6 +136,7 @@ type residLayer struct {
 	g4moe                         *gemma4MoeLayer // non-nil ⇒ Gemma-4 parallel dense‖MoE FFN (gemma4_moe.go)
 	uLayerScalar                  Buffer          // Gemma 4 dense layer's output scalar; zero Buffer when 1 or absent
 	layerScaleRead                bool            // the build read the layer's output scalar (any value), so its steps end with the layer scale
+	loopNorm                      bool            // Nanbeige inter-loop FinalNorm after this visit's FFN residual
 	// ffnI is this dense layer's FFN width and uFFNI its uniform. Equal to the model's I (and r.uI) for every family
 	// except a Gemma 4 E-model, whose KV-shared layers are double-wide.
 	ffnI  int
@@ -174,6 +175,8 @@ type residLayer struct {
 	delta *deltaNetLayer
 	// sconv non-nil marks an LFM2/LFM3 gated short-convolution mixer layer (shortconv.go).
 	sconv *shortConvLayer
+	// kda non-nil marks a Bailing Hybrid (Ling 3.0) Kimi Delta Attention layer (kda.go).
+	kda *kdaLayer
 	// qGate marks a SOFTMAX layer of the SAME family: q_proj emits [query ‖ gate] per head at
 	// double width and the attention context is scaled by sigmoid(gate) before o_proj. dnQw/dnQs
 	// is that double-width Q projection, separate from the (still fused) K‖V in qkvW/qkvS — see
@@ -195,6 +198,9 @@ type residLayer struct {
 	ink *inkling2VisitLayer
 	// q4 non-nil marks a Qwen4-MoE layer (qwen4.go): 4-stream gated residual, GDN or QSA mixer, sparse MoE, optional PLE.
 	q4 *qwen4Layer
+	// Llama 4 per-layer attention attributes: parameter-free L2 QK-norm after RoPE, and NoPE-layer query temperature.
+	qkL2        bool
+	hasAttnTemp bool
 	// ffn is whether a feed-forward block follows the mixer (decoder.Model.ResidentLayerOps); false on Nemotron-H's
 	// Mamba and attention blocks.
 	ffn bool
@@ -292,6 +298,7 @@ type resident struct {
 	pW8Rows                                                            [batchMaxSeqs + 1]Pipeline
 	pQKNorm, pRmsF32                                                   Pipeline // per-head QK-RMSNorm; Gemma sandwich in-place RMSNorm
 	pAttnGateHead                                                      Pipeline // head-wise attention output gate (delta_attn_gate_head)
+	pAttnGateSoftplus, pAttnGateSoftplusHead                           Pipeline // Laguna softplus attention output gate (element-wise / head-wise)
 	pGemvW8, pGemvW8Amax                                               Pipeline // int8 GEMV + fused block-argmax LM head
 	pCopyVec, pCopyU32                                                 Pipeline // copy_f32 (batched emb); copy_u32 (routing capture)
 	pLayerNorm, pActQuant                                              Pipeline // GPT-2 layernorm_quant, act_quant
@@ -316,52 +323,55 @@ type resident struct {
 	batchFwdState
 	execState
 	dnetState
+	kdaState
 	shortConvState
 	mambaState
 	mlaState
 
 	// Model geometry and feature flags.
-	H, nL, nH, I, V    int
-	ctxCap             int          // resolved resident KV capacity in positions (resolveMetalCtxCap)
-	built              metalCtxPlan // the build's plan (residentPreBuild's) less its fit choice, which ctxPlan's readers ask again
-	g4VNorm            bool
-	qkNorm             bool
-	qkNormWhole        bool
-	sandwich           bool
-	postOnly           bool
-	layerNorm          bool
-	layerNormBias      bool
-	nonGatedMLP        bool
-	outBias            bool
-	learnedPos         bool
-	pairwiseRoPE       bool
-	parallelBlock      bool
-	attnSink           bool
-	w8, w8Attn         bool
-	preciseMath        bool
-	prefillOK          bool
-	moeStep            bool
-	recurrentStep      bool
-	gemma4Step         bool
-	pagedNoHead        bool
-	ksd7Old            bool
-	promptStepOff      bool
-	curNKeys           int
-	encNKeys           int
-	encLayer           int
-	stepHeadroom       int64
-	credit             liveCredit // what the live reading already excludes of this build
-	stepDecline        string
-	finalSoftcap       float32
-	attnSoftcap        float32
-	embedScale         float32
-	embedNorm          []float32
-	embedNormEps       float64
-	logitScale         float32
-	gptossAlpha        float64
-	gptossLimit        float64
-	attnTempBeta       float64
-	attnTempOrigMaxPos float64
+	H, nL, nH, I, V     int
+	ctxCap              int          // resolved resident KV capacity in positions (resolveMetalCtxCap)
+	built               metalCtxPlan // the build's plan (residentPreBuild's) less its fit choice, which ctxPlan's readers ask again
+	g4VNorm             bool
+	qkNorm              bool
+	qkNormWhole         bool
+	sandwich            bool
+	postOnly            bool
+	layerNorm           bool
+	layerNormBias       bool
+	nonGatedMLP         bool
+	outBias             bool
+	learnedPos          bool
+	pairwiseRoPE        bool
+	parallelBlock       bool
+	attnSink            bool
+	w8, w8Attn          bool
+	preciseMath         bool
+	prefillOK           bool
+	moeStep             bool
+	recurrentStep       bool
+	gemma4Step          bool
+	pagedNoHead         bool
+	ksd7Old             bool
+	promptStepOff       bool
+	curNKeys            int
+	encNKeys            int
+	encLayer            int
+	stepHeadroom        int64
+	credit              liveCredit // what the live reading already excludes of this build
+	stepDecline         string
+	finalSoftcap        float32
+	attnSoftcap         float32
+	embedScale          float32
+	embedNorm           []float32
+	embedNormEps        float64
+	logitScale          float32
+	gptossAlpha         float64
+	gptossLimit         float64
+	attnTempBeta        float64
+	attnTempOrigMaxPos  float64
+	attnTempPosOffset   int
+	hasPerLayerAttnTemp bool
 
 	// Host/model weights, layers, and MoE/prefill/batch owners.
 	embed                    *linalg.WeightMat
@@ -383,6 +393,7 @@ type resident struct {
 	mropeAxis                                                  Buffer
 	x, aq, aSc, ctx, cq, cSc, oO, mq, mSc, dq, dSc, dO, logits Buffer
 	invf, uH, uI, uNH, uScale, uEps                            Buffer
+	uPostEps                                                   Buffer // the post-attention and post-MLP norms' epsilon (decodeShape.postNormEps)
 	uPos, uNKeys, uRopePos, uQTempScale                        Buffer
 	uAct, uAddOne, uWindow, uZero, vNormUnit                   Buffer
 	uLNHasBias                                                 Buffer

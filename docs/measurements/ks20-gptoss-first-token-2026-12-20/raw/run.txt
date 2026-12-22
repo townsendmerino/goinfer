@@ -1,0 +1,646 @@
+immich_server
+immich_machine_learning
+immich_redis Up 6 days (healthy)
+immich_postgres Up 6 days
+
+=== g20-w32-a G20 width 32 plain 07:46:23 PST load1 1.44 MemAvailable 59077 MiB boost 1
+--- g20-w32-a rep 0 (warm-up, not read) request_ms 8768.3 start_unix_ms 1797781586492 end_unix_ms 1797781595260 tokens 517+1 busy 14.0 GHz 2.71 swap 0 MiB
+KS20 pass=1 rows=517 wall_ms=8658.4 start_unix_ms=1797781586495 end_unix_ms=1797781595153
+KS20   op attention        441.4 ms    24 calls
+KS20   op embed              1.4 ms     1 calls
+KS20   op ffn             7369.3 ms    24 calls
+KS20   op final_norm         0.3 ms     1 calls
+KS20   op lm_head           21.9 ms     1 calls
+KS20   op norm              26.6 ms    48 calls
+KS20   op proj_o           287.9 ms    24 calls
+KS20   op proj_qkv         471.8 ms    24 calls
+KS20   op residual          23.8 ms    48 calls
+KS20   op rope               7.6 ms    24 calls
+KS20   op SUM 8652.0 ms, unaccounted 6.4 ms
+KS20   moe a alloc              0.2 ms
+KS20   moe b router matmul      21.4 ms
+KS20   moe c route              4.2 ms
+KS20   moe d gather            55.3 ms
+KS20   moe e gate+up         3367.1 ms
+KS20   moe f activation      2622.3 ms
+KS20   moe g down            1046.9 ms
+KS20   moe h scatter          130.0 ms
+KS20   moe i fold             106.0 ms
+KS20   experts: 910 expert calls, rows min 1 p10 1 p50 6 p90 243 max 492, total 49632; <8 rows: 505 calls 1304 rows; <32: 708 calls 4439 rows; rows left over mod 4: 1408; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=8661ms total=8767ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-2e4611397a6fc8a79f1676909febd99e
+--- g20-w32-a rep 1 request_ms 8507.7 start_unix_ms 1797781597861 end_unix_ms 1797781606369 tokens 517+1 busy 13.6 GHz 2.59 swap 0 MiB
+KS20 pass=2 rows=517 wall_ms=8402.3 start_unix_ms=1797781597864 end_unix_ms=1797781606266
+KS20   op attention        445.7 ms    24 calls
+KS20   op embed              0.6 ms     1 calls
+KS20   op ffn             7084.0 ms    24 calls
+KS20   op final_norm         0.2 ms     1 calls
+KS20   op lm_head           20.9 ms     1 calls
+KS20   op norm              27.0 ms    48 calls
+KS20   op proj_o           295.1 ms    24 calls
+KS20   op proj_qkv         496.4 ms    24 calls
+KS20   op residual          23.6 ms    48 calls
+KS20   op rope               7.8 ms    24 calls
+KS20   op SUM 8401.4 ms, unaccounted 1.0 ms
+KS20   moe a alloc              0.1 ms
+KS20   moe b router matmul      21.0 ms
+KS20   moe c route              4.5 ms
+KS20   moe d gather            55.9 ms
+KS20   moe e gate+up         3169.6 ms
+KS20   moe f activation      2591.5 ms
+KS20   moe g down             984.9 ms
+KS20   moe h scatter          130.4 ms
+KS20   moe i fold             111.5 ms
+KS20   experts: 909 expert calls, rows min 1 p10 1 p50 6 p90 245 max 494, total 49632; <8 rows: 499 calls 1286 rows; <32: 698 calls 4222 rows; rows left over mod 4: 1392; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=8405ms total=8506ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-4dbc40c05633964a0d88c41282653a3c
+--- g20-w32-a rep 2 request_ms 8496.1 start_unix_ms 1797781608970 end_unix_ms 1797781617466 tokens 517+1 busy 13.6 GHz 2.64 swap 0 MiB
+KS20 pass=3 rows=517 wall_ms=8394.0 start_unix_ms=1797781608973 end_unix_ms=1797781617367
+KS20   op attention        455.8 ms    24 calls
+KS20   op embed              0.1 ms     1 calls
+KS20   op ffn             7050.6 ms    24 calls
+KS20   op final_norm         0.3 ms     1 calls
+KS20   op lm_head           20.8 ms     1 calls
+KS20   op norm              26.3 ms    48 calls
+KS20   op proj_o           303.0 ms    24 calls
+KS20   op proj_qkv         498.1 ms    24 calls
+KS20   op residual          24.7 ms    48 calls
+KS20   op rope               8.1 ms    24 calls
+KS20   op SUM 8387.7 ms, unaccounted 6.4 ms
+KS20   moe a alloc              0.2 ms
+KS20   moe b router matmul      23.2 ms
+KS20   moe c route              4.7 ms
+KS20   moe d gather            56.5 ms
+KS20   moe e gate+up         3077.2 ms
+KS20   moe f activation      2621.3 ms
+KS20   moe g down            1006.2 ms
+KS20   moe h scatter          133.2 ms
+KS20   moe i fold             112.8 ms
+KS20   experts: 904 expert calls, rows min 1 p10 1 p50 6 p90 239 max 485, total 49632; <8 rows: 498 calls 1297 rows; <32: 704 calls 4482 rows; rows left over mod 4: 1380; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=8396ms total=8495ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-afd8cb7b687b514178071c2566d2effd
+--- g20-w32-a rep 3 request_ms 8820.2 start_unix_ms 1797781620067 end_unix_ms 1797781628888 tokens 517+1 busy 14.4 GHz 2.55 swap 0 MiB
+KS20 pass=4 rows=517 wall_ms=8703.2 start_unix_ms=1797781620070 end_unix_ms=1797781628773
+KS20   op attention        440.8 ms    24 calls
+KS20   op embed              0.1 ms     1 calls
+KS20   op ffn             7457.1 ms    24 calls
+KS20   op final_norm         0.3 ms     1 calls
+KS20   op lm_head           20.7 ms     1 calls
+KS20   op norm              25.2 ms    48 calls
+KS20   op proj_o           402.1 ms    24 calls
+KS20   op proj_qkv         318.5 ms    24 calls
+KS20   op residual          24.0 ms    48 calls
+KS20   op rope               7.7 ms    24 calls
+KS20   op SUM 8696.4 ms, unaccounted 6.9 ms
+KS20   moe a alloc              2.1 ms
+KS20   moe b router matmul      22.3 ms
+KS20   moe c route              4.4 ms
+KS20   moe d gather            56.1 ms
+KS20   moe e gate+up         3428.9 ms
+KS20   moe f activation      2651.5 ms
+KS20   moe g down            1033.8 ms
+KS20   moe h scatter          130.8 ms
+KS20   moe i fold             110.9 ms
+KS20   experts: 911 expert calls, rows min 1 p10 1 p50 6 p90 232 max 490, total 49632; <8 rows: 504 calls 1305 rows; <32: 710 calls 4457 rows; rows left over mod 4: 1404; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=8706ms total=8819ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-2a9b52a3aa86083cf04907328249bc75
+
+=== g20-w12-a G20 width 12 plain 07:48:06 PST load1 3.79 MemAvailable 59225 MiB boost 1
+--- g20-w12-a rep 0 (warm-up, not read) request_ms 6122.7 start_unix_ms 1797781688679 end_unix_ms 1797781694802 tokens 517+1 busy 6.9 GHz 3.61 swap 0 MiB
+KS20 pass=1 rows=517 wall_ms=6026.2 start_unix_ms=1797781688682 end_unix_ms=1797781694709
+KS20   op attention        413.1 ms    24 calls
+KS20   op embed              0.4 ms     1 calls
+KS20   op ffn             4880.6 ms    24 calls
+KS20   op final_norm         0.2 ms     1 calls
+KS20   op lm_head           21.1 ms     1 calls
+KS20   op norm              24.8 ms    48 calls
+KS20   op proj_o           280.1 ms    24 calls
+KS20   op proj_qkv         370.9 ms    24 calls
+KS20   op residual          22.6 ms    48 calls
+KS20   op rope               5.9 ms    24 calls
+KS20   op SUM 6019.6 ms, unaccounted 6.6 ms
+KS20   moe a alloc              0.1 ms
+KS20   moe b router matmul      17.0 ms
+KS20   moe c route              3.3 ms
+KS20   moe d gather            47.9 ms
+KS20   moe e gate+up         1962.5 ms
+KS20   moe f activation      1673.4 ms
+KS20   moe g down             987.9 ms
+KS20   moe h scatter           93.2 ms
+KS20   moe i fold              79.2 ms
+KS20   experts: 905 expert calls, rows min 1 p10 1 p50 6 p90 243 max 490, total 49632; <8 rows: 498 calls 1285 rows; <32: 699 calls 4313 rows; rows left over mod 4: 1404; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=6029ms total=6122ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-b907eb22c9a826cc4c7e6a03e5ef2282
+--- g20-w12-a rep 1 request_ms 6081.8 start_unix_ms 1797781697404 end_unix_ms 1797781703485 tokens 517+1 busy 6.9 GHz 3.82 swap 0 MiB
+KS20 pass=2 rows=517 wall_ms=5985.8 start_unix_ms=1797781697407 end_unix_ms=1797781703392
+KS20   op attention        422.6 ms    24 calls
+KS20   op embed              0.5 ms     1 calls
+KS20   op ffn             4819.4 ms    24 calls
+KS20   op final_norm         0.3 ms     1 calls
+KS20   op lm_head           20.2 ms     1 calls
+KS20   op norm              25.6 ms    48 calls
+KS20   op proj_o           290.0 ms    24 calls
+KS20   op proj_qkv         376.9 ms    24 calls
+KS20   op residual          23.6 ms    48 calls
+KS20   op rope               5.9 ms    24 calls
+KS20   op SUM 5984.9 ms, unaccounted 0.8 ms
+KS20   moe a alloc              2.8 ms
+KS20   moe b router matmul      16.2 ms
+KS20   moe c route              3.4 ms
+KS20   moe d gather            46.9 ms
+KS20   moe e gate+up         1895.6 ms
+KS20   moe f activation      1701.0 ms
+KS20   moe g down             958.6 ms
+KS20   moe h scatter          100.1 ms
+KS20   moe i fold              80.2 ms
+KS20   experts: 909 expert calls, rows min 1 p10 1 p50 5 p90 249 max 493, total 49632; <8 rows: 506 calls 1297 rows; <32: 705 calls 4360 rows; rows left over mod 4: 1392; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=5988ms total=6080ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-715ae41a6fe397064923e63933adaa49
+--- g20-w12-a rep 2 request_ms 6007.6 start_unix_ms 1797781706087 end_unix_ms 1797781712094 tokens 517+1 busy 7.0 GHz 3.59 swap 0 MiB
+KS20 pass=3 rows=517 wall_ms=5909.9 start_unix_ms=1797781706090 end_unix_ms=1797781712000
+KS20   op attention        406.0 ms    24 calls
+KS20   op embed              0.1 ms     1 calls
+KS20   op ffn             4774.7 ms    24 calls
+KS20   op final_norm         0.3 ms     1 calls
+KS20   op lm_head           19.9 ms     1 calls
+KS20   op norm              23.3 ms    48 calls
+KS20   op proj_o           281.1 ms    24 calls
+KS20   op proj_qkv         371.1 ms    24 calls
+KS20   op residual          23.0 ms    48 calls
+KS20   op rope               5.8 ms    24 calls
+KS20   op SUM 5905.3 ms, unaccounted 4.6 ms
+KS20   moe a alloc              1.2 ms
+KS20   moe b router matmul      14.2 ms
+KS20   moe c route              3.5 ms
+KS20   moe d gather            47.0 ms
+KS20   moe e gate+up         1881.2 ms
+KS20   moe f activation      1689.6 ms
+KS20   moe g down             951.2 ms
+KS20   moe h scatter           93.8 ms
+KS20   moe i fold              78.5 ms
+KS20   experts: 906 expert calls, rows min 1 p10 1 p50 6 p90 230 max 489, total 49632; <8 rows: 504 calls 1317 rows; <32: 701 calls 4363 rows; rows left over mod 4: 1420; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=5912ms total=6006ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-a00a7f3129c1a08a1a65eeb8d7cc934c
+--- g20-w12-a rep 3 request_ms 6081.0 start_unix_ms 1797781714696 end_unix_ms 1797781720777 tokens 517+1 busy 6.9 GHz 3.60 swap 0 MiB
+KS20 pass=4 rows=517 wall_ms=5984.7 start_unix_ms=1797781714699 end_unix_ms=1797781720683
+KS20   op attention        419.1 ms    24 calls
+KS20   op embed              0.1 ms     1 calls
+KS20   op ffn             4838.4 ms    24 calls
+KS20   op final_norm         0.2 ms     1 calls
+KS20   op lm_head           19.9 ms     1 calls
+KS20   op norm              24.0 ms    48 calls
+KS20   op proj_o           276.3 ms    24 calls
+KS20   op proj_qkv         371.6 ms    24 calls
+KS20   op residual          22.9 ms    48 calls
+KS20   op rope               6.1 ms    24 calls
+KS20   op SUM 5978.5 ms, unaccounted 6.2 ms
+KS20   moe a alloc              0.9 ms
+KS20   moe b router matmul      13.6 ms
+KS20   moe c route              3.5 ms
+KS20   moe d gather            45.4 ms
+KS20   moe e gate+up         1919.6 ms
+KS20   moe f activation      1693.5 ms
+KS20   moe g down             974.9 ms
+KS20   moe h scatter           96.4 ms
+KS20   moe i fold              76.5 ms
+KS20   experts: 910 expert calls, rows min 1 p10 1 p50 5 p90 243 max 488, total 49632; <8 rows: 505 calls 1301 rows; <32: 706 calls 4396 rows; rows left over mod 4: 1388; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=5987ms total=6080ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-95d9c79734f681f00729ea3ad429120c
+
+=== g20-w32-prof G20 width 32 prof 07:49:03 PST load1 3.73 MemAvailable 59214 MiB boost 1
+--- g20-w32-prof rep 0 (warm-up, not read) request_ms 9337.3 start_unix_ms 1797781745561 end_unix_ms 1797781754899 tokens 517+1 busy 13.0 GHz 2.65 swap 0 MiB
+KS20 pass=1 rows=517 wall_ms=9222.1 start_unix_ms=1797781745565 end_unix_ms=1797781754787
+KS20   op attention        440.7 ms    24 calls
+KS20   op embed              0.4 ms     1 calls
+KS20   op ffn             7680.8 ms    24 calls
+KS20   op final_norm         0.3 ms     1 calls
+KS20   op lm_head           22.1 ms     1 calls
+KS20   op norm              25.9 ms    48 calls
+KS20   op proj_o           413.1 ms    24 calls
+KS20   op proj_qkv         600.8 ms    24 calls
+KS20   op residual          23.6 ms    48 calls
+KS20   op rope               8.1 ms    24 calls
+KS20   op SUM 9215.8 ms, unaccounted 6.3 ms
+KS20   moe a alloc              1.8 ms
+KS20   moe b router matmul      23.3 ms
+KS20   moe c route              4.6 ms
+KS20   moe d gather            56.4 ms
+KS20   moe e gate+up         3515.1 ms
+KS20   moe f activation      2715.3 ms
+KS20   moe g down            1103.8 ms
+KS20   moe h scatter          136.0 ms
+KS20   moe i fold             108.8 ms
+KS20   experts: 904 expert calls, rows min 1 p10 1 p50 6 p90 226 max 486, total 49632; <8 rows: 494 calls 1276 rows; <32: 699 calls 4462 rows; rows left over mod 4: 1428; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=9231ms total=9336ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-632b3bd302239122448bc417ae96ae12
+--- g20-w32-prof rep 1 request_ms 8698.6 start_unix_ms 1797781757500 end_unix_ms 1797781766198 tokens 517+1 busy 13.5 GHz 2.30 swap 0 MiB
+KS20 pass=2 rows=517 wall_ms=8584.6 start_unix_ms=1797781757503 end_unix_ms=1797781766088
+KS20   op attention        453.7 ms    24 calls
+KS20   op embed              0.7 ms     1 calls
+KS20   op ffn             7263.4 ms    24 calls
+KS20   op final_norm         0.3 ms     1 calls
+KS20   op lm_head           20.7 ms     1 calls
+KS20   op norm              28.4 ms    48 calls
+KS20   op proj_o           299.2 ms    24 calls
+KS20   op proj_qkv         479.4 ms    24 calls
+KS20   op residual          25.1 ms    48 calls
+KS20   op rope               8.3 ms    24 calls
+KS20   op SUM 8579.1 ms, unaccounted 5.5 ms
+KS20   moe a alloc              4.0 ms
+KS20   moe b router matmul      21.0 ms
+KS20   moe c route              4.7 ms
+KS20   moe d gather            55.7 ms
+KS20   moe e gate+up         3379.7 ms
+KS20   moe f activation      2559.4 ms
+KS20   moe g down             978.4 ms
+KS20   moe h scatter          127.4 ms
+KS20   moe i fold             116.0 ms
+KS20   experts: 909 expert calls, rows min 1 p10 1 p50 6 p90 237 max 487, total 49632; <8 rows: 501 calls 1285 rows; <32: 702 calls 4353 rows; rows left over mod 4: 1384; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=8594ms total=8697ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-2111d1cef245fc81d93229bbdd4c9741
+--- g20-w32-prof rep 2 request_ms 8548.8 start_unix_ms 1797781768800 end_unix_ms 1797781777348 tokens 517+1 busy 14.5 GHz 2.59 swap 0 MiB
+KS20 pass=3 rows=517 wall_ms=8437.8 start_unix_ms=1797781768803 end_unix_ms=1797781777241
+KS20   op attention        447.1 ms    24 calls
+KS20   op embed              0.1 ms     1 calls
+KS20   op ffn             7143.6 ms    24 calls
+KS20   op final_norm         0.3 ms     1 calls
+KS20   op lm_head           20.8 ms     1 calls
+KS20   op norm              28.0 ms    48 calls
+KS20   op proj_o           294.9 ms    24 calls
+KS20   op proj_qkv         469.3 ms    24 calls
+KS20   op residual          23.6 ms    48 calls
+KS20   op rope               8.0 ms    24 calls
+KS20   op SUM 8435.6 ms, unaccounted 2.3 ms
+KS20   moe a alloc              0.2 ms
+KS20   moe b router matmul      19.3 ms
+KS20   moe c route              4.5 ms
+KS20   moe d gather            56.7 ms
+KS20   moe e gate+up         3137.2 ms
+KS20   moe f activation      2650.3 ms
+KS20   moe g down            1015.6 ms
+KS20   moe h scatter          132.9 ms
+KS20   moe i fold             110.7 ms
+KS20   experts: 912 expert calls, rows min 1 p10 1 p50 6 p90 236 max 489, total 49632; <8 rows: 506 calls 1308 rows; <32: 709 calls 4463 rows; rows left over mod 4: 1396; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=8447ms total=8547ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-f33b71c6b84fc5e0413e8059b1bc248a
+
+=== g20-w12-prof G20 width 12 prof 07:50:00 PST load1 3.93 MemAvailable 59217 MiB boost 1
+--- g20-w12-prof rep 0 (warm-up, not read) request_ms 6250.8 start_unix_ms 1797781802153 end_unix_ms 1797781808403 tokens 517+1 busy 7.0 GHz 3.65 swap 0 MiB
+KS20 pass=1 rows=517 wall_ms=6149.2 start_unix_ms=1797781802157 end_unix_ms=1797781808306
+KS20   op attention        442.4 ms    24 calls
+KS20   op embed              0.4 ms     1 calls
+KS20   op ffn             4954.4 ms    24 calls
+KS20   op final_norm         0.2 ms     1 calls
+KS20   op lm_head           21.3 ms     1 calls
+KS20   op norm              24.6 ms    48 calls
+KS20   op proj_o           287.7 ms    24 calls
+KS20   op proj_qkv         383.9 ms    24 calls
+KS20   op residual          23.6 ms    48 calls
+KS20   op rope               6.0 ms    24 calls
+KS20   op SUM 6144.6 ms, unaccounted 4.6 ms
+KS20   moe a alloc              0.1 ms
+KS20   moe b router matmul      16.2 ms
+KS20   moe c route              3.5 ms
+KS20   moe d gather            47.0 ms
+KS20   moe e gate+up         2021.7 ms
+KS20   moe f activation      1667.5 ms
+KS20   moe g down            1014.5 ms
+KS20   moe h scatter           93.6 ms
+KS20   moe i fold              76.7 ms
+KS20   experts: 903 expert calls, rows min 1 p10 1 p50 6 p90 227 max 486, total 49632; <8 rows: 497 calls 1287 rows; <32: 703 calls 4527 rows; rows left over mod 4: 1376; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=6156ms total=6250ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-d64c75134a05d6b34933747f2fed8f3a
+--- g20-w12-prof rep 1 request_ms 6125.4 start_unix_ms 1797781811005 end_unix_ms 1797781817130 tokens 517+1 busy 6.9 GHz 3.79 swap 0 MiB
+KS20 pass=2 rows=517 wall_ms=6022.5 start_unix_ms=1797781811008 end_unix_ms=1797781817031
+KS20   op attention        417.6 ms    24 calls
+KS20   op embed              0.7 ms     1 calls
+KS20   op ffn             4861.4 ms    24 calls
+KS20   op final_norm         0.2 ms     1 calls
+KS20   op lm_head           19.8 ms     1 calls
+KS20   op norm              24.9 ms    48 calls
+KS20   op proj_o           288.5 ms    24 calls
+KS20   op proj_qkv         378.6 ms    24 calls
+KS20   op residual          23.9 ms    48 calls
+KS20   op rope               6.1 ms    24 calls
+KS20   op SUM 6021.6 ms, unaccounted 0.9 ms
+KS20   moe a alloc              2.9 ms
+KS20   moe b router matmul      15.9 ms
+KS20   moe c route              3.5 ms
+KS20   moe d gather            45.8 ms
+KS20   moe e gate+up         1936.1 ms
+KS20   moe f activation      1691.3 ms
+KS20   moe g down             979.3 ms
+KS20   moe h scatter           95.1 ms
+KS20   moe i fold              77.4 ms
+KS20   experts: 906 expert calls, rows min 1 p10 1 p50 5 p90 247 max 484, total 49632; <8 rows: 504 calls 1310 rows; <32: 699 calls 4328 rows; rows left over mod 4: 1384; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=6030ms total=6124ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-a5327fd066194ef84177e273d01f9690
+
+=== 7b-w32 7B width 32 plain 07:50:19 PST load1 3.76 MemAvailable 59197 MiB boost 1
+--- 7b-w32 rep 0 (warm-up, not read) request_ms 76718.7 start_unix_ms 1797781823842 end_unix_ms 1797781900560 tokens 538+1 busy 31.6 GHz 0.73 swap 0 MiB
+KS20 pass=1 rows=538 wall_ms=76557.3 start_unix_ms=1797781823844 end_unix_ms=1797781900401
+KS20   op attention        135.5 ms    28 calls
+KS20   op embed              1.9 ms     1 calls
+KS20   op ffn            67816.6 ms    28 calls
+KS20   op final_norm         0.3 ms     1 calls
+KS20   op lm_head           21.9 ms     1 calls
+KS20   op norm              44.6 ms    56 calls
+KS20   op proj_o          3356.9 ms    28 calls
+KS20   op proj_qkv        5123.8 ms    28 calls
+KS20   op residual          37.9 ms    56 calls
+KS20   op rope              11.2 ms    28 calls
+KS20   op SUM 76550.7 ms, unaccounted 6.6 ms
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=538 completion_tokens=1 ttft=76559ms total=76718ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f16 id=chatcmpl-aa473eb9873f075d2af54ffa2312e471
+--- 7b-w32 rep 1 request_ms 76650.0 start_unix_ms 1797781903162 end_unix_ms 1797781979812 tokens 538+1 busy 31.6 GHz 0.73 swap 0 MiB
+KS20 pass=2 rows=538 wall_ms=76490.5 start_unix_ms=1797781903163 end_unix_ms=1797781979654
+KS20   op attention        133.5 ms    28 calls
+KS20   op embed              0.6 ms     1 calls
+KS20   op ffn            67655.8 ms    28 calls
+KS20   op final_norm         0.3 ms     1 calls
+KS20   op lm_head           19.6 ms     1 calls
+KS20   op norm              48.2 ms    56 calls
+KS20   op proj_o          3470.9 ms    28 calls
+KS20   op proj_qkv        5100.5 ms    28 calls
+KS20   op residual          38.0 ms    56 calls
+KS20   op rope              11.4 ms    28 calls
+KS20   op SUM 76478.9 ms, unaccounted 11.6 ms
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=538 completion_tokens=1 ttft=76492ms total=76649ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f16 id=chatcmpl-04da1b65ade766024614c2aa35e2db67
+--- 7b-w32 rep 2 request_ms 79233.0 start_unix_ms 1797781982412 end_unix_ms 1797782061645 tokens 538+1 busy 31.7 GHz 0.73 swap 0 MiB
+KS20 pass=3 rows=538 wall_ms=79070.5 start_unix_ms=1797781982414 end_unix_ms=1797782061485
+KS20   op attention        134.6 ms    28 calls
+KS20   op embed              0.7 ms     1 calls
+KS20   op ffn            69355.3 ms    28 calls
+KS20   op final_norm         0.5 ms     1 calls
+KS20   op lm_head           22.6 ms     1 calls
+KS20   op norm              48.1 ms    56 calls
+KS20   op proj_o          3887.1 ms    28 calls
+KS20   op proj_qkv        5559.2 ms    28 calls
+KS20   op residual          38.2 ms    56 calls
+KS20   op rope              16.9 ms    28 calls
+KS20   op SUM 79063.3 ms, unaccounted 7.2 ms
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=538 completion_tokens=1 ttft=79072ms total=79232ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f16 id=chatcmpl-cd0cb6a243247ee3e4d85cc1ee6c8ba0
+--- 7b-w32 rep 3 request_ms 78813.9 start_unix_ms 1797782064247 end_unix_ms 1797782143060 tokens 538+1 busy 31.9 GHz 0.73 swap 0 MiB
+KS20 pass=4 rows=538 wall_ms=78653.4 start_unix_ms=1797782064248 end_unix_ms=1797782142902
+KS20   op attention        133.9 ms    28 calls
+KS20   op embed              0.1 ms     1 calls
+KS20   op ffn            69482.1 ms    28 calls
+KS20   op final_norm         0.3 ms     1 calls
+KS20   op lm_head           19.6 ms     1 calls
+KS20   op norm              43.7 ms    56 calls
+KS20   op proj_o          3483.6 ms    28 calls
+KS20   op proj_qkv        5430.0 ms    28 calls
+KS20   op residual          37.9 ms    56 calls
+KS20   op rope              10.8 ms    28 calls
+KS20   op SUM 78642.0 ms, unaccounted 11.4 ms
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=538 completion_tokens=1 ttft=78655ms total=78812ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f16 id=chatcmpl-4128e7f64f30795275e03ecb600a744b
+
+=== 7b-w12 7B width 12 plain 07:57:45 PST load1 3.97 MemAvailable 59201 MiB boost 1
+--- 7b-w12 rep 0 (warm-up, not read) request_ms 7098.9 start_unix_ms 1797782266469 end_unix_ms 1797782273568 tokens 538+1 busy 11.1 GHz 3.64 swap 0 MiB
+KS20 pass=1 rows=538 wall_ms=6945.9 start_unix_ms=1797782266471 end_unix_ms=1797782273417
+KS20   op attention        143.3 ms    28 calls
+KS20   op embed              0.3 ms     1 calls
+KS20   op ffn             5803.9 ms    28 calls
+KS20   op final_norm         0.2 ms     1 calls
+KS20   op lm_head           20.4 ms     1 calls
+KS20   op norm              32.3 ms    56 calls
+KS20   op proj_o           368.9 ms    28 calls
+KS20   op proj_qkv         528.1 ms    28 calls
+KS20   op residual          32.3 ms    56 calls
+KS20   op rope               8.1 ms    28 calls
+KS20   op SUM 6937.9 ms, unaccounted 8.0 ms
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=538 completion_tokens=1 ttft=6948ms total=7098ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f16 id=chatcmpl-e30d687fef4c229237a34ffa2ae7631e
+--- 7b-w12 rep 1 request_ms 7000.7 start_unix_ms 1797782276169 end_unix_ms 1797782283170 tokens 538+1 busy 11.1 GHz 3.63 swap 0 MiB
+KS20 pass=2 rows=538 wall_ms=6847.8 start_unix_ms=1797782276171 end_unix_ms=1797782283019
+KS20   op attention        137.0 ms    28 calls
+KS20   op embed              0.6 ms     1 calls
+KS20   op ffn             5765.1 ms    28 calls
+KS20   op final_norm         0.2 ms     1 calls
+KS20   op lm_head           19.5 ms     1 calls
+KS20   op norm              33.5 ms    56 calls
+KS20   op proj_o           352.5 ms    28 calls
+KS20   op proj_qkv         497.2 ms    28 calls
+KS20   op residual          31.5 ms    56 calls
+KS20   op rope               7.9 ms    28 calls
+KS20   op SUM 6845.1 ms, unaccounted 2.7 ms
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=538 completion_tokens=1 ttft=6849ms total=6999ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f16 id=chatcmpl-01fcc5857f92eeac914152da89640b57
+--- 7b-w12 rep 2 request_ms 6936.1 start_unix_ms 1797782285772 end_unix_ms 1797782292708 tokens 538+1 busy 11.1 GHz 3.76 swap 0 MiB
+KS20 pass=3 rows=538 wall_ms=6783.1 start_unix_ms=1797782285773 end_unix_ms=1797782292556
+KS20   op attention        134.1 ms    28 calls
+KS20   op embed              0.1 ms     1 calls
+KS20   op ffn             5700.0 ms    28 calls
+KS20   op final_norm         0.2 ms     1 calls
+KS20   op lm_head           19.3 ms     1 calls
+KS20   op norm              31.4 ms    56 calls
+KS20   op proj_o           353.8 ms    28 calls
+KS20   op proj_qkv         498.8 ms    28 calls
+KS20   op residual          31.5 ms    56 calls
+KS20   op rope               7.7 ms    28 calls
+KS20   op SUM 6776.9 ms, unaccounted 6.1 ms
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=538 completion_tokens=1 ttft=6784ms total=6935ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f16 id=chatcmpl-4ac7a4c38abbef0a487ef181170f7a27
+--- 7b-w12 rep 3 request_ms 6992.0 start_unix_ms 1797782295309 end_unix_ms 1797782302301 tokens 538+1 busy 11.1 GHz 3.53 swap 0 MiB
+KS20 pass=4 rows=538 wall_ms=6838.3 start_unix_ms=1797782295311 end_unix_ms=1797782302149
+KS20   op attention        136.1 ms    28 calls
+KS20   op embed              0.1 ms     1 calls
+KS20   op ffn             5726.0 ms    28 calls
+KS20   op final_norm         0.2 ms     1 calls
+KS20   op lm_head           19.3 ms     1 calls
+KS20   op norm              31.8 ms    56 calls
+KS20   op proj_o           359.3 ms    28 calls
+KS20   op proj_qkv         513.8 ms    28 calls
+KS20   op residual          31.9 ms    56 calls
+KS20   op rope               8.1 ms    28 calls
+KS20   op SUM 6826.7 ms, unaccounted 11.6 ms
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=538 completion_tokens=1 ttft=6839ms total=6991ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f16 id=chatcmpl-88f08509fe7d0a25b4ea478db9b5142c
+
+=== g20-w12-b G20 width 12 plain 07:58:39 PST load1 3.85 MemAvailable 59238 MiB boost 1
+--- g20-w12-b rep 0 (warm-up, not read) request_ms 6090.9 start_unix_ms 1797782321831 end_unix_ms 1797782327922 tokens 517+1 busy 7.0 GHz 3.66 swap 0 MiB
+KS20 pass=1 rows=517 wall_ms=5993.3 start_unix_ms=1797782321835 end_unix_ms=1797782327828
+KS20   op attention        419.2 ms    24 calls
+KS20   op embed              0.4 ms     1 calls
+KS20   op ffn             4834.2 ms    24 calls
+KS20   op final_norm         0.2 ms     1 calls
+KS20   op lm_head           21.0 ms     1 calls
+KS20   op norm              25.0 ms    48 calls
+KS20   op proj_o           284.2 ms    24 calls
+KS20   op proj_qkv         374.4 ms    24 calls
+KS20   op residual          23.9 ms    48 calls
+KS20   op rope               5.9 ms    24 calls
+KS20   op SUM 5988.5 ms, unaccounted 4.8 ms
+KS20   moe a alloc              0.1 ms
+KS20   moe b router matmul      16.0 ms
+KS20   moe c route              3.4 ms
+KS20   moe d gather            46.4 ms
+KS20   moe e gate+up         1915.0 ms
+KS20   moe f activation      1684.8 ms
+KS20   moe g down             980.2 ms
+KS20   moe h scatter           94.0 ms
+KS20   moe i fold              78.4 ms
+KS20   experts: 906 expert calls, rows min 1 p10 1 p50 6 p90 245 max 486, total 49632; <8 rows: 501 calls 1306 rows; <32: 697 calls 4269 rows; rows left over mod 4: 1384; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=5996ms total=6090ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-776ef551545354fe14a20d31a6f0181c
+--- g20-w12-b rep 1 request_ms 5974.3 start_unix_ms 1797782330523 end_unix_ms 1797782336497 tokens 517+1 busy 6.9 GHz 3.59 swap 0 MiB
+KS20 pass=2 rows=517 wall_ms=5877.2 start_unix_ms=1797782330526 end_unix_ms=1797782336403
+KS20   op attention        403.3 ms    24 calls
+KS20   op embed              0.5 ms     1 calls
+KS20   op ffn             4752.4 ms    24 calls
+KS20   op final_norm         0.2 ms     1 calls
+KS20   op lm_head           20.0 ms     1 calls
+KS20   op norm              26.4 ms    48 calls
+KS20   op proj_o           279.0 ms    24 calls
+KS20   op proj_qkv         364.2 ms    24 calls
+KS20   op residual          24.2 ms    48 calls
+KS20   op rope               6.0 ms    24 calls
+KS20   op SUM 5876.4 ms, unaccounted 0.8 ms
+KS20   moe a alloc              2.4 ms
+KS20   moe b router matmul      16.6 ms
+KS20   moe c route              3.5 ms
+KS20   moe d gather            45.5 ms
+KS20   moe e gate+up         1857.0 ms
+KS20   moe f activation      1699.2 ms
+KS20   moe g down             937.9 ms
+KS20   moe h scatter           98.3 ms
+KS20   moe i fold              77.7 ms
+KS20   experts: 904 expert calls, rows min 1 p10 1 p50 6 p90 231 max 485, total 49632; <8 rows: 501 calls 1305 rows; <32: 702 calls 4470 rows; rows left over mod 4: 1396; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=5880ms total=5973ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-1a4506eb04e222de6beaf3915e9bb243
+--- g20-w12-b rep 2 request_ms 6021.9 start_unix_ms 1797782339098 end_unix_ms 1797782345120 tokens 517+1 busy 6.9 GHz 3.70 swap 0 MiB
+KS20 pass=3 rows=517 wall_ms=5925.6 start_unix_ms=1797782339101 end_unix_ms=1797782345026
+KS20   op attention        407.0 ms    24 calls
+KS20   op embed              0.1 ms     1 calls
+KS20   op ffn             4790.2 ms    24 calls
+KS20   op final_norm         0.3 ms     1 calls
+KS20   op lm_head           19.9 ms     1 calls
+KS20   op norm              23.4 ms    48 calls
+KS20   op proj_o           284.0 ms    24 calls
+KS20   op proj_qkv         368.1 ms    24 calls
+KS20   op residual          21.9 ms    48 calls
+KS20   op rope               5.9 ms    24 calls
+KS20   op SUM 5920.9 ms, unaccounted 4.7 ms
+KS20   moe a alloc              1.2 ms
+KS20   moe b router matmul      15.4 ms
+KS20   moe c route              3.6 ms
+KS20   moe d gather            47.2 ms
+KS20   moe e gate+up         1883.4 ms
+KS20   moe f activation      1699.3 ms
+KS20   moe g down             952.1 ms
+KS20   moe h scatter           94.2 ms
+KS20   moe i fold              78.7 ms
+KS20   experts: 904 expert calls, rows min 1 p10 1 p50 5 p90 243 max 489, total 49632; <8 rows: 499 calls 1295 rows; <32: 700 calls 4389 rows; rows left over mod 4: 1404; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=5928ms total=6020ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-042966db0ac9b8723db9523fa7d2d99c
+--- g20-w12-b rep 3 request_ms 5959.2 start_unix_ms 1797782347721 end_unix_ms 1797782353680 tokens 517+1 busy 6.8 GHz 3.72 swap 0 MiB
+KS20 pass=4 rows=517 wall_ms=5862.9 start_unix_ms=1797782347724 end_unix_ms=1797782353587
+KS20   op attention        403.2 ms    24 calls
+KS20   op embed              0.1 ms     1 calls
+KS20   op ffn             4742.2 ms    24 calls
+KS20   op final_norm         0.3 ms     1 calls
+KS20   op lm_head           20.1 ms     1 calls
+KS20   op norm              23.8 ms    48 calls
+KS20   op proj_o           278.1 ms    24 calls
+KS20   op proj_qkv         359.8 ms    24 calls
+KS20   op residual          23.0 ms    48 calls
+KS20   op rope               6.1 ms    24 calls
+KS20   op SUM 5856.7 ms, unaccounted 6.2 ms
+KS20   moe a alloc              0.4 ms
+KS20   moe b router matmul      15.9 ms
+KS20   moe c route              3.5 ms
+KS20   moe d gather            47.7 ms
+KS20   moe e gate+up         1842.3 ms
+KS20   moe f activation      1709.1 ms
+KS20   moe g down             939.0 ms
+KS20   moe h scatter           93.5 ms
+KS20   moe i fold              76.3 ms
+KS20   experts: 909 expert calls, rows min 1 p10 1 p50 5 p90 236 max 491, total 49632; <8 rows: 499 calls 1284 rows; <32: 700 calls 4304 rows; rows left over mod 4: 1368; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=5865ms total=5958ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-5a4257aac608ae61735743b90dfe740f
+
+=== g20-w32-b G20 width 32 plain 07:59:16 PST load1 2.39 MemAvailable 59236 MiB boost 1
+--- g20-w32-b rep 0 (warm-up, not read) request_ms 9253.7 start_unix_ms 1797782358462 end_unix_ms 1797782367716 tokens 517+1 busy 13.6 GHz 2.34 swap 0 MiB
+KS20 pass=1 rows=517 wall_ms=9143.1 start_unix_ms=1797782358465 end_unix_ms=1797782367608
+KS20   op attention        444.7 ms    24 calls
+KS20   op embed              0.4 ms     1 calls
+KS20   op ffn             7690.4 ms    24 calls
+KS20   op final_norm         0.3 ms     1 calls
+KS20   op lm_head           21.9 ms     1 calls
+KS20   op norm              26.3 ms    48 calls
+KS20   op proj_o           414.6 ms    24 calls
+KS20   op proj_qkv         503.8 ms    24 calls
+KS20   op residual          24.7 ms    48 calls
+KS20   op rope               8.9 ms    24 calls
+KS20   op SUM 9136.0 ms, unaccounted 7.1 ms
+KS20   moe a alloc              1.6 ms
+KS20   moe b router matmul      22.6 ms
+KS20   moe c route              5.1 ms
+KS20   moe d gather            56.1 ms
+KS20   moe e gate+up         3461.1 ms
+KS20   moe f activation      2755.0 ms
+KS20   moe g down            1119.4 ms
+KS20   moe h scatter          136.5 ms
+KS20   moe i fold             117.3 ms
+KS20   experts: 911 expert calls, rows min 1 p10 1 p50 6 p90 229 max 488, total 49632; <8 rows: 503 calls 1283 rows; <32: 701 calls 4207 rows; rows left over mod 4: 1396; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=9146ms total=9252ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-bc47e1003bd6f5200bd775b537d14da4
+--- g20-w32-b rep 1 request_ms 9175.9 start_unix_ms 1797782370317 end_unix_ms 1797782379493 tokens 517+1 busy 14.8 GHz 2.13 swap 0 MiB
+KS20 pass=2 rows=517 wall_ms=9065.6 start_unix_ms=1797782370320 end_unix_ms=1797782379385
+KS20   op attention        458.4 ms    24 calls
+KS20   op embed              0.5 ms     1 calls
+KS20   op ffn             7222.6 ms    24 calls
+KS20   op final_norm         0.3 ms     1 calls
+KS20   op lm_head           21.0 ms     1 calls
+KS20   op norm              28.6 ms    48 calls
+KS20   op proj_o           795.6 ms    24 calls
+KS20   op proj_qkv         504.0 ms    24 calls
+KS20   op residual          24.5 ms    48 calls
+KS20   op rope               8.1 ms    24 calls
+KS20   op SUM 9063.5 ms, unaccounted 2.1 ms
+KS20   moe a alloc              3.9 ms
+KS20   moe b router matmul      20.3 ms
+KS20   moe c route              4.5 ms
+KS20   moe d gather            58.7 ms
+KS20   moe e gate+up         3256.4 ms
+KS20   moe f activation      2604.9 ms
+KS20   moe g down            1005.1 ms
+KS20   moe h scatter          134.5 ms
+KS20   moe i fold             117.2 ms
+KS20   experts: 908 expert calls, rows min 1 p10 1 p50 5 p90 239 max 486, total 49632; <8 rows: 503 calls 1289 rows; <32: 701 calls 4277 rows; rows left over mod 4: 1380; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=9068ms total=9174ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-875376b78939e3b5f12bb9b6d0be8331
+--- g20-w32-b rep 2 request_ms 8729.4 start_unix_ms 1797782382094 end_unix_ms 1797782390823 tokens 517+1 busy 13.7 GHz 2.47 swap 0 MiB
+KS20 pass=3 rows=517 wall_ms=8624.0 start_unix_ms=1797782382097 end_unix_ms=1797782390721
+KS20   op attention        439.6 ms    24 calls
+KS20   op embed              0.5 ms     1 calls
+KS20   op ffn             7105.0 ms    24 calls
+KS20   op final_norm         0.2 ms     1 calls
+KS20   op lm_head           20.9 ms     1 calls
+KS20   op norm              27.1 ms    48 calls
+KS20   op proj_o           660.9 ms    24 calls
+KS20   op proj_qkv         331.2 ms    24 calls
+KS20   op residual          23.5 ms    48 calls
+KS20   op rope               8.4 ms    24 calls
+KS20   op SUM 8617.4 ms, unaccounted 6.6 ms
+KS20   moe a alloc              3.2 ms
+KS20   moe b router matmul      22.0 ms
+KS20   moe c route              4.6 ms
+KS20   moe d gather            55.7 ms
+KS20   moe e gate+up         3115.3 ms
+KS20   moe f activation      2658.4 ms
+KS20   moe g down             993.8 ms
+KS20   moe h scatter          127.6 ms
+KS20   moe i fold             108.1 ms
+KS20   experts: 906 expert calls, rows min 1 p10 1 p50 6 p90 252 max 488, total 49632; <8 rows: 502 calls 1296 rows; <32: 699 calls 4305 rows; rows left over mod 4: 1412; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=8626ms total=8728ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-9800af6a509dc6dacf7f34963e9ae6f6
+--- g20-w32-b rep 3 request_ms 8688.6 start_unix_ms 1797782393425 end_unix_ms 1797782402113 tokens 517+1 busy 14.0 GHz 2.61 swap 0 MiB
+KS20 pass=4 rows=517 wall_ms=8584.2 start_unix_ms=1797782393428 end_unix_ms=1797782402012
+KS20   op attention        470.0 ms    24 calls
+KS20   op embed              0.1 ms     1 calls
+KS20   op ffn             7233.6 ms    24 calls
+KS20   op final_norm         0.3 ms     1 calls
+KS20   op lm_head           20.8 ms     1 calls
+KS20   op norm              25.8 ms    48 calls
+KS20   op proj_o           303.6 ms    24 calls
+KS20   op proj_qkv         494.5 ms    24 calls
+KS20   op residual          23.7 ms    48 calls
+KS20   op rope               8.1 ms    24 calls
+KS20   op SUM 8580.4 ms, unaccounted 3.9 ms
+KS20   moe a alloc              0.2 ms
+KS20   moe b router matmul      24.1 ms
+KS20   moe c route              4.7 ms
+KS20   moe d gather            53.8 ms
+KS20   moe e gate+up         3150.5 ms
+KS20   moe f activation      2713.2 ms
+KS20   moe g down            1025.0 ms
+KS20   moe h scatter          132.0 ms
+KS20   moe i fold             113.9 ms
+KS20   experts: 907 expert calls, rows min 1 p10 1 p50 5 p90 239 max 485, total 49632; <8 rows: 506 calls 1336 rows; <32: 702 calls 4372 rows; rows left over mod 4: 1412; GMAC 1235.0
+request: POST /v1/chat/completions model=bench status=200 prompt_tokens=517 completion_tokens=1 ttft=8587ms total=8687ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 id=chatcmpl-bf5ab1485daa4a91b693ebd3ef366198
+
+ALL DONE 821 s
+rc 0
+immich_server
+immich_machine_learning
+immich_machine_learning Up 6 days
+immich_redis Up 6 days (healthy)
+immich_postgres Up 6 days
+immich_server Up 6 days
+Sun Dec 20 08:00:05 PST 2026

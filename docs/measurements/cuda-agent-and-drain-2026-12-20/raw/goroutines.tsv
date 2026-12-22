@@ -1,0 +1,3 @@
+run	goroutines_at_exit
+soak-20	53
+soak-60	53

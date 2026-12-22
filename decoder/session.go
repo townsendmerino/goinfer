@@ -7,9 +7,17 @@ import (
 	"time"
 
 	"github.com/townsendmerino/goinfer/constrain"
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
 	"github.com/townsendmerino/goinfer/internal/runtime/specdecode"
 )
+
+// SaveRecurrent copies c's recurrent state for lossless speculative rollback (nil when not checkpointable).
+func (c *KVCache) SaveRecurrent() any { return c.c.SaveRecurrent() }
+func (c *KVCache) RestoreRecurrent(cp any) error {
+	r, _ := cp.(*cpuengine.RecurrentCheckpoint)
+	return c.c.RestoreRecurrent(r)
+}
 
 // Session couples a KVCache with the token sequence currently materialized in
 // it, so successive generations that share a leading token prefix reuse the
