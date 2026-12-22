@@ -8,7 +8,7 @@
     "decoder/modern_dense_wave4_test.go",
     "internal/runtime/families/arch_modern_dense_wave4.go"
   ],
-  "deps_hash": "sha256:8c48ec0706b30bfb7c6f92be1c77ca27db256ddcebd869c8bd4d6cc1312b3567",
+  "deps_hash": "sha256:9b080ba57c19331d3984a9c51266d5f51f344d53bca383b070c969746e6b2a8c",
   "status": "validated",
   "validated_at": "703f6952d",
   "date": "2026-12-21",
