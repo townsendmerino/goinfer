@@ -1001,7 +1001,7 @@ func TestCUDAMTP_bitIdenticalGreedy(t *testing.T) {
 						if err != nil {
 							t.Fatalf("NewMTPSpecWithDrafter: %v", err)
 						}
-						gotS, stS, err := ss.Generate(context.Background(), prompt, decoder.MTPSpecOptions{MaxTokens: maxNew})
+						gotS, stS, err := ss.Generate(context.Background(), prompt, decoder.MTPSpecOptions{MaxTokens: maxNew, DisableAdaptive: true})
 						if err != nil {
 							t.Fatalf("prompt %d mode=%s Generate: %v", pi, mode, err)
 						}
@@ -1113,7 +1113,7 @@ func TestCUDAMTP_plantedBugsCaught(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NewMTPSpecWithDrafter: %v", err)
 			}
-			got, _, err := ss.Generate(context.Background(), prompt, decoder.MTPSpecOptions{MaxTokens: maxNew})
+			got, _, err := ss.Generate(context.Background(), prompt, decoder.MTPSpecOptions{MaxTokens: maxNew, DisableAdaptive: true})
 			if err != nil {
 				t.Fatalf("plant %s Generate: %v", p.name, err)
 			}

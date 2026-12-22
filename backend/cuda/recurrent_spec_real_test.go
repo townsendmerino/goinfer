@@ -717,7 +717,7 @@ func TestCUDAMTP_tier1ABBA(t *testing.T) {
 		prompts[i] = ids
 	}
 
-	runArm := func(useMTP bool) (toks int, secs float64, outs [][]int, totDrafted, totAccepted, totRounds int) {
+	runArm := func(useMTP bool) (toks int, secs float64, outs [][]int, agg decoder.MTPSpecStats) {
 		for _, ids := range prompts {
 			mc.ForgetResidentForTest()
 			var n int
@@ -737,9 +737,14 @@ func TestCUDAMTP_tier1ABBA(t *testing.T) {
 				}
 				n, end = len(out), time.Now()
 				outs = append(outs, out)
-				totDrafted += st.Drafted
-				totAccepted += st.Accepted
-				totRounds += st.Rounds
+				agg.Rounds += st.Rounds
+				agg.Drafted += st.Drafted
+				agg.Accepted += st.Accepted
+				agg.PlainTokens += st.PlainTokens
+				agg.MTPRounds += st.MTPRounds
+				agg.SwitchesToPlain += st.SwitchesToPlain
+				agg.SwitchesToMTP += st.SwitchesToMTP
+				agg.Reprobes += st.Reprobes
 			} else {
 				leave := r.EnterExactAttention()
 				ch, gen := mc.Generate(context.Background(), ids, maxNew, decoder.SamplingParams{})
@@ -763,12 +768,12 @@ func TestCUDAMTP_tier1ABBA(t *testing.T) {
 				secs += end.Sub(first).Seconds()
 			}
 		}
-		return toks, secs, outs, totDrafted, totAccepted, totRounds
+		return toks, secs, outs, agg
 	}
 
 	// Warm-up both arms (also allocates MTP KV + scratch so post-warmup VRAM is measured accurately).
-	_, _, warmPlain, _, _, _ := runArm(false)
-	_, _, warmMTP, wDraft, wAcc, wRounds := runArm(true)
+	_, _, warmPlain, _ := runArm(false)
+	_, _, warmMTP, wSt := runArm(true)
 	for i := range warmPlain {
 		if at := sp2Diverge(warmMTP[i], warmPlain[i]); at >= 0 {
 			t.Fatalf("warmup prompt %d (%s) diverged at token %d (mtp len %d, plain len %d)",
@@ -781,28 +786,30 @@ func TestCUDAMTP_tier1ABBA(t *testing.T) {
 	t.Logf("cuda mtp bench VRAM: total=%.1f MiB free_before_mtp=%.1f MiB free_after_attach=%.1f MiB free_after_warmup=%.1f MiB device_bytes=%.2f MiB (delta_total=%.1f MiB)",
 		mib(int64(totalVRAM)), mib(int64(freeBefore)), mib(int64(freeAfterAttach)), mib(int64(freeAfterWarm)),
 		mib(spec.DeviceBytes()), mib(int64(freeBefore)-int64(freeAfterWarm)))
-	t.Logf("cuda mtp warmup parity PASS: rounds=%d drafted=%d accepted=%d accept_rate=%.1f%%",
-		wRounds, wDraft, wAcc, 100*float64(wAcc)/float64(max(1, wDraft)))
+	t.Logf("cuda mtp warmup parity PASS: rounds=%d drafted=%d accepted=%d accept_rate=%.1f%% plain_toks=%d sw_plain=%d sw_mtp=%d reprobes=%d",
+		wSt.Rounds, wSt.Drafted, wSt.Accepted, 100*float64(wSt.Accepted)/float64(max(1, wSt.Drafted)),
+		wSt.PlainTokens, wSt.SwitchesToPlain, wSt.SwitchesToMTP, wSt.Reprobes)
 
 	var ratios []float64
 	wins := 0
-	var sumDraft, sumAcc, sumRounds int
+	var sumSt decoder.MTPSpecStats
 	for i := range pairs {
 		cell, why := sp2Cell()
 		if why != "" {
 			t.Fatalf("VOID at pair %d (%s): %v", i, why, cell)
 		}
-		var pt, mt, d, acc, rnd int
+		var pt, mt int
 		var ps, ms float64
 		var po, mo [][]int
+		var st decoder.MTPSpecStats
 		order := "AB"
 		if i%2 == 0 {
-			pt, ps, po, _, _, _ = runArm(false)
-			mt, ms, mo, d, acc, rnd = runArm(true)
+			pt, ps, po, _ = runArm(false)
+			mt, ms, mo, st = runArm(true)
 		} else {
 			order = "BA"
-			mt, ms, mo, d, acc, rnd = runArm(true)
-			pt, ps, po, _, _, _ = runArm(false)
+			mt, ms, mo, st = runArm(true)
+			pt, ps, po, _ = runArm(false)
 		}
 		for k := range po {
 			if at := sp2Diverge(mo[k], po[k]); at >= 0 {
@@ -817,16 +824,22 @@ func TestCUDAMTP_tier1ABBA(t *testing.T) {
 		if ratio > 1.0 {
 			wins++
 		}
-		sumDraft += d
-		sumAcc += acc
-		sumRounds += rnd
-		t.Logf("pair %2d (%s) load=%.2f: plain=%.2f tok/s (%d tok / %.3fs) | mtp=%.2f tok/s (%d tok / %.3fs) | ratio=%.4fx | accept=%d/%d (%.1f%%)",
-			i+1, order, cell["loadavg"], plainTPS, pt, ps, mtpTPS, mt, ms, ratio, acc, d, 100*float64(acc)/float64(max(1, d)))
+		sumSt.Drafted += st.Drafted
+		sumSt.Accepted += st.Accepted
+		sumSt.Rounds += st.Rounds
+		sumSt.PlainTokens += st.PlainTokens
+		sumSt.MTPRounds += st.MTPRounds
+		sumSt.SwitchesToPlain += st.SwitchesToPlain
+		sumSt.SwitchesToMTP += st.SwitchesToMTP
+		sumSt.Reprobes += st.Reprobes
+		t.Logf("pair %2d (%s) load=%.2f: plain=%.2f tok/s (%d tok / %.3fs) | mtp=%.2f tok/s (%d tok / %.3fs) | ratio=%.4fx | accept=%d/%d (%.1f%%) | plain_toks=%d sw_plain=%d sw_mtp=%d reprobes=%d",
+			i+1, order, cell["loadavg"], plainTPS, pt, ps, mtpTPS, mt, ms, ratio, st.Accepted, st.Drafted, 100*float64(st.Accepted)/float64(max(1, st.Drafted)),
+			st.PlainTokens, st.SwitchesToPlain, st.SwitchesToMTP, st.Reprobes)
 	}
 
 	med := sp2Median(ratios)
 	q1, q3 := sp2Quartiles(ratios)
-	accRate := 100 * float64(sumAcc) / float64(max(1, sumDraft))
+	accRate := 100 * float64(sumSt.Accepted) / float64(max(1, sumSt.Drafted))
 	verdict := "NEGATIVE RECORD (< 1.01x)"
 	switch {
 	case med >= 1.05 && wins >= 9:
@@ -834,7 +847,9 @@ func TestCUDAMTP_tier1ABBA(t *testing.T) {
 	case med >= 1.01:
 		verdict = "AMBIGUOUS -> PARK ([1.01x, 1.05x) or < 9/10 pairs)"
 	}
-	t.Logf("cuda mtp summary: model=%s quant=%s kv=%s median=%.4fx (IQR %.4fx..%.4fx) wins=%d/%d accept=%d/%d (%.1f%%, %.2f tok/round) vram_delta=%.1f MiB -> %s",
-		filepath.Base(modelPath), quant, kvPrec, med, q1, q3, wins, pairs, sumAcc, sumDraft, accRate,
-		float64(sumRounds+sumAcc)/float64(max(1, sumRounds)), mib(int64(freeBefore)-int64(freeAfterWarm)), verdict)
+	t.Logf("cuda mtp summary: model=%s quant=%s kv=%s median=%.4fx (IQR %.4fx..%.4fx) wins=%d/%d accept=%d/%d (%.1f%%, %.2f tok/round) plain_toks=%d sw_plain=%d sw_mtp=%d reprobes=%d vram_delta=%.1f MiB -> %s",
+		filepath.Base(modelPath), quant, kvPrec, med, q1, q3, wins, pairs, sumSt.Accepted, sumSt.Drafted, accRate,
+		float64(sumSt.Rounds+sumSt.Accepted)/float64(max(1, sumSt.Rounds)),
+		sumSt.PlainTokens, sumSt.SwitchesToPlain, sumSt.SwitchesToMTP, sumSt.Reprobes,
+		mib(int64(freeBefore)-int64(freeAfterWarm)), verdict)
 }
