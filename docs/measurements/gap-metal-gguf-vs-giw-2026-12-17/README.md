@@ -2,6 +2,9 @@
 
 Parent analysis: [`../../competitor-gap-analysis-2026-12-17.md`](../../competitor-gap-analysis-2026-12-17.md) (`N2` and `N1`).
 
+**Decision, 2026-12-21:** Metal keeps the int4 sidecar as its default for a Q4_K `.gguf`. Direct loading was the default from
+2026-12-18 to 2026-12-21 and is now chosen with `--quant q4k --direct-load`; it decodes and reads prompts slower than the sidecar.
+
 ## Pre-Registration & Protocol
 
 1. **Part A (`N2`: Metal `-direct-load -quant q4k` vs. `.giw` `-quant int4`):** Evaluates the storage, startup, memory, and throughput trade-off on an Apple M1 Pro (8 cores, 16 GB unified memory, Metal) between direct GGUF loading (`-direct-load -quant q4k`, zero extra disk, using the `ON-6` in-place `Weights.GGUF` slices) and a precompiled `.int4.metal.v19.giw` sidecar (`-quant int4`, +1,155.4 MiB disk on 1.5B).
