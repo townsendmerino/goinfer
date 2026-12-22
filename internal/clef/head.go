@@ -33,14 +33,16 @@ import (
 	"github.com/townsendmerino/aikit/v2/safetensors"
 )
 
-// HeadConfig is joint_head_config.json. Every key is required and no other key is accepted.
+// HeadConfig is joint_head_config.json. The six dimension keys are required; dropout is optional (Clef 2 carries it,
+// inert at inference). No other key is accepted.
 type HeadConfig struct {
-	HiddenSize    int `json:"hidden_size"`
-	Width         int `json:"width"`
-	RoutingLayers int `json:"routing_layers"`
-	Layers        int `json:"layers"`
-	Heads         int `json:"heads"`
-	Feedforward   int `json:"feedforward"`
+	HiddenSize    int     `json:"hidden_size"`
+	Width         int     `json:"width"`
+	RoutingLayers int     `json:"routing_layers"`
+	Layers        int     `json:"layers"`
+	Heads         int     `json:"heads"`
+	Feedforward   int     `json:"feedforward"`
+	Dropout       float64 `json:"dropout"`
 }
 
 type layerNorm struct{ w, b []float32 }
@@ -92,15 +94,21 @@ func LoadHead(dir string) (*Head, error) {
 		return nil, fmt.Errorf("clef: joint_head_config.json: %w", err)
 	}
 	var keys map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &keys); err != nil || len(keys) != 6 {
-		return nil, fmt.Errorf("clef: joint_head_config.json must carry exactly hidden_size, width, routing_layers, layers, heads and feedforward")
+	if err := json.Unmarshal(raw, &keys); err != nil {
+		return nil, fmt.Errorf("clef: joint_head_config.json: %w", err)
+	}
+	for _, req := range []string{"hidden_size", "width", "routing_layers", "layers", "heads", "feedforward"} {
+		if _, ok := keys[req]; !ok {
+			return nil, fmt.Errorf("clef: joint_head_config.json must carry hidden_size, width, routing_layers, layers, heads and feedforward (missing %q)", req)
+		}
 	}
 	const (
 		maxClefLayers = 256
 		maxClefDim    = 1 << 16
 	)
 	if cfg.HiddenSize <= 0 || cfg.Width <= 0 || cfg.RoutingLayers <= 0 || cfg.Layers <= 0 || cfg.Heads <= 0 || cfg.Feedforward <= 0 || cfg.Width%cfg.Heads != 0 ||
-		cfg.RoutingLayers > maxClefLayers || cfg.Layers > maxClefLayers || cfg.HiddenSize > maxClefDim || cfg.Width > maxClefDim || cfg.Feedforward > maxClefDim {
+		cfg.RoutingLayers > maxClefLayers || cfg.Layers > maxClefLayers || cfg.HiddenSize > maxClefDim || cfg.Width > maxClefDim || cfg.Feedforward > maxClefDim ||
+		math.IsNaN(cfg.Dropout) || math.IsInf(cfg.Dropout, 0) || cfg.Dropout < 0 || cfg.Dropout >= 1 {
 		return nil, fmt.Errorf("clef: joint_head_config.json has out-of-range dimensions or width not divisible by heads: %+v", cfg)
 	}
 	st, err := safetensors.OpenSafetensorsMmap(filepath.Join(dir, "joint_head.safetensors"))

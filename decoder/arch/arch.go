@@ -1,6 +1,8 @@
 package arch
 
 import (
+	"cmp"
+
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
 	"github.com/townsendmerino/goinfer/internal/runtime/rope"
@@ -105,7 +107,8 @@ type Architecture struct {
 	QKPairs bool
 	// RoPEZeroTail selects zero-tail partial RoPE (lfm3): the first RotaryDim/2 frequencies follow the full HeadDim
 	// progression and the remaining HeadDim/2 - RotaryDim/2 entries are zero, leaving pairs (i, i+HeadDim/2) unrotated.
-	RoPEZeroTail bool
+	RoPEZeroTail  bool
+	Bidirectional bool // true when config sets is_causal=false (e.g. Nemotron 3.5 Decision 8B): full non-causal prompt attention.
 
 	// Precomputed inverse-frequency tables (base + scaling baked in), built by
 	// finalizeRoPE at resolve time so the forward pass never recomputes pow/scaling
@@ -207,6 +210,12 @@ type Architecture struct {
 	// hyper-connections, Gated DeltaNet + QSA block-sparse attention, SparseMoE, and optional PLE n-gram layers.
 	Qwen4     *archparts.Qwen4Params
 	Qwen4Head *archparts.Qwen4HeadWeights
+}
+
+// PostEps is the epsilon of the sandwich norms on a sublayer's output (post-attention, post-MLP): PostNormEps, else
+// normEps, as the program emits them.
+func (a *Architecture) PostEps(normEps float32) float32 {
+	return cmp.Or(float32(a.PostNormEps), normEps)
 }
 
 // ApplyEmbedScaleNorm applies any embedding scale (EffectiveEmbedScale) and optional post-scale RMSNorm (EmbedNorm) to h.

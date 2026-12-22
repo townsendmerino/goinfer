@@ -73,8 +73,12 @@ Other systems load as before; none is measured. The measurements and gates are i
 
 ## One version
 
-A `.giw` is a cache of its source, so the format has **one version at a time**. This build writes weights format
-**v19** in bundle frame **v3**, and reads only those. There is no compatibility window in either direction.
+A `.giw` bundle and a `.giw-kv` session snapshot are disposable caches of a source checkpoint or conversation, so each
+format has **one version at a time** — this build writes and reads `.giw` weights format **v19** in bundle frame **v3**
+and `.giw-kv` format **v4**, with no backward- or forward-compatibility window. Any other version is rejected on its
+header (`*decoder.SerializeError` / `*decoder.SnapshotError`): a sidecar beside a source checkpoint rebuilds itself once,
+a stale `.giw-kv` snapshot falls back to a cold prefill, and a standalone or embedded `.giw` without a source must be
+rebuilt with `cmd/prequant`.
 
 - **A sidecar rebuilds itself.** A sidecar from another version fails its freshness check on the first load (the
   reader refuses it on its header, before reading the rest of the file) and is transcoded again from the source

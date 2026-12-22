@@ -26,6 +26,8 @@ type mlaParams struct {
 	nH, qLoRA, rank, qkNope, qkRope, vHead int
 	qkHead, latDim                         int
 	interleave                             bool
+	gateHeadWise                           bool
+	hasGate                                bool
 	attnScale, ropeScale                   float32
 }
 
@@ -35,6 +37,8 @@ type mlaLayer struct {
 	qW, qS                     Buffer // the direct q projection (qLoRA == 0, V2-Lite)
 	kvAW, kvAS, kvANorm        Buffer // the KV down-projection [latDim, H] and the latent's norm
 	wuk, wuv                   Buffer // f32 [nH, rank, qkNope] (W_UK transposed) and [nH, vHead, rank]
+	gW, gS, uVHead             Buffer // optional Bailing Hybrid sigmoid output gate (gRows > 0)
+	gRows                      int
 	oW, oS                     Buffer // the output projection [H, nH*vHead]
 }
 
@@ -48,6 +52,10 @@ func buildMLA(m residentModel, nH, H int) (*mlaParams, error) {
 	interleave, attnScale, ropeScale := spec.RopeInterleave, spec.AttnScale, spec.RopeScale
 	p := &mlaParams{nH: nH, qLoRA: qLoRA, rank: kvLoRA, qkNope: qkNope, qkRope: qkRope, vHead: vHead, interleave: interleave,
 		attnScale: float32(attnScale), ropeScale: float32(ropeScale)}
+	if a := m.Weights().Arch.MLA; a != nil && a.GateGranularity != "" {
+		p.hasGate = true
+		p.gateHeadWise = a.GateGranularity == "head_wise"
+	}
 	p.qkHead, p.latDim = qkNope+qkRope, kvLoRA+qkRope
 	switch {
 	case p.rank < 1 || p.rank > 1024:
@@ -129,6 +137,16 @@ func buildMLALayer(d *Device, m residentModel, alias *weightAlias, l, H int, p *
 		}
 	}
 	L.wuk, L.wuv = NewBufferFloatsOn(mem.LineDense, d, wuk), NewBufferFloatsOn(mem.LineDense, d, wuv)
+	if mw := m.Weights().Layers[l].MLA; mw != nil && len(mw.GProj) > 0 {
+		L.gRows = len(mw.GProj) / H
+		if L.gRows > p.nH*p.qkHead {
+			return nil, fmt.Errorf("metal: layer %d: MLA g_proj rows %d > q scratch %d", l, L.gRows, p.nH*p.qkHead)
+		}
+		if L.gW, L.gS, err = int8Proj(d, mw.GProj, L.gRows, H, "g_proj", l); err != nil {
+			return nil, err
+		}
+		L.uVHead = NewBufferU32On(mem.LineDense, d, uint32(p.vHead))
+	}
 	return L, nil
 }
 
@@ -165,6 +183,14 @@ func (r *resident) encodeMLACore(e *Encoder, l int, L *residLayer, uPos, uRopePo
 	e.Dispatch(r.pMlaQRope, p.nH*(p.qkRope/2), 64, s.q, s.invf, s.qAbs, s.uQRope, uRopePos, s.uRopeScale)
 	e.Dispatch(r.pMlaAttn, p.nH*128, 128, s.qAbs, r.kc[l].At(0), s.wsum, s.uAttn, uNKeys, s.uScale, r.kvKT(l))
 	e.Dispatch(r.pMlaHeadMV, p.nH*p.vHead*32, 256, s.wsum, M.wuv, s.ctx, s.uLift)
+	if M.gRows > 0 {
+		e.Dispatch(r.pGemvW8, M.gRows*32, 32, r.aq, r.aSc, M.gW, M.gS, s.q, r.uH)
+		if p.gateHeadWise {
+			e.Dispatch(r.pAttnGateHead, p.nH*p.vHead, 256, s.ctx, s.q, s.uOK, M.uVHead)
+		} else {
+			e.Dispatch(r.pDnAttnGate, p.nH*p.vHead, 256, s.ctx, s.q, s.uOK)
+		}
+	}
 	e.Dispatch(r.pQv, 256, 256, s.ctx, s.ctxQ, s.ctxSc, s.uOK)
 	e.Dispatch(r.pGemvW8, r.H*32, 32, s.ctxQ, s.ctxSc, M.oW, M.oS, r.dO, s.uOK)
 }

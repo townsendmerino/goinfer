@@ -1,0 +1,43 @@
+== g20-w32-prof-2 prefill gens all: wall 8.585 s over 1 windows (1 tokens: 8584.57 ms each), running goroutines 16.75 on average, CPU 143.79 s, idle below 32: 48% of 32 threads; 118241 goroutines started, 14149 samples
+  wall share by goroutines running: 0: 0.0% | 1: 35.2% | 2-7: 4.1% | 8-15: 5.2% | 16-31: 22.7% | 9+: 32.7%
+  sample scale 1.016 (1 = the samples and the trace agree on CPU time); wall with nothing running 3.4 ms
+  operation                                  wall s  wall%  ms/token    CPU s mean run p50 n
+  matmul: int4 weights                        5.021  58.5%   5021.31   130.22     25.9    32
+  moe: expert activation (gptOssExpertAct)    2.586  30.1%   2586.31     2.59      1.0     1
+  fan-out start and stop                      0.699   8.1%    698.79     1.42      2.0     4
+  attn: K.Q product (reads K)                 0.241   2.8%    240.78     3.85     16.0    16
+  moe: gather, scatter, down bias             0.132   1.5%    132.11     0.13      1.0     1
+  attn: P.V product (reads V)                 0.107   1.2%    107.27     1.69     15.7    16
+  matmul: quantize the activations            0.103   1.2%    103.30     0.49      4.7     8
+  attn: rest                                  0.069   0.8%     69.23     1.08     15.6    16
+  moe: fold (gptOssAccum)                     0.061   0.7%     60.97     0.06      1.0     1
+  the trace itself                            0.055   0.6%     54.56     0.22      4.1    25
+  sum of the operations' wall 9.232 s (108% of the windows)
+== g20-w32-prof-3 prefill gens all: wall 8.438 s over 1 windows (1 tokens: 8437.84 ms each), running goroutines 16.20 on average, CPU 136.72 s, idle below 32: 49% of 32 threads; 118457 goroutines started, 13466 samples
+  wall share by goroutines running: 0: 0.0% | 1: 36.8% | 2-7: 4.3% | 8-15: 5.4% | 16-31: 22.4% | 9+: 31.2%
+  sample scale 1.015 (1 = the samples and the trace agree on CPU time); wall with nothing running 3.7 ms
+  operation                                  wall s  wall%  ms/token    CPU s mean run p50 n
+  matmul: int4 weights                        4.784  56.7%   4783.99   122.74     25.7    32
+  moe: expert activation (gptOssExpertAct)    2.746  32.5%   2746.35     2.75      1.0     1
+  fan-out start and stop                      0.751   8.9%    751.48     1.53      2.0     3
+  attn: K.Q product (reads K)                 0.246   2.9%    245.91     3.94     16.0    16
+  moe: gather, scatter, down bias             0.173   2.0%    172.60     0.17      1.0     1
+  matmul: quantize the activations            0.102   1.2%    102.03     0.69      6.8     9
+  attn: P.V product (reads V)                 0.099   1.2%     98.95     1.58     16.0    16
+  moe: fold (gptOssAccum)                     0.081   1.0%     81.22     0.08      1.0     1
+  attn: rest                                  0.069   0.8%     69.17     1.11     16.0    16
+  sum of the operations' wall 9.256 s (110% of the windows)
+== g20-w12-prof-2 prefill gens all: wall 6.023 s over 1 windows (1 tokens: 6022.53 ms each), running goroutines 7.35 on average, CPU 44.26 s, idle below 12: 39% of 12 threads; 45635 goroutines started, 4431 samples
+  wall share by goroutines running: 0: 0.0% | 1: 34.8% | 2-7: 8.2% | 8-15: 57.0% | 16-31: 0.0% | 9+: 0.0%
+  sample scale 0.999 (1 = the samples and the trace agree on CPU time); wall with nothing running 2.2 ms
+  operation                                  wall s  wall%  ms/token    CPU s mean run p50 n
+  matmul: int4 weights                        3.491  58.0%   3490.51    36.10     10.3    12
+  moe: expert activation (gptOssExpertAct)    1.738  28.9%   1738.13     1.75      1.0     1
+  attn: K.Q product (reads K)                 0.194   3.2%    194.29     2.32     11.9    12
+  fan-out start and stop                      0.152   2.5%    152.12     0.41      2.7     4
+  attn: P.V product (reads V)                 0.117   1.9%    116.54     1.40     12.0    12
+  moe: fold (gptOssAccum)                     0.110   1.8%    109.88     0.11      1.0     1
+  moe: gather, scatter, down bias             0.110   1.8%    109.88     0.11      1.0     1
+  attn: rest                                  0.061   1.0%     60.84     0.73     12.0    12
+  attn: softmax exp                           0.032   0.5%     32.47     0.39     12.0    12
+  sum of the operations' wall 6.136 s (102% of the windows)

@@ -588,7 +588,7 @@ func (ps *prefillPass) attnBlock(l int, L *residLayer) {
 	// residual epilogue.
 	if aw.OutMode == program.OutPostNormResidual {
 		ps.gemmAttn(e, ps.Mpad, ps.H, ps.ctxF, L.oW, L.oS, ps.normF, ps.uM, ps.uH, lu.uQDim, ps.dummyBias, ps.m0)
-		e.Dispatch(pf.pRms, ps.M*tgReduceNorm, tgReduceNorm, ps.normF, L.postAttnNorm, ps.normF, ps.uH, r.uEps, r.uAddOne)
+		e.Dispatch(pf.pRms, ps.M*tgReduceNorm, tgReduceNorm, ps.normF, L.postAttnNorm, ps.normF, ps.uH, r.uPostEps, r.uAddOne)
 		if ps.uResidInv != (Buffer{}) {
 			e.Dispatch(pf.pResScaled, ps.M*ps.H, 256, ps.xF, ps.normF, ps.uResidInv)
 		} else {
@@ -608,7 +608,7 @@ func (ps *prefillPass) moeBlock(l int, L *residLayer) bool {
 	r, pf := ps.r, ps.pf
 	fw := &L.walk.FFN
 	normW, _ := r.ffnNormWeights(L, fw.InputNorm.Slot)
-	if r.knobValue("GOINFER_MOE_EXPERT_MAJOR") == "0" {
+	if r.moe.isNemotron || r.moe.isLlama4 || r.knobValue("GOINFER_MOE_EXPERT_MAJOR") == "0" {
 		// Fallback to row-by-row path for A/B testing
 		for m := range ps.M {
 			row := ps.xF.At(m * ps.H * 2)
@@ -809,7 +809,7 @@ func (ps *prefillPass) ffnBlock(L *residLayer) {
 	// down-proj, same plain-vs-sandwich split as o-proj above.
 	if fw.OutMode == program.OutPostNormResidual {
 		ps.gemm(e, ps.Mpad, ps.H, ps.dqF, L.dW, L.dS, ps.normF, ps.uM, ps.uH, uFI, ps.dummyBias, ps.m0)
-		e.Dispatch(pf.pRms, ps.M*tgReduceNorm, tgReduceNorm, ps.normF, L.postMLPNorm, ps.normF, ps.uH, r.uEps, r.uAddOne)
+		e.Dispatch(pf.pRms, ps.M*tgReduceNorm, tgReduceNorm, ps.normF, L.postMLPNorm, ps.normF, ps.uH, r.uPostEps, r.uAddOne)
 		if ps.uResidInv != (Buffer{}) {
 			e.Dispatch(pf.pResScaled, ps.M*ps.H, 256, ps.xF, ps.normF, ps.uResidInv)
 		} else {
@@ -885,6 +885,8 @@ func (ps *prefillPass) layers() bool {
 				ps.pleBlock(l, L)
 			case stepLayerScale:
 				ps.layerScaleBlock(L)
+			case stepLoopNorm:
+				ps.e.Dispatch(ps.pf.pRms, ps.M*tgReduceNorm, tgReduceNorm, ps.xF, ps.r.finalNorm, ps.xF, ps.uH, ps.uEpsX, ps.r.uAddOne)
 			default:
 				panic(fmt.Sprintf("metal: the batched prefill has no block for the %v step, and prefillStepsDecline admits none", st))
 			}
@@ -935,17 +937,7 @@ func (ps *prefillPass) lastRowLogits() []float32 {
 
 	out := make([]float32, ps.V)
 	copy(out, r.logits.Floats()[:ps.V])
-	// Gemma's final-logit softcap: finalizeLogits (the decode path's entry point) applies it to r.logitsHost, but
-	// this pass copies straight out of r.logits into a fresh slice and returns before finalizeLogits runs, so it
-	// is applied here too. softcapParallel is a no-op for a non-softcapped family (0).
-	if r.finalSoftcap > 0 {
-		softcapParallel(out, r.finalSoftcap)
-	}
-	// Cohere's logit scale (FeatLogitScale), as finalizeLogits applies it for decode.
-	if r.logitScale != 0 && r.logitScale != 1 {
-		for i, v := range out {
-			out[i] = v * r.logitScale
-		}
-	}
+	// This pass copies straight out of r.logits and returns before finalizeLogits runs, so the logit transforms are applied here.
+	r.transformLogits(out)
 	return out
 }

@@ -18,7 +18,7 @@ var AllKernels = mslPrelude + AttnScoreMSL + KVRowMSL + "\n" +
 	decodeNorm + decodeGemvW8A8 + decodeGemvW4A8 + decodeGemvRows + decodeGemvW4A8Epilogue + decodeGemvW4F16 + decodeQ4K +
 	decodeHead + decodeRopeKV + decodeAttention + decodeAttentionFABlk + decodeAttentionI8 + decodeMLP + decodeLoRA +
 	decodeQKNormCopy +
-	MoeKernels + Gemma4MoeKernels + DeltaNetKernels + GumbelMSLKernels + MoeBatchKernels + MambaKernels + MLAKernels
+	MoeKernels + Gemma4MoeKernels + DeltaNetKernels + KDAKernels + GumbelMSLKernels + MoeBatchKernels + MambaKernels + MLAKernels
 
 // mslPrelude opens AllKernels and PrefillKernels.
 const mslPrelude = "\n#include <metal_stdlib>\nusing namespace metal;\n"

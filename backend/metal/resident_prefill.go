@@ -417,6 +417,14 @@ func (a *metalResident) PrefillMRoPEDeepstackLast(ctx context.Context, embedding
 // are on by owner decision after the real-checkpoint gates. Tests set them.
 var metalMRoPEPrefillOn, metalDeepstackPrefillOn = true, true
 
+// HybridMRoPEPrefill satisfies decoder.ResidentHybridMRoPEPrefill: for a dense Gated-DeltaNet hybrid (Qwen3.5+),
+// PrefillMRoPELast builds the recurrent state itself (batchedPrefill runs the DeltaNet recurrence over the spliced rows
+// and rotates the full-attention layers by the m-RoPE positions). Hybrids with MoE layers stay on the CPU prefill.
+func (a *metalResident) HybridMRoPEPrefill() bool {
+	return metalMRoPEPrefillOn && a.r.dnet != nil && a.r.mropeAxis != (Buffer{}) &&
+		a.r.prefillOK && a.r.moe == nil && a.r.g4moe == nil && a.r.ink == nil && a.r.q4 == nil
+}
+
 func (a *metalResident) prefillMRoPE(ctx context.Context, embeddings [][]float32, startPos int, mropePos [][3]int, deep *prefillDeep) ([]float32, error) {
 	if e := ctx.Err(); e != nil {
 		return nil, e

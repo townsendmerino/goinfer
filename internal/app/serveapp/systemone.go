@@ -39,6 +39,14 @@ func (s *server) handleSystemOne(w http.ResponseWriter, r *http.Request) {
 		s.withModel(w, req.Model, func(lm *loadedModel) { s.serveClef(w, r, lm, body, req.Questions) })
 		return
 	}
+	if s.isClairicModel(req.Model) {
+		s.withModel(w, req.Model, func(lm *loadedModel) { s.serveClairic(w, r, lm, body) })
+		return
+	}
+	if s.isNemotronDecisionModel(req.Model) {
+		s.withModel(w, req.Model, func(lm *loadedModel) { s.serveNemotronDecision(w, r, lm, body, req.Questions) })
+		return
+	}
 	items, err := systemone.ParseRequest(req.State, req.Questions)
 	if err != nil {
 		writeErr(w, http.StatusUnprocessableEntity, err.Error())

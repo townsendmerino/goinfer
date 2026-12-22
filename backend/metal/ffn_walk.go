@@ -23,7 +23,7 @@ const (
 // ffnWalks reports whether encodeFFNWalk emits step st from its operations.
 func ffnWalks(st layerStep) bool {
 	switch st {
-	case stepDenseFFN, stepNonGatedFFN, stepMoE, stepGemma4MoE, stepPLE, stepLayerScale:
+	case stepDenseFFN, stepNonGatedFFN, stepMoE, stepGemma4MoE, stepPLE, stepLayerScale, stepLoopNorm:
 		return true
 	}
 	return false
@@ -61,6 +61,14 @@ func (r *resident) checkFFNWalk(L *residLayer, sp stepSpan, ops []program.Op) er
 			return fmt.Errorf("the %v step's layer did not read an output scalar at build", st)
 		}
 		return nil
+	case stepLoopNorm:
+		if len(ops) != 1 || ops[0].Kind != program.OpNorm || ops[0].Norm.Slot != program.SlotFinal || sp.Parallel {
+			return fmt.Errorf("the %v step has %d operations (parallel %v), want 1 OpNorm(SlotFinal)", st, len(ops), sp.Parallel)
+		}
+		if !L.loopNorm {
+			return fmt.Errorf("the %v step's layer has no inter-loop FinalNorm", st)
+		}
+		return nil
 	}
 	fw, err := program.DecodeFFNSublayer(st, ops, sp.Parallel)
 	if err != nil {
@@ -95,11 +103,17 @@ func (r *resident) checkFFNWalk(L *residLayer, sp stepSpan, ops []program.Op) er
 		if fw.InputMode != program.FFNInNorm || fw.InputNorm.Form != program.NormRMS {
 			return fmt.Errorf("the %v step's input norm has form %v, want RMSNorm", st, fw.InputNorm.Form)
 		}
-		if fw.FFN.Form != program.FfnMoE && fw.FFN.Form != program.FfnGptOss {
-			return fmt.Errorf("the %v step's FFN form is %v, want MoE or gpt-oss MoE", st, fw.FFN.Form)
+		if fw.FFN.Form != program.FfnMoE && fw.FFN.Form != program.FfnGptOss && fw.FFN.Form != program.FfnNemotronMoE && fw.FFN.Form != program.FfnLlama4MoE {
+			return fmt.Errorf("the %v step's FFN form is %v, want MoE, gpt-oss MoE, Nemotron MoE, or Llama 4 MoE", st, fw.FFN.Form)
 		}
 		if (fw.FFN.Form == program.FfnGptOss) != r.moe.isGptOss {
 			return fmt.Errorf("the %v step's FFN form is %v, and the build's gpt-oss router is %v", st, fw.FFN.Form, r.moe.isGptOss)
+		}
+		if (fw.FFN.Form == program.FfnNemotronMoE) != r.moe.isNemotron {
+			return fmt.Errorf("the %v step's FFN form is %v, and the build's Nemotron MoE flag is %v", st, fw.FFN.Form, r.moe.isNemotron)
+		}
+		if (fw.FFN.Form == program.FfnLlama4MoE) != r.moe.isLlama4 {
+			return fmt.Errorf("the %v step's FFN form is %v, and the build's Llama 4 MoE flag is %v", st, fw.FFN.Form, r.moe.isLlama4)
 		}
 		if fw.OutMode != program.OutFusedResidual {
 			return fmt.Errorf("the %v step's output mode is %d, want fused residual", st, fw.OutMode)
@@ -194,6 +208,10 @@ func (r *resident) emitFFNNorm(e *Encoder, n *program.NormParams, x, w, bias, mq
 
 // encodeFFNWalk emits layer l's FFN or tail step st from its operations ops, which checkFFNWalk admitted, on residual x.
 func (r *resident) encodeFFNWalk(e *Encoder, st layerStep, l int, L *residLayer, ops []program.Op, x Buffer) {
+	if st == stepLoopNorm {
+		e.Dispatch(r.pRmsF32, tgReduceNorm, tgReduceNorm, x, r.finalNorm, r.uH, r.uEps, r.uAddOne)
+		return
+	}
 	if st == stepMoE && L.moe.pool != nil {
 		e.FinishEncoding()
 		panic("metal: encodeFFNWalk reached a paged MoE layer — route through forwardLogitsMoEPaged instead")
@@ -223,11 +241,11 @@ func (r *resident) encodeFFNWalk(e *Encoder, st layerStep, l int, L *residLayer,
 				continue
 			}
 			if ffnWalkPlantForTest != ffnWalkPlantDropPostNorm {
-				e.Dispatch(r.pRmsF32, tgReduceNorm, tgReduceNorm, r.dO, L.postMLPNorm, r.uH, r.uEps, r.uAddOne)
+				e.Dispatch(r.pRmsF32, tgReduceNorm, tgReduceNorm, r.dO, L.postMLPNorm, r.uH, r.uPostEps, r.uAddOne)
 			}
 		case program.OpFFN:
 			switch o.FFN.Form {
-			case program.FfnMoE, program.FfnGptOss:
+			case program.FfnMoE, program.FfnGptOss, program.FfnNemotronMoE, program.FfnLlama4MoE:
 				r.encodeMoERouteForForm(e, L, o.FFN.Form)
 				r.encodeMoEExperts(e, L, x)
 				if r.moeCap.idx != (Buffer{}) {

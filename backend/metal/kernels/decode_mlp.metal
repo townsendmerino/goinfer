@@ -76,6 +76,35 @@ kernel void swiglu_quant(device const float* g[[buffer(0)]], device const float*
         for(uint i=(I4w<<2u)+tid;i<I;i+=tgs){ float s=glu_act_pinned(g[i],act)*u[i]; dq[i]=char(clamp(int(round(s*inv)),-127,127)); }
     }
 }
+// swiglu_quant_llama4: Llama 4 MoE expert activation+quant. Llama 4 scales the expert's INPUT by
+// w = rWgt[slot] (sigmoid of router logit); by linearity of gate_proj and up_proj, gate(w*h) = w*gate(h)
+// and up(w*h) = w*up(h), so scaling g and u by w before SiLU(g)*u equals expert(w*h) with output weight 1.
+kernel void swiglu_quant_llama4(device const float* g[[buffer(0)]], device const float* u[[buffer(1)]],
+    device char* dq[[buffer(2)]], device float* ds[[buffer(3)]], constant uint& I[[buffer(4)]],
+    device const float* rWgt[[buffer(5)]], constant uint& slot[[buffer(6)]],
+    uint tid[[thread_position_in_threadgroup]], uint tgs[[threads_per_threadgroup]]) {
+    threadgroup float red[256];
+    float w = rWgt[slot];
+    float mx = 0;
+    for (uint i = tid; i < I; i += tgs) {
+        float gw = w * g[i];
+        float s = (gw / (1.0f + exp(-gw))) * (w * u[i]);
+        mx = max(mx, fabs(s));
+    }
+    mx = simd_max(mx);
+    uint sgid = tid >> 5u, lane = tid & 31u;
+    if (lane == 0) red[sgid] = mx;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    uint nsg = tgs >> 5u;
+    if (tid == 0) { float v = red[0]; for (uint k = 1; k < nsg; k++) v = max(v, red[k]); red[0] = v; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float sc = red[0] / 127.0f; if (sc == 0) sc = 1; if (tid == 0) ds[0] = sc; float inv = 1 / sc;
+    for (uint i = tid; i < I; i += tgs) {
+        float gw = w * g[i];
+        float s = (gw / (1.0f + exp(-gw))) * (w * u[i]);
+        dq[i] = char(clamp(int(round(s * inv)), -127, 127));
+    }
+}
 // swiglu_f32: swiglu_quant's activation with no quantization (the q4k lane's down-projection input), grid = I.
 kernel void swiglu_f32(device const float* g[[buffer(0)]], device const float* u[[buffer(1)]],
     device float* out[[buffer(2)]], constant uint& I[[buffer(3)]], constant uint& act[[buffer(4)]],

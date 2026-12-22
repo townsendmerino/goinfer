@@ -39,6 +39,13 @@ func graniteDenseArchitecture(cfg *Config) (*darch.Architecture, *archparts.Tens
 	if embedScale == 0 {
 		embedScale = 1
 	}
+	var graniteParams *archparts.GraniteParams
+	if cfg.ResidualMultiplier != 0 && cfg.ResidualMultiplier != 1 {
+		graniteParams = &archparts.GraniteParams{
+			EmbMul:   float32(embedScale),
+			ResidMul: float32(cfg.ResidualMultiplier),
+		}
+	}
 	return &darch.Architecture{
 		Name:            "granite",
 		HiddenDim:       cfg.HiddenDim,
@@ -62,6 +69,7 @@ func graniteDenseArchitecture(cfg *Config) (*darch.Architecture, *archparts.Tens
 		RotaryDim:       0, // full rotary
 		EmbedScale:      embedScale,
 		LogitScale:      logitScale,
+		Granite:         graniteParams,
 		TiedLMHead:      false, // finalized from lm_head.weight presence at load; all three released sizes are untied
 	}, &LlamaTensorSchema, nil
 }

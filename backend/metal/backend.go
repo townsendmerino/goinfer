@@ -12,11 +12,13 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/townsendmerino/aikit/v2/linalg"
 	"github.com/townsendmerino/goinfer/decoder"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	dresident "github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
@@ -118,7 +120,9 @@ func residentPreBuild(m residentModel) (plan metalCtxPlan, from int, err error) 
 	if err := program.Metal.Check(m.Program()); err != nil {
 		return plan, 0, decoder.DeclineResident("%v", err)
 	}
-	if missing := m.FeaturesOutsideProgram(); len(missing) > 0 {
+	if missing := slices.DeleteFunc(m.FeaturesOutsideProgram(), func(f decoder.ResidentFeature) bool {
+		return (program.Metal.PerLayerQueryHeads && f == darch.FeatPerLayerQueryHeads) || (program.Metal.LoopedLayers && f == darch.FeatLoopedLayers)
+	}); len(missing) > 0 {
 		return plan, 0, decoder.DeclineResident("metal does not implement %v, which this model needs", missing)
 	}
 	// An explicit -ctx above metalCtxCapMax cannot be honoured (a fixed-size kernel score buffer, not a tunable budget): refuse it

@@ -53,8 +53,9 @@ in the validation manifest** (below). Run per release and whenever a family's
 numerics surface changes.
 
 **T3 valid `method` values:** `full-forward-oracle`, `real-model-oracle`
-(int8-resident vs the reference), `weightDiff` (+ optional layer-slice), and
-**`shared-path (via <family>)`** — see next.
+(int8-resident vs the reference), `weightDiff`, `layer-slice` (added 2026-12-21: a real-weight multi-layer slice covering
+every distinct mixer, FFN and MoE block type plus embeddings, final norm and `lm_head`, for released checkpoints whose
+full-depth forward + reference exceed 62 GiB host capacity), and **`shared-path (via <family>)`** — see next.
 
 **Shared-path validation (alias families).** When a family's adapter *aliases*
 another's (e.g. `kimi_k2 → deepseekArchitecture`) so that it shares the same

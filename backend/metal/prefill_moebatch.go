@@ -21,7 +21,7 @@ var moeExpertBatchOn = true
 // threadgroup memory.
 func (r *resident) moeExpertBatchOK() bool {
 	mo := r.moe
-	return moeExpertBatchOn && mo != nil && !mo.w8 && !mo.isGptOss && r.pMoeCombineAcc != (Pipeline{}) &&
+	return moeExpertBatchOn && mo != nil && !mo.w8 && !mo.isGptOss && !mo.isNemotron && !mo.isLlama4 && r.pMoeCombineAcc != (Pipeline{}) &&
 		moeBatchR(2*mo.inter) > 0 && moeBatchR(r.H) > 0 && moeBatchB*max(r.H, mo.inter)*2 <= 32*1024
 }
 

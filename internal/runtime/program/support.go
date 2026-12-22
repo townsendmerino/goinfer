@@ -17,16 +17,18 @@ type Support struct {
 	QKNorms []QKNormForm          // an opQKNorm's, and the one inside opGatedAttn
 	Ropes   []RopeKernel          // an opRope's, and the one inside opGatedAttn
 
-	PairwiseRope   bool // GPT-J pairwise rotation (dims 2d, 2d+1), m-RoPE sections included, beside the NeoX half-split
-	AttnChunk      bool // an attention with Chunk set
-	AttnWindow     bool // an attention with Window set
-	AttnSoftcap    bool // an attention with Softcap set
-	QKNormWhole    bool // a QK-norm with one statistic over all heads
-	ResidualScale  bool // a residual add with a Scale other than 0 or 1
-	DeltaNegEigval bool // DeltaNet's write gate widened to [0, 2)
-	DeltaONormEps  bool // DeltaNet's output norm at an epsilon of its own
-	OutGateSigmoid bool // OpOutGate with sigmoid activation (olmicro, lfm3, spark2_5)
-	MoEGroupMax    bool // a MoE router that scores an expert group by its single best expert (MoEConfig.GroupMaxScore)
+	PairwiseRope       bool // GPT-J pairwise rotation (dims 2d, 2d+1), m-RoPE sections included, beside the NeoX half-split
+	AttnChunk          bool // an attention with Chunk set
+	AttnWindow         bool // an attention with Window set
+	AttnSoftcap        bool // an attention with Softcap set
+	QKNormWhole        bool // a QK-norm with one statistic over all heads
+	ResidualScale      bool // a residual add with a Scale other than 0 or 1
+	DeltaNegEigval     bool // DeltaNet's write gate widened to [0, 2)
+	DeltaONormEps      bool // DeltaNet's output norm at an epsilon of its own
+	OutGateSigmoid     bool // OpOutGate with sigmoid activation (olmicro, lfm3, spark2_5)
+	OutGateSoftplus    bool // OpOutGate with softplus activation (laguna)
+	PerLayerQueryHeads bool // per-layer query-head count (laguna XS)
+	MoEGroupMax        bool // a MoE router that scores an expert group by its single best expert (MoEConfig.GroupMaxScore)
 
 	// The placements and forms of the generic layer, and the embedding stage.
 	SandwichNorm  bool // a norm on a sublayer's output (the post-attention or post-MLP slot)
@@ -35,6 +37,7 @@ type Support struct {
 	LayerNorm     bool // a norm of form NormLayer, the head's included
 	OutBias       bool // an output projection with a bias
 	LearnedPos    bool // learned position embeddings
+	LoopedLayers  bool // looped decoder layers + optional inter-loop FinalNorm (Nanbeige)
 
 	// RecurrentSlots is the recurrent operation kinds (OpKind.Recurrent) whose state the backend keeps once per KV slot.
 	// A recurrent kind not listed is held once per layer, so a model with it keeps one slot (RecurrentSlotsCover).
@@ -109,7 +112,7 @@ func (s *Support) HasStep(o *Op) bool {
 		return false
 	}
 	if o.Kind == OpNorm && o.Norm.Slot == SlotFinal {
-		return false
+		return s.LoopedLayers
 	}
 	_, ok := s.FFN[o.FFN.Form]
 	return o.Kind != OpFFN || ok
@@ -155,7 +158,7 @@ func (s *Support) gaps(o *Op) []string {
 	add(o.Kind == OpDeltaNet && o.Delta.NegEigval && !s.DeltaNegEigval, "does not implement DeltaNet's widened write gate (NegEigval)")
 	add(o.Kind == OpDeltaNet && o.Delta.ONormEps != 0 && o.Delta.ONormEps != o.Delta.Eps && !s.DeltaONormEps,
 		"does not implement DeltaNet's own output-norm epsilon (%g, beside %g)", o.Delta.ONormEps, o.Delta.Eps)
-	add(o.Kind == OpOutGate && (!o.Gate.Sigmoid || !s.OutGateSigmoid), "does not implement this attention output gate")
+	add(o.Kind == OpOutGate && ((o.Gate.Sigmoid && !s.OutGateSigmoid) || (!o.Gate.Sigmoid && !s.OutGateSoftplus)), "does not implement this attention output gate")
 	add(o.Kind == OpFFN && o.FFN.MoE.NGroup > 1 && o.FFN.MoE.GroupMaxScore && !s.MoEGroupMax,
 		"does not implement a router that scores an expert group by its best expert (DeepSeek-V2 group_limited_greedy)")
 	return out
@@ -165,21 +168,23 @@ func (s *Support) gaps(o *Op) []string {
 var Metal = &Support{
 	Backend: "metal",
 	Kinds: []OpKind{OpNorm, OpProjQKV, OpQKNorm, OpRope, OpAttnTemp, OpAttention, OpOutGate, OpProjO, OpFFN, OpResidual, OpMLA, OpMamba2,
-		OpDeltaNet, OpShortConv, OpGatedAttn, OpGemma4Attn, OpGemma4MoE, OpPLE, OpLayerScale, OpInkling2, OpQwen4},
+		OpDeltaNet, OpKDA, OpShortConv, OpGatedAttn, OpGemma4Attn, OpGemma4MoE, OpPLE, OpLayerScale, OpInkling2, OpQwen4},
 	FFN: map[FFNForm][]ActKind{
 		FfnGated:       {ActSiLU, ActGeluTanh, ActGelu},
 		FfnNonGated:    {ActGeluTanh, ActSiLU, ActReLU2},
 		FfnMoE:         {ActSiLU, ActGeluTanh},
 		FfnGptOss:      {ActSiLU, ActGeluTanh},
+		FfnNemotronMoE: {ActReLU2},
+		FfnLlama4MoE:   {ActSiLU},
 		FfnGemma4Dense: {ActSiLU, ActGeluTanh},
 	},
-	QKNorms:      []QKNormForm{QKRMS},
-	Ropes:        []RopeKernel{RopeAtKernel},
-	PairwiseRope: true, OutGateSigmoid: true,
+	QKNorms:      []QKNormForm{QKRMS, QKL2},
+	Ropes:        []RopeKernel{RopeAtKernel, RopeMLAKernel},
+	PairwiseRope: true, AttnChunk: true, OutGateSigmoid: true, OutGateSoftplus: true, PerLayerQueryHeads: true,
 	AttnWindow: true, AttnSoftcap: true, QKNormWhole: true,
-	SandwichNorm: true, PostOnlyNorm: true, ParallelBlock: true, LayerNorm: true, OutBias: true, LearnedPos: true, ResidualScale: true,
+	SandwichNorm: true, PostOnlyNorm: true, ParallelBlock: true, LayerNorm: true, OutBias: true, LearnedPos: true, ResidualScale: true, LoopedLayers: true,
 	DeltaNegEigval: true, DeltaONormEps: true, // delta_gates' betaScale and the gated norm's own epsilon (uDnBetaScale, uDnONormEps)
-	RecurrentSlots: []OpKind{OpDeltaNet, OpMamba2, OpShortConv}, // metal's useKVSlot binds each slot's own Gated-DeltaNet and Mamba-2 windows and states, and short-conv windows
+	RecurrentSlots: []OpKind{OpDeltaNet, OpKDA, OpMamba2, OpShortConv}, // metal's useKVSlot binds each slot's own Gated-DeltaNet, KDA and Mamba-2 windows and states, and short-conv windows
 }
 
 // MetalStep is the table of Metal's multi-sequence step (metal/batch.go, the batched multi-sequence decode): one layer shape, pre-norm
@@ -260,6 +265,7 @@ var CUDA = &Support{
 		FfnNonGated:    {ActReLU2, ActGeluTanh},
 		FfnMoE:         {ActSiLU},
 		FfnGptOss:      {ActSiLU},
+		FfnNemotronMoE: {ActReLU2},
 		FfnGemma4Dense: {ActGeluTanh},
 	},
 	QKNorms:      []QKNormForm{QKRMS},
@@ -283,7 +289,7 @@ var CUDAStep = func() *Support {
 	})
 	s.FFN = map[FFNForm][]ActKind{}
 	for f, acts := range CUDA.FFN {
-		if f != FfnMoE && f != FfnGptOss {
+		if f != FfnMoE && f != FfnGptOss && f != FfnNemotronMoE {
 			s.FFN[f] = acts
 		}
 	}

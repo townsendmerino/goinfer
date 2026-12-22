@@ -237,6 +237,9 @@ var MetalRowTerms = map[string]func(p *program.Program, d MetalDecodeRows, slots
 	"sc-y": func(_ *program.Program, d MetalDecodeRows, _ int) (int64, int64, int64) {
 		return 1, int64(d.Widest["sc-y"]), 2
 	},
+	"kda-gated": func(_ *program.Program, d MetalDecodeRows, _ int) (int64, int64, int64) {
+		return 1, int64(d.Widest["kda-gated"]), 7
+	},
 	"mla-q": func(_ *program.Program, d MetalDecodeRows, _ int) (int64, int64, int64) {
 		qLoRA := d.Widest["mla-qa"]
 		return int64(max(qLoRA, 1) - qLoRA + 2), int64(max(qLoRA, 4) + d.Widest["mla-ctx"] + 4*(3+5+5+7+3)), 5
@@ -246,6 +249,12 @@ var MetalRowTerms = map[string]func(p *program.Program, d MetalDecodeRows, slots
 	},
 	"gptoss-router": func(_ *program.Program, d MetalDecodeRows, slots int) (int64, int64, int64) {
 		return MetalMoETerms(d, slots, "gptoss", false, 3)
+	},
+	"nemotronmoe-router": func(_ *program.Program, d MetalDecodeRows, slots int) (int64, int64, int64) {
+		return MetalMoETerms(d, slots, "nemotronmoe", true, 0)
+	},
+	"llama4moe-router": func(_ *program.Program, d MetalDecodeRows, slots int) (int64, int64, int64) {
+		return MetalMoETerms(d, slots, "llama4moe", true, 0)
 	},
 	"g4moe-router": func(_ *program.Program, d MetalDecodeRows, slots int) (int64, int64, int64) {
 		nE, k, H := d.Widest["g4moe-router"], d.Widest["g4moe-experts"], d.Widest["h"]
@@ -322,6 +331,9 @@ func MetalDecodeScratchBytes(w *darch.Weights, p *program.Program, quant string,
 	f32 += int64(nHhd + 2*kvDim + 2*gu + nHhd + W["a"] + 4 + 2*((V+7)/8) + 1 + 2*((V+1023)/1024) + 1)
 	bytes += int64(aq + H + 2*H + 2*H + nHhd + 2*nHhd + gu)
 	u32s += 22
+	if eps := float32(a.NormEps); a.PostEps(eps) != eps {
+		f32++ // the post norms' own epsilon uniform
+	}
 	type geomKey struct {
 		hd, nKV, half int
 		kEqV          bool

@@ -15,6 +15,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/normact"
+	"github.com/townsendmerino/goinfer/internal/runtime/paging"
 )
 
 // isWebGPUBackend reports whether a Backend.Name() string names the webgpu backend. NOT a plain
@@ -622,6 +623,9 @@ func (m *Model) withResidency() *Model {
 	// to the OS only when its background scavenger gets round to it. Release it now, once, at load time: a resident
 	// model's whole point is that the host copy is no longer needed.
 	releaseHostMemory()
+	if m.be.Name() == "cuda" && !m.opts.keepGGUFPages { // the device holds what the mapping's pages back; not Metal, which aliases them
+		paging.DropGGUFTensorPages(m.w.GGUF)
+	}
 	return m
 }
 
@@ -1010,8 +1014,7 @@ func (m *Model) embedResidentScratch(id int, dst, pleScratch []float32) []float3
 	return row
 }
 
-// ResidentMixer is the sequence-mixing operation of one layer in a resident's layer walk.
-type ResidentMixer uint8
+type ResidentMixer uint8 // sequence-mixing operation of one layer in a resident's layer walk
 
 const (
 	MixerAttention ResidentMixer = iota // softmax attention over a KV cache
@@ -1021,12 +1024,13 @@ const (
 	MixerMLA                            // multi-head latent attention over a latent cache (DeepSeek-V2/V3, Kimi K2)
 	MixerInkling2                       // Inkling 2 layer visit (relative-bias attention, short convs, SITU MoE)
 	MixerShortConv                      // LFM2/LFM3 gated short-convolution mixer
+	MixerKDA                            // Bailing Hybrid (Ling 3.0) Kimi Delta Attention mixer
 	MixerQwen4                          // Qwen4-MoE 4-stream gated residual layer (PLE, GDN/QSA, SparseMoE)
 )
 
-// Recurrent reports whether the mixer keeps per-sequence recurrent state (with or without a KV cache).
+// Recurrent reports whether the mixer keeps per-sequence recurrent state.
 func (x ResidentMixer) Recurrent() bool {
-	return x == MixerDeltaNet || x == MixerMamba || x == MixerShortConv || x == MixerQwen4
+	return x == MixerDeltaNet || x == MixerKDA || x == MixerMamba || x == MixerShortConv || x == MixerQwen4
 }
 
 // BackendReport renders the load banner's backend field with int4LayoutSummary when non-empty.

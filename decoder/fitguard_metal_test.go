@@ -73,7 +73,7 @@ func TestKVPricingFor_pricesWhatTheBackendAllocates(t *testing.T) {
 	}
 	// An architecture outside Metal's operation table falls back to the CPU, so it keeps the CPU's pricing.
 	var declined string
-	for _, mt := range []string{"bailing_hybrid", "laguna", "lfm2"} {
+	for _, mt := range []string{"llama-nsa", "laguna", "lfm2"} {
 		arch, _, err := resolveArchitecture(a3Config(mt))
 		if err == nil && !residentCovers(arch, nil, "metal") {
 			declined = mt

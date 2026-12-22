@@ -144,6 +144,8 @@ func (s *buildState) planLayerProjs(l int, hl *hlayer, lw *darch.LayerWeights, g
 			return decline(e)
 		}
 		hl.sconv = hs
+	case hl.mixer == decoder.MixerNone && hl.isMoE:
+		// Nemotron's MoE block: its weights are the router and the experts (planLayerExperts).
 	case hl.mixer == decoder.MixerNone:
 		// A feed-forward-only block: the non-gated up and down projections (relu² between them). lw.GateProj is empty by design.
 		proj = []projEnt{{&hl.u, &lw.UpProj}, {&hl.d, &lw.DownProj}}
@@ -341,12 +343,18 @@ func (s *buildState) planLayerExperts(l int, hl *hlayer, lw *darch.LayerWeights,
 		}
 		// gate‖up INTERLEAVED per expert (g0,u0,g1,u1,...): one row range of width
 		// 2*moeInter is then exactly expert e's pair, which is what the indexed GEMV +
-		// glu_quant(gOff=0, uOff=moeInter) pair expects.
+		// glu_quant(gOff=0, uOff=moeInter) pair expects. A non-gated expert (Nemotron's) stacks its up rows alone.
+		nonGated := nonGatedMoELayer(s.m.Program().Layers[l])
+		guRows := expertGURows(moeInter, nonGated)
 		gu := make([]*linalg.WeightMat, 0, 2*nE)
 		dn := make([]*linalg.WeightMat, 0, nE)
 		for e := range lw.Experts {
 			ex := &lw.Experts[e]
-			gu = append(gu, &ex.Gate, &ex.Up)
+			if nonGated {
+				gu = append(gu, &ex.Up)
+			} else {
+				gu = append(gu, &ex.Gate, &ex.Up)
+			}
 			dn = append(dn, &ex.Down)
 		}
 		var e error
@@ -362,21 +370,30 @@ func (s *buildState) planLayerExperts(l int, hl *hlayer, lw *darch.LayerWeights,
 			return decline(fmt.Errorf("layer %d: MoE experts are %q/%q — the resident MoE GEMVs are "+
 				"int4-only (load with Quant: \"int4\")", l, hl.expGU.kind, hl.expDown.kind))
 		}
-		if hl.expGU.N != nE*2*moeInter || hl.expDown.N != nE*H {
+		if hl.expGU.N != nE*guRows || hl.expDown.N != nE*H {
 			return decline(fmt.Errorf("layer %d: stacked rows %d/%d, want %d/%d — the kernel's "+
 				"rowsPerExpert stride would land on the wrong expert",
-				l, hl.expGU.N, hl.expDown.N, nE*2*moeInter, nE*H))
+				l, hl.expGU.N, hl.expDown.N, nE*guRows, nE*H))
 		}
 		// Always-on shared expert (ungated). gate‖up concatenated the same way as a routed
 		// expert, so one dense GEMV + the glu_quant offset split covers it.
 		if sharedInter > 0 {
 			se := &lw.SharedExpert
-			if se.Gate.Rows() != sharedInter || se.Down.Cols() != sharedInter {
-				return decline(fmt.Errorf("layer %d: shared expert shape gate %dx%d down %dx%d disagrees with sharedInter=%d",
-					l, se.Gate.Rows(), se.Gate.Cols(), se.Down.Rows(), se.Down.Cols(), sharedInter))
+			first := &se.Gate // the gated shared expert's gate‖up, or a non-gated one's up alone
+			if nonGated {
+				first = &se.Up
+			}
+			if first.Rows() != sharedInter || se.Down.Cols() != sharedInter {
+				return decline(fmt.Errorf("layer %d: shared expert shape %dx%d down %dx%d disagrees with sharedInter=%d",
+					l, first.Rows(), first.Cols(), se.Down.Rows(), se.Down.Cols(), sharedInter))
 			}
 			var e error
-			if hl.shGU, e = sharedStack(&se.Gate, &se.Up); e != nil {
+			if nonGated {
+				hl.shGU, e = sharedOne(&se.Up)
+			} else {
+				hl.shGU, e = sharedStack(&se.Gate, &se.Up)
+			}
+			if e != nil {
 				return decline(fmt.Errorf("layer %d shared gate/up: %w", l, e))
 			}
 			if hl.shDown, e = sharedOne(&se.Down); e != nil {

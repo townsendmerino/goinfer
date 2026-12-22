@@ -40,6 +40,9 @@ type Config struct {
 	UseSlidingWindow            bool    `json:"use_sliding_window"`               // Qwen2: gate for sliding-window attention (usually false)
 	EnableMoeBlock              bool    `json:"enable_moe_block"`                 // Gemma 4 26B-A4B MoE gate
 	MoeApplyRouterWeightOnInput bool    `json:"moe_apply_router_weight_on_input"` // Laguna: apply router weight on input
+	// IsCausal (Nemotron 3.5 Decision 8B on ministral3): explicit false switches prompt attention to full bidirectional
+	// (non-causal). Unset or true keeps standard causal attention. Packed into trailing bool padding so Config's size is unchanged.
+	IsCausal CausalFlag `json:"is_causal,omitempty"`
 
 	// Mixture-of-experts. NormTopKProb is a *bool so an absent field can default
 	// to true (HF's MixtralConfig default). Mixtral names the expert count
@@ -675,6 +678,22 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 		// into dense Ministral 3.
 		if c.ModelType == "mistral3" && tcHeader.ModelType != "" && tcHeader.ModelType != "ministral3" && tcHeader.ModelType != "mistral" && tcHeader.ModelType != "mistral3" {
 			c.ModelType = tcHeader.ModelType
+		}
+		// Llama 4 (Scout/Maverick) ships under outer model_type "llama4" with text_config.model_type "llama4_text".
+		// Preserve the inner "llama4_text" so it routes to the llama4_text adapter.
+		if c.ModelType == "llama4" && tcHeader.ModelType == "llama4_text" {
+			c.ModelType = tcHeader.ModelType
+		}
+		// IBM Granite Docling v2 (500M / 2B) ships under outer model_type "granite_docling" with
+		// text_config.model_type "granite_docling_text" (a standard dense Granite decoder with
+		// residual_multiplier != 1.0 under model.text_model.*). Route to the dense granite adapter.
+		if c.ModelType == "granite_docling" && tcHeader.ModelType == "granite_docling_text" {
+			c.ModelType = "granite"
+		}
+		// OpenBMB MiniCPM-OCR-1.0 (1.3B) ships under outer model_type "minicpm_ocr" with
+		// text_config.model_type "qwen3_5_text" under model.language_model.*. Route to qwen3_5.
+		if c.ModelType == "minicpm_ocr" && tcHeader.ModelType == "qwen3_5_text" {
+			c.ModelType = "qwen3_5"
 		}
 	}
 	if c.ModelType == "qwen4_moe" || c.ModelType == "qwen4_moe_text" {

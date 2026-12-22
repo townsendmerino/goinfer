@@ -1,9 +1,8 @@
 # Contributing to goinfer
 
 This page is for anyone changing the tree, human or working through an AI tool. It adds no rule of its own: the rules live in
-[`CLAUDE.md`](CLAUDE.md) (the project's instruction file, which binds every tool) and [`AGENTS.md`](AGENTS.md) (the short list of
-what is skipped most often). Read `CLAUDE.md` before a non-trivial change. [`docs/layout.md`](docs/layout.md) maps every
-directory and module.
+[`AGENTS.md`](AGENTS.md) (the project's canonical instruction file, which binds every tool; `CLAUDE.md` symlinks to it). Read
+`AGENTS.md` before a non-trivial change. [`docs/layout.md`](docs/layout.md) maps every directory and module.
 
 ## Build
 
@@ -74,11 +73,11 @@ message or a doc. Say each thing once, at the declaration it binds, and cite cod
 - A golden is never regenerated to turn a test green. A ratchet or pin that may only shrink is not raised without the
   maintainer's agreement.
 - A change that lands structure or closes tracked work updates the ledger row of its task doc when it lands
-  (`CLAUDE.md`, "Task docs: the ledger").
+  (`AGENTS.md`, "Task docs: the ledger, and closing as you go").
 - Releases follow [`RELEASING.md`](RELEASING.md).
 
 ## Using an AI tool
 
-The same rules apply, and the tool must load `CLAUDE.md` (Claude Code reads it; other tools are pointed at it by
-`AGENTS.md`). Commits made with a tool's help may carry its `Co-Authored-By:` trailer. You remain responsible for what is
+The same rules apply, and the tool must load `AGENTS.md` (`CLAUDE.md` symlinks to it for Claude Code; `GEMINI.md` points to it).
+Commits made with a tool's help may carry its `Co-Authored-By:` trailer. You remain responsible for what is
 pushed: read the diff, run the checks above, and report what actually ran.

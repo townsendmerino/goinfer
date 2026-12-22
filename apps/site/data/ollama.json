@@ -270,7 +270,7 @@
       "families": [
         "glm_ocr"
       ],
-      "note": "images from the safetensors checkpoint only (no GGUF); the vision tower runs on the CPU; tool calls are not rendered; parity tier experimental",
+      "note": "images from the safetensors checkpoint only (no GGUF); the vision tower runs on the CPU; tool calls are not rendered",
       "unverified": false,
       "needs": ""
     },
@@ -723,7 +723,7 @@
       "families": [
         "mixtral"
       ],
-      "note": "parity tier experimental",
+      "note": "",
       "unverified": false,
       "needs": ""
     },

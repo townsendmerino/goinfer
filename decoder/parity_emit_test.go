@@ -72,9 +72,9 @@ var parityMethods = map[string]bool{
 	"full-forward-oracle":  true, // T3
 	"real-model-oracle":    true, // T3
 	"weightDiff":           true, // T3
+	"layer-slice":          true, // T3: real weights, multi-layer slice covering every block type
 	"tiny-golden":          true, // sub-T3
 	"tiny-golden+coherent": true, // sub-T3
-	"layer-slice":          true, // sub-T3: real weights, partial depth
 }
 
 // knownParityMethod reports whether m is in the vocabulary. "shared-path (via X)" is accepted

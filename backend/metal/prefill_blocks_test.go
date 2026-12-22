@@ -394,7 +394,7 @@ func TestPrefillStepsDecline_equalsTheHandChecks(t *testing.T) {
 	for _, c := range []struct {
 		mixer program.OpKind
 		want  string
-	}{{program.OpKDA, "operation 1 (kda) has no step on Metal"}, {program.OpMLA, "no block for the MLA step"}} {
+	}{{program.OpKDA, "no block for the KDA step"}, {program.OpMLA, "no block for the MLA step"}} {
 		p := &program.Program{Layers: [][]program.Op{{norm, {Kind: c.mixer}, {Kind: program.OpResidual}}}}
 		if why := prefillStepsDecline(p); !strings.Contains(why, c.want) {
 			t.Errorf("a %v layer: prefillStepsDecline gives %q, want it to name %q", c.mixer, why, c.want)

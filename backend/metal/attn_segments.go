@@ -28,7 +28,7 @@ type attnEnc struct {
 func (r *resident) attnEncOf(l int, x, uPos, uNKeys, uQTemp, rp Buffer) attnEnc {
 	L := &r.layers[l]
 	g := L.geom
-	nHhd := r.nH * g.hd
+	nHhd := g.nH * g.hd
 	qkvRows := nHhd + 2*g.kvDim
 	if L.kvShared {
 		qkvRows = nHhd // Q only; K/V come from layer L.kvSrc's cache, which r.kc[l]/r.vc[l] alias
@@ -104,16 +104,16 @@ func (r *resident) attnProjQKV(e *Encoder, a *attnEnc) {
 // reinterpreted reduction width. Correct only for MHA (nH==nKV); buildResident declines otherwise.
 func (r *resident) attnQKNorm(e *Encoder, a *attnEnc, whole bool) {
 	L, g := a.L, a.g
-	qkNH, qkNKV, qkHD := r.uNH, g.uNKV, g.uHd
+	qkNH, qkNKV, qkHD := g.uNH, g.uNKV, g.uHd
 	if whole {
 		qkNH, qkNKV, qkHD = r.uQKWholeOne, r.uQKWholeOne, r.uQKWholeHD
 	}
-	grid := (r.nH + g.nKV) * tgReduceAttn
+	grid := (g.nH + g.nKV) * tgReduceAttn
 	if whole {
 		grid = 2 * tgReduceAttn
 	}
 	if L.kvShared {
-		grid = r.nH * tgReduceAttn // Q heads only: the K slot holds nothing on a shared layer
+		grid = g.nH * tgReduceAttn // Q heads only: the K slot holds nothing on a shared layer
 	}
 	e.Dispatch(r.pQKNorm, grid, tgReduceAttn, r.qkv, L.qNorm, L.kNorm, qkNH, qkNKV, qkHD, g.uNHhd, r.uEps, r.uAddOne)
 }
@@ -133,16 +133,30 @@ func (r *resident) attnVNorm(e *Encoder, a *attnEnc) {
 	e.Dispatch(r.pQKNorm, g.nKV*tgReduceAttn, tgReduceAttn, r.qkv.At(a.vOff), r.vNormUnit, r.vNormUnit, r.uZero, g.uNKV, g.uHd, r.uZero, r.uEps, r.uZero)
 }
 
+// attnQKL2Norm is Llama 4's parameter-free per-head L2/RMS QK-norm after RoPE: qk_norm with unit-1.0 weight and addOne=0.
+func (r *resident) attnQKL2Norm(e *Encoder, a *attnEnc) {
+	g := a.g
+	grid := (r.nH + g.nKV) * tgReduceAttn
+	if a.L.kvShared {
+		grid = r.nH * tgReduceAttn
+	}
+	e.Dispatch(r.pQKNorm, grid, tgReduceAttn, r.qkv, r.vNormUnit, r.vNormUnit, r.uNH, g.uNKV, g.uHd, g.uNHhd, r.uEps, r.uZero)
+}
+
 // attnRope is the rotation of Q and K, with the query's temperature scale. One merged dispatch for both Q and K (rope2, kernels.go)
 // instead of two: gid<qTotal addresses Q at offset 0, gid>=qTotal addresses K at offset g.uNHhd (the fused qkv buffer's kOff, in
 // elements) — V (at vOff) is untouched either way.
 func (r *resident) attnRope(e *Encoder, a *attnEnc) {
 	L, g := a.L, a.g
-	ropeN := r.nH*g.half + g.nKV*g.half
+	ropeN := g.nH*g.half + g.nKV*g.half
 	if L.kvShared {
-		ropeN = r.nH * g.half // Q only: rope2's gid < qTotal branch
+		ropeN = g.nH * g.half // Q only: rope2's gid < qTotal branch
 	}
-	e.Dispatch(r.pRope2, ropeN, 64, r.qkv, L.invf, g.uHd, a.rp, g.uQtotal, g.uKtotal, g.uHalf, L.mscale, g.uNHhd, a.uQTemp)
+	uQT := a.uQTemp
+	if r.hasPerLayerAttnTemp && !L.hasAttnTemp {
+		uQT = r.vNormUnit // 1.0f: RoPE layers on Llama 4 do not apply query temperature scaling
+	}
+	e.Dispatch(r.pRope2, ropeN, 64, r.qkv, L.invf, g.uHd, a.rp, g.uQtotal, g.uKtotal, g.uHalf, L.mscale, g.uNHhd, uQT)
 }
 
 // attnCore stores the position's K and V and attends: the int8 cache's kernels, the split-KV attention at its depths, or the
@@ -157,7 +171,7 @@ func (r *resident) attnCore(e *Encoder, a *attnEnc) {
 		if storeKV {
 			e.Dispatch(r.pKvI8, g.nKV, 1, r.qkv.At(a.kOff), r.qkv.At(a.vOff), r.kc[l].At(0), r.vc[l].At(0), r.ks[l].At(0), r.vs[l].At(0), g.uNKV, g.uHd, a.uPos, r.kvKT(l))
 		}
-		e.Dispatch(r.pAttnI8, r.nH*tgReduceAttn, tgReduceAttn, r.qkv, r.kc[l].At(0), r.vc[l].At(0), r.ks[l].At(0), r.vs[l].At(0), r.ctx, r.uNH, g.uNKV, g.uHd, a.uNKeys, r.uScale, L.uWindow, L.attnSinks, L.uHasSink, r.kvKTRead(l))
+		e.Dispatch(r.pAttnI8, g.nH*tgReduceAttn, tgReduceAttn, r.qkv, r.kc[l].At(0), r.vc[l].At(0), r.ks[l].At(0), r.vs[l].At(0), r.ctx, g.uNH, g.uNKV, g.uHd, a.uNKeys, r.uScale, L.uWindow, L.attnSinks, L.uHasSink, r.kvKTRead(l))
 		return
 	}
 	if storeKV {
@@ -183,7 +197,7 @@ func (r *resident) attnCore(e *Encoder, a *attnEnc) {
 		e.Dispatch(r.pAttnFACombine, r.nH*g.hd, g.hd, r.attnFAPartial, r.ctx, r.uAttnFAG, g.uHd, r.fanSplitBuf())
 		return
 	}
-	e.Dispatch(r.pAttn, r.nH*tgReduceAttn, tgReduceAttn, r.qkv, r.kc[l].At(0), r.vc[l].At(0), r.ctx, r.uNH, g.uNKV, g.uHd, a.uNKeys, r.uScale, L.uWindow, L.attnSinks, L.uHasSink, r.kvKTRead(l))
+	e.Dispatch(r.pAttn, g.nH*tgReduceAttn, tgReduceAttn, r.qkv, r.kc[l].At(0), r.vc[l].At(0), r.ctx, g.uNH, g.uNKV, g.uHd, a.uNKeys, r.uScale, L.uWindow, L.attnSinks, L.uHasSink, r.kvKTRead(l))
 }
 
 // attnOutGate is a gated layer's ctx *= sigmoid(gate), before o-proj — matches the CPU qwen35Attention.
@@ -192,19 +206,27 @@ func (r *resident) attnOutGate(e *Encoder, a *attnEnc) {
 }
 
 // attnOutGateProj projects the pre-attention normed input (r.aq/r.aSc, untouched since attnInputNorm) through L.gW/L.gS into
-// r.dnAGate and applies sigmoid gating to r.ctx in place: element-wise (Olmicro: gRows == nH*hd) or head-wise (gRows == nH).
-func (r *resident) attnOutGateProj(e *Encoder, a *attnEnc) {
+// r.dnAGate and applies sigmoid or softplus gating to r.ctx in place: element-wise (gRows == nH*hd) or head-wise (gRows == nH).
+func (r *resident) attnOutGateProj(e *Encoder, a *attnEnc, sigmoid bool) {
 	L := a.L
 	if L.gW8 {
 		e.Dispatch(r.pGemvW8, L.gRows*32, 32, r.aq, r.aSc, L.gW, L.gS, r.dnAGate, r.uH)
 	} else {
 		e.DispatchTG(r.pSA, L.gRows*32, 256, r.H*2, L.gW, L.gS, r.aq, r.aSc, r.dnAGate, r.uH)
 	}
-	if L.gRows == r.nH {
-		e.Dispatch(r.pAttnGateHead, a.nHhd, 256, r.ctx, r.dnAGate, a.g.uNHhd, a.g.uHd)
+	if L.gRows == a.g.nH {
+		p := r.pAttnGateSoftplusHead
+		if sigmoid {
+			p = r.pAttnGateHead
+		}
+		e.Dispatch(p, a.nHhd, 256, r.ctx, r.dnAGate, a.g.uNHhd, a.g.uHd)
 		return
 	}
-	e.Dispatch(r.pDnAttnGate, a.nHhd, 256, r.ctx, r.dnAGate, a.g.uNHhd)
+	p := r.pAttnGateSoftplus
+	if sigmoid {
+		p = r.pDnAttnGate
+	}
+	e.Dispatch(p, a.nHhd, 256, r.ctx, r.dnAGate, a.g.uNHhd)
 }
 
 // attnOutForm is how the output tail ends: into the residual with the output projection's dispatch (attnOutFused, with its bias
@@ -243,7 +265,7 @@ func (r *resident) attnOut(e *Encoder, a *attnEnc, form attnOutForm) {
 			r.applyResidentLoRA(e, r.loraLayers[l].o, r.cq, r.cSc, r.oO)
 		}
 		if form == attnOutScratchNorm {
-			e.Dispatch(r.pRmsF32, tgReduceNorm, tgReduceNorm, r.oO, L.postAttnNorm, r.uH, r.uEps, r.uAddOne)
+			e.Dispatch(r.pRmsF32, tgReduceNorm, tgReduceNorm, r.oO, L.postAttnNorm, r.uH, r.uPostEps, r.uAddOne)
 		}
 		e.Dispatch(r.pRes, r.H, 256, x, r.oO)
 	case form == attnOutFusedBias: // GPT-2/gpt-oss: o-proj carries an additive bias, fused with the residual add

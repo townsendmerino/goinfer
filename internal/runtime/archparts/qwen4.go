@@ -99,3 +99,23 @@ type Qwen4HeadWeights struct {
 	FinalMixer Qwen4GatedResidualWeights
 	Layers     []*Qwen4LayerWeights
 }
+
+// Qwen4MTPWeights holds Qwen4-MoE's optional Multi-Token Prediction (MTP) speculative drafting block:
+// pre-FC zero-centered RMSNorms over the token embedding and 4-stream trunk residual, linear fusion
+// (fc_embedding + fc_hidden per stream), one full-attention QSA + MoE layer with 4-stream
+// hyper-connections, and its own final hyper-connection mixer before the shared LM head.
+type Qwen4MTPWeights struct {
+	PreFCNormEmbed  []float32 // [hidden] (zero-centered: 1+w)
+	PreFCNormHidden []float32 // [hc_count * hidden] (zero-centered: 1+w)
+	FCEmbed         linalg.WeightMat
+	FCHidden        linalg.WeightMat
+	AttnHC          Qwen4GatedResidualWeights
+	MLPHC           Qwen4GatedResidualWeights
+	QAttn           *QwenAttnWeights
+	Indexer         *Qwen4QSAIndexerWeights
+	Router          linalg.WeightMat
+	Experts         []ExpertWeights
+	SharedExpert    ExpertWeights
+	SharedGate      linalg.WeightMat
+	FinalMixer      Qwen4GatedResidualWeights
+}

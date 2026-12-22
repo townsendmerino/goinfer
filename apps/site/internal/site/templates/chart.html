@@ -1,0 +1,36 @@
+{{define "bars"}}<ul>{{range .Bars}}<li{{if or .Goinfer .Best}} class="{{if .Goinfer}}us{{end}}{{if and .Goinfer .Best}} {{end}}{{if .Best}}win{{end}}"{{end}} data-e="{{.Engine}}"><span class="en">{{.Name}}</span>{{if .Value}}<span class="tr" aria-hidden="true"><i style="width:{{.Width}}%"></i></span><b>{{.Value}}</b>{{if .Best}}<span class="up">{{template "best"}}</span>{{else}}<span class="gp">{{.Gap}}</span>{{end}}{{else}}<span class="nm">not measured</span>{{end}}</li>{{end}}</ul>{{if .Note}}<p class="nt">{{.Note}}</p>{{end}}{{end}}
+{{define "best"}}<span class="upk"><i aria-hidden="true">▲</i> Best</span>{{end}}
+{{define "chart"}}<div class="bc" data-k="{{.Key}}"><h4>{{.Title}} <small>{{.Unit}} · {{if .LongerBetter}}longer{{else}}shorter{{end}} is better</small></h4>{{template "bars" .}}</div>{{end}}
+{{define "modelspeed"}}
+  {{if .Intro}}<p class="say">{{.Intro}}</p>{{end}}
+  {{range .Blocks}}<div class="fb"><div class="mh"><h4 class="mn">{{.Machine.Name}}</h4><span class="mono mp">{{.Machine.Path}}</span></div>
+    <p class="cond">{{.Cond}}</p>{{if .Note}}<p class="why">{{.Note}}</p>{{end}}{{if .Say}}<p class="say">{{.Say}}</p>{{end}}
+    {{range .Groups}}{{if .Title}}<h5 class="grp">{{.Title}}{{if .Warn}}<span class="warnnote"><b>Read with care.</b> {{.Warn}}</span>{{end}}</h5>{{end}}<div class="bcs">{{range .Charts}}{{template "chart" .}}{{end}}</div>
+    {{end}}{{if .Foot}}<p class="why">{{.Foot}}</p>{{end}}</div>
+  {{end}}
+  <p class="why"><a href="/models/#read-speed">How to read these charts</a></p>
+{{end}}
+{{define "speedsection"}}
+<section aria-labelledby="speed" class="speeds-all">
+  <div class="s-head"><div><h2 class="s" id="speed">Speed and memory beside other engines</h2><p class="s-sub">How long you wait, how fast it writes, how much memory it takes. Every engine ran on the same machine in the same session. A green badge marks the best in each chart, whoever it is.</p></div></div>
+  <div class="showbar" id="showbar" role="group" aria-label="Machines shown" hidden><span class="lab">Show</span><div class="seg" id="sseg"><button type="button" data-m="all" aria-pressed="true">All machines</button>{{range .Sections}}<button type="button" data-m="{{.Key}}" aria-pressed="false">{{.Machine.Short}}</button>{{end}}</div></div>
+  {{range .Sections}}<section class="mb" data-mb="{{.Key}}" aria-label="{{.Machine.Name}}">
+    <div class="mh"><h3 class="mn">{{.Machine.Name}}</h3><span class="mono mp">{{.Machine.Path}}</span></div>
+    <p class="cond">{{.Cond}}</p><p class="say">{{.Sentence}}</p>
+    <div class="cards">{{range .Cards}}<article class="sc"><h4>{{if .Model.Checkpoint}}<a href="/models/{{.Model.Family}}/#{{.Model.Checkpoint}}">{{.Model.Name}}</a>{{else}}<a href="/models/{{.Model.Family}}/">{{.Model.Name}}</a>{{end}}</h4>{{if .Note}}<p class="why">{{.Note}}</p>{{end}}
+      <div class="bcs n{{len .Charts}}">{{range .Charts}}{{template "chart" .}}{{end}}</div></article>
+    {{end}}</div>
+    {{if .Missing}}<ul class="miss">{{range .Missing}}<li><b>{{.What}}</b><span class="nm">{{.Why}}</span></li>{{end}}</ul>{{end}}
+  </section>
+  {{end}}
+  <div class="read" id="read-speed"><h3>How to read these</h3><ul>
+    <li><b>The bars</b> start at zero and share one scale inside each chart, so twice the length is twice the figure. Charts are not to scale with each other.</li>
+    <li>{{template "best"}} marks the best engine in that chart. The others say how far they are from it. Engines within 3% (5% for memory) share the badge.</li>
+    <li><b>No winner</b> means the runs do not support naming a winner; the line under the chart says why. The bars still show what was measured.</li>
+    <li><b>Writing speed</b> is measured after a short prompt of about 128 tokens. <b>First token</b> is the wait after sending a prompt of about 512 tokens. Longer prompts are on each model's own page.</li>
+    <li><b>Memory</b> on the NVIDIA card is the peak during the writing-speed run; elsewhere it is the peak of the whole session, long prompts included.</li>
+    <li>Compare engines inside a chart, not machines with each other: versions, dates and settings differ.</li>
+    <li>Method and raw runs: <a href="{{cfg.GitHubURL}}/blob/main/docs/benchmarks.md">benchmarks</a>.</li>
+  </ul></div>
+</section>
+{{end}}

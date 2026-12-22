@@ -42,6 +42,14 @@ func Verify(out string, m *Model, ws []*Writeup, drafts bool) error {
 			}
 		}
 	}
+	// Every chart is on the Models page, with each engine's figure and the badge on the right one.
+	if m.Speeds != nil {
+		for _, s := range m.Speeds.Sections {
+			for _, c := range s.Cards {
+				bad = append(bad, missingCharts(idx, "the Models page", c.Charts)...)
+			}
+		}
+	}
 	// Home links chapter 11 of the book prominently.
 	home, err := read("index.html")
 	if err != nil {
@@ -133,6 +141,15 @@ func Verify(out string, m *Model, ws []*Writeup, drafts bool) error {
 		if !strings.Contains(idx, `href="/models/`+f.Name+`/"`) {
 			bad = append(bad, fmt.Sprintf("family %q is not linked from the Models page", f.Name))
 		}
+		if m.Speeds != nil {
+			for _, ms := range m.Speeds.Families[f.Name] {
+				for _, b := range ms.Blocks {
+					for _, g := range b.Groups {
+						bad = append(bad, missingCharts(page, "family "+f.Name, g.Charts)...)
+					}
+				}
+			}
+		}
 		for _, c := range f.Checkpoints {
 			// The decisions row: a measured checkpoint's page carries both figures, an unmeasured one says so.
 			if d := c.Decision; d != nil {
@@ -160,4 +177,29 @@ func Verify(out string, m *Model, ws []*Writeup, drafts bool) error {
 		return fmt.Errorf("the site failed its gates (%d):\n  %s", len(bad), strings.Join(bad, "\n  "))
 	}
 	return nil
+}
+
+// missingCharts lists the charts that a page lacks or shows with another figure, gap or badge than the model has.
+func missingCharts(page, where string, charts []*Chart) []string {
+	var bad []string
+	for _, c := range charts {
+		_, rest, ok := strings.Cut(page, `data-k="`+html.EscapeString(c.Key)+`"`)
+		list, _, closed := strings.Cut(rest, "</ul>")
+		if !ok || !closed {
+			bad = append(bad, fmt.Sprintf("%s: no chart %s", where, c.Key))
+			continue
+		}
+		for _, b := range c.Bars {
+			_, rest, ok := strings.Cut(list, `data-e="`+b.Engine+`"`)
+			row, _, closed := strings.Cut(rest, "</li>")
+			figure := ">not measured<"
+			if b.Value != "" {
+				figure = ">" + b.Value + "</b>"
+			}
+			if !ok || !closed || !strings.Contains(row, figure) || !strings.Contains(row, b.Gap) || strings.Contains(row, "Best") != b.Best {
+				bad = append(bad, fmt.Sprintf("%s: chart %s does not show %s as computed (%q, best %v)", where, c.Key, b.Name, b.Value, b.Best))
+			}
+		}
+	}
+	return bad
 }

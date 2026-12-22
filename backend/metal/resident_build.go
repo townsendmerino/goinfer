@@ -44,7 +44,7 @@ type residentBuild struct {
 	maxFFNI          int
 	mk               func(wm *linalg.WeightMat) (Buffer, Buffer) // the layer upload helpers, which close over r and the alias
 	fuse             func(wms ...*linalg.WeightMat) (Buffer, Buffer)
-	geomCache        map[[4]int]*attnGeom
+	geomCache        map[[5]int]*attnGeom
 	kvWinSet         map[int]bool // the layers that read the window group (kvWindowLayers), taken once from the model's KV geometry
 	kvWinBlocks      int          // the blocks a slot's window group holds when its pool is bounded (windowPoolBlocks), 0 for the context's
 	attnGate, dnetOK bool
@@ -148,7 +148,7 @@ func (b *residentBuild) bindPipelines() {
 	r.pRope, r.pRope2, r.pKv, r.pAttn = pipe("rope"), pipe("rope2"), pipe("kv_store"), pipe("attention")
 	// Pairwise rope: a GPT-J pairwise family (Cohere, Command-R7B, Aya,
 	// GLM-OCR) binds the pairwise twins into the same fields, so no dispatch site changes; every other family keeps these.
-	if r.pairwiseRoPE = bv.PairwiseRoPE(); r.pairwiseRoPE {
+	if r.pairwiseRoPE = bv.PairwiseRoPE() || m.Weights().Arch.Llama4 != nil; r.pairwiseRoPE {
 		r.pRope, r.pRope2 = pipe("rope_pw"), pipe("rope2_pw")
 	}
 	r.pSw, r.pRes = pipe("swiglu_quant"), pipe("residual")
@@ -174,6 +174,7 @@ func (b *residentBuild) bindPipelines() {
 	r.gumbelNB = gumbelBlocks(V)
 	r.pQKNorm, r.pRmsF32 = pipe("qk_norm"), pipe("rmsnorm_f32")
 	r.pDnAttnGate, r.pAttnGateHead = pipe("delta_attn_gate"), pipe("delta_attn_gate_head")
+	r.pAttnGateSoftplus, r.pAttnGateSoftplusHead = pipe("attn_gate_softplus"), pipe("attn_gate_softplus_head")
 	r.embedNorm, r.embedNormEps = m.Weights().Arch.EmbedNorm, m.Weights().Arch.EmbedNormEps
 	r.qkNorm = shape.QKNorm
 	r.qkNormWhole = shape.QKNormWhole // Olmo 3/Olmo Hybrid
@@ -243,22 +244,25 @@ func (b *residentBuild) buildMixers() error {
 	if r.q4, err = buildQwen4(d, m, b.plan, pipe, H, nL, r.preciseMath); err != nil { // Qwen4-MoE; nil otherwise; error ⇒ decline
 		return err
 	}
-	if r.dnet, err = buildDeltaNet(d, m, pipe); err != nil { // Gated-DeltaNet mixer; nil otherwise; error ⇒ decline
+	if r.dnet, err = buildDeltaNet(d, m, pipe); err != nil {
 		return err
 	}
-	if r.sconv, err = buildShortConv(m); err != nil { // LFM2/LFM3 gated short-conv; nil otherwise; error ⇒ decline
+	if err = r.initKDA(m, pipe); err != nil {
+		return err
+	}
+	if r.sconv, err = buildShortConv(m); err != nil {
 		return err
 	}
 	if r.sconv != nil {
 		r.pScStep = pipe("short_conv_step")
 	}
-	if r.mamba, err = buildMamba(m); err != nil { // Mamba-2 mixer; nil otherwise; error ⇒ decline
+	if r.mamba, err = buildMamba(m); err != nil {
 		return err
 	}
 	if r.mamba != nil {
 		r.buildMambaPipes(pipe)
 	}
-	if r.mla, err = buildMLA(m, r.nH, H); err != nil { // MLA; nil otherwise; error ⇒ decline
+	if r.mla, err = buildMLA(m, r.nH, H); err != nil {
 		return err
 	}
 	if r.mla != nil {
@@ -266,11 +270,8 @@ func (b *residentBuild) buildMixers() error {
 		r.mlaS = buildMLAScratch(d, m)
 	}
 	if r.dnet != nil {
-		r.pDnConv, r.pDnGates = pipe("delta_conv"), pipe("delta_gates")
-		r.pDnNorm, r.pDnRule, r.pDnGNorm = pipe("delta_norm"), pipe("delta_rule"), pipe("delta_gnorm")
-		r.pDnQSplit = pipe("delta_qsplit")
-		r.pDnConvSeq, r.pDnGatesRows, r.pDnNormRows = pipe("delta_conv_seq"), pipe("delta_gates_rows"), pipe("delta_norm_rows")
-		r.pDnRuleSeq, r.pDnGNormRows, r.pDnProjW8Rows = pipe("delta_rule_seq"), pipe("delta_gnorm_rows"), pipe("delta_proj_w8_rows")
+		r.pDnConv, r.pDnGates, r.pDnNorm, r.pDnRule, r.pDnGNorm, r.pDnQSplit = pipe("delta_conv"), pipe("delta_gates"), pipe("delta_norm"), pipe("delta_rule"), pipe("delta_gnorm"), pipe("delta_qsplit")
+		r.pDnConvSeq, r.pDnGatesRows, r.pDnNormRows, r.pDnRuleSeq, r.pDnGNormRows, r.pDnProjW8Rows = pipe("delta_conv_seq"), pipe("delta_gates_rows"), pipe("delta_norm_rows"), pipe("delta_rule_seq"), pipe("delta_gnorm_rows"), pipe("delta_proj_w8_rows")
 		r.pDnRuleSeqTG, r.pDnConvSeqReg = pipe("delta_rule_seq_tg"), pipe("delta_conv_seq_reg")
 	}
 	b.addOne, b.win = addOne, win
@@ -365,6 +366,7 @@ func (b *residentBuild) selectLanes() error {
 	r.prefillOK = len(missing) == 0 && !m.HasPerLayerGeometry() &&
 		!(r.moe != nil && r.moe.paged) && dnetOK && !r.kvF32 &&
 		!r.attnSink && // gpt-oss's sink and clamped, biased SwiGLU are in no prefill kernel; explicit, so a feature-map edit cannot admit it
+		m.Weights().Arch.Llama4 == nil && // Llama 4 runs sequential Metal decode (post-RoPE QKL2, NoPE AttnTemp, chunked attn, input-scaled MoE)
 		prefillStepsDecline(m.Program()) == "" // a step with no batched block: MLA's latent attention, Gemma 4's MoE block
 
 	return nil
@@ -438,7 +440,7 @@ func (b *residentBuild) uploadLayers() error {
 	// Per-layer attention geometry, deduped by value (geom.go). Uniform families resolve every
 	// layer to one geom; Gemma 4's local/global interleave resolves to two. maxNHhd/maxKvDim size
 	// the shared per-token scratch to the widest layer (== the model shape for a uniform family).
-	geomCache := map[[4]int]*attnGeom{}
+	geomCache := map[[5]int]*attnGeom{}
 	q35, dnetOK := m.BackendView().Qwen35()
 	attnGate := q35.AttnGate
 	b.w, b.alias, b.mk, b.fuse, b.geomCache, b.attnGate, b.dnetOK = w, alias, mk, fuse, geomCache, attnGate, dnetOK
@@ -535,15 +537,18 @@ func (b *residentBuild) buildMixer(lb *layerBuild) error {
 	l, lw, lv, L, mixer, isAttn := lb.l, lb.lw, lb.lv, &lb.L, lb.mixer, lb.isAttn
 	isDelta := b.dnetOK && mixer == decoder.MixerDeltaNet
 	if isDelta {
-		// Gated-DeltaNet mixer layer: no attention projections, no KV cache, no geometry at
-		// all — see metal/deltanet.go and residLayer.delta's doc. L.geom stays nil and
-		// r.kc[l]/r.vc[l] stay zero-value; encodeLayer never calls encodeAttention for this
-		// layer, so nothing downstream dereferences them.
+		// Gated-DeltaNet mixer layer (deltanet.go): no KV cache or attention geometry.
 		DL, e := buildDeltaNetLayer(d, m, l, r.dnet, mk)
 		if e != nil {
 			return e
 		}
 		L.delta = DL
+	} else if mixer == decoder.MixerKDA {
+		KL, e := buildKDALayer(d, m, l, r.kda, mk)
+		if e != nil {
+			return e
+		}
+		L.kda = KL
 	} else if mixer == decoder.MixerShortConv {
 		if r.sconv == nil {
 			return fmt.Errorf("metal: layer %d is a short-conv layer but the model gives no LFM2 geometry", l)
@@ -834,6 +839,9 @@ func (b *residentBuild) buildNorms(lb *layerBuild) error {
 			L.uLayerScalar = NewBufferFloatsOn(mem.LineDense, d, []float32{s})
 		}
 	}
+	if lp := bv.Weights().Arch.Loop; lp != nil && !lp.SkipFinalNorm && (l+1)%lp.PhysLayers == 0 && l+1 < r.nL {
+		L.loopNorm = true
+	}
 	if r.pleP > 0 { // Gemma 4 E-model PLE branch weights
 		if lw.PLEGate.Rows() != r.pleP || lw.PLEProj.Rows() != H || len(lw.PostPLENorm) != H {
 			return fmt.Errorf("metal: layer %d: PLE weights %dx? / %dx? / %d, want P=%d and H=%d", l, lw.PLEGate.Rows(), lw.PLEProj.Rows(), len(lw.PostPLENorm), r.pleP, H)
@@ -859,25 +867,28 @@ func (b *residentBuild) buildAttnKV(lb *layerBuild) error {
 		// what makes it differ). Its length is this layer's rhalf (rotated pairs/head). A DeltaNet
 		// layer has no attention geometry at all (see residLayer.delta's doc) — skip this whole
 		// block for it: no RoPE table, no geom (L.geom stays nil), no KV cache allocated.
-		invf := lv.RopeInvFreq()
+		invf, mscale := lv.RopeInvFreq(), float32(lv.RopeMscale())
+		if lp := m.Weights().Arch.Llama4; lp != nil && !lp.UseRope[l] {
+			invf, mscale = make([]float32, len(invf)), 1
+		}
 		if len(invf) > 0 { // GPT-2 (FeatLearnedPos): no RoPE at all, invf is empty — NewBufferFloats panics on empty; L.invf stays unused (rope dispatch is skipped)
 			L.invf = NewBufferFloatsOn(mem.LineDense, d, invf)
-			L.mscale = NewBufferFloatsOn(mem.LineDense, d, []float32{float32(lv.RopeMscale())}) // 1.0 for every family without YaRN
+			L.mscale = NewBufferFloatsOn(mem.LineDense, d, []float32{mscale}) // 1.0 for every family without YaRN
 		}
 		// Per-layer attention geometry — the whole point of the 9c seam. Uniform families resolve
 		// every layer to the same {hd, nKV, half, kEqV}; Gemma 4 varies hd/nKV/kEqV between its
 		// local and global layers. geomFor dedups by value so a uniform model shares one geom.
-		L.geom = r.geomFor(geomCache, lv.HeadDim(), lv.KVHeads(), len(invf), kEqV)
+		L.geom = r.geomFor(geomCache, b.w.Arch.HeadsAt(l), lv.HeadDim(), lv.KVHeads(), len(invf), kEqV)
 		if L.geom.hd > b.maxHd {
 			b.maxHd = L.geom.hd
 		}
 		if L.geom.kvDim > b.maxKvDim {
 			b.maxKvDim = L.geom.kvDim
 		}
-		if r.nH*L.geom.hd > b.maxNHhd {
-			b.maxNHhd = r.nH * L.geom.hd
+		if L.geom.nH*L.geom.hd > b.maxNHhd {
+			b.maxNHhd = L.geom.nH * L.geom.hd
 		}
-		if e := attnFAPartialFloats(L.geom.hd, r.nH, L.geom.nKV, r.faHD96); e > 0 {
+		if e := attnFAPartialFloats(L.geom.hd, L.geom.nH, L.geom.nKV, r.faHD96); e > 0 {
 			b.maxAttnFAPartial = max(b.maxAttnFAPartial, e)
 			// Cache nKV here: attention_fa is dense-GQA-only, so every eligible layer shares one nKV (canUseAttnFA's own
 			// gate is this same condition), and setPos can compute G and nSplit once per decode step instead of the
@@ -891,6 +902,16 @@ func (b *residentBuild) buildAttnKV(lb *layerBuild) error {
 		if lv.IsLocal() {
 			lw2 = uint32(win)
 		}
+		if lp := m.Weights().Arch.Llama4; lp != nil {
+			if lp.UseRope[l] {
+				if lp.ChunkSize > 0 {
+					lw2 = 0x80000000 | uint32(lp.ChunkSize)
+				}
+				L.qkL2 = lp.UseQKNorm
+			} else {
+				L.hasAttnTemp = lp.AttnTemp
+			}
+		}
 		L.window = lw2
 		if !L.qGate {
 			// combined qkv bias (zeros where absent) so the fused pSABias GEMV epilogue is
@@ -901,7 +922,7 @@ func (b *residentBuild) buildAttnKV(lb *layerBuild) error {
 			// L.qkvBias would be the wrong width for it and is simply unused.
 			qb, kb, vb := lw.QBias, lw.KBias, lw.VBias
 			if qb == nil {
-				qb, kb, vb = make([]float32, r.nH*L.geom.hd), make([]float32, L.geom.kvDim), make([]float32, L.geom.kvDim)
+				qb, kb, vb = make([]float32, L.geom.nH*L.geom.hd), make([]float32, L.geom.kvDim), make([]float32, L.geom.kvDim)
 			}
 			L.qkvBias = NewBufferFloatsOn(mem.LineDense, d, append(append(append([]float32{}, qb...), kb...), vb...))
 		}
@@ -1108,7 +1129,7 @@ func (b *residentBuild) checkWidths() error {
 		}
 		g := r.layers[l].geom
 		widthChecks = append(widthChecks,
-			bad8(fmt.Sprintf("layer %d attn q-width (nH·hd)", l), r.nH*g.hd),
+			bad8(fmt.Sprintf("layer %d attn q-width (nH·hd)", l), g.nH*g.hd),
 			bad8(fmt.Sprintf("layer %d attn kv-width (nKV·hd)", l), g.kvDim))
 		if fi := r.layers[l].ffnI; fi != 0 && fi != I {
 			widthChecks = append(widthChecks, bad8(fmt.Sprintf("layer %d intermediate", l), fi))
@@ -1276,7 +1297,7 @@ func (b *residentBuild) sizeDecodeScratch() error {
 	// For the group sizes it was graded at (G = 6 and 7), attention_fa's first pass is the block-of-32 kernel
 	// attention_fa_blk at the fixed split count attnFABlkSplit (same grid shape, partial layout and combine). G =
 	// 2 to 8 take it too while attnFABlkAnyG; every other group size keeps attention_fa and its core-count rule.
-	if r.attnFANKV > 0 {
+	if r.attnFANKV > 0 && m.Weights().Arch.Llama4 == nil {
 		switch g := r.nH / r.attnFANKV; {
 		case r.layers[r.attnFALayer].geom.hd == 64: // attnFAHeadDimOK admitted hd = 64 only where blk64 exists
 			r.pAttnFA = pipe(fmt.Sprintf("attention_fa_blk64_g%d", g))
@@ -1294,8 +1315,8 @@ func (b *residentBuild) sizeDecodeScratch() error {
 	}
 	r.attnFAPartialLen = maxAttnFAPartial
 	r.decode = decodeShape{H: H, V: V, I: I, nH: nH, nHhd: maxNHhd, kvDim: maxKvDim, guDim: guDim, faPartial: maxAttnFAPartial,
-		q4k: r.q4kLane, attnScale: m.AttnScale(), normEps: m.NormEps(), act: uint32(m.BackendView().GatedAct()), addOne: addOne, window: uint32(win),
-		gumbelNB: r.gumbelNB, nL: nL, pleP: r.pleP, dnet: r.dnet, sconv: r.sconv, mamba: r.mamba, mla: r.mla}
+		q4k: r.q4kLane, attnScale: m.AttnScale(), normEps: m.NormEps(), postNormEps: m.Weights().Arch.PostEps(m.NormEps()), act: uint32(m.BackendView().GatedAct()), addOne: addOne, window: uint32(win),
+		gumbelNB: r.gumbelNB, nL: nL, pleP: r.pleP, dnet: r.dnet, kda: r.kda, sconv: r.sconv, mamba: r.mamba, mla: r.mla}
 	if r.layerNormBias {
 		r.decode.lnHasBias = 1
 	}
@@ -1357,10 +1378,16 @@ func (b *residentBuild) sizeDecodeScratch() error {
 	if invf0 := m.BackendView().RopeInvFreq(); len(invf0) > 0 {
 		r.invf = NewBufferFloatsOn(mem.LineDense, d, invf0)
 	}
+	if r.uPostEps == (Buffer{}) {
+		r.uPostEps = r.uEps
+	}
 	if r.dnet != nil && r.uDnONormEps == (Buffer{}) {
 		r.uDnONormEps = r.uEps
 	}
 	r.attnTempBeta, r.attnTempOrigMaxPos = m.BackendView().AttnTempParams()
+	if lp := m.Weights().Arch.Llama4; lp != nil && lp.AttnTemp {
+		r.attnTempBeta, r.attnTempOrigMaxPos, r.attnTempPosOffset, r.hasPerLayerAttnTemp = lp.AttnScale, lp.FloorScale, 1, true
+	}
 	// Scale-less v_norm plumbing for K=V layers (Gemma 4 globals): a unit-1.0 weight and the shared zero uniform (uZero, in the
 	// decode list) so qk_norm reduces to x·rms·1 on the V slot. Sized to the widest head.
 	ones := make([]float32, maxHd)
@@ -1440,16 +1467,14 @@ func (b *residentBuild) pinResidencySet() {
 			r.residency = rs
 		}
 	}
-
 }
 
 // finish records the weight alias, uploads the m-RoPE axis table, builds the per-layer steps, and allocates the recurrent checkpoint and the
 // batched decode step, the last of the build.
 func (b *residentBuild) finish() error {
 	m, d, r := b.m, b.d, b.r
-	alias := b.alias
-	r.alias = alias
-	if line := alias.summary(); line != "" {
+	r.alias = b.alias
+	if line := b.alias.summary(); line != "" {
 		logs.InfoText(line)
 	}
 	// The m-RoPE prefill's per-pair axis table, from the decoder's own layout rule; nil for a model without a

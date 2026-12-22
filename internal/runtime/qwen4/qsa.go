@@ -8,6 +8,7 @@ import (
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
+	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 )
 
 func perHeadRMSNormAddOne(dst, w []float32, nHeads, hd int, eps float64) {
@@ -33,6 +34,29 @@ func fillRoPECosSin(cosBuf, sinBuf []float32, pos int, invFreq []float64) {
 	}
 }
 
+// fillRoPECosSinAt fills cosBuf/sinBuf for seqPos: scalar RoPE when mropePos is nil, 3D m-RoPE
+// when seqPos < len(mropePos), and scalar seqPos+mropeDelta for decode positions past the prompt.
+func fillRoPECosSinAt(cosBuf, sinBuf []float32, seqPos int, invFreq []float64, section []int, mropePos [][3]int, mropeDelta int, interleaved bool) {
+	if mropePos == nil {
+		fillRoPECosSin(cosBuf, sinBuf, seqPos, invFreq)
+		return
+	}
+	if seqPos >= len(mropePos) {
+		fillRoPECosSin(cosBuf, sinBuf, seqPos+mropeDelta, invFreq)
+		return
+	}
+	p := mropePos[seqPos]
+	comp := rope.MRoPEComponent
+	if interleaved {
+		comp = rope.MRoPEComponentInterleaved
+	}
+	for i, f := range invFreq {
+		ang := float64(p[comp(i, section)]) * f
+		cosBuf[i] = float32(math.Cos(ang))
+		sinBuf[i] = float32(math.Sin(ang))
+	}
+}
+
 func applyPartialRoPEPrecomp(vec, cosBuf, sinBuf []float32, half int) {
 	for i := range half {
 		c, sn := cosBuf[i], sinBuf[i]
@@ -44,7 +68,7 @@ func applyPartialRoPEPrecomp(vec, cosBuf, sinBuf []float32, half int) {
 
 // qsaAttnForward runs Qwen4MoeTextAttention with Qwen4MoeTextQSAIndexer for one token at s.Pos.
 func qsaAttnForward(s *State, dst, x []float32, l int, a *darch.Architecture, lw *darch.LayerWeights,
-	idxW *archparts.Qwen4QSAIndexerWeights, ls *layerState, pos int) {
+	idxW *archparts.Qwen4QSAIndexerWeights, ls *layerState, pos int, mropePos [][3]int, mropeDelta int) {
 	ws := &s.ws
 	q4 := a.Qwen4
 	qa := lw.QAttn
@@ -71,7 +95,7 @@ func qsaAttnForward(s *State, dst, x []float32, l int, a *darch.Architecture, lw
 	perHeadRMSNormAddOne(q, qa.QNorm, nHeads, hd, a.NormEps)
 	perHeadRMSNormAddOne(k, qa.KNorm, nKV, hd, a.NormEps)
 	cosBuf, sinBuf := s.qsaCos[:half], s.qsaSin[:half]
-	fillRoPECosSin(cosBuf, sinBuf, pos, invFreq)
+	fillRoPECosSinAt(cosBuf, sinBuf, pos, invFreq, a.MRopeSection, mropePos, mropeDelta, a.MRopeInterleaved)
 	for h := range nHeads {
 		applyPartialRoPEPrecomp(q[h*hd:(h+1)*hd], cosBuf, sinBuf, half)
 	}
@@ -119,7 +143,7 @@ func qsaAttnForward(s *State, dst, x []float32, l int, a *darch.Architecture, lw
 		}
 		groupedRMSNormAddOne(comp, comp, idxW.KLayerNorm, 1, idxHD, a.NormEps)
 		blockStart := ls.idxCompCount * cr
-		fillRoPECosSin(cosBuf, sinBuf, blockStart, invFreq)
+		fillRoPECosSinAt(cosBuf, sinBuf, blockStart, invFreq, a.MRopeSection, mropePos, mropeDelta, a.MRopeInterleaved)
 		applyPartialRoPEPrecomp(comp, cosBuf, sinBuf, half)
 		ls.idxCompKeys = append(ls.idxCompKeys, comp...)
 		ls.idxCompCount++

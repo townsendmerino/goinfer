@@ -21,6 +21,40 @@ func (L *cudaLayer) routedFFN() bool {
 	return L.walk.HasFFN && (L.walk.FFN.Kind == program.SublayerMoE || L.walk.FFN.Kind == program.SublayerGemma4MoE)
 }
 
+// nonGatedExperts reports whether layer L's routed experts and shared expert are non-gated relu² FFNs (Nemotron's MoE block):
+// their stacks hold up rows alone, and relu2_quant replaces the gated split (moeMLPPost, sharedExpert).
+func (L *cudaLayer) nonGatedExperts() bool {
+	return L.walk.HasFFN && L.walk.FFN.FFN.Form == program.FfnNemotronMoE
+}
+
+// nonGatedMoELayer reports whether a layer's operations hold Nemotron's MoE FFN, whose experts are non-gated.
+func nonGatedMoELayer(ops []program.Op) bool {
+	for i := range ops {
+		if ops[i].Kind == program.OpFFN && ops[i].FFN.Form == program.FfnNemotronMoE {
+			return true
+		}
+	}
+	return false
+}
+
+// nonGatedMoE reports whether any layer of p holds Nemotron's MoE FFN.
+func nonGatedMoE(p *program.Program) bool {
+	for _, ops := range p.Layers {
+		if nonGatedMoELayer(ops) {
+			return true
+		}
+	}
+	return false
+}
+
+// expertGURows is one routed expert's rows in its gate‖up stack: gate and up, or up alone for a non-gated expert.
+func expertGURows(moeInter int, nonGated bool) int {
+	if nonGated {
+		return moeInter
+	}
+	return 2 * moeInter
+}
+
 // emitInputNorm launches the single-row input normalisation form on src with weight nrm into quantized activation (qOut, sOut).
 func (r *cudaResident) emitInputNorm(form program.NormForm, src, nrm, qOut, sOut Buffer) error {
 	return r.emitInputNormBias(form, src, nrm, Buffer{}, qOut, sOut)
@@ -74,9 +108,13 @@ func (r *cudaResident) checkCUDALayerWalk(Ly *cudaLayer, ops []program.Op) error
 		if (n.Form == program.NormLayer) != r.layerNorm {
 			return fmt.Errorf("the %s norm has form %v, and the resident's LayerNorm is %v", sub, n.Form, r.layerNorm)
 		}
-		if float32(n.Eps) != r.eps || n.AddOne != r.rmsAddOne {
+		eps := r.eps
+		if slot == program.SlotPostAttn || slot == program.SlotPostMLP {
+			eps = r.postEps
+		}
+		if float32(n.Eps) != eps || n.AddOne != r.rmsAddOne {
 			return fmt.Errorf("the %s norm has epsilon %g and (1 + w) %v, and the resident holds (%g, %v)",
-				sub, n.Eps, n.AddOne, r.eps, r.rmsAddOne)
+				sub, n.Eps, n.AddOne, eps, r.rmsAddOne)
 		}
 		return nil
 	}

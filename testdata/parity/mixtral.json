@@ -13,13 +13,13 @@
   "programs": [
     "testdata/mixtral-tiny"
   ],
-  "deps_hash": "sha256:fe03d8c53f500da8be5f19eb7d68dc3e22e08a6af785c637c5100fb03d30b742",
-  "status": "experimental",
-  "validated_at": "b9453ffa4",
-  "date": "2026-12-15",
-  "reference": "refforward v0.6.0 f64, checked against the transformers 5.16.1 float64 golden of scripts/pin_tiny_released_values.py (mixtral-tiny seeded fixture, 8x top-2, grouped KV heads 8/2); refforward's anchor is the HF f32 golden",
+  "deps_hash": "sha256:4580644c6226a145fe2bfeec79670db55827f6e68865921ca617dd4d26221f74",
+  "status": "validated",
+  "validated_at": "fe1d1be75",
+  "date": "2026-12-20",
+  "reference": "refforward v0.26.0 float64 (mistralai/Mixtral-8x7B-v0.1 2-layer BF16 slice, MixtralForCausalLM, f32 CPU)",
   "machine": "darwin-arm64",
-  "method": "tiny-golden",
+  "method": "layer-slice",
   "metrics": {
     "argmax_pct": 100.0,
     "cosine_min": 1.0,

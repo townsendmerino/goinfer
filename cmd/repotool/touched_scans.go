@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 )
 
 const tsWhole = "*"
@@ -703,24 +704,36 @@ func tsProblems(root string, scans []tsScan) []string {
 		d = strings.TrimSuffix(d, "/")
 		byDir[d] = append(byDir[d], b)
 	}
-	declared := make(map[string]map[string]bool)
-	testsOf := func(pkg string) map[string]bool {
-		if m, ok := declared[pkg]; ok {
-			return m
-		}
-		m := make(map[string]bool)
-		for _, b := range byDir[pkg] {
-			if strings.HasSuffix(b, "_test.go") {
-				raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(pkg), b))
-				if err == nil {
-					for _, sm := range tsTestFuzzDecl.FindAllStringSubmatch(string(raw), -1) {
-						m[sm[1]] = true
+	pkgSet := make(map[string]bool, len(scans))
+	for _, s := range scans {
+		pkgSet[s.pkg] = true
+	}
+	pkgList := sortedKeys(pkgSet)
+	pkgTests := make([]map[string]bool, len(pkgList))
+	var wg sync.WaitGroup
+	for i, pkg := range pkgList {
+		wg.Go(func() {
+			m := make(map[string]bool)
+			for _, b := range byDir[pkg] {
+				if strings.HasSuffix(b, "_test.go") {
+					raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(pkg), b))
+					if err == nil {
+						for _, sm := range tsTestFuzzDecl.FindAllStringSubmatch(string(raw), -1) {
+							m[sm[1]] = true
+						}
 					}
 				}
 			}
-		}
-		declared[pkg] = m
-		return m
+			pkgTests[i] = m
+		})
+	}
+	wg.Wait()
+	declared := make(map[string]map[string]bool, len(pkgList))
+	for i, pkg := range pkgList {
+		declared[pkg] = pkgTests[i]
+	}
+	testsOf := func(pkg string) map[string]bool {
+		return declared[pkg]
 	}
 
 	live := make(map[tsScope]bool)

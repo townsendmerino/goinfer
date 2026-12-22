@@ -618,6 +618,42 @@
       "note": "HuggingFaceTB/SmolLM3-3B (SmolLM3ForCausalLM), 2 f32-cast bf16 shards / ~5.8 GB \u2014 the smallest AND only released size in the family. Same prompt_ids-from-golden rule as GOINFER_COHERE_AYA."
     },
     {
+      "env": "GOINFER_SANTACODER",
+      "kind": "dir",
+      "members": ["config.json", "tokenizer.json"],
+      "members_any": ["model.safetensors.index.json", "model.safetensors"],
+      "candidates": ["$MODELS/gpt_bigcode-santacoder"],
+      "used_by": ["TestGPTBigCodeReal_gate"],
+      "note": "bigcode/gpt_bigcode-santacoder (GPTBigCodeForCausalLM, 1.1B, multi-query attention), ~2.1 GB. The prompt ids are read from the golden."
+    },
+    {
+      "env": "GOINFER_QWEN1_1_8B",
+      "kind": "dir",
+      "members": ["config.json", "qwen.tiktoken"],
+      "members_any": ["model.safetensors.index.json", "model.safetensors"],
+      "candidates": ["$MODELS/qwen-1_8b"],
+      "used_by": ["TestQwen1Real_gate"],
+      "note": "Qwen/Qwen-1_8B (QWenLMHeadModel, first-generation Qwen), ~3.5 GB. The prompt ids are read from the golden (whole-word tiktoken ranks)."
+    },
+    {
+      "env": "GOINFER_NSA_1B",
+      "kind": "dir",
+      "members": ["config.json", "tokenizer.json"],
+      "members_any": ["model.safetensors.index.json", "model.safetensors"],
+      "candidates": ["$MODELS/nsa-1b"],
+      "used_by": ["TestLlamaNSAReal_gate"],
+      "note": "zen-E/NSA-1B (LlamaNSAForCausalLM, native sparse attention), ~2.8 GB bf16. The prompt ids are read from the golden."
+    },
+    {
+      "env": "GOINFER_HELIUM_2B",
+      "kind": "dir",
+      "members": ["config.json", "tokenizer.json"],
+      "members_any": ["model.safetensors.index.json", "model.safetensors"],
+      "candidates": ["$MODELS/helium-1-preview-2b"],
+      "used_by": ["TestHeliumReal_gate"],
+      "note": "kyutai/helium-1-preview-2b (HeliumForCausalLM, 2B dense), ~4.1 GB bf16. The prompt ids are read from the golden."
+    },
+    {
       "env": "GOINFER_SPARK25_1_7B",
       "kind": "dir",
       "members": ["config.json"],

@@ -10,23 +10,15 @@ func (o Options) layoutBackend() string {
 	return o.Backend
 }
 
-// Options configures Load.
-//
-// A zero Options is not what goinfer-serve and goinfer-chat load with, so the same model and prompt can answer
-// differently at temperature 0. Their defaults set Quant "int4", KVQuant "auto" (an f16 CPU KV cache for most families,
-// where zero is f32), EmbedInt4 with EmbedInt4Default (an int4 head below 1B parameters), Backend "auto",
-// Knobs{"GOINFER_AMD64_ROW4": "1"} on the CPU, NativeExperts, and settings only a GPU backend reads. docs/use-from-go.md
-// § "Answering as the server does" lists every field and value; loadflags.TestDefaults_matchUseFromGo holds it to the flags.
+// Options configures Load. A zero Options differs from goinfer-serve/goinfer-chat defaults (which set Quant "int4",
+// KVQuant "auto", EmbedInt4 with EmbedInt4Default, Backend "auto", Knobs{"GOINFER_AMD64_ROW4": "1"}, NativeExperts);
+// see docs/use-from-go.md § "Answering as the server does" (loadflags.TestDefaults_matchUseFromGo pins the list).
 type Options struct {
 	noSelfTest bool   // set only by the resident self-test's own fixture loads (selftest_gpu.go); unexported so the type stays comparable and the API unchanged
 	Backend    string // "cpu" (default), "webgpu", "cuda", "metal", or "auto" (AutoBackend); a name not compiled in falls back to cpu
 	Quant      string // "" (f32), "int8" (weight-only per-row), "int8int8" (full int8×int8 W8A8), "int4" (group-wise), or "bf16" / "f16" (16-bit weights widened per tile: bit-identical to f32 over a bf16 / f16 checkpoint, half the memory, CPU only)
 	LoRA       string // optional PEFT adapter dir (adapter_config.json + adapter_model.safetensors), merged into the base at load. Safetensors base only.
-	// DirectLoad builds a .gguf or a safetensors directory's weights in the heap. Off (the default) on darwin and linux, Load
-	// opens the source's sidecar .giw instead, transcoding it once beside the source when it is missing or stale, so the
-	// weights are a mapping of that file rather than an anonymous copy; serve and chat do the same. A .gguf whose sidecar
-	// cannot be written (a read-only directory, a full disk) is refused, naming this field. A q4k .gguf takes its sidecar too,
-	// except under StreamWeights. A test binary loads directly, unless the test turns the default on.
+	// DirectLoad builds .gguf/safetensors weights in the heap instead of mapping/transcoding a sidecar .giw (off by default on darwin/linux, on in test binaries).
 	DirectLoad bool
 	// KVPrecision selects the GPU residency KV cache precision: "" / "auto" (the default: f16 on CUDA for a family the f16 kernels cover and
 	// the gates cleared, otherwise what the backend always did: f32, or f16 on Metal), "f32" (bit-exact, on every backend), "f16" (lossy, twice
@@ -270,7 +262,8 @@ type Options struct {
 	// attnSoftcapOff drops the attention-score softcap, CPU and resident alike (SetAttnSoftcapOffForTest).
 	attnSoftcapOff bool
 	// moeSlowFloor, when positive, replaces the working-set floor this load's MoE refusal reads (SetMoESlowFloorForTest).
-	moeSlowFloor float64
+	moeSlowFloor  float64
+	keepGGUFPages bool // leaves Weights.GGUF's pages resident after a CUDA resident build (SetKeepGGUFPagesForTest)
 }
 
 // Validate checks the stringly-typed knobs against their allowed values, so an

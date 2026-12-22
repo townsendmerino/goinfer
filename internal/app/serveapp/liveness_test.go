@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+	"weak"
 
 	"github.com/townsendmerino/goinfer/internal/vision"
 )
@@ -151,5 +153,42 @@ func TestCloseEntryNatives_sharedVisionTowerClosesOnLast(t *testing.T) {
 	alone.closeEntryNatives()
 	if closes != 1 {
 		t.Errorf("an unshared entry's unload closed its tower %d times, want 1", closes)
+	}
+}
+
+type noopDrainCloser struct{ closed *bool }
+
+func (c noopDrainCloser) Close() error { *c.closed = true; return nil }
+
+// TestStartDrain_returnsFreedMemoryAndStopsIdleTimer verifies that unloading the last holder of a model stops and clears
+// any armed idle timer, drops per-entry heap caches, and runs ReturnFreedMemory before signalling completion.
+func TestStartDrain_returnsFreedMemoryAndStopsIdleTimer(t *testing.T) {
+	slab := make([]byte, 8<<20)
+	wp := weak.Make(&slab[0])
+	var closed bool
+	lm := &loadedModel{
+		modelIdentity: modelIdentity{name: "m", closer: noopDrainCloser{&closed}},
+		caches:        modelCaches{tokenBytes: [][]byte{slab}},
+	}
+	slab = nil
+	lm.residence.idle.arm(time.Hour, func() {})
+	ml := &modelLiveness{refs: 1}
+	s := newTestDrainServer(lm, ml)
+
+	<-s.startDrain(lm, ml, true)
+	if !closed {
+		t.Fatal("closer was not closed on last holder drain")
+	}
+	lm.residence.idle.mu.Lock()
+	timerLeft := lm.residence.idle.timer
+	lm.residence.idle.mu.Unlock()
+	if timerLeft != nil {
+		t.Error("startDrain left an armed idle timer retaining its closure")
+	}
+	if lm.caches.tokenBytes != nil || lm.sessions != nil || lm.tk != nil {
+		t.Error("startDrain retained per-entry heap fields after unload")
+	}
+	if wp.Value() != nil {
+		t.Error("cached token-bytes slab remained live after startDrain's ReturnFreedMemory")
 	}
 }

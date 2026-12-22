@@ -169,6 +169,9 @@ type Inputs struct {
 	Machines []Machine
 	Claims   Claims
 	Ollama   *OllamaData // site/data/ollama.json, the "Coming from Ollama?" section
+
+	SpeedSources *SpeedSources // site/data/speed-sources.json; nil when a test has no speed charts
+	SpeedData    *SpeedData    // site/data/speed.json
 }
 
 func readJSON(path string, v any) error {
@@ -204,6 +207,12 @@ func LoadInputs(root string) (*Inputs, error) {
 	}
 	var err error
 	if in.Ollama, err = LoadOllama(root); err != nil {
+		return nil, err
+	}
+	if in.SpeedSources, err = LoadSpeedSources(root); err != nil {
+		return nil, err
+	}
+	if in.SpeedData, err = loadSpeedData(root); err != nil {
 		return nil, err
 	}
 	return in, nil

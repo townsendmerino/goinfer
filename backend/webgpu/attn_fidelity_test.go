@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/townsendmerino/goinfer/backend/webgpu/internal/kernels"
 	"math"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/fidelity"
+	"github.com/townsendmerino/goinfer/internal/testassets"
 	"github.com/townsendmerino/goinfer/internal/testgate"
 	"github.com/townsendmerino/goinfer/tokenizer"
 )
@@ -1068,78 +1070,14 @@ func TestMuseGlimmerResidentParityWebGPU(t *testing.T) {
 	}
 }
 
-// museGlimmerScaledFixture writes a copy of the Muse Glimmer checkpoint at src into a test temp dir with every o_proj and
-// down_proj scaled by 1/32 and final_logit_softcapping set to 0.2, and returns its path. Each scaled projection feeds only its
-// sandwich post-norm, which divides the scale back out (at post_norm_eps 1e-8 the output is unchanged), but the post-norm's
-// mean square falls to the order of NormEps, so the wrong epsilon reaches the logits; the softcap of 0.2 puts the logits in
-// tanh's curved region. It skips when the weights are absent.
+// museGlimmerScaledFixture is testassets.WriteMuseGlimmerScaled's copy of the checkpoint at src in a test temp dir. It skips
+// when the weights are absent.
 func museGlimmerScaledFixture(t *testing.T, src string) string {
 	t.Helper()
-	const projScale, softcap = 1.0 / 32, 0.2
-	raw, err := os.ReadFile(filepath.Join(src, "model.safetensors"))
-	if err != nil {
-		t.Skipf("no fixture at %s: %v", src, err)
-	}
-	if len(raw) < 8 {
-		t.Fatalf("%s: truncated safetensors", src)
-	}
-	hlen := binary.LittleEndian.Uint64(raw[:8])
-	var hdr map[string]json.RawMessage
-	if err := json.Unmarshal(raw[8:8+hlen], &hdr); err != nil {
-		t.Fatalf("parse safetensors header: %v", err)
-	}
-	data := raw[8+hlen:]
-	var nO, nDown int
-	for name, msg := range hdr {
-		var ti struct {
-			Dtype   string `json:"dtype"`
-			Offsets [2]int `json:"data_offsets"`
-		}
-		if name == "__metadata__" || json.Unmarshal(msg, &ti) != nil {
-			continue
-		}
-		switch {
-		case strings.HasSuffix(name, ".self_attn.o_proj.weight"):
-			nO++
-		case strings.HasSuffix(name, ".mlp.down_proj.weight"):
-			nDown++
-		default:
-			continue
-		}
-		if ti.Dtype != "F32" {
-			t.Fatalf("%s: dtype %s, want F32", name, ti.Dtype)
-		}
-		for off := ti.Offsets[0]; off < ti.Offsets[1]; off += 4 {
-			v := math.Float32frombits(binary.LittleEndian.Uint32(data[off:])) * projScale
-			binary.LittleEndian.PutUint32(data[off:], math.Float32bits(v))
-		}
-	}
-	if nO == 0 || nO != nDown {
-		t.Fatalf("%s: scaled %d o_proj and %d down_proj tensors; want one of each per layer", src, nO, nDown)
-	}
-
-	cfgRaw, err := os.ReadFile(filepath.Join(src, "config.json"))
-	if err != nil {
-		t.Fatalf("read config: %v", err)
-	}
-	var cfg map[string]any
-	if err := json.Unmarshal(cfgRaw, &cfg); err != nil {
-		t.Fatalf("parse config: %v", err)
-	}
-	text, ok := cfg["text_config"].(map[string]any)
-	if !ok || text["final_logit_softcapping"] == nil {
-		t.Fatalf("%s: config.json has no text_config.final_logit_softcapping", src)
-	}
-	text["final_logit_softcapping"] = softcap
-	if cfgRaw, err = json.MarshalIndent(cfg, "", "  "); err != nil {
-		t.Fatal(err)
-	}
-
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "config.json"), cfgRaw, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "model.safetensors"), raw, 0o644); err != nil {
+	if err := testassets.WriteMuseGlimmerScaled(dir, src); errors.Is(err, os.ErrNotExist) {
+		t.Skipf("no fixture at %s: %v", src, err)
+	} else if err != nil {
 		t.Fatal(err)
 	}
 	return dir
