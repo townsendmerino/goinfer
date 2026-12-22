@@ -1238,9 +1238,8 @@ func walkDecode(t *testing.T, dir string, steps int) [][]float32 {
 	return out
 }
 
-// walkStepLegacyLacks names a step of dir's CUDA resident that legacyLayer has no branch for, or "" when the pre-walk loop can
-// run every layer. Both were added after the walk replaced it: legacyLayer would run such a layer's absent projections.
-func walkStepLegacyLacks(t *testing.T, dir string) string {
+// walkNoLegacyForm names the layer kind of dir's CUDA resident that legacyLayer cannot run, or "" when it can run them all.
+func walkNoLegacyForm(t *testing.T, dir string) string {
 	t.Helper()
 	m, err := decoder.Load(dir, decoder.Options{Backend: "cuda", Quant: "int4"})
 	if err != nil {
@@ -1251,11 +1250,12 @@ func walkStepLegacyLacks(t *testing.T, dir string) string {
 	if !ok {
 		return ""
 	}
-	for _, L := range rf.layers {
-		for _, s := range L.steps {
-			if s == stepShortConv || s == stepMoEOnly {
-				return s.String()
-			}
+	for i := range rf.layers {
+		switch L := &rf.layers[i]; {
+		case L.mixer == decoder.MixerShortConv:
+			return "short-conv"
+		case L.mixer == decoder.MixerNone && L.routedFFN():
+			return "MoE-only"
 		}
 	}
 	return ""
@@ -1272,8 +1272,8 @@ func walkEqualsLegacy(t *testing.T, report func(format string, args ...any), sto
 	for _, dir := range walkFixtures(t) {
 		walk := walkDecode(t, dir, steps)
 		if walk != nil {
-			if step := walkStepLegacyLacks(t, dir); step != "" {
-				t.Logf("NOT RUN: %s: the pre-walk loop has no %s branch, so there is nothing to compare", filepath.Base(dir), step)
+			if kind := walkNoLegacyForm(t, dir); kind != "" {
+				t.Logf("NOT RUN: %s: the pre-walk loop has no %s branch, so there is nothing to compare", filepath.Base(dir), kind)
 				continue
 			}
 		}
