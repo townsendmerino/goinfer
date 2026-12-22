@@ -1176,6 +1176,7 @@ func (r *cudaResident) doG(wt cudaWQ, a Buffer, as Buffer, bias KernelArg, dst B
 	cfg := LaunchConfig{GridX: uint32((wt.N + 7) / 8), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1}
 	if wt.kind == "q4k" {
 		// BuildResident admits q4k only with actG32 (the per-group sums in as[K/32:] come from quantG32).
+		cfg.GridX = r.g32GemvGridX(int(cfg.GridX))
 		return r.launch(r.gemvQ4K, cfg, Arg(wt.W), Arg(a), Arg(as), bias,
 			gpu.ArgValue(int32(wt.N)), gpu.ArgValue(int32(wt.K/256)), Arg(dst), gpu.ArgValue(accum))
 	}
@@ -1183,6 +1184,7 @@ func (r *cudaResident) doG(wt cudaWQ, a Buffer, as Buffer, bias KernelArg, dst B
 		cfg.GridX = uint32(launchgeom.KQuantGemvGridX(wt.N))
 		args := []KernelArg{Arg(wt.W), Arg(a), Arg(as), bias, gpu.ArgValue(int32(wt.N)), gpu.ArgValue(int32(wt.K / 256)), Arg(dst), gpu.ArgValue(accum)}
 		if wt.kind == "q6k" {
+			cfg.GridX = r.g32GemvGridX(int(cfg.GridX))
 			return r.launch(r.gemvQ6K, cfg, args...)
 		}
 		return r.launch(r.gemvQ5K, cfg, args...)
