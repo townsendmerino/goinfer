@@ -409,8 +409,10 @@ func (q4 *qwen4Resident) bindPipelines(d *Device, mainPipe func(string) Pipeline
 	if err != nil {
 		return err
 	}
+	arch := d.OpenLibraryArchive(qwen4Kernels, MSL3_1, preciseMath)
+	defer arch.Close()
 	q4Pipe := func(name string) Pipeline {
-		pl, e := d.NewComputePipeline(lib, name)
+		pl, e := d.NewComputePipelineCached(lib, name, arch)
 		if e != nil {
 			panic(fmt.Sprintf("metal qwen4 pipeline %s: %v", name, e))
 		}
@@ -432,6 +434,8 @@ func (q4 *qwen4Resident) bindPipelines(d *Device, mainPipe func(string) Pipeline
 	q4.pQSAAttendSparseI8 = q4Pipe("qwen4_qsa_attend_sparse_i8")
 	q4.pPLEGate = q4Pipe("qwen4_ple_gate")
 	q4.pPLEDilConvAdd = q4Pipe("qwen4_ple_dilated_conv_add")
+	_ = arch.Flush()
+	arch.Close()
 
 	q4.pProjW4Coal = mainPipe("gemv_w4a8_coal")
 	q4.pProjW4SA = mainPipe("gemv_w4a8_sa")
