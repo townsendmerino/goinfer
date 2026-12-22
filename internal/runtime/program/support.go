@@ -168,7 +168,7 @@ func (s *Support) gaps(o *Op) []string {
 var Metal = &Support{
 	Backend: "metal",
 	Kinds: []OpKind{OpNorm, OpProjQKV, OpQKNorm, OpRope, OpAttnTemp, OpAttention, OpOutGate, OpProjO, OpFFN, OpResidual, OpMLA, OpMamba2,
-		OpDeltaNet, OpShortConv, OpGatedAttn, OpGemma4Attn, OpGemma4MoE, OpPLE, OpLayerScale, OpInkling2, OpQwen4},
+		OpDeltaNet, OpKDA, OpShortConv, OpGatedAttn, OpGemma4Attn, OpGemma4MoE, OpPLE, OpLayerScale, OpInkling2, OpQwen4},
 	FFN: map[FFNForm][]ActKind{
 		FfnGated:       {ActSiLU, ActGeluTanh, ActGelu},
 		FfnNonGated:    {ActGeluTanh, ActSiLU, ActReLU2},
@@ -184,7 +184,7 @@ var Metal = &Support{
 	AttnWindow: true, AttnSoftcap: true, QKNormWhole: true,
 	SandwichNorm: true, PostOnlyNorm: true, ParallelBlock: true, LayerNorm: true, OutBias: true, LearnedPos: true, ResidualScale: true, LoopedLayers: true,
 	DeltaNegEigval: true, DeltaONormEps: true, // delta_gates' betaScale and the gated norm's own epsilon (uDnBetaScale, uDnONormEps)
-	RecurrentSlots: []OpKind{OpDeltaNet, OpMamba2, OpShortConv}, // metal's useKVSlot binds each slot's own Gated-DeltaNet and Mamba-2 windows and states, and short-conv windows
+	RecurrentSlots: []OpKind{OpDeltaNet, OpKDA, OpMamba2, OpShortConv}, // metal's useKVSlot binds each slot's own Gated-DeltaNet, KDA and Mamba-2 windows and states, and short-conv windows
 }
 
 // MetalStep is the table of Metal's multi-sequence step (metal/batch.go, the batched multi-sequence decode): one layer shape, pre-norm

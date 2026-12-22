@@ -24,6 +24,7 @@ type decodeShape struct {
 	gumbelNB           int     // the device sampler's blocks over the vocabulary
 	nL, pleP           int     // the layer count and Gemma 4's per-layer-embedding width; pleP 0 without the branch
 	dnet               *dnetParams
+	kda                *kdaParams
 	sconv              *shortConvParams
 	mamba              *mambaParams
 	mla                *mlaParams
@@ -122,6 +123,11 @@ func (r *resident) decodeRowsCheck(declared map[string]int) error {
 	}
 	if s.outGateDim > 0 {
 		want["attn-gate"] = max(want["attn-gate"], s.nHhd)
+	}
+	if kp := s.kda; kp != nil {
+		want["kda-q"], want["kda-k"], want["kda-v"], want["kda-conv"] = kp.dim, kp.dim, kp.dim, 3*kp.dim
+		want["kda-qn"], want["kda-kn"], want["kda-f"], want["kda-decay"] = kp.dim, kp.dim, kp.dim, kp.dim
+		want["kda-bt"], want["kda-g"], want["kda-core"], want["kda-gated"] = kp.nH, kp.dim, kp.dim, kp.dim
 	}
 	if sc := s.sconv; sc != nil {
 		want["sc-proj"], want["sc-y"] = 3*sc.convDim, sc.convDim
@@ -331,6 +337,29 @@ func (s decodeShape) mixerBuffers(l *scratchList, r *resident) {
 		buf(stepFloats, &r.dnAGate, s.nHhd)
 	} else if s.outGateDim > 0 { // separate attention output gate (OpOutGate)
 		buf(stepFloats, &r.dnAGate, s.nHhd)
+	}
+	if kp := s.kda; kp != nil { // Kimi Delta Attention (Ling 3.0): projections, conv, norm, decay, recurrence, gated norm
+		buf(stepFloats, &r.kdaQ, kp.dim)
+		buf(stepFloats, &r.kdaK, kp.dim)
+		buf(stepFloats, &r.kdaV, kp.dim)
+		buf(stepFloats, &r.kdaConv, 3*kp.dim)
+		buf(stepFloats, &r.kdaQn, kp.dim)
+		buf(stepFloats, &r.kdaKn, kp.dim)
+		buf(stepFloats, &r.kdaF, kp.dim)
+		buf(stepFloats, &r.kdaDecay, kp.dim)
+		buf(stepFloats, &r.kdaBt, kp.nH)
+		buf(stepFloats, &r.kdaG, kp.dim)
+		buf(stepFloats, &r.kdaCore, kp.dim)
+		buf(stepFloats, &r.kdaGated, kp.dim)
+		buf(stepBytes, &r.kdaGq, kp.dim)
+		buf(stepFloats, &r.kdaGSc, 1)
+		u32(&r.uKdaDim, uint32(kp.dim))
+		u32(&r.uKdaK, uint32(kp.convK))
+		u32(&r.uKdaH, uint32(kp.nH))
+		u32(&r.uKdaD, uint32(kp.d))
+		f32Of(&r.uKdaQScale, kp.qScale)
+		f32Of(&r.uKdaLowerBound, kp.lowerBound)
+		u32(&r.uKdaVBase, uint32(2*kp.dim))
 	}
 	if sc := s.sconv; sc != nil {
 		buf(stepFloats, &r.scProj, 3*sc.convDim)

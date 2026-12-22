@@ -197,8 +197,10 @@ func Buffers(op Op, s LayerShape) []Buf {
 		return rows(nil, "ple-gate", s.PerLayerEmbed)
 	case OpKDA:
 		k := s.KDA
-		win := (k.ConvKernel - 1) * k.Heads * k.HeadDim
-		return []Buf{state("window-q", win, false), state("window-k", win, false), state("window-v", win, false), state("state", k.Heads*k.HeadDim*k.HeadDim, false)}
+		d := k.Heads * k.HeadDim
+		win := (k.ConvKernel - 1) * d
+		return rows([]Buf{state("window-q", win, false), state("window-k", win, false), state("window-v", win, false), state("state", d*k.HeadDim, false)},
+			"kda-q", d, "kda-k", d, "kda-v", d, "kda-conv", 3*d, "kda-qn", d, "kda-kn", d, "kda-f", d, "kda-decay", d, "kda-bt", k.Heads, "kda-g", d, "kda-core", d, "kda-gated", d)
 	case OpShortConv:
 		d := s.ShortConv.Dim
 		return rows([]Buf{state("window", (s.ShortConv.LCache-1)*d, false)}, "sc-proj", 3*d, "sc-y", d)

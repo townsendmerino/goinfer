@@ -25,11 +25,11 @@ const (
 
 // mixerWalks reports whether the decode walk emits step st from its operations.
 func mixerWalks(st layerStep) bool {
-	return st == stepAttention || st == stepDeltaNet || st == stepShortConv || st == stepMamba || st == stepMLA
+	return st == stepAttention || st == stepDeltaNet || st == stepKDA || st == stepShortConv || st == stepMamba || st == stepMLA
 }
 
 // mixerCores is each walked step's mixer operation.
-var mixerCores = map[layerStep]program.OpKind{stepDeltaNet: program.OpDeltaNet, stepShortConv: program.OpShortConv, stepMamba: program.OpMamba2, stepMLA: program.OpMLA}
+var mixerCores = map[layerStep]program.OpKind{stepDeltaNet: program.OpDeltaNet, stepKDA: program.OpKDA, stepShortConv: program.OpShortConv, stepMamba: program.OpMamba2, stepMLA: program.OpMLA}
 
 // checkMixerWalk is why the walk cannot emit ops, step st of a layer, or nil, which it also is for a step the walk does not cover.
 // The walk emits an input norm on the layer's pre-attention weights, an RMSNorm or a LayerNorm (with the weights' bias, where they
@@ -108,7 +108,7 @@ func checkWalkResidual(st layerStep, res *program.ResidualParams) error {
 // encodeMixerWalk emits layer l's mixer step from its operations ops, which checkMixerWalk admitted, on residual x. A recurrent
 // step runs on rec's conv window and state, or the layer's own when rec is the zero value.
 func (r *resident) encodeMixerWalk(e *Encoder, l int, L *residLayer, ops []program.Op, x, uPos, uNKeys, uQTemp, rp Buffer, rec stepState) {
-	if L.geom != nil && L.delta == nil && L.sconv == nil && L.mamba == nil && L.mla == nil {
+	if L.geom != nil && L.delta == nil && L.kda == nil && L.sconv == nil && L.mamba == nil && L.mla == nil {
 		r.encodeAttentionWalk(e, l, ops, x, uPos, uNKeys, uQTemp, rp)
 		return
 	}
@@ -127,6 +127,9 @@ func (r *resident) encodeMixerWalk(e *Encoder, l int, L *residLayer, ops []progr
 			} else {
 				i++
 			}
+		case program.OpKDA: // and the residual add after it, which encodeKDACoreOn fuses via pSAResid
+			r.encodeKDACoreOn(e, L, x)
+			i++
 		case program.OpShortConv: // and the optional post-attn norm + residual add after it, which encodeShortConvCoreOn runs
 			r.encodeShortConvCoreOn(e, L, x, L.sconv.win)
 			if r.sandwich {
