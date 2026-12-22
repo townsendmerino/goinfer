@@ -102,6 +102,9 @@ func loadForIdentity(p, mode string) (*darch.Weights, error) {
 // A pair that loads with no entry, or an entry that no longer loads, fails. The table is per GOARCH because the int4
 // repacks are. A GGUF fixture also has its loaderConfigMode entry, the same under every quant mode.
 func TestLoaderIdentity_table(t *testing.T) {
+	if !*updateMatrix {
+		t.Parallel()
+	}
 	got := map[string]map[string]string{}
 	pairs := 0
 	for _, fx := range loaderFixtures(t) {

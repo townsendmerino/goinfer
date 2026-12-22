@@ -65,6 +65,7 @@ func TestOptionGrid_everyOptionClassified(t *testing.T) {
 // that declines, and every name exists in this repository (any module); an n/a cell says why. A cell
 // cannot claim coverage the tree does not have.
 func TestOptionGrid_cellsCarryEvidence(t *testing.T) {
+	t.Parallel()
 	tests, funcs := repoFuncs(t)
 	for name, row := range ogGrid {
 		for p, c0 := range row {
