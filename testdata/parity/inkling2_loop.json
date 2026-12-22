@@ -17,11 +17,11 @@
     "scripts/inkling2/convert_tiny.py",
     "decoder/inkling2_real_test.go"
   ],
-  "deps_hash": "sha256:38458f27e03ba9336ca2506fec5907b757dccacda3378c5fb62a5457f368c20e",
+  "deps_hash": "sha256:4b460b847c82f3f71c60f9ace6388557dd2cd245060561495a1541f1f44acd6a",
   "status": "validated",
   "validated_at": "4ccda1b56",
   "date": "2026-12-20",
-  "reference": "llama.cpp 1.2.0 CPU (ggml-org/Inkling-2-Mini-GGUF Inkling-2-Mini-Q8_0.gguf 4-layer Q8_0 slice: layers [0,5,6,11] with 2x loop = 6 visits covering SWA, full attention, cross-pass controllers, 128-expert top-8 SITU MoE, attention residuals, short convs, softcap 30.0; int8 DirectLoad CPU)",
+  "reference": "llama.cpp 1.2.0 CPU (ggml-org/Inkling-2-Mini-GGUF Inkling-2-Mini-Q8_0.gguf 4-layer Q8_0 slice: layers [0,5,6,11] with 2x loop = 6 visits covering SWA, full attention, cross-pass controllers, 128-expert top-8 SITU MoE, attention residuals, short convs, softcap 30.0; int8 DirectLoad CPU); tiny golden: refforward v0.30.0 f64, anchored to transformers Inkling2LoopForCausalLM (Inkling 2 Loop, refforward docs/anchors.md)",
   "machine": "darwin-arm64",
   "method": "layer-slice",
   "metrics": {
