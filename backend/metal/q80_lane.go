@@ -59,6 +59,84 @@ func hasNativeFP4Proj(m residentModel) bool {
 	return false
 }
 
+// unsupportedNativeDenseProj names the first dense body projection held in a native low-bit GGUF kind without a Metal
+// dense kernel (anything other than NVFP4 or MXFP4, e.g. Q2_0, IQ1_S, IQ2_XXS/XS/S), or "" when none exists.
+func unsupportedNativeDenseProj(m residentModel) string {
+	w := m.Weights()
+	if w == nil {
+		return ""
+	}
+	for l := range w.Layers {
+		lw := &w.Layers[l]
+		for _, p := range []struct {
+			name string
+			wm   *linalg.WeightMat
+		}{
+			{"q_proj", &lw.QProj}, {"k_proj", &lw.KProj}, {"v_proj", &lw.VProj}, {"o_proj", &lw.OProj},
+			{"gate_proj", &lw.GateProj}, {"up_proj", &lw.UpProj}, {"down_proj", &lw.DownProj},
+		} {
+			if p.wm.Rows() == 0 {
+				continue
+			}
+			k := p.wm.Kind()
+			if linalg.IsGGMLKind(k) && k != linalg.KindNVFP4 && k != linalg.KindMXFP4 {
+				return fmt.Sprintf("layer %d %s (%s)", l, p.name, k)
+			}
+		}
+	}
+	return ""
+}
+
+// q4kLaneUnsupportedProj names the first dense body projection on the q4k lane whose kind cannot be uploaded by
+// q4kLaneBufOn (such as int4 in a mixed --native-dense load under -quant int4), skipping f32 for f32Projection.
+func q4kLaneUnsupportedProj(m residentModel, kq *decoder.KQuantReader) string {
+	w := m.Weights()
+	if w == nil {
+		return ""
+	}
+	for l := range w.Layers {
+		lw := &w.Layers[l]
+		for _, p := range []struct {
+			name string
+			wm   *linalg.WeightMat
+		}{
+			{"q_proj", &lw.QProj}, {"k_proj", &lw.KProj}, {"v_proj", &lw.VProj}, {"o_proj", &lw.OProj},
+			{"gate_proj", &lw.GateProj}, {"up_proj", &lw.UpProj}, {"down_proj", &lw.DownProj},
+		} {
+			if p.wm.Rows() == 0 {
+				continue
+			}
+			switch p.wm.Kind() {
+			case linalg.KindQ4K, linalg.KindQ8_0, linalg.KindNVFP4, linalg.KindMXFP4, "int8", "f32":
+				continue
+			}
+			if kq != nil && kq.Kind(p.wm) != "" && !q4kNativeOffForTest {
+				continue
+			}
+			return fmt.Sprintf("layer %d %s is %s", l, p.name, p.wm.Kind())
+		}
+	}
+	return ""
+}
+
+// checkNativeDenseLane declines models carrying native low-bit dense kinds without Metal kernels or q4k-lane models
+// with non-int8 non-native projections, and compiles Metal's dense NVFP4/MXFP4 pipelines when needed.
+func (b *residentBuild) checkNativeDenseLane() error {
+	if why := unsupportedNativeDenseProj(b.m); why != "" {
+		return fmt.Errorf("native dense projection %s has no Metal kernel (Metal supports NVFP4 and MXFP4 dense blocks only)", why)
+	}
+	if !b.r.q4kLane {
+		return nil
+	}
+	if why := q4kLaneUnsupportedProj(b.m, b.kq); why != "" {
+		return fmt.Errorf("q4k/native-dense lane requires int8 for non-native projections (%s); load with -quant int8int8", why)
+	}
+	if hasNativeFP4Proj(b.m) {
+		return b.r.bindNativeDense(b.d)
+	}
+	return nil
+}
+
 // bindQ4KLanePipelines binds the q4k lane's decode and batched-step pipelines (Q4_K, Q5_K, Q6_K, Q8_0, and int8).
 func (b *residentBuild) bindQ4KLanePipelines() {
 	r, pipe := b.r, b.pipe

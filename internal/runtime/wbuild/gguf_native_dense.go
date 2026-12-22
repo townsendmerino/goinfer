@@ -140,16 +140,16 @@ func CheckNativeLoad(src, backend, quant string, stream, experts, dense bool) er
 	return cmp.Or(CheckNativeExpertsLoad(src, backend, quant, experts), checkNativeDenseLoad(src, backend, stream, dense))
 }
 
-// checkNativeDenseLoad refuses NativeDense where its weights could not run: a source that is not a .gguf, a GPU backend, or
-// weight streaming, which pages a .giw.
+// checkNativeDenseLoad refuses NativeDense where its weights could not run: a source that is not a .gguf, an unsupported
+// GPU backend, or weight streaming, which pages a .giw.
 func checkNativeDenseLoad(src, backend string, stream, on bool) error {
 	switch {
 	case !on:
 		return nil
 	case !strings.HasSuffix(src, ".gguf"):
 		return fmt.Errorf("decoder: NativeDense keeps a GGUF's low-bit blocks, so it needs a .gguf (got %s)", src)
-	case backend != "" && backend != "cpu":
-		return fmt.Errorf("decoder: NativeDense runs on the CPU only (got Backend %q)", backend)
+	case backend != "" && backend != "auto" && backend != "cpu" && backend != "metal":
+		return fmt.Errorf("decoder: NativeDense runs on the cpu and metal backends only (got Backend %q)", backend)
 	case stream:
 		return errors.New("decoder: NativeDense does not combine with StreamWeights, which pages a .giw's int8 and int4 weights")
 	}
