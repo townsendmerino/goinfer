@@ -4,8 +4,8 @@ github.com/eitamring/gocudrv v0.3.2 h1:zjRj3gRSfmbxbQkt1jXSTdGKHPwL1R912qovXnOPU
 github.com/eitamring/gocudrv v0.3.2/go.mod h1:nA+ytiB8A1YvVSHzBQbn+Be+BGR4gAGVIP+7chLn+O4=
 github.com/townsendmerino/aikit/v2 v2.3.0 h1:YeKpLbQ04+npREQ4qlTlRaK/xCtDhBSTN+bqmVzXMsc=
 github.com/townsendmerino/aikit/v2 v2.3.0/go.mod h1:PULJvoYsaHSKVQ6eKXiHpeNzgN5oFwnQkvGlES/Y38s=
-github.com/townsendmerino/aikit/v2 v2.3.1-0.20261221213325-33ba71857b64 h1:voYEaCIXcfAlRTEmVFbmNh/D9r/1p2epO6+ykKNjMaA=
-github.com/townsendmerino/aikit/v2 v2.3.1-0.20261221213325-33ba71857b64/go.mod h1:PULJvoYsaHSKVQ6eKXiHpeNzgN5oFwnQkvGlES/Y38s=
+github.com/townsendmerino/aikit/v2 v2.3.1 h1:sNMY7CmIfullbBaGZQz1iRb4mRZLJl6z/LPAzRvgREc=
+github.com/townsendmerino/aikit/v2 v2.3.1/go.mod h1:PULJvoYsaHSKVQ6eKXiHpeNzgN5oFwnQkvGlES/Y38s=
 github.com/townsendmerino/goinfer v0.27.0 h1:fcgzf5rISe0DfE8DJYEZtdJSxN46vmqHzQHCJ3m2sfA=
 github.com/townsendmerino/goinfer v0.27.0/go.mod h1:trqN5lfVBR03o9yCXtM9CCCz6RLyRmHuvlS5bPuk/2o=
 go.uber.org/goleak v1.3.0 h1:2K3zAYmnTNqV73imy9J1T3WC+gmCePx2hEGkimedGto=

@@ -228,3 +228,20 @@ Graded by `go run ./cmd/repotool bench-peer-grade` under the registered bands of
    is projection-bandwidth-bound on `M = 1` (`0.722×` at `128`, `0.603×` at `3,900`), isolating the remaining `arm64` `int4`
    decode and `1.5B` `K = 128..256` (`0.781–0.856×`) TTFT gap to `W4A8` `row4` per-layer worker fan-out and heterogeneous
    P/E-core scheduling.
+
+---
+
+## Second follow-up pre-registration: `aikit v2.3.1` (`W4A8Batch` FoldF16 + `M > 1` `row4` tiles + L2 paneling + `parallelSpawnCols`) and `darwin/arm64` P-core `M = 1` decode cap (2026-12-21)
+
+- **Question:** After bumping `aikit/v2` to `v2.3.1` (`#154`: `-8` lane-sum fold `dotW4A8SplitHalf4RowFoldF16` in `M = 1`
+  `LayoutRow4` batched `W4A8`, `M > 1` `row4-only` `MatmulBTBatchInto` fusion, `256 KiB` L2 activation paneling on `arm64`
+  `w4a8Row4TileSpan`, and caller-participating `parallelSpawnCols` with `chunk / 8` dynamic grains), enabling
+  `internal/runtime/cpuengine/cpu_tuning_arm64.go:W4A8BatchDefault` plus `M > 1` `WalkBatch` `W4A8FusedOps` (`row4-only`
+  included), and capping `M = 1` decode workspace fan-out on heterogeneous `darwin/arm64` to physical performance cores
+  (`internal/runtime/cpuengine/scratch.go:NewDecodeScratch`, `6` P-cores on Apple M1 Pro while `M > 1` prefill keeps
+  `GOMAXPROCS = 8`, all bit-identical with zero memory increase), where does `goinfer` stand against `llama.cpp v1.1.1` on the
+  same Apple M1 Pro across `0.5B`, `1.5B` and `phi3-mini`?
+- **Metrics, bands, stopping rule and void gate:** Unchanged from the primary registration and first follow-up above
+  (`repotool bench-peer-suite -backend cpu` graded by `repotool bench-peer-grade`, same-session interleaved `goinfer,llamacpp`,
+  1-minute load `< 4.0` and `cmd/hostmem -reclaimable` at least checkpoint size plus `2,048 MiB`, fixed `N`).
+- **Expected wall time:** ~4 min for `phi3` + ~10 min for `qwen` = **~14 minutes total**.

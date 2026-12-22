@@ -96,9 +96,6 @@ func (s *DecodeScratch) loraBuf(r int) []float32 {
 }
 
 func NewDecodeScratch(a *darch.Architecture, knobs KnobSource) *DecodeScratch {
-	// aikit's opt-in worker pool (Workspace.SetWorkers) is deliberately not used: it measured neutral-to-slightly-slower than the
-	// spawn path (the batch=1 fork/join cost is a floor, not pool-fixable).
-	//
 	// The W8A8 (int8) decode matmuls run through this Workspace (matmulInto), so its per-Workspace threshold, not the process
 	// global, is what makes int8 decode parallelize. Setting it here means every decode stream (library Load, serve, tests) gets it
 	// automatically and race-free, the way the int4 path self-configures per call (weightmat.go int4ParThreshold). See tune.go
@@ -106,10 +103,25 @@ func NewDecodeScratch(a *darch.Architecture, knobs KnobSource) *DecodeScratch {
 	ws := &linalg.Workspace{}
 	ws.SetThreshold(DefaultDecodeParallelThreshold)
 	s := &DecodeScratch{Knobs: knobs, WS: ws}
+	s.syncDecodeWorkers()
 	for _, r := range DecodeScratchRows(a) {
 		*s.row(r.Name) = make([]float32, r.Elems)
 	}
 	return s
+}
+
+// syncDecodeWorkers caps single-token decode matmul fan-out at the platform's physical performance-core count when no
+// process-wide linalg.SetParallelWidth override is active, and clears the per-Workspace cap when one is active so
+// width-sweep callers take effect on an existing cache. Batched prefill (PrefillPassScratch) keeps GOMAXPROCS.
+func (s *DecodeScratch) syncDecodeWorkers() {
+	if s == nil || s.WS == nil {
+		return
+	}
+	if linalg.ParallelWidth() > 0 {
+		s.WS.SetWorkers(0)
+		return
+	}
+	s.WS.SetWorkers(decodeMatmulWorkers())
 }
 
 // scratchRow is one f32 row of a decode stream's fixed scratch: the DecodeScratch field that holds it and its element count.

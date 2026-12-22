@@ -26,8 +26,17 @@ func MatmulW4A8Batch(be Backend, ws *linalg.Workspace, a []float32, M, K, group 
 	if qb, ok := be.(QuantBatchBackend4); ok && actGroup == 0 && qb.MatmulW4A8Batch(a, M, K, group, ops) {
 		return
 	}
+	if activeHooks().W4A8PreOff {
+		for _, op := range ops {
+			MatmulWS(be, ws, op.W, a, op.Dst, M)
+		}
+		return
+	}
 	ws.SetActQuantGroup(actGroup)
 	linalg.MatmulBTBatchInto(ws, a, M, ops)
+	if c := activeHooks().W4A8PreCalls; c != nil {
+		c.Add(int64(len(ops)))
+	}
 }
 
 // IsW8A8 reports whether w uses the int8×int8 (W8A8) path — the only one with a

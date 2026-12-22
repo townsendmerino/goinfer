@@ -20,6 +20,7 @@ import (
 // pleID is the token id behind h for the embedding stage's PLE inputs (Gemma 4); an image row passes the pad id.
 func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Cache) ([]float32, error) {
 	arch, scr := m.W.Arch, cache.Scr
+	scr.syncDecodeWorkers()
 	if m.LayerPager != nil {
 		defer m.LayerPager.FinishLayers()
 	}

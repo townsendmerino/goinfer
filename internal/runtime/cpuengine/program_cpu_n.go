@@ -279,13 +279,19 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
 }
 
 // walkBatchProjQKV projects K rows of x into q, k and v with bias, fusing projections where all three share a batched
-// W8A8 or K-quant kernel.
+// W8A8, W4A8 or K-quant kernel.
 func walkBatchProjQKV(be Backend, ws *linalg.Workspace, hq *W4A8Act, qkvOps *[3]linalg.BatchOp, lw *darch.LayerWeights, x, q, k, v []float32, K, qDim, kvDim int, p projParams) {
+	ws3 := [3]*linalg.WeightMat{&lw.QProj, &lw.KProj, &lw.VProj}
+	dst3 := [3][]float32{q, k, v}
 	if IsW8A8(&lw.QProj) && IsW8A8(&lw.KProj) && IsW8A8(&lw.VProj) {
 		qkvOps[0] = linalg.BatchOp{W: &lw.QProj, Dst: q}
 		qkvOps[1] = linalg.BatchOp{W: &lw.KProj, Dst: k}
 		qkvOps[2] = linalg.BatchOp{W: &lw.VProj, Dst: v}
 		MatmulW8A8Batch(be, ws, x, K, lw.QProj.Cols(), qkvOps[:], lw.QProj.ActQuantGroup())
+	} else if group, ag, ok := w4a8BatchFusedOps(qkvOps[:], ws3[:], dst3[:]); ok {
+		ws.SetThreshold(Int4ParThreshold)
+		MatmulW4A8Batch(be, ws, x, K, lw.QProj.Cols(), group, qkvOps[:], ag)
+		ws.SetThreshold(DefaultDecodeParallelThreshold)
 	} else if IsCPUKQuant(&lw.QProj) && IsCPUKQuant(&lw.KProj) && IsCPUKQuant(&lw.VProj) {
 		qkvOps[0] = linalg.BatchOp{W: &lw.QProj, Dst: q}
 		qkvOps[1] = linalg.BatchOp{W: &lw.KProj, Dst: k}
@@ -373,10 +379,16 @@ func (m *Engine) ffnBatch(p *ffnParams, x, out []float32, outReg opReg, lw *darc
 	case ffnNonGated:
 		return ErrNotImplemented // canBatchN keeps a non-gated family on the per-token walker
 	}
+	ws2 := [2]*linalg.WeightMat{&lw.GateProj, &lw.UpProj}
+	dst2 := [2][]float32{gate, up}
 	if IsW8A8(&lw.GateProj) && IsW8A8(&lw.UpProj) {
 		guOps[0] = linalg.BatchOp{W: &lw.GateProj, Dst: gate}
 		guOps[1] = linalg.BatchOp{W: &lw.UpProj, Dst: up}
 		MatmulW8A8Batch(be, ws, x, K, lw.GateProj.Cols(), guOps[:], lw.GateProj.ActQuantGroup())
+	} else if group, ag, ok := w4a8BatchFusedOps(guOps[:], ws2[:], dst2[:]); ok {
+		ws.SetThreshold(Int4ParThreshold)
+		MatmulW4A8Batch(be, ws, x, K, lw.GateProj.Cols(), group, guOps[:], ag)
+		ws.SetThreshold(DefaultDecodeParallelThreshold)
 	} else if IsCPUKQuant(&lw.GateProj) && IsCPUKQuant(&lw.UpProj) {
 		guOps[0] = linalg.BatchOp{W: &lw.GateProj, Dst: gate}
 		guOps[1] = linalg.BatchOp{W: &lw.UpProj, Dst: up}

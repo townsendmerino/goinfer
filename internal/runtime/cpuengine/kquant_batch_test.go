@@ -50,7 +50,7 @@ func synthKQuantMat(t *testing.T, r *rand.Rand, kind string, rows, cols int) lin
 		rb := linalg.Q6KRowBytes(cols)
 		raw := make([]byte, rows*rb)
 		for b := 0; b < len(raw); b += 210 {
-			for i := 0; i < 208; i++ {
+			for i := range 208 {
 				raw[b+i] = byte(r.IntN(256))
 			}
 			raw[b+208], raw[b+209] = normalF16()
