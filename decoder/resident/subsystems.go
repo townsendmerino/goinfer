@@ -380,6 +380,11 @@ type RuntimeSubsystem interface {
 	SetBatchedCapture(taps []int) error
 	BatchedCapture() [][]float32
 
+	// MTPHostAvailable reports whether this resident can host a built-in single-layer MTP draft head
+	// on its device and share its LM head for k=1 batched-verify speculative decoding.
+	MTPHostAvailable() bool
+	AttachMTPDrafter(w MTPWeights) (MTPDrafter, error)
+
 	// RecurrentSpecAvailable is the OPTIONAL capability that lets a resident with recurrent state verify speculatively. Without it, BlockSpec refuses every recurrent model,
 	// because PrefillLastNArgmax advances the state by every row it verifies, rejected or not.
 	// PrepareRecurrentSpec allocates what verifies of up to rows rows need, before a drafter attaches; a later call for no more

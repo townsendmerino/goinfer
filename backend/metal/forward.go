@@ -726,6 +726,9 @@ func (r *resident) useKVSlot(i int) error {
 	if len(r.kvSlotBufs) == 0 || i == r.kvSlot {
 		return nil
 	}
+	if err := r.flushFold(); err != nil {
+		return err
+	}
 	r.stopExec()
 	r.kvBindTables(i)
 	for l := range r.layers { // a recurrent layer's window and state are the slot's own (allocRecurrentSlots)
@@ -908,6 +911,9 @@ func (r *resident) ForwardBatch(embeddings [][]float32, startPos int) ([][]float
 	// Drain and stop the pipelined executor so we have exclusive, synchronous access to the queue
 	// and no in-flight or pre-encoded command buffers conflict with our batch.
 	r.stopExec()
+	if err := r.flushFold(); err != nil {
+		return nil, err
+	}
 	if err := r.kvWrite(r.kvSlot, startPos, startPos+n); err != nil {
 		return nil, err
 	}

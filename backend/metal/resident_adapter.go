@@ -109,6 +109,8 @@ func (a *metalResident) ForwardMRoPE(embedding []float32, pos, ropePos int) ([]f
 		// A fresh sequence re-zeroes any recurrent state (DeltaNet, Mamba-2) left by a prior Generate on this resident (no-op for other
 		// families), once its write is mapped: a refused one leaves the slot as it was.
 		a.Reset()
+	} else if err := a.r.flushFold(); err != nil {
+		return nil, err
 	}
 	logits := a.r.ForwardEmbMRoPEPipe(embedding, pos, ropePos)
 	if err := a.r.takeExecErr(); err != nil {
@@ -140,6 +142,8 @@ func (a *metalResident) ForwardSample(embedding []float32, pos int, temperature 
 	}
 	if pos == 0 {
 		a.Reset()
+	} else if err := a.r.flushFold(); err != nil {
+		return 0, err
 	}
 	id, err := a.r.ForwardSample(embedding, pos, temperature, seed, draw)
 	if err != nil {
@@ -181,6 +185,8 @@ func (a *metalResident) ForwardNoLogits(embedding []float32, pos int) error {
 	}
 	if pos == 0 {
 		a.Reset() // a fresh sequence, once its write is mapped, as Forward does
+	} else if err := a.r.flushFold(); err != nil {
+		return err
 	}
 	a.r.ForwardEmbNoLogitsPipe(embedding, pos)
 	return a.r.takeExecErr() // a command buffer aborted: surface it
@@ -395,6 +401,9 @@ func (a *metalResident) GreedyChainStart(id, pos int) error {
 	if e := a.checkCap(pos, 1); e != nil {
 		return e
 	}
+	if err := a.r.flushFold(); err != nil {
+		return err
+	}
 	return a.r.chainStart(id, pos)
 }
 
@@ -413,6 +422,9 @@ func (a *metalResident) SampleChainAvailable() bool {
 func (a *metalResident) SampleChainStart(id, pos int, temperature float64, seed, draw uint64) error {
 	if e := a.checkCap(pos, 1); e != nil {
 		return e
+	}
+	if err := a.r.flushFold(); err != nil {
+		return err
 	}
 	return a.r.chainStartSampled(id, pos, temperature, seed, draw)
 }

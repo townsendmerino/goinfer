@@ -106,6 +106,7 @@ type modelSpecConfig struct {
 	specAdaptive bool
 	blockSpec    blockDrafter
 	mtpHead      *mtp.Head
+	mtpSpec      *decoder.MTPSpec
 	sampling     *decoder.RecommendedSampling
 }
 
@@ -235,7 +236,7 @@ func (lm *loadedModel) setConcurrency(cfg config) (line string) {
 		// exclusively for a whole generation, so a model serving them keeps one generation at a time, unless
 		// --spec-adaptive is also set: then a spec generation gives the resident up at a round boundary whenever
 		// another is waiting. Block drafters and adapters are unaffected by --spec-adaptive.
-		if lm.blockSpec != nil || lm.adapter != "" || (lm.spec && !lm.specAdaptive) {
+		if lm.blockSpec != nil || lm.mtpSpec != nil || lm.adapter != "" || (lm.spec && !lm.specAdaptive) {
 			n = 1
 		} else {
 			n = lm.model.EnableResidentConcurrency(n)

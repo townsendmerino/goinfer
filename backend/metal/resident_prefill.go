@@ -164,6 +164,11 @@ func (a *metalResident) prefillLastSrc(ctx context.Context, src rowSource, start
 	if e := ctx.Err(); e != nil {
 		return nil, e
 	}
+	if startPos > 0 {
+		if err := a.r.flushFold(); err != nil {
+			return nil, err
+		}
+	}
 	// A paged Gemma 4 MoE, a paged generic MoE and a Gemma 4 E-model run their prompts layer by layer on decode's own kernels,
 	// bit-identical to the sequential loop, so neither the floor nor --exact-prefill applies to them (each behind its own switch;
 	// ). An E-model prompt at or above the floor takes the batched pass when it is on; below the
@@ -276,6 +281,11 @@ func (a *metalResident) PrefillImageLast(ctx context.Context, embeddings [][]flo
 func (a *metalResident) PrefillImageBlocksLast(ctx context.Context, embeddings [][]float32, startPos int, blocks [][2]int) ([]float32, error) {
 	if e := ctx.Err(); e != nil {
 		return nil, e
+	}
+	if startPos > 0 {
+		if err := a.r.flushFold(); err != nil {
+			return nil, err
+		}
 	}
 	prev := startPos
 	for _, b := range blocks {
@@ -428,6 +438,11 @@ func (a *metalResident) HybridMRoPEPrefill() bool {
 func (a *metalResident) prefillMRoPE(ctx context.Context, embeddings [][]float32, startPos int, mropePos [][3]int, deep *prefillDeep) ([]float32, error) {
 	if e := ctx.Err(); e != nil {
 		return nil, e
+	}
+	if startPos > 0 {
+		if err := a.r.flushFold(); err != nil {
+			return nil, err
+		}
 	}
 	if on := metalMRoPEPrefillOn; deep != nil && !metalDeepstackPrefillOn || deep == nil && !on {
 		return nil, fmt.Errorf("metal: the resident m-RoPE prefill is off for this model until its fidelity gates are graded; the image prefill runs on the CPU")

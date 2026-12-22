@@ -142,6 +142,9 @@ func (a *metalResident) RecurrentCheckpointHeld(slot int) bool {
 // SaveRecurrentCheckpoint copies every recurrent layer's live conv window and state, the bound slot's, into the checkpoint,
 // after the work in flight, so it holds what the last prefill left. The checkpoint is one copy: it then belongs to that slot.
 func (a *metalResident) SaveRecurrentCheckpoint() error {
+	if err := a.r.flushFold(); err != nil {
+		return err
+	}
 	a.r.bindCheckpoint()
 	if err := a.r.copyCheckpoint(a.r.ckptSave); err != nil {
 		a.r.ckptSlot = -1 // a partial copy holds no slot's state
@@ -160,6 +163,7 @@ func (a *metalResident) RestoreRecurrentCheckpoint() error {
 	if a.r.kvSlot != a.r.ckptSlot {
 		return fmt.Errorf("metal: the recurrent checkpoint holds KV slot %d's state, and slot %d is bound", a.r.ckptSlot, a.r.kvSlot)
 	}
+	a.r.dropFold()
 	a.r.bindCheckpoint()
 	return a.r.copyCheckpoint(a.r.ckptRestore)
 }

@@ -3,9 +3,11 @@ package serveapp
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/chat"
+	"github.com/townsendmerino/goinfer/constrain"
 	"github.com/townsendmerino/goinfer/decoder"
 )
 
@@ -128,4 +130,88 @@ func TestApplyBudget(t *testing.T) {
 	if calls != 1 || gr.sp.LogitProcessorGate != nil {
 		t.Errorf("an ungated constraint must be left exactly as it was (calls=%d, gate set=%v)", calls, gr.sp.LogitProcessorGate != nil)
 	}
+}
+
+func TestSpecMTP_flagValidationAndWiring(t *testing.T) {
+	baseCfg := func() config {
+		return config{
+			kvShare:           "on",
+			kvHostBytesFlag:   "auto",
+			kvDiskBytesFlag:   "0",
+			thinking:          "template",
+			toolFormat:        "hermes",
+			chatTemplate:      "auto",
+			reasoningBudget:   "auto",
+			reasoningFmt:      "deepseek",
+			decisionsTemplate: "chat-v1",
+		}
+	}
+
+	t.Run("validate accepts mtp and rejects mtp with drafter", func(t *testing.T) {
+		c := baseCfg()
+		c.spec = "mtp"
+		if err := c.validate(); err != nil {
+			t.Fatalf("validate(-spec mtp): %v", err)
+		}
+		c.drafter = "/tmp/fake-drafter"
+		if err := c.validate(); err == nil || !strings.Contains(err.Error(), "cannot be combined") {
+			t.Fatalf("validate(-spec mtp -drafter): got %v, want conflict error", err)
+		}
+		c = baseCfg()
+		c.spec = "bogus"
+		if err := c.validate(); err == nil {
+			t.Fatal("validate(-spec bogus): expected error")
+		}
+	})
+
+	t.Run("batching resident caps concurrency to 1, skips budget, and arms lazy under mtpSpec", func(t *testing.T) {
+		s := loadSpecServer(t, thinkingCheckpointOf(t, "llama-tiny"), "batches", "", false)
+		lm := s.models["tiny"]
+		if lm.concurrent < 2 {
+			t.Fatalf("precondition failed: batching resident started with concurrent=%d, want >= 2", lm.concurrent)
+		}
+		grPlain := genRequest{maxTokens: 160}
+		s.applyBudget(lm, &grPlain, lm.tmpl, nil, thinkSettings{})
+		if grPlain.sp.LogitProcessor == nil {
+			t.Fatal("precondition failed: plain thinking model did not install reasoning budget")
+		}
+
+		lm.mtpSpec = &decoder.MTPSpec{}
+		if lm.setConcurrency(s.cfg); lm.concurrent != 1 {
+			t.Errorf("concurrent = %d with mtpSpec on batching resident, want 1", lm.concurrent)
+		}
+		grMTP := genRequest{maxTokens: 160}
+		s.applyBudget(lm, &grMTP, lm.tmpl, nil, thinkSettings{})
+		if grMTP.sp.LogitProcessor != nil {
+			t.Error("applyBudget installed a LogitProcessor despite lm.mtpSpec != nil")
+		}
+		lazy := &constrain.LazyMasker{}
+		armLazy(lm, &grMTP, lazy)
+		if grMTP.lazy != lazy || grMTP.sp.LogitProcessor != nil {
+			t.Errorf("armLazy with mtpSpec: lazy=%v lp=%v, want lazy armed and no eager LogitProcessor", grMTP.lazy != nil, grMTP.sp.LogitProcessor != nil)
+		}
+	})
+
+	t.Run("spec ngram never attaches mtp", func(t *testing.T) {
+		s := loadSpecServer(t, thinkingCheckpointOf(t, "llama-tiny"), "batches", "ngram", false)
+		lm := s.models["tiny"]
+		if lm.mtpSpec != nil || lm.mtpHead != nil {
+			t.Fatalf("-spec ngram attached mtpSpec=%v mtpHead=%v, want both nil", lm.mtpSpec != nil, lm.mtpHead != nil)
+		}
+	})
+
+	t.Run("banner reports speculative mtp", func(t *testing.T) {
+		lines := modelBannerFrom(bannerFacts{
+			DecodePath:  "cuda",
+			PrefillPath: "cuda batched",
+			HasTemplate: true,
+			MTP:         true,
+		}, config{})
+		found := slices.ContainsFunc(lines, func(l string) bool {
+			return strings.Contains(l, "speculative: mtp")
+		})
+		if !found {
+			t.Fatalf("banner lines %q missing speculative: mtp", lines)
+		}
+	})
 }

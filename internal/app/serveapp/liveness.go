@@ -173,6 +173,7 @@ func (lm *loadedModel) closeEntryNatives() {
 		_ = lm.mtpHead.Close()
 		lm.mtpHead = nil
 	}
+	lm.mtpSpec = nil
 }
 
 // visionShare counts the registry entries holding one startup vision tower. release reports whether the caller was the

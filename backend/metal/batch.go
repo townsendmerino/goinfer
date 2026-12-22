@@ -966,7 +966,7 @@ func batchSimdSumTreeOK(d *Device, p Pipeline) bool {
 // canUseAttnFAAt is canUseAttnFA for a given key count rather than the one planNKeys reports: the batched step plans
 // each sequence's attention for its own depth, exactly as that sequence's single-token step would.
 func (r *resident) canUseAttnFAAt(l, nKeys int) bool {
-	if !r.decodeAttnFA || r.attnFAPartial == (Buffer{}) {
+	if r.exactAttnDepth.Load() != 0 || !r.decodeAttnFA || r.attnFAPartial == (Buffer{}) {
 		return false
 	}
 	if r.sandwich || r.postOnly || r.parallelBlock || r.attnSink || r.kvI8 || r.kvF32 {
@@ -1140,11 +1140,27 @@ func (a *metalResident) VerifyCost() []float64 {
 // what plain decode does. Each id is the row's first maximum, as the decoder's own argmax.
 func (a *metalResident) PrefillLastNArgmax(embeddings [][]float32, startPos int) ([]int, error) {
 	r := a.r
+	if len(r.capTaps) > 0 {
+		if e := a.checkPass(startPos, len(embeddings)); e != nil {
+			return nil, e
+		}
+		return r.forwardVerifyArgmax(embeddings, startPos, false, false)
+	}
+	if len(embeddings) == 1 {
+		lg, err := a.Forward(embeddings[0], startPos)
+		if err != nil {
+			return nil, err
+		}
+		return []int{argmaxF32(lg)}, nil
+	}
 	if a.VerifyCost() == nil {
 		return nil, fmt.Errorf("metal: no step-kernel verify on this resident")
 	}
 	if e := a.checkPass(startPos, len(embeddings)); e != nil {
 		return nil, e
+	}
+	if err := r.flushFold(); err != nil {
+		return nil, err
 	}
 	ids := make([]int, 0, len(embeddings))
 	err := batchplan.StepPieces(len(embeddings), batchMaxSeqs, func(from, n int, _ bool) error {

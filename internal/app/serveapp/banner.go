@@ -42,6 +42,7 @@ func factsOf(lm *loadedModel) bannerFacts {
 		Spec:         lm.specAsked,
 		SpecDecline:  lm.specDecline,
 		BlockDrafter: lm.blockSpec != nil,
+		MTP:          lm.mtpSpec != nil || lm.mtpHead != nil,
 	}
 	if lm.tmpl != nil {
 		_, _, _, _, f.ToolCallForm = lm.tmpl.ToolCallWrapper()

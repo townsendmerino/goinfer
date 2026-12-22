@@ -29,6 +29,7 @@ type Facts struct {
 	Spec         bool
 	SpecDecline  string // why this load never uses the n-gram speculation Spec asks for; "" = it can
 	BlockDrafter bool
+	MTP          bool
 
 	FitKnown       bool
 	FitCtx         int
@@ -232,6 +233,9 @@ func ModelLines(f Facts, cfg Config) []string {
 	}
 	if f.BlockDrafter {
 		feats = append(feats, "speculative: block drafter")
+	}
+	if f.MTP {
+		feats = append(feats, "speculative: mtp")
 	}
 	out = append(out, "features: "+strings.Join(feats, " · "))
 	return out
