@@ -75,7 +75,11 @@ func (r *resident) attnProjQKV(e *Encoder, a *attnEnc) {
 	if r.q4kLane {
 		r.q4kGemv(e, L.qkvSegs, false, L.qkvBias, r.axF32, r.qkv, r.uH) // the combined bias, zeros where absent
 	} else if a.f16Lane {
-		e.DispatchTG(r.pSAf16Bias, a.qkvRows*32, 256, r.H*2, L.qkvW, L.qkvS, r.axF16, L.qkvBias, r.qkv, r.uH)
+		if a.qkvRows%16 == 0 {
+			e.Dispatch(r.pQmvF16BiasExact, a.qkvRows*4, 64, L.qkvW, L.qkvS, r.axF16, L.qkvBias, r.qkv, r.uH)
+		} else {
+			e.DispatchTG(r.pSAf16Bias, a.qkvRows*32, 256, r.H*2, L.qkvW, L.qkvS, r.axF16, L.qkvBias, r.qkv, r.uH)
+		}
 	} else {
 		p, n := saRowsPick(r.pSABias, r.pSABiasRows, a.qkvRows, r.gemvRows.qkv)
 		e.DispatchTG(p, n, 256, r.H*2, L.qkvW, L.qkvS, r.aq, r.aSc, r.qkv, L.qkvBias, r.uH)
@@ -276,7 +280,7 @@ func (r *resident) attnOut(e *Encoder, a *attnEnc, form attnOutForm) {
 	case r.q4kLane:
 		r.q4kGemv(e, L.oSegs, true, Buffer{}, r.ctx, x, g.uNHhd) // o-proj + residual
 	case a.f16Lane:
-		e.DispatchTG(r.pSAf16Resid, r.H*32, 256, r.nH*g.hd*2, L.oW, L.oS, r.cxF16, x, g.uNHhd) // o-proj + residual
+		e.Dispatch(r.pQmvF16Resid, qmvGrid(r.H, 16, 64), 64, L.oW, L.oS, r.cxF16, x, g.uNHhd, r.uH) // o-proj + residual
 	default:
 		p, n := saRowsPick(r.pSAResid, r.pSAResidRows, r.H, r.gemvRows.o)
 		e.DispatchTG(p, n, 256, r.nH*g.hd*2, L.oW, L.oS, r.cq, r.cSc, x, g.uNHhd) // o-proj + residual

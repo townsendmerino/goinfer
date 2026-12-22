@@ -11,8 +11,16 @@ type w4f16Lane struct {
 	pRmsF16                         Pipeline // rmsnorm_f16_act: f32 residual in, half activation out, no quant
 	pF32ToF16                       Pipeline // bare convert, for o-proj's input
 	pSAf16, pSAf16Bias, pSAf16Resid Pipeline
+	pQmvF16BiasExact, pQmvF16Resid  Pipeline
+	pQmvF16Swiglu                   Pipeline
 	decodeLaneW4F16                 bool
 	axF16, mxF16, cxF16             Buffer // half-typed activation buffers (QKV-in, gate/up-in, o-proj-in)
+}
+
+// qmvGrid returns the dispatchThreads total for a zero-SRAM QMV kernel covering rows at
+// rowsPerTG output rows per tg-thread threadgroup.
+func qmvGrid(rows, rowsPerTG, tg int) int {
+	return ((rows + rowsPerTG - 1) / rowsPerTG) * tg
 }
 
 // q4kState holds the q4k decode lane's enable flag, pipelines, simdgroup row counts, and f32 activation buffers.

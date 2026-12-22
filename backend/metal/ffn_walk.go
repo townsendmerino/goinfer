@@ -275,6 +275,15 @@ func (r *resident) encodeFFNWalk(e *Encoder, st layerStep, l int, L *residLayer,
 					i++
 					continue
 				}
+				if f16Lane && fusedOut {
+					e.Dispatch(r.pQmvF16Swiglu, qmvGrid(L.ffnI, 16, 128), 128, L.guW, L.guS, r.mxF16, r.gu, r.uH, L.uFFNI, r.uAct)
+					e.Dispatch(r.pQmvF16Resid, qmvGrid(r.H, 16, 64), 64, L.dW, L.dS, r.gu, x, L.uFFNI, r.uH)
+					if ffnWalkPlantForTest == ffnWalkPlantResidual {
+						e.Dispatch(r.pRes, r.H, 256, x, r.dO)
+					}
+					i++
+					continue
+				}
 				if f16Lane {
 					e.DispatchTG(r.pSAf16, (2*L.ffnI)*32, 256, r.H*2, L.guW, L.guS, r.mxF16, r.gu, r.uH)
 				} else {
