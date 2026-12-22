@@ -550,11 +550,12 @@ func (r *cudaResident) prefillCore(ctx context.Context, embeddings [][]float32, 
 		}
 
 		r.stepChunk.split = false // the head is decode's on every row (batchedHeadFull), a chunk's last row included
-		// Drain the layer launches first: they run on r.stream and the DtoH below is not ordered after it. The tails below reuse
-		// the exact Forward tail, so each row's logits are bit-identical to a sequential Forward at position startPos+m (given
-		// an identical residual, which the KV/logits gate checks).
-		if e := r.stream.Sync(); e != nil {
-			return e
+		// Drain the layer launches before host-ordered tails; a speculative verify tail (tailAllArgmax with
+		// deferred capture or dnSpecOn) stays on r.stream and syncs inside argmaxRows.
+		if !(tail == tailAllArgmax && (r.dnSpecOn || p.deferLastTap)) {
+			if e := r.stream.Sync(); e != nil {
+				return e
+			}
 		}
 		// KV-only chunk: the K/V is committed, which is all a non-final chunk is for. Return before the [M, hidden] readback and
 		// the head; the sync above drained the launches, so r.launchErr is complete.

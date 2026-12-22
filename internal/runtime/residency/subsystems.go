@@ -194,8 +194,12 @@ func (NoopRuntime) CanStreamDrafterRows() bool { return false }
 func (NoopRuntime) AttachBlockDrafter(resident.BlockDrafterWeights) (resident.BlockDrafter, error) {
 	return nil, errSubsystemUnavailable
 }
-func (NoopRuntime) SetBatchedCapture([]int) error  { return errSubsystemUnavailable }
-func (NoopRuntime) BatchedCapture() [][]float32    { return nil }
+func (NoopRuntime) SetBatchedCapture([]int) error { return errSubsystemUnavailable }
+func (NoopRuntime) BatchedCapture() [][]float32   { return nil }
+func (NoopRuntime) MTPHostAvailable() bool        { return false }
+func (NoopRuntime) AttachMTPDrafter(resident.MTPWeights) (resident.MTPDrafter, error) {
+	return nil, errSubsystemUnavailable
+}
 func (NoopRuntime) RecurrentSpecAvailable() bool   { return false }
 func (NoopRuntime) PrepareRecurrentSpec(int) error { return errSubsystemUnavailable }
 func (NoopRuntime) RecurrentSpecRows() int         { return 0 }

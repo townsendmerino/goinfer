@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/decoder/resident"
 )
 
 // Head is a loaded built-in Multi-Token Prediction (MTP) draft head for any supported family
@@ -59,6 +60,15 @@ func (h *Head) Close() error {
 		return h.ds3.Close()
 	}
 	return nil
+}
+
+// ResidentWeights returns a GPU-resident weight view for h when supported by a resident
+// backend (currently Qwen3.5), or nil when h must run on the host stepper path.
+func (h *Head) ResidentWeights() resident.MTPWeights {
+	if h == nil || h.q35 == nil {
+		return nil
+	}
+	return h.q35
 }
 
 // NewStepper allocates a fresh per-generation Stepper state for h.

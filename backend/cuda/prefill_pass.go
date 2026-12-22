@@ -41,6 +41,10 @@ type prefillPass struct {
 
 	// scratch is every buffer the pass allocated, released when it ends (release), however it ends.
 	scratch []Buffer
+	// deferLastTap defers downloading a last-layer batched capture until after tailAllArgmax's sync,
+	// avoiding a mid-pipeline GPU stall between the last layer and the LM head.
+	deferLastTap bool
+	lastTapSlot  int
 
 	xB, aqB, aScB       Buffer
 	qBb, kBb, vBb       Buffer
@@ -111,9 +115,23 @@ func (p *prefillPass) ai(n int) Buffer {
 
 // allocScratch allocates the pass's working buffers: the residual, the attention and FFN operands, a step's ragged rows,
 // the row-batched attention's scores, the Gated-DeltaNet rows (starting a fresh recurrence for a prompt from position 0) and
-// the sandwich temp.
+// the sandwich temp. Small speculative verify passes (tailAllArgmax, M <= 16) reuse a single contiguous device slab
+// (r.verifyScr) so verify rounds make zero cuMemAlloc/cuMemFree calls.
 func (p *prefillPass) allocScratch() error {
 	r, M, hidden, inter, maxQDim, maxKvDim := p.r, p.M, p.hidden, p.inter, p.maxQDim, p.maxKvDim
+	if p.tail == tailAllArgmax && M <= 16 && p.rows == nil && !p.img && p.mropePos == nil &&
+		r.pleP == 0 && r.deepPlan == nil && prefillScratchSeenForTest == nil {
+		if psStride, _ := r.prefillSplitKVPlan(M, p.startPos+M, p.psFused, p.blocks); psStride == 0 {
+			p.allocVerifySlab()
+			if r.dnet != nil && p.startPos == 0 {
+				if e := r.resetState(); e != nil {
+					return e
+				}
+			}
+			p.residMN = uint32((M*hidden + 255) / 256)
+			return nil
+		}
+	}
 	p.xB = p.af(M * hidden)
 	p.aqB, p.aScB = p.ai(M*hidden/4), p.af(M*r.actScaleLen(hidden))
 	p.qBb, p.kBb, p.vBb = p.af(M*maxQDim), p.af(M*maxKvDim), p.af(M*maxKvDim)
@@ -160,6 +178,68 @@ func (p *prefillPass) allocScratch() error {
 	}
 	p.residMN = uint32((M*hidden + 255) / 256)
 	return nil
+}
+
+// allocVerifySlab binds p's scratch fields to 256-byte-aligned sub-slices of r.verifyScr,
+// growing the single backing slab only when a wider verify batch arrives.
+func (p *prefillPass) allocVerifySlab() {
+	r, M, hidden, inter, maxQDim, maxKvDim := p.r, p.M, p.hidden, p.inter, p.maxQDim, p.maxKvDim
+	align := func(n int) int {
+		n = max(n, 1)
+		return (n + 63) &^ 63 // 64 float32/int32 = 256-byte alignment
+	}
+	total := align(M*hidden) + align(M*hidden/4) + align(M*r.actScaleLen(hidden)) +
+		align(M*maxQDim) + align(M*maxKvDim) + align(M*maxKvDim) + align(M*maxQDim) +
+		align(M*maxQDim/4) + align(M*r.actScaleLen(maxQDim)) +
+		align(M*hidden/4) + align(M*r.actScaleLen(hidden)) +
+		align(M*inter) + align(M*inter) + align(M*inter/4) + align(M*r.actScaleLen(inter))
+	if r.dnet != nil {
+		dp := r.dnet
+		total += align(M*dp.convDim) + align(M*dp.nv) + align(M*dp.nv) + align(M*dp.valueDim) +
+			align(M*dp.convDim) + align(M*dp.keyDim) + align(M*dp.keyDim) + align(M*dp.nv*2) +
+			align(M*dp.valueDim) + align(M*dp.valueDim) + align(M*dp.valueDim/4) + align(M) +
+			align(M*2*maxQDim) + align(M*maxQDim)
+	}
+	if r.sandwich || r.postOnly || r.parallelBlock {
+		total += align(M * hidden)
+	}
+	if total > r.verifyScrElems {
+		old := r.verifyScrBuf
+		r.verifyScrBuf, r.verifyScrElems = Buffer{}, 0
+		if old.Len() > 0 {
+			_ = r.stream.Sync()
+			r.dev.ReleaseBuf(old)
+		}
+		r.verifyScrBuf = r.af(total)
+		r.verifyScrElems = total
+	}
+	off := 0
+	take := func(n int) Buffer {
+		aligned := align(n)
+		b := r.verifyScrBuf.Sub(off*4, aligned*4, max(n, 1))
+		off += aligned
+		return b
+	}
+	p.xB = take(M * hidden)
+	p.aqB, p.aScB = take(M*hidden/4), take(M*r.actScaleLen(hidden))
+	p.qBb, p.kBb, p.vBb = take(M*maxQDim), take(M*maxKvDim), take(M*maxKvDim)
+	p.cctxB = take(M * maxQDim)
+	p.cqB, p.cScB = take(M*maxQDim/4), take(M*r.actScaleLen(maxQDim))
+	p.mqB, p.mScB = take(M*hidden/4), take(M*r.actScaleLen(hidden))
+	p.gOb, p.uOb = take(M*inter), take(M*inter)
+	p.dqB, p.dScB = take(M*inter/4), take(M*r.actScaleLen(inter))
+	if r.dnet != nil {
+		dp := r.dnet
+		p.dnB = dnPrefillBufs{
+			mix: take(M * dp.convDim), bt: take(M * dp.nv), at: take(M * dp.nv), z: take(M * dp.valueDim),
+			conv: take(M * dp.convDim), qn: take(M * dp.keyDim), kn: take(M * dp.keyDim), headP: take(M * dp.nv * 2),
+			core: take(M * dp.valueDim), g: take(M * dp.valueDim), gq: take(M * dp.valueDim / 4), gsc: take(M),
+			qg: take(M * 2 * maxQDim), gate: take(M * maxQDim),
+		}
+	}
+	if r.sandwich || r.postOnly || r.parallelBlock {
+		p.sbB = take(M * hidden)
+	}
 }
 
 // uploadInputs allocates and uploads the pass's inputs: the DeepStack sets of its image rows, the E-model's per-layer
@@ -799,6 +879,14 @@ func (p *prefillPass) captureTaps(l int) error {
 			if tap != l {
 				continue
 			}
+			// For tailAllArgmax on the last layer, xB is read-only during the head tail and the
+			// stream syncs in argmaxRows; defer the D2H download until after tailAllArgmax to
+			// avoid stalling the GPU pipeline between the last layer and the LM head.
+			if p.tail == tailAllArgmax && l == r.nLayers-1 {
+				p.deferLastTap = true
+				p.lastTapSlot = slot
+				break
+			}
 			if e := r.stream.Sync(); e != nil {
 				return e
 			}
@@ -831,7 +919,17 @@ func (p *prefillPass) tailResidualAll() error {
 
 // tailAllArgmax ends a tailAllArgmax pass: the batched head's argmax of every row (batchedHeadArgmax).
 func (p *prefillPass) tailAllArgmax() error {
-	return p.r.batchedHeadArgmax(p.xB, p.aqB, p.aScB, p.M, &p.ids)
+	if e := p.r.batchedHeadArgmax(p.xB, p.aqB, p.aScB, p.M, &p.ids); e != nil {
+		return e
+	}
+	if p.deferLastTap {
+		buf := make([]float32, p.M*p.hidden)
+		if e := gpu.Download(p.xB, buf); e != nil {
+			return e
+		}
+		p.r.capBOut[p.lastTapSlot] = buf
+	}
+	return nil
 }
 
 // tailAllLogits ends a tailAllLogits pass: the logits of every row whose logits are read.
@@ -956,6 +1054,9 @@ type prefillRun struct {
 	xhostBuf []float32
 	// pass is the batched prefill pass in progress (prefillPass), reset by each pass and cleared at its end. Executor goroutine only.
 	pass prefillPass
+	// verifyScrBuf is the single reusable device scratch slab for small tailAllArgmax verify passes (M <= 16), avoiding per-round cuMemAlloc/cuMemFree churn.
+	verifyScrBuf   Buffer
+	verifyScrElems int
 	// prefillChunkCap is the LEARNED row budget shared by every batched-prefill caller that has a row-count knob to
 	// shrink: prefillChunked (retries the SAME pass smaller and stores whatever width worked) and PrefillImageLast
 	// (cannot retry a bidirectional image block smaller, since an image OOM is a function of that block's own M, but

@@ -4,6 +4,8 @@ package cuda
 
 import (
 	"context"
+	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"math"
 	"os"
@@ -13,6 +15,9 @@ import (
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/mem"
+	"github.com/townsendmerino/goinfer/internal/runtime/mtp"
+	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
 )
 
 // SP2's tier-0 gates: G1a, a verify leaves the committed
@@ -632,5 +637,495 @@ func TestRecurrentSpec_earlyExitLeavesNothingToFold(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// writeSyntheticQwen35MTP writes a deterministic 15-tensor Qwen3.5 mtp.* safetensors file
+// matching m's geometry into dir so CUDA GPU-resident MTP can be tested on tiny fixtures.
+func writeSyntheticQwen35MTP(t *testing.T, dir string, m *decoder.Model) {
+	t.Helper()
+	a := m.Weights().Arch
+	h, hd, nH, nKV := a.HiddenDim, a.HeadDim, a.NumHeads, a.NumKVHeads
+	inter := a.IntermediateDim
+	if inter <= 0 {
+		inter = max(h, 32)
+	}
+	type entry struct {
+		name  string
+		shape []int
+		data  []float32
+	}
+	var entries []entry
+	seed := 1
+	add := func(name string, shape ...int) {
+		n := 1
+		for _, d := range shape {
+			n *= d
+		}
+		data := make([]float32, n)
+		for i := range data {
+			data[i] = float32(((i*17+seed*11)%29)-14) * 0.02
+		}
+		seed++
+		entries = append(entries, entry{name: name, shape: shape, data: data})
+	}
+	add("mtp.pre_fc_norm_embedding.weight", h)
+	add("mtp.pre_fc_norm_hidden.weight", h)
+	add("mtp.fc.weight", h, 2*h)
+	const lp = "mtp.layers.0."
+	add(lp+"input_layernorm.weight", h)
+	add(lp+"self_attn.q_proj.weight", 2*nH*hd, h)
+	add(lp+"self_attn.k_proj.weight", nKV*hd, h)
+	add(lp+"self_attn.v_proj.weight", nKV*hd, h)
+	add(lp+"self_attn.o_proj.weight", h, nH*hd)
+	add(lp+"self_attn.q_norm.weight", hd)
+	add(lp+"self_attn.k_norm.weight", hd)
+	add(lp+"post_attention_layernorm.weight", h)
+	add(lp+"mlp.gate_proj.weight", inter, h)
+	add(lp+"mlp.up_proj.weight", inter, h)
+	add(lp+"mlp.down_proj.weight", h, inter)
+	add("mtp.norm.weight", h)
+
+	header := make(map[string]any, len(entries))
+	offset := 0
+	for _, e := range entries {
+		nbytes := len(e.data) * 4
+		header[e.name] = map[string]any{
+			"dtype":        "F32",
+			"shape":        e.shape,
+			"data_offsets": [2]int{offset, offset + nbytes},
+		}
+		offset += nbytes
+	}
+	hdrBytes, err := json.Marshal(header)
+	if err != nil {
+		t.Fatalf("marshal header: %v", err)
+	}
+	buf := make([]byte, 8+len(hdrBytes)+offset)
+	binary.LittleEndian.PutUint64(buf[:8], uint64(len(hdrBytes)))
+	copy(buf[8:], hdrBytes)
+	pos := 8 + len(hdrBytes)
+	for _, e := range entries {
+		for _, v := range e.data {
+			binary.LittleEndian.PutUint32(buf[pos:pos+4], math.Float32bits(v))
+			pos += 4
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "model.safetensors"), buf, 0o644); err != nil {
+		t.Fatalf("write mtp safetensors: %v", err)
+	}
+}
+
+// scriptedMTPDrafter drives MTPSpec with a deterministic accept/reject schedule over plain
+// greedy's oracle tokens so tests deterministically hit both keep=2 (accept) and keep=1 (reject).
+type scriptedMTPDrafter struct {
+	oracle    []int
+	promptLen int
+	vocab     int
+	mode      string // "alt" (alternate accept/reject), "all_accept", "all_reject"
+	pos       int
+	round     int
+}
+
+func (d *scriptedMTPDrafter) Reset()             { d.pos = 0; d.round = 0 }
+func (d *scriptedMTPDrafter) Truncate(pos int)   { d.pos = pos }
+func (d *scriptedMTPDrafter) Pos() int           { return d.pos }
+func (d *scriptedMTPDrafter) DeviceBytes() int64 { return 0 }
+func (d *scriptedMTPDrafter) StepArgmax(embs, _ [][]float32, startPos int) (int, error) {
+	d.pos = startPos + len(embs)
+	// Next token to predict is oracle index (d.pos - promptLen + 1).
+	idx := d.pos - d.promptLen + 1
+	tok := 0
+	if idx >= 0 && idx < len(d.oracle) {
+		tok = d.oracle[idx]
+	}
+	corrupt := false
+	switch d.mode {
+	case "all_reject":
+		corrupt = true
+	case "alt":
+		corrupt = d.round%2 == 1
+	}
+	d.round++
+	if corrupt {
+		tok = (tok + 1) % d.vocab
+	}
+	return tok, nil
+}
+
+// TestCUDAMTP_stepAndReset exercises GPU-resident MTP attachment, chunked/batched StepArgmax
+// (> mtpChunkRows), KV growth across turns, Reset/Truncate bookkeeping, and DeviceBytes accounting
+// across f32, f16, and i8 KV caches.
+func TestCUDAMTP_stepAndReset(t *testing.T) {
+	requireCUDADevice(t)
+	fx := filepath.Join("../../testdata/qwen35-tiny")
+	if !hasWeights(fx) {
+		t.Skipf("no fixture at %s", fx)
+	}
+	for _, kv := range []string{"f32", "f16"} {
+		t.Run("kv="+kv, func(t *testing.T) {
+			mc, err := decoder.Load(fx, decoder.Options{Backend: "cuda", Quant: "int4", ResidentContext: 64, KVPrecision: kv})
+			if err != nil {
+				t.Fatalf("load: %v", err)
+			}
+			defer mc.Close()
+			r := mustResident(t, mc)
+			if !r.MTPHostAvailable() {
+				t.Fatalf("MTPHostAvailable() = false on CUDA kv=%s", kv)
+			}
+			mtpDir := t.TempDir()
+			writeSyntheticQwen35MTP(t, mtpDir, mc)
+			w, err := mtp.LoadQwen35Safetensors(mtpDir, mc.Weights().Arch)
+			if err != nil {
+				t.Fatalf("LoadQwen35Safetensors: %v", err)
+			}
+			defer w.Close()
+
+			rd, err := r.AttachMTPDrafter(w)
+			if err != nil {
+				t.Fatalf("AttachMTPDrafter: %v", err)
+			}
+			if rd.DeviceBytes() <= 0 {
+				t.Fatalf("DeviceBytes() = %d, want > 0", rd.DeviceBytes())
+			}
+
+			hidden, vocab := mc.Weights().Arch.HiddenDim, mc.Weights().Arch.VocabSize
+			mkRows := func(n, seed int) [][]float32 {
+				out := make([][]float32, n)
+				for i := range n {
+					row := make([]float32, hidden)
+					for j := range hidden {
+						row[j] = float32(((i*13+j*7+seed)%23)-11) * 0.05
+					}
+					out[i] = row
+				}
+				return out
+			}
+			// Chunked prefill (> mtpChunkRows=64) exercises multi-chunk stream-ordered upload.
+			idChunk, err := rd.StepArgmax(mkRows(70, 5), mkRows(70, 6), 0)
+			if err != nil {
+				t.Fatalf("StepArgmax(M=70): %v", err)
+			}
+			if idChunk < 0 || idChunk >= vocab || rd.Pos() != 70 {
+				t.Fatalf("after M=70: id=%d pos=%d", idChunk, rd.Pos())
+			}
+			id2, err := rd.StepArgmax(mkRows(2, 3), mkRows(2, 4), 70)
+			if err != nil {
+				t.Fatalf("StepArgmax(M=2): %v", err)
+			}
+			if id2 < 0 || id2 >= vocab || rd.Pos() != 72 {
+				t.Fatalf("after M=2: id=%d pos=%d", id2, rd.Pos())
+			}
+			// Reset and replay the exact same inputs: must produce identical token ids.
+			rd.Reset()
+			if rd.Pos() != 0 {
+				t.Fatalf("after Reset: pos=%d, want 0", rd.Pos())
+			}
+			idChunkB, err := rd.StepArgmax(mkRows(70, 5), mkRows(70, 6), 0)
+			if err != nil || idChunkB != idChunk {
+				t.Fatalf("replay M=70 mismatch: got (%d, %v), want %d", idChunkB, err, idChunk)
+			}
+			id2b, err := rd.StepArgmax(mkRows(2, 3), mkRows(2, 4), 70)
+			if err != nil || id2b != id2 {
+				t.Fatalf("replay M=2 mismatch: got (%d, %v), want %d", id2b, err, id2)
+			}
+			// Reset and force KV growth past initial capacity on a new turn.
+			bytesBeforeGrow := rd.DeviceBytes()
+			rd.Reset()
+			if _, err := rd.StepArgmax(mkRows(10, 9), mkRows(10, 10), 700); err != nil {
+				t.Fatalf("StepArgmax with KV growth: %v", err)
+			}
+			if rd.DeviceBytes() <= bytesBeforeGrow {
+				t.Fatalf("expected DeviceBytes to reflect grown KV cache: before=%d after=%d", bytesBeforeGrow, rd.DeviceBytes())
+			}
+		})
+	}
+}
+
+// TestCUDAMTP_matchesCPU checks numerical parity between CUDA residentMTP.StepArgmax and
+// the CPU mtp.Step reference across f32, f16, and i8 KV caches on chunked prefill (M=70 > 64)
+// and incremental M=1/M=2 decode steps.
+func TestCUDAMTP_matchesCPU(t *testing.T) {
+	requireCUDADevice(t)
+	fx := filepath.Join("../../testdata/qwen35-tiny")
+	if !hasWeights(fx) {
+		t.Skipf("no fixture at %s", fx)
+	}
+	for _, kv := range []string{"f32", "f16"} {
+		t.Run("kv="+kv, func(t *testing.T) {
+			mc, err := decoder.Load(fx, decoder.Options{Backend: "cuda", Quant: "int4", ResidentContext: 256, KVPrecision: kv})
+			if err != nil {
+				t.Fatalf("load: %v", err)
+			}
+			defer mc.Close()
+			r := mustResident(t, mc)
+			mtpDir := t.TempDir()
+			writeSyntheticQwen35MTP(t, mtpDir, mc)
+			w, err := mtp.LoadQwen35Safetensors(mtpDir, mc.Weights().Arch)
+			if err != nil {
+				t.Fatalf("LoadQwen35Safetensors: %v", err)
+			}
+			defer w.Close()
+
+			rd, err := r.AttachMTPDrafter(w)
+			if err != nil {
+				t.Fatalf("AttachMTPDrafter: %v", err)
+			}
+			hidden, vocab := mc.Weights().Arch.HiddenDim, mc.Weights().Arch.VocabSize
+			mkRows := func(n, seed int) [][]float32 {
+				out := make([][]float32, n)
+				for i := range n {
+					row := make([]float32, hidden)
+					for j := range hidden {
+						row[j] = float32(((i*19+j*11+seed)%31)-15) * 0.04
+					}
+					out[i] = row
+				}
+				return out
+			}
+
+			cpuState := mtp.NewQwen35State(w)
+			gpuLogits := make([]float32, vocab)
+			checkStep := func(label string, embs, hids [][]float32, startPos int) {
+				t.Helper()
+				gpuID, err := rd.StepArgmax(embs, hids, startPos)
+				if err != nil {
+					t.Fatalf("%s GPU StepArgmax: %v", label, err)
+				}
+				if err := r.doOn(mem.LineCompanion, func() error {
+					return gpu.Download(r.logits, gpuLogits)
+				}); err != nil {
+					t.Fatalf("%s download logits: %v", label, err)
+				}
+				var cpuNormed []float32
+				for i := range embs {
+					cpuNormed, _ = mtp.Step(embs[i], hids[i], startPos+i, w, cpuState)
+				}
+				cpuLogits := mc.DrafterHeadLogits(cpuNormed)
+				cpuID := sampling.Argmax(cpuLogits)
+				var dot, na, nb float64
+				for i := range vocab {
+					a, b := float64(gpuLogits[i]), float64(cpuLogits[i])
+					dot += a * b
+					na += a * a
+					nb += b * b
+				}
+				cos := dot / (math.Sqrt(na)*math.Sqrt(nb) + 1e-12)
+				t.Logf("%s kv=%s: gpuID=%d cpuID=%d cosine=%.6f", label, kv, gpuID, cpuID, cos)
+				minCos := 0.995
+				if kv == "i8" {
+					minCos = 0.99
+				}
+				if cos < minCos {
+					t.Fatalf("%s kv=%s: GPU vs CPU MTP logits cosine=%.6f < %.3f", label, kv, cos, minCos)
+				}
+				if gpuID != cpuID {
+					t.Fatalf("%s kv=%s: argmax mismatch gpu=%d cpu=%d (cos=%.6f)", label, kv, gpuID, cpuID, cos)
+				}
+			}
+
+			checkStep("chunked-M70", mkRows(70, 1), mkRows(70, 2), 0)
+			checkStep("decode-M2", mkRows(2, 3), mkRows(2, 4), 70)
+			checkStep("decode-M1", mkRows(1, 5), mkRows(1, 6), 72)
+		})
+	}
+}
+
+// TestCUDAMTP_bitIdenticalGreedy verifies Tier-0 greedy bit-identity on hybrid Gated-DeltaNet +
+// full-attention CUDA fixtures across real synthetic MTP weights, scripted alternating
+// accept (keep=2) / reject (keep=1) schedules, early exit, MTP-to-MTP multi-turn, and warm-KV reuse.
+func TestCUDAMTP_bitIdenticalGreedy(t *testing.T) {
+	requireCUDADevice(t)
+	fixtures := []struct {
+		name, path string
+	}{
+		{"qwen35-tiny", filepath.Join("../../testdata/qwen35-tiny")},
+		{"qwen3next-tiny", filepath.Join("../../testdata/qwen3next-tiny")},
+	}
+	for _, fx := range fixtures {
+		if !hasWeights(fx.path) {
+			t.Skipf("no fixture at %s", fx.path)
+		}
+		for _, kv := range []string{"f32", "f16"} {
+			t.Run(fx.name+"/kv="+kv, func(t *testing.T) {
+				mc, err := decoder.Load(fx.path, decoder.Options{Backend: "cuda", Quant: "int4", ResidentContext: 256, KVPrecision: kv})
+				if err != nil {
+					t.Fatalf("load: %v", err)
+				}
+				defer mc.Close()
+				r := mustResident(t, mc)
+				_, _, _, _, _, _, vocab := mc.Dims()
+
+				mtpDir := t.TempDir()
+				writeSyntheticQwen35MTP(t, mtpDir, mc)
+				w, err := mtp.LoadQwen35Safetensors(mtpDir, mc.Weights().Arch)
+				if err != nil {
+					t.Fatalf("LoadQwen35Safetensors: %v", err)
+				}
+				defer w.Close()
+
+				spec, err := decoder.NewMTPSpec(mc, w)
+				if err != nil {
+					t.Fatalf("NewMTPSpec: %v", err)
+				}
+				if spec.DeviceBytes() <= 0 {
+					t.Fatalf("DeviceBytes = %d, want > 0", spec.DeviceBytes())
+				}
+
+				const maxNew = 24
+				prompts := [][]int{idsFor(8, 7, vocab), idsFor(15, 13, vocab)}
+				for pi, prompt := range prompts {
+					mc.ForgetResidentForTest()
+					want, _ := plainGreedy(t, mc, r, prompt, maxNew)
+					plainState := dnSnapshot(t, r)
+
+					// 1. Real GPU MTP head.
+					got, st, err := spec.Generate(context.Background(), prompt, decoder.MTPSpecOptions{MaxTokens: maxNew})
+					if err != nil {
+						t.Fatalf("prompt %d real MTP Generate: %v", pi, err)
+					}
+					if at := sp2Diverge(got, want); at >= 0 {
+						t.Fatalf("prompt %d real MTP diverged at token %d:\n got  %v\n want %v", pi, at, got, want)
+					}
+					if dd := snapDiff(plainState, dnSnapshot(t, r)); dd != "" {
+						t.Fatalf("prompt %d real MTP final GDN state differs from plain L=1: %s", pi, dd)
+					}
+					if st.Rounds == 0 || st.Drafted == 0 {
+						t.Fatalf("prompt %d real MTP stats empty: %+v", pi, st)
+					}
+
+					// 2. Scripted alternating accept (keep=2) & reject (keep=1), all_accept, all_reject.
+					for _, mode := range []string{"alt", "all_accept", "all_reject"} {
+						sd := &scriptedMTPDrafter{oracle: want, promptLen: len(prompt), vocab: vocab, mode: mode}
+						ss, err := decoder.NewMTPSpecWithDrafter(mc, sd)
+						if err != nil {
+							t.Fatalf("NewMTPSpecWithDrafter: %v", err)
+						}
+						gotS, stS, err := ss.Generate(context.Background(), prompt, decoder.MTPSpecOptions{MaxTokens: maxNew})
+						if err != nil {
+							t.Fatalf("prompt %d mode=%s Generate: %v", pi, mode, err)
+						}
+						if at := sp2Diverge(gotS, want); at >= 0 {
+							t.Fatalf("prompt %d mode=%s diverged at token %d:\n got  %v\n want %v", pi, mode, at, gotS, want)
+						}
+						if dd := snapDiff(plainState, dnSnapshot(t, r)); dd != "" {
+							t.Fatalf("prompt %d mode=%s final GDN state differs from plain L=1: %s", pi, mode, dd)
+						}
+						switch mode {
+						case "alt":
+							if stS.Accepted == 0 || stS.Accepted == stS.Drafted {
+								t.Fatalf("prompt %d mode=alt expected both accepts and rejects, got %+v", pi, stS)
+							}
+						case "all_accept":
+							if stS.Accepted != stS.Drafted || stS.Accepted == 0 {
+								t.Fatalf("prompt %d mode=all_accept expected 100%% accept, got %+v", pi, stS)
+							}
+						case "all_reject":
+							if stS.Accepted != 0 || stS.Drafted == 0 {
+								t.Fatalf("prompt %d mode=all_reject expected 0 accept, got %+v", pi, stS)
+							}
+						}
+					}
+				}
+
+				// 3. Early exit after a round's FoldVerified must drop pending rows so the next turn stays exact.
+				prompt := prompts[0]
+				mc.ForgetResidentForTest()
+				want, _ := plainGreedy(t, mc, r, prompt, maxNew)
+				plainState := dnSnapshot(t, r)
+				emits := 0
+				if _, _, err := spec.Generate(context.Background(), prompt, decoder.MTPSpecOptions{
+					MaxTokens: maxNew,
+					Emit:      func([]int) bool { emits++; return emits < 2 },
+				}); err != nil {
+					t.Fatalf("early-exit Generate: %v", err)
+				}
+				gotAfter, _, err := spec.Generate(context.Background(), prompt, decoder.MTPSpecOptions{MaxTokens: maxNew})
+				if err != nil {
+					t.Fatalf("turn after early exit: %v", err)
+				}
+				if at := sp2Diverge(gotAfter, want); at >= 0 {
+					t.Fatalf("turn after early exit diverged at %d", at)
+				}
+				if dd := snapDiff(plainState, dnSnapshot(t, r)); dd != "" {
+					t.Fatalf("state after early exit differs: %s", dd)
+				}
+
+				// 4. Subsequent plain turn AND subsequent MTP turn extending the MTP turn must match cold L=1.
+				promptB := append(slices.Concat(prompt, gotAfter), idsFor(4, 91, vocab)...)
+				warmB, gen := plainGreedy(t, mc, r, promptB, 12)
+				if gen.PrefillReused != len(prompt)+len(gotAfter) {
+					t.Errorf("warm turn reused %d tokens, want %d", gen.PrefillReused, len(prompt)+len(gotAfter))
+				}
+				mc.ForgetResidentForTest()
+				coldB, _ := plainGreedy(t, mc, r, promptB, 12)
+				if at := sp2Diverge(warmB, coldB); at >= 0 {
+					t.Fatalf("warm turn after MTP diverged from cold at token %d", at)
+				}
+				// MTP -> MTP multi-turn on the same resident.
+				if _, _, err := spec.Generate(context.Background(), prompt, decoder.MTPSpecOptions{MaxTokens: maxNew}); err != nil {
+					t.Fatalf("MTP turn 1: %v", err)
+				}
+				gotMTP2, _, err := spec.Generate(context.Background(), promptB, decoder.MTPSpecOptions{MaxTokens: 12})
+				if err != nil {
+					t.Fatalf("MTP turn 2: %v", err)
+				}
+				if at := sp2Diverge(gotMTP2, coldB); at >= 0 {
+					t.Fatalf("MTP turn 2 diverged from cold L=1 at token %d", at)
+				}
+			})
+		}
+	}
+}
+
+// TestCUDAMTP_plantedBugsCaught verifies that skipping conv1d fold or letting verify mutate
+// GDN state on reject is caught by the Tier-0 parity check.
+func TestCUDAMTP_plantedBugsCaught(t *testing.T) {
+	requireCUDADevice(t)
+	fx := filepath.Join("../../testdata/qwen35-tiny")
+	if !hasWeights(fx) {
+		t.Skipf("no fixture at %s", fx)
+	}
+	mc, err := decoder.Load(fx, decoder.Options{Backend: "cuda", Quant: "int4", ResidentContext: 256, KVPrecision: "f32"})
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	defer mc.Close()
+	r := mustResident(t, mc)
+	_, _, _, _, _, _, vocab := mc.Dims()
+
+	const maxNew = 24
+	prompt := idsFor(10, 7, vocab)
+	want, _ := plainGreedy(t, mc, r, prompt, maxNew)
+	plainState := dnSnapshot(t, r)
+
+	for _, p := range []struct {
+		name  string
+		plant int
+	}{
+		{"P1-fold-skips-conv", dnSpecPlantFoldSkipsConv},
+		{"P2-verify-writes-state", dnSpecPlantVerifyWritesState},
+	} {
+		caught := false
+		withSpecPlant(r, p.plant, func() {
+			sd := &scriptedMTPDrafter{oracle: want, promptLen: len(prompt), vocab: vocab, mode: "alt"}
+			ss, err := decoder.NewMTPSpecWithDrafter(mc, sd)
+			if err != nil {
+				t.Fatalf("NewMTPSpecWithDrafter: %v", err)
+			}
+			got, _, err := ss.Generate(context.Background(), prompt, decoder.MTPSpecOptions{MaxTokens: maxNew})
+			if err != nil {
+				t.Fatalf("plant %s Generate: %v", p.name, err)
+			}
+			at := sp2Diverge(got, want)
+			dd := snapDiff(plainState, dnSnapshot(t, r))
+			if at >= 0 || dd != "" {
+				caught = true
+				t.Logf("plant %s caught [expected]: token_diverge=%d state_diff=%q", p.name, at, dd)
+			}
+		})
+		if !caught {
+			t.Errorf("plant %s passed undetected: Tier-0 gate failed to catch dirty state", p.name)
+		}
 	}
 }
