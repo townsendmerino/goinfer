@@ -307,6 +307,71 @@ func (a *bpgArm) mems() []map[string]any {
 	return out
 }
 
+func (a *bpgArm) coldStarts() []float64 {
+	var out []float64
+	for i := range a.recs {
+		if cs, ok := vrNum(a.counts(i)["cold_start_ms"]); ok && cs > 0 {
+			out = append(out, cs)
+		}
+	}
+	return out
+}
+
+// bpgColdStartRows appends cold-start latency comparisons when both arms recorded positive cold_start_ms values.
+// Ratios are peer / goinfer, so > 1 means goinfer starts faster.
+func bpgColdStartRows(row *bpgRow, gs, ps []float64, ok bool, peer string) {
+	if len(gs) == 0 || len(ps) == 0 {
+		return
+	}
+	rs := bpgRatios(ps, gs)
+	row.set("cold_start_ms_g", bpgRound(bpgMedian(gs), 1))
+	row.set("cold_start_ms_p", bpgRound(bpgMedian(ps), 1))
+	row.set("cold_start_ratio", bpgRound(bpgMedian(rs), 3))
+	if len(rs) > 1 {
+		row.set("cold_start_pairs", bpgRoundAll(rs, 3))
+	}
+	label := bpgOutcome(rs, false)
+	switch {
+	case !ok:
+		label = "VOID"
+	case peer == bpgBridgePeer:
+		label = "REPORTED"
+	}
+	row.set("cold_start_label", label)
+}
+
+// bpgMultiTurnRow appends a graded multi-turn prefix-reuse comparison when both arms recorded multi_turn stats.
+func bpgMultiTurnRow(row *bpgRow, g, p map[string]any, ok bool, peer string) {
+	if g == nil || p == nil {
+		return
+	}
+	gc, okGC := vrNum(g["cold_ms"])
+	gw, okGW := vrNum(g["warm_ms"])
+	pc, okPC := vrNum(p["cold_ms"])
+	pw, okPW := vrNum(p["warm_ms"])
+	if !okGC || !okGW || !okPC || !okPW || gc <= 0 || gw <= 0 || pc <= 0 || pw <= 0 {
+		return
+	}
+	warmRatio := pw / gw
+	label := bpgOutcome([]float64{warmRatio}, false)
+	switch {
+	case !ok:
+		label = "VOID"
+	case peer == bpgBridgePeer:
+		label = "REPORTED"
+	}
+	mt := &bpgRow{}
+	mt.set("goinfer_cold_ms", bpgRound(gc, 1))
+	mt.set("goinfer_warm_ms", bpgRound(gw, 1))
+	mt.set("goinfer_speedup", bpgRound(gc/gw, 2))
+	mt.set("peer_cold_ms", bpgRound(pc, 1))
+	mt.set("peer_warm_ms", bpgRound(pw, 1))
+	mt.set("peer_speedup", bpgRound(pc/pw, 2))
+	mt.set("warm_ratio", bpgRound(warmRatio, 3))
+	mt.set("label", label)
+	row.set("multi_turn", mt)
+}
+
 func bpgTruthy(v any) bool {
 	switch t := v.(type) {
 	case nil:
@@ -558,12 +623,7 @@ func bpgDecode(name string, recs []map[string]any) []*bpgRow {
 					row.set("e2e_ratio", bpgRound(ep/eg, 3))
 				}
 			}
-			if csg, okG := vrNum(g.counts(0)["cold_start_ms"]); okG && csg > 0 {
-				if csp, okP := vrNum(p.counts(0)["cold_start_ms"]); okP && csp > 0 {
-					row.set("cold_start_ms_g", bpgRound(csg, 1))
-					row.set("cold_start_ms_p", bpgRound(csp, 1))
-				}
-			}
+			bpgColdStartRows(row, g.coldStarts(), p.coldStarts(), ok, peer)
 			if conc, okC := vrNum(g.counts(0)["concurrency"]); okC && conc > 1 {
 				row.set("concurrency", int(conc))
 				if p95g, okG := vrNum(g.counts(0)["p95_ms"]); okG {
@@ -672,8 +732,7 @@ func bpgFirstToken(name string, doc map[string]any) []*bpgRow {
 			}
 			if csg, okG := vrNum(g["cold_start_ms"]); okG && csg > 0 {
 				if csp, okP := vrNum(p["cold_start_ms"]); okP && csp > 0 {
-					row.set("cold_start_ms_g", bpgRound(csg, 1))
-					row.set("cold_start_ms_p", bpgRound(csp, 1))
+					bpgColdStartRows(row, []float64{csg}, []float64{csp}, ok, peer)
 				}
 			}
 			if cug, okG := vrNum(g["cache_speedup"]); okG && cug > 0 {
@@ -682,6 +741,7 @@ func bpgFirstToken(name string, doc map[string]any) []*bpgRow {
 					row.set("cache_speedup_p", bpgRound(cup, 2))
 				}
 			}
+			bpgMultiTurnRow(row, bpgObj(g["multi_turn"]), bpgObj(p["multi_turn"]), ok, peer)
 			rows = append(rows, row)
 		}
 	}
@@ -707,10 +767,358 @@ func bpgGradeFile(path string) (rows []*bpgRow, firstToken, graded bool, err err
 	if err := json.Unmarshal(b, &doc); err != nil {
 		return nil, false, false, fmt.Errorf("%s: %w", path, err)
 	}
+	switch doc["kind"] {
+	case "bench-peer-audio":
+		return bpgAudio(name, doc), true, true, nil
+	case "bench-peer-embed":
+		return bpgEmbed(name, doc), true, true, nil
+	case "bench-peer-vision":
+		return bpgVision(name, doc), true, true, nil
+	}
 	if _, ok := doc["cells"].([]any); !ok {
 		return nil, false, false, nil
 	}
 	return bpgFirstToken(name, doc), true, true, nil
+}
+
+// bpgEmbed grades one bench-peer-embed result file (embed or rerank mode).
+// Rates are higher-is-faster (inputs/s or docs/s), so pair i is goinfer / peer.
+func bpgEmbed(name string, doc map[string]any) []*bpgRow {
+	cells, _ := doc["cells"].([]any)
+	refused, _ := doc["refused"].(string)
+	var rows []*bpgRow
+	for _, cAny := range cells {
+		c := bpgObj(cAny)
+		armsRaw, _ := c["arms"].([]any)
+		byEng := map[string][]map[string]any{}
+		var peerOrder []string
+		for _, aAny := range armsRaw {
+			a := bpgObj(aAny)
+			eng, _ := a["engine"].(string)
+			if eng == "" {
+				continue
+			}
+			if _, seen := byEng[eng]; !seen && eng != "goinfer" {
+				peerOrder = append(peerOrder, eng)
+			}
+			byEng[eng] = append(byEng[eng], a)
+		}
+		gArms := byEng["goinfer"]
+		if len(gArms) == 0 {
+			continue
+		}
+		for _, peer := range peerOrder {
+			pArms := byEng[peer]
+			row := &bpgRow{}
+			row.set("file", name)
+			row.set("kind", "bench-peer-embed")
+			row.set("mode", c["mode"])
+			row.set("backend", c["backend"])
+			row.set("model", c["model"])
+			row.set("batch_size", c["batch_size"])
+			row.set("peer", peer)
+
+			collect := func(arms []map[string]any, who string) (rates, cs []float64, mems []map[string]any, swapVoid any, errStr string) {
+				slices.SortStableFunc(arms, func(a, b map[string]any) int {
+					x, _ := a["block"].(float64)
+					y, _ := b["block"].(float64)
+					return cmp.Compare(x, y)
+				})
+				for _, a := range arms {
+					if e, _ := a["error"].(string); e != "" {
+						errStr = cmp.Or(errStr, who+": "+e)
+					}
+					if xs, ok := bpgFloats(a["rates"]); ok {
+						rates = append(rates, xs...)
+					}
+					if v, ok := vrNum(a["cold_start_ms"]); ok && v > 0 {
+						cs = append(cs, v)
+					}
+					if m := bpgObj(a["mem"]); m != nil {
+						mems = append(mems, m)
+					}
+					if sv := bpgObj(a["swap"])["swap_void"]; bpgTruthy(sv) {
+						swapVoid = sv
+					}
+				}
+				return rates, cs, mems, swapVoid, errStr
+			}
+			gr, gcs, gmems, gsv, gErr := collect(gArms, "goinfer")
+			pr, pcs, pmems, psv, pErr := collect(pArms, peer)
+			if why := cmp.Or(refused, gErr, pErr, bpgZeroWhy("goinfer", gr), bpgZeroWhy(peer, pr)); why != "" {
+				row.set("outcome", "VOID")
+				row.set("why", why)
+				bpgMemRows(row, gmems, pmems, true)
+				rows = append(rows, row)
+				continue
+			}
+			rs := bpgRatios(gr, pr)
+			sg, sp := bpgSpread(gr), bpgSpread(pr)
+			capped := sg > bpgSpreadCap || sp > bpgSpreadCap
+			ok := !bpgTruthy(gsv) && !bpgTruthy(psv)
+			outcome := bpgOutcome(rs, capped)
+			if !ok {
+				outcome = "VOID"
+			}
+			row.set("pairs", bpgRoundAll(rs, 3))
+			row.set("median", bpgRound(bpgMedian(rs), 3))
+			row.set("n", len(rs))
+			row.set("goinfer", bpgRoundAll(gr, 2))
+			row.set("peer_runs", bpgRoundAll(pr, 2))
+			row.set("spread_g", bpgRound(100*sg, 1))
+			row.set("spread_p", bpgRound(100*sp, 1))
+			row.set("outcome", outcome)
+			row.set("capped", capped)
+			if gVec, okG := bpgFloats(gArms[0]["sample_vec"]); okG {
+				if pVec, okP := bpgFloats(pArms[0]["sample_vec"]); okP {
+					if cos, okC := bpeCosine(gVec, pVec); okC {
+						row.set("cosine_sim", bpgRound(cos, 5))
+					}
+				}
+			}
+			if gOrd := bpgInts(gArms[0]["rank_order"]); len(gOrd) > 0 {
+				if pOrd := bpgInts(pArms[0]["rank_order"]); len(pOrd) > 0 {
+					ov, top1 := bpeTopKOverlap(gOrd, pOrd, min(5, len(gOrd)))
+					row.set("top1_match", top1)
+					row.set("topk_overlap", bpgRound(ov, 3))
+				}
+			}
+			bpgMemRows(row, gmems, pmems, !ok)
+			bpgColdStartRows(row, gcs, pcs, ok, peer)
+			rows = append(rows, row)
+		}
+	}
+	return rows
+}
+
+func bpgInts(v any) []int {
+	arr, ok := v.([]any)
+	if !ok {
+		return nil
+	}
+	out := make([]int, 0, len(arr))
+	for _, e := range arr {
+		f, ok := e.(float64)
+		if !ok {
+			return nil
+		}
+		out = append(out, int(f))
+	}
+	return out
+}
+
+// bpgVision grades one bench-peer-vision result file into a vision_ttft row (peer / goinfer) and, when decode_tps_all
+// is present, a vision_decode row (goinfer / peer) for each peer.
+func bpgVision(name string, doc map[string]any) []*bpgRow {
+	cells, _ := doc["cells"].([]any)
+	refused, _ := doc["refused"].(string)
+	var rows []*bpgRow
+	for _, cAny := range cells {
+		c := bpgObj(cAny)
+		armsRaw, _ := c["arms"].([]any)
+		byEng := map[string][]map[string]any{}
+		var peerOrder []string
+		for _, aAny := range armsRaw {
+			a := bpgObj(aAny)
+			eng, _ := a["engine"].(string)
+			if eng == "" {
+				continue
+			}
+			if _, seen := byEng[eng]; !seen && eng != "goinfer" {
+				peerOrder = append(peerOrder, eng)
+			}
+			byEng[eng] = append(byEng[eng], a)
+		}
+		gArms := byEng["goinfer"]
+		if len(gArms) == 0 {
+			continue
+		}
+		collect := func(arms []map[string]any, who string) (ttft, dec, cs []float64, mems []map[string]any, swapVoid any, errStr string) {
+			slices.SortStableFunc(arms, func(a, b map[string]any) int {
+				x, _ := a["block"].(float64)
+				y, _ := b["block"].(float64)
+				return cmp.Compare(x, y)
+			})
+			for _, a := range arms {
+				if e, _ := a["error"].(string); e != "" {
+					errStr = cmp.Or(errStr, who+": "+e)
+				}
+				if xs, ok := bpgFloats(a["ttft_ms_all"]); ok {
+					ttft = append(ttft, xs...)
+				}
+				if xs, ok := bpgFloats(a["decode_tps_all"]); ok {
+					dec = append(dec, xs...)
+				}
+				if v, ok := vrNum(a["cold_start_ms"]); ok && v > 0 {
+					cs = append(cs, v)
+				}
+				if m := bpgObj(a["mem"]); m != nil {
+					mems = append(mems, m)
+				}
+				if sv := bpgObj(a["swap"])["swap_void"]; bpgTruthy(sv) {
+					swapVoid = sv
+				}
+			}
+			return ttft, dec, cs, mems, swapVoid, errStr
+		}
+		gTTFT, gDec, gcs, gmems, gsv, gErr := collect(gArms, "goinfer")
+		for _, peer := range peerOrder {
+			pTTFT, pDec, pcs, pmems, psv, pErr := collect(byEng[peer], peer)
+			ok := !bpgTruthy(gsv) && !bpgTruthy(psv)
+
+			emit := func(phase string, gs, ps []float64, invert, withColdStart bool) {
+				row := &bpgRow{}
+				row.set("file", name)
+				row.set("kind", "bench-peer-vision")
+				row.set("phase", phase)
+				row.set("backend", c["backend"])
+				row.set("model", c["model"])
+				row.set("peer", peer)
+				if why := cmp.Or(refused, gErr, pErr, bpgZeroWhy("goinfer", gs), bpgZeroWhy(peer, ps)); why != "" {
+					row.set("outcome", "VOID")
+					row.set("why", why)
+					bpgMemRows(row, gmems, pmems, true)
+					rows = append(rows, row)
+					return
+				}
+				var rs []float64
+				if invert {
+					rs = bpgRatios(ps, gs)
+				} else {
+					rs = bpgRatios(gs, ps)
+				}
+				sg, sp := bpgSpread(gs), bpgSpread(ps)
+				capped := sg > bpgSpreadCap || sp > bpgSpreadCap
+				outcome := bpgOutcome(rs, capped)
+				if !ok {
+					outcome = "VOID"
+				}
+				row.set("pairs", bpgRoundAll(rs, 3))
+				row.set("median", bpgRound(bpgMedian(rs), 3))
+				row.set("n", len(rs))
+				row.set("goinfer", bpgRoundAll(gs, 2))
+				row.set("peer_runs", bpgRoundAll(ps, 2))
+				row.set("spread_g", bpgRound(100*sg, 1))
+				row.set("spread_p", bpgRound(100*sp, 1))
+				row.set("outcome", outcome)
+				row.set("capped", capped)
+				bpgMemRows(row, gmems, pmems, !ok)
+				if withColdStart {
+					bpgColdStartRows(row, gcs, pcs, ok, peer)
+				}
+				rows = append(rows, row)
+			}
+
+			emit("vision_ttft", gTTFT, pTTFT, true, true)
+			if len(gDec) > 0 || len(pDec) > 0 {
+				emit("vision_decode", gDec, pDec, false, false)
+			}
+		}
+	}
+	return rows
+}
+
+// bpgAudio grades one bench-peer-audio result file (whisper or chat-audio).
+// RTF is higher-is-faster, so pair i is goinfer RTF / peer RTF.
+func bpgAudio(name string, doc map[string]any) []*bpgRow {
+	cells, _ := doc["cells"].([]any)
+	refused, _ := doc["refused"].(string)
+	var rows []*bpgRow
+	for _, cAny := range cells {
+		c := bpgObj(cAny)
+		armsRaw, _ := c["arms"].([]any)
+		byEng := map[string][]map[string]any{}
+		var peerOrder []string
+		for _, aAny := range armsRaw {
+			a := bpgObj(aAny)
+			eng, _ := a["engine"].(string)
+			if eng == "" {
+				continue
+			}
+			if _, seen := byEng[eng]; !seen && eng != "goinfer" {
+				peerOrder = append(peerOrder, eng)
+			}
+			byEng[eng] = append(byEng[eng], a)
+		}
+		gArms := byEng["goinfer"]
+		if len(gArms) == 0 {
+			continue
+		}
+		collect := func(arms []map[string]any, who string) (rtfs, cs []float64, wer *float64, mems []map[string]any, swapVoid any, errStr string) {
+			slices.SortStableFunc(arms, func(a, b map[string]any) int {
+				x, _ := a["block"].(float64)
+				y, _ := b["block"].(float64)
+				return cmp.Compare(x, y)
+			})
+			for _, a := range arms {
+				if e, _ := a["error"].(string); e != "" {
+					errStr = cmp.Or(errStr, who+": "+e)
+				}
+				if v, ok := vrNum(a["rtf"]); ok && v > 0 {
+					rtfs = append(rtfs, v)
+				}
+				if v, ok := vrNum(a["cold_start_ms"]); ok && v > 0 {
+					cs = append(cs, v)
+				}
+				if w, ok := vrNum(a["wer"]); ok && wer == nil {
+					wer = new(w)
+				}
+				if m := bpgObj(a["mem"]); m != nil {
+					mems = append(mems, m)
+				}
+				if sv := bpgObj(a["swap"])["swap_void"]; bpgTruthy(sv) {
+					swapVoid = sv
+				}
+			}
+			return rtfs, cs, wer, mems, swapVoid, errStr
+		}
+		gRTF, gcs, gWER, gmems, gsv, gErr := collect(gArms, "goinfer")
+		for _, peer := range peerOrder {
+			pRTF, pcs, pWER, pmems, psv, pErr := collect(byEng[peer], peer)
+			row := &bpgRow{}
+			row.set("file", name)
+			row.set("kind", "bench-peer-audio")
+			row.set("mode", c["mode"])
+			row.set("backend", c["backend"])
+			row.set("model", c["model"])
+			row.set("n_clips", c["n_clips"])
+			row.set("peer", peer)
+			if why := cmp.Or(refused, gErr, pErr, bpgZeroWhy("goinfer", gRTF), bpgZeroWhy(peer, pRTF)); why != "" {
+				row.set("outcome", "VOID")
+				row.set("why", why)
+				bpgMemRows(row, gmems, pmems, true)
+				rows = append(rows, row)
+				continue
+			}
+			rs := bpgRatios(gRTF, pRTF)
+			sg, sp := bpgSpread(gRTF), bpgSpread(pRTF)
+			capped := sg > bpgSpreadCap || sp > bpgSpreadCap
+			ok := !bpgTruthy(gsv) && !bpgTruthy(psv)
+			outcome := bpgOutcome(rs, capped)
+			if !ok {
+				outcome = "VOID"
+			}
+			row.set("pairs", bpgRoundAll(rs, 3))
+			row.set("median", bpgRound(bpgMedian(rs), 3))
+			row.set("n", len(rs))
+			row.set("goinfer_rtf", bpgRoundAll(gRTF, 3))
+			row.set("peer_rtf", bpgRoundAll(pRTF, 3))
+			row.set("spread_g", bpgRound(100*sg, 1))
+			row.set("spread_p", bpgRound(100*sp, 1))
+			row.set("outcome", outcome)
+			row.set("capped", capped)
+			if gWER != nil {
+				row.set("wer_goinfer", bpgRound(*gWER, 4))
+			}
+			if pWER != nil {
+				row.set("wer_peer", bpgRound(*pWER, 4))
+			}
+			bpgMemRows(row, gmems, pmems, !ok)
+			bpgColdStartRows(row, gcs, pcs, ok, peer)
+			rows = append(rows, row)
+		}
+	}
+	return rows
 }
 
 // bpgGrade grades each path and writes a "## dir/file" line, then that file's rows. A directory is its result files: the

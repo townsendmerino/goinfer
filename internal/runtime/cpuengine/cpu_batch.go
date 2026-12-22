@@ -24,18 +24,24 @@ func CPUBatchCacheEligible(c *Cache) error {
 var CPUBatchFusedW4A8 = true
 
 // W4A8FusedOps fills ops with one linalg.BatchOp per weight for a fused batched W4A8 call and reports whether the group
-// qualifies: fusion on, every weight int4 with its canonical bytes present (WMW4A8Op passes no split-half layout), one
-// weight-group size, one K, and one activation-quant group. It returns that group size and activation-quant group.
+// qualifies: fusion on, every weight int4 with canonical or row4 bytes eligible for linalg.MatmulBTBatchInto across any M,
+// one weight-group size, one K, and one activation-quant group. It returns that group size and activation-quant group.
 // Anything else keeps the per-projection Matmul calls.
 func W4A8FusedOps(ops []linalg.BatchOp, ws []*linalg.WeightMat, dsts [][]float32) (group, actGroup int, ok bool) {
 	if !CPUBatchFusedW4A8 {
 		return 0, 0, false
 	}
+	repackedRow4Only, quadAligned := false, true
 	for i, w := range ws {
 		_, _, g, canon := w.Int4F16()
-		if !IsW4A8(w) || !canon || w.Cols() != ws[0].Cols() || w.ActQuantGroup() != ws[0].ActQuantGroup() {
+		row4 := w.Int4Layout() == "row4"
+		if !IsW4A8(w) || (!canon && !row4) || w.Cols() != ws[0].Cols() || w.ActQuantGroup() != ws[0].ActQuantGroup() {
 			return 0, 0, false
 		}
+		if !canon {
+			repackedRow4Only = true
+		}
+		quadAligned = quadAligned && w.Rows()%4 == 0
 		var gi int
 		ops[i], gi = WMW4A8Op(w, dsts[i])
 		if gi != g || (i > 0 && g != group) {
@@ -43,7 +49,17 @@ func W4A8FusedOps(ops []linalg.BatchOp, ws []*linalg.WeightMat, dsts [][]float32
 		}
 		group = g
 	}
+	if repackedRow4Only && (!quadAligned || group != 32 || ws[0].Cols() < 32 || ws[0].Cols()%32 != 0) {
+		return 0, 0, false
+	}
 	return group, ws[0].ActQuantGroup(), true
+}
+
+func w4a8BatchFusedOps(ops []linalg.BatchOp, ws []*linalg.WeightMat, dsts [][]float32) (group, actGroup int, ok bool) {
+	if !activeHooks().W4A8BatchEnabled {
+		return 0, 0, false
+	}
+	return W4A8FusedOps(ops, ws, dsts)
 }
 
 // DecodeMultiStep is the batched CPU decode's step: one forward carrying B independent sequences, each with its own KV

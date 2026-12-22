@@ -289,8 +289,7 @@ func AttendBatchedHeadsP(q, ctx, keys, vals []float32, base int, cache *Cache, l
 
 // AttendBatchedHeadsKV is AttendBatchedHeadsP over K/V given either as f32 rows (keys, vals) or as an f16 cache's rows (keysH, valsH,
 // IEEE binary16 bits, keys and vals nil), which the acc64 kernels read in place: bit-identical to widening them into f32 first. f16
-// rows need useAcc64; they skip the grouped kernels, which have no f16 form. rowStride is the elements between one key's row and the
-// next (0: kvDim): a padded cache's rows, read in place.
+// rows need useAcc64. rowStride is the elements between one key's row and the next (0: kvDim): a padded cache's rows, read in place.
 func AttendBatchedHeadsKV(q, ctx, keys, vals []float32, keysH, valsH []uint16, rowStride, base int, cache *Cache, layer, startPos, K int, ap attentionParams, arch *darch.Architecture, useAcc64 bool, pool []HeadWorkerScratch) {
 	// headsAt, not NumHeads: Laguna varies the query head count per layer (its KV heads stay uniform, so group is per-layer too).
 	nH, nKV, hd := arch.HeadsAt(layer), arch.NumKVHeads, arch.HeadDim
@@ -325,7 +324,7 @@ func AttendBatchedHeadsKV(q, ctx, keys, vals []float32, keysH, valsH []uint16, r
 	// treeMask excludes speculative verify (kvAttend.groupedHeads has no per-(row,column) mask); K != 1 excludes prefill/batched M>1
 	// (not wired); AttnGroupedKernels is the per-architecture platform gate.
 	groupOK := !a.f16 && a.group == AttnGroupedNEONSize
-	if runtime.GOARCH == "amd64" {
+	if runtime.GOARCH == "amd64" || runtime.GOARCH == "arm64" {
 		groupOK = a.group == 6 || a.group == 7
 	}
 	a.groupedOK = useAcc64 && K == 1 && cache.TreeMask == nil && AttnGroupedKernels &&
