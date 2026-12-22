@@ -56,16 +56,38 @@ const FastAttnMinPrompt = 512
 // the fan-out is never skipped on size.
 const attnHeadsParThreshold = 0
 
-// AttnGroupedNEONSize is the query-head group size (NumHeads/NumKVHeads) the aikit grouped acc64 kernels
-// (MatmulQKAcc64Group/MatmulAVAcc64Group) have a NEON port for. Any other ratio still runs correctly through the Go fallback but
-// slower than separate per-head calls, so kvAttend.groupedHeads is gated to exactly this size rather than trusting the kernel's own
-// dispatch to save a mismatched caller.
+// AttnGroupedNEONSize is one query-head group size (NumHeads/NumKVHeads) that aikit's grouped acc64 kernels
+// (MatmulQKAcc64Group/MatmulAVAcc64Group) take on every architecture that has them. groupedAVDims lists them all.
 const AttnGroupedNEONSize = 6
 
-// attnGroupedNEONBlock is the NEON grouped kernels' own block width (8 keys per QK block, 8 dims per AV block). runSplitAligned
-// rounds each worker's slice up to a multiple of it so no slice falls through to the much slower plain-Go grouped kernel for a
-// ragged remainder.
+// attnGroupedNEONBlock is the 6- and 7-head grouped kernels' own block width (8 keys per QK block, 8 dims per AV block).
 const attnGroupedNEONBlock = 8
+
+// groupedAVDims is the width in dims of the scores·V slices groupedLayer hands out for KV heads that group query heads share, or 0
+// for a group size where aikit's grouped kernels gain nothing over separate heads, which keeps the per-head path.
+//
+// The width follows the kernel. The 6- and 7-head kernels convert each score as they use it and run best on their own 8-dim block.
+// The amd64 kernels behind 2, 4 and 8 heads widen every score once per call, so a slice has to be wide enough to earn that back.
+// Neither width suits the other kernel (docs/code-notes/decoder.md#groupedAVDims).
+func groupedAVDims(group int, f16 bool) int {
+	amd64 := runtime.GOARCH == "amd64"
+	ported := amd64 || runtime.GOARCH == "arm64"
+	switch group {
+	case 6:
+		if ported || !f16 {
+			return attnGroupedNEONBlock
+		}
+	case 7:
+		if ported {
+			return attnGroupedNEONBlock
+		}
+	case 2, 4, 8:
+		if amd64 {
+			return 32
+		}
+	}
+	return 0
+}
 
 // attnGroupedQKGrain is the key-chunk width handed out by groupedLayer's dynamic work-stealing QK phase.
 const attnGroupedQKGrain = 64
@@ -77,7 +99,7 @@ const attnGroupedQKGrain = 64
 const AttnGroupedMinKeys = 128
 
 // knobSet.attnGrouped (knobs.go) reports whether the grouped-kernel decode path may run; on unless GOINFER_ATTN_GROUPED=0, which
-// restores the per-head path. The path also needs AttnGroupedKernels (a per-architecture default, on for arm64 only).
+// restores the per-head path. The path also needs AttnGroupedKernels (cpu_tuning_*.go) and a group size groupedAVDims lists.
 
 // AttnGroupedRuns counts kvAttend.groupedHeads/groupedLayer dispatches. Bit-identity hides dispatch inertness (a grouped path
 // that never runs passes every correctness gate), so a test asserts it nonzero above AttnGroupedMinKeys and zero below;
@@ -323,12 +345,8 @@ func AttendBatchedHeadsKV(q, ctx, keys, vals []float32, keysH, valsH []uint16, r
 	// attnGroupedOK is this call's eligibility for the grouped path, checked once per call since none of it depends on qhead.
 	// treeMask excludes speculative verify (kvAttend.groupedHeads has no per-(row,column) mask); K != 1 excludes prefill/batched M>1
 	// (not wired); AttnGroupedKernels is the per-architecture platform gate.
-	groupOK := !a.f16 && a.group == AttnGroupedNEONSize
-	if runtime.GOARCH == "amd64" || runtime.GOARCH == "arm64" {
-		groupOK = a.group == 6 || a.group == 7
-	}
 	a.groupedOK = useAcc64 && K == 1 && cache.TreeMask == nil && AttnGroupedKernels &&
-		groupOK && a.nKeys >= AttnGroupedMinKeys && knobAttnGrouped(cache.Knobs)
+		groupedAVDims(a.group, a.f16) > 0 && a.nKeys >= AttnGroupedMinKeys && knobAttnGrouped(cache.Knobs)
 
 	if !useAcc64 {
 		a.f32Heads(pool)
@@ -650,9 +668,10 @@ func (a *kvAttend) exactTiles(pool []HeadWorkerScratch) {
 	wg.Wait()
 }
 
-// groupedHeads is the grouped-kernel path: one MatmulQKAcc64Group/MatmulAVAcc64Group pair covers all AttnGroupedNEONSize query
-// heads of one kv head, instead of that many oneHead calls re-reading the same K/V rows. The caller must have checked K==1 (decode;
-// M>1 is not wired), no tree mask (its per-(row,column) mask needs oneHead's own branch), and group == AttnGroupedNEONSize.
+// groupedHeads is the grouped-kernel path: one MatmulQKAcc64Group/MatmulAVAcc64Group pair covers all of one kv
+// head's query heads, instead of that many oneHead calls re-reading the same K/V rows. The caller must have checked K==1 (decode;
+// M>1 is not wired), no tree mask (its per-(row,column) mask needs oneHead's own branch), and a group size
+// groupedAVDims lists.
 //
 // Q for these heads is contiguous in q's [K,qDim] layout (and so is ctx), so no gather is needed. Softmax stays per head, row by
 // row, identical to oneHead's non-tree branch: grouping shares the QKᵀ and scores·V loads and folds, never the reduction inside each
@@ -683,7 +702,7 @@ func (a *kvAttend) groupedHeads(kvh int, ws *HeadWorkerScratch) {
 	atomic.AddInt64(&AttnGroupedRuns, 1)
 }
 
-// runHeadRange walks qhead across [h0,h1), taking the grouped path for any run of AttnGroupedNEONSize heads that starts on a
+// runHeadRange walks qhead across [h0,h1), taking the grouped path for any whole group of heads that starts on a
 // kv-group boundary and fits inside [h0,h1); a worker whose range splits a kv group uses oneHead for that group's heads.
 func (a *kvAttend) runHeadRange(ws *HeadWorkerScratch, h0, h1 int) {
 	qhead := h0
@@ -725,7 +744,8 @@ func (a *kvAttend) groupedLayer(pool []HeadWorkerScratch) {
 	totalQK := int32(nKV * nKeyChunks)
 	nRows := int32(nKV * group)
 	use2DAV := hd%attnGroupedNEONBlock == 0
-	nDimBlks := hd / attnGroupedNEONBlock
+	avDims := groupedAVDims(group, a.f16)
+	nDimBlks := (hd + avDims - 1) / avDims // the last slice is short where avDims does not divide hd
 	totalAV := int32(nKV * nDimBlks)
 	loP, hiP := a.attendRange(a.startPos)
 
@@ -784,9 +804,9 @@ func (a *kvAttend) groupedLayer(pool []HeadWorkerScratch) {
 					break
 				}
 				kvh := b / nDimBlks
-				d0 := (b % nDimBlks) * attnGroupedNEONBlock
-				d1 := d0 + attnGroupedNEONBlock
-				sliceHd := attnGroupedNEONBlock
+				d0 := (b % nDimBlks) * avDims
+				d1 := min(d0+avDims, hd)
+				sliceHd := d1 - d0
 				sliceCtx := ws.GroupCtx[:group*sliceHd]
 				sliceAcc := ws.GroupAvAcc[:group*sliceHd]
 				rows := fullScores[kvh*group*nKeys : (kvh+1)*group*nKeys]
