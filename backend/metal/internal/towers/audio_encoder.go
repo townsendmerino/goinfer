@@ -118,9 +118,12 @@ func NewAudioTower(enc *audio.WhisperEncoder) (*AudioTower, error) {
 		if err != nil {
 			return fmt.Errorf("metal: compile the audio encoder kernel: %w", err)
 		}
-		if t.im2col, err = g.d.NewComputePipeline(lib, "audio_im2col_k3"); err != nil {
+		arch := g.d.OpenLibraryArchive(kernels.AudioEncoderMSL, gpu.MSL3_1, true)
+		defer arch.Close()
+		if t.im2col, err = g.d.NewComputePipelineCached(lib, "audio_im2col_k3", arch); err != nil {
 			return err
 		}
+		_ = arch.Flush()
 		D, F := c.DModel, c.FFN
 		up := func(v []float32) Buffer {
 			t.weightBytes += 4 * int64(len(v))

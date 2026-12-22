@@ -52,10 +52,13 @@ func newPagedFence(d *Device, nL, k int, sc *scratchList) *pagedFence {
 	if err != nil {
 		return nil
 	}
-	p, err := d.NewComputePipeline(lib, "paged_fence")
+	arch := d.OpenLibraryArchive(pagedFenceSrc, msl3_2, false)
+	defer arch.Close()
+	p, err := d.NewComputePipelineCached(lib, "paged_fence", arch)
 	if err != nil {
 		return nil
 	}
+	_ = arch.Flush()
 	f := &pagedFence{p: p, seq: make([]Buffer, nL), has: make([]Buffer, 2), timeout: pagedFenceDefaultTimeout}
 	sc.u32s(&f.mirror, make([]uint32, 2*k))
 	sc.u32s(&f.word, make([]uint32, 1))

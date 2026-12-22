@@ -103,6 +103,33 @@ func TestKV7_optionKVDiskBytes_resident(t *testing.T) {
 	if stats.DiskPromoted == 0 {
 		t.Fatalf("expected DiskPromoted > 0, got %+v", stats)
 	}
+
+	// 4. Cold restart: close model and reload on the same KVDiskDir; first request for p1 must restore from disk.
+	if err := m.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	m2, err := Load(tinyFixture(t), Options{
+		Backend:     name,
+		KVHostBytes: hostBudget,
+		KVDiskBytes: diskBudget,
+		KVDiskDir:   dir,
+	})
+	if err != nil {
+		t.Fatalf("cold reload Load: %v", err)
+	}
+	t.Cleanup(func() { _ = m2.Close() })
+	stats2, ok := m2.KVSnapshotStats()
+	if !ok || stats2.DiskHeld == 0 {
+		t.Fatalf("expected persisted disk snapshots after cold reload, got ok=%v stats=%+v", ok, stats2)
+	}
+	_, gen2 := snapRun(t, m2, "shared", p1Next)
+	if gen2.KVSnapRestored == 0 {
+		t.Fatalf("expected KVSnapRestored > 0 on first request after cold reload, got %+v", gen2)
+	}
+	stats2, _ = m2.KVSnapshotStats()
+	if stats2.DiskPromoted == 0 {
+		t.Fatalf("expected DiskPromoted > 0 after cold reload, got %+v", stats2)
+	}
 }
 
 type prefetchRecorderResident struct {

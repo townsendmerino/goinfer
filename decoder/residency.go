@@ -617,7 +617,7 @@ func (m *Model) withResidency() *Model {
 	if kv := m.resKV(); kv.KVDemoterAvailable() && m.kvSnaps != nil && m.opts.KVDemote && !m.opts.KVShareOff {
 		kv.SetKVHostBudget(m.kvSnaps)
 	}
-	m.resHost().ConfigureDisk()
+	m.resHost().ConfigureDisk(m.loadPath, m.Quant())
 	// BuildResident's host-side work (the CUDA backend packs every layer's weights on the Go heap before uploading,
 	// and stages the expert stacks in pinned memory) is garbage the moment it returns, but Go hands freed heap back
 	// to the OS only when its background scavenger gets round to it. Release it now, once, at load time: a resident

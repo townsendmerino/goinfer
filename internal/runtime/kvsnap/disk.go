@@ -1,30 +1,37 @@
 package kvsnap
 
 import (
-	"bufio"
 	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
 )
 
-const diskMagic = "GIKVSNP1"
+const (
+	diskWriterQueueCap = 4
+	staleTmpAge        = 5 * time.Minute
+)
 
-// SnapshotCodec serializes and restores a resident.KVSnapshot for local disk spillover.
+// SnapshotCodec serializes and restores a resident.KVSnapshot for persistent disk storage.
 type SnapshotCodec interface {
 	Marshal(snap resident.KVSnapshot, w io.Writer) error
 	Unmarshal(r io.Reader) (resident.KVSnapshot, error)
 }
 
 type diskEntry struct {
-	id       uint64
+	key      [sha256.Size]byte
 	path     string
 	root     kvmgr.Root
 	ids      []int
@@ -37,186 +44,532 @@ type diskEntry struct {
 	created  time.Time
 }
 
-type diskTier struct {
-	dir     string
-	budget  int64
-	used    int64
-	codec   SnapshotCodec
-	nextID  uint64
-	entries []*diskEntry
+type diskPending struct {
+	key      [sha256.Size]byte
+	root     kvmgr.Root
+	ids      []int
+	classes  []kvmgr.ClassRun
+	preamble bool
+	rows     int
+	done     chan struct{}
 }
 
-// ConfigureDisk enables local SSD spillover for evicted prefix snapshots under dir, bounded by budget bytes.
-// Passing dir == "", budget <= 0, or codec == nil disables disk spillover. Nil-safe.
-func (s *Store) ConfigureDisk(dir string, budget int64, codec SnapshotCodec) error {
+type diskWriteJob struct {
+	key       [sha256.Size]byte
+	tmpPath   string
+	finalPath string
+	meta      diskMeta
+	handle    resident.KVSnapshot
+	done      chan struct{}
+}
+
+type diskTier struct {
+	dir         string
+	shardDir    string
+	fingerprint [sha256.Size]byte
+	budget      int64
+	used        int64
+	tick        uint64
+	codec       SnapshotCodec
+	entries     []*diskEntry
+	pending     map[[sha256.Size]byte]*diskPending
+	writeCh     chan diskWriteJob
+	tmpSeq      atomic.Uint64
+	closed      bool
+	closeOnce   sync.Once
+	wg          sync.WaitGroup
+}
+
+// ConfigureDisk enables persistent sharded disk storage for evicted prefix snapshots under dir,
+// bounded by budget bytes and isolated by fingerprint. Boot indexing reads only fixed headers and
+// metadata without loading payload bytes into RAM or GPU memory. Passing dir == "", budget <= 0,
+// or codec == nil drains any active writer and disables disk storage without deleting persisted files.
+// Nil-safe.
+func (s *Store) ConfigureDisk(dir string, budget int64, fingerprint string, codec SnapshotCodec) error {
 	if s == nil {
 		return nil
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.disk != nil {
-		s.disk.clear()
-		s.disk = nil
+	if old := s.detachDisk(); old != nil {
+		old.stopWriter()
 	}
 	if dir == "" || budget <= 0 || codec == nil {
 		return nil
 	}
-	if err := os.MkdirAll(dir, 0o750); err != nil {
+	fp := diskFingerprintHash(fingerprint)
+	fp16 := hex.EncodeToString(fp[:8])
+	shardDir := filepath.Join(dir, fp16)
+	if err := os.MkdirAll(shardDir, 0o750); err != nil {
 		return fmt.Errorf("kvsnap: create disk spill dir: %w", err)
 	}
-	s.disk = &diskTier{
-		dir:    dir,
-		budget: budget,
-		codec:  codec,
+
+	sweepLegacyTopLevel(dir)
+	entries, used, toRemove := scanShardDir(shardDir, fp, budget)
+	for _, p := range toRemove {
+		_ = os.Remove(p)
+	}
+
+	d := &diskTier{
+		dir:         dir,
+		shardDir:    shardDir,
+		fingerprint: fp,
+		budget:      budget,
+		used:        used,
+		tick:        uint64(len(entries)),
+		codec:       codec,
+		entries:     entries,
+		pending:     make(map[[sha256.Size]byte]*diskPending),
+		writeCh:     make(chan diskWriteJob, diskWriterQueueCap),
+	}
+	d.wg.Add(1)
+	go d.writerLoop(s)
+
+	s.mu.Lock()
+	prev := s.disk
+	if prev != nil {
+		prev.closed = true
+	}
+	s.disk = d
+	s.mu.Unlock()
+	if prev != nil {
+		prev.stopWriter()
 	}
 	return nil
 }
 
-func (d *diskTier) spill(x *Entry) (ok bool, evicted int) {
-	if d == nil || x.Bytes() > d.budget {
-		return false, 0
-	}
-	d.nextID++
-	id := d.nextID
-	finalPath := filepath.Join(d.dir, fmt.Sprintf("snap-%d.kvsnap", id))
-	tmpPath := finalPath + ".tmp"
-
-	f, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
-	if err != nil {
-		return false, 0
-	}
-	bw := bufio.NewWriterSize(f, 64<<10)
-	_, werr := bw.WriteString(diskMagic)
-	if werr == nil {
-		werr = d.codec.Marshal(x.Handle, bw)
-	}
-	if werr == nil {
-		werr = bw.Flush()
-	}
-	if cerr := f.Close(); werr == nil {
-		werr = cerr
-	}
-	if werr != nil {
-		_ = os.Remove(tmpPath)
-		return false, 0
-	}
-	fi, serr := os.Stat(tmpPath)
-	if serr != nil || fi.Size() > d.budget {
-		_ = os.Remove(tmpPath)
-		return false, 0
-	}
-	if rerr := os.Rename(tmpPath, finalPath); rerr != nil {
-		_ = os.Remove(tmpPath)
-		return false, 0
-	}
-
-	fileBytes := fi.Size()
-	for d.used+fileBytes > d.budget && len(d.entries) > 0 {
-		d.removeAt(len(d.entries) - 1)
-		evicted++
-	}
-	de := &diskEntry{
-		id:       id,
-		path:     finalPath,
-		root:     x.Root,
-		ids:      slices.Clone(x.IDs),
-		classes:  slices.Clone(x.Classes),
-		preamble: x.Preamble,
-		rows:     x.Rows(),
-		bytes:    fileBytes,
-		last:     x.last,
-		restores: x.restores,
-		created:  x.created,
-	}
-	d.entries = append([]*diskEntry{de}, d.entries...)
-	d.used += fileBytes
-	return true, evicted
-}
-
-func (d *diskTier) removeAt(idx int) {
-	de := d.entries[idx]
-	d.entries = append(d.entries[:idx], d.entries[idx+1:]...)
-	d.used -= de.bytes
-	_ = os.Remove(de.path)
-}
-
-func (d *diskTier) clear() {
-	if d == nil {
+// FlushDisk blocks until all queued asynchronous disk writes have finished committing. Nil-safe.
+func (s *Store) FlushDisk() {
+	if s == nil {
 		return
 	}
+	for {
+		s.mu.Lock()
+		d := s.disk
+		if d == nil || len(d.pending) == 0 {
+			s.mu.Unlock()
+			return
+		}
+		var done chan struct{}
+		for _, pe := range d.pending {
+			done = pe.done
+			break
+		}
+		s.mu.Unlock()
+		<-done
+	}
+}
+
+// PurgeDisk flushes pending disk writes, empties the disk index, and removes this store's
+// persisted snapshot files from its shard directory without touching other models' shards.
+// Nil-safe.
+func (s *Store) PurgeDisk() {
+	if s == nil {
+		return
+	}
+	s.FlushDisk()
+	s.mu.Lock()
+	d := s.disk
+	if d == nil {
+		s.mu.Unlock()
+		return
+	}
+	shardDir := d.shardDir
+	paths := make([]string, 0, len(d.entries))
 	for _, de := range d.entries {
-		_ = os.Remove(de.path)
+		paths = append(paths, de.path)
 	}
 	d.entries = nil
 	d.used = 0
+	s.mu.Unlock()
+
+	for _, p := range paths {
+		_ = os.Remove(p)
+	}
+	if ents, err := os.ReadDir(shardDir); err == nil {
+		for _, ent := range ents {
+			if ent.IsDir() {
+				continue
+			}
+			name := ent.Name()
+			if strings.HasSuffix(name, ".kvsnap") || strings.Contains(name, ".tmp.") || strings.HasSuffix(name, ".tmp") {
+				_ = os.Remove(filepath.Join(shardDir, name))
+			}
+		}
+	}
 }
 
-func (d *diskTier) selectAndDetach(root kvmgr.Root, prompt []int, currentReuse, minTail int, cm kvmgr.ClassMap, recurrent bool) (*diskEntry, int) {
-	if d == nil || len(d.entries) == 0 {
-		return nil, 0
+func (s *Store) detachDisk() *diskTier {
+	s.mu.Lock()
+	d := s.disk
+	if d != nil {
+		d.closed = true
+		s.disk = nil
 	}
-	type diskMatch struct {
-		idx int
-		lcp int
+	s.mu.Unlock()
+	return d
+}
+
+func (d *diskTier) stopWriter() {
+	if d == nil {
+		return
 	}
-	var cands []diskMatch
-	for i, de := range d.entries {
-		if de.root != root {
+	d.closeOnce.Do(func() {
+		close(d.writeCh)
+	})
+	d.wg.Wait()
+}
+
+func sweepLegacyTopLevel(dir string) {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, ent := range ents {
+		if ent.IsDir() {
 			continue
 		}
-		if n := kvmgr.CommonPrefixLen(de.ids, prompt); n >= kvmgr.BlockRows {
-			cands = append(cands, diskMatch{idx: i, lcp: n})
+		name := ent.Name()
+		if strings.HasPrefix(name, "snap-") && (strings.HasSuffix(name, ".kvsnap") || strings.HasSuffix(name, ".kvsnap.tmp")) {
+			_ = os.Remove(filepath.Join(dir, name))
+		}
+	}
+}
+
+func scanShardDir(shardDir string, expectedFP [sha256.Size]byte, budget int64) (entries []*diskEntry, used int64, toRemove []string) {
+	ents, err := os.ReadDir(shardDir)
+	if err != nil {
+		return nil, 0, nil
+	}
+	ownPIDTag := fmt.Sprintf(".tmp.%d.", os.Getpid())
+	type scanned struct {
+		entry *diskEntry
+		mtime time.Time
+	}
+	var found []scanned
+	seen := make(map[[sha256.Size]byte]int)
+
+	for _, ent := range ents {
+		if ent.IsDir() {
+			continue
+		}
+		name := ent.Name()
+		path := filepath.Join(shardDir, name)
+		if strings.HasSuffix(name, ".tmp") || strings.Contains(name, ".tmp.") {
+			info, ierr := ent.Info()
+			stale := strings.HasSuffix(name, ".tmp") ||
+				strings.Contains(name, ownPIDTag) ||
+				(ierr == nil && time.Since(info.ModTime()) > staleTmpAge)
+			if stale {
+				toRemove = append(toRemove, path)
+			}
+			continue
+		}
+		if !strings.HasSuffix(name, ".kvsnap") {
+			continue
+		}
+		hdr, meta, fileBytes, rerr := readDiskHeaderAndMeta(path, expectedFP)
+		if rerr != nil {
+			if errors.Is(rerr, errDiskFingerprintMismatch) {
+				continue
+			}
+			toRemove = append(toRemove, path)
+			continue
+		}
+		info, ierr := ent.Info()
+		mtime := meta.Created
+		if ierr == nil {
+			mtime = info.ModTime()
+		}
+		de := &diskEntry{
+			key:      hdr.ContentKey,
+			path:     path,
+			root:     meta.Root,
+			ids:      meta.IDs,
+			classes:  meta.Classes,
+			preamble: meta.Preamble,
+			rows:     meta.Rows,
+			bytes:    fileBytes,
+			restores: meta.Restores,
+			created:  meta.Created,
+		}
+		if prevIdx, dup := seen[de.key]; dup {
+			if mtime.After(found[prevIdx].mtime) {
+				toRemove = append(toRemove, found[prevIdx].entry.path)
+				found[prevIdx] = scanned{entry: de, mtime: mtime}
+			} else {
+				toRemove = append(toRemove, path)
+			}
+			continue
+		}
+		seen[de.key] = len(found)
+		found = append(found, scanned{entry: de, mtime: mtime})
+	}
+
+	slices.SortFunc(found, func(a, b scanned) int {
+		if c := b.mtime.Compare(a.mtime); c != 0 {
+			return c
+		}
+		if c := b.entry.created.Compare(a.entry.created); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.entry.path, b.entry.path)
+	})
+
+	entries = make([]*diskEntry, 0, len(found))
+	for _, sc := range found {
+		if used+sc.entry.bytes > budget {
+			toRemove = append(toRemove, sc.entry.path)
+			continue
+		}
+		entries = append(entries, sc.entry)
+		used += sc.entry.bytes
+	}
+	n := uint64(len(entries))
+	for i, de := range entries {
+		de.last = n - uint64(i)
+	}
+	return entries, used, toRemove
+}
+
+func (d *diskTier) findEntryLocked(key [sha256.Size]byte) *diskEntry {
+	for _, de := range d.entries {
+		if de.key == key {
+			return de
+		}
+	}
+	return nil
+}
+
+func (d *diskTier) touchLocked(de *diskEntry) {
+	d.tick++
+	de.last = d.tick
+	idx := slices.Index(d.entries, de)
+	if idx > 0 {
+		copy(d.entries[1:idx+1], d.entries[:idx])
+		d.entries[0] = de
+	}
+}
+
+func (d *diskTier) removeByKeyLocked(key [sha256.Size]byte) (string, bool) {
+	for i, de := range d.entries {
+		if de.key == key {
+			d.entries = append(d.entries[:i], d.entries[i+1:]...)
+			d.used -= de.bytes
+			if d.used < 0 {
+				d.used = 0
+			}
+			return de.path, true
+		}
+	}
+	return "", false
+}
+
+// enqueueLocked attempts a non-blocking handoff of x's handle to the bounded background writer.
+// When it returns true, ownership of x.Handle transfers to the writer goroutine, which releases it
+// once marshaling completes. Must be called with s.mu held.
+func (d *diskTier) enqueueLocked(s *Store, x *Entry) bool {
+	if d == nil || d.closed || x.Bytes() > d.budget || uint64(d.budget) <= diskPageAlign {
+		return false
+	}
+	rows := x.Rows()
+	key := diskContentKey(d.fingerprint, x.Root, x.IDs, x.Classes, rows, x.Preamble)
+	if existing := d.findEntryLocked(key); existing != nil {
+		d.touchLocked(existing)
+		return false
+	}
+	if _, inFlight := d.pending[key]; inFlight {
+		return false
+	}
+
+	keyHex := hex.EncodeToString(key[:])
+	finalPath := filepath.Join(d.shardDir, keyHex+".kvsnap")
+	seq := d.tmpSeq.Add(1)
+	tmpPath := filepath.Join(d.shardDir, fmt.Sprintf(".%s.tmp.%d.%d", keyHex, os.Getpid(), seq))
+	done := make(chan struct{})
+	ids := slices.Clone(x.IDs)
+	classes := slices.Clone(x.Classes)
+	job := diskWriteJob{
+		key:       key,
+		tmpPath:   tmpPath,
+		finalPath: finalPath,
+		meta: diskMeta{
+			Root:     x.Root,
+			Classes:  classes,
+			IDs:      ids,
+			Rows:     rows,
+			Preamble: x.Preamble,
+			Restores: x.restores,
+			Created:  x.created,
+		},
+		handle: x.Handle,
+		done:   done,
+	}
+
+	select {
+	case d.writeCh <- job:
+		d.pending[key] = &diskPending{
+			key:      key,
+			root:     x.Root,
+			ids:      ids,
+			classes:  classes,
+			preamble: x.Preamble,
+			rows:     rows,
+			done:     done,
+		}
+		s.st.Spilled++
+		return true
+	default:
+		s.st.Declined["disk_busy"]++
+		return false
+	}
+}
+
+func (d *diskTier) writerLoop(s *Store) {
+	defer d.wg.Done()
+	for job := range d.writeCh {
+		d.executeJob(s, job)
+	}
+}
+
+func (d *diskTier) executeJob(s *Store, job diskWriteJob) {
+	var releaseOnce sync.Once
+	release := func() {
+		releaseOnce.Do(func() {
+			if job.handle != nil {
+				job.handle.Release()
+			}
+		})
+	}
+	defer release()
+
+	fileBytes, err := writeDiskSnapshotFile(
+		job.tmpPath,
+		job.finalPath,
+		d.fingerprint,
+		job.key,
+		job.meta,
+		job.handle,
+		d.codec,
+		d.budget,
+		release,
+	)
+
+	var toRemove []string
+	s.mu.Lock()
+	delete(d.pending, job.key)
+	if err != nil {
+		if s.st.Spilled > 0 {
+			s.st.Spilled--
+		}
+		s.st.Declined["disk_write"]++
+	} else {
+		toRemove = d.insertCommittedLocked(job, fileBytes)
+		s.st.DiskEvicted += len(toRemove)
+	}
+	s.mu.Unlock()
+
+	close(job.done)
+	for _, p := range toRemove {
+		_ = os.Remove(p)
+	}
+}
+
+func (d *diskTier) insertCommittedLocked(job diskWriteJob, fileBytes int64) []string {
+	_, _ = d.removeByKeyLocked(job.key)
+	var evicted []string
+	for d.used+fileBytes > d.budget && len(d.entries) > 0 {
+		last := d.entries[len(d.entries)-1]
+		d.entries = d.entries[:len(d.entries)-1]
+		d.used -= last.bytes
+		if d.used < 0 {
+			d.used = 0
+		}
+		evicted = append(evicted, last.path)
+	}
+	d.tick++
+	de := &diskEntry{
+		key:      job.key,
+		path:     job.finalPath,
+		root:     job.meta.Root,
+		ids:      job.meta.IDs,
+		classes:  job.meta.Classes,
+		preamble: job.meta.Preamble,
+		rows:     job.meta.Rows,
+		bytes:    fileBytes,
+		last:     d.tick,
+		restores: job.meta.Restores,
+		created:  job.meta.Created,
+	}
+	d.entries = append([]*diskEntry{de}, d.entries...)
+	d.used += fileBytes
+	return evicted
+}
+
+func (d *diskTier) selectLocked(root kvmgr.Root, prompt []int, currentReuse, minTail int, cm kvmgr.ClassMap, recurrent bool) (de *diskEntry, pendingDone chan struct{}, cq int) {
+	if d == nil || (len(d.entries) == 0 && len(d.pending) == 0) {
+		return nil, nil, 0
+	}
+	type diskCand struct {
+		entry   *diskEntry
+		pending *diskPending
+		rows    int
+		classes []kvmgr.ClassRun
+		lcp     int
+	}
+	var cands []diskCand
+	for _, e := range d.entries {
+		if e.root != root {
+			continue
+		}
+		if n := kvmgr.CommonPrefixLen(e.ids, prompt); n >= kvmgr.BlockRows {
+			cands = append(cands, diskCand{
+				entry:   e,
+				rows:    e.rows,
+				classes: e.classes,
+				lcp:     n,
+			})
+		}
+	}
+	for _, pe := range d.pending {
+		if pe.root != root {
+			continue
+		}
+		if n := kvmgr.CommonPrefixLen(pe.ids, prompt); n >= kvmgr.BlockRows {
+			cands = append(cands, diskCand{
+				pending: pe,
+				rows:    pe.rows,
+				classes: pe.classes,
+				lcp:     n,
+			})
 		}
 	}
 	if len(cands) == 0 {
-		return nil, 0
+		return nil, nil, 0
 	}
-	slices.SortStableFunc(cands, func(a, b diskMatch) int {
-		return cmp.Compare(min(b.lcp, d.entries[b.idx].rows), min(a.lcp, d.entries[a.idx].rows))
+	slices.SortStableFunc(cands, func(a, b diskCand) int {
+		return cmp.Compare(min(b.lcp, b.rows), min(a.lcp, a.rows))
 	})
 
 	n := len(prompt)
 	for _, c := range cands {
-		de := d.entries[c.idx]
-		cq := min(c.lcp, de.rows) / kvmgr.BlockRows * kvmgr.BlockRows
-		cq = min(cq, (n-1)/kvmgr.BlockRows*kvmgr.BlockRows)
-		cq = cm.CapHit(n, cq)
-		if cq <= currentReuse {
+		q := min(c.lcp, c.rows) / kvmgr.BlockRows * kvmgr.BlockRows
+		q = min(q, (n-1)/kvmgr.BlockRows*kvmgr.BlockRows)
+		q = cm.CapHit(n, q)
+		if q <= currentReuse {
 			continue
 		}
-		if recurrent && cq != de.rows {
+		if recurrent && q != c.rows {
 			continue
 		}
-		if recurrent && n-cq < minTail {
+		if recurrent && n-q < minTail {
 			continue
 		}
-		if !ClassesEqual(ClipRuns(de.classes, cq), ClipRuns(cm.ColdClasses(n), cq)) {
+		if !ClassesEqual(ClipRuns(c.classes, q), ClipRuns(cm.ColdClasses(n), q)) {
 			continue
 		}
-		d.entries = append(d.entries[:c.idx], d.entries[c.idx+1:]...)
-		d.used -= de.bytes
-		return de, cq
+		if c.pending != nil {
+			return nil, c.pending.done, 0
+		}
+		return c.entry, nil, q
 	}
-	return nil, 0
-}
-
-func readSpilledSnapshot(path string, codec SnapshotCodec) (resident.KVSnapshot, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer func() {
-		_ = f.Close()
-		_ = os.Remove(path)
-	}()
-
-	br := bufio.NewReaderSize(f, 64<<10)
-	var hdr [len(diskMagic)]byte
-	if _, err := io.ReadFull(br, hdr[:]); err != nil {
-		return nil, err
-	}
-	if string(hdr[:]) != diskMagic {
-		return nil, errors.New("kvsnap: invalid disk snapshot header")
-	}
-	return codec.Unmarshal(br)
+	return nil, nil, 0
 }

@@ -76,10 +76,13 @@ func newEG2Ops(extra string, more map[string]*Pipeline) (eg2Ops, error) {
 	if err != nil {
 		return eg2Ops{}, err
 	}
-	lib, err := d.CompileLibraryPrecise(kernels.Eg2MSL+kernels.TowerGemmMSL+extra, gpu.MSL3_1)
+	src := kernels.Eg2MSL + kernels.TowerGemmMSL + extra
+	lib, err := d.CompileLibraryPrecise(src, gpu.MSL3_1)
 	if err != nil {
 		return eg2Ops{}, fmt.Errorf("metal: compile the EmbeddingGemma 2 kernels: %w", err)
 	}
+	arch := d.OpenLibraryArchive(src, gpu.MSL3_1, true)
+	defer arch.Close()
 	o := eg2Ops{d: d, q: d.NewCommandQueue(), vit: vit}
 	for _, b := range []struct {
 		name string
@@ -88,15 +91,16 @@ func newEG2Ops(extra string, more map[string]*Pipeline) (eg2Ops, error) {
 		{"eg2_add_scale", &o.p.addScale}, {"eg2_rope", &o.p.rope}, {"eg2_headmajor", &o.p.headMajor},
 		{"eg2_vt_block", &o.p.vtBlock}, {"eg2_softmax_rows", &o.p.softmax}, {"eg2_scatter_head", &o.p.scatter},
 		{"tower_gemm_w32", &o.w32}} {
-		if *b.dst, err = d.NewComputePipeline(lib, b.name); err != nil {
+		if *b.dst, err = d.NewComputePipelineCached(lib, b.name, arch); err != nil {
 			return eg2Ops{}, err
 		}
 	}
 	for name, dst := range more {
-		if *dst, err = d.NewComputePipeline(lib, name); err != nil {
+		if *dst, err = d.NewComputePipelineCached(lib, name, arch); err != nil {
 			return eg2Ops{}, err
 		}
 	}
+	_ = arch.Flush()
 	o.arena = d.NewBufferBytesOn(mem.LineCompanion, eg2ArenaSlots*256)
 	ok = true
 	return o, nil

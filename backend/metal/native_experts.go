@@ -31,6 +31,8 @@ func loadMetalNativeKernels(d *Device) (*metalNativeKernels, error) {
 	if err != nil {
 		return nil, fmt.Errorf("metal: compile NativeMoEMSL: %w", err)
 	}
+	arch := d.OpenLibraryArchive(kernels.NativeMoEMSL, MSL3_1, false)
+	defer arch.Close()
 	ns := &metalNativeKernels{
 		fn:      make(map[linalg.Kind][2]Pipeline, len(nativetab.Kernels)),
 		tabs:    gpu.NewBufferOfOn(d, mem.LineScratch, blob),
@@ -39,12 +41,13 @@ func loadMetalNativeKernels(d *Device) (*metalNativeKernels, error) {
 	for kind, k := range nativetab.Kernels {
 		var p [2]Pipeline
 		for i, suffix := range []string{"_moe", "_moe_wacc"} {
-			if p[i], err = d.NewComputePipeline(lib, "gemv_"+k.Stem+suffix); err != nil {
+			if p[i], err = d.NewComputePipelineCached(lib, "gemv_"+k.Stem+suffix, arch); err != nil {
 				return nil, fmt.Errorf("metal: native kernel gemv_%s%s: %w", k.Stem, suffix, err)
 			}
 		}
 		ns.fn[kind] = p
 	}
+	_ = arch.Flush()
 	return ns, nil
 }
 

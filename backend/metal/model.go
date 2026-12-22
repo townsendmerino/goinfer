@@ -605,6 +605,7 @@ func buildResident(m residentModel, plan metalCtxPlan) (res *resident, err error
 	}()
 	b := &residentBuild{m: m, plan: plan, d: d, shape: shape, kvSlots: kvSlots, stepHeadroom: stepHeadroom, ckptBefore: ckptBefore}
 	defer func() { _ = b.kq.Close() }() // nil-safe: only the q4k lane opens one
+	defer func() { b.archive.Close() }()
 	if err := b.compileKernels(); err != nil {
 		return nil, err
 	}
@@ -632,6 +633,8 @@ func buildResident(m residentModel, plan metalCtxPlan) (res *resident, err error
 	if err := b.sizeDecodeScratch(); err != nil {
 		return nil, err
 	}
+	_ = b.archive.Flush()
+	b.archive.Close()
 	b.pinResidencySet()
 	if err := b.finish(); err != nil {
 		return nil, err
