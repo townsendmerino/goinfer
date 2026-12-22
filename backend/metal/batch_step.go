@@ -20,6 +20,9 @@ func (r *resident) forwardMultiOut(seqs []batchSeq, out multiOut) (logits [][]fl
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	r.stopExec()
+	if err := r.flushFold(); err != nil {
+		return nil, nil, err
+	}
 	if err := r.kvMapStep(seqs); err != nil { // every row's K/V block, before anything is encoded or reset
 		return nil, nil, err
 	}
