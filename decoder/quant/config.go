@@ -43,8 +43,10 @@ type Config struct {
 	Sym       bool   // gptq symmetric
 	Mode      string // mlx mode: "affine" | "nvfp4" | "mxfp4"
 	// fp8 only: the 2-D weight block a single scale covers (config.json's
-	// weight_block_size, [128,128] for DeepSeek V3/V4 and Qwen3-FP8).
+	// weight_block_size, [128,128] for DeepSeek V3/V4 and Qwen3-FP8), and optional
+	// scale_fmt ("" for float scales, "ue8m0" for OCP MX E8M0 power-of-two scales).
 	BlockR, BlockC int
+	ScaleFmt       string
 }
 
 // Reconstructor returns the Reconstructor for c, or nil when c is nil.
@@ -54,7 +56,7 @@ func (c *Config) Reconstructor() Reconstructor {
 	}
 	switch c.Method {
 	case "fp8":
-		return FP8Reconstructor{BlockR: c.BlockR, BlockC: c.BlockC}
+		return FP8Reconstructor{BlockR: c.BlockR, BlockC: c.BlockC, ScaleFmt: c.ScaleFmt}
 	case "nvfp4":
 		return NVFP4Reconstructor{}
 	case "mlx":
@@ -164,6 +166,7 @@ func ParseConfig(raw json.RawMessage) (*Config, error) {
 		// version is AutoAWQ's packing layout: "gemm" (or absent) is the one AWQReconstruct reads.
 		Version      string `json:"version"`
 		Fmt          string `json:"fmt"`               // fp8: "e4m3" | "e5m2"
+		ScaleFmt     string `json:"scale_fmt"`         // fp8: "" | "ue8m0"
 		WeightBlock  []int  `json:"weight_block_size"` // fp8: [blockR, blockC]
 		ConfigGroups map[string]struct {
 			Weights struct {
@@ -181,11 +184,14 @@ func ParseConfig(raw json.RawMessage) (*Config, error) {
 		if obj.Fmt != "" && obj.Fmt != "e4m3" {
 			return nil, fmt.Errorf("quantization_config(fp8): fmt %q unsupported (have: e4m3)", obj.Fmt)
 		}
+		if obj.ScaleFmt != "" && obj.ScaleFmt != "ue8m0" {
+			return nil, fmt.Errorf("quantization_config(fp8): scale_fmt %q unsupported (have: \"\", ue8m0)", obj.ScaleFmt)
+		}
 		if len(obj.WeightBlock) != 2 || obj.WeightBlock[0] <= 0 || obj.WeightBlock[1] <= 0 {
 			return nil, fmt.Errorf("quantization_config(fp8): weight_block_size %v unsupported "+
 				"(need a 2-element block, e.g. [128,128]); per-tensor/per-channel fp8 is a different layout", obj.WeightBlock)
 		}
-		return &Config{Method: "fp8", BlockR: obj.WeightBlock[0], BlockC: obj.WeightBlock[1]}, nil
+		return &Config{Method: "fp8", BlockR: obj.WeightBlock[0], BlockC: obj.WeightBlock[1], ScaleFmt: obj.ScaleFmt}, nil
 	}
 	// NVIDIA ModelOpt / compressed-tensors NVFP4.
 	if obj.QuantMethod == "nvfp4" || obj.QuantMethod == "modelopt" {
