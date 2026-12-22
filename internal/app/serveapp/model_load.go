@@ -208,6 +208,16 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 			if head, mtpErr := mtp.Open(spec.path, model.Weights().Arch); mtpErr == nil {
 				lm.mtpHead = head
 				log.Printf("mtp: attached built-in %s draft head for %q", head.Kind(), name)
+				if model.ResidentActive() && decoder.MTPSpecCapable(model) {
+					if rw := head.ResidentWeights(); rw != nil {
+						if ms, msErr := decoder.NewMTPSpec(model, rw); msErr == nil {
+							lm.mtpSpec = ms
+							log.Printf("mtp: uploaded GPU-resident k=1 MTP head for %q (%.1f MiB)", name, float64(ms.DeviceBytes())/(1<<20))
+						} else {
+							log.Printf("mtp: GPU-resident MTP declined for %q: %v", name, msErr)
+						}
+					}
+				}
 			}
 		}
 	}

@@ -50,6 +50,7 @@ type Local struct {
 	Model        *decoder.Model     // the loaded model; nil answers as decoder's methods do for a nil *Model
 	Pool         SessionPool        // the CPU sessions
 	Drafter      *decoder.BlockSpec // an attached pretrained block drafter, or nil
+	MTPSpec      *decoder.MTPSpec   // an attached GPU-resident built-in MTP head, or nil
 	MTP          *mtp.Head          // an attached built-in MTP draft head (Qwen3.5 / DeepSeek-V3), or nil
 	MTPDraftK    int                // tokens drafted per MTP round (0 defaults to 2)
 	Speculative  bool               // n-gram speculative decoding is on
@@ -155,6 +156,14 @@ func (d Local) generate(ctx context.Context, req Request) (stream <-chan int, ge
 			// GenerateStream validates the sampler and returns an error before touching any state, so a request with
 			// temperature or penalties falls back exactly.
 			if s, gn, err := dr.GenerateStream(cost.Off(gctx), req.PromptIDs, req.MaxTokens, req.Sampling); err == nil {
+				stream, gen = s, gn
+			} else {
+				stream, gen = d.Model.Generate(gctx, req.PromptIDs, req.MaxTokens, req.Sampling)
+			}
+		} else if ms := d.MTPSpec; ms != nil && req.Masker == nil && !req.NoSpeculation {
+			// GPU-resident built-in MTP head (k=1, M=2 batched verify). Falls back to plain Generate
+			// when the request sampler is non-greedy or history-dependent.
+			if s, gn, err := ms.GenerateStream(cost.Off(gctx), req.PromptIDs, req.MaxTokens, req.Sampling); err == nil {
 				stream, gen = s, gn
 			} else {
 				stream, gen = d.Model.Generate(gctx, req.PromptIDs, req.MaxTokens, req.Sampling)

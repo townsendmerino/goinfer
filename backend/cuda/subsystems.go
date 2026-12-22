@@ -212,7 +212,11 @@ func (s cudaRuntimeSub) AttachBlockDrafter(w resident.BlockDrafterWeights) (resi
 }
 func (s cudaRuntimeSub) SetBatchedCapture(taps []int) error { return s.r.SetBatchedCapture(taps) }
 func (s cudaRuntimeSub) BatchedCapture() [][]float32        { return s.r.BatchedCapture() }
-func (s cudaRuntimeSub) RecurrentSpecAvailable() bool       { return true }
+func (s cudaRuntimeSub) MTPHostAvailable() bool             { return s.r.MTPHostAvailable() }
+func (s cudaRuntimeSub) AttachMTPDrafter(w resident.MTPWeights) (resident.MTPDrafter, error) {
+	return s.r.AttachMTPDrafter(w)
+}
+func (s cudaRuntimeSub) RecurrentSpecAvailable() bool { return true }
 func (s cudaRuntimeSub) PrepareRecurrentSpec(rows int) error {
 	return s.r.PrepareRecurrentSpec(rows)
 }

@@ -763,6 +763,43 @@ func (s *BlockSpec) GenerateStopAfterForTest(prompt []int, opt BlockSpecOptions,
 	return out, err
 }
 
+// NewMTPSpecForTest builds an MTPSpec around rd, a test's own MTP drafter, preparing the
+// recurrent verify arena for M=2 rows when the target has recurrent state.
+func NewMTPSpecForTest(m *Model, rd ResidentMTPDrafter) (*MTPSpec, error) {
+	host, rt, ok := m.blockSpecHost()
+	if !ok {
+		return nil, errBlockSpecUnsupported
+	}
+	if m.hasRecurrentState() {
+		if !rt.RecurrentSpecAvailable() {
+			return nil, errBlockSpecUnsupported
+		}
+		if err := rt.PrepareRecurrentSpec(2); err != nil {
+			return nil, err
+		}
+	}
+	return &MTPSpec{m: m, host: host, rd: rd}, nil
+}
+
+// GenerateFirstTokenForTest is MTPSpec.Generate that also records when the first token was
+// emitted so decode timing can be separated from prompt prefill.
+func (s *MTPSpec) GenerateFirstTokenForTest(ctx context.Context, prompt []int, opt MTPSpecOptions) (out []int, stats MTPSpecStats, first time.Time, err error) {
+	out, stats, err = s.generate(ctx, prompt, opt, func([]int) bool {
+		if first.IsZero() {
+			first = time.Now()
+		}
+		return true
+	})
+	return out, stats, first, err
+}
+
+// GenerateStopAfterForTest is MTPSpec.Generate whose consumer stops taking tokens after emits emits.
+func (s *MTPSpec) GenerateStopAfterForTest(ctx context.Context, prompt []int, opt MTPSpecOptions, emits int) ([]int, error) {
+	n := 0
+	out, _, err := s.generate(ctx, prompt, opt, func([]int) bool { n++; return n < emits })
+	return out, err
+}
+
 // RegisteredBuildDemandForTest is the report registered for backend, nil if none: a backend's test holds it to its own function.
 func RegisteredBuildDemandForTest(backend string) BuildDemandFunc {
 	buildDemandMu.RLock()

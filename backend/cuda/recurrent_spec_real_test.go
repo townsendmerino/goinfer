@@ -18,9 +18,9 @@ import (
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem/probe"
 	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
-	"github.com/townsendmerino/goinfer/tokenizer"
-
+	"github.com/townsendmerino/goinfer/internal/runtime/mtp"
 	"github.com/townsendmerino/goinfer/internal/testgate"
+	"github.com/townsendmerino/goinfer/tokenizer"
 )
 
 // SP2's real-pairing gates on Qwen3.5-9B with z-lab's DFlash: G1c identity with the plants P1 and P2 and G5 on the 9B (TestSP2_identity), G2 the fold's cost (TestSP2_foldCost) and
@@ -616,4 +616,218 @@ func sp2Encode(tk *tokenizer.Tokenizer, text, think string) ([]int, error) {
 		tm = tm.WithThinking(chat.ThinkOff)
 	}
 	return tk.EncodeSegments(tm.RenderSegments("", []chat.Turn{{Role: "user", Content: text}}), false)
+}
+
+// TestCUDAMTP_tier1ABBA runs an interleaved A B B A timing comparison between GPU-resident
+// MTP k=1 (M=2) and plain L=1 greedy decode on a local Qwen3.5 checkpoint carrying mtp.* tensors.
+func TestCUDAMTP_tier1ABBA(t *testing.T) {
+	testgate.RequireHeavy(t)
+	requireCUDADevice(t)
+
+	modelPath := os.Getenv("OX3A_MODEL")
+	if modelPath == "" {
+		modelPath = os.ExpandEnv("$HOME/models/qwen3.5-0.8b")
+	}
+	mtpDir := os.Getenv("OX3A_MTP_DIR")
+	if mtpDir == "" {
+		mtpDir = modelPath
+	}
+	quant := os.Getenv("OX3A_QUANT")
+	if quant == "" {
+		quant = "int4"
+	}
+	kvPrec := os.Getenv("OX3A_KV")
+	if kvPrec == "" {
+		kvPrec = "f16"
+	}
+	ctxCap := 4096
+	if s := os.Getenv("OX3A_CTX"); s != "" {
+		if v, err := strconv.Atoi(s); err == nil && v > 0 {
+			ctxCap = v
+		}
+	}
+	maxNew := 192
+	if s := os.Getenv("OX3A_MAX_TOKENS"); s != "" {
+		if v, err := strconv.Atoi(s); err == nil && v > 0 {
+			maxNew = v
+		}
+	}
+	pairs := 10
+	if s := os.Getenv("OX3A_PAIRS"); s != "" {
+		if v, err := strconv.Atoi(s); err == nil && v > 0 {
+			pairs = v
+		}
+	}
+
+	opts := decoder.Options{Backend: "cuda", Quant: quant, ResidentContext: ctxCap, KVPrecision: kvPrec}
+	mc, err := decoder.Load(modelPath, opts)
+	if err != nil {
+		t.Fatalf("load %s: %v", modelPath, err)
+	}
+	defer mc.Close()
+	r := mustResident(t, mc)
+
+	freeBefore, totalVRAM, _ := r.dev.Context().MemInfo()
+	head, err := mtp.Open(mtpDir, mc.Weights().Arch)
+	if err != nil {
+		t.Fatalf("mtp.Open(%s): %v", mtpDir, err)
+	}
+	defer head.Close()
+	rw := head.ResidentWeights()
+	if rw == nil {
+		t.Fatalf("mtp head %s has no GPU-resident weight view", head.Kind())
+	}
+	spec, err := decoder.NewMTPSpec(mc, rw)
+	if err != nil {
+		t.Fatalf("NewMTPSpec: %v", err)
+	}
+	freeAfterAttach, _, _ := r.dev.Context().MemInfo()
+
+	tk, err := modelload.Tokenizer(mtpDir)
+	if err != nil {
+		t.Fatalf("tokenizer(%s): %v", mtpDir, err)
+	}
+	rawPrompts := []struct {
+		name string
+		text string
+	}{
+		{
+			"tool-call",
+			"You have access to two tools:\n" +
+				"1. read_file(path: string, start_line: int, end_line: int)\n" +
+				"2. edit_file(path: string, old_text: string, new_text: string)\n\n" +
+				"The user wants to inspect lines 1 to 60 of internal/runtime/mtp/spec.go and then update " +
+				"the comment on RunSpecLoopWith to note that GPU-resident targets use k=1 M=2 verification. " +
+				"Emit the exact JSON tool calls inside <tool_call>...</tool_call> tags, one per step, " +
+				"and then summarize the edit briefly.",
+		},
+		{
+			"code",
+			"Write a complete, idiomatic Go implementation of a generic bounded LRU cache `type LRU[K comparable, V any]` " +
+				"with `NewLRU(cap int)`, `Get(key K) (V, bool)`, `Put(key K, val V)`, and `Len() int`, " +
+				"backed by a doubly linked list and a map, with brief doc comments.",
+		},
+	}
+	prompts := make([][]int, len(rawPrompts))
+	for i, p := range rawPrompts {
+		ids, err := sp2Encode(tk, p.text, "off")
+		if err != nil {
+			t.Fatalf("encode %s: %v", p.name, err)
+		}
+		prompts[i] = ids
+	}
+
+	runArm := func(useMTP bool) (toks int, secs float64, outs [][]int, totDrafted, totAccepted, totRounds int) {
+		for _, ids := range prompts {
+			mc.ForgetResidentForTest()
+			var n int
+			var first, end time.Time
+			if useMTP {
+				out, st, f, err := spec.GenerateFirstTokenForTest(context.Background(), ids, decoder.MTPSpecOptions{MaxTokens: maxNew})
+				if err != nil {
+					t.Fatalf("MTP Generate: %v", err)
+				}
+				n, first, end = len(out), f, time.Now()
+				outs = append(outs, out)
+				totDrafted += st.Drafted
+				totAccepted += st.Accepted
+				totRounds += st.Rounds
+			} else {
+				leave := r.EnterExactAttention()
+				ch, gen := mc.Generate(context.Background(), ids, maxNew, decoder.SamplingParams{})
+				var out []int
+				for id := range ch {
+					if n == 0 {
+						first = time.Now()
+					}
+					n++
+					out = append(out, id)
+				}
+				end = time.Now()
+				leave()
+				if e := gen.Err(); e != nil {
+					t.Fatalf("plain Generate: %v", e)
+				}
+				outs = append(outs, out)
+			}
+			if n > 1 {
+				toks += n - 1
+				secs += end.Sub(first).Seconds()
+			}
+		}
+		return toks, secs, outs, totDrafted, totAccepted, totRounds
+	}
+
+	// Warm-up both arms (also allocates MTP KV + scratch so post-warmup VRAM is measured accurately).
+	_, _, warmPlain, _, _, _ := runArm(false)
+	_, _, warmMTP, wDraft, wAcc, wRounds := runArm(true)
+	for i := range warmPlain {
+		if at := sp2Diverge(warmMTP[i], warmPlain[i]); at >= 0 {
+			t.Fatalf("warmup prompt %d (%s) diverged at token %d (mtp len %d, plain len %d)",
+				i, rawPrompts[i].name, at, len(warmMTP[i]), len(warmPlain[i]))
+		}
+	}
+	freeAfterWarm, _, _ := r.dev.Context().MemInfo()
+	t.Logf("OX3a config: model=%s quant=%s kv=%s ctx=%d max_tokens=%d prompts=%d (lens=%d,%d)",
+		modelPath, quant, kvPrec, ctxCap, maxNew, len(prompts), len(prompts[0]), len(prompts[1]))
+	t.Logf("OX3a VRAM: total=%.1f MiB free_before_mtp=%.1f MiB free_after_attach=%.1f MiB free_after_warmup=%.1f MiB device_bytes=%.2f MiB (delta_total=%.1f MiB)",
+		mib(int64(totalVRAM)), mib(int64(freeBefore)), mib(int64(freeAfterAttach)), mib(int64(freeAfterWarm)),
+		mib(spec.DeviceBytes()), mib(int64(freeBefore)-int64(freeAfterWarm)))
+	t.Logf("OX3a warmup parity PASS: rounds=%d drafted=%d accepted=%d accept_rate=%.1f%%",
+		wRounds, wDraft, wAcc, 100*float64(wAcc)/float64(max(1, wDraft)))
+
+	var ratios []float64
+	wins := 0
+	var sumDraft, sumAcc, sumRounds int
+	for i := range pairs {
+		cell, why := sp2Cell()
+		if why != "" {
+			t.Fatalf("VOID at pair %d (%s): %v", i, why, cell)
+		}
+		var pt, mt, d, acc, rnd int
+		var ps, ms float64
+		var po, mo [][]int
+		order := "AB"
+		if i%2 == 0 {
+			pt, ps, po, _, _, _ = runArm(false)
+			mt, ms, mo, d, acc, rnd = runArm(true)
+		} else {
+			order = "BA"
+			mt, ms, mo, d, acc, rnd = runArm(true)
+			pt, ps, po, _, _, _ = runArm(false)
+		}
+		for k := range po {
+			if at := sp2Diverge(mo[k], po[k]); at >= 0 {
+				t.Fatalf("pair %d prompt %d (%s): greedy token mismatch at %d (mtp=%d plain=%d)",
+					i, k, rawPrompts[k].name, at, len(mo[k]), len(po[k]))
+			}
+		}
+		plainTPS := float64(pt) / ps
+		mtpTPS := float64(mt) / ms
+		ratio := mtpTPS / plainTPS
+		ratios = append(ratios, ratio)
+		if ratio > 1.0 {
+			wins++
+		}
+		sumDraft += d
+		sumAcc += acc
+		sumRounds += rnd
+		t.Logf("pair %2d (%s) load=%.2f: plain=%.2f tok/s (%d tok / %.3fs) | mtp=%.2f tok/s (%d tok / %.3fs) | ratio=%.4fx | accept=%d/%d (%.1f%%)",
+			i+1, order, cell["loadavg"], plainTPS, pt, ps, mtpTPS, mt, ms, ratio, acc, d, 100*float64(acc)/float64(max(1, d)))
+	}
+
+	med := sp2Median(ratios)
+	q1, q3 := sp2Quartiles(ratios)
+	accRate := 100 * float64(sumAcc) / float64(max(1, sumDraft))
+	verdict := "NEGATIVE RECORD (< 1.01x)"
+	switch {
+	case med >= 1.05 && wins >= 9:
+		verdict = "MERGE (median >= 1.05x on >= 9/10 pairs, 100% greedy token identity)"
+	case med >= 1.01:
+		verdict = "AMBIGUOUS -> PARK ([1.01x, 1.05x) or < 9/10 pairs)"
+	}
+	t.Logf("OX3a SUMMARY: median=%.4fx (IQR %.4fx..%.4fx) wins=%d/%d accept=%d/%d (%.1f%%, %.2f tok/round) -> %s",
+		med, q1, q3, wins, pairs, sumAcc, sumDraft, accRate, float64(sumRounds+sumAcc)/float64(max(1, sumRounds)), verdict)
+	fmt.Printf("OX3A_VERDICT model=%s quant=%s kv=%s median=%.4fx wins=%d/%d accept=%.1f%% vram_delta_mib=%.1f verdict=%q\n",
+		filepath.Base(modelPath), quant, kvPrec, med, wins, pairs, accRate, mib(int64(freeBefore)-int64(freeAfterWarm)), verdict)
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/townsendmerino/aikit/v2/linalg"
 	"github.com/townsendmerino/aikit/v2/safetensors"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/runtime/normact"
 	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 )
@@ -65,6 +66,53 @@ func (w *Qwen35Weights) Close() error {
 	w.st = nil
 	return err
 }
+
+// Compile-time check that Qwen35Weights satisfies resident.MTPWeights.
+var _ resident.MTPWeights = (*Qwen35Weights)(nil)
+
+// MTPGeometry returns the shape and normalization contract of Qwen3.5's MTP head.
+func (w *Qwen35Weights) MTPGeometry() resident.MTPGeometry {
+	return resident.MTPGeometry{
+		Hidden:       w.Hidden,
+		NumHeads:     w.NumH,
+		NumKVHeads:   w.NumKV,
+		HeadDim:      w.HeadDim,
+		RotaryDim:    w.Rotary,
+		Intermediate: w.Inter,
+		NormEps:      w.NormEps,
+		RMSAddOne:    true,
+		GatedAttn:    true,
+		InvFreq:      w.InvFreq,
+	}
+}
+
+// MTPPreFCNorms returns the pre-FC RMSNorm weights for the token embedding and trunk hidden state.
+func (w *Qwen35Weights) MTPPreFCNorms() (emb, hidden []float32) {
+	return w.PreFCNormEmb, w.PreFCNormHidden
+}
+
+// MTPFC returns the [hidden, 2*hidden] fusion projection matrix.
+func (w *Qwen35Weights) MTPFC() *linalg.WeightMat { return &w.FC }
+
+// MTPLayer returns the single gated-attention decoder layer weights of the MTP head.
+func (w *Qwen35Weights) MTPLayer() resident.MTPLayerWeights {
+	return resident.MTPLayerWeights{
+		InputNorm:    w.InputNorm,
+		Q:            &w.QProj,
+		K:            &w.KProj,
+		V:            &w.VProj,
+		O:            &w.OProj,
+		QNorm:        w.QNorm,
+		KNorm:        w.KNorm,
+		PostAttnNorm: w.PostAttnNorm,
+		Gate:         &w.GateProj,
+		Up:           &w.UpProj,
+		Down:         &w.DownProj,
+	}
+}
+
+// MTPFinalNorm returns the output RMSNorm weight applied before the trunk's shared LM head.
+func (w *Qwen35Weights) MTPFinalNorm() []float32 { return w.Norm }
 
 // LoadQwen35Safetensors loads the built-in mtp.* draft head from a Qwen3.5 safetensors checkpoint.
 // Projections are kept in float32 (or mmap-backed F32) so draft acceptance is not degraded by quantization.

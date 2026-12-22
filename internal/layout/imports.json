@@ -1941,6 +1941,7 @@
     ],
     "internal/runtime/mtp": [
       "decoder/arch",
+      "decoder/resident",
       "internal/runtime/normact",
       "internal/runtime/rope"
     ],
@@ -2074,6 +2075,7 @@
       "internal/runtime/mem/probe",
       "internal/runtime/modelload",
       "internal/runtime/moecache",
+      "internal/runtime/mtp",
       "internal/runtime/program",
       "internal/runtime/sampling",
       "internal/runtime/vad",

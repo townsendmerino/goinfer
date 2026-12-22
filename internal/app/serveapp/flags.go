@@ -440,8 +440,8 @@ func (cfg *config) validate() error {
 	if _, err := parseKVDiskBytes(cfg.kvDiskBytesFlag); err != nil {
 		return err
 	}
-	if cfg.spec != "" && cfg.spec != "ngram" {
-		return fmt.Errorf("-spec must be \"\" or \"ngram\" (got %q)", cfg.spec)
+	if cfg.spec != "" && cfg.spec != "ngram" && cfg.spec != "mtp" {
+		return fmt.Errorf("-spec must be \"\", \"ngram\" or \"mtp\" (got %q)", cfg.spec)
 	}
 	if cfg.kvIdleDemote > 0 && (cfg.sessionDir == "" || cfg.kvSessions <= 0) {
 		return errors.New("-kv-idle-demote needs -session-dir and -kv-sessions > 0")

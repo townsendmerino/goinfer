@@ -106,6 +106,7 @@ type modelSpecConfig struct {
 	specAdaptive bool
 	blockSpec    blockDrafter
 	mtpHead      *mtp.Head
+	mtpSpec      *decoder.MTPSpec
 	sampling     *decoder.RecommendedSampling
 }
 
