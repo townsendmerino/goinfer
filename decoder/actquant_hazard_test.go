@@ -58,3 +58,45 @@ func TestActivationQuantHazard_metalQ4KLane(t *testing.T) {
 		t.Errorf("webgpu with per-vector scales must keep the hazard decline, got %q", why)
 	}
 }
+
+// TestActivationQuantHazard_metalW4F16LiftOnly verifies that the Metal W4F16 H2 lift applies strictly
+// to Metal int4 loads when GOINFER_METAL_DECODE_LANE is not "w4a8", while w4a8, non-int4 Metal quants,
+// CUDA, and WebGPU stay blocked by H2.
+func TestActivationQuantHazard_metalW4F16LiftOnly(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		quant    string
+		backend  string
+		lane     string
+		wantPass bool
+	}{
+		{"metal int4 default w4f16", "int4", "metal", "", true},
+		{"metal int4 explicit w4f16", "int4", "metal", "w4f16", true},
+		{"metal int4 opt-out w4a8", "int4", "metal", "w4a8", false},
+		{"metal int4 trimmed uppercase W4A8", "int4", "metal", " W4A8 ", false},
+		{"metal int8int8", "int8int8", "metal", "", false},
+		{"metal int8", "int8", "metal", "", false},
+		{"cuda int4", "int4", "cuda", "", false},
+		{"webgpu int4", "int4", "webgpu", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			knobs := Knobs{"GOINFER_METAL_DECODE_LANE": tc.lane}
+			m, err := Load("../testdata/phi3-tiny", Options{Backend: "cpu", Quant: tc.quant, Knobs: &knobs})
+			if err != nil {
+				t.Fatalf("Load phi3-tiny (%s): %v", tc.quant, err)
+			}
+			defer m.Close()
+			f := m.admitFacts()
+			f.Backend = tc.backend
+			f.Residency = true
+			got := Admit(f).Why
+			if tc.wantPass {
+				if got != "" {
+					t.Errorf("Admit = %q, want admitted on Metal W4F16", got)
+				}
+			} else if !strings.Contains(got, "Phi-3's activation outliers") {
+				t.Errorf("Admit = %q, want H2 activation-outlier decline", got)
+			}
+		})
+	}
+}

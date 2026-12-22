@@ -4,6 +4,7 @@ package metal
 
 import (
 	"bytes"
+	"errors"
 	"log/slog"
 	"math"
 	"math/rand"
@@ -426,6 +427,61 @@ func TestW4F16QMV_residentDecodeLane(t *testing.T) {
 		if counts[r.pQmvF16BiasExact] != wantQKV || counts[r.pQmvF16Resid] != 2*wantQKV || counts[r.pQmvF16Swiglu] != wantQKV || counts[r.pSw] != 0 {
 			t.Errorf("StepBatch W4F16 dispatches = (qkv:%d resid:%d swiglu:%d pSw:%d), want (%d %d %d 0)",
 				counts[r.pQmvF16BiasExact], counts[r.pQmvF16Resid], counts[r.pQmvF16Swiglu], counts[r.pSw], wantQKV, 2*wantQKV, wantQKV)
+		}
+	})
+
+	t.Run("phi3_tiny_w4f16_admitted_and_w4a8_declined", func(t *testing.T) {
+		p := filepath.Join("../../testdata/phi3-tiny")
+		// Default Metal W4F16 admits phi3-tiny int4, dispatches W4F16 kernels, and produces finite logits.
+		t.Setenv("GOINFER_METAL_DECODE_LANE", "")
+		m, err := decoder.Load(p, decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 64, RequireBackend: true})
+		if err != nil {
+			t.Fatalf("phi3-tiny Metal int4 default W4F16 load failed: %v", err)
+		}
+		defer m.Close()
+		if dp := m.DecodePath(); !strings.HasPrefix(dp, "metal-resident (int4") {
+			t.Fatalf("phi3-tiny DecodePath = %q, want metal-resident (int4...)", dp)
+		}
+		logits, counts, rOn, cleanOn := runFixture(t, p, "", toks)
+		defer cleanOn()
+		if !rOn.decodeLaneW4F16 {
+			t.Fatal("phi3-tiny: decodeLaneW4F16 = false under default W4F16")
+		}
+		for l := range rOn.nL {
+			if !rOn.canUseF16Lane(l) {
+				t.Fatalf("phi3-tiny layer %d: canUseF16Lane = false", l)
+			}
+		}
+		if counts[rOn.pQmvF16BiasExact] == 0 || counts[rOn.pQmvF16Resid] == 0 || counts[rOn.pQmvF16Swiglu] == 0 || counts[rOn.pSw] != 0 {
+			t.Errorf("phi3-tiny W4F16 dispatches = (qkv:%d resid:%d swiglu:%d pSw:%d), want >0 >0 >0 0",
+				counts[rOn.pQmvF16BiasExact], counts[rOn.pQmvF16Resid], counts[rOn.pQmvF16Swiglu], counts[rOn.pSw])
+		}
+		for pos, row := range logits {
+			for i, v := range row {
+				if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+					t.Fatalf("phi3-tiny pos %d logit[%d] = %v (non-finite)", pos, i, v)
+				}
+			}
+		}
+		if err := rOn.checkActQuantHazard("phi3"); err != nil {
+			t.Errorf("checkActQuantHazard(phi3) under W4F16 = %v, want nil", err)
+		}
+		rOn.decodeLaneW4F16 = false
+		if err := rOn.checkActQuantHazard("phi3"); err == nil || !strings.Contains(err.Error(), "Phi-3's activation outliers") {
+			t.Errorf("checkActQuantHazard(phi3) with W4F16 off = %v, want H2 error", err)
+		}
+		rOn.decodeLaneW4F16 = true
+
+		// Explicit GOINFER_METAL_DECODE_LANE=w4a8 must keep H2 enforced and decline Metal residency.
+		knobs := decoder.Knobs{"GOINFER_METAL_DECODE_LANE": "w4a8"}
+		mOff, err := decoder.Load(p, decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 64, RequireBackend: true, Knobs: &knobs})
+		if err == nil {
+			dp := mOff.DecodePath()
+			mOff.Close()
+			t.Fatalf("phi3-tiny Metal int4 with GOINFER_METAL_DECODE_LANE=w4a8 was admitted (%s); must decline H2", dp)
+		}
+		if !errors.Is(err, decoder.ErrBackendDeclined) || !strings.Contains(err.Error(), "Phi-3's activation outliers") {
+			t.Fatalf("phi3-tiny w4a8 error = %v, want ErrBackendDeclined naming H2", err)
 		}
 	})
 }

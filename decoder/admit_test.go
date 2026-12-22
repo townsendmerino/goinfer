@@ -57,6 +57,12 @@ func TestAdmit_table(t *testing.T) {
 		{"activation groups pass on cuda", "llama", AdmitFacts{Backend: "cuda", Residency: true, ActGroup: 32}, ""},
 		{"the table last", "bailing_hybrid", AdmitFacts{Backend: "cuda", Residency: true}, "operation 1 (kda): cuda has no step for it"},
 		{"an undeclared backend stops at the shape", "bailing_hybrid", AdmitFacts{Backend: "out-of-tree", Residency: true, ActGroup: 32}, ""},
+		{"phi3 int4 metal w4f16 admitted", "phi3", AdmitFacts{Backend: "metal", Residency: true, QuantLabel: "int4", ProjsInt4: true, MetalW4F16: true}, ""},
+		{"phi3 int4 metal w4a8 declined", "phi3", AdmitFacts{Backend: "metal", Residency: true, QuantLabel: "int4", ProjsInt4: true, MetalW4F16: false}, "Phi-3's activation outliers"},
+		{"phi3 int4mix metal w4f16 declined", "phi3", AdmitFacts{Backend: "metal", Residency: true, QuantLabel: "int4mix", ProjsInt4: true, MetalW4F16: true}, "Phi-3's activation outliers"},
+		{"phi3 int8int8 metal w4f16 declined", "phi3", AdmitFacts{Backend: "metal", Residency: true, QuantLabel: "int8int8", MetalW4F16: true}, "Phi-3's activation outliers"},
+		{"phi3 int4 cuda declined despite MetalW4F16", "phi3", AdmitFacts{Backend: "cuda", Residency: true, QuantLabel: "int4", ProjsInt4: true, MetalW4F16: true}, "Phi-3's activation outliers"},
+		{"phi3 int4 webgpu declined despite MetalW4F16", "phi3", AdmitFacts{Backend: "webgpu", Residency: true, QuantLabel: "int4", ProjsInt4: true, MetalW4F16: true}, "Phi-3's activation outliers"},
 	}
 	for _, r := range rows {
 		f := r.f
