@@ -121,7 +121,7 @@
       "int8int8/canonical/norow4": "sha256:a8d3511b30f9ad7eeda36efc298b99617a7f95621c94ecc7a7dd4601ebf0168c"
     },
     "testdata/gemma1-tiny.gguf": {
-      "config": "sha256:34ecf2003eb5cdc78c6be1239dfacf6acc9f8c813d55f4e43c119ce072b3ac7c",
+      "config": "sha256:fc3a9a7fa1294b3efb038d895147f5864abeecbc3b311dba21fa2d7000893b10",
       "f32": "sha256:365000be5d4d8dcda36a227e22a05ef069d7bad6a4bc19a6d1f2ac9627190455",
       "f32/canonical": "sha256:365000be5d4d8dcda36a227e22a05ef069d7bad6a4bc19a6d1f2ac9627190455",
       "f32/canonical/norow4": "sha256:365000be5d4d8dcda36a227e22a05ef069d7bad6a4bc19a6d1f2ac9627190455",
@@ -162,7 +162,7 @@
       "int8int8/canonical/norow4": "sha256:c07d7f0b4f0cee22c480d95d40d897b7335320c81399f59ad4f3a075f1b00c09"
     },
     "testdata/gemma2-hd-tiny.gguf": {
-      "config": "sha256:40cb6fe579a5439a35cf3be7efd1d3d277cb5de82428642251d5ca4f4a44260e",
+      "config": "sha256:4f03780a62ff928a0204ecd2105c306c27593e5ee75e7168f4d84645a465fecb",
       "f32": "sha256:4d6510d426ac6c094ef8eda122be9b840843ae0a23ae047ed1dfc3f4287d127e",
       "f32/canonical": "sha256:4d6510d426ac6c094ef8eda122be9b840843ae0a23ae047ed1dfc3f4287d127e",
       "f32/canonical/norow4": "sha256:4d6510d426ac6c094ef8eda122be9b840843ae0a23ae047ed1dfc3f4287d127e",
@@ -323,7 +323,7 @@
       "int8int8/canonical/norow4": "sha256:47378322c455275d7faac2e1520c36c950cbad670ac2f9ae4e63e95e03e845e3"
     },
     "testdata/glm-tiny.gguf": {
-      "config": "sha256:deb0f456adf7c8c10e6997ab45478e60344d77ea935347558c5c6805ab95e69d",
+      "config": "sha256:9db238548d0de50e1797fb854a42a14f16a993e719661d8191b8ac76f536fe5a",
       "f32": "sha256:8cb8ec6b876b65d88ea2f43ea94f98406fe2a806a835cbda85fba099e9799ba1",
       "f32/canonical": "sha256:8cb8ec6b876b65d88ea2f43ea94f98406fe2a806a835cbda85fba099e9799ba1",
       "f32/canonical/norow4": "sha256:8cb8ec6b876b65d88ea2f43ea94f98406fe2a806a835cbda85fba099e9799ba1",
