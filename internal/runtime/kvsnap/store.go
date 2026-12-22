@@ -53,6 +53,7 @@ type Match struct {
 // Store manages held prefix snapshots under a host byte budget, ordered most recently used first.
 // It implements resident.KVHostBudget so demoted slot copies share the same byte ceiling.
 type Store struct {
+	diskOpMu    sync.Mutex // serializes ConfigureDisk and Close; lock order is diskOpMu -> mu
 	mu          sync.Mutex
 	budget      int64
 	used        int64
@@ -343,7 +344,9 @@ func (s *Store) Close() {
 	if s == nil {
 		return
 	}
-	s.closeDiskAndFlushLive()
+	s.diskOpMu.Lock()
+	defer s.diskOpMu.Unlock()
+	s.closeDiskAndFlushLiveLocked()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for len(s.list) > 0 {
@@ -351,8 +354,9 @@ func (s *Store) Close() {
 	}
 }
 
-// ReleaseAll drains the background disk writer and frees every held host snapshot in s without
-// removing persisted disk snapshots. Nil-safe.
+// ReleaseAll delegates to Close, flushing live host snapshots to disk within the configured
+// disk budget, draining the background disk writer, and releasing every held host snapshot in s
+// without removing persisted disk snapshots. Nil-safe.
 func (s *Store) ReleaseAll() { s.Close() }
 
 // Stats returns a copy of s's current snapshot statistics.

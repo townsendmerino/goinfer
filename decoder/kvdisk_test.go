@@ -165,8 +165,8 @@ func TestKV7_optionKVDiskBytes_coldRestartWithoutRAMOverflow(t *testing.T) {
 	p1 := snapToks(512+30, 11, vocab)
 	snapRun(t, m, "shared", p1)
 	st1, ok := m.KVSnapshotStats()
-	if !ok || st1.Held == 0 || st1.Evicted != 0 {
-		t.Fatalf("expected held RAM snapshot with 0 evictions, got ok=%v stats=%+v", ok, st1)
+	if !ok || st1.Held == 0 || st1.Evicted != 0 || st1.DiskHeld != 0 {
+		t.Fatalf("expected held RAM snapshot with 0 evictions and 0 disk entries before Close, got ok=%v stats=%+v", ok, st1)
 	}
 	if err := m.Close(); err != nil {
 		t.Fatalf("Close #1: %v", err)

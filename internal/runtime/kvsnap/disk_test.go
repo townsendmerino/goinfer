@@ -2,6 +2,7 @@ package kvsnap
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
@@ -1190,4 +1191,301 @@ func TestKVSnapDisk_corruptPromoteRetriesNextValidCandidate(t *testing.T) {
 	if stats.DiskHeld != 1 || stats.Declined["disk"] != 1 || stats.DiskPromoted != 1 {
 		t.Fatalf("unexpected stats after corrupt-promote fallback: %+v", stats)
 	}
+}
+
+func TestKVSnapDisk_concurrentCloseAndConfigureDiskUnderRace(t *testing.T) {
+	t.Parallel()
+	root := kvmgr.Root{Model: "m1", Precision: "f16"}
+	p1 := seqTokens(100, kvmgr.BlockRows+1)
+	p2 := seqTokens(500, kvmgr.BlockRows+1)
+
+	t.Run("concurrent_close_and_flush_while_marshaling", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		const fp = "race-close-close"
+		started := make(chan struct{})
+		gate := make(chan struct{})
+		codec := &testCodec{marshalStarted: started, marshalGate: gate}
+
+		st := NewStore(1 << 20)
+		if err := st.ConfigureDisk(dir, 4<<20, fp, codec); err != nil {
+			t.Fatalf("ConfigureDisk: %v", err)
+		}
+		s1 := &testDiskSnap{rows: kvmgr.BlockRows, bytes: 100, payload: []byte("preamble-1")}
+		s2 := &testDiskSnap{rows: kvmgr.BlockRows, bytes: 100, payload: []byte("live-2")}
+		st.Add(&Entry{
+			Root: root, IDs: p1[:kvmgr.BlockRows], Classes: kvmgr.ClassMap{}.ColdClasses(kvmgr.BlockRows),
+			Preamble: true, Handle: s1,
+		}, nil, 0, 0)
+		st.Add(&Entry{
+			Root: root, IDs: p2[:kvmgr.BlockRows], Classes: kvmgr.ClassMap{}.ColdClasses(kvmgr.BlockRows),
+			Handle: s2,
+		}, nil, 0, 0)
+
+		select {
+		case <-started:
+		case <-time.After(3 * time.Second):
+			close(gate)
+			t.Fatal("writer did not enter Marshal")
+		}
+
+		var wg sync.WaitGroup
+		wg.Go(func() { st.Close() })
+		wg.Go(func() { st.Close() })
+		wg.Go(func() { st.FlushDisk() })
+		time.Sleep(10 * time.Millisecond)
+		close(gate)
+		wg.Wait()
+
+		if s1.releases.Load() != 1 || s2.releases.Load() != 1 {
+			t.Fatalf("expected exact-once release after concurrent Close: s1=%d s2=%d", s1.releases.Load(), s2.releases.Load())
+		}
+
+		reopened := NewStore(1 << 20)
+		if err := reopened.ConfigureDisk(dir, 4<<20, fp, &testCodec{}); err != nil {
+			t.Fatalf("ConfigureDisk reopen: %v", err)
+		}
+		defer reopened.Close()
+		if reopened.Stats().DiskHeld != 2 {
+			t.Fatalf("expected both live entries persisted across concurrent Close, got %+v", reopened.Stats())
+		}
+	})
+
+	t.Run("close_racing_with_configure_disk", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		const fp = "race-close-cfg"
+		started := make(chan struct{})
+		gate := make(chan struct{})
+		codec := &testCodec{marshalStarted: started, marshalGate: gate}
+
+		st := NewStore(1 << 20)
+		if err := st.ConfigureDisk(dir, 4<<20, fp, codec); err != nil {
+			t.Fatalf("ConfigureDisk: %v", err)
+		}
+		s1 := &testDiskSnap{rows: kvmgr.BlockRows, bytes: 100, payload: []byte("preamble-cfg")}
+		s2 := &testDiskSnap{rows: kvmgr.BlockRows, bytes: 100, payload: []byte("live-cfg")}
+		st.Add(&Entry{
+			Root: root, IDs: p1[:kvmgr.BlockRows], Classes: kvmgr.ClassMap{}.ColdClasses(kvmgr.BlockRows),
+			Preamble: true, Handle: s1,
+		}, nil, 0, 0)
+		st.Add(&Entry{
+			Root: root, IDs: p2[:kvmgr.BlockRows], Classes: kvmgr.ClassMap{}.ColdClasses(kvmgr.BlockRows),
+			Handle: s2,
+		}, nil, 0, 0)
+
+		select {
+		case <-started:
+		case <-time.After(3 * time.Second):
+			close(gate)
+			t.Fatal("writer did not enter Marshal")
+		}
+
+		var wg sync.WaitGroup
+		var cfgErr error
+		wg.Go(func() { st.Close() })
+		wg.Go(func() { cfgErr = st.ConfigureDisk(dir, 4<<20, fp, &testCodec{}) })
+		time.Sleep(10 * time.Millisecond)
+		close(gate)
+		wg.Wait()
+
+		if cfgErr != nil {
+			t.Fatalf("concurrent ConfigureDisk failed: %v", cfgErr)
+		}
+		st.Close()
+		if s1.releases.Load() != 1 || s2.releases.Load() != 1 {
+			t.Fatalf("expected exact-once release after Close+ConfigureDisk race: s1=%d s2=%d", s1.releases.Load(), s2.releases.Load())
+		}
+	})
+}
+
+func TestKVSnapDisk_oversizedWriteThroughExactOnceRelease(t *testing.T) {
+	t.Parallel()
+	root := kvmgr.Root{Model: "m1", Precision: "f16"}
+
+	t.Run("early_oversized_before_marshal_releases_before_flush_returns", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		started := make(chan struct{})
+		gate := make(chan struct{})
+		codec := &testCodec{marshalStarted: started, marshalGate: gate}
+
+		// Budget = 9000 admits enqueueLocked (>= 2*4096 = 8192, snap.Bytes=60 <= 9000),
+		// but 1024 token IDs take > 8192 bytes of metadata -> payloadOff = 16384 > 9000,
+		// triggering early errDiskOversized BEFORE codec.Marshal is entered.
+		st := NewStore(1 << 20)
+		if err := st.ConfigureDisk(dir, 9000, "early-oversized-fp", codec); err != nil {
+			t.Fatalf("ConfigureDisk: %v", err)
+		}
+		defer st.Close()
+
+		// Hold the single writer goroutine in Marshal on a normal small preamble first.
+		pSmall := seqTokens(1, kvmgr.BlockRows)
+		smallSnap := &testDiskSnap{rows: kvmgr.BlockRows, bytes: 60, payload: []byte("small")}
+		st.Add(&Entry{
+			Root: root, IDs: pSmall, Classes: kvmgr.ClassMap{}.ColdClasses(kvmgr.BlockRows),
+			Preamble: true, Handle: smallSnap,
+		}, nil, 0, 0)
+		select {
+		case <-started:
+		case <-time.After(3 * time.Second):
+			close(gate)
+			t.Fatal("writer did not enter Marshal for small preamble")
+		}
+
+		// Enqueue the oversized preamble behind it, then Drop it while queued.
+		pBig := seqTokens(10000, kvmgr.BlockRows*16) // 1024 tokens -> meta > 8 KiB
+		bigSnap := &testDiskSnap{rows: kvmgr.BlockRows * 16, bytes: 60, payload: []byte("big")}
+		bigEntry := &Entry{
+			Root: root, IDs: pBig, Classes: kvmgr.ClassMap{}.ColdClasses(kvmgr.BlockRows * 16),
+			Preamble: true, Handle: bigSnap,
+		}
+		st.Add(bigEntry, nil, 0, 0)
+		st.Drop(bigEntry)
+		if got := bigSnap.releases.Load(); got != 0 {
+			close(gate)
+			t.Fatalf("queued oversized handle released early: %d", got)
+		}
+
+		close(gate)
+		st.FlushDisk()
+		// Must already be released synchronously BEFORE FlushDisk returns.
+		if got := bigSnap.releases.Load(); got != 1 {
+			t.Fatalf("oversized handle release count immediately after FlushDisk = %d, want 1", got)
+		}
+		if st.Stats().Declined["disk_budget"] == 0 {
+			t.Fatalf("expected disk_budget decline for oversized write-through, stats=%+v", st.Stats())
+		}
+		st.Close()
+		if got := bigSnap.releases.Load(); got != 1 {
+			t.Fatalf("oversized handle release count after Close = %d, want 1", got)
+		}
+		if got := smallSnap.releases.Load(); got != 1 {
+			t.Fatalf("small handle release count after Close = %d, want 1", got)
+		}
+	})
+
+	t.Run("post_marshal_oversized_evicted_releases_exact_once", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		st := NewStore(60)
+		if err := st.ConfigureDisk(dir, 10000, "post-oversized-fp", &testCodec{}); err != nil {
+			t.Fatalf("ConfigureDisk: %v", err)
+		}
+		defer st.Close()
+
+		p1 := seqTokens(100, kvmgr.BlockRows)
+		p2 := seqTokens(500, kvmgr.BlockRows)
+		// Payload 4096 B -> file size 8192 + 16 + 4096 = 12304 > 10000.
+		bigSnap := &testDiskSnap{rows: kvmgr.BlockRows, bytes: 60, payload: bytes.Repeat([]byte{0x5A}, 4096)}
+		st.Add(&Entry{
+			Root: root, IDs: p1, Classes: kvmgr.ClassMap{}.ColdClasses(kvmgr.BlockRows),
+			Preamble: true, Handle: bigSnap,
+		}, nil, 0, 0)
+		if !st.Reserve(60, true) {
+			t.Fatal("Reserve failed")
+		}
+		st.Add(&Entry{
+			Root: root, IDs: p2, Classes: kvmgr.ClassMap{}.ColdClasses(kvmgr.BlockRows),
+			Handle: &testDiskSnap{rows: kvmgr.BlockRows, bytes: 60, payload: []byte("small")},
+		}, nil, 0, 60)
+
+		st.FlushDisk()
+		if got := bigSnap.releases.Load(); got != 1 {
+			t.Fatalf("post-marshal oversized handle release count = %d, want 1", got)
+		}
+		if st.Stats().Declined["disk_budget"] == 0 {
+			t.Fatalf("expected disk_budget decline, stats=%+v", st.Stats())
+		}
+	})
+}
+
+func TestKVSnapDisk_insertCommittedRespectsProtectedEntries(t *testing.T) {
+	t.Parallel()
+	keyA := sha256.Sum256([]byte("A"))
+	keyB := sha256.Sum256([]byte("B"))
+	keyC := sha256.Sum256([]byte("C"))
+	keyStale := sha256.Sum256([]byte("stale"))
+
+	t.Run("refuses_commit_when_all_entries_protected", func(t *testing.T) {
+		t.Parallel()
+		d := &diskTier{
+			budget: 20000,
+			used:   20000,
+			entries: []*diskEntry{
+				{key: keyA, path: "/tmp/a.kvsnap", bytes: 10000},
+				{key: keyB, path: "/tmp/b.kvsnap", bytes: 10000},
+			},
+		}
+		job := diskWriteJob{
+			key:       keyC,
+			finalPath: "/tmp/c.kvsnap",
+			protected: map[[sha256.Size]byte]struct{}{keyA: {}, keyB: {}},
+		}
+		toRemove, committed := d.insertCommittedLocked(job, 9000)
+		if committed {
+			t.Fatal("committed job despite requiring eviction of protected entries")
+		}
+		if len(toRemove) != 1 || toRemove[0] != "/tmp/c.kvsnap" {
+			t.Fatalf("toRemove = %v, want [/tmp/c.kvsnap]", toRemove)
+		}
+		if len(d.entries) != 2 || d.used != 20000 {
+			t.Fatalf("protected entries modified: len=%d used=%d", len(d.entries), d.used)
+		}
+	})
+
+	t.Run("atomic_refusal_does_not_evict_stale_when_still_over_budget", func(t *testing.T) {
+		t.Parallel()
+		d := &diskTier{
+			budget: 20000,
+			used:   17000,
+			entries: []*diskEntry{
+				{key: keyA, path: "/tmp/a.kvsnap", bytes: 12000},
+				{key: keyStale, path: "/tmp/stale.kvsnap", bytes: 5000},
+			},
+		}
+		job := diskWriteJob{
+			key:       keyC,
+			finalPath: "/tmp/c.kvsnap",
+			protected: map[[sha256.Size]byte]struct{}{keyA: {}},
+		}
+		// Even evicting stale (5000) leaves 12000 + 9000 = 21000 > 20000 -> must not evict stale either.
+		toRemove, committed := d.insertCommittedLocked(job, 9000)
+		if committed {
+			t.Fatal("committed job that cannot fit alongside protected entry")
+		}
+		if len(toRemove) != 1 || toRemove[0] != "/tmp/c.kvsnap" {
+			t.Fatalf("toRemove = %v, want [/tmp/c.kvsnap]", toRemove)
+		}
+		if len(d.entries) != 2 || d.used != 17000 {
+			t.Fatalf("stale entry was needlessly evicted on failed commit: len=%d used=%d", len(d.entries), d.used)
+		}
+	})
+
+	t.Run("evicts_only_unprotected_stale_entry_when_room_exists", func(t *testing.T) {
+		t.Parallel()
+		d := &diskTier{
+			budget: 20000,
+			used:   18000,
+			entries: []*diskEntry{
+				{key: keyStale, path: "/tmp/stale.kvsnap", bytes: 8000},
+				{key: keyA, path: "/tmp/a.kvsnap", bytes: 10000}, // intentionally at tail behind stale
+			},
+		}
+		job := diskWriteJob{
+			key:       keyC,
+			finalPath: "/tmp/c.kvsnap",
+			protected: map[[sha256.Size]byte]struct{}{keyA: {}},
+		}
+		toRemove, committed := d.insertCommittedLocked(job, 9000)
+		if !committed {
+			t.Fatal("expected commit to succeed by evicting unprotected stale entry")
+		}
+		if len(toRemove) != 1 || toRemove[0] != "/tmp/stale.kvsnap" {
+			t.Fatalf("toRemove = %v, want [/tmp/stale.kvsnap]", toRemove)
+		}
+		if len(d.entries) != 2 || d.used != 19000 || d.findEntryLocked(keyA) == nil || d.findEntryLocked(keyC) == nil {
+			t.Fatalf("unexpected entries after protected-aware eviction: len=%d used=%d", len(d.entries), d.used)
+		}
+	})
 }

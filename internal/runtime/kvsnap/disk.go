@@ -85,15 +85,19 @@ type diskTier struct {
 	wg          sync.WaitGroup
 }
 
-// ConfigureDisk enables persistent sharded disk storage for evicted prefix snapshots under dir,
-// bounded by budget bytes and isolated by fingerprint. Boot indexing reads only fixed headers and
-// metadata without loading payload bytes into RAM or GPU memory. Passing dir == "", budget <= 0,
-// or codec == nil drains any active writer and disables disk storage without deleting persisted files.
+// ConfigureDisk enables persistent sharded disk storage under dir for evicted snapshots,
+// write-through Preamble snapshots, and live host snapshots flushed on Close/ReleaseAll, bounded
+// by budget bytes and isolated by fingerprint. Boot indexing reads only fixed headers and metadata
+// without loading payload bytes into RAM or GPU memory. Passing dir == "", budget <= 0, or
+// codec == nil drains any active writer and disables disk storage without deleting persisted files.
 // Nil-safe.
 func (s *Store) ConfigureDisk(dir string, budget int64, fingerprint string, codec SnapshotCodec) error {
 	if s == nil {
 		return nil
 	}
+	s.diskOpMu.Lock()
+	defer s.diskOpMu.Unlock()
+
 	if old := s.detachDisk(); old != nil {
 		old.stopWriter()
 	}
@@ -130,25 +134,25 @@ func (s *Store) ConfigureDisk(dir string, budget int64, fingerprint string, code
 	go d.writerLoop(s)
 
 	s.mu.Lock()
-	prev := s.disk
-	if prev != nil {
-		prev.closed = true
-	}
 	s.disk = d
 	s.mu.Unlock()
-	if prev != nil {
-		prev.stopWriter()
-	}
 	return nil
 }
 
-// FlushDisk blocks until all queued asynchronous disk writes have finished committing. Nil-safe.
+// FlushDisk blocks until all queued asynchronous disk writes (including any active Close flush)
+// have finished committing. Nil-safe.
 func (s *Store) FlushDisk() {
 	if s == nil {
 		return
 	}
 	for {
 		s.mu.Lock()
+		if cd := s.closingDisk; cd != nil {
+			wait := cd.closeDone
+			s.mu.Unlock()
+			<-wait
+			continue
+		}
 		d := s.disk
 		if d == nil || len(d.pending) == 0 {
 			s.mu.Unlock()
@@ -239,29 +243,20 @@ func (d *diskTier) waitPending(s *Store) {
 	}
 }
 
-func (s *Store) closeDiskAndFlushLive() {
-	var d *diskTier
-	var live []*Entry
-	for {
-		s.mu.Lock()
-		if cd := s.closingDisk; cd != nil {
-			wait := cd.closeDone
-			s.mu.Unlock()
-			<-wait
-			continue
-		}
-		d = s.disk
-		if d == nil {
-			s.mu.Unlock()
-			return
-		}
-		d.closed = true
-		s.disk = nil
-		s.closingDisk = d
-		live = slices.Clone(s.list)
+// closeDiskAndFlushLiveLocked flushes live RAM snapshots in MRU order and shuts down the active
+// disk tier. Must be called with s.diskOpMu held.
+func (s *Store) closeDiskAndFlushLiveLocked() {
+	s.mu.Lock()
+	d := s.disk
+	if d == nil {
 		s.mu.Unlock()
-		break
+		return
 	}
+	d.closed = true
+	s.disk = nil
+	s.closingDisk = d
+	live := slices.Clone(s.list)
+	s.mu.Unlock()
 	defer func() {
 		d.stopWriter()
 		s.mu.Lock()
@@ -292,7 +287,6 @@ func (s *Store) closeDiskAndFlushLive() {
 
 	protected := make(map[[sha256.Size]byte]struct{}, len(live))
 	var protectedBytes int64
-	var keptKeys [][sha256.Size]byte
 	var keptPaths []string
 
 	for _, x := range live {
@@ -311,14 +305,13 @@ func (s *Store) closeDiskAndFlushLive() {
 			if protectedBytes+existing.bytes <= d.budget {
 				protected[key] = struct{}{}
 				protectedBytes += existing.bytes
-				keptKeys = append(keptKeys, key)
 				keptPaths = append(keptPaths, existing.path)
 			}
 			s.mu.Unlock()
 			continue
 		}
 		avail := d.budget - protectedBytes
-		if avail <= int64(diskPageAlign) || x.Bytes() > avail {
+		if avail < int64(2*diskPageAlign) || x.Bytes() > avail {
 			s.mu.Unlock()
 			continue
 		}
@@ -334,23 +327,18 @@ func (s *Store) closeDiskAndFlushLive() {
 		if committed := d.findEntryLocked(key); committed != nil {
 			protected[key] = struct{}{}
 			protectedBytes += committed.bytes
-			keptKeys = append(keptKeys, key)
 			keptPaths = append(keptPaths, committed.path)
 		}
 		s.mu.Unlock()
 	}
 
-	if len(keptKeys) > 0 {
-		s.mu.Lock()
-		for i := len(keptKeys) - 1; i >= 0; i-- {
-			if de := d.findEntryLocked(keptKeys[i]); de != nil {
-				d.touchLocked(de)
-			}
-		}
-		s.mu.Unlock()
-		now := time.Now()
+	if len(keptPaths) > 0 {
+		// Step forward from now so flushed live entries stay strictly newer than any previously
+		// spilled stale entries while preserving MRU order (keptPaths[0] newest).
+		base := time.Now()
+		n := len(keptPaths)
 		for rank, p := range keptPaths {
-			t := now.Add(-time.Duration(rank) * 10 * time.Microsecond)
+			t := base.Add(time.Duration(n-rank) * 100 * time.Microsecond)
 			_ = os.Chtimes(p, t, t)
 		}
 	}
@@ -562,7 +550,7 @@ func (d *diskTier) prepareJobLocked(
 // When accepted, x.inFlightWrites is incremented so x.Handle stays alive until both RAM and
 // the background writer are done with it. Must be called with s.mu held.
 func (d *diskTier) enqueueLocked(s *Store, x *Entry) bool {
-	if d == nil || d.closed || x.Bytes() > d.budget || uint64(d.budget) <= diskPageAlign {
+	if d == nil || d.closed || x.Bytes() > d.budget || uint64(d.budget) < 2*diskPageAlign {
 		return false
 	}
 	rows := x.Rows()
@@ -635,6 +623,9 @@ func (d *diskTier) executeJob(s *Store, job diskWriteJob) {
 		maxBytes,
 		release,
 	)
+	// Ensure inFlightWrites is decremented and any deferred Handle.Release completes
+	// BEFORE close(job.done) wakes FlushDisk/Close callers (including on early errors).
+	release()
 
 	var toRemove []string
 	s.mu.Lock()
