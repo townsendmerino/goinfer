@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 
+	"github.com/townsendmerino/goinfer/constrain"
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/media"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/towers"
@@ -125,6 +126,40 @@ func clairicVLHooks(lm *loadedModel) *clairic.VLHooks {
 				sumExp += math.Exp(float64(v) - bestVal)
 			}
 			return bestID, -math.Log(sumExp)
+		},
+		GenerateJSON: func(ctx context.Context, ids []int, spans []clairic.VLSpan, feats []float32, grids [][3]int, merge, imageTok int, schemaJSON []byte, maxTokens int) (string, int, error) {
+			g, err := constrain.JSONSchema(schemaJSON)
+			if err != nil {
+				return "", 0, err
+			}
+			masker := constrain.NewMasker(g, lm.cachedTokenBytes(), lm.eosIDs).StopWhenComplete()
+			sp := decoder.SamplingParams{
+				Temperature:    0,
+				StopIDs:        lm.stopIDs,
+				LogitProcessor: masker.Process,
+			}
+			var ch <-chan int
+			var gen *decoder.Generation
+			if len(spans) > 0 {
+				dSpans := make([]decoder.ImageSpan, len(spans))
+				for i, s := range spans {
+					dSpans[i] = decoder.ImageSpan{Pos: s.Pos, Len: s.Len}
+				}
+				ch, gen = lm.model.GenerateQwenVLDeepstackSpans(ctx, ids, dSpans, func() ([]float32, [][]float32, error) {
+					return feats, nil, nil
+				}, grids, merge, imageTok, maxTokens, sp)
+			} else {
+				ch, gen = lm.model.Generate(ctx, ids, maxTokens, sp)
+			}
+			var outIDs []int
+			for id := range ch {
+				outIDs = append(outIDs, id)
+			}
+			if err := gen.Err(); err != nil {
+				return "", len(outIDs), err
+			}
+			txt, err := lm.tk.Decode(outIDs)
+			return txt, len(outIDs), err
 		},
 	}
 }
