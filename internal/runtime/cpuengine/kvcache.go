@@ -197,7 +197,7 @@ type CacheAttn struct {
 	// RowPad > 0 pads every global layer's rows (SetRowPad): position s of layer l starts at s*(kvDim+rowPad) in keys/vals or
 	// keysH/valsH, and Stride[l] records that. Readers index by RowStride; Keys and Vals refuse a padded cache.
 	RowPad int
-	// F16InPlaceReads counts decode attention calls that read this cache's f16 rows in place (AttendBatchedHeadsKV).
+	// F16InPlaceReads counts decode attention calls that read this cache's f16 rows without widening them (AttendBatchedHeadsKV).
 	F16InPlaceReads int64
 
 	// ManualPos decouples pos from Append's last-layer trigger, for families whose last layer never appends (Gemma 4's is KV-shared;
@@ -339,8 +339,8 @@ func (r *Ring) alloc() {
 	}
 }
 
-// RingDirectDecode makes K=1 decode on an f32 ring read its window in place instead of copying every resident row into scratch
-// each token. It is an A/B handle and a test seam, never read from the environment: tests flip it to compare the two paths bit
+// RingDirectDecode makes K=1 decode on an f32 or f16 ring read its window at the stored precision (Ring.Window, ringWindowF16)
+// instead of assembling every resident row as f32 in scratch each token. It is an A/B handle and a test seam, never read from the environment: tests flip it to compare the two paths bit
 // for bit.
 var RingDirectDecode = true
 
@@ -376,6 +376,27 @@ func (r *Ring) Window(base, n int) (k, v []float32) {
 	}
 	o, e := slot0*r.Stride, (slot0+n)*r.Stride
 	return r.K[o:e], r.V[o:e]
+}
+
+// ringWindowF16 returns layer l's f16 K and V rows of the resident positions [base, base+n), n ≤ W, as one contiguous slice each.
+// A run that does not cross the ring's end is read in place; a wrapped one is copied into scr, still f16, because a second copy
+// like the f32 ring's would double the memory of every windowed layer (memprice.CPUKVBytesForRows prices an f16 ring at W rows).
+// The slices are valid until the next call on scr.
+func (c *Cache) ringWindowF16(l, base, n int, scr *DecodeScratch) (k, v []uint16) {
+	r := c.Rings[l]
+	st, slot0 := r.Stride, base%r.W
+	if c.Seams.KVF16RingOffset {
+		slot0 = (slot0 + 1) % r.W
+	}
+	if slot0+n <= r.W {
+		return r.KH[slot0*st : (slot0+n)*st], r.VH[slot0*st : (slot0+n)*st]
+	}
+	k, v = scr.localBufsF16(n * st)
+	head := copy(k, r.KH[slot0*st:])
+	copy(k[head:], r.KH)
+	copy(v, r.VH[slot0*st:])
+	copy(v[head:], r.VH)
+	return k, v
 }
 
 // Truncate drops logical positions >= p. It returns true iff the result is exact, i.e. every position of the post-truncation

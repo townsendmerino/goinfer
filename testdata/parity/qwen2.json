@@ -9,7 +9,7 @@
     "decoder/config/config_llama.go",
     "decoder/config/config_qwen2.go"
   ],
-  "deps_hash": "sha256:1d75cc0d0df4b4277e7c838a3618021bd357511b6f8d9fb99dd72712e0cc5d04",
+  "deps_hash": "sha256:c2f1309e3cc5a1e9e8a7f8f49573152815a86ec01a0d3f9a73c1135ee75fbcda",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

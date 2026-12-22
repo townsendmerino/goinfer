@@ -354,8 +354,8 @@ func applyRope(r *ropeParams, q, k []float32, nH, nKV, hd, pos int, mropePos [][
 }
 
 // attendToken stores this position's k and v in layer l's cache and writes the attention context of q over the attended keys
-// into ctx. The cache's layout picks the read (an f32 ring read in place, another ring through scratch, a widened global layer, an
-// f32 global layer); p picks which keys are attended and how they are scored.
+// into ctx. The cache's layout picks the read (an f32 or f16 ring read at its stored precision, an int8 ring through scratch, a widened
+// global layer, an f32 global layer); p picks which keys are attended and how they are scored.
 func attendToken(p attentionParams, q, k, v, ctx []float32, cache *Cache, scr *DecodeScratch, arch *darch.Architecture, l, pos int) error {
 	if p.Order != attnBatchedAcc64 {
 		return fmt.Errorf("decoder: layer %d: attention order %d is not implemented on the CPU's per-token walker", l, p.Order)
@@ -377,6 +377,16 @@ func attendToken(p attentionParams, q, k, v, ctx []float32, cache *Cache, scr *D
 		wk, wv := r.Window(base, nKeys)
 		pool := scr.HeadWorkerPool(nH, 1, nKeys, hd, false, acc64)
 		AttendBatchedHeadsP(q, ctx, wk, wv, base, cache, l, pos, 1, p, arch, acc64, pool)
+		if !cache.ManualPos && l == cache.NumLayers-1 {
+			cache.PosN++ // the write does not step pos; Append's last-layer advance
+		}
+	case r != nil && RingDirectDecode && r.Quant == KVQF16:
+		r.Write(pos, k, v) // as for the f32 ring, this overwrites only the row that has left the window
+		base := max(pos-r.W+1, 0)
+		nKeys := pos - base + 1
+		wk, wv := cache.ringWindowF16(l, base, nKeys, scr)
+		pool := scr.HeadWorkerPool(nH, 1, nKeys, hd, false, acc64)
+		AttendBatchedHeadsKV(q, ctx, nil, nil, wk, wv, 0, base, cache, l, pos, 1, p, arch, acc64, pool)
 		if !cache.ManualPos && l == cache.NumLayers-1 {
 			cache.PosN++ // the write does not step pos; Append's last-layer advance
 		}
