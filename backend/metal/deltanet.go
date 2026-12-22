@@ -25,6 +25,7 @@ type dnetState struct {
 	pDnQSplit, pDnAttnGate                                                         Pipeline // fused double-width q_proj + output gate
 	pDnConvSeq, pDnGatesRows, pDnNormRows, pDnRuleSeq, pDnGNormRows, pDnProjW8Rows Pipeline
 	pDnRuleSeqTG, pDnConvSeqReg                                                    Pipeline // on-chip forms (dnSeqOnChip)
+	pDnConvF32Spec, pDnRuleSeqTGSpec                                               Pipeline // deferred-fold verify kernels
 	dnMixed, dnConvOut, dnQn, dnKn, dnHeadP                                        Buffer   // per-token scratch
 	dnBt, dnAt, dnZOut, dnCore, dnGated                                            Buffer
 	dnGq, dnGSc                                                                    Buffer // int8 activation + scale for out_proj GEMV
@@ -132,6 +133,9 @@ func (r *resident) allocDeltaNetSlots(m residentModel, n int) error {
 // resetDeltaNetSlot zeroes every Gated-DeltaNet layer's conv window and state for KV slot s: the slot's own pair, or the
 // layer's one pair on a one-slot build. The executor must be stopped first, as for resetDeltaNet.
 func (r *resident) resetDeltaNetSlot(s int) {
+	if s == r.kvSlot {
+		r.dropFold()
+	}
 	if r.dnet == nil {
 		return
 	}
@@ -336,6 +340,7 @@ func (r *resident) encodeDeltaNetCoreOn(e *Encoder, L *residLayer, x, win, state
 // next sequence overwrites, this state accumulates, so a fresh Generate on the same resident must re-zero it or it keeps
 // decaying stale state from the prior sequence. No-op when r.dnet is nil (every other family).
 func (r *resident) resetDeltaNet() {
+	r.dropFold()
 	if r.dnet == nil {
 		return
 	}

@@ -120,7 +120,7 @@ type stepInputs struct {
 	moeStep, recurrentStep        bool
 	gemma4Step, recurrentBlocks   bool
 	q4k                           bool
-	oneKVAllocation, w4f16Lane    bool
+	oneKVAllocation               bool
 	attnSink, pagedMoE            bool
 	layers                        []stepLayerInfo
 }
@@ -129,7 +129,7 @@ type stepInputs struct {
 func (r *resident) stepInputs() *stepInputs {
 	in := &stepInputs{prog: r.prog, stepsErr: stepsErrOf(r.prog), H: r.H, V: r.V, I: r.I, nH: r.nH, faPartial: r.attnFAPartialLen, moeStep: r.moeStep, recurrentStep: r.recurrentStep,
 		gemma4Step: r.gemma4Step, recurrentBlocks: r.recurrentBlocks(), q4k: r.q4kLane, oneKVAllocation: len(r.kvSlotBufs) > 0 && r.kvContig,
-		w4f16Lane: r.decodeLaneW4F16, attnSink: r.attnSink, pagedMoE: (r.moe != nil && r.moe.paged) || (r.ink != nil && r.ink.paged) || (r.q4 != nil && r.q4.paged)}
+		attnSink: r.attnSink, pagedMoE: (r.moe != nil && r.moe.paged) || (r.ink != nil && r.ink.paged) || (r.q4 != nil && r.q4.paged)}
 	if r.pleP > 0 {
 		in.pleIn = r.pleIn.Len()
 	}
@@ -153,7 +153,6 @@ func metalStepInputs(m residentModel, plan metalCtxPlan) *stepInputs {
 	wanted := metalKVSlotsWanted(m)
 	in := &stepInputs{prog: p, H: H, V: V, I: I, nH: nH, moeStep: m.ResidentMoEStep(), recurrentStep: m.ResidentRecurrentStepOn(wanted),
 		gemma4Step: m.ResidentGemma4StepOn(wanted), q4k: m.Quant() == "q4k"}
-	in.w4f16Lane = modelKnob(m, "GOINFER_METAL_DECODE_LANE") == "w4f16" && m.Quant() == "int4"
 	in.attnSink = m.BackendView().HasAttnSinks()
 	if mo, ok := m.BackendView().MoE(); ok {
 		n := metalMoESlotsFromEnv(m, plan)
@@ -217,8 +216,6 @@ func (in *stepInputs) ineligible() string {
 		return in.stepsErr
 	case !in.oneKVAllocation:
 		return "KV slots that are not one allocation per layer"
-	case in.w4f16Lane:
-		return "the w4f16 decode lane, whose kernels the step does not have"
 	case in.attnSink: // gpt-oss's learned sink is set from the weights at the call, not in the program
 		return "an attention sink"
 	}
@@ -612,6 +609,16 @@ func (r *resident) buildBatch() {
 		return
 	}
 	r.batch = b
+	allF16 := len(r.layers) > 0
+	for l := range r.layers {
+		if !r.canUseF16Lane(l) {
+			allF16 = false
+			break
+		}
+	}
+	if allF16 {
+		return // every layer runs W4F16 kernels; rowsQKV/rowsGU are never read
+	}
 	r.calibrateRows()
 }
 
@@ -969,7 +976,7 @@ func batchSimdSumTreeOK(d *Device, p Pipeline) bool {
 // canUseAttnFAAt is canUseAttnFA for a given key count rather than the one planNKeys reports: the batched step plans
 // each sequence's attention for its own depth, exactly as that sequence's single-token step would.
 func (r *resident) canUseAttnFAAt(l, nKeys int) bool {
-	if !r.decodeAttnFA || r.attnFAPartial == (Buffer{}) {
+	if r.exactAttnDepth.Load() != 0 || !r.decodeAttnFA || r.attnFAPartial == (Buffer{}) {
 		return false
 	}
 	if r.sandwich || r.postOnly || r.parallelBlock || r.attnSink || r.kvI8 || r.kvF32 {
@@ -1143,11 +1150,27 @@ func (a *metalResident) VerifyCost() []float64 {
 // what plain decode does. Each id is the row's first maximum, as the decoder's own argmax.
 func (a *metalResident) PrefillLastNArgmax(embeddings [][]float32, startPos int) ([]int, error) {
 	r := a.r
+	if len(r.capTaps) > 0 {
+		if e := a.checkPass(startPos, len(embeddings)); e != nil {
+			return nil, e
+		}
+		return r.forwardVerifyArgmax(embeddings, startPos, false, false)
+	}
+	if len(embeddings) == 1 {
+		lg, err := a.Forward(embeddings[0], startPos)
+		if err != nil {
+			return nil, err
+		}
+		return []int{argmaxF32(lg)}, nil
+	}
 	if a.VerifyCost() == nil {
 		return nil, fmt.Errorf("metal: no step-kernel verify on this resident")
 	}
 	if e := a.checkPass(startPos, len(embeddings)); e != nil {
 		return nil, e
+	}
+	if err := r.flushFold(); err != nil {
+		return nil, err
 	}
 	ids := make([]int, 0, len(embeddings))
 	err := batchplan.StepPieces(len(embeddings), batchMaxSeqs, func(from, n int, _ bool) error {

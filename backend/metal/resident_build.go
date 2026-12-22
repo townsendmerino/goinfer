@@ -119,7 +119,7 @@ func (b *residentBuild) bindPipelines() {
 	r.pF32ToF16 = pipe("f32_to_f16")
 	r.pSAf16, r.pSAf16Bias = pipe("gemv_w4f16_sa"), pipe("gemv_w4f16_sa_bias")
 	r.pQmvF16BiasExact, r.pQmvF16Resid, r.pQmvF16Swiglu = pipe("gemv_w4f16_qmv_bias_exact"), pipe("gemv_w4f16_qmv_resid"), pipe("gemv_w4f16_qmv_swiglu")
-	r.decodeLaneW4F16 = modelKnob(m, "GOINFER_METAL_DECODE_LANE") == "w4f16"
+	r.decodeLaneW4F16 = metalDecodeLaneW4F16(modelKnob(m, "GOINFER_METAL_DECODE_LANE"))
 	if r.q4kLane = m.Quant() == "q4k"; r.q4kLane {
 		r.decodeLaneW4F16 = false
 		r.q4kR, r.w8F32R = q4kGemvRows, w8F32GemvRows
@@ -166,6 +166,7 @@ func (b *residentBuild) bindPipelines() {
 	r.pMoeBatch[2], r.pMoeBatch[4] = pipe("moe_batch_gemv2"), pipe("moe_batch_gemv4")
 	r.pMoeCombine, r.pMoeCombineAcc = pipe("moe_batch_combine"), pipe("moe_batch_combine_acc")
 	r.pGemvW8, r.pGemvW8Amax = pipe("gemv_w8a8_coal"), pipe("gemv_w8a8_amax")
+	r.pW8Body, r.pW8BodyResid = pipe("gemv_w8a8_body"), pipe("gemv_w8a8_body_resid")
 	if r.q4kLane { // the same buffer order and launch shapes, f32 activations: every head dispatch site runs unchanged
 		r.pGemvW8, r.pGemvW8Amax = pipe("gemv_w8f32_head"), pipe("gemv_w8f32_amax")
 	}
@@ -176,6 +177,7 @@ func (b *residentBuild) bindPipelines() {
 	r.pGumbel1, r.pGumbel2 = pipe("gumbel_stage1"), pipe("gumbel_stage2")
 	r.gumbelNB = gumbelBlocks(V)
 	r.pQKNorm, r.pRmsF32 = pipe("qk_norm"), pipe("rmsnorm_f32")
+	r.pDnQSplit = pipe("delta_qsplit")
 	r.pDnAttnGate, r.pAttnGateHead = pipe("delta_attn_gate"), pipe("delta_attn_gate_head")
 	r.pAttnGateSoftplus, r.pAttnGateSoftplusHead = pipe("attn_gate_softplus"), pipe("attn_gate_softplus_head")
 	r.embedNorm, r.embedNormEps = m.Weights().Arch.EmbedNorm, m.Weights().Arch.EmbedNormEps
@@ -273,9 +275,10 @@ func (b *residentBuild) buildMixers() error {
 		r.mlaS = buildMLAScratch(d, m)
 	}
 	if r.dnet != nil {
-		r.pDnConv, r.pDnGates, r.pDnNorm, r.pDnRule, r.pDnGNorm, r.pDnQSplit = pipe("delta_conv"), pipe("delta_gates"), pipe("delta_norm"), pipe("delta_rule"), pipe("delta_gnorm"), pipe("delta_qsplit")
+		r.pDnConv, r.pDnGates, r.pDnNorm, r.pDnRule, r.pDnGNorm = pipe("delta_conv"), pipe("delta_gates"), pipe("delta_norm"), pipe("delta_rule"), pipe("delta_gnorm")
 		r.pDnConvSeq, r.pDnGatesRows, r.pDnNormRows, r.pDnRuleSeq, r.pDnGNormRows, r.pDnProjW8Rows = pipe("delta_conv_seq"), pipe("delta_gates_rows"), pipe("delta_norm_rows"), pipe("delta_rule_seq"), pipe("delta_gnorm_rows"), pipe("delta_proj_w8_rows")
 		r.pDnRuleSeqTG, r.pDnConvSeqReg = pipe("delta_rule_seq_tg"), pipe("delta_conv_seq_reg")
+		r.pDnConvF32Spec, r.pDnRuleSeqTGSpec = pipe("delta_conv_f32_spec"), pipe("delta_rule_seq_tg_spec")
 	}
 	b.addOne, b.win = addOne, win
 	return nil

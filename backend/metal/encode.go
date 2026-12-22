@@ -3,8 +3,25 @@
 package metal
 
 import (
+	"strings"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
+
+// metalDecodeLaneW4F16 parses GOINFER_METAL_DECODE_LANE: empty or "w4f16" selects the default W4F16 lane,
+// "w4a8" forces the W4A8 int8-activation lane, and any other value logs a warning and keeps W4F16.
+func metalDecodeLaneW4F16(raw string) bool {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", "w4f16":
+		return true
+	case "w4a8":
+		return false
+	default:
+		logs.Warnf("metal: unrecognized GOINFER_METAL_DECODE_LANE=%q (expected w4f16 or w4a8); using default w4f16", raw)
+		return true
+	}
+}
 
 // w4f16Lane holds the W4F16 decode lane's pipelines, enable flag, and half-typed activation scratch buffers.
 type w4f16Lane struct {
@@ -285,12 +302,13 @@ func saRowsPick(shipped, rowsKernel Pipeline, rows, R int) (Pipeline, int) {
 }
 
 // canUseF16Lane reports whether layer l's attention block and FFN (fused gate+up+activation and
-// down-proj in ffn_walk.go) can use the opt-in W4F16 decode lane instead of the default W4A8 path.
-// It covers plain dense layers only: special cases (Gemma sandwich, Olmo postOnly/qkNorm-whole,
-// Cohere parallelBlock, GPT-2 non-gated MLP or FeatOutBias, qGate's double-width Q, MoE/Gemma-4 MoE,
-// DeltaNet, compute-time LoRA) keep the W4A8 path because each changes kernel family or epilogue.
+// down-proj in ffn_walk.go) can use the W4F16 decode lane instead of the W4A8 path.
+// It covers plain dense int4 layers only: special cases (q4k/int8 weight lanes, Gemma sandwich,
+// Olmo postOnly/qkNorm-whole, Cohere parallelBlock, GPT-2 non-gated MLP or FeatOutBias, qGate's
+// double-width Q, MoE/Gemma-4 MoE, MLA, KDA, DeltaNet/Mamba/ShortConv, compute-time LoRA) keep
+// their own path because each changes weight format, kernel family, or epilogue.
 func (r *resident) canUseF16Lane(l int) bool {
-	if !r.decodeLaneW4F16 {
+	if !r.decodeLaneW4F16 || r.q4kLane || r.w8 || r.w8Attn {
 		return false
 	}
 	if r.sandwich || r.postOnly || r.parallelBlock || r.nonGatedMLP || r.outBias || r.layerNorm {
@@ -300,7 +318,7 @@ func (r *resident) canUseF16Lane(l int) bool {
 		return false
 	}
 	L := &r.layers[l]
-	return L.moe == nil && L.g4moe == nil && !L.recurrent() && !L.qGate && L.gRows == 0
+	return L.moe == nil && L.g4moe == nil && L.mla == nil && L.kda == nil && !L.recurrent() && !L.qGate && L.gRows == 0
 }
 
 // attnFACoreCount is the GPU core count attention_fa's split count targets (kvHead x S >= 2x the core count): 14, the
@@ -462,7 +480,7 @@ func (r *resident) attnFAFloor() int {
 // attnPlanFor is the plan a decode command buffer running at nKeys keys needs.
 func (r *resident) attnPlanFor(nKeys int) attnPlan {
 	p := attnPlan{f16Lane: r.decodeLaneW4F16}
-	if r.decodeAttnFA && r.attnFAPartial != (Buffer{}) && r.attnFANKV > 0 && nKeys >= r.attnFAFloor() {
+	if r.exactAttnDepth.Load() == 0 && r.decodeAttnFA && r.attnFAPartial != (Buffer{}) && r.attnFANKV > 0 && nKeys >= r.attnFAFloor() {
 		p.fa, p.nSplit = true, r.attnFASplitFor(nKeys, r.attnFANKV)
 	}
 	return p
@@ -473,7 +491,7 @@ func (r *resident) attnPlanFor(nKeys int) attnPlan {
 // tiling is fixed to 32 lanes x half4). Sinks, windows and the f32-KV twin are out of scope, for the reasons of
 // canUseF16Lane's family exclusions.
 func (r *resident) canUseAttnFA(l int) bool {
-	if !r.decodeAttnFA || r.attnFAPartial == (Buffer{}) {
+	if r.exactAttnDepth.Load() != 0 || !r.decodeAttnFA || r.attnFAPartial == (Buffer{}) {
 		return false
 	}
 	if r.sandwich || r.postOnly || r.parallelBlock || r.attnSink || r.kvI8 || r.kvF32 || r.attnSoftcap != 0 {

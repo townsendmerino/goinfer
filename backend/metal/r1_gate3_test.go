@@ -55,7 +55,7 @@ func TestR1_decodeFidelityGate(t *testing.T) {
 		}
 	}
 
-	t.Setenv("GOINFER_METAL_DECODE_LANE", "") // lane OFF at load; toggled at runtime below
+	t.Setenv("GOINFER_METAL_DECODE_LANE", "w4a8") // lane OFF at load; toggled at runtime below
 	// ResidentContext pinned to what this run actually touches (K prefill + K teacher-forced
 	// continuation = 128 positions), not metalCtxCapMax — the same "honest KV budget" reasoning
 	// decoder/prefill_ref_gen_test.go's own ResidentContext: maxK+continuationN uses. Pricing the
@@ -71,7 +71,7 @@ func TestR1_decodeFidelityGate(t *testing.T) {
 		t.Fatalf("metal resident not built for this model")
 	}
 	if rf.r.decodeLaneW4F16 {
-		t.Fatalf("lane ON at load despite GOINFER_METAL_DECODE_LANE=\"\"")
+		t.Fatalf("lane ON at load despite GOINFER_METAL_DECODE_LANE=\"w4a8\"")
 	}
 	tk, err := tokenizer.LoadGGUF(path)
 	if err != nil {

@@ -37,6 +37,7 @@ import (
 // GOINFER_METAL_DDECOMP_MODEL (default the 1.5B q4_k_m), GOINFER_METAL_DDECOMP_DEPTHS (default 128,2048,3900),
 // GOINFER_METAL_DDECOMP_REPS (default 5), GOINFER_METAL_DDECOMP_TOKENS (decode steps per arm per rep, default 20).
 func TestMetalDecodeDecomp(t *testing.T) {
+	t.Setenv("GOINFER_METAL_DECODE_LANE", "w4a8") // exercises W4A8 GEMV category decomposition
 	if os.Getenv("GOINFER_METAL_DDECOMP") != "1" {
 		t.Skip("set GOINFER_METAL_DDECOMP=1 (loads a real checkpoint; minutes of GPU time)")
 	}

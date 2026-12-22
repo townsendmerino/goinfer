@@ -226,6 +226,11 @@ func (a *metalResident) SnapshotKV(slot, end int) (dres.KVSnapshot, error) {
 	if reason := r.kvSnapDeclineReason(); reason != "" {
 		return nil, &residency.KVCopyDecline{Reason: reason}
 	}
+	if slot == r.kvSlot {
+		if err := r.flushFold(); err != nil {
+			return nil, err
+		}
+	}
 	r.stopExec()
 	r.kvReap(true)
 	hasKV := len(r.kvRefs) > 0 && len(r.kvSlotSt) > 0
@@ -355,6 +360,9 @@ func (a *metalResident) RestoreKV(snap dres.KVSnapshot, slot, end int) error {
 	}
 	data := *dataPtr
 
+	if slot == r.kvSlot {
+		r.dropFold()
+	}
 	r.stopExec()
 	r.kvReap(true)
 
