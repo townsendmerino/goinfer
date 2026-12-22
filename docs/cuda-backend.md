@@ -180,6 +180,12 @@ spec-decode verify and the parity gates run whatever this knob says, and still s
 the fast kernels decline: head dims outside {64, 128}, M below the mma row floors, int8 bundles,
 K not a multiple of 32, and every prompt below the floor.
 
+**The exact path has tensor-core GEMMs too, for K-quant and int8 weights.** `gemm_g32_exact.cu` (`Q4_K`, `Q5_K`, `Q6_K` under
+per-32 activations) and `gemm_w8a8_mma.cu` (int8) give every output of the rows GEMVs they stand in for bit for bit: the integer
+sums are exact, and the first replays the rows GEMV's float fold in its order. So neither has a prompt floor or a fidelity gate,
+and `forceExactKernels` does not turn them off; they need 16 rows. `int4` below the floor still runs `gemv_w4a8_rn`. Speeds:
+`code-notes/cuda.md` § "gemmG32ExactMinRows".
+
 **The lesson outlived the specific bug, and then repeated itself in a form nothing on this page
 would have caught.** The batched pass allocates M-sized scratch, so it can pass every LOAD-time
 check and still decline at CALL time on a long prompt: a 7B at `-ctx 8192` on an 8 GB card asked
