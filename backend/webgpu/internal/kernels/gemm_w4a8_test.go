@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/oliverbestmann/webgpu/wgpu"
+	"github.com/townsendmerino/goinfer/backend/webgpu/internal/wgsl"
 )
 
 // w4Case is one random int4 projection with M quantized activation rows.
@@ -198,6 +199,7 @@ func TestW4Multi_matchesSingleRow(t *testing.T) {
 	if err := c.ensureW4Multi(); err != nil {
 		t.Fatal(err)
 	}
+	forms := w4FormPipes(t, c)
 	shapes := []struct{ N, K int }{
 		{256, 128},  // aligned: 4 groups
 		{131, 100},  // ragged N and K: 4 groups, the last padded
@@ -216,6 +218,84 @@ func TestW4Multi_matchesSingleRow(t *testing.T) {
 					t.Errorf("%s N=%d K=%d M=%d: %s", kind, sh.N, sh.K, M, why)
 				}
 			}
+			for f, p := range forms {
+				if why := w4Grade(ref, w.multi(t, c, W4MultiTiled, p), M, sh.N); why != "" {
+					t.Errorf("tiled form %s N=%d K=%d M=%d: %s", f, sh.N, sh.K, M, why)
+				}
+			}
+		}
+	}
+}
+
+// w4FormPipes compiles every form of the tiled kernel this adapter's compiler takes.
+func w4FormPipes(t *testing.T, c *Context) map[wgsl.W4TiledForm]tiledPipes {
+	t.Helper()
+	ps := map[wgsl.W4TiledForm]tiledPipes{}
+	for _, f := range wgsl.W4TiledForms() {
+		if f.Dot == wgsl.W4DotPacked && !c.hasDP4A {
+			t.Logf("form %s: this adapter has no dot4I8Packed", f)
+			continue
+		}
+		sh, pl, layout, err := c.mkPipeline("w4-form-"+f.String(), wgsl.MatmulTiledW4A8(f))
+		if err != nil {
+			t.Fatalf("form %s: %v", f, err)
+		}
+		ps[f] = tiledPipes{sh: sh, Pl: pl, Layout: layout}
+	}
+	return ps
+}
+
+// The widest group sum the int4 format allows, in both signs, through every form of the tiled kernel. A form that sums
+// in f32 is exact only while a group's sum stays within f32's integers.
+func TestW4Tiled_extremeGroups(t *testing.T) {
+	c := newOrSkipHW(t)
+	t.Cleanup(func() { c.Close() })
+	if err := c.ensureGEMVW4(); err != nil {
+		t.Fatal(err)
+	}
+	const N, K, M = 66, 224, 65
+	w := newW4Case(t, c, rand.New(rand.NewSource(11)), N, K, M)
+	nib := make([]uint8, N*K) // all -8
+	scales := make([]float32, N*PadK32(K)/W4a8GroupSize)
+	for i := range scales {
+		scales[i] = 0.01 + float32(i%97)*0.0005
+	}
+	rm, err := c.UploadW4A8(nib, scales, N, K)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(rm.Release)
+	w.rm = rm
+	for m := range M {
+		for k := range K {
+			w.act[m*rm.kp+k] = int8(127 - 255*(m&1)) // 127 or -128
+		}
+	}
+	ref := w.single(t, c)
+	for f, p := range w4FormPipes(t, c) {
+		if why := w4Grade(ref, w.multi(t, c, W4MultiTiled, p), M, N); why != "" {
+			t.Errorf("form %s: %s", f, why)
+		}
+	}
+}
+
+// Each adapter family gets the form measured fastest on it, and an adapter nobody has timed the integer dot and stack.
+func TestW4TiledFormFor(t *testing.T) {
+	stack := func(d wgsl.W4Dot) wgsl.W4TiledForm { return wgsl.W4TiledForm{Dot: d, Tree: wgsl.W4TreeStack} }
+	for _, tc := range []struct {
+		name    string
+		backend wgpu.BackendType
+		vendor  uint32
+		packed  bool
+		want    wgsl.W4TiledForm
+	}{
+		{"Metal, no vendor id", wgpu.BackendTypeMetal, 0, true, stack(wgsl.W4DotFloat)},
+		{"Intel, Vulkan", wgpu.BackendTypeVulkan, 0x8086, true, wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tree: wgsl.W4TreeNamed}},
+		{"AMD, Vulkan, untimed", wgpu.BackendTypeVulkan, 0x1002, true, stack(wgsl.W4DotPacked)},
+		{"unknown, no packed dot", wgpu.BackendTypeVulkan, 0xffff, false, stack(wgsl.W4DotUnpacked)},
+	} {
+		if got := w4TiledFormFor(tc.backend, tc.vendor, tc.packed); got != tc.want {
+			t.Errorf("%s: %s, want %s", tc.name, got, tc.want)
 		}
 	}
 }
@@ -258,6 +338,8 @@ var w4Defects = []struct {
 }
 
 // The planted defects of G-S12.4b-1a: each must fail its kernel's own bar on a ragged shape.
+//
+// The tiled kernel's shared text is edited in this adapter's own form; TestW4Tiled_treeDefects plants one in each tree.
 func TestW4Multi_plantedDefects(t *testing.T) {
 	c := newOrSkipHW(t)
 	t.Cleanup(func() { c.Close() }) // after the cases' own cleanups, which release their weights
@@ -292,5 +374,42 @@ func TestW4Multi_plantedDefects(t *testing.T) {
 			}
 			t.Logf("%s, %s: red (%s)", kind, d.name, why)
 		}
+	}
+}
+
+// Each tree with one sibling pair added in the wrong place must turn its comparison red: the sum is then the same terms in
+// another order, which is the error the bit comparison exists to catch.
+func TestW4Tiled_treeDefects(t *testing.T) {
+	c := newOrSkipHW(t)
+	t.Cleanup(func() { c.Close() })
+	if err := c.ensureGEMVW4(); err != nil {
+		t.Fatal(err)
+	}
+	const N, K, M = 70, 6144, 17
+	w := newW4Case(t, c, rand.New(rand.NewSource(13)), N, K, M)
+	ref := w.single(t, c)
+	for _, d := range []struct {
+		tree     wgsl.W4Tree
+		old, new string
+	}{
+		{wgsl.W4TreeStack, "let lane = reverseBits(leaf) >> 26u;", "let lane = leaf;"},
+		{wgsl.W4TreeNamed, "let lane = reverseBits(leaf) >> 26u;", "let lane = leaf;"},
+		{wgsl.W4TreeNamed, "f0 = l3r0 + f0;", "f0 = l2r0 + f0;"},
+	} {
+		f := wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tree: d.tree}
+		code := wgsl.MatmulTiledW4A8(f)
+		if strings.Count(code, d.old) != 1 {
+			t.Fatalf("%s: %q appears %d times, want 1", f, d.old, strings.Count(code, d.old))
+		}
+		sh, pl, layout, err := c.mkPipeline("w4-tree-defect", strings.Replace(code, d.old, d.new, 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		why := w4Grade(ref, w.multi(t, c, W4MultiTiled, tiledPipes{sh: sh, Pl: pl, Layout: layout}), M, N)
+		if why == "" {
+			t.Errorf("%s, %q: the comparison stayed green", f, d.new)
+			continue
+		}
+		t.Logf("%s, %q: red (%s)", f, d.new, why)
 	}
 }

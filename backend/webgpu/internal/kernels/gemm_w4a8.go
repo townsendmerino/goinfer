@@ -3,8 +3,6 @@
 package kernels
 
 import (
-	"fmt"
-
 	"github.com/townsendmerino/goinfer/backend/webgpu/internal/wgsl"
 
 	"github.com/oliverbestmann/webgpu/wgpu"
@@ -52,15 +50,31 @@ func (c *Context) w4MultiFor(M int) W4MultiKind {
 	return W4MultiTiled
 }
 
-// w4MultiSource is kind's shader at this context's dot4 flavour.
+// vendorIntel is the PCI vendor id WebGPU adapters report for Intel.
+const vendorIntel = 0x8086
+
+// w4TiledFormFor is the tiled int4 kernel's form for an adapter: the fastest one measured there. An adapter nobody has
+// timed gets the integer dot and the stack. The choice changes speed only: every form gives the same bits
+// (TestW4Multi_matchesSingleRow).
+func w4TiledFormFor(backend wgpu.BackendType, vendor uint32, packedDot bool) wgsl.W4TiledForm {
+	switch {
+	case backend == wgpu.BackendTypeMetal:
+		return wgsl.W4TiledForm{Dot: wgsl.W4DotFloat}
+	case vendor == vendorIntel:
+		return wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tree: wgsl.W4TreeNamed}
+	case packedDot:
+		return wgsl.W4TiledForm{Dot: wgsl.W4DotPacked}
+	}
+	return wgsl.W4TiledForm{}
+}
+
+// w4MultiSource is kind's shader for this context's adapter.
 func (c *Context) w4MultiSource(kind W4MultiKind) (code, label string) {
 	if kind == W4MultiRows {
 		return wgsl.GemmRowsW4A8ShaderWGSL, "gemmRowsW4A8"
 	}
-	if c.hasDP4A {
-		return fmt.Sprintf(wgsl.MatmulTiledW4A8KernelWGSL, wgsl.Dot4PackedWGSL), "matmulTiledW4A8DP4A"
-	}
-	return fmt.Sprintf(wgsl.MatmulTiledW4A8KernelWGSL, wgsl.Dot4UnpackedWGSL), "matmulTiledW4A8"
+	f := w4TiledFormFor(c.info.BackendType, c.info.VendorId, c.hasDP4A)
+	return wgsl.MatmulTiledW4A8(f), "matmulTiledW4A8-" + f.String()
 }
 
 // ensureW4Multi compiles both multi-row int4 kernels.
