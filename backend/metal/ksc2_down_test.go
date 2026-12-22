@@ -136,6 +136,7 @@ func ksc2Decode(t *testing.T, m *decoder.Model, a *metalResident, n int) [][]flo
 // GOINFER_HEAVY_TESTS=1, the 1.5B's Metal .giw, 32 greedy decode steps, every step's logits from a resident built with the
 // masked kernels against one built with KSC2_OLD_DOWN. Byte-equal.
 func TestKSC2_decodeIdentity(t *testing.T) {
+	t.Setenv("GOINFER_METAL_DECODE_LANE", "w4a8") // exercises W4A8 staged down-projection kernels
 	cases := []struct {
 		path string
 		opts decoder.Options
@@ -170,6 +171,7 @@ func TestKSC2_decodeIdentity(t *testing.T) {
 // 128 greedy decode tokens after a 32-token prompt, A B B A over 10 pairs after 2 warm runs each, each pair's start load
 // printed. A timed run: hold the timing lock (GOINFER_KSC2_TIMING=1).
 func TestKSC2_decodeSpeed(t *testing.T) {
+	t.Setenv("GOINFER_METAL_DECODE_LANE", "w4a8") // exercises W4A8 staged down-projection kernels
 	if os.Getenv("GOINFER_KSC2_TIMING") == "" {
 		t.Skip("set GOINFER_KSC2_TIMING=1 (a timed run under the timing lock)")
 	}

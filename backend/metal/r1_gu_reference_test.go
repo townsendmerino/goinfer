@@ -35,7 +35,7 @@ func TestR1_guReference(t *testing.T) {
 		t.Skipf("no fixture at %s", path)
 	}
 	// Lane OFF at load: the lane is toggled at runtime via r.decodeLaneW4F16 on this one model.
-	t.Setenv("GOINFER_METAL_DECODE_LANE", "")
+	t.Setenv("GOINFER_METAL_DECODE_LANE", "w4a8")
 
 	logf := func(format string, args ...any) {
 		t.Helper()

@@ -43,6 +43,8 @@ func TestMoE_assemblyVsDense(t *testing.T) {
 	if _, err := CreateSystemDefaultDevice(); err != nil {
 		t.Skipf("no metal device: %v", err)
 	}
+	// Pin W4A8 so the dense control runs the same int8-activation lane as the MoE arm (canUseF16Lane excludes MoE).
+	t.Setenv("GOINFER_METAL_DECODE_LANE", "w4a8")
 	w := genTinyWeights(rand.New(rand.NewSource(1234)))
 	moeDir, denseDir := t.TempDir(), t.TempDir()
 	writeMoEIdentical(t, moeDir, w)
