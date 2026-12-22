@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 )
@@ -49,9 +50,22 @@ func TestBenchPeerAudio_wavDurationAndWER(t *testing.T) {
 }
 
 func TestBenchPeerAudio_whisperAndChatAudioFakeServers(t *testing.T) {
+	var clockMu sync.Mutex
+	cur := time.Unix(1_700_000_000, 0)
+	nowFn := func() time.Time {
+		clockMu.Lock()
+		defer clockMu.Unlock()
+		return cur
+	}
+	advance := func(d time.Duration) {
+		clockMu.Lock()
+		cur = cur.Add(d)
+		clockMu.Unlock()
+	}
+
 	makeSrv := func(delay time.Duration, text string) *httptest.Server {
 		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			time.Sleep(delay)
+			advance(delay)
 			w.Header().Set("Content-Type", "application/json")
 			switch r.URL.Path {
 			case "/v1/audio/transcriptions":
@@ -77,19 +91,19 @@ func TestBenchPeerAudio_whisperAndChatAudioFakeServers(t *testing.T) {
 		{ID: "c2", Path: "c2.wav", Ref: "the quick brown fox", AudioSec: 1.0, WAV: wav},
 	}
 
-	wOpts := bpaOpts{Mode: "whisper", Backend: "metal", Language: "en"}
-	gRes := bpaMeasureEndpoint(gSrv.Client(), wOpts, "goinfer", gSrv.URL+"/v1/audio/transcriptions", clips, 0, time.Now(), nil)
-	pRes := bpaMeasureEndpoint(pSrv.Client(), wOpts, "whispercpp", pSrv.URL+"/v1/audio/transcriptions", clips, 0, time.Now(), nil)
+	wOpts := bpaOpts{Mode: "whisper", Backend: "metal", Language: "en", now: nowFn}
+	gRes := bpaMeasureEndpoint(gSrv.Client(), wOpts, "goinfer", gSrv.URL+"/v1/audio/transcriptions", clips, 0, nowFn(), nil)
+	pRes := bpaMeasureEndpoint(pSrv.Client(), wOpts, "whispercpp", pSrv.URL+"/v1/audio/transcriptions", clips, 0, nowFn(), nil)
 	if gRes.Error != "" || pRes.Error != "" {
 		t.Fatalf("whisper errors: g=%q p=%q", gRes.Error, pRes.Error)
 	}
-	if gRes.RTF <= pRes.RTF || gRes.WER == nil || *gRes.WER != 0.0 || pRes.WER == nil || *pRes.WER != 0.25 {
+	if gRes.RTF != 250.0 || pRes.RTF != 100.0 || gRes.WER == nil || *gRes.WER != 0.0 || pRes.WER == nil || *pRes.WER != 0.25 {
 		t.Fatalf("unexpected whisper results: g=%+v p=%+v", gRes, pRes)
 	}
 
-	cOpts := bpaOpts{Mode: "chat-audio", Backend: "metal"}
-	gChat := bpaMeasureEndpoint(gSrv.Client(), cOpts, "goinfer", gSrv.URL+"/v1/chat/completions", clips, 0, time.Now(), nil)
-	if gChat.Error != "" || gChat.RTF <= 0 || gChat.WER == nil || *gChat.WER != 0.0 {
+	cOpts := bpaOpts{Mode: "chat-audio", Backend: "metal", now: nowFn}
+	gChat := bpaMeasureEndpoint(gSrv.Client(), cOpts, "goinfer", gSrv.URL+"/v1/chat/completions", clips, 0, nowFn(), nil)
+	if gChat.Error != "" || gChat.RTF != 250.0 || gChat.WER == nil || *gChat.WER != 0.0 {
 		t.Fatalf("unexpected chat-audio result: %+v", gChat)
 	}
 }

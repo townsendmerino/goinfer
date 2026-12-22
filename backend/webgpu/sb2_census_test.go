@@ -148,7 +148,7 @@ func TestBackendAdmissionCensus_webgpu(t *testing.T) {
 		t.Fatalf("%v: the lines above (prefixed SB2WEBGPUCENSUS) are this architecture's census", err)
 	}
 	if len(diffs) > 0 {
-		t.Errorf("the webgpu admission census differs from %s in %d cell(s):\n%s", golden, len(diffs), strings.Join(diffs[:min(len(diffs), 30)], "\n"))
+		t.Errorf("the webgpu admission census differs from %s in %d cell(s):\n%s", golden, len(diffs), strings.Join(diffs, "\n"))
 	}
 }
 
@@ -255,7 +255,7 @@ func TestPlanAgreesWithLoad_webgpu(t *testing.T) {
 		return fit.PlanRequest{Ctx: 4096, KVF16: c.KVPrec == "f16", KVI8: c.KVPrec == "i8"}
 	})
 	if len(diffs) > 0 {
-		t.Errorf("Plan disagrees with the webgpu load in %d of %d cells:\n%s", len(diffs), cells, strings.Join(diffs[:min(len(diffs), 30)], "\n"))
+		t.Errorf("Plan disagrees with the webgpu load in %d of %d cells:\n%s", len(diffs), cells, strings.Join(diffs, "\n"))
 	}
 	t.Logf("%d cells: Plan and the webgpu load agree (%d with no CPU model)", cells, noModel)
 
@@ -495,7 +495,7 @@ func TestBackendSlotCensus_webgpu(t *testing.T) {
 		t.Fatalf("%v: the lines above (prefixed SB2WEBGPUSLOTCENSUS) are this architecture's slot census", err)
 	}
 	if len(diffs) > 0 {
-		t.Errorf("the webgpu slot census differs from %s in %d line(s):\n%s", golden, len(diffs), strings.Join(diffs[:min(len(diffs), 30)], "\n"))
+		t.Errorf("the webgpu slot census differs from %s in %d line(s):\n%s", golden, len(diffs), strings.Join(diffs, "\n"))
 	}
 }
 

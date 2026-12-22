@@ -152,7 +152,7 @@ func TestBackendAdmissionCensus_cuda(t *testing.T) {
 		t.Fatalf("%v: the lines above (prefixed SB2CUDACENSUS) are this architecture's census", err)
 	}
 	if len(diffs) > 0 {
-		t.Errorf("the cuda admission census differs from %s in %d cell(s):\n%s", golden, len(diffs), strings.Join(diffs[:min(len(diffs), 30)], "\n"))
+		t.Errorf("the cuda admission census differs from %s in %d cell(s):\n%s", golden, len(diffs), strings.Join(diffs, "\n"))
 	}
 }
 
@@ -841,7 +841,7 @@ func TestBackendMemoryCensus_cuda(t *testing.T) {
 		t.Fatalf("%v: the lines above (prefixed SB2CUDAMEMCENSUS) are this architecture's memory census", err)
 	}
 	if len(diffs) > 0 {
-		t.Errorf("the cuda memory census differs from %s in %d line(s):\n%s", golden, len(diffs), strings.Join(diffs[:min(len(diffs), 30)], "\n"))
+		t.Errorf("the cuda memory census differs from %s in %d line(s):\n%s", golden, len(diffs), strings.Join(diffs, "\n"))
 	}
 }
 

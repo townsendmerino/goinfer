@@ -268,7 +268,7 @@ func TestAdmissionCensus(t *testing.T) {
 		return
 	}
 	diffs := sb2Diff(strings.Split(strings.TrimSuffix(want, "\n"), "\n"), a)
-	t.Errorf("the admission census differs from the golden in %d cell(s):\n%s", len(diffs), strings.Join(diffs[:min(len(diffs), 30)], "\n"))
+	t.Errorf("the admission census differs from the golden in %d cell(s):\n%s", len(diffs), strings.Join(diffs, "\n"))
 }
 
 // sb2Key is a census line's cell: everything before its first decision field.

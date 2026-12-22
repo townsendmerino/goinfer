@@ -117,7 +117,7 @@ func Write(golden string, lines []string) error {
 }
 
 // Diff compares lines with golden, keyed by each line's first keyFields fields, and returns one entry per added, removed or
-// changed cell, sorted. A missing golden is an error.
+// changed cell, sorted. A missing golden is an error. Print every entry: added cells sort first, so a cap hides the changed ones.
 func Diff(golden string, lines []string, keyFields int) ([]string, error) {
 	b, err := readGz(golden)
 	if err != nil {
