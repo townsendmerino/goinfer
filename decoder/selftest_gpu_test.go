@@ -2,7 +2,10 @@ package decoder
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"math"
 	"os"
 	"path/filepath"
@@ -231,6 +234,116 @@ func TestGPUProbe_runsBeforeTheBuild(t *testing.T) {
 	if len(third) != 1 || third[0] || m3.resident == nil {
 		t.Errorf("with self-tests skipped the load built %v (want one model build, no fixture), resident attached %v", third, m3.resident != nil)
 	}
+}
+
+// A fixture declining during the startup self-test is ordinary (for example a Gated-DeltaNet fixture during an int8int8 Metal
+// probe) and is recorded in SelfTestResult.Note; it must not warn on stderr as if the caller's own model had declined. When
+// the caller's own model declines BuildResident, that warning must still fire.
+func TestGPUProbe_fixtureDeclinesAreSilentWhileModelDeclineWarns(t *testing.T) {
+	t.Cleanup(resetSelfTestCaches)
+	resetSelfTestCaches()
+
+	var mu sync.Mutex
+	var warns []string
+	SetLogger(slog.New(&warnCaptureHandler{mu: &mu, msgs: &warns}))
+	t.Cleanup(func() { SetLogger(nil) })
+
+	const name = "fake-quiet-probe-gpu"
+	probeMeasured[name] = true
+	t.Cleanup(func() { delete(probeMeasured, name) })
+
+	var declineCaller atomic.Bool
+	var seq []bool
+	RegisterBackend(name, func() (Backend, error) {
+		cpu, err := NewBackend("cpu")
+		if err != nil {
+			return nil, err
+		}
+		be := &fakeNamedResidency{name: name}
+		be.Backend = cpu
+		return &selectiveDeclineBuild{
+			orderedBuild:  &orderedBuild{fakeNamedResidency: be, seq: &seq, mu: &mu},
+			declineCaller: &declineCaller,
+		}, nil
+	})
+
+	m1, err := Load(tinyFixture(t), Options{Backend: name, Quant: "int4"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m1.Close()
+	if m1.resident == nil {
+		t.Fatalf("caller model did not go resident: %s", m1.ResidentDecline())
+	}
+	mu.Lock()
+	probeWarns := slices.Clone(warns)
+	mu.Unlock()
+	for _, w := range probeWarns {
+		if strings.Contains(w, "BuildResident declined") {
+			t.Errorf("self-test fixture decline leaked a BuildResident warning: %q", w)
+		}
+	}
+	selfTestMu.Lock()
+	rec := selfTestResults[name+"/int4"]
+	selfTestMu.Unlock()
+	if !strings.Contains(rec.Note, "did not go resident on "+name) {
+		t.Errorf("self-test record lost the fixture decline note: %+v", rec)
+	}
+
+	// Now decline the caller's own model (probe is cached; even uncached, noSelfTest is false on the caller's Load).
+	declineCaller.Store(true)
+	m2, err := Load(tinyFixture(t), Options{Backend: name, Quant: "int4"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m2.Close()
+	if m2.resident != nil {
+		t.Fatal("caller model stayed resident when BuildResident declined")
+	}
+	mu.Lock()
+	afterWarns := slices.Clone(warns[len(probeWarns):])
+	mu.Unlock()
+	hasDeclineWarn := false
+	for _, w := range afterWarns {
+		if strings.Contains(w, "BuildResident declined") && strings.Contains(w, "caller decline") {
+			hasDeclineWarn = true
+		}
+	}
+	if !hasDeclineWarn {
+		t.Errorf("caller model decline did not emit BuildResident warning; got %v", afterWarns)
+	}
+}
+
+type warnCaptureHandler struct {
+	mu   *sync.Mutex
+	msgs *[]string
+}
+
+func (h *warnCaptureHandler) Enabled(_ context.Context, l slog.Level) bool {
+	return l >= slog.LevelWarn
+}
+func (h *warnCaptureHandler) Handle(_ context.Context, r slog.Record) error {
+	h.mu.Lock()
+	*h.msgs = append(*h.msgs, r.Message)
+	h.mu.Unlock()
+	return nil
+}
+func (h *warnCaptureHandler) WithAttrs([]slog.Attr) slog.Handler { return h }
+func (h *warnCaptureHandler) WithGroup(string) slog.Handler      { return h }
+
+type selectiveDeclineBuild struct {
+	*orderedBuild
+	declineCaller *atomic.Bool
+}
+
+func (s *selectiveDeclineBuild) BuildResident(m *Model) (ResidentForward, bool, error) {
+	if m.opts.noSelfTest {
+		return nil, false, errors.New("fixture precision unsupported")
+	}
+	if s.declineCaller.Load() {
+		return nil, false, errors.New("caller decline")
+	}
+	return s.orderedBuild.BuildResident(m)
 }
 
 // orderedBuild records each build in order (true for a self-test fixture's) and declines the fixtures, so the probe reads skipped.
