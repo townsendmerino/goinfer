@@ -152,7 +152,7 @@ func metalStepInputs(m residentModel, plan metalCtxPlan) *stepInputs {
 	p := m.Program()
 	wanted := metalKVSlotsWanted(m)
 	in := &stepInputs{prog: p, H: H, V: V, I: I, nH: nH, moeStep: m.ResidentMoEStep(), recurrentStep: m.ResidentRecurrentStepOn(wanted),
-		gemma4Step: m.ResidentGemma4StepOn(wanted), q4k: m.Quant() == "q4k"}
+		gemma4Step: m.ResidentGemma4StepOn(wanted), q4k: usesQ4KLane(m)}
 	in.attnSink = m.BackendView().HasAttnSinks()
 	if mo, ok := m.BackendView().MoE(); ok {
 		n := metalMoESlotsFromEnv(m, plan)
@@ -1065,6 +1065,13 @@ func (r *resident) q4kStepGemv(e *Encoder, B int, segs []q4kSeg, bias, ax Buffer
 			e.Dispatch(r.pQ5KRows[B], stepRowsGrid(sg.rows), 256, sg.w, ax, o, uK, sg.uN, uLda, uLdo, bs, mode)
 		case "q6k":
 			e.Dispatch(r.pQ6KRows[B], sg.rows*32, 256, sg.w, ax, o, uK, sg.uN, uLda, uLdo, bs, mode)
+		case "q8_0":
+			e.Dispatch(r.pQ8_0Rows[B], sg.rows*32, 256, sg.w, ax, o, uK, sg.uN, uLda, uLdo, bs, mode)
+		case "nvfp4", "mxfp4":
+			isResid := len(resid) > 0 && resid[0]
+			for m := range B {
+				r.q4kNativeDenseDispatch(e, sg, isResid, bias, ax.At(m*lda*4), out.At((m*ldo+sg.off)*4), uK)
+			}
 		default:
 			e.Dispatch(r.pW8F32Rows[B], sg.rows*32, 256, sg.w, sg.s, ax, o, uK, sg.uN, uLda, uLdo, bs, mode)
 		}

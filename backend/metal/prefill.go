@@ -275,7 +275,7 @@ func (r *resident) ensurePrefill() {
 	}
 	if r.q4kLane {
 		r.pf.pKQ, r.pf.pRmsF32Out = map[kqTile]Pipeline{}, p("rmsnorm_f16_f32out")
-		for _, kind := range []string{"q4k", "q5k", "q6k", "int8"} {
+		for _, kind := range []string{"q4k", "q5k", "q6k", "q8_0", "int8"} {
 			for _, t := range [][2]int{{64, 64}, {32, 64}, {64, 32}, {32, 32}, {16, 32}} {
 				r.pf.pKQ[kqTile{kind, t[0], t[1]}] = p(fmt.Sprintf("gemm_kq_%s_m%dn%d", kind, t[0], t[1]))
 			}

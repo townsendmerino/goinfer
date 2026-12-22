@@ -3,7 +3,8 @@
 // tile, the same 32-k slabs staged once into threadgroup memory, the same MMA chain and epilogue; only the weight staging
 // differs. Each staged weight is the value the lane's decode kernels compute with, rounded once to half:
 //   KIND 0, Q4_K super-blocks (144 bytes): d*sc*q - dmin*m;  KIND 1, Q5_K (176 bytes): the same with q's fifth bit from qh;
-//   KIND 2, Q6_K in the lane's planes over the segment (q6kPlanarRow): d*sc*(q - 32);  KIND 3, int8 rows: q*scale (WS, f32 a row).
+//   KIND 2, Q6_K in the lane's planes over the segment (q6kPlanarRow): d*sc*(q - 32);  KIND 3, int8 rows: q*scale (WS, f32 a row);
+//   KIND 4, Q8_0 blocks (34 bytes per 32 weights): float(d)*float(qs[i]).
 // d*sc*q and dmin*m are exact in f32 (at most 22 significant bits), so the difference rounds once to f32, then to half:
 // TestGemmKQ_stagesDecodeWeights reads every staged weight back through the kernel. The output goes to columns
 // [coff, coff+N) of C, rows ldc halves apart, so a fused group's segments write one buffer. K % 256 == 0 for the block kinds.
@@ -49,6 +50,12 @@ inline void kq_stage8(device const uchar* W, device const float* WS, uint ncol, 
             const uint v = (((kl < 4 ? ql.x : ql.y) >> s8 >> shl) & 15u) | ((((kl < 4 ? qh.x : qh.y) >> s8 >> shh) & 3u) << 4u);
             p[kl*8] = half(dsc*float(int(v) - 32));
         }
+    } else if constexpr (KIND == 4u) {
+        const uint nb8 = K >> 5u, b8 = k0 >> 5u;
+        device const uchar* blk = W + ((ulong)ncol*nb8 + b8)*34ul;
+        const float d = float(as_type<half>(ushort(uint(blk[0]) | (uint(blk[1]) << 8u))));
+        device const char* q = (device const char*)(blk + 2u + uint(kb)*8u);
+        for (ushort kl = 0; kl < 8; kl++) p[kl*8] = half(float(q[kl]) * d);
     } else {
         const float sc = WS[ncol];
         const uint2 wd = *(device const uint2*)(W + (ulong)ncol*K + k0 + uint(kb)*8u);
@@ -134,4 +141,5 @@ KQ_TILES(0u, "q4k")
 KQ_TILES(1u, "q5k")
 KQ_TILES(2u, "q6k")
 KQ_TILES(3u, "int8")
+KQ_TILES(4u, "q8_0")
 

@@ -337,6 +337,7 @@ func writeRowsQ4KKernels(b *strings.Builder) {
 		fmt.Fprintf(b, "template [[host_name(\"mc3_gemv_w8_f32_rows%d\")]] kernel decltype(mc3_gemv_w8_f32_rows<%d>) mc3_gemv_w8_f32_rows<%d>;\n", B, B, B)
 		fmt.Fprintf(b, "template [[host_name(\"mc3_gemv_q5k_f32_rows%d\")]] kernel decltype(mc3_gemv_q5k_f32_rows<%d, %d>) mc3_gemv_q5k_f32_rows<%d, %d>;\n", B, B, stepRowsNR, B, stepRowsNR)
 		fmt.Fprintf(b, "template [[host_name(\"mc3_gemv_q6k_f32_rows%d\")]] kernel decltype(mc3_gemv_q6k_f32_rows<%d>) mc3_gemv_q6k_f32_rows<%d>;\n", B, B, B)
+		fmt.Fprintf(b, "template [[host_name(\"mc3_gemv_q8_0_f32_rows%d\")]] kernel decltype(mc3_gemv_q8_0_f32_rows<%d>) mc3_gemv_q8_0_f32_rows<%d>;\n", B, B, B)
 	}
 }
 
@@ -467,6 +468,35 @@ kernel void mc3_gemv_q6k_f32_rows(device const uchar* wq[[buffer(0)]], device co
             float4 a[8];
             q6k_lane_act(ax_rows + r*lda, b, n, l0, a);
             acc[r] += q6k_blk(wq, (ulong)N*NB, (ulong)row*NB + b, n, l0, a);
+        }
+    }
+    SA_ROWS_UNROLL for (uint r = 0u; r < B; r++) {
+        float s = simd_sum(acc[r]);
+        if (lane==0) {
+            device float* out = out_rows + r*ldo;
+            if (mode == 0u) out[row] = s;
+            else if (mode == 1u) out[row] = s + bias[row];
+            else out[row] += s;
+        }
+    }
+}
+template <uint B>
+kernel void mc3_gemv_q8_0_f32_rows(device const uchar* wq[[buffer(0)]], device const float* ax_rows[[buffer(1)]],
+    device float* out_rows[[buffer(2)]], constant uint& K[[buffer(3)]], constant uint& N[[buffer(4)]],
+    constant uint& lda[[buffer(5)]], constant uint& ldo[[buffer(6)]], device const float* bias[[buffer(7)]],
+    constant uint& mode[[buffer(8)]], uint tgid[[threadgroup_position_in_grid]],
+    uint sgid[[simdgroup_index_in_threadgroup]], uint lane[[thread_index_in_simdgroup]]) {
+#pragma clang fp reassociate(off)
+    uint row = tgid*8u + sgid;
+    if (row >= N) return;
+    const uint NB = K >> 5u, ix = lane >> 2u, sub = lane & 3u;
+    float acc[B];
+    SA_ROWS_UNROLL for (uint r = 0u; r < B; r++) acc[r] = 0.0f;
+    for (uint b = ix; b < NB; b += 8u) {
+        device const uchar* blk = wq + ((ulong)row*(ulong)NB + b)*34ul;
+        SA_ROWS_UNROLL for (uint r = 0u; r < B; r++) {
+            device const float4* a4 = (device const float4*)(ax_rows + r*lda + b*32u + sub*8u);
+            acc[r] += q8_0_blk(blk, sub, a4[0], a4[1]);
         }
     }
     SA_ROWS_UNROLL for (uint r = 0u; r < B; r++) {

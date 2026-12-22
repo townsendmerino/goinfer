@@ -1,8 +1,9 @@
 package kernels
 
 // NativeMoEMSL holds the slot-indexed MoE expert GEMVs over GGUF native low-bit blocks (Q2_0, MXFP4, NVFP4, IQ1_S,
-// IQ2_XXS, IQ2_XS, IQ2_S) for Inkling 2 under decoder.Options.NativeExperts, ported from backend/cuda/native_moe.cu.
-// Each format provides gemv_<stem>_moe (dst = s * acc) and gemv_<stem>_moe_wacc (dst += wgt[slot] * s * acc), where
+// IQ2_XXS, IQ2_XS, IQ2_S) for Inkling 2 under decoder.Options.NativeExperts, plus dense (non-MoE-indexed) f32-activation
+// GEMVs (gemv_<stem>_f32, _resid, _bias with scalar outScale) for NVFP4 and MXFP4 projections on the q4k lane.
+// Each MoE format provides gemv_<stem>_moe (dst = s * acc) and gemv_<stem>_moe_wacc (dst += wgt[slot] * s * acc), where
 // s = outScale[eid[slot]] and rows start at W + (idx[slot] * rowsPerExpert + row) * rowBytes.
 const NativeMoEMSL = `
 #include <metal_stdlib>
@@ -307,4 +308,83 @@ NATIVE_MOE_ENTRY(iq1s, FmtIQ1S)
 NATIVE_MOE_ENTRY(nvfp4, FmtNVFP4)
 NATIVE_MOE_ENTRY(mxfp4, FmtMXFP4)
 NATIVE_MOE_ENTRY(q2_0, FmtQ20)
+
+// Dense (non-MoE-indexed) f32-activation GEMV reusing the same block formats and lookup tables.
+// MODE: 0 = store (dst = acc * outScale), 1 = residual (dst += acc * outScale), 2 = bias (dst = acc * outScale + bias).
+template <typename F, uint MODE>
+inline void native_dense_gemv(device const uchar* W, device const float* a, device const uchar* tabs,
+                              device float* dst, device const float* bias, uint K, uint N, float outScale,
+                              threadgroup uchar* smem, uint tg, uint tid, uint tgs) {
+    F f;
+    f.load(smem, tabs, tid, tgs);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    uint row0 = tg * NATIVE_ROWS_PER_BLOCK + 2u * (tid >> 4u);
+    if (row0 >= N) return;
+    bool two = row0 + 1u < N;
+    uint h = tid & 15u;
+    uint Kblocks = K / F::ELEMS;
+    ulong rowBytes = ulong(Kblocks) * ulong(F::BYTES);
+    device const uchar* wr0 = W + ulong(row0) * rowBytes;
+    device const uchar* wr1 = two ? (wr0 + rowBytes) : wr0;
+    uint nUnits = Kblocks * F::UNITS;
+    float acc00 = 0.0f, acc01 = 0.0f, acc10 = 0.0f, acc11 = 0.0f;
+    for (uint u = h; u < nUnits; u += 16u) {
+        uint b = u / F::UNITS, sub = u % F::UNITS;
+        uint base = b * F::ELEMS + F::xoff(sub);
+        float xv[16];
+        for (uint i = 0u; i < F::LO; i++) xv[i] = a[base + i];
+        if (F::HI > 0u) {
+            for (uint i = 0u; i < F::LO; i++) xv[8u + i] = a[base + F::HI + i];
+        }
+        float2 v0 = f.dot(wr0 + ulong(b) * ulong(F::BYTES), sub, xv);
+        acc00 += v0.x;
+        acc01 += v0.y;
+        float2 v1 = f.dot(wr1 + ulong(b) * ulong(F::BYTES), sub, xv);
+        acc10 += v1.x;
+        acc11 += v1.y;
+    }
+    float acc0 = native_sum16(acc00 + acc01) * outScale;
+    float acc1 = native_sum16(acc10 + acc11) * outScale;
+    if (h == 0u) {
+        if constexpr (MODE == 0u) {
+            dst[row0] = acc0;
+            if (two) dst[row0 + 1u] = acc1;
+        } else if constexpr (MODE == 1u) {
+            dst[row0] += acc0;
+            if (two) dst[row0 + 1u] += acc1;
+        } else {
+            dst[row0] = acc0 + bias[row0];
+            if (two) dst[row0 + 1u] = acc1 + bias[row0 + 1u];
+        }
+    }
+}
+
+#define NATIVE_DENSE_ENTRY(STEM, FMT) \
+kernel void gemv_##STEM##_f32(device const uchar* W[[buffer(0)]], device const float* a[[buffer(1)]], \
+    device const uchar* tabs[[buffer(2)]], device float* dst[[buffer(3)]], \
+    constant uint& K[[buffer(4)]], constant uint& N[[buffer(5)]], constant float& outScale[[buffer(6)]], \
+    threadgroup uchar* smem[[threadgroup(0)]], \
+    uint tg[[threadgroup_position_in_grid]], uint tid[[thread_index_in_threadgroup]], \
+    uint tgs[[threads_per_threadgroup]]) { \
+    native_dense_gemv<FMT, 0u>(W, a, tabs, dst, nullptr, K, N, outScale, smem, tg, tid, tgs); \
+} \
+kernel void gemv_##STEM##_f32_resid(device const uchar* W[[buffer(0)]], device const float* a[[buffer(1)]], \
+    device const uchar* tabs[[buffer(2)]], device float* dst[[buffer(3)]], \
+    constant uint& K[[buffer(4)]], constant uint& N[[buffer(5)]], constant float& outScale[[buffer(6)]], \
+    threadgroup uchar* smem[[threadgroup(0)]], \
+    uint tg[[threadgroup_position_in_grid]], uint tid[[thread_index_in_threadgroup]], \
+    uint tgs[[threads_per_threadgroup]]) { \
+    native_dense_gemv<FMT, 1u>(W, a, tabs, dst, nullptr, K, N, outScale, smem, tg, tid, tgs); \
+} \
+kernel void gemv_##STEM##_f32_bias(device const uchar* W[[buffer(0)]], device const float* a[[buffer(1)]], \
+    device const uchar* tabs[[buffer(2)]], device float* dst[[buffer(3)]], \
+    constant uint& K[[buffer(4)]], constant uint& N[[buffer(5)]], constant float& outScale[[buffer(6)]], \
+    device const float* bias[[buffer(7)]], threadgroup uchar* smem[[threadgroup(0)]], \
+    uint tg[[threadgroup_position_in_grid]], uint tid[[thread_index_in_threadgroup]], \
+    uint tgs[[threads_per_threadgroup]]) { \
+    native_dense_gemv<FMT, 2u>(W, a, tabs, dst, bias, K, N, outScale, smem, tg, tid, tgs); \
+}
+
+NATIVE_DENSE_ENTRY(nvfp4, FmtNVFP4)
+NATIVE_DENSE_ENTRY(mxfp4, FmtMXFP4)
 `

@@ -38,16 +38,20 @@ type weightAlias struct {
 	tensors int   // int4 tensors wrapped in place
 	aliased int64 // int4 nibble bytes served from the mapping
 
-	int8Tensors int   // int8 matrices (the LM head, mixed-int8 layers) whose codes are wrapped in place
-	scaleBytes  int64 // f16 group-scale bytes served from the mapping
-	int8Bytes   int64 // int8 code bytes served from the mapping
-	q4kTensors  int   // Q4_K tensors/runs whose super-blocks are wrapped in place
-	q4kBytes    int64 // Q4_K super-block bytes served from the mapping
-	q5kTensors  int   // Q5_K tensors/runs whose super-blocks are wrapped in place
-	q5kBytes    int64 // Q5_K super-block bytes served from the mapping
-	copied      int   // eligible int4 tensors that were not in the mapping (heap-backed) and took the copy path
-	copiedB     int64
-	declined    int // in the mapping but not 16-byte-aligned, so copied
+	int8Tensors        int   // int8 matrices (the LM head, mixed-int8 layers) whose codes are wrapped in place
+	scaleBytes         int64 // f16 group-scale bytes served from the mapping
+	int8Bytes          int64 // int8 code bytes served from the mapping
+	q4kTensors         int   // Q4_K tensors/runs whose super-blocks are wrapped in place
+	q4kBytes           int64 // Q4_K super-block bytes served from the mapping
+	q5kTensors         int   // Q5_K tensors/runs whose super-blocks are wrapped in place
+	q5kBytes           int64 // Q5_K super-block bytes served from the mapping
+	q80Tensors         int   // Q8_0 tensors/runs whose blocks are wrapped in place
+	q80Bytes           int64 // Q8_0 block bytes served from the mapping
+	nativeDenseTensors int   // NVFP4/MXFP4 dense tensors/runs whose blocks are wrapped in place
+	nativeDenseBytes   int64 // NVFP4/MXFP4 dense block bytes served from the mapping
+	copied             int   // eligible int4 tensors that were not in the mapping (heap-backed) and took the copy path
+	copiedB            int64
+	declined           int // in the mapping but not 16-byte-aligned, so copied
 
 	groups      int   // fused groups (q|k|v, gate|up) wrapped as ONE buffer over their contiguous nibbles
 	groupBytes  int64 // nibble bytes those groups cover
@@ -538,10 +542,16 @@ func (a *weightAlias) summary() string {
 	if a.q5kBytes > 0 {
 		q4kPart += fmt.Sprintf(" + %.0f MB q5k (%d tensors)", float64(a.q5kBytes)/(1<<20), a.q5kTensors)
 	}
+	if a.q80Bytes > 0 {
+		q4kPart += fmt.Sprintf(" + %.0f MB q8_0 (%d tensors)", float64(a.q80Bytes)/(1<<20), a.q80Tensors)
+	}
+	if a.nativeDenseBytes > 0 {
+		q4kPart += fmt.Sprintf(" + %.0f MB native-fp4 (%d tensors)", float64(a.nativeDenseBytes)/(1<<20), a.nativeDenseTensors)
+	}
 	line := fmt.Sprintf("[metal] weights aliased from %s (GOINFER_METAL_ALIAS=0 to copy instead): %.0f MB bound in place, %.0f MB copied (anonymous) — "+
 		"%.0f MB int4 nibbles (%d single tensors + %d fused groups = %.0f MB) + %.0f MB int8 codes (%d matrices) + %.0f MB f16 scales%s; "+
 		"copied: %d heap-backed, %d unaligned, %d fused groups not adjacent, %d scale sets converted\n",
-		filepath.Base(a.sourcePath()), float64(a.aliased+a.int8Bytes+a.scaleBytes+a.q4kBytes+a.q5kBytes)/(1<<20), float64(a.copyB)/(1<<20),
+		filepath.Base(a.sourcePath()), float64(a.aliased+a.int8Bytes+a.scaleBytes+a.q4kBytes+a.q5kBytes+a.q80Bytes+a.nativeDenseBytes)/(1<<20), float64(a.copyB)/(1<<20),
 		float64(a.aliased)/(1<<20), a.tensors, a.groups, float64(a.groupBytes)/(1<<20), float64(a.int8Bytes)/(1<<20), a.int8Tensors,
 		float64(a.scaleBytes)/(1<<20), q4kPart, a.copied, a.declined, a.nonAdjacent, a.f16Converted)
 	if a.groups == 0 && a.nonAdjacent > 0 {
