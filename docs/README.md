@@ -22,6 +22,7 @@ This page is the map.
 | [quantization.md](quantization.md) | which quants goinfer stands behind, which it measured and refused, and where there is no evidence — reading a format is not endorsing it |
 | [how-inference-works.md](how-inference-works.md) | the same ground in ~2,300 words, anchored to specific source lines. The code map |
 | [webgpu-primer.md](webgpu-primer.md) | orientation for anyone touching `backend/webgpu/` |
+| [**integrations/**](integrations/) | step-by-step guides for coding agents: [Claude Code](integrations/claude-code.md), [opencode](integrations/opencode.md), [Codex CLI](integrations/codex.md), and [jevx and TypeSafe's SDKs](integrations/typesafe-jevx.md) |
 
 ## Current state — what is true of the engine now
 
