@@ -70,6 +70,12 @@ func lowBitDenseGGUF(t *testing.T, arch string) string {
 					for s := range 4 {
 						raw[b+s] = byte(0x28 + r.IntN(8))
 					}
+				case linalg.KindIQ1M:
+					d := []uint16{0x1800, 0x1C00, 0x2000}[r.IntN(3)]
+					raw[b+49] = (raw[b+49] & 0x0F) | byte((d&0x000F)<<4)
+					raw[b+51] = (raw[b+51] & 0x0F) | byte(d&0x00F0)
+					raw[b+53] = (raw[b+53] & 0x0F) | byte((d>>4)&0x00F0)
+					raw[b+55] = (raw[b+55] & 0x0F) | byte((d>>8)&0x00F0)
 				default:
 					binary.LittleEndian.PutUint16(raw[b:], []uint16{0x1800, 0x1C00, 0x2000}[r.IntN(3)])
 				}
