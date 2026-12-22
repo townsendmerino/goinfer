@@ -72,7 +72,8 @@ func cachedLoad(r probe.Reader, path, quant, kv string) (*Model, error) {
 		}
 		return nil, v.(error)
 	}
-	m, err := Load(path, Options{Backend: "cpu", Quant: quant, KVPrecision: kv})
+	knobs := Knobs{"GOINFER_METAL_DECODE_LANE": ""}
+	m, err := Load(path, Options{Backend: "cpu", Quant: quant, KVPrecision: kv, Knobs: &knobs})
 	if err != nil {
 		loadedModels.Store(key, err)
 		return nil, err

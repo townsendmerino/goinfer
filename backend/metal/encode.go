@@ -33,6 +33,7 @@ type w4f16Lane struct {
 	pQmvF16BiasExact, pQmvF16Resid Pipeline
 	pQmvF16Swiglu                  Pipeline
 	decodeLaneW4F16                bool
+	actQuantHazard                 string // decoder.ActivationQuantHazard reason for this model, "" when none
 	axF16, mxF16, cxF16            Buffer // half-typed activation buffers (QKV-in, gate/up-in, o-proj-in)
 }
 
@@ -327,6 +328,7 @@ func (r *resident) canUseF16Lane(l int) bool {
 // runs either on the f32-activation q4k lane or with every layer on the f16-activation W4F16 lane.
 func (r *resident) checkActQuantHazard(archName string) error {
 	why := decoder.ActivationQuantHazard(archName)
+	r.actQuantHazard = why
 	if why == "" || r.q4kLane {
 		return nil
 	}

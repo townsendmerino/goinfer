@@ -466,14 +466,39 @@ func TestW4F16QMV_residentDecodeLane(t *testing.T) {
 		if err := rOn.checkActQuantHazard("phi3"); err != nil {
 			t.Errorf("checkActQuantHazard(phi3) under W4F16 = %v, want nil", err)
 		}
+		// Runtime LoRA bind must be rejected on a hazard-bearing resident (LoRA disables W4F16 into W4A8).
+		if err := rOn.SetAdapter(make([]decoder.ResidentAdapterLayer, rOn.nL)); err == nil ||
+			!strings.Contains(err.Error(), "W4A8") || !strings.Contains(err.Error(), "Phi-3's activation outliers") {
+			t.Errorf("SetAdapter(non-nil) on phi3-tiny = %v, want W4A8/H2 rejection", err)
+		}
+		if rOn.loraLayers != nil {
+			t.Error("SetAdapter(non-nil) left r.loraLayers non-nil after rejection")
+		}
+		if err := rOn.SetAdapter(nil); err != nil {
+			t.Errorf("SetAdapter(nil) on phi3-tiny = %v, want nil", err)
+		}
 		rOn.decodeLaneW4F16 = false
 		if err := rOn.checkActQuantHazard("phi3"); err == nil || !strings.Contains(err.Error(), "Phi-3's activation outliers") {
 			t.Errorf("checkActQuantHazard(phi3) with W4F16 off = %v, want H2 error", err)
 		}
 		rOn.decodeLaneW4F16 = true
 
-		// Explicit GOINFER_METAL_DECODE_LANE=w4a8 must keep H2 enforced and decline Metal residency.
+		// End-to-end buildResident teardown path: Metal-layout phi3-tiny declined at Admit under w4a8 must also fail
+		// at finishLayerSteps/checkActQuantHazard when buildResident is called directly and cleanly unwind device allocations.
 		knobs := decoder.Knobs{"GOINFER_METAL_DECODE_LANE": "w4a8"}
+		mDeclined, err := decoder.Load(p, decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 64, Knobs: &knobs})
+		if err != nil {
+			t.Fatalf("phi3-tiny Metal-layout w4a8 load: %v", err)
+		}
+		defer mDeclined.Close()
+		if badRes, err := buildResident(mDeclined, metalCtxPlan{}); err == nil {
+			badRes.Close()
+			t.Fatal("buildResident(phi3-tiny, w4a8) succeeded, want checkActQuantHazard error")
+		} else if !strings.Contains(err.Error(), "cannot use W4F16 lane") || !strings.Contains(err.Error(), "Phi-3's activation outliers") {
+			t.Fatalf("buildResident(phi3-tiny, w4a8) error = %v, want checkActQuantHazard H2 error", err)
+		}
+
+		// Explicit GOINFER_METAL_DECODE_LANE=w4a8 must keep H2 enforced and decline Metal residency.
 		mOff, err := decoder.Load(p, decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 64, RequireBackend: true, Knobs: &knobs})
 		if err == nil {
 			dp := mOff.DecodePath()

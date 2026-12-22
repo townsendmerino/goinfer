@@ -58,8 +58,8 @@ func Admit(f AdmitFacts) Admission {
 	return ad
 }
 
-// admitActSafe reports whether the load's activations clear ActivationQuantHazard on backend key: W8A8 per-32 scales,
-// Metal's f32-activation q4k lane, or Metal's default f16-activation W4F16 int4 lane.
+// admitActSafe reports whether activations clear ActivationQuantHazard on backend key: W8A8 per-32 scales, Metal's
+// q4k lane, or Metal's default W4F16 int4 lane (plain dense; backend/metal enforces all-layer W4F16 at build time).
 func admitActSafe(f AdmitFacts, key string) bool {
 	if key == "metal" {
 		return f.QuantLabel == "q4k" || (f.QuantLabel == "int4" && f.ProjsInt4 && f.MetalW4F16)
