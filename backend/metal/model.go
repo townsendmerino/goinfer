@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"sync/atomic"
 	"unsafe"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
@@ -300,6 +301,7 @@ type resident struct {
 	pAttnGateHead                                                      Pipeline // head-wise attention output gate (delta_attn_gate_head)
 	pAttnGateSoftplus, pAttnGateSoftplusHead                           Pipeline // Laguna softplus attention output gate (element-wise / head-wise)
 	pGemvW8, pGemvW8Amax                                               Pipeline // int8 GEMV + fused block-argmax LM head
+	pW8Body, pW8BodyResid                                              Pipeline // per-row int8 GEMV (MTP drafter)
 	pCopyVec, pCopyU32                                                 Pipeline // copy_f32 (batched emb); copy_u32 (routing capture)
 	pLayerNorm, pActQuant                                              Pipeline // GPT-2 layernorm_quant, act_quant
 	pSABiasResid, pCoalBiasResid                                       Pipeline // biased residual GEMVs (o-proj, down-proj)
@@ -327,6 +329,9 @@ type resident struct {
 	shortConvState
 	mambaState
 	mlaState
+	specState
+
+	exactAttnDepth atomic.Int32 // non-zero while exact-attention scope suppresses split-KV attention_fa
 
 	// Model geometry and feature flags.
 	H, nL, nH, I, V     int

@@ -462,7 +462,7 @@ func (r *resident) attnFAFloor() int {
 // attnPlanFor is the plan a decode command buffer running at nKeys keys needs.
 func (r *resident) attnPlanFor(nKeys int) attnPlan {
 	p := attnPlan{f16Lane: r.decodeLaneW4F16}
-	if r.decodeAttnFA && r.attnFAPartial != (Buffer{}) && r.attnFANKV > 0 && nKeys >= r.attnFAFloor() {
+	if r.exactAttnDepth.Load() == 0 && r.decodeAttnFA && r.attnFAPartial != (Buffer{}) && r.attnFANKV > 0 && nKeys >= r.attnFAFloor() {
 		p.fa, p.nSplit = true, r.attnFASplitFor(nKeys, r.attnFANKV)
 	}
 	return p
@@ -473,7 +473,7 @@ func (r *resident) attnPlanFor(nKeys int) attnPlan {
 // tiling is fixed to 32 lanes x half4). Sinks, windows and the f32-KV twin are out of scope, for the reasons of
 // canUseF16Lane's family exclusions.
 func (r *resident) canUseAttnFA(l int) bool {
-	if !r.decodeAttnFA || r.attnFAPartial == (Buffer{}) {
+	if r.exactAttnDepth.Load() != 0 || !r.decodeAttnFA || r.attnFAPartial == (Buffer{}) {
 		return false
 	}
 	if r.sandwich || r.postOnly || r.parallelBlock || r.attnSink || r.kvI8 || r.kvF32 || r.attnSoftcap != 0 {
