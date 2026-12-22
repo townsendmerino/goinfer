@@ -2,16 +2,247 @@ package specdecode
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"slices"
 
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/decoder/resident"
 )
 
-// MTPSpecStats reports per-generation counters for RunMTPSpec.
+// MTPSpecOptions tunes GPU-resident k=1 (M=2) MTP speculative decoding.
+type MTPSpecOptions struct {
+	MaxTokens int
+	StopIDs   []int
+	OnRound   func(accepted int)
+	Emit      func([]int) bool
+}
+
+// MTPSpecStats reports per-generation counters for RunMTPSpec and MTPSpec.Generate.
 type MTPSpecStats struct {
 	Rounds   int
 	Drafted  int
 	Accepted int
+}
+
+// MTPSpecHost carries the narrow target-model operations MTPSpec needs to attach and run
+// a GPU-resident built-in MTP draft head without importing decoder.
+type MTPSpecHost struct {
+	Host           resident.DrafterHost
+	Fold           resident.RuntimeSubsystem // nil when target has no recurrent state
+	RD             resident.MTPDrafter
+	ArenaBytes     int64
+	Arch           *darch.Architecture
+	EOSIDs         []int
+	HasRecurrent   bool
+	RollbackSafe   func() bool
+	CheckPromptIDs func(prompt []int) error
+	CtxCap         func() int
+	Claim          func(ctx context.Context, prompt []int) (release func())
+	Commit         func(prompt, out []int, keep int)
+	EnterExact     func() func()
+	Embed          func(id int) []float32
+	FinalNorm      func(h []float32)
+	SeedAnchor     func(embs [][]float32, pos int) (int, error)
+	CanFastGreedy  bool
+	FastGreedy     func(emb []float32, pos int) (int, error)
+}
+
+// MTPSpec is an attached built-in GPU-resident MTP draft head ready to run lossless greedy
+// k=1 (M=2) batched-verify generations.
+type MTPSpec struct {
+	h MTPSpecHost
+}
+
+// NewMTPSpec wraps an already-prepared MTPSpecHost.
+func NewMTPSpec(h MTPSpecHost) *MTPSpec { return &MTPSpec{h: h} }
+
+// MTPSpecCapable reports whether rt can host a GPU-resident MTP head for arch.
+func MTPSpecCapable(rt resident.RuntimeSubsystem, arch *darch.Architecture, hasRecurrent bool) bool {
+	if rt == nil || arch == nil || arch.SlidingWindow > 0 {
+		return false
+	}
+	if !rt.MTPHostAvailable() || !rt.DrafterHostAvailable() {
+		return false
+	}
+	if hasRecurrent {
+		return rt.RecurrentSpecAvailable() && RecurrentArenaBytes(arch, 2) > 0
+	}
+	return true
+}
+
+// PrepareMTPAttach validates host capabilities, prepares the M=2 deferred-fold verify arena
+// on recurrent models, and attaches w onto rt when rd is nil.
+func PrepareMTPAttach(
+	rt resident.RuntimeSubsystem,
+	arch *darch.Architecture,
+	hasRecurrent bool,
+	conflict func() error,
+	rollbackOK func(resident.RuntimeSubsystem, int) bool,
+	w resident.MTPWeights,
+	rd resident.MTPDrafter,
+) (outRD resident.MTPDrafter, fold resident.RuntimeSubsystem, arena int64, err error) {
+	if rd == nil && conflict != nil {
+		if err := conflict(); err != nil {
+			return nil, nil, 0, err
+		}
+	}
+	if rd == nil && w == nil {
+		return nil, nil, 0, fmt.Errorf("specdecode: nil MTP weights")
+	}
+	if rt == nil || !rt.DrafterHostAvailable() || (rd == nil && !rt.MTPHostAvailable()) {
+		return nil, nil, 0, ErrUnsupported
+	}
+	if arch.SlidingWindow > 0 {
+		return nil, nil, 0, fmt.Errorf("specdecode: GPU MTP does not support sliding-window models")
+	}
+	if hasRecurrent {
+		arena = RecurrentArenaBytes(arch, 2)
+		if !rt.RecurrentSpecAvailable() || arena == 0 {
+			return nil, nil, 0, fmt.Errorf("specdecode: recurrent fold path does not serve this model")
+		}
+		if err := rt.PrepareRecurrentSpec(2); err != nil {
+			return nil, nil, 0, fmt.Errorf("specdecode: prepare recurrent verify arena for MTP: %w", err)
+		}
+		if rollbackOK != nil && !rollbackOK(rt, 2) {
+			return nil, nil, 0, fmt.Errorf("specdecode: resident fold path holds %d rows, need 2 for MTP verify", rt.RecurrentSpecRows())
+		}
+		fold = rt
+	}
+	if rd == nil {
+		rd, err = rt.AttachMTPDrafter(w)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+	}
+	return rd, fold, arena, nil
+}
+
+// Fold returns the recurrent fold subsystem bound to s, or nil on non-recurrent models.
+func (s *MTPSpec) Fold() resident.RuntimeSubsystem {
+	if s == nil {
+		return nil
+	}
+	return s.h.Fold
+}
+
+// DeviceBytes reports device memory allocated by the attached MTP head plus any M=2 fold arena.
+func (s *MTPSpec) DeviceBytes() int64 {
+	if s == nil || s.h.RD == nil {
+		return 0
+	}
+	return s.h.RD.DeviceBytes() + s.h.ArenaBytes
+}
+
+// ChannelEmit returns an Emit callback that streams token chunks to out until ctx is cancelled.
+func ChannelEmit(ctx context.Context, out chan<- int) func([]int) bool {
+	return func(ids []int) bool {
+		for _, id := range ids {
+			select {
+			case out <- id:
+			case <-ctx.Done():
+				return false
+			}
+		}
+		return true
+	}
+}
+
+// RunMTPStream runs s.Generate streaming chunks to out, populates stats, and returns the
+// generation error (falling back to ctx.Err() on cancellation).
+func RunMTPStream(ctx context.Context, s *MTPSpec, stats *SpecStats, prompt []int, maxTokens int, stopIDs []int, out chan<- int) error {
+	toks, st, err := s.Generate(ctx, prompt, MTPSpecOptions{MaxTokens: maxTokens, StopIDs: stopIDs, Emit: ChannelEmit(ctx, out)})
+	stats.Rounds, stats.Emitted, stats.Drafted, stats.Accepted, stats.Evaluated = st.Rounds, len(toks), st.Drafted, st.Accepted, st.Rounds+st.Accepted
+	if err != nil {
+		return err
+	}
+	return ctx.Err()
+}
+
+// ValidateStream checks preconditions for serving-shaped greedy MTP streaming before touching
+// any resident state.
+func (s *MTPSpec) ValidateStream(prompt []int, greedyUnconstrained, historyDependent bool) error {
+	if s == nil || !greedyUnconstrained || historyDependent {
+		return fmt.Errorf("specdecode.MTPSpec: greedy unconstrained only")
+	}
+	if (s.h.RollbackSafe != nil && !s.h.RollbackSafe()) || len(prompt) == 0 {
+		return fmt.Errorf("specdecode.MTPSpec: unsupported model or empty prompt")
+	}
+	return nil
+}
+
+// Generate runs lossless greedy k=1 (M=2) MTP speculative decoding on the attached target.
+func (s *MTPSpec) Generate(ctx context.Context, prompt []int, opt MTPSpecOptions) (out []int, stats MTPSpecStats, err error) {
+	if len(prompt) == 0 {
+		return nil, stats, fmt.Errorf("specdecode.MTPSpec: empty prompt")
+	}
+	if s.h.CheckPromptIDs != nil {
+		if err := s.h.CheckPromptIDs(prompt); err != nil {
+			return nil, stats, err
+		}
+	}
+	if s.h.CtxCap != nil {
+		if ctxCap := s.h.CtxCap(); ctxCap > 0 {
+			switch left := ctxCap - len(prompt); {
+			case left < 0:
+				return nil, stats, fmt.Errorf("specdecode.MTPSpec: prompt length %d exceeds context window %d", len(prompt), ctxCap)
+			case left == 0:
+				return nil, stats, nil
+			case opt.MaxTokens <= 0 || opt.MaxTokens > left:
+				opt.MaxTokens = left
+			}
+		}
+	}
+	if s.h.HasRecurrent && s.h.Fold == nil {
+		return nil, stats, fmt.Errorf("specdecode.MTPSpec: recurrent model needs RecurrentSpecAvailable (at least 2 rows)")
+	}
+	if s.h.Claim != nil {
+		release := s.h.Claim(ctx, prompt)
+		if release == nil {
+			return nil, stats, ErrResidentBusy
+		}
+		defer release()
+	}
+	if s.h.EnterExact != nil {
+		defer s.h.EnterExact()()
+	}
+	if s.h.Fold != nil {
+		defer s.h.Fold.DropFold()
+	}
+	if err := s.h.Host.SetBatchedCapture([]int{s.h.Arch.NumLayers - 1}); err != nil {
+		return nil, stats, err
+	}
+	defer func() { _ = s.h.Host.SetBatchedCapture(nil) }()
+	s.h.RD.Reset()
+
+	eos := make(map[int]bool, len(s.h.EOSIDs)+len(opt.StopIDs))
+	for _, id := range s.h.EOSIDs {
+		eos[id] = true
+	}
+	for _, id := range opt.StopIDs {
+		eos[id] = true
+	}
+	env := MTPSpecEnv{
+		Host: s.h.Host, RD: s.h.RD, Fold: s.h.Fold, HiddenDim: s.h.Arch.HiddenDim, MaxTokens: opt.MaxTokens,
+		EOS: eos, Embed: s.h.Embed, FinalNorm: s.h.FinalNorm, SeedAnchor: s.h.SeedAnchor,
+		CanFastGreedy: s.h.CanFastGreedy, FastGreedy: s.h.FastGreedy, CtxCap: s.h.CtxCap,
+		OnRound: opt.OnRound, Emit: opt.Emit,
+	}
+	out, stats, pos, completed, err := RunMTPSpec(ctx, env, prompt)
+	if err != nil || !completed {
+		return out, stats, err
+	}
+	if s.h.Fold != nil {
+		if err := s.h.Fold.FlushFold(); err != nil {
+			return out, stats, err
+		}
+	}
+	_ = s.h.Host.SetBatchedCapture(nil)
+	if s.h.Commit != nil {
+		keep := FinishMTPSpecTrailing(env, prompt, out, pos)
+		s.h.Commit(prompt, out, keep)
+	}
+	return out, stats, nil
 }
 
 // MTPSpecEnv carries the narrow host operations RunMTPSpec needs to drive a k=1 (M=2)
@@ -34,16 +265,17 @@ type MTPSpecEnv struct {
 }
 
 type mtpLoopState struct {
-	env    MTPSpecEnv
-	ctxCap int
-	out    []int
-	stats  MTPSpecStats
-	pos    int
-	curTok int
-	draft  int
-	vin    [2][]float32
-	stepE  [2][]float32
-	stepH  [2][]float32
+	env       MTPSpecEnv
+	ctxCap    int
+	out       []int
+	stats     MTPSpecStats
+	pos       int
+	curTok    int
+	draft     int
+	plainOnly bool
+	vin       [2][]float32
+	stepE     [2][]float32
+	stepH     [2][]float32
 }
 
 func (s *mtpLoopState) normRow(src []float32) []float32 {
@@ -55,6 +287,9 @@ func (s *mtpLoopState) normRow(src []float32) []float32 {
 }
 
 func (s *mtpLoopState) canVerify2() bool {
+	if s.plainOnly {
+		return false
+	}
 	if s.env.MaxTokens > 0 && s.env.MaxTokens-len(s.out) < 2 {
 		return false
 	}
@@ -65,10 +300,10 @@ func (s *mtpLoopState) atLimit() bool {
 	return (s.env.MaxTokens > 0 && len(s.out) >= s.env.MaxTokens) || (s.ctxCap > 0 && s.pos >= s.ctxCap)
 }
 
-func (s *mtpLoopState) singleStep() (emitted bool, err error) {
+func (s *mtpLoopState) singleStep() (cont, completed bool, err error) {
 	if s.env.Fold != nil {
 		if err := s.env.Fold.FlushFold(); err != nil {
-			return false, err
+			return false, false, err
 		}
 	}
 	var next int
@@ -82,15 +317,32 @@ func (s *mtpLoopState) singleStep() (emitted bool, err error) {
 		}
 	}
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	s.pos++
 	if s.env.EOS[next] {
-		return true, nil
+		return false, true, nil
 	}
 	s.out = append(s.out, next)
 	if s.env.Emit != nil && !s.env.Emit([]int{next}) {
-		return false, nil
+		return false, false, nil
+	}
+	s.curTok = next
+	return true, true, nil
+}
+
+func (s *mtpLoopState) finishPlain(ctx context.Context) (completed bool, err error) {
+	for !s.atLimit() {
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
+		cont, ok, err := s.singleStep()
+		if err != nil || !ok {
+			return false, err
+		}
+		if !cont {
+			return true, nil
+		}
 	}
 	return true, nil
 }
@@ -110,8 +362,12 @@ func (s *mtpLoopState) seedMTP(prompt []int, embs [][]float32) error {
 	}
 	mtpEmbs[len(prompt)-1] = s.env.Embed(s.curTok)
 	mtpHids[len(prompt)-1] = s.normRow(seedCap[(len(prompt)-1)*hidden : len(prompt)*hidden])
-	var err error
-	s.draft, err = s.env.RD.StepArgmax(mtpEmbs, mtpHids, 0)
+	draft, err := s.env.RD.StepArgmax(mtpEmbs, mtpHids, 0)
+	if errors.Is(err, resident.ErrMTPSpanLimit) {
+		s.plainOnly = true
+		return nil
+	}
+	s.draft = draft
 	return err
 }
 
@@ -122,8 +378,6 @@ func (s *mtpLoopState) fold(n int) error {
 	return s.env.Fold.FoldVerified(n)
 }
 
-// runRound executes one M=2 target verify and schedules the next MTP draft step.
-// cont is false when generation stopped normally; completed is false on early consumer stop.
 func (s *mtpLoopState) runRound() (cont, completed bool, err error) {
 	s.vin[0] = s.env.Embed(s.curTok)
 	s.vin[1] = s.env.Embed(s.draft)
@@ -175,10 +429,15 @@ func (s *mtpLoopState) finishReject(next int, r0 []float32) (cont, completed boo
 	}
 	s.stepE[0] = s.env.Embed(s.curTok)
 	s.stepH[0] = s.normRow(r0)
-	s.draft, err = s.env.RD.StepArgmax(s.stepE[:1], s.stepH[:1], s.pos-1)
+	draft, err := s.env.RD.StepArgmax(s.stepE[:1], s.stepH[:1], s.pos-1)
+	if errors.Is(err, resident.ErrMTPSpanLimit) {
+		s.plainOnly = true
+		return true, true, nil
+	}
 	if err != nil {
 		return false, false, err
 	}
+	s.draft = draft
 	return true, true, nil
 }
 
@@ -224,10 +483,15 @@ func (s *mtpLoopState) finishAccept(bonus int, r0, r1 []float32) (cont, complete
 	s.stepE[1] = s.env.Embed(bonus)
 	s.stepH[0] = s.normRow(r0)
 	s.stepH[1] = s.normRow(r1)
-	s.draft, err = s.env.RD.StepArgmax(s.stepE[:2], s.stepH[:2], s.pos-2)
+	draft, err := s.env.RD.StepArgmax(s.stepE[:2], s.stepH[:2], s.pos-2)
+	if errors.Is(err, resident.ErrMTPSpanLimit) {
+		s.plainOnly = true
+		return true, true, nil
+	}
 	if err != nil {
 		return false, false, err
 	}
+	s.draft = draft
 	return true, true, nil
 }
 
@@ -245,7 +509,11 @@ func RunMTPSpec(ctx context.Context, env MTPSpecEnv, prompt []int) (out []int, s
 	if err != nil {
 		return nil, stats, 0, false, err
 	}
-	s := mtpLoopState{env: env, ctxCap: env.CtxCap(), pos: len(prompt), curTok: curTok}
+	ctxCap := 0
+	if env.CtxCap != nil {
+		ctxCap = env.CtxCap()
+	}
+	s := mtpLoopState{env: env, ctxCap: ctxCap, pos: len(prompt), curTok: curTok}
 	if env.EOS[curTok] {
 		return s.out, s.stats, s.pos, false, nil
 	}
@@ -257,11 +525,8 @@ func RunMTPSpec(ctx context.Context, env MTPSpecEnv, prompt []int) (out []int, s
 		return s.out, s.stats, s.pos, true, nil
 	}
 	if !s.canVerify2() {
-		if err := ctx.Err(); err != nil {
-			return s.out, s.stats, s.pos, false, err
-		}
-		ok, err := s.singleStep()
-		return s.out, s.stats, s.pos, ok && err == nil, err
+		ok, err := s.finishPlain(ctx)
+		return s.out, s.stats, s.pos, ok, err
 	}
 	if err := s.seedMTP(prompt, embs); err != nil {
 		return s.out, s.stats, s.pos, false, err
@@ -271,8 +536,8 @@ func RunMTPSpec(ctx context.Context, env MTPSpecEnv, prompt []int) (out []int, s
 			return s.out, s.stats, s.pos, false, err
 		}
 		if !s.canVerify2() {
-			ok, err := s.singleStep()
-			return s.out, s.stats, s.pos, ok && err == nil, err
+			ok, err := s.finishPlain(ctx)
+			return s.out, s.stats, s.pos, ok, err
 		}
 		cont, ok, err := s.runRound()
 		if err != nil || !ok {
@@ -293,7 +558,10 @@ func FinishMTPSpecTrailing(env MTPSpecEnv, prompt, out []int, pos int) int {
 		return keep
 	}
 	keep = max(0, pos-len(prompt))
-	ctxCap := env.CtxCap()
+	ctxCap := 0
+	if env.CtxCap != nil {
+		ctxCap = env.CtxCap()
+	}
 	if len(prompt)+len(out) == pos+1 && (ctxCap <= 0 || pos < ctxCap) {
 		emb := env.Embed(out[len(out)-1])
 		var e error

@@ -928,6 +928,7 @@ func (r *cudaResident) Close() error {
 		}
 		r.layers = nil
 		r.kc, r.vc = nil, nil
+		r.verifyScrBuf, r.verifyScrElems = Buffer{}, 0
 		return nil
 	}
 	<-r.ackCh

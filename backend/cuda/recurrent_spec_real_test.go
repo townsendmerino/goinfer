@@ -624,36 +624,36 @@ func TestCUDAMTP_tier1ABBA(t *testing.T) {
 	testgate.RequireHeavy(t)
 	requireCUDADevice(t)
 
-	modelPath := os.Getenv("OX3A_MODEL")
+	modelPath := os.Getenv("MTP_BENCH_MODEL")
 	if modelPath == "" {
 		modelPath = os.ExpandEnv("$HOME/models/qwen3.5-0.8b")
 	}
-	mtpDir := os.Getenv("OX3A_MTP_DIR")
+	mtpDir := os.Getenv("MTP_BENCH_MTP_DIR")
 	if mtpDir == "" {
 		mtpDir = modelPath
 	}
-	quant := os.Getenv("OX3A_QUANT")
+	quant := os.Getenv("MTP_BENCH_QUANT")
 	if quant == "" {
 		quant = "int4"
 	}
-	kvPrec := os.Getenv("OX3A_KV")
+	kvPrec := os.Getenv("MTP_BENCH_KV")
 	if kvPrec == "" {
 		kvPrec = "f16"
 	}
 	ctxCap := 4096
-	if s := os.Getenv("OX3A_CTX"); s != "" {
+	if s := os.Getenv("MTP_BENCH_CTX"); s != "" {
 		if v, err := strconv.Atoi(s); err == nil && v > 0 {
 			ctxCap = v
 		}
 	}
 	maxNew := 192
-	if s := os.Getenv("OX3A_MAX_TOKENS"); s != "" {
+	if s := os.Getenv("MTP_BENCH_MAX_TOKENS"); s != "" {
 		if v, err := strconv.Atoi(s); err == nil && v > 0 {
 			maxNew = v
 		}
 	}
 	pairs := 10
-	if s := os.Getenv("OX3A_PAIRS"); s != "" {
+	if s := os.Getenv("MTP_BENCH_PAIRS"); s != "" {
 		if v, err := strconv.Atoi(s); err == nil && v > 0 {
 			pairs = v
 		}
@@ -723,11 +723,19 @@ func TestCUDAMTP_tier1ABBA(t *testing.T) {
 			var n int
 			var first, end time.Time
 			if useMTP {
-				out, st, f, err := spec.GenerateFirstTokenForTest(context.Background(), ids, decoder.MTPSpecOptions{MaxTokens: maxNew})
+				out, st, err := spec.Generate(context.Background(), ids, decoder.MTPSpecOptions{
+					MaxTokens: maxNew,
+					Emit: func([]int) bool {
+						if first.IsZero() {
+							first = time.Now()
+						}
+						return true
+					},
+				})
 				if err != nil {
 					t.Fatalf("MTP Generate: %v", err)
 				}
-				n, first, end = len(out), f, time.Now()
+				n, end = len(out), time.Now()
 				outs = append(outs, out)
 				totDrafted += st.Drafted
 				totAccepted += st.Accepted
@@ -768,12 +776,12 @@ func TestCUDAMTP_tier1ABBA(t *testing.T) {
 		}
 	}
 	freeAfterWarm, _, _ := r.dev.Context().MemInfo()
-	t.Logf("OX3a config: model=%s quant=%s kv=%s ctx=%d max_tokens=%d prompts=%d (lens=%d,%d)",
+	t.Logf("cuda mtp bench config: model=%s quant=%s kv=%s ctx=%d max_tokens=%d prompts=%d (lens=%d,%d)",
 		modelPath, quant, kvPrec, ctxCap, maxNew, len(prompts), len(prompts[0]), len(prompts[1]))
-	t.Logf("OX3a VRAM: total=%.1f MiB free_before_mtp=%.1f MiB free_after_attach=%.1f MiB free_after_warmup=%.1f MiB device_bytes=%.2f MiB (delta_total=%.1f MiB)",
+	t.Logf("cuda mtp bench VRAM: total=%.1f MiB free_before_mtp=%.1f MiB free_after_attach=%.1f MiB free_after_warmup=%.1f MiB device_bytes=%.2f MiB (delta_total=%.1f MiB)",
 		mib(int64(totalVRAM)), mib(int64(freeBefore)), mib(int64(freeAfterAttach)), mib(int64(freeAfterWarm)),
 		mib(spec.DeviceBytes()), mib(int64(freeBefore)-int64(freeAfterWarm)))
-	t.Logf("OX3a warmup parity PASS: rounds=%d drafted=%d accepted=%d accept_rate=%.1f%%",
+	t.Logf("cuda mtp warmup parity PASS: rounds=%d drafted=%d accepted=%d accept_rate=%.1f%%",
 		wRounds, wDraft, wAcc, 100*float64(wAcc)/float64(max(1, wDraft)))
 
 	var ratios []float64
@@ -826,8 +834,7 @@ func TestCUDAMTP_tier1ABBA(t *testing.T) {
 	case med >= 1.01:
 		verdict = "AMBIGUOUS -> PARK ([1.01x, 1.05x) or < 9/10 pairs)"
 	}
-	t.Logf("OX3a SUMMARY: median=%.4fx (IQR %.4fx..%.4fx) wins=%d/%d accept=%d/%d (%.1f%%, %.2f tok/round) -> %s",
-		med, q1, q3, wins, pairs, sumAcc, sumDraft, accRate, float64(sumRounds+sumAcc)/float64(max(1, sumRounds)), verdict)
-	fmt.Printf("OX3A_VERDICT model=%s quant=%s kv=%s median=%.4fx wins=%d/%d accept=%.1f%% vram_delta_mib=%.1f verdict=%q\n",
-		filepath.Base(modelPath), quant, kvPrec, med, wins, pairs, accRate, mib(int64(freeBefore)-int64(freeAfterWarm)), verdict)
+	t.Logf("cuda mtp summary: model=%s quant=%s kv=%s median=%.4fx (IQR %.4fx..%.4fx) wins=%d/%d accept=%d/%d (%.1f%%, %.2f tok/round) vram_delta=%.1f MiB -> %s",
+		filepath.Base(modelPath), quant, kvPrec, med, q1, q3, wins, pairs, sumAcc, sumDraft, accRate,
+		float64(sumRounds+sumAcc)/float64(max(1, sumRounds)), mib(int64(freeBefore)-int64(freeAfterWarm)), verdict)
 }

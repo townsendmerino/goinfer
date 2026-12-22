@@ -23,7 +23,7 @@ func (s *server) routeThink(lm *loadedModel, gr *genRequest, tm *chat.Template, 
 }
 
 func (s *server) applyBudget(lm *loadedModel, gr *genRequest, tm *chat.Template, turns []chat.Turn, ts thinkSettings) {
-	if !tm.ThinkingPossible() || gr.masker != nil || lm.spec || lm.blockSpec != nil || lm.tk == nil {
+	if !tm.ThinkingPossible() || gr.masker != nil || lm.spec || lm.blockSpec != nil || lm.mtpSpec != nil || lm.tk == nil {
 		return
 	}
 	limit, ok := resolveBudget(s.cfg.reasoningBudgetFlag(), ts.Budget, gr.maxTokens)

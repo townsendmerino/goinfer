@@ -81,6 +81,40 @@ func (d *DFlash) EmbedDraft(id int, dst []float32) {
 	d.embed.Row(id, dst)
 }
 
+// EmbedBlockWith builds the trunk's block input for ids, using the drafter's own embedding
+// when present and fallback otherwise.
+func (d *DFlash) EmbedBlockWith(ids []int, fallback func([]int) [][]float32) [][]float32 {
+	d.mustHoldWeights()
+	if !HasOwnEmbed(d) {
+		return fallback(ids)
+	}
+	rows := make([][]float32, len(ids))
+	for i, id := range ids {
+		rows[i] = make([]float32, HiddenDim(&d.BlockTrunk))
+		d.EmbedDraft(id, rows[i])
+	}
+	return rows
+}
+
+// DraftIDsWith turns the trunk's block output rows into target token ids, using the drafter's
+// own reduced-vocab head when present and fallbackLogits otherwise.
+func (d *DFlash) DraftIDsWith(be func() cpuengine.Backend, rows [][]float32, fallbackLogits func([]float32) []float32) []int {
+	d.mustHoldWeights()
+	out := make([]int, len(rows))
+	var b cpuengine.Backend
+	if d.HasOwnHead() {
+		b = be()
+	}
+	for i, h := range rows {
+		if d.HasOwnHead() {
+			out[i] = d.DraftTokenID(b, h)
+		} else {
+			out[i] = sampling.Argmax(fallbackLogits(h))
+		}
+	}
+	return out
+}
+
 // BlockTrunk is the non-causal block trunk shared by DFlash and DSpark, which compute it identically: hidden_norm(fc(ctx)),
 // rotary, N layers, norm; attention is non-causal (is_causal=False) with K/V from concat(raw fused context, block); q
 // takes cos[..., -q_len:, :] while k takes the full cos. What differs lives in the enclosing type: DFlash borrows the

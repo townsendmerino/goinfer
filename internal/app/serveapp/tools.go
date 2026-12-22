@@ -209,7 +209,7 @@ func constrainToolUnion(lm *loadedModel, gr *genRequest, mode string, tools []ch
 }
 
 func armLazy(lm *loadedModel, gr *genRequest, lazy *constrain.LazyMasker) {
-	if lm.spec || lm.blockSpec != nil {
+	if lm.spec || lm.blockSpec != nil || lm.mtpSpec != nil {
 		gr.lazy = lazy
 		return
 	}

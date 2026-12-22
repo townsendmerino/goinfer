@@ -13,8 +13,6 @@ type (
 	KVPoolDetail              = resident.KVPoolDetail
 	KVSnapshotInfo            = resident.KVSnapshotInfo
 	KVSnapshotStats           = resident.KVSnapshotStats
-	MTPGeometry               = resident.MTPGeometry
-	MTPLayerWeights           = resident.MTPLayerWeights
 	PrefillTailExact          = resident.PrefillTailExact
 	ResidentBatchDraw         = resident.BatchDraw
 	ResidentBatchOut          = resident.BatchOut
@@ -26,8 +24,6 @@ type (
 	ResidentForward           = resident.Forward
 	ResidentKVSnapshot        = resident.KVSnapshot
 	ResidentKVSubsystem       = resident.KVSubsystem
-	ResidentMTPDrafter        = resident.MTPDrafter
-	ResidentMTPWeights        = resident.MTPWeights
 	ResidentPrefillSubsystem  = resident.PrefillSubsystem
 	ResidentRaggedOut         = resident.RaggedOut
 	ResidentRaggedPrefill     = resident.RaggedPrefill

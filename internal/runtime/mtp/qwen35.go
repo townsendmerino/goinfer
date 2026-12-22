@@ -57,14 +57,72 @@ type Qwen35Weights struct {
 	NormEps float64
 }
 
-// Close releases the underlying mmap'd safetensors file(s).
+// Close releases the underlying mmap'd safetensors file(s) and drops host weight references.
 func (w *Qwen35Weights) Close() error {
-	if w == nil || w.st == nil {
+	if w == nil {
 		return nil
 	}
-	err := w.st.Close()
-	w.st = nil
+	var err error
+	if w.st != nil {
+		err = w.st.Close()
+		w.st = nil
+	}
+	w.PreFCNormEmb, w.PreFCNormHidden = nil, nil
+	w.FC = linalg.WeightMat{}
+	w.InputNorm, w.QNorm, w.KNorm, w.PostAttnNorm, w.Norm = nil, nil, nil, nil, nil
+	w.QProj, w.KProj, w.VProj, w.OProj = linalg.WeightMat{}, linalg.WeightMat{}, linalg.WeightMat{}, linalg.WeightMat{}
+	w.GateProj, w.UpProj, w.DownProj = linalg.WeightMat{}, linalg.WeightMat{}, linalg.WeightMat{}
 	return err
+}
+
+// EstimateResidentBytes inspects the safetensors header in dir without reading tensor payloads
+// and returns conservative device-memory estimates (fixed weights + chunk scratch + recurrent
+// M=2 fold arena headroom, and KV bytes per position) for GPU-resident Qwen3.5 MTP attachment.
+func EstimateResidentBytes(dir string) (fixedBytes, kvBytesPerPos int64, ok bool) {
+	st, err := openSafetensors(dir)
+	if err != nil {
+		return 0, 0, false
+	}
+	defer st.Close()
+	fc, err := st.Tensor("mtp.fc.weight")
+	if err != nil || len(fc.Shape) != 2 {
+		return 0, 0, false
+	}
+	h := int64(fc.Shape[0])
+	qDim, kvDim, inter := h, h, h
+	var weightBytes int64
+	addMat := func(name string) (rows, cols int64, found bool) {
+		t, e := st.Tensor(name)
+		if e != nil || len(t.Shape) != 2 {
+			return 0, 0, false
+		}
+		r, c := int64(t.Shape[0]), int64(t.Shape[1])
+		// Packed int8 W8A8 weights (~1 B/elem) plus f32 row scales.
+		weightBytes += r*c + r*4
+		return r, c, true
+	}
+	addMat("mtp.fc.weight")
+	const lp = "mtp.layers.0."
+	addMat(lp + "self_attn.q_proj.weight")
+	if r, _, ok := addMat(lp + "self_attn.k_proj.weight"); ok {
+		kvDim = r
+	}
+	addMat(lp + "self_attn.v_proj.weight")
+	if _, c, ok := addMat(lp + "self_attn.o_proj.weight"); ok {
+		qDim = c
+	}
+	if r, _, ok := addMat(lp + "mlp.gate_proj.weight"); ok {
+		inter = r
+	}
+	addMat(lp + "mlp.up_proj.weight")
+	addMat(lp + "mlp.down_proj.weight")
+	// Norms + RoPE tables + 64-row chunk scratch + M=2 recurrent verify arena headroom.
+	const chunkRows = 64
+	const arenaHeadroom = 24 << 20
+	scratchBytes := chunkRows * (4*(3*h+5*qDim+2*kvDim+2*inter) + (4*h + qDim + inter))
+	fixedBytes = weightBytes + 6*h*4 + scratchBytes + arenaHeadroom
+	kvBytesPerPos = 2 * kvDim * 4 // conservative f32 K+V per position
+	return fixedBytes, kvBytesPerPos, true
 }
 
 // Compile-time check that Qwen35Weights satisfies resident.MTPWeights.

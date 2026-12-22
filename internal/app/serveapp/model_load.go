@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -121,6 +122,7 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 	// prices it, and the attach streams its matrices from the file, so the host never holds the drafter beside the target's
 	// load. Opened once and reused at the attach call site, so pricing and the actual attach see the same weights.
 	var drafter *decoder.DFlashDrafter
+	var mtpHead *mtp.Head
 	// loaded is set just before the one successful return. Until then every native this function opened is closed on
 	// the way out: an admin or web load that fails a post-load check would otherwise keep the weights, the mapping and
 	// the device memory with no owner (purego installs no finalizers).
@@ -136,6 +138,9 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 		if drafter != nil {
 			_ = drafter.Close()
 		}
+		if mtpHead != nil {
+			_ = mtpHead.Close()
+		}
 	}()
 	if cfg.drafter != "" {
 		var derr error
@@ -147,6 +152,11 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 		// see Options.ExtraResidentKVPerPosition for why this is a rate, not a total, and who multiplies it by what.
 		opts.ExtraResidentKVPerPosition = decoder.DrafterKVBytesPerPosition(drafter)
 		opts.Drafter = true // decoder.ResolveKV: auto is f32 on CUDA beside a drafter, and an explicit f16 refuses
+	} else if cfg.spec == "mtp" {
+		if fixed, kvPerPos, ok := mtp.EstimateResidentBytes(spec.path); ok {
+			opts.ExtraResidentBytes += fixed
+			opts.ExtraResidentKVPerPosition += kvPerPos
+		}
 	}
 	// A CUDA vision tower loads after this model and claims VRAM too (tower_reserve.go): price it the same way, so the KV plan leaves room for it.
 	opts.ExtraResidentBytes += towerReserve(cfg, spec.path)
@@ -203,22 +213,9 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 			return nil, fmt.Errorf("--spec ngram: %w", err)
 		}
 	}
-	if lm.blockSpec == nil && (cfg.spec == "mtp" || cfg.spec == "ngram") {
-		if fi, statErr := os.Stat(spec.path); statErr == nil && fi.IsDir() {
-			if head, mtpErr := mtp.Open(spec.path, model.Weights().Arch); mtpErr == nil {
-				lm.mtpHead = head
-				log.Printf("mtp: attached built-in %s draft head for %q", head.Kind(), name)
-				if model.ResidentActive() && decoder.MTPSpecCapable(model) {
-					if rw := head.ResidentWeights(); rw != nil {
-						if ms, msErr := decoder.NewMTPSpec(model, rw); msErr == nil {
-							lm.mtpSpec = ms
-							log.Printf("mtp: uploaded GPU-resident k=1 MTP head for %q (%.1f MiB)", name, float64(ms.DeviceBytes())/(1<<20))
-						} else {
-							log.Printf("mtp: GPU-resident MTP declined for %q: %v", name, msErr)
-						}
-					}
-				}
-			}
+	if cfg.spec == "mtp" {
+		if err := attachMTPHead(lm, spec.path, &mtpHead); err != nil {
+			return nil, err
 		}
 	}
 	lm.decideSpec(cfg.spec == "ngram")
@@ -280,6 +277,49 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 	lm.residence.reload = func(ctx context.Context) (*loadedModel, error) { return loadDecoder(ctx, spec, cfg) }
 	loaded = true
 	return lm, nil
+}
+
+// attachMTPHead opens the checkpoint's built-in mtp.* draft head and uploads it to the resident
+// GPU when lm.model is resident (releasing the host weights right after upload), or retains the
+// host head for CPU MTP speculation. Returns an error rather than silently degrading to plain decode.
+func attachMTPHead(lm *loadedModel, dir string, mtpHead **mtp.Head) error {
+	model, name := lm.model, lm.name
+	if err := model.SpecDecodeConflict(); err != nil {
+		return fmt.Errorf("--spec mtp: %w", err)
+	}
+	fi, statErr := os.Stat(dir)
+	if statErr != nil || !fi.IsDir() {
+		return fmt.Errorf("--spec mtp: %q is not a safetensors checkpoint directory containing mtp.* weights", dir)
+	}
+	head, err := mtp.Open(dir, model.Weights().Arch)
+	if err != nil {
+		return fmt.Errorf("--spec mtp: %w", err)
+	}
+	*mtpHead = head
+	if !model.ResidentActive() {
+		lm.mtpHead = head
+		log.Printf("mtp: attached built-in %s draft head for %q", head.Kind(), name)
+		return nil
+	}
+	if !decoder.MTPSpecCapable(model) {
+		return fmt.Errorf("--spec mtp: resident backend cannot host a GPU-resident MTP head for %q", name)
+	}
+	rw := head.ResidentWeights()
+	if rw == nil {
+		return fmt.Errorf("--spec mtp: built-in %s head has no GPU-resident path", head.Kind())
+	}
+	ms, err := decoder.NewMTPSpec(model, rw)
+	if err != nil {
+		return fmt.Errorf("--spec mtp: attach GPU-resident MTP head for %q: %w", name, err)
+	}
+	lm.mtpSpec = ms
+	if cerr := head.Close(); cerr != nil {
+		log.Printf("mtp: closing host weights for %q after GPU upload: %v", name, cerr)
+	}
+	*mtpHead = nil
+	debug.FreeOSMemory()
+	log.Printf("mtp: uploaded GPU-resident k=1 MTP head for %q (%.1f MiB)", name, float64(ms.DeviceBytes())/(1<<20))
+	return nil
 }
 
 // loadModernBERT loads a ModernBERT sequence-classification / cross-encoder checkpoint for POST /v1/rerank.

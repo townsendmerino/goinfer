@@ -3,7 +3,6 @@ package decoder
 import (
 	"github.com/townsendmerino/goinfer/internal/runtime/blockdraft"
 	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
-	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
 )
 
 type (
@@ -14,83 +13,38 @@ type (
 	StreamedDrafterWeights   = blockdraft.StreamedDrafterWeights
 	StreamingDrafterHost     = blockdraft.StreamingDrafterHost
 	ReleasableDrafterWeights = blockdraft.ReleasableDrafterWeights
+	// DFlashDrafter is an imported z-lab DFlash block drafter.
+	DFlashDrafter struct{ *blockdraft.DFlash }
 )
 
 var (
-	ErrDrafterReleased = blockdraft.ErrReleased
-	ErrDrafterStreamed = blockdraft.ErrStreamed
+	ErrDrafterReleased                                  = blockdraft.ErrReleased
+	ErrDrafterStreamed                                  = blockdraft.ErrStreamed
+	LoadDSparkDrafter                                   = blockdraft.LoadDSpark
+	DrafterResidentBytesEstimate                        = blockdraft.EstimateResidentBytes
+	DrafterKVBytesPerPosition                           = blockdraft.KVBytesPerPosition
+	_                            StreamedDrafterWeights = (*DFlashDrafter)(nil)
+	_                            BlockDrafterWeights    = (*DSparkDrafter)(nil)
 )
 
-// DFlashDrafter is an imported z-lab DFlash block drafter.
-type DFlashDrafter struct {
-	*blockdraft.DFlash
+func wrapDFlash(d *blockdraft.DFlash, err error) (*DFlashDrafter, error) {
+	if err != nil {
+		return nil, err
+	}
+	return &DFlashDrafter{DFlash: d}, nil
 }
 
 func LoadDFlashDrafter(dir string) (*DFlashDrafter, error) {
-	d, err := blockdraft.LoadDFlash(dir)
-	if err != nil {
-		return nil, err
-	}
-	return &DFlashDrafter{DFlash: d}, nil
+	return wrapDFlash(blockdraft.LoadDFlash(dir))
 }
-
 func OpenDFlashDrafter(dir string) (*DFlashDrafter, error) {
-	d, err := blockdraft.OpenDFlash(dir)
-	if err != nil {
-		return nil, err
-	}
-	return &DFlashDrafter{DFlash: d}, nil
+	return wrapDFlash(blockdraft.OpenDFlash(dir))
 }
-
-func LoadDSparkDrafter(dir string) (*DSparkDrafter, error) {
-	return blockdraft.LoadDSpark(dir)
-}
-
-func DrafterResidentBytesEstimate(dw BlockDrafterWeights) int64 {
-	return blockdraft.EstimateResidentBytes(dw)
-}
-
-func DrafterKVBytesPerPosition(dw BlockDrafterWeights) int64 {
-	return blockdraft.KVBytesPerPosition(dw)
-}
-
-var (
-	_ StreamedDrafterWeights = (*DFlashDrafter)(nil)
-	_ BlockDrafterWeights    = (*DSparkDrafter)(nil)
-)
-
-// EmbedBlock builds the trunk's block input for ids, using the drafter's own embedding when it has one and the
-// target's otherwise. The fallback is not cosmetic: a drafter that ships embed_tokens was trained against those
-// vectors, and the target's are a silent off-distribution input. The trunk still runs and output stays lossless, so
-// the only symptom is acceptance landing below what the pairing is worth.
 func (d *DFlashDrafter) EmbedBlock(m *Model, ids []int) [][]float32 {
-	blockdraft.MustHoldWeights(&d.BlockTrunk) // a released embedding is zero-rowed, and would read as "borrows the target's"
-	if !blockdraft.HasOwnEmbed(d.DFlash) {
-		return m.DrafterEmbedBlock(ids)
-	}
-	rows := make([][]float32, len(ids))
-	for i, id := range ids {
-		rows[i] = make([]float32, blockdraft.HiddenDim(&d.BlockTrunk))
-		d.EmbedDraft(id, rows[i])
-	}
-	return rows
+	return d.EmbedBlockWith(ids, m.DrafterEmbedBlock)
 }
-
-// DraftIDs turns the trunk's block output rows into TARGET token ids, using the
-// drafter's own reduced-vocab head when present and the target's LM head otherwise.
-// One call site for both drafter shapes, so a pairing cannot silently take the wrong
-// output path.
 func (d *DFlashDrafter) DraftIDs(m *Model, rows [][]float32) []int {
-	blockdraft.MustHoldWeights(&d.BlockTrunk)
-	out := make([]int, len(rows))
-	for i, h := range rows {
-		if d.HasOwnHead() {
-			out[i] = d.DraftTokenID(m.be, h)
-		} else {
-			out[i] = sampling.Argmax(m.DrafterHeadLogits(h))
-		}
-	}
-	return out
+	return d.DraftIDsWith(func() cpuengine.Backend { return m.be }, rows, m.DrafterHeadLogits)
 }
 
 // DrafterHeadLogits applies the TARGET's LM head to one already-normed hidden row and

@@ -204,16 +204,20 @@ func (p *prefillPass) allocVerifySlab() {
 		total += align(M * hidden)
 	}
 	if total > r.verifyScrElems {
-		if r.verifyScrElems > 0 {
-			r.dev.ReleaseBuf(r.verifyScrBuf)
+		old := r.verifyScrBuf
+		r.verifyScrBuf, r.verifyScrElems = Buffer{}, 0
+		if old.Len() > 0 {
+			_ = r.stream.Sync()
+			r.dev.ReleaseBuf(old)
 		}
 		r.verifyScrBuf = r.af(total)
 		r.verifyScrElems = total
 	}
 	off := 0
 	take := func(n int) Buffer {
-		b := r.verifyScrBuf.At(off * 4)
-		off += align(n)
+		aligned := align(n)
+		b := r.verifyScrBuf.Sub(off*4, aligned*4, max(n, 1))
+		off += aligned
 		return b
 	}
 	p.xB = take(M * hidden)

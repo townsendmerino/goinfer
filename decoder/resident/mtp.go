@@ -1,6 +1,14 @@
 package resident
 
-import "github.com/townsendmerino/aikit/v2/linalg"
+import (
+	"errors"
+
+	"github.com/townsendmerino/aikit/v2/linalg"
+)
+
+// ErrMTPSpanLimit is returned by MTPDrafter.StepArgmax when the attended span exceeds the
+// drafter's attention kernel limit so the caller can finish remaining tokens on plain decode.
+var ErrMTPSpanLimit = errors.New("resident mtp: attended span exceeds attention kernel limit")
 
 // MTPWeights is the read-only view a resident backend needs to upload a built-in
 // single-layer Multi-Token Prediction (MTP) draft head onto the target's device.

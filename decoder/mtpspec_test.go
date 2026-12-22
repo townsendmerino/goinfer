@@ -2,16 +2,18 @@ package decoder
 
 import (
 	"context"
+	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 )
 
-// mtpFoldHost is a drafter host with SP2 fold support and a batched capture buffer holding
+// mtpFoldHost is a drafter host with deferred-fold support and a batched capture buffer holding
 // synthetic rows so RunMTPSpec's accept (keep=2) and reject (keep=1) fold accounting can be
 // tested without a GPU.
 type mtpFoldHost struct {
+	ResidentForward
 	NoopResidentRuntime
 	hidden  int
 	seed    int
@@ -90,7 +92,8 @@ func (d *scriptMTPDrafter) StepArgmax(embs, _ [][]float32, startPos int) (int, e
 
 // TestMTPSpecGenerate_acceptAndRejectFolds verifies that MTPSpec folds keep=2 on accept,
 // keep=1 on reject, batches M=2 MTP updates after accept and M=1 after reject, flushes on
-// completion, and drops pending folds on early exit without touching a busy resident.
+// completion, drops pending folds on early exit, preserves busy/prompt/context guards, and
+// validates StartMTPSpecStream sampler preconditions and cancellation.
 func TestMTPSpecGenerate_acceptAndRejectFolds(t *testing.T) {
 	m, _ := loadWithFakeResident(t)
 	if !m.ResidentActive() {
@@ -102,19 +105,27 @@ func TestMTPSpecGenerate_acceptAndRejectFolds(t *testing.T) {
 	m.w.Arch = &a
 	prompt := []int{1, 2, 3}
 
+	baseRes := m.resident
+	attach := func(t *testing.T, host *mtpFoldHost, rd *scriptMTPDrafter) *MTPSpec {
+		t.Helper()
+		host.ResidentForward = baseRes
+		m.resident = host
+		s, err := attachMTPSpec(m, nil, rd)
+		if err != nil {
+			t.Fatalf("attachMTPSpec: %v", err)
+		}
+		return s
+	}
+
 	t.Run("accept then reject", func(t *testing.T) {
-		// Seed emits 7.
-		// Draft 0 (after prompt): proposes 10. Round 0 target returns [10, 11] -> accept (keep=2), emits [10, 11].
-		// Draft 1 (M=2 after accept): proposes 99. Round 1 target returns [12, 13] -> reject (keep=1), emits [12].
-		// Draft 2 (M=1 after reject): proposes 14. Round 2 target returns [14, 15] -> accept (keep=2), emits [14, 15].
 		host := &mtpFoldHost{
 			hidden:  m.w.Arch.HiddenDim,
 			seed:    7,
 			scripts: [][]int{{10, 11}, {12, 13}, {14, 15}},
 		}
 		rd := &scriptMTPDrafter{drafts: []int{10, 99, 14}}
-		s := &MTPSpec{m: m, host: host, rd: rd}
-		out, st, err := s.Generate(context.Background(), prompt, MTPSpecOptions{MaxTokens: 6})
+		s := attach(t, host, rd)
+		out, st, err := s.Generate(WithKVScope(context.Background(), KVScope{Namespace: "tenant-a"}), prompt, MTPSpecOptions{MaxTokens: 6})
 		if err != nil {
 			t.Fatalf("Generate: %v", err)
 		}
@@ -146,14 +157,17 @@ func TestMTPSpecGenerate_acceptAndRejectFolds(t *testing.T) {
 			scripts: [][]int{{10, 11}},
 		}
 		rd := &scriptMTPDrafter{drafts: []int{10}}
-		s := &MTPSpec{m: m, host: host, rd: rd}
+		s := attach(t, host, rd)
 		emits := 0
-		_, _, err := s.generate(context.Background(), prompt, MTPSpecOptions{MaxTokens: 16}, func([]int) bool {
-			emits++
-			return emits < 2
+		_, _, err := s.Generate(context.Background(), prompt, MTPSpecOptions{
+			MaxTokens: 16,
+			Emit: func([]int) bool {
+				emits++
+				return emits < 2
+			},
 		})
 		if err != nil {
-			t.Fatalf("generate: %v", err)
+			t.Fatalf("Generate: %v", err)
 		}
 		if host.marked || host.drops != 1 || host.flushes != 0 {
 			t.Errorf("after early exit: marked=%v drops=%d flushes=%d, want false, 1, 0", host.marked, host.drops, host.flushes)
@@ -163,7 +177,7 @@ func TestMTPSpecGenerate_acceptAndRejectFolds(t *testing.T) {
 	t.Run("busy resident leaves pending fold untouched", func(t *testing.T) {
 		host := &mtpFoldHost{hidden: m.w.Arch.HiddenDim, seed: 7, marked: true}
 		rd := &scriptMTPDrafter{drafts: []int{10}}
-		s := &MTPSpec{m: m, host: host, rd: rd}
+		s := attach(t, host, rd)
 		atomic.StoreInt32(&m.resBusy, 1)
 		_, _, err := s.Generate(context.Background(), prompt, MTPSpecOptions{MaxTokens: 4})
 		atomic.StoreInt32(&m.resBusy, 0)
@@ -172,6 +186,46 @@ func TestMTPSpecGenerate_acceptAndRejectFolds(t *testing.T) {
 		}
 		if host.drops != 0 || !host.marked {
 			t.Errorf("refused call touched fold state: drops=%d marked=%v", host.drops, host.marked)
+		}
+	})
+
+	t.Run("prompt out of vocab rejected before embed", func(t *testing.T) {
+		host := &mtpFoldHost{hidden: m.w.Arch.HiddenDim, seed: 7}
+		rd := &scriptMTPDrafter{drafts: []int{10}}
+		s := attach(t, host, rd)
+		if _, _, err := s.Generate(context.Background(), []int{m.w.Arch.VocabSize + 10}, MTPSpecOptions{MaxTokens: 4}); err == nil {
+			t.Fatal("expected out-of-vocab prompt error, got nil")
+		}
+	})
+
+	t.Run("StartMTPSpecStream rejects non-greedy and handles cancel", func(t *testing.T) {
+		host := &mtpFoldHost{
+			hidden:  m.w.Arch.HiddenDim,
+			seed:    7,
+			scripts: [][]int{{10, 11}, {12, 13}},
+		}
+		rd := &scriptMTPDrafter{drafts: []int{10, 12}}
+		s := attach(t, host, rd)
+		if _, _, err := StartMTPSpecStream(context.Background(), m, s, prompt, 8, SamplingParams{Temperature: 0.7}); err == nil {
+			t.Fatal("expected error for non-greedy Temperature > 0")
+		}
+		if _, _, err := StartMTPSpecStream(context.Background(), m, s, prompt, 8, SamplingParams{LogitProcessor: func([]int, []float32) {}}); err == nil {
+			t.Fatal("expected error for LogitProcessor != nil")
+		}
+		if _, _, err := StartMTPSpecStream(context.Background(), m, s, prompt, 8, SamplingParams{RepeatPenalty: 1.2}); err == nil {
+			t.Fatal("expected error for history-dependent sampler")
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		ch, gen, err := StartMTPSpecStream(ctx, m, s, prompt, 64, SamplingParams{})
+		if err != nil {
+			t.Fatalf("StartMTPSpecStream: %v", err)
+		}
+		<-ch
+		cancel()
+		for range ch {
+		}
+		if gen.Err() != nil && !strings.Contains(gen.Err().Error(), "context canceled") {
+			t.Fatalf("unexpected stream err after cancel: %v", gen.Err())
 		}
 	})
 }

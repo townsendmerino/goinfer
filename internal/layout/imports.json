@@ -2583,7 +2583,9 @@
       "internal/runtime/giwcodec"
     ],
     "internal/runtime/specdecode": [
-      "constrain"
+      "constrain",
+      "decoder/arch",
+      "decoder/resident"
     ],
     "internal/runtime/vad": [
       "internal/runtime/whisper",

@@ -48,12 +48,11 @@ type residentMTP struct {
 	finalNorm    Buffer
 	invF         Buffer
 
-	// Single-layer causal KV cache matching the target resident's KV precision (f32, f16, or i8).
-	kc, vc   Buffer
-	ksc, vsc Buffer // int8 KV scales when r.kvI8
-	kvt      Buffer // identity block table
-	kvCap    int
-	pos      int
+	// Single-layer causal KV cache matching the target resident's KV precision (f32 or f16).
+	kc, vc Buffer
+	kvt    Buffer // identity block table
+	kvCap  int
+	pos    int
 
 	// Reusable chunk scratch (grown with release-before-grow up to mtpChunkRows).
 	scrCap     int
@@ -78,18 +77,16 @@ var _ resident.MTPDrafter = (*residentMTP)(nil)
 
 // MTPHostAvailable reports whether this CUDA resident can host a built-in GPU-resident MTP head.
 func (r *cudaResident) MTPHostAvailable() bool {
-	if !r.prefillReady || r.eModel || r.pairwiseRoPE || r.layerNorm {
+	if !r.prefillReady || r.eModel || r.pairwiseRoPE || r.layerNorm || r.actG32 || r.kvI8 {
 		return false
-	}
-	if r.actG32 {
-		return r.prefillG32Ready && r.bW8G32Rows != (Pipeline{})
 	}
 	return r.bW8 != (Pipeline{})
 }
 
 // AttachMTPDrafter uploads a built-in single-layer MTP draft head onto this resident's CUDA
-// device, quantizing its projection matrices to int8 (W8A8) via planWeight so it works on both
-// standard and per-32 activation builds across f32, f16, and int8 KV precisions.
+// device, quantizing its projection matrices to int8 (W8A8) via planWeight across f32, f16,
+// and int8 KV precisions. Any error or allocation panic releases every uploaded buffer before
+// returning.
 func (r *cudaResident) AttachMTPDrafter(w resident.MTPWeights) (resident.MTPDrafter, error) {
 	if w == nil {
 		return nil, fmt.Errorf("cuda mtp: nil weights")
@@ -110,14 +107,7 @@ func (r *cudaResident) AttachMTPDrafter(w resident.MTPWeights) (resident.MTPDraf
 	if geo.GatedAttn && (r.dnQSplit == (Pipeline{}) || r.dnAttnGate == (Pipeline{})) {
 		return nil, fmt.Errorf("cuda mtp: gated attention kernels are not loaded on this resident")
 	}
-	qDim := geo.NumHeads * geo.HeadDim
 	kvDim := geo.NumKVHeads * geo.HeadDim
-	if r.actG32 && (geo.Hidden%32 != 0 || qDim%32 != 0 || geo.Intermediate%32 != 0) {
-		return nil, fmt.Errorf("cuda mtp: per-32 activations require dims divisible by 32 (H=%d qDim=%d inter=%d)", geo.Hidden, qDim, geo.Intermediate)
-	}
-	if r.kvI8 && (kvDim%4 != 0 || r.kv8Store == (Pipeline{})) {
-		return nil, fmt.Errorf("cuda mtp: int8 KV store unavailable or kvDim %d not divisible by 4", kvDim)
-	}
 	if r.kvF16 && kvDim%2 != 0 {
 		return nil, fmt.Errorf("cuda mtp: f16 KV requires even kvDim, got %d", kvDim)
 	}
@@ -144,6 +134,24 @@ func (r *cudaResident) AttachMTPDrafter(w resident.MTPWeights) (resident.MTPDraf
 
 	setupBefore := r.setupErr
 	err := r.doOn(mem.LineCompanion, func() error {
+		var uploaded []Buffer
+		committed := false
+		defer func() {
+			if committed {
+				return
+			}
+			for _, b := range uploaded {
+				if b.Len() > 0 {
+					r.dev.ReleaseBuf(b)
+				}
+			}
+			d.weightBytes = 0
+		}()
+		track := func(b Buffer) {
+			if b.Len() > 0 {
+				uploaded = append(uploaded, b)
+			}
+		}
 		upMat := func(name string, m *linalg.WeightMat) (cudaWQ, error) {
 			if m == nil {
 				return cudaWQ{}, fmt.Errorf("cuda mtp: missing weight %s", name)
@@ -153,7 +161,10 @@ func (r *cudaResident) AttachMTPDrafter(w resident.MTPWeights) (resident.MTPDraf
 				return cudaWQ{}, fmt.Errorf("cuda mtp: pack %s: %w", name, e)
 			}
 			wq := r.upW(hw)
-			d.weightBytes += int64(wq.W.Len()+wq.ws.Len()+wq.ws16.Len()) * 4
+			track(wq.W)
+			track(wq.ws)
+			track(wq.ws16)
+			d.weightBytes += int64(wq.W.Len()+wq.ws.Len())*4 + int64(wq.ws16.Len())*2
 			return wq, nil
 		}
 		upVec := func(v []float32) Buffer {
@@ -161,6 +172,7 @@ func (r *cudaResident) AttachMTPDrafter(w resident.MTPWeights) (resident.MTPDraf
 				return Buffer{}
 			}
 			b := r.up32(v)
+			track(b)
 			d.weightBytes += int64(b.Len()) * 4
 			return b
 		}
@@ -203,13 +215,17 @@ func (r *cudaResident) AttachMTPDrafter(w resident.MTPWeights) (resident.MTPDraf
 		}
 		d.invF = upVec(inv)
 		r.pk = nil
-		return r.stream.Sync()
+		if e := r.stream.Sync(); e != nil {
+			return e
+		}
+		if r.setupErr != nil && r.setupErr != setupBefore {
+			return fmt.Errorf("cuda mtp: weight upload failed: %w", r.setupErr)
+		}
+		committed = true
+		return nil
 	})
 	if err != nil {
 		return nil, err
-	}
-	if r.setupErr != nil && r.setupErr != setupBefore {
-		return nil, fmt.Errorf("cuda mtp: weight upload failed: %w", r.setupErr)
 	}
 	return d, nil
 }
@@ -228,6 +244,17 @@ func (d *residentMTP) Truncate(pos int) {
 func (d *residentMTP) Pos() int           { return d.pos }
 func (d *residentMTP) DeviceBytes() int64 { return d.weightBytes + d.kvBytes + d.scratchBytes }
 
+func (d *residentMTP) releaseKV() {
+	old := [3]Buffer{d.kc, d.vc, d.kvt}
+	d.kc, d.vc, d.kvt = Buffer{}, Buffer{}, Buffer{}
+	d.kvCap, d.kvBytes = 0, 0
+	for _, b := range old {
+		if b.Len() > 0 {
+			d.r.dev.ReleaseBuf(b)
+		}
+	}
+}
+
 func (d *residentMTP) ensureKV(need int) error {
 	if need <= d.kvCap {
 		return nil
@@ -236,26 +263,30 @@ func (d *residentMTP) ensureKV(need int) error {
 		return fmt.Errorf("cuda mtp: KV cache grew past capacity mid-sequence (%d > %d)", need, d.kvCap)
 	}
 	r := d.r
+	if d.kvCap > 0 {
+		if err := r.stream.Sync(); err != nil {
+			return err
+		}
+		d.releaseKV()
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			d.releaseKV()
+		}
+	}()
 	kvDim := d.geo.NumKVHeads * d.geo.HeadDim
 	capRows := max(r.ctxCap, need+512)
 	blocks := kvmgr.BlocksFor(capRows)
 	capRows = blocks * kvmgr.BlockRows
-	switch {
-	case r.kvI8:
-		d.kc = r.ai(capRows * kvDim / 4)
-		d.vc = r.ai(capRows * kvDim / 4)
-		d.ksc = r.af(capRows * d.geo.NumKVHeads)
-		d.vsc = r.af(capRows * d.geo.NumKVHeads)
-		d.kvBytes = int64(d.kc.Len()+d.vc.Len()+d.ksc.Len()+d.vsc.Len()) * 4
-	case r.kvF16:
+	if r.kvF16 {
 		d.kc = r.ai(capRows * kvDim / 2)
 		d.vc = r.ai(capRows * kvDim / 2)
-		d.kvBytes = int64(d.kc.Len()+d.vc.Len()) * 4
-	default:
+	} else {
 		d.kc = r.af(capRows * kvDim)
 		d.vc = r.af(capRows * kvDim)
-		d.kvBytes = int64(d.kc.Len()+d.vc.Len()) * 4
 	}
+	d.kvBytes = int64(d.kc.Len()+d.vc.Len()) * 4
 	ids := make([]int32, blocks)
 	for i := range ids {
 		ids[i] = int32(i)
@@ -266,26 +297,44 @@ func (d *residentMTP) ensureKV(need int) error {
 		return err
 	}
 	d.kvCap = capRows
+	committed = true
 	return nil
 }
 
-func (d *residentMTP) ensureScratch(rows int) {
+func (d *residentMTP) releaseScratch() {
+	old := [20]Buffer{
+		d.fcIn, d.fcQ, d.fcSc, d.x, d.aq, d.aSc, d.qB, d.kB, d.vB,
+		d.qg, d.gate, d.cctx, d.cq, d.cSc, d.mq, d.mSc, d.gBuf, d.uBuf, d.dq, d.dSc,
+	}
+	d.fcIn, d.fcQ, d.fcSc, d.x = Buffer{}, Buffer{}, Buffer{}, Buffer{}
+	d.aq, d.aSc, d.qB, d.kB, d.vB = Buffer{}, Buffer{}, Buffer{}, Buffer{}, Buffer{}
+	d.qg, d.gate, d.cctx, d.cq, d.cSc = Buffer{}, Buffer{}, Buffer{}, Buffer{}, Buffer{}
+	d.mq, d.mSc, d.gBuf, d.uBuf, d.dq, d.dSc = Buffer{}, Buffer{}, Buffer{}, Buffer{}, Buffer{}, Buffer{}
+	d.scrCap, d.scratchBytes = 0, 0
+	for _, b := range old {
+		if b.Len() > 0 {
+			d.r.dev.ReleaseBuf(b)
+		}
+	}
+}
+
+func (d *residentMTP) ensureScratch(rows int) error {
 	if rows <= d.scrCap {
-		return
+		return nil
 	}
 	r := d.r
 	if d.scrCap > 0 {
-		for _, b := range []Buffer{
-			d.fcIn, d.fcQ, d.fcSc, d.x, d.aq, d.aSc, d.qB, d.kB, d.vB,
-			d.cctx, d.cq, d.cSc, d.mq, d.mSc, d.gBuf, d.uBuf, d.dq, d.dSc,
-		} {
-			r.dev.ReleaseBuf(b)
+		if err := r.stream.Sync(); err != nil {
+			return err
 		}
-		if d.geo.GatedAttn {
-			r.dev.ReleaseBuf(d.qg)
-			r.dev.ReleaseBuf(d.gate)
-		}
+		d.releaseScratch()
 	}
+	committed := false
+	defer func() {
+		if !committed {
+			d.releaseScratch()
+		}
+	}()
 	h := d.geo.Hidden
 	qDim := d.geo.NumHeads * d.geo.HeadDim
 	kvDim := d.geo.NumKVHeads * d.geo.HeadDim
@@ -313,7 +362,6 @@ func (d *residentMTP) ensureScratch(rows int) {
 	d.uBuf = r.af(rows * inter)
 	d.dq = r.ai(rows * (inter / 4))
 	d.dSc = r.af(rows * r.actScaleLen(inter))
-	d.scrCap = rows
 
 	var elems int64
 	for _, b := range []Buffer{
@@ -322,11 +370,15 @@ func (d *residentMTP) ensureScratch(rows int) {
 	} {
 		elems += int64(b.Len())
 	}
+	d.scrCap = rows
 	d.scratchBytes = elems * 4
+	committed = true
+	return nil
 }
 
 // StepArgmax advances the MTP head over len(embs) consecutive rows starting at startPos and
 // returns the argmax token id from the last row via the target's shared LM head.
+// Returns resident.ErrMTPSpanLimit when startPos+len(embs) exceeds single-block attention shared memory.
 func (d *residentMTP) StepArgmax(embs, hiddens [][]float32, startPos int) (int, error) {
 	total := len(embs)
 	if total == 0 || len(hiddens) != total {
@@ -342,8 +394,7 @@ func (d *residentMTP) StepArgmax(embs, hiddens [][]float32, startPos int) (int, 
 		}
 	}
 	if splitKVRequired(startPos + total) {
-		return 0, fmt.Errorf("cuda mtp: attended span %d exceeds single-block attention shared memory (%d B)",
-			startPos+total, singleBlockAttnShmemLimit)
+		return 0, resident.ErrMTPSpanLimit
 	}
 
 	var id int
@@ -351,8 +402,9 @@ func (d *residentMTP) StepArgmax(embs, hiddens [][]float32, startPos int) (int, 
 		if e := d.ensureKV(startPos + total); e != nil {
 			return e
 		}
-		chunk := min(total, mtpChunkRows)
-		d.ensureScratch(chunk)
+		if e := d.ensureScratch(min(total, mtpChunkRows)); e != nil {
+			return e
+		}
 		for lo := 0; lo < total; lo += mtpChunkRows {
 			n := min(mtpChunkRows, total-lo)
 			last := lo+n == total
@@ -380,7 +432,8 @@ func (d *residentMTP) runChunk(embs, hiddens [][]float32, startPos int, needArgm
 	qDim := nH * hd
 	n := len(embs)
 
-	// 1. Pre-FC RMSNorm on [emb || hidden] per row on host, uploaded in one contiguous DMA.
+	// 1. Pre-FC RMSNorm on [emb || hidden] per row on host, uploaded stream-ordered on r.stream
+	// so multi-chunk prefills cannot overwrite d.fcIn while an earlier chunk's kernels read it.
 	need := n * 2 * h
 	if cap(d.concatHost) < need {
 		d.concatHost = make([]float32, need)
@@ -394,7 +447,7 @@ func (d *residentMTP) runChunk(embs, hiddens [][]float32, startPos int, needArgm
 		normact.RMS(embDst, d.preFCNormEmb, 1, h, geo.NormEps, geo.RMSAddOne)
 		normact.RMS(hidDst, d.preFCNormHidden, 1, h, geo.NormEps, geo.RMSAddOne)
 	}
-	if e := gpu.Upload(d.fcIn, concat); e != nil {
+	if e := gpu.UploadPageableAsync(r.stream, d.fcIn.Sub(0, need*4, need), concat); e != nil {
 		return 0, e
 	}
 
@@ -451,14 +504,6 @@ func (d *residentMTP) runChunk(embs, hiddens [][]float32, startPos int, needArgm
 		gpu.ArgValue(float32(1)), ArgNull()); e != nil {
 		return 0, e
 	}
-	if r.kvI8 {
-		if e := r.launch(r.kv8Store, LaunchConfig{GridX: uint32(nKV), GridY: uint32(n), GridZ: 1,
-			BlockX: 32, BlockY: 1, BlockZ: 1},
-			Arg(d.kB), Arg(d.vB), Arg(d.kc), Arg(d.vc), Arg(d.ksc), Arg(d.vsc), Arg(d.kvt),
-			gpu.ArgValue(int32(nKV)), gpu.ArgValue(int32(hd)), gpu.ArgValue(int32(startPos)), gpu.ArgValue(int32(n))); e != nil {
-			return 0, e
-		}
-	}
 
 	maxNWin := startPos + n
 	attnArgs := []gpu.KernelArg{
@@ -469,9 +514,6 @@ func (d *residentMTP) runChunk(embs, hiddens [][]float32, startPos int, needArgm
 	}
 	if r.attnCap != 0 {
 		attnArgs = append(attnArgs, gpu.ArgValue(float32(0)))
-	}
-	if r.kvI8 {
-		attnArgs = append(attnArgs, Arg(d.ksc), Arg(d.vsc))
 	}
 	if e := r.launch(r.bAttn, LaunchConfig{GridX: uint32(nH), GridY: uint32(n), GridZ: 1,
 		BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: uint32((maxNWin + 128) * 4)}, attnArgs...); e != nil {
