@@ -1479,8 +1479,8 @@ func (b *residentBuild) finish() error {
 			r.mropeAxis = NewBufferUint32sOn(mem.LineDense, d, u)
 		}
 	}
-	if err := r.buildLayerSteps(m.Program()); err != nil {
-		return fmt.Errorf("metal: %w", err)
+	if err := b.finishLayerSteps(); err != nil {
+		return err
 	}
 	r.allocRecurrentCheckpoint(m, b.plan, b.ckptBefore) // the recurrent checkpoint, once the KV and scratch are up (recurrent_checkpoint.go)
 	r.buildBatch()                                      // the batched decode step, when this resident can run one (batch.go)

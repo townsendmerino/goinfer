@@ -26,7 +26,6 @@ import (
 // g3MetalNotBuilt are the Metal cells whose fixture builds no Metal resident (a decline outside KV), so the model runs on the CPU
 // cache; each is read back against what the model reports delivering (docs/measurements/kv-precision-2026-10/g3.md).
 var g3MetalNotBuilt = []string{
-	"phi3-tiny/auto", "phi3-tiny/f32", "phi3-tiny/f16", "phi3-tiny/i8",
 	"gemma4-moe-kv-tiny/auto", "gemma4-moe-kv-tiny/f32",
 }
 
