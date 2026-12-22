@@ -330,19 +330,19 @@ func ggufNeedsDirectLoad(src string) bool {
 	return ok && fit.Qwen4GGUFNgramPaged(arch, "per_layer_token_embd.weight", dims)
 }
 
-// nativeGGUFDefault is the default load of a .gguf whose layers hold Q4_K tensors on Metal or CUDA: the file itself at
-// --quant q4k, with no sidecar .giw, instead of an int4 sidecar built first. The owner chose it on 2026-12-18 from
-// docs/measurements/gap-metal-gguf-vs-giw-2026-12-17 and gap-cuda-gguf-vs-giw-2026-12-18: no sidecar on disk and a 2-3x
-// faster start, for 0.73x (Metal) and 0.88x (CUDA) of the int4 sidecar's decode speed. An explicit --quant, weight
-// streaming, --native-dense or --native-experts keeps today's route, and so does the CPU, which neither record measured;
-// --quant int4 is the way back to the sidecar. Where the fit guard would refuse the direct load and not the sidecar's, the
-// load keeps its sidecar (sidecarFitsInstead). It returns the quant and -direct-load the load should use, and a note saying
-// which of the two it chose.
+// nativeGGUFDefault is the default load of a .gguf whose layers hold Q4_K tensors on CUDA: the file itself at --quant q4k,
+// with no sidecar .giw, instead of an int4 sidecar built first (docs/measurements/gap-cuda-gguf-vs-giw-2026-12-18). Metal
+// does the same only where the default quant already is q4k (activationSafeQuant); at int4 it keeps the sidecar, because q4k
+// decodes and reads prompts slower there (docs/measurements/gap-metal-gguf-vs-giw-2026-12-17). An explicit --quant, weight
+// streaming, --native-dense, --native-experts and the CPU keep their own route. Where the fit guard would refuse the direct
+// load and not the sidecar's, the load keeps its sidecar (sidecarFitsInstead). It returns the quant and -direct-load the
+// load should use, and a note saying which of the two it chose.
 func nativeGGUFDefault(src string, opts decoder.Options, explicitQuant string, directLoad bool) (string, bool, string) {
 	switch {
 	case directLoad, explicitQuant != "", !strings.HasSuffix(src, ".gguf"),
 		opts.Backend != "metal" && opts.Backend != "cuda",
 		opts.Quant != "int4" && opts.Quant != "q4k",
+		opts.Backend == "metal" && opts.Quant != "q4k",
 		opts.StreamWeights, opts.NativeDense:
 		return opts.Quant, directLoad, ""
 	}
