@@ -39,6 +39,7 @@ type bpaOpts struct {
 	Ctx          int
 	MaxClips     int
 	OutPath      string
+	now          func() time.Time // optional clock seam for deterministic unit tests; defaults to time.Now
 }
 
 type bpaClip struct {
@@ -255,11 +256,16 @@ func bpaMeasureEndpoint(client *http.Client, opts bpaOpts, engine, url string, c
 		return bpaPostWhisper(client, url, filepath.Base(c.Path), c.WAV, opts.Language)
 	}
 
+	now := opts.now
+	if now == nil {
+		now = time.Now
+	}
+
 	if _, err := send(clips[0]); err != nil {
 		res.Error = fmt.Sprintf("warmup failed: %v", err)
 		return res
 	}
-	cs := bpgRound(time.Since(startTime).Seconds()*1000, 1)
+	cs := bpgRound(now().Sub(startTime).Seconds()*1000, 1)
 	res.ColdStartMS = &cs
 	if mem != nil {
 		mem.Measure()
@@ -269,13 +275,13 @@ func bpaMeasureEndpoint(client *http.Client, opts bpaOpts, engine, url string, c
 	var totalErrs, totalRefWords int
 	hasRefs := false
 	for _, c := range clips {
-		t0 := time.Now()
+		t0 := now()
 		txt, err := send(c)
 		if err != nil {
 			res.Error = fmt.Sprintf("clip %s: %v", c.ID, err)
 			return res
 		}
-		dt := time.Since(t0).Seconds()
+		dt := now().Sub(t0).Seconds()
 		if dt <= 0 {
 			dt = 1e-6
 		}
