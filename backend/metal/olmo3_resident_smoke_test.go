@@ -476,6 +476,17 @@ func TestNanbeigeResident_tiny(t *testing.T) {
 				t.Fatalf("unexpected loopNorm flags: [%v %v %v %v]",
 					a.r.layers[0].loopNorm, a.r.layers[1].loopNorm, a.r.layers[2].loopNorm, a.r.layers[3].loopNorm)
 			}
+			// Visits 2 and 3 run physical layers 0 and 1 again: the same weight buffers, each with a KV pool of its own.
+			for v := 2; v < 4; v++ {
+				first, again := &a.r.layers[v-2], &a.r.layers[v]
+				if again.qkvW != first.qkvW || again.oW != first.oW || again.guW != first.guW || again.dW != first.dW ||
+					again.preNorm != first.preNorm || again.qkvBias != first.qkvBias || again.invf != first.invf {
+					t.Errorf("visit %d holds its own copy of layer %d's weights", v, v-2)
+				}
+				if a.r.kc[v] == a.r.kc[v-2] {
+					t.Errorf("visits %d and %d share a KV pool", v-2, v)
+				}
+			}
 			cache := cpu.NewCache(len(prompt))
 			embs, want := make([][]float32, len(prompt)), make([][]float32, len(prompt))
 			for i, tok := range prompt {

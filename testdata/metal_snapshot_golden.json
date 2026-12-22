@@ -1,29 +1,29 @@
 {
   "env": {
     "gpu": "Apple M1 Pro",
-    "os": "26.6.2 (25G83)"
+    "os": "26.7.3 (25G342)"
   },
   "entries": [
     {
       "model": "mixtral-tiny",
       "quant": "int8int8",
       "depth": 130,
-      "argmax": 168,
-      "sha256": "25a6e2105c4c221efd50c76d9aab454f13b36a991407f843a4a619e2aa71a65e"
+      "argmax": 91,
+      "sha256": "8dad164f8e16c9ea32f0b3241aa8fdf201b105a9ceac2ee5da6c123468890f29"
     },
     {
       "model": "mixtral-tiny",
       "quant": "int8int8",
       "depth": 260,
-      "argmax": 357,
-      "sha256": "5e3c6ee251155844ed4bbf4e1a9ed5d39489644069e83e8b2d9d0d07b73c2d5f"
+      "argmax": 41,
+      "sha256": "478a39eae815c158e408b68262c503cd7a62c463e0597b8e015cc8019718cdcd"
     },
     {
       "model": "mixtral-tiny",
       "quant": "int8int8",
       "depth": 320,
-      "argmax": 504,
-      "sha256": "edf5a5f938ab8ede3ea128c4c92eb312c04fc1c129917b35b84277e595bcf86f"
+      "argmax": 41,
+      "sha256": "ce5137228294ee5eb7c45cacc106263846eb9b6195d87af9aa2626403cb7ddc1"
     },
     {
       "model": "gemma4-dense-scaled",

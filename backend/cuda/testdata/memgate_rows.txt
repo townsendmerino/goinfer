@@ -530,6 +530,15 @@ testdata/nemotron-tiny int4/slots4
 testdata/nemotron-tiny int4/ssm
 testdata/nemotron-tiny int4/windowed
 testdata/nemotron-tiny int4/windowed+expert-cache
+testdata/nemotron3nano-tiny int4
+testdata/nemotron3nano-tiny int4/expert-cache
+testdata/nemotron3nano-tiny int4/kv-f16
+testdata/nemotron3nano-tiny int4/kv-i8
+testdata/nemotron3nano-tiny int4/slots2
+testdata/nemotron3nano-tiny int4/slots4
+testdata/nemotron3nano-tiny int4/ssm
+testdata/nemotron3nano-tiny int4/windowed
+testdata/nemotron3nano-tiny int4/windowed+expert-cache
 testdata/olmicro-tiny f32
 testdata/olmicro-tiny int4
 testdata/olmicro-tiny int4/expert-cache
