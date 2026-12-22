@@ -5007,6 +5007,21 @@ size, never called for a model whose group ratio differs, rather than
 trusting the kernel's own internal G-dispatch to save a mismatched caller.
 ```
 
+## groupedAVDims
+
+`internal/runtime/cpuengine/forwardn.go`. Which GQA group sizes take aikit's grouped acc64 kernels, and how wide a scores·V slice
+`kvAttend.groupedLayer` hands each worker for them.
+
+- **6 and 7 heads: 8 dims**, their kernels' own block. These kernels convert each score where they use it. At 32 dims a decode
+  step at 3,900 tokens took 6% longer on Qwen2.5-Coder 0.5B (7 heads) and 4% longer on the 1.5B (6 heads), 10 of 10 pairs each.
+- **2, 4 and 8 heads, amd64 only: 32 dims.** aikit v2.3.3 runs these groups through its two- and four-row AVX2 kernels, which widen
+  every score to f64 once per call. At 8 dims that widening costs what the shared value loads save.
+- **2, 4 and 8 heads on arm64 stay per head.** There aikit's grouped call at those sizes is the same work as separate heads.
+- **3 and 5 heads stay per head.** aikit can take them, but no checkpoint at those sizes was timed.
+
+The figures are from a Ryzen 9 5900XT at `GOMAXPROCS=12`, 2026-12-22, ten interleaved pairs of processes. aikit's record is
+the v2.3.3 section of its changelog.
+
 ## attnGroupedMinKeys
 
 Moved from `decoder/forwardn.go` (the comment above `attnGroupedMinKeys`) on 2026-10-09.

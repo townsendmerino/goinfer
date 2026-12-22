@@ -39,6 +39,12 @@ func (p sessionPool) AcquireScope(prompt []int, readOnly bool) *decoder.Session 
 	return p.lm.sessions.AcquireScope(prompt, readOnly)
 }
 
+func (p sessionPool) AcquireNoEvict(prompt []int) (*decoder.Session, error) {
+	p.lm.sessMu.Lock()
+	defer p.lm.sessMu.Unlock()
+	return p.lm.sessions.AcquireNoEvict(prompt)
+}
+
 func (p sessionPool) Checkin(s *decoder.Session) {
 	p.lm.sessMu.Lock()
 	defer p.lm.sessMu.Unlock()

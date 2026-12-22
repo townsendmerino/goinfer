@@ -21,6 +21,11 @@ var (
 
 func noopLeave() {}
 
+type (
+	residentForward    = resident.Forward
+	residentSubsystems = resident.Subsystems
+)
+
 var NoopSubsystems = resident.Subsystems{
 	Decode:  NoopDecode{},
 	Prefill: NoopPrefill{},
@@ -128,20 +133,23 @@ func (NoopPrefill) PrefillMRoPEDeepstackLast(context.Context, [][]float32, int, 
 // NoopKV provides safe absent defaults for resident.KVSubsystem.
 type NoopKV struct{}
 
-func (NoopKV) KVSlotterAvailable() bool             { return false }
-func (NoopKV) KVSlots() int                         { return 1 }
-func (NoopKV) UseKVSlot(int) error                  { return nil }
-func (NoopKV) SetKVSlotBusy(int, bool)              {}
-func (NoopKV) KVPool() resident.KVPoolDetail        { return resident.KVPoolDetail{} }
-func (NoopKV) ReusableKV(prefix int) int            { return prefix }
-func (NoopKV) ReusableKVSlotAvailable() bool        { return false }
-func (NoopKV) ReusableKVSlot(_ int, prefix int) int { return prefix }
-func (NoopKV) KVUploadPassAvailable() bool          { return false }
-func (NoopKV) BeginKVUpload() error                 { return errSubsystemUnavailable }
-func (NoopKV) EndKVUpload(bool) error               { return errSubsystemUnavailable }
-func (NoopKV) KVCopierAvailable() bool              { return false }
-func (NoopKV) CopyKV(int, int, int, int) error      { return errSubsystemUnavailable }
-func (NoopKV) KVSnapshotterAvailable() bool         { return false }
+func (NoopKV) KVSlotterAvailable() bool                          { return false }
+func (NoopKV) KVSlots() int                                      { return 1 }
+func (NoopKV) UseKVSlot(int) error                               { return nil }
+func (NoopKV) SetKVSlotBusy(int, bool)                           {}
+func (NoopKV) KVNoEvictHeadroom(int, int, int, int, []bool) bool { return true }
+func (NoopKV) SetKVSlotNoEvict(int, bool)                        {}
+func (NoopKV) SetKVSlotEphemeral(int, bool)                      {}
+func (NoopKV) KVPool() resident.KVPoolDetail                     { return resident.KVPoolDetail{} }
+func (NoopKV) ReusableKV(prefix int) int                         { return prefix }
+func (NoopKV) ReusableKVSlotAvailable() bool                     { return false }
+func (NoopKV) ReusableKVSlot(_ int, prefix int) int              { return prefix }
+func (NoopKV) KVUploadPassAvailable() bool                       { return false }
+func (NoopKV) BeginKVUpload() error                              { return errSubsystemUnavailable }
+func (NoopKV) EndKVUpload(bool) error                            { return errSubsystemUnavailable }
+func (NoopKV) KVCopierAvailable() bool                           { return false }
+func (NoopKV) CopyKV(int, int, int, int) error                   { return errSubsystemUnavailable }
+func (NoopKV) KVSnapshotterAvailable() bool                      { return false }
 func (NoopKV) SnapshotKV(int, int) (resident.KVSnapshot, error) {
 	return nil, errSubsystemUnavailable
 }

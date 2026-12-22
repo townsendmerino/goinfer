@@ -66,6 +66,7 @@ type genRequest struct {
 	msgBoundary   int
 	share         int
 	readOnly      bool
+	noEvict       bool
 	namespace     string
 	fromModel     []string
 	callPostCheck bool
@@ -73,11 +74,13 @@ type genRequest struct {
 }
 
 func (gr *genRequest) kvScopeFor(ctx context.Context) kvScope {
+	noEvict := gr.noEvict || kvNoEvictFrom(ctx)
 	return kvScope{
 		Boundary:    gr.boundary,
 		Keep:        gr.keep,
 		MsgBoundary: gr.msgBoundary,
 		Share:       gr.share,
-		ReadOnly:    gr.readOnly || kvReadOnlyFrom(ctx),
+		ReadOnly:    gr.readOnly || kvReadOnlyFrom(ctx) || noEvict,
+		NoEvict:     noEvict,
 	}
 }

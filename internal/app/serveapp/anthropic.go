@@ -197,6 +197,10 @@ func (s *server) serveMessagesWith(w http.ResponseWriter, r *http.Request, req a
 		text = sb.String()
 	}
 	if gerr != nil {
+		if isKVNoEvictDeclined(gerr) {
+			writeAnthropicNoEvictDeclined(w)
+			return
+		}
 		writeAnthropicErr(w, http.StatusInternalServerError, "api_error", "generation failed: "+gerr.Error())
 		return
 	}

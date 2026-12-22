@@ -753,12 +753,26 @@ func (lm *loadedModel) driveVL(parent context.Context, gr genRequest, vi visionI
 		Scope: gr.kvScopeFor(parent), Media: md,
 	})
 	defer st.Close()
-	if vi.ReplyPrefix != "" {
-		onText(vi.ReplyPrefix)
+	// Delay emitting ReplyPrefix until the first generated token (or a clean empty completion) so a NoEvict refusal
+	// never triggers onText / SSE 200 headers before ErrKVNoEvictDeclined is observed.
+	prefixSent := vi.ReplyPrefix == ""
+	emit := onText
+	if !prefixSent {
+		emit = func(t string) {
+			if !prefixSent {
+				prefixSent = true
+				onText(vi.ReplyPrefix)
+			}
+			onText(t)
+		}
 	}
-	finish, n, stopHit := lm.streamTokens(parent, cancel, st.Tokens(), gr, st.Report, onText)
+	finish, n, stopHit := lm.streamTokens(parent, cancel, st.Tokens(), gr, st.Report, emit)
 	gr.clock.End()
 	rep := st.Report()
+	if !prefixSent && (rep == nil || genErr(rep.Err) == nil) {
+		prefixSent = true
+		onText(vi.ReplyPrefix)
+	}
 	if rep == nil { // an engine that keeps no report (the scripted seam): no cancelled finish, logprobs, reuse or error
 		return turnResult{finish: finish, nComp: n, stopHit: stopHit, cancelReason: cancelledReason(g, parent, stopHit)}, nil
 	}

@@ -119,14 +119,15 @@ func (r *cudaResident) kvTake(s, g int, cow bool) (int32, error) {
 	if kvTakeFailForTest != nil && kvTakeFailForTest(s) {
 		return 0, fmt.Errorf("cuda: KV pool: test seam: %w", residency.ErrKVPoolFull)
 	}
+	noEvict := s >= 0 && s < len(r.kvSlotNoEvict) && r.kvSlotNoEvict[s]
 	for {
 		if id, ok := r.kvPools[g].Take(); ok {
 			return id, nil
 		}
-		if r.kvEvictIdle(s) {
+		if r.kvEvictIdleFor(s, noEvict) {
 			continue
 		}
-		if g == kvGroupFull && r.kvWithinShare(s, cow) && r.kvReclaim(s) {
+		if !noEvict && g == kvGroupFull && r.kvWithinShare(s, cow) && r.kvReclaim(s) {
 			continue
 		}
 		return 0, fmt.Errorf("cuda: KV pool: slot %d holds %d blocks, its share is %d, and no block is free for it (%d slots, %d blocks): %w",
@@ -162,15 +163,27 @@ func (r *cudaResident) kvReclaim(s int) bool {
 // each row's slot and leaves the binding where it was, so the bound slot is no shield), not held by a running generation
 // (kvSlotBusy) and holds any, and marks it released, so it answers 0 to every reuse question until it starts a new sequence. False
 // when there is none.
-func (r *cudaResident) kvEvictIdle(s int) bool {
+func (r *cudaResident) kvEvictIdle(s int) bool { return r.kvEvictIdleFor(s, false) }
+
+func (r *cudaResident) kvEvictIdleFor(s int, noEvict bool) bool {
 	best := kvmgr.PickIdleVictim(len(r.kvTabs), s,
-		func(t int) bool { return !r.kvSlotBusy[t] && (r.kvHeld(t) > 0 || r.kvHoldsWindow(t)) },
+		func(t int) bool {
+			if r.kvSlotBusy[t] || !(r.kvHeld(t) > 0 || r.kvHoldsWindow(t)) {
+				return false
+			}
+			if noEvict && (t >= len(r.kvSlotEphem) || !r.kvSlotEphem[t]) {
+				return false
+			}
+			return true
+		},
 		func(t int) uint64 { return r.kvSlotUse[t] }, false)
 	if best < 0 {
 		return false
 	}
 	n := r.kvHeld(best)
-	r.kvDemote(best, s)
+	if !noEvict && (best >= len(r.kvSlotEphem) || !r.kvSlotEphem[best]) {
+		r.kvDemote(best, s)
+	}
 	r.kvReleaseAll(best, kvGroupFull)
 	r.kvReleaseAll(best, kvGroupWin)
 	r.kvEvicted[best] = true
@@ -200,6 +213,62 @@ func (r *cudaResident) SetKVSlotBusy(slot int, busy bool) {
 		}
 		return nil
 	})
+}
+
+// SetKVSlotNoEvict implements resident.KVSubsystem.
+func (r *cudaResident) SetKVSlotNoEvict(slot int, on bool) {
+	_ = r.do(func() error {
+		if slot >= 0 && slot < len(r.kvSlotNoEvict) {
+			r.kvSlotNoEvict[slot] = on
+		}
+		return nil
+	})
+}
+
+// SetKVSlotEphemeral implements resident.KVSubsystem.
+func (r *cudaResident) SetKVSlotEphemeral(slot int, ephemeral bool) {
+	_ = r.do(func() error {
+		if slot >= 0 && slot < len(r.kvSlotEphem) {
+			r.kvSlotEphem[slot] = ephemeral
+		}
+		return nil
+	})
+}
+
+// KVNoEvictHeadroom implements resident.KVSubsystem.
+func (r *cudaResident) KVNoEvictHeadroom(slot, needRows, donorSlot, sharedRows int, ephemeral []bool) bool {
+	ok := true
+	_ = r.do(func() error {
+		if len(r.kvTabs) == 0 || slot < 0 || slot >= len(r.kvTabs) {
+			return nil
+		}
+		p := &r.kvPools[kvGroupFull]
+		if p.Blocks() <= 1 {
+			return nil
+		}
+		needBlocks := kvBlocksFor(needRows)
+		var sharedIDs []int32
+		if donorSlot >= 0 && donorSlot < len(r.kvTabs) && donorSlot != slot && !r.kvReleased(donorSlot) && r.kvDemoted[donorSlot] == nil {
+			ids := r.kvTabs[donorSlot].ids[kvGroupFull]
+			nBlocks := min(sharedRows/kvBlock, len(ids))
+			sharedIDs = make([]int32, 0, nBlocks)
+			for b := range nBlocks {
+				if ids[b] != 0 {
+					sharedIDs = append(sharedIDs, ids[b])
+				}
+			}
+			needBlocks = max(0, needBlocks-len(sharedIDs))
+		}
+		avail := kvmgr.NoEvictAvailableBlocks(p.Free(), len(r.kvTabs),
+			func(t int) bool {
+				return t == slot || (!r.kvSlotBusy[t] && t < len(ephemeral) && ephemeral[t])
+			},
+			func(t int) []int32 { return r.kvTabs[t].ids[kvGroupFull] },
+			p.Refs, sharedIDs)
+		ok = avail >= needBlocks
+		return nil
+	})
+	return ok
 }
 
 // kvReleased reports whether slot s's blocks were released to make room (kvEvictIdle) since it last started a sequence.
@@ -620,6 +689,7 @@ func (r *cudaResident) kvTryAllocPools(slots int) (ok bool, err error) {
 		r.kvBases = make([]int, slots)
 	}
 	r.kvSlotBusy, r.kvEvicted, r.kvStopped, r.kvSlotUse = make([]bool, slots), make([]bool, slots), make([]bool, slots), make([]uint64, slots)
+	r.kvSlotNoEvict, r.kvSlotEphem = make([]bool, slots), make([]bool, slots)
 	r.kvValid, r.kvFloor, r.kvCopySrc = make([]int, slots), make([]int, slots), -1
 	for s := range r.kvDemoted {
 		r.kvDropDemoted(s)
@@ -756,10 +826,11 @@ type kvState struct {
 	// plan chose for one slot (kvShareCtx); kvRaise lets one conversation's cap (ctxCap) grow to the pool, up to modelCtx. kvSlotBusy marks
 	// the slots a running generation holds (decoder.ResidentKVSubsystem), kvSlotUse each slot's last write, kvEvicted the slots whose
 	// blocks were released to make room.
-	kvShareCtx, kvShareBlocks int
-	kvRaise                   bool
-	modelCtx                  int
-	kvSlotBusy, kvEvicted     []bool
+	kvShareCtx, kvShareBlocks  int
+	kvRaise                    bool
+	modelCtx                   int
+	kvSlotBusy, kvEvicted      []bool
+	kvSlotNoEvict, kvSlotEphem []bool
 	// kvDemoted holds, per slot, the rows kvEvictIdle kept in host memory for a released slot (kvdemote.go), charged to kvHost, nil when
 	// demotion is off. kvValid is, per slot, the end of its sequence's written rows: its table can name blocks past that, from a longer
 	// sequence before.

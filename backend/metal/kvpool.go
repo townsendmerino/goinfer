@@ -117,12 +117,14 @@ func (r *resident) kvUploadMap(layer, base, end int) error {
 // kvSlotState is one slot's standing in the pool. busy is set from the decoder's goroutines (SetKVSlotBusy); the rest only where
 // writes are encoded.
 type kvSlotState struct {
-	busy     atomic.Bool
-	use      uint64 // the pool's tick at the slot's last write: least recently written releases first
-	released bool   // its blocks went to make room: it answers no reuse, and its next write starts a sequence at 0
-	stopped  bool   // a borrower stopped to give its blocks past the share back: its next write past 0 is ErrKVPoolFull
-	valid    int    // positions [0, valid) hold the slot's sequence
-	lost     int    // how many times a release or a reclaim has taken its blocks: a mapping compares it, not the flags, which may not change
+	busy      atomic.Bool
+	noEvict   atomic.Bool
+	ephemeral atomic.Bool
+	use       uint64 // the pool's tick at the slot's last write: least recently written releases first
+	released  bool   // its blocks went to make room: it answers no reuse, and its next write starts a sequence at 0
+	stopped   bool   // a borrower stopped to give its blocks past the share back: its next write past 0 is ErrKVPoolFull
+	valid     int    // positions [0, valid) hold the slot's sequence
+	lost      int    // how many times a release or a reclaim has taken its blocks: a mapping compares it, not the flags, which may not change
 }
 
 // kvRaise is the cap one conversation may reach on a load of slots slots whose planned per-slot context is share
@@ -474,6 +476,7 @@ func (r *resident) kvTake(g *kvGroup, s, b int, cow bool) (uint32, error) {
 			return g.kvClaim(h), nil
 		}
 	}
+	noEvict := s >= 0 && s < len(r.kvSlotSt) && r.kvSlotSt[s].noEvict.Load()
 	for {
 		if id, ok := g.kvFreeBlock(); ok && !refuse {
 			return g.kvClaim(id), nil
@@ -488,10 +491,10 @@ func (r *resident) kvTake(g *kvGroup, s, b int, cow bool) (uint32, error) {
 			}
 			return 0, fmt.Errorf("metal: KV slot %d's window group holds %d blocks and its pool has none free: %w", s, g.kvHeld(s), residency.ErrKVPoolFull)
 		}
-		if r.kvEvictIdle(s) {
+		if r.kvEvictIdleFor(s, noEvict) {
 			continue
 		}
-		if kvmgr.WithinShare(g.kvHeld(s), g.kvShareBlocks, cow) && r.kvReclaim(g, s) {
+		if !noEvict && kvmgr.WithinShare(g.kvHeld(s), g.kvShareBlocks, cow) && r.kvReclaim(g, s) {
 			continue
 		}
 		return 0, fmt.Errorf("metal: KV slot %d holds %d blocks and the pool has none free: %w", s, g.kvHeld(s), residency.ErrKVPoolFull)
@@ -572,9 +575,17 @@ func (r *resident) kvReleaseAll(s int) {
 // kvEvictIdle releases every block of the least recently written slot that is not s, not busy and holds some, and reports whether there
 // was one. The bound slot is no exception: every writer but the batched step writes the bound slot (so it is s), and the step names its
 // rows' slots, which the decoder marks busy. The released slot answers no reuse until it starts a sequence again (kvReusable).
-func (r *resident) kvEvictIdle(s int) bool {
+func (r *resident) kvEvictIdleFor(s int, noEvict bool) bool {
 	t := kvmgr.PickIdleVictim(len(r.kvSlotSt), s,
-		func(c int) bool { return !r.kvSlotSt[c].busy.Load() && r.kvHeldAny(c) > 0 },
+		func(c int) bool {
+			if r.kvSlotSt[c].busy.Load() || r.kvHeldAny(c) == 0 {
+				return false
+			}
+			if noEvict && !r.kvSlotSt[c].ephemeral.Load() {
+				return false
+			}
+			return true
+		},
 		func(c int) uint64 { return r.kvSlotSt[c].use },
 		kvEvictOrderPlantForTest)
 	if t < 0 {
@@ -1048,6 +1059,54 @@ func (a *metalResident) SetKVSlotBusy(slot int, busy bool) {
 	if slot >= 0 && slot < len(a.r.kvSlotSt) {
 		a.r.kvSlotSt[slot].busy.Store(busy)
 	}
+}
+
+// SetKVSlotNoEvict implements resident.KVSubsystem.
+func (a *metalResident) SetKVSlotNoEvict(slot int, on bool) {
+	r := a.r
+	if r == nil || slot < 0 || slot >= len(r.kvSlotSt) {
+		return
+	}
+	r.kvSlotSt[slot].noEvict.Store(on)
+}
+
+// SetKVSlotEphemeral implements resident.KVSubsystem.
+func (a *metalResident) SetKVSlotEphemeral(slot int, ephemeral bool) {
+	r := a.r
+	if r == nil || slot < 0 || slot >= len(r.kvSlotSt) {
+		return
+	}
+	r.kvSlotSt[slot].ephemeral.Store(ephemeral)
+}
+
+// KVNoEvictHeadroom implements resident.KVSubsystem.
+func (a *metalResident) KVNoEvictHeadroom(slot, needRows, donorSlot, sharedRows int, ephemeral []bool) bool {
+	r := a.r
+	if r == nil || len(r.kvRefs) == 0 || slot < 0 || slot >= len(r.kvSlotSt) {
+		return true
+	}
+	r.stopExec()
+	g := &r.kvGroup
+	needBlocks := kvBlocksFor(needRows)
+	var sharedIDs []uint32
+	if donorSlot >= 0 && donorSlot < len(r.kvSlotSt) && donorSlot != slot && !r.kvSlotSt[donorSlot].released && !r.kvSlotSt[donorSlot].stopped {
+		nBlocks := min(sharedRows/kvmgr.BlockRows, g.kvTabBlocks)
+		sharedIDs = make([]uint32, 0, nBlocks)
+		for b := range nBlocks {
+			if id := *g.kvRow(donorSlot, b); id != 0 {
+				sharedIDs = append(sharedIDs, id)
+			}
+		}
+		needBlocks = max(0, needBlocks-len(sharedIDs))
+	}
+	free := (len(g.kvRefs) - 1) - g.kvInUse
+	avail := kvmgr.NoEvictAvailableBlocks(free, len(r.kvSlotSt),
+		func(t int) bool {
+			return t == slot || (!r.kvSlotSt[t].busy.Load() && t < len(ephemeral) && ephemeral[t])
+		},
+		func(t int) []uint32 { return g.kvTabU32[t*g.kvTabBlocks : (t+1)*g.kvTabBlocks] },
+		func(id uint32) int32 { return g.kvRefs[id] }, sharedIDs)
+	return avail >= needBlocks
 }
 
 // KVPool implements decoder.ResidentKVSubsystem: the positions every slot's blocks hold together, each slot's guaranteed share, and the
