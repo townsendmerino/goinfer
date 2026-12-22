@@ -210,7 +210,7 @@ func (a *metalResident) DrafterHostAvailable() bool {
 		return false
 	}
 	r := a.r
-	if r.pleP > 0 || r.ink != nil || r.q4 != nil {
+	if r.pleP > 0 || r.ink != nil || r.q4 != nil || r.logitTransform() {
 		return false
 	}
 	if (r.moe != nil && r.moe.paged) || (r.g4moe != nil && r.g4moe.paged) {
@@ -241,6 +241,9 @@ func (a *metalResident) SetBatchedCapture(taps []int) error {
 		a.r.capTaps = nil
 		a.r.capOut = nil
 		return nil
+	}
+	if !a.DrafterHostAvailable() {
+		return fmt.Errorf("metal: batched capture is not available on this resident")
 	}
 	for _, l := range taps {
 		if l < 0 || l >= a.r.nL {
@@ -464,14 +467,18 @@ func (r *resident) dropFold() {
 }
 
 func (r *resident) flushFold() error {
-	if r == nil || r.dnSpec == nil || r.dnSpec.pend == 0 {
+	if r == nil || r.dnSpec == nil {
+		return nil
+	}
+	ar := r.dnSpec
+	if ar.pend == 0 {
+		ar.avail = 0
 		return nil
 	}
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
 	r.stopExec()
-	ar := r.dnSpec
 	dp := r.dnet
 	pM := ar.pend
 	pBank := ar.bank
@@ -509,6 +516,7 @@ func (r *resident) flushFold() error {
 		return err
 	}
 	ar.pend = 0
+	ar.avail = 0
 	return nil
 }
 
@@ -531,15 +539,18 @@ func (r *resident) forwardVerifyArgmax(embeddings [][]float32, startPos int, spe
 	}
 
 	r.stopExec()
+	if err := r.kvWrite(r.kvSlot, startPos, startPos+n); err != nil {
+		return nil, err
+	}
 	if !specVerify {
 		if startPos == 0 {
+			if r.ckptSlot == r.kvSlot {
+				r.ckptSlot = -1
+			}
 			r.resetRecurrent()
 		} else if err := r.flushFold(); err != nil {
 			return nil, err
 		}
-	}
-	if err := r.kvWrite(r.kvSlot, startPos, startPos+n); err != nil {
-		return nil, err
 	}
 
 	taps := r.capTaps

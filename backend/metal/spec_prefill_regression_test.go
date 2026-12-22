@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/townsendmerino/aikit/v2/linalg"
 	"github.com/townsendmerino/goinfer/decoder"
 	dresident "github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/runtime/mtp"
@@ -915,4 +916,511 @@ func TestMetalMTP_plantedBugsCaught(t *testing.T) {
 			t.Errorf("plant %s passed undetected: Tier-0 gate failed to catch dirty state", p.name)
 		}
 	}
+}
+
+type syntheticMTPWeights struct {
+	geo               dresident.MTPGeometry
+	preEmb, preHidden []float32
+	fc                linalg.WeightMat
+	layer             dresident.MTPLayerWeights
+	finalNorm         []float32
+	q, k, v, o        linalg.WeightMat
+	gate, up, down    linalg.WeightMat
+}
+
+func (w *syntheticMTPWeights) MTPGeometry() dresident.MTPGeometry  { return w.geo }
+func (w *syntheticMTPWeights) MTPPreFCNorms() (emb, hid []float32) { return w.preEmb, w.preHidden }
+func (w *syntheticMTPWeights) MTPFC() *linalg.WeightMat            { return &w.fc }
+func (w *syntheticMTPWeights) MTPLayer() dresident.MTPLayerWeights { return w.layer }
+func (w *syntheticMTPWeights) MTPFinalNorm() []float32             { return w.finalNorm }
+
+func makeSyntheticMTPWeights(m *decoder.Model, gated, qkNorm bool) *syntheticMTPWeights {
+	a := m.Weights().Arch
+	h, hd, nH, nKV := a.HiddenDim, a.HeadDim, a.NumHeads, a.NumKVHeads
+	inter := a.IntermediateDim
+	if inter <= 0 {
+		inter = max(h, 32)
+	}
+	rot := a.RotaryDim
+	if rot <= 0 {
+		rot = hd
+	}
+	half := rot / 2
+	invFreq := make([]float64, half)
+	for d := range half {
+		invFreq[d] = 1.0 / math.Pow(10000.0, float64(2*d)/float64(rot))
+	}
+	seed := 1
+	vec := func(n int) []float32 {
+		out := make([]float32, n)
+		for i := range out {
+			out[i] = float32(((i*17+seed*11)%29)-14) * 0.02
+		}
+		seed++
+		return out
+	}
+	mat := func(rows, cols int) linalg.WeightMat {
+		return linalg.WrapF32(vec(rows*cols), rows, cols)
+	}
+	qRows := nH * hd
+	if gated {
+		qRows = 2 * nH * hd
+	}
+	w := &syntheticMTPWeights{
+		geo: dresident.MTPGeometry{
+			Hidden:       h,
+			NumHeads:     nH,
+			NumKVHeads:   nKV,
+			HeadDim:      hd,
+			RotaryDim:    rot,
+			Intermediate: inter,
+			NormEps:      a.NormEps,
+			RMSAddOne:    false,
+			GatedAttn:    gated,
+			InvFreq:      invFreq,
+		},
+		preEmb:    vec(h),
+		preHidden: vec(h),
+		fc:        mat(h, 2*h),
+		q:         mat(qRows, h),
+		k:         mat(nKV*hd, h),
+		v:         mat(nKV*hd, h),
+		o:         mat(h, nH*hd),
+		gate:      mat(inter, h),
+		up:        mat(inter, h),
+		down:      mat(h, inter),
+		finalNorm: vec(h),
+	}
+	w.layer = dresident.MTPLayerWeights{
+		InputNorm:    vec(h),
+		Q:            &w.q,
+		K:            &w.k,
+		V:            &w.v,
+		O:            &w.o,
+		PostAttnNorm: vec(h),
+		Gate:         &w.gate,
+		Up:           &w.up,
+		Down:         &w.down,
+	}
+	if qkNorm {
+		w.layer.QNorm = vec(hd)
+		w.layer.KNorm = vec(hd)
+	}
+	return w
+}
+
+func writeSyntheticTinyLlama(t *testing.T, dir string, vocab int) {
+	t.Helper()
+	const (
+		h     = 64
+		nH    = 4
+		nKV   = 2
+		hd    = 16
+		inter = 128
+		nL    = 2
+	)
+	cfg := fmt.Sprintf(`{
+  "architectures": ["LlamaForCausalLM"],
+  "attention_bias": false,
+  "bos_token_id": 1,
+  "eos_token_id": 2,
+  "head_dim": %d,
+  "hidden_act": "silu",
+  "hidden_size": %d,
+  "intermediate_size": %d,
+  "max_position_embeddings": 128,
+  "mlp_bias": false,
+  "model_type": "llama",
+  "num_attention_heads": %d,
+  "num_hidden_layers": %d,
+  "num_key_value_heads": %d,
+  "rms_norm_eps": 1e-5,
+  "rope_theta": 10000.0,
+  "tie_word_embeddings": false,
+  "vocab_size": %d
+}`, hd, h, inter, nH, nL, nKV, vocab)
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatalf("write config.json: %v", err)
+	}
+
+	type entry struct {
+		name  string
+		shape []int
+		data  []float32
+	}
+	var entries []entry
+	seed := 3
+	add := func(name string, shape ...int) {
+		n := 1
+		for _, d := range shape {
+			n *= d
+		}
+		data := make([]float32, n)
+		for i := range data {
+			data[i] = float32(((i*13+seed*19)%31)-15) * 0.025
+		}
+		seed++
+		entries = append(entries, entry{name: name, shape: shape, data: data})
+	}
+	add("model.embed_tokens.weight", vocab, h)
+	for l := range nL {
+		lp := fmt.Sprintf("model.layers.%d.", l)
+		add(lp+"input_layernorm.weight", h)
+		add(lp+"self_attn.q_proj.weight", nH*hd, h)
+		add(lp+"self_attn.k_proj.weight", nKV*hd, h)
+		add(lp+"self_attn.v_proj.weight", nKV*hd, h)
+		add(lp+"self_attn.o_proj.weight", h, nH*hd)
+		add(lp+"post_attention_layernorm.weight", h)
+		add(lp+"mlp.gate_proj.weight", inter, h)
+		add(lp+"mlp.up_proj.weight", inter, h)
+		add(lp+"mlp.down_proj.weight", h, inter)
+	}
+	add("model.norm.weight", h)
+	add("lm_head.weight", vocab, h)
+
+	header := make(map[string]any, len(entries))
+	offset := 0
+	for _, e := range entries {
+		nbytes := len(e.data) * 4
+		header[e.name] = map[string]any{
+			"dtype":        "F32",
+			"shape":        e.shape,
+			"data_offsets": [2]int{offset, offset + nbytes},
+		}
+		offset += nbytes
+	}
+	hdrBytes, err := json.Marshal(header)
+	if err != nil {
+		t.Fatalf("marshal llama header: %v", err)
+	}
+	buf := make([]byte, 8+len(hdrBytes)+offset)
+	binary.LittleEndian.PutUint64(buf[:8], uint64(len(hdrBytes)))
+	copy(buf[8:], hdrBytes)
+	pos := 8 + len(hdrBytes)
+	for _, e := range entries {
+		for _, v := range e.data {
+			binary.LittleEndian.PutUint32(buf[pos:pos+4], math.Float32bits(v))
+			pos += 4
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "model.safetensors"), buf, 0o644); err != nil {
+		t.Fatalf("write llama safetensors: %v", err)
+	}
+}
+
+// TestMetalMTP_pureAttentionAndNonMod8Vocab exercises pure-attention (Fold == nil, non-recurrent)
+// end-to-end MTPSpec via captured PrefillLastNArgmax (batch.go) AND the V%8 != 0 argmax fallback
+// (pGemvW8 + pArgRowsPart + pArgFinish) in both forwardVerifyArgmax and residentMTP.
+func TestMetalMTP_pureAttentionAndNonMod8Vocab(t *testing.T) {
+	nonMod8Dir := t.TempDir()
+	writeSyntheticTinyLlama(t, nonMod8Dir, 250)
+
+	cases := []struct {
+		name  string
+		dir   string
+		gated bool
+	}{
+		{"llama-tiny-mod8", filepath.Join("../../testdata/llama-tiny"), false},
+		{"llama-tiny-vocab250-nonmod8", nonMod8Dir, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			mc, mr := loadMetalMTPFixture(t, tc.dir, "f16", 128, true)
+			dev := mr.r.d
+			defer func() {
+				_ = mc.Close()
+				if nb, no := dev.LedgerLen(); nb != 0 || no != 0 {
+					t.Errorf("after Close: LedgerLen = (%d, %d), want (0, 0)", nb, no)
+				}
+			}()
+
+			if mr.RecurrentSpecAvailable() {
+				t.Fatalf("expected non-recurrent fixture (RecurrentSpecAvailable=false), got true")
+			}
+			if !mr.DrafterHostAvailable() || !mr.MTPHostAvailable() {
+				t.Fatalf("expected DrafterHostAvailable && MTPHostAvailable on %s", tc.name)
+			}
+
+			w := makeSyntheticMTPWeights(mc, tc.gated, tc.gated)
+			rd, err := mr.AttachMTPDrafter(w)
+			if err != nil {
+				t.Fatalf("AttachMTPDrafter: %v", err)
+			}
+			rmtp := rd.(*residentMTP)
+			hidden, vocab := mc.Weights().Arch.HiddenDim, mc.Weights().Arch.VocabSize
+
+			// Check StepArgmax vs stepLogits agreement on the non-mod-8 and mod-8 LM head paths.
+			mkRows := func(n, seed int) [][]float32 {
+				out := make([][]float32, n)
+				for i := range n {
+					row := make([]float32, hidden)
+					for j := range hidden {
+						row[j] = float32(((i*11+j*7+seed)%23)-11) * 0.04
+					}
+					out[i] = row
+				}
+				return out
+			}
+			idL, _, err := rmtp.stepLogits(mkRows(3, 1), mkRows(3, 2), 0)
+			if err != nil {
+				t.Fatalf("stepLogits: %v", err)
+			}
+			rmtp.Reset()
+			idA, err := rmtp.StepArgmax(mkRows(3, 1), mkRows(3, 2), 0)
+			if err != nil || idA != idL {
+				t.Fatalf("StepArgmax=%d err=%v != stepLogits=%d", idA, err, idL)
+			}
+			rmtp.Reset()
+
+			const maxNew = 20
+			prompt := mtpIDsFor(10, 5, vocab)
+			want, _ := mtpPlainGreedy(t, mc, mr, prompt, maxNew, true)
+
+			// Real GPU MTP on pure-attention target (exercises captured PrefillLastNArgmax).
+			spec, err := decoder.NewMTPSpecWithDrafter(mc, rd)
+			if err != nil {
+				t.Fatalf("NewMTPSpecWithDrafter(real): %v", err)
+			}
+			got, st, err := spec.Generate(context.Background(), prompt, decoder.MTPSpecOptions{MaxTokens: maxNew})
+			if err != nil {
+				t.Fatalf("real MTP Generate: %v", err)
+			}
+			if at := mtpDiverge(got, want); at >= 0 {
+				t.Fatalf("real MTP diverged at %d:\n got  %v\n want %v", at, got, want)
+			}
+			if st.Rounds == 0 || st.Drafted == 0 {
+				t.Fatalf("empty stats: %+v", st)
+			}
+
+			// Scripted alt accept/reject on pure-attention target.
+			sd := &scriptedMetalMTPDrafter{oracle: want, promptLen: len(prompt), vocab: vocab, mode: "alt"}
+			ss, err := decoder.NewMTPSpecWithDrafter(mc, sd)
+			if err != nil {
+				t.Fatalf("NewMTPSpecWithDrafter(alt): %v", err)
+			}
+			gotAlt, stAlt, err := ss.Generate(context.Background(), prompt, decoder.MTPSpecOptions{MaxTokens: maxNew})
+			if err != nil {
+				t.Fatalf("scripted alt Generate: %v", err)
+			}
+			if at := mtpDiverge(gotAlt, want); at >= 0 {
+				t.Fatalf("scripted alt diverged at %d:\n got  %v\n want %v", at, gotAlt, want)
+			}
+			if stAlt.Accepted == 0 || stAlt.Accepted == stAlt.Drafted {
+				t.Fatalf("expected mixed accept/reject, got %+v", stAlt)
+			}
+		})
+	}
+}
+
+// TestMetalMTP_guardsAndFoldHygiene pins availability/geometry refusals, exact-attention suppression
+// of canUseAttnFAAt, stale avail clearing across Forward/useKVSlot/forwardMultiOut, and ckptSlot
+// invalidation when PrefillSeedArgmax resets a slot at startPos == 0.
+func TestMetalMTP_guardsAndFoldHygiene(t *testing.T) {
+	t.Run("availability-and-geometry-refusals", func(t *testing.T) {
+		mc, mr := loadMetalMTPFixture(t, filepath.Join("../../testdata/qwen35-tiny"), "f16", 128, true)
+		dev := mr.r.d
+		defer func() {
+			_ = mc.Close()
+			if nb, no := dev.LedgerLen(); nb != 0 || no != 0 {
+				t.Errorf("after Close: LedgerLen = (%d, %d), want (0, 0)", nb, no)
+			}
+		}()
+		r := mr.r
+
+		// MTPHostAvailable refusals.
+		r.attnSoftcap = 50
+		if mr.MTPHostAvailable() {
+			t.Error("MTPHostAvailable() = true with attnSoftcap != 0")
+		}
+		r.attnSoftcap = 0
+
+		r.finalSoftcap = 30
+		if mr.MTPHostAvailable() || mr.DrafterHostAvailable() {
+			t.Error("MTPHostAvailable/DrafterHostAvailable = true with finalSoftcap > 0")
+		}
+		if err := mr.SetBatchedCapture([]int{0}); err == nil {
+			t.Error("SetBatchedCapture succeeded when DrafterHostAvailable() = false")
+		}
+		r.finalSoftcap = 0
+
+		r.logitScale = 0.5
+		if mr.MTPHostAvailable() || mr.DrafterHostAvailable() {
+			t.Error("MTPHostAvailable/DrafterHostAvailable = true with logitScale != 1")
+		}
+		r.logitScale = 0
+
+		r.q4kLane = true
+		if mr.MTPHostAvailable() {
+			t.Error("MTPHostAvailable() = true with q4kLane")
+		}
+		r.q4kLane = false
+
+		r.pleP = 8
+		if mr.DrafterHostAvailable() {
+			t.Error("DrafterHostAvailable() = true with pleP > 0")
+		}
+		if err := mr.SetBatchedCapture([]int{0}); err == nil {
+			t.Error("SetBatchedCapture succeeded with pleP > 0")
+		}
+		r.pleP = 0
+
+		// RecurrentSpecAvailable refusals.
+		origK, origHK := r.dnet.convK, r.dnet.hk
+		r.dnet.convK = 6
+		if mr.RecurrentSpecAvailable() {
+			t.Error("RecurrentSpecAvailable() = true with convK = 6")
+		}
+		r.dnet.convK = origK
+
+		r.dnet.hk = 256
+		if mr.RecurrentSpecAvailable() {
+			t.Error("RecurrentSpecAvailable() = true with hk = 256")
+		}
+		r.dnet.hk = origHK
+
+		// AttachMTPDrafter geometry refusals.
+		badRot := makeSyntheticMTPWeights(mc, true, true)
+		badRot.geo.InvFreq = make([]float64, badRot.geo.HeadDim/2+1)
+		if _, err := mr.AttachMTPDrafter(badRot); err == nil {
+			t.Error("AttachMTPDrafter accepted 2*len(InvFreq) > HeadDim")
+		}
+		badHD := makeSyntheticMTPWeights(mc, false, false)
+		badHD.geo.HeadDim = 516
+		if _, err := mr.AttachMTPDrafter(badHD); err == nil {
+			t.Error("AttachMTPDrafter accepted HeadDim > 512")
+		}
+	})
+
+	t.Run("canUseAttnFAAt-under-EnterExactAttention", func(t *testing.T) {
+		fx := filepath.Join("../../testdata/llama-attnfa-tiny")
+		mc, mr := loadMetalMTPFixture(t, fx, "f16", 2048, true)
+		dev := mr.r.d
+		defer func() {
+			_ = mc.Close()
+			if nb, no := dev.LedgerLen(); nb != 0 || no != 0 {
+				t.Errorf("after Close: LedgerLen = (%d, %d), want (0, 0)", nb, no)
+			}
+		}()
+		r := mr.r
+		if !r.canUseAttnFAAt(0, attnFADepthFloor) {
+			t.Fatalf("expected canUseAttnFAAt(0, %d) = true on llama-attnfa-tiny", attnFADepthFloor)
+		}
+		leave1 := mr.EnterExactAttention()
+		if r.canUseAttnFAAt(0, attnFADepthFloor) {
+			t.Error("canUseAttnFAAt = true inside EnterExactAttention scope")
+		}
+		leave2 := mr.EnterExactAttention()
+		leave1()
+		leave1() // idempotent double-leave must not decrement twice
+		if r.canUseAttnFAAt(0, attnFADepthFloor) {
+			t.Error("canUseAttnFAAt restored early while nested scope still active")
+		}
+		leave2()
+		if !r.canUseAttnFAAt(0, attnFADepthFloor) {
+			t.Error("canUseAttnFAAt not restored after outer leave()")
+		}
+	})
+
+	t.Run("stale-avail-and-ckptSlot-hygiene", func(t *testing.T) {
+		requireMetalDevice(t)
+		fx := filepath.Join("../../testdata/qwen35-tiny")
+		if !hasFixtureWeights(fx) {
+			t.Skipf("no fixture at %s", fx)
+		}
+		registerMTPTestBackend()
+		mtpTestMu.Lock()
+		mtpTestBuilt = nil
+		mc, err := decoder.Load(fx, decoder.Options{
+			Backend:         "metal-mtp-test",
+			Quant:           "int4",
+			ResidentContext: 128,
+			ResidentKVSlots: 2,
+			KVPrecision:     "f16",
+			ExactPrefill:    true,
+		})
+		mr := mtpTestBuilt
+		mtpTestMu.Unlock()
+		if err != nil {
+			t.Fatalf("load 2-slot qwen35-tiny: %v", err)
+		}
+		dev := mr.r.d
+		defer func() {
+			_ = mc.Close()
+			if nb, no := dev.LedgerLen(); nb != 0 || no != 0 {
+				t.Errorf("after Close: LedgerLen = (%d, %d), want (0, 0)", nb, no)
+			}
+		}()
+
+		if err := mr.PrepareRecurrentSpec(2); err != nil {
+			t.Fatalf("PrepareRecurrentSpec: %v", err)
+		}
+		hidden := mc.Weights().Arch.HiddenDim
+		emb := make([]float32, hidden)
+		for i := range emb {
+			emb[i] = float32((i%7)-3) * 0.05
+		}
+
+		// 1. Save recurrent checkpoint, then PrefillSeedArgmax at startPos == 0 must invalidate ckptSlot.
+		if _, err := mr.PrefillSeedArgmax([][]float32{emb}, 0); err != nil {
+			t.Fatalf("seed 0: %v", err)
+		}
+		if mr.RecurrentCheckpointBytes() > 0 {
+			if err := mr.SaveRecurrentCheckpoint(); err != nil {
+				t.Fatalf("SaveRecurrentCheckpoint: %v", err)
+			}
+			if !mr.RecurrentCheckpointHeld(0) {
+				t.Fatal("expected RecurrentCheckpointHeld(0) = true after Save")
+			}
+			if _, err := mr.PrefillSeedArgmax([][]float32{emb}, 0); err != nil {
+				t.Fatalf("seed reset 0: %v", err)
+			}
+			if mr.RecurrentCheckpointHeld(0) {
+				t.Error("PrefillSeedArgmax(startPos=0) failed to invalidate ckptSlot")
+			}
+		}
+
+		// 2. Verify leaves avail=2; Forward must clear stale avail so FoldVerified(1) fails.
+		if _, err := mr.VerifyLastNArgmax([][]float32{emb, emb}, 1); err != nil {
+			t.Fatalf("VerifyLastNArgmax: %v", err)
+		}
+		if mr.r.dnSpec.avail != 2 {
+			t.Fatalf("avail = %d, want 2", mr.r.dnSpec.avail)
+		}
+		if _, err := mr.Forward(emb, 1); err != nil {
+			t.Fatalf("Forward: %v", err)
+		}
+		if err := mr.FoldVerified(1); err == nil {
+			t.Error("FoldVerified(1) succeeded after Forward cleared state")
+		}
+
+		// 3. Verify leaves avail=2; useKVSlot(1) must clear stale avail so FoldVerified(1) fails on slot 1.
+		if _, err := mr.VerifyLastNArgmax([][]float32{emb, emb}, 2); err != nil {
+			t.Fatalf("VerifyLastNArgmax before slot switch: %v", err)
+		}
+		if err := mr.UseKVSlot(1); err != nil {
+			t.Fatalf("UseKVSlot(1): %v", err)
+		}
+		if err := mr.FoldVerified(1); err == nil {
+			t.Error("FoldVerified(1) succeeded after UseKVSlot switched slots")
+		}
+		if err := mr.UseKVSlot(0); err != nil {
+			t.Fatalf("UseKVSlot(0): %v", err)
+		}
+
+		// 4. Verify + FoldVerified(1) pending; forwardMultiOut (if batched step enabled) flushes & clears avail.
+		if mr.r.batch != nil {
+			if _, err := mr.VerifyLastNArgmax([][]float32{emb, emb}, 2); err != nil {
+				t.Fatalf("VerifyLastNArgmax before StepBatch: %v", err)
+			}
+			if err := mr.FoldVerified(1); err != nil {
+				t.Fatalf("FoldVerified(1): %v", err)
+			}
+			if _, err := mr.StepBatch([]dresident.BatchSeq{{Slot: 0, Pos: 3, Emb: emb}, {Slot: 1, Pos: 0, Emb: emb}}); err != nil {
+				t.Fatalf("StepBatch: %v", err)
+			}
+			if mr.r.dnSpec.pend != 0 || mr.r.dnSpec.avail != 0 {
+				t.Errorf("after StepBatch: pend=%d avail=%d, want 0, 0", mr.r.dnSpec.pend, mr.r.dnSpec.avail)
+			}
+		}
+	})
 }

@@ -67,7 +67,7 @@ type residentMTP struct {
 	kvCap  int
 	pos    int
 
-	// Reusable chunk scratch (grown up to mtpChunkRows with release-before-grow).
+	// Reusable chunk scratch (grown up to mtpChunkRows with grow-before-release).
 	scrCap   int
 	fcIn     Buffer // [scrCap * 2*H] f32
 	fcQ, fcC Buffer // [2*H] i8 + [1] f32
@@ -97,7 +97,7 @@ func (a *metalResident) MTPHostAvailable() bool {
 		return false
 	}
 	r := a.r
-	if r.q4kLane || r.q4 != nil || r.ink != nil || r.layerNorm || r.pairwiseRoPE {
+	if r.q4kLane || r.q4 != nil || r.ink != nil || r.layerNorm || r.pairwiseRoPE || r.attnSoftcap != 0 || r.logitTransform() {
 		return false
 	}
 	if r.lmW == (Buffer{}) || r.pW8Body == (Pipeline{}) || r.pW8BodyResid == (Pipeline{}) {
@@ -121,11 +121,11 @@ func (a *metalResident) AttachMTPDrafter(w dresident.MTPWeights) (drafter dresid
 	if geo.Hidden != r.H {
 		return nil, fmt.Errorf("metal mtp: hidden %d != target hidden %d", geo.Hidden, r.H)
 	}
-	if geo.HeadDim <= 0 || geo.NumHeads <= 0 || geo.NumKVHeads <= 0 || geo.NumHeads%geo.NumKVHeads != 0 {
+	if geo.HeadDim <= 0 || geo.HeadDim > 512 || geo.NumHeads <= 0 || geo.NumKVHeads <= 0 || geo.NumHeads%geo.NumKVHeads != 0 {
 		return nil, fmt.Errorf("metal mtp: invalid attention geometry (nH=%d nKV=%d hd=%d)", geo.NumHeads, geo.NumKVHeads, geo.HeadDim)
 	}
-	if geo.Intermediate <= 0 || len(geo.InvFreq) == 0 {
-		return nil, fmt.Errorf("metal mtp: invalid MLP or RoPE geometry (inter=%d invFreq=%d)", geo.Intermediate, len(geo.InvFreq))
+	if geo.Intermediate <= 0 || len(geo.InvFreq) == 0 || 2*len(geo.InvFreq) > geo.HeadDim {
+		return nil, fmt.Errorf("metal mtp: invalid MLP or RoPE geometry (inter=%d invFreq=%d hd=%d)", geo.Intermediate, len(geo.InvFreq), geo.HeadDim)
 	}
 	qDim := geo.NumHeads * geo.HeadDim
 	kvDim := geo.NumKVHeads * geo.HeadDim
@@ -439,25 +439,31 @@ func (d *residentMTP) ensureScratch(rows int) (err error) {
 			baseBytes += int64(n)
 			return track(r.d.NewBufferBytesOn(mem.LineCompanion, n))
 		}
-		d.fcQ = allocBytes(2 * H)
-		d.fcC = allocF32(1)
-		d.x = allocF32(H)
-		d.aq = allocBytes(H)
-		d.aSc = allocF32(1)
+		fcQ := allocBytes(2 * H)
+		fcC := allocF32(1)
+		x := allocF32(H)
+		aq := allocBytes(H)
+		aSc := allocF32(1)
+		var qg, gate Buffer
 		if d.geo.GatedAttn {
-			d.qg = allocF32(2 * d.qDim)
-			d.gate = allocF32(d.qDim)
+			qg = allocF32(2 * d.qDim)
+			gate = allocF32(d.qDim)
 		}
-		d.qkv = allocF32(d.qDim + 2*d.kvDim)
-		d.ctx = allocF32(d.qDim)
-		d.cq = allocBytes(d.qDim)
-		d.cSc = allocF32(1)
-		d.mq = allocBytes(H)
-		d.mSc = allocF32(1)
-		d.gBuf = allocF32(inter)
-		d.uBuf = allocF32(inter)
-		d.dq = allocBytes(inter)
-		d.dSc = allocF32(1)
+		qkv := allocF32(d.qDim + 2*d.kvDim)
+		ctx := allocF32(d.qDim)
+		cq := allocBytes(d.qDim)
+		cSc := allocF32(1)
+		mq := allocBytes(H)
+		mSc := allocF32(1)
+		gBuf := allocF32(inter)
+		uBuf := allocF32(inter)
+		dq := allocBytes(inter)
+		dSc := allocF32(1)
+
+		d.fcQ, d.fcC, d.x, d.aq, d.aSc = fcQ, fcC, x, aq, aSc
+		d.qg, d.gate, d.qkv, d.ctx = qg, gate, qkv, ctx
+		d.cq, d.cSc, d.mq, d.mSc = cq, cSc, mq, mSc
+		d.gBuf, d.uBuf, d.dq, d.dSc = gBuf, uBuf, dq, dSc
 		d.scratchBytes += baseBytes
 		added = nil
 	}
