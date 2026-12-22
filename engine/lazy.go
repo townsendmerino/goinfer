@@ -2,12 +2,15 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync/atomic"
 
 	"github.com/townsendmerino/goinfer/constrain"
 	"github.com/townsendmerino/goinfer/decoder"
 )
+
+var errNoEvictSkipSpec = errors.New("engine: no-evict skips speculative phase")
 
 // lazyPhase starts one phase of a lazy-union turn over prompt with at most max tokens (0: the request's own unbounded budget) and
 // sampling sp. err reports a phase that cannot start (a speculative path's sampler validation), before it touches any state.
@@ -79,6 +82,10 @@ func lazyTurn(ctx context.Context, req Request, lazy *constrain.LazyMasker, free
 		defer cancel1()
 		s1, g1, d1, err := free(ctx1, req.PromptIDs, req.MaxTokens, req.Sampling)
 		if err != nil {
+			if errors.Is(err, decoder.ErrKVNoEvictDeclined) {
+				startErr.Store(&err)
+				return
+			}
 			run2(nil)
 			return
 		}

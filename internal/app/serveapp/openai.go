@@ -428,25 +428,59 @@ func (s *server) serveChatText(w http.ResponseWriter, r *http.Request, req chatR
 	created := time.Now().Unix()
 
 	if req.Stream {
-		ss, ok := sseStart(w)
-		if !ok {
-			return
+		noEvict := gr.kvScopeFor(r.Context()).NoEvict
+		var (
+			ss           *sseWriter
+			streamCtx    context.Context
+			cancelStream context.CancelFunc
+			stopBeat     = func() {}
+		)
+		ensureSSE := func() {
+			if ss != nil {
+				return
+			}
+			ss, _ = sseStart(w)
+			sseSend(ss, chatChunk(id, created, lm.name, delta{Role: "assistant"}, nil))
 		}
-		streamCtx, cancelStream := ss.CancelOnFail(r.Context())
-		defer cancelStream()
-		role := chatChunk(id, created, lm.name, delta{Role: "assistant"}, nil)
-		sseSend(ss, role)
-		// Nothing else is sent between here and the first token, and on CPU that gap is the whole prefill: a
-		// heartbeat keeps a client's idle timeout from firing during it.
-		stopBeat := sseHeartbeat(ss)
-		defer stopBeat()
+		if noEvict {
+			if _, ok := w.(http.Flusher); !ok {
+				writeErr(w, http.StatusInternalServerError, "streaming unsupported")
+				return
+			}
+			streamCtx, cancelStream = context.WithCancel(r.Context())
+			defer cancelStream()
+		} else {
+			var ok bool
+			ss, ok = sseStart(w)
+			if !ok {
+				return
+			}
+			streamCtx, cancelStream = ss.CancelOnFail(r.Context())
+			defer cancelStream()
+			sseSend(ss, chatChunk(id, created, lm.name, delta{Role: "assistant"}, nil))
+			stopBeat = sseHeartbeat(ss)
+			defer stopBeat()
+		}
 		s.routeThink(lm, &gr, tm, turns, ts, func(t string) {
+			ensureSSE()
 			sseSend(ss, chatChunk(id, created, lm.name, delta{ReasoningContent: t}, nil))
+			if noEvict && ss.Err() != nil {
+				cancelStream()
+			}
 		})
 		res, gerr := lm.drive(streamCtx, gr, s.gens, s.jobs, func(t string) {
+			ensureSSE()
 			sseSend(ss, chatChunk(id, created, lm.name, delta{Content: t}, nil))
+			if noEvict && ss.Err() != nil {
+				cancelStream()
+			}
 		})
 		stopBeat()
+		if ss == nil && isKVNoEvictDeclined(gerr) {
+			writeOpenAINoEvictDeclined(w)
+			return
+		}
+		ensureSSE()
 		if gerr != nil {
 			sseErr(ss, "generation failed: "+gerr.Error())
 			sseDone(ss)
@@ -471,6 +505,10 @@ func (s *server) serveChatText(w http.ResponseWriter, r *http.Request, req chatR
 	s.routeThink(lm, &gr, tm, turns, ts, func(t string) { rb.WriteString(t) })
 	res, gerr := lm.drive(r.Context(), gr, s.gens, s.jobs, func(t string) { sb.WriteString(t) })
 	if gerr != nil {
+		if isKVNoEvictDeclined(gerr) {
+			writeOpenAINoEvictDeclined(w)
+			return
+		}
 		writeServerErr(w, "generation failed: "+gerr.Error())
 		return
 	}
@@ -553,19 +591,49 @@ func (s *server) serveCompletion(w http.ResponseWriter, r *http.Request, req com
 	created := time.Now().Unix()
 
 	if req.Stream {
-		ss, ok := sseStart(w)
-		if !ok {
-			return
+		noEvict := gr.kvScopeFor(r.Context()).NoEvict
+		var (
+			ss           *sseWriter
+			streamCtx    context.Context
+			cancelStream context.CancelFunc
+			stopBeat     = func() {}
+		)
+		ensureSSE := func() {
+			if ss == nil {
+				ss, _ = sseStart(w)
+			}
 		}
-		streamCtx, cancelStream := ss.CancelOnFail(r.Context())
-		defer cancelStream()
-		// Same prefill silence as the chat stream: heartbeat until the first token.
-		stopBeat := sseHeartbeat(ss)
-		defer stopBeat()
+		if noEvict {
+			if _, ok := w.(http.Flusher); !ok {
+				writeErr(w, http.StatusInternalServerError, "streaming unsupported")
+				return
+			}
+			streamCtx, cancelStream = context.WithCancel(r.Context())
+			defer cancelStream()
+		} else {
+			var ok bool
+			ss, ok = sseStart(w)
+			if !ok {
+				return
+			}
+			streamCtx, cancelStream = ss.CancelOnFail(r.Context())
+			defer cancelStream()
+			stopBeat = sseHeartbeat(ss)
+			defer stopBeat()
+		}
 		res, gerr := lm.drive(streamCtx, gr, s.gens, s.jobs, func(t string) {
+			ensureSSE()
 			sseSend(ss, completionChunk(id, created, lm.name, t, nil))
+			if noEvict && ss.Err() != nil {
+				cancelStream()
+			}
 		})
 		stopBeat()
+		if ss == nil && isKVNoEvictDeclined(gerr) {
+			writeOpenAINoEvictDeclined(w)
+			return
+		}
+		ensureSSE()
 		if gerr != nil {
 			sseErr(ss, "generation failed: "+gerr.Error())
 			sseDone(ss)
@@ -586,6 +654,10 @@ func (s *server) serveCompletion(w http.ResponseWriter, r *http.Request, req com
 	var sb strings.Builder
 	res, gerr := lm.drive(r.Context(), gr, s.gens, s.jobs, func(t string) { sb.WriteString(t) })
 	if gerr != nil {
+		if isKVNoEvictDeclined(gerr) {
+			writeOpenAINoEvictDeclined(w)
+			return
+		}
 		writeServerErr(w, "generation failed: "+gerr.Error())
 		return
 	}

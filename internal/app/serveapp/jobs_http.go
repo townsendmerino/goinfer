@@ -41,7 +41,8 @@ func (s *server) handleCreateJob(w http.ResponseWriter, r *http.Request) {
 	if fast {
 		req.ApplyFast()
 	}
-	readOnly := fast || kvReadOnlyHeader(r)
+	noEvict := kvNoEvictHeader(r)
+	readOnly := fast || kvReadOnlyHeader(r) || noEvict
 	lm, release, err := s.resolveModel(req.Model, req.KeepAlive)
 	if err != nil {
 		writeErr(w, http.StatusServiceUnavailable, err.Error())
@@ -82,6 +83,7 @@ func (s *server) handleCreateJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	gr.readOnly = readOnly
+	gr.noEvict = noEvict
 	s.routeThink(lm, &gr, tm, jturns, ts, nil) // runJob streams the reasoning into the job's event log
 	if hi := s.haltState(); hi != nil {
 		release()

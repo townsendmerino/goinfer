@@ -320,12 +320,49 @@ type KVAcquired struct {
 	// CkptSeed is the logits kept beside the checkpoint an exact repeat of its prompt restored (Reuse == len(prompt)): they start
 	// decode in place of a prefill, and the generation saves no checkpoint. nil otherwise. The caller must not modify it.
 	CkptSeed []float32
+	// NoEvict is true when the slot was acquired under KVScope.NoEvict and holds an active per-slot pool guard.
+	NoEvict bool
+	// NoEvictDeclined is true when KVScope.NoEvict could not be satisfied without evicting a non-ephemeral slot or its blocks.
+	NoEvictDeclined bool
+}
+
+// AcquireSlotErr returns ErrKVNoEvictDeclined when acq was declined under NoEvict, else the concurrent slot-exhaustion error.
+func AcquireSlotErr(acq KVAcquired) error {
+	if acq.NoEvictDeclined {
+		return ErrKVNoEvictDeclined
+	}
+	return fmt.Errorf("decoder: no free resident KV slot for a concurrent generation")
+}
+
+// DeclineErr returns ErrKVNoEvictDeclined when acq was declined under NoEvict, else nil.
+func DeclineErr(acq KVAcquired) error {
+	if acq.NoEvictDeclined {
+		return ErrKVNoEvictDeclined
+	}
+	return nil
+}
+
+// BeginTurn prepares the bound slot for prefill by forgetting its committed record and returns a cleanup that releases
+// any active per-slot no-evict guard on exit. A NoEvict-declined acquire leaves every slot untouched and returns a no-op.
+func (h *Host) BeginTurn(acq KVAcquired) func() {
+	if acq.NoEvictDeclined {
+		return noopLeave
+	}
+	h.ForgetIDs()
+	if !acq.NoEvict || acq.Slot < 0 {
+		return noopLeave
+	}
+	slot := acq.Slot
+	return func() { h.resKV().SetKVSlotNoEvict(slot, false, nil) }
 }
 
 // AcquireIn is residentAcquireSlot for a request under scope sc. When another slot's published blocks hold
 // more of the prompt than the bound slot does, it copies them into the bound slot (KVCopierAvailable) and skips them.
 func (h *Host) AcquireIn(prompt []int, imgs []ImageClaim, adapterID uint64, busy []bool, sc KVScope) KVAcquired {
 	acq := h.AcquireSlotAll(prompt, imgs, adapterID, busy, sc)
+	if acq.NoEvictDeclined {
+		return acq
+	}
 	if imgs == nil {
 		h.RestoreSnapshot(prompt, adapterID, sc, &acq)
 	}
@@ -344,7 +381,7 @@ func (h *Host) AcquireIn(prompt []int, imgs []ImageClaim, adapterID uint64, busy
 			h.CheckpointRestore(prompt, &acq) // before the manager records what the request skips
 		}
 		a.Acquired(a.Bound(), acq.Reuse, prompt)
-		if sc.ReadOnly || acq.CkptSeed != nil { // an exact repeat saves no checkpoint of its own: it keeps the one it restored
+		if sc.ReadOnly || sc.NoEvict || acq.CkptSeed != nil { // an exact repeat saves no checkpoint of its own: it keeps the one it restored
 			a.KeepCheckpoint(a.Bound())
 			a.MarkReadOnly(a.Bound())
 		}
@@ -384,6 +421,9 @@ func (h *Host) AcquireSlotAll(prompt []int, imgs []ImageClaim, adapterID uint64,
 	n := h.SlotCount()
 	a := h.KVSlots()
 	a.Resize(n)
+	if sc.NoEvict {
+		return h.acquireNoEvictSlot(n, a, prompt, imgs, adapterID, busy, sc)
+	}
 	if n <= 1 {
 		return KVAcquired{Reuse: h.BoundReuseLen(prompt, imgs, adapterID, sc.Namespace, CheckpointEnabled(sc)), Src: -1}
 	}
@@ -428,6 +468,57 @@ func (h *Host) AcquireSlotAll(prompt []int, imgs []ImageClaim, adapterID uint64,
 	}
 	a.Touch(pick)
 	acq := KVAcquired{Reuse: scores[pick], Slot: pick, Src: -1}
+	h.Share(prompt, imgs, adapterID, sc, &acq)
+	return acq
+}
+
+func (h *Host) acquireNoEvictSlot(n int, a *kvmgr.Slots, prompt []int, imgs []ImageClaim, adapterID uint64, busy []bool, sc KVScope) KVAcquired {
+	kv := h.resKV()
+	if n <= 1 {
+		if (len(busy) > 0 && busy[0]) || (a.Len(0) > 0 && !a.Ephemeral(0)) {
+			return KVAcquired{Slot: -1, Src: -1, NoEvictDeclined: true}
+		}
+		ephem := []bool{true}
+		if !kv.KVNoEvictHeadroom(0, len(prompt)+1, -1, 0, ephem) {
+			return KVAcquired{Slot: -1, Src: -1, NoEvictDeclined: true}
+		}
+		kv.SetKVSlotNoEvict(0, true, ephem)
+		return KVAcquired{
+			Reuse:   h.BoundReuseLen(prompt, imgs, adapterID, sc.Namespace, CheckpointEnabled(sc)),
+			Slot:    0,
+			Src:     -1,
+			NoEvict: true,
+		}
+	}
+	lens, uses, ephem := make([]int, n), make([]uint64, n), make([]bool, n)
+	for i := range n {
+		lens[i], uses[i], ephem[i] = a.Len(i), a.Use(i), a.Ephemeral(i)
+	}
+	pick := kvmgr.PickSpareSlot(lens, uses, busy, ephem)
+	if pick < 0 {
+		return KVAcquired{Slot: -1, Src: -1, NoEvictDeclined: true}
+	}
+	pickScore := 0
+	if lens[pick] > 0 {
+		pickScore = h.ReuseLenOf(pick, prompt, imgs, adapterID, sc.Namespace, CheckpointEnabled(sc) && h.CheckpointHeld(pick))
+	}
+	donorSlot, sharedRows := -1, 0
+	if kv.KVCopierAvailable() && !sc.Off && !h.ShareOff && !h.ReuseDisabled && !h.hasRecurrentState() {
+		cm := h.KVClassMap()
+		hits := a.Hits(kvmgr.Request{Root: h.KVRootIn(adapterID, sc.Namespace), Tokens: prompt, Images: KVSpansOfClaims(imgs)}, cm.ColdClasses(len(prompt)))
+		if src, hit, _ := KVChooseDonor(h.Resident, hits, cm, len(prompt), pick, pickScore); src >= 0 {
+			donorSlot, sharedRows = src, hit
+		}
+	}
+	if !kv.KVNoEvictHeadroom(pick, len(prompt)+1, donorSlot, sharedRows, ephem) {
+		return KVAcquired{Slot: -1, Src: -1, NoEvictDeclined: true}
+	}
+	if err := h.Bind(pick); err != nil {
+		return KVAcquired{Slot: -1, Src: -1, NoEvictDeclined: true}
+	}
+	kv.SetKVSlotNoEvict(pick, true, ephem)
+	a.Touch(pick)
+	acq := KVAcquired{Reuse: pickScore, Slot: pick, Src: -1, NoEvict: true}
 	h.Share(prompt, imgs, adapterID, sc, &acq)
 	return acq
 }

@@ -323,7 +323,11 @@ func (b *Batcher) MarkSlot(slot int, busy bool) {
 	}
 	b.mu.Unlock()
 	if slot >= 0 {
-		ResolveSubsystems(b.stepper).KV.SetKVSlotBusy(slot, busy)
+		kv := ResolveSubsystems(b.stepper).KV
+		kv.SetKVSlotBusy(slot, busy)
+		if !busy {
+			kv.SetKVSlotNoEvict(slot, false, nil)
+		}
 	}
 }
 

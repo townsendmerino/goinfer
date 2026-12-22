@@ -1,6 +1,7 @@
 package serveapp
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"os"
@@ -198,22 +199,59 @@ func (s *server) serveVisionChatWith(w http.ResponseWriter, r *http.Request, req
 	created := time.Now().Unix()
 
 	if req.Stream {
-		ss, ok := sseStart(w)
-		if !ok {
-			return
+		noEvict := gr.kvScopeFor(r.Context()).NoEvict
+		var (
+			ss           *sseWriter
+			streamCtx    context.Context
+			cancelStream context.CancelFunc
+			stopBeat     = func() {}
+		)
+		ensureSSE := func() {
+			if ss != nil {
+				return
+			}
+			ss, _ = sseStart(w)
+			sseSend(ss, chatChunk(id, created, lm.name, delta{Role: "assistant"}, nil))
 		}
-		streamCtx, cancelStream := ss.CancelOnFail(r.Context())
-		defer cancelStream()
-		sseSend(ss, chatChunk(id, created, lm.name, delta{Role: "assistant"}, nil))
-		stopBeat := sseHeartbeat(ss)
-		defer stopBeat()
+		if noEvict {
+			if _, ok := w.(http.Flusher); !ok {
+				writeErr(w, http.StatusInternalServerError, "streaming unsupported")
+				return
+			}
+			streamCtx, cancelStream = context.WithCancel(r.Context())
+			defer cancelStream()
+		} else {
+			var ok bool
+			ss, ok = sseStart(w)
+			if !ok {
+				return
+			}
+			streamCtx, cancelStream = ss.CancelOnFail(r.Context())
+			defer cancelStream()
+			sseSend(ss, chatChunk(id, created, lm.name, delta{Role: "assistant"}, nil))
+			stopBeat = sseHeartbeat(ss)
+			defer stopBeat()
+		}
 		s.routeThink(lm, &gr, tm, turns, ts, func(t string) {
+			ensureSSE()
 			sseSend(ss, chatChunk(id, created, lm.name, delta{ReasoningContent: t}, nil))
+			if noEvict && ss.Err() != nil {
+				cancelStream()
+			}
 		})
 		res, gerr := lm.driveVL(streamCtx, gr, vi, s.gens, s.jobs, func(t string) {
+			ensureSSE()
 			sseSend(ss, chatChunk(id, created, lm.name, delta{Content: t}, nil))
+			if noEvict && ss.Err() != nil {
+				cancelStream()
+			}
 		})
 		stopBeat()
+		if ss == nil && isKVNoEvictDeclined(gerr) {
+			writeOpenAINoEvictDeclined(w)
+			return
+		}
+		ensureSSE()
 		if gerr != nil {
 			sseErr(ss, "generation failed: "+gerr.Error())
 			sseDone(ss)
@@ -235,6 +273,10 @@ func (s *server) serveVisionChatWith(w http.ResponseWriter, r *http.Request, req
 	s.routeThink(lm, &gr, tm, turns, ts, func(t string) { rb.WriteString(t) })
 	res, gerr := lm.driveVL(r.Context(), gr, vi, s.gens, s.jobs, func(t string) { sb.WriteString(t) })
 	if gerr != nil {
+		if isKVNoEvictDeclined(gerr) {
+			writeOpenAINoEvictDeclined(w)
+			return
+		}
 		writeServerErr(w, "generation failed: "+gerr.Error())
 		return
 	}
@@ -327,6 +369,10 @@ func (s *server) serveVisionMessages(w http.ResponseWriter, r *http.Request, req
 	gr.id = id
 
 	if req.Stream {
+		if gr.kvScopeFor(r.Context()).NoEvict {
+			s.streamVisionMessagesNoEvict(w, r, lm, gr, vi, tm, turns, ts, req.WantsThinking())
+			return
+		}
 		ss, ok := anthropicSSEStart(w)
 		if !ok {
 			return
@@ -378,6 +424,10 @@ func (s *server) serveVisionMessages(w http.ResponseWriter, r *http.Request, req
 	s.routeThink(lm, &gr, tm, turns, ts, func(t string) { rb.WriteString(t) })
 	res, gerr := lm.driveVL(r.Context(), gr, vi, s.gens, s.jobs, func(t string) { sb.WriteString(t) })
 	if gerr != nil {
+		if isKVNoEvictDeclined(gerr) {
+			writeAnthropicNoEvictDeclined(w)
+			return
+		}
 		writeAnthropicErr(w, http.StatusInternalServerError, "api_error", "generation failed: "+gerr.Error())
 		return
 	}
@@ -407,4 +457,108 @@ func (s *server) serveVisionMessages(w http.ResponseWriter, r *http.Request, req
 		vmsg["goinfer_empty_answer"] = e
 	}
 	writeJSON(w, http.StatusOK, gr.clock.AddTurn(vmsg))
+}
+
+func (s *server) streamVisionMessagesNoEvict(w http.ResponseWriter, r *http.Request, lm *loadedModel, gr genRequest, vi visionInput, tm *chat.Template, turns []chat.Turn, ts thinkSettings, wantThinking bool) {
+	if _, ok := w.(http.Flusher); !ok {
+		writeAnthropicErr(w, http.StatusInternalServerError, "api_error", "streaming unsupported")
+		return
+	}
+	streamCtx, cancelStream := context.WithCancel(r.Context())
+	defer cancelStream()
+	var (
+		ss *sseWriter
+		th *anthropicThink
+	)
+	ensureSSE := func() {
+		if ss != nil {
+			return
+		}
+		ss, _ = anthropicSSEStart(w)
+		anthropicEvent(ss, "message_start", map[string]any{
+			"type": "message_start",
+			"message": map[string]any{
+				"id": gr.id, "type": "message", "role": "assistant", "model": lm.name,
+				"content": []any{}, "stop_reason": nil, "stop_sequence": nil,
+				"usage": map[string]any{"input_tokens": len(gr.promptIDs), "output_tokens": 0},
+			},
+		})
+		anthropicEvent(ss, "ping", map[string]any{"type": "ping"})
+		th = streamframe.NewAnthropicThink(ss, wantThinking, nil)
+	}
+	s.routeThink(lm, &gr, tm, turns, ts, func(t string) {
+		ensureSSE()
+		th.Push(t)
+		if ss.Err() != nil {
+			cancelStream()
+		}
+	})
+	if wantThinking {
+		var text *streamframe.AnthropicTextStream
+		ensureText := func() {
+			ensureSSE()
+			if text == nil {
+				text = streamframe.NewAnthropicTextStream(ss, th)
+			}
+		}
+		res, gerr := lm.driveVL(streamCtx, gr, vi, s.gens, s.jobs, func(t string) {
+			ensureText()
+			text.PushPlain(t)
+			if ss.Err() != nil {
+				cancelStream()
+			}
+		})
+		if ss == nil && isKVNoEvictDeclined(gerr) {
+			writeAnthropicNoEvictDeclined(w)
+			return
+		}
+		ensureText()
+		th.Close()
+		if gerr != nil {
+			text.Close()
+			anthropicStreamErr(ss, "generation failed: "+gerr.Error())
+			return
+		}
+		text.Close()
+		if !th.Used() && !text.EverOpen() {
+			streamTextBlock(ss, 0, "")
+		}
+		reason, seq := anthropicStopReason(res.finish, res.stopHit)
+		anthropicMessageEnd(ss, gr.clock, reason, seq, anthropicUsage(len(gr.promptIDs), res.reused.Tokens, res.nComp), res.reused.KV(lm.kvPrecision()), res.cancelReason, emptyAnswerOf(gr, res.finish, res.stopHit, 0, res.nComp), false)
+		return
+	}
+	blockOpen := false
+	openText := func() {
+		ensureSSE()
+		if !blockOpen {
+			anthropicEvent(ss, "content_block_start", map[string]any{
+				"type": "content_block_start", "index": 0,
+				"content_block": map[string]any{"type": "text", "text": ""},
+			})
+			blockOpen = true
+		}
+	}
+	res, gerr := lm.driveVL(streamCtx, gr, vi, s.gens, s.jobs, func(t string) {
+		openText()
+		anthropicEvent(ss, "content_block_delta", map[string]any{
+			"type": "content_block_delta", "index": 0,
+			"delta": map[string]any{"type": "text_delta", "text": t},
+		})
+		if ss.Err() != nil {
+			cancelStream()
+		}
+	})
+	if ss == nil && isKVNoEvictDeclined(gerr) {
+		writeAnthropicNoEvictDeclined(w)
+		return
+	}
+	openText()
+	if gerr != nil {
+		anthropicEvent(ss, "content_block_stop", map[string]any{"type": "content_block_stop", "index": 0})
+		anthropicStreamErr(ss, "generation failed: "+gerr.Error())
+		return
+	}
+	anthropicEvent(ss, "content_block_stop", map[string]any{"type": "content_block_stop", "index": 0})
+	reason, seq := anthropicStopReason(res.finish, res.stopHit)
+	anthropicMessageEnd(ss, gr.clock, reason, seq, anthropicUsage(len(gr.promptIDs), res.reused.Tokens, res.nComp), res.reused.KV(lm.kvPrecision()), res.cancelReason, emptyAnswerOf(gr, res.finish, res.stopHit, 0, res.nComp), false)
 }

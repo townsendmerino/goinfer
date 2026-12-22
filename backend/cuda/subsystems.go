@@ -129,10 +129,16 @@ type cudaKVSub struct {
 	r *cudaResident
 }
 
-func (s cudaKVSub) KVSlotterAvailable() bool            { return true }
-func (s cudaKVSub) KVSlots() int                        { return s.r.KVSlots() }
-func (s cudaKVSub) UseKVSlot(i int) error               { return s.r.UseKVSlot(i) }
-func (s cudaKVSub) SetKVSlotBusy(slot int, busy bool)   { s.r.SetKVSlotBusy(slot, busy) }
+func (s cudaKVSub) KVSlotterAvailable() bool          { return true }
+func (s cudaKVSub) KVSlots() int                      { return s.r.KVSlots() }
+func (s cudaKVSub) UseKVSlot(i int) error             { return s.r.UseKVSlot(i) }
+func (s cudaKVSub) SetKVSlotBusy(slot int, busy bool) { s.r.SetKVSlotBusy(slot, busy) }
+func (s cudaKVSub) KVNoEvictHeadroom(slot, needRows, donorSlot, sharedRows int, ephemeral []bool) bool {
+	return s.r.KVNoEvictHeadroom(slot, needRows, donorSlot, sharedRows, ephemeral)
+}
+func (s cudaKVSub) SetKVSlotNoEvict(slot int, on bool, ephemeral []bool) {
+	s.r.SetKVSlotNoEvict(slot, on, ephemeral)
+}
 func (s cudaKVSub) KVPool() resident.KVPoolDetail       { return s.r.KVPool() }
 func (s cudaKVSub) ReusableKV(prefix int) int           { return s.r.ReusableKV(prefix) }
 func (s cudaKVSub) ReusableKVSlotAvailable() bool       { return true }

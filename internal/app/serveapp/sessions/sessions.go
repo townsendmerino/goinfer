@@ -265,6 +265,89 @@ func (l *LRU) AcquireScope(prompt []int, readOnly bool) *decoder.Session {
 	return s
 }
 
+type session = decoder.Session
+
+// ErrKVNoEvictDeclined aliases decoder.ErrKVNoEvictDeclined for callers of LRU.AcquireNoEvict.
+var ErrKVNoEvictDeclined = decoder.ErrKVNoEvictDeclined
+
+// AcquireNoEvict acquires a session for an ephemeral NoEvict request without evicting, overwriting, or demoting any
+// non-ephemeral session. It returns a throwaway session when size == 0, reuses or resets an idle ephemeral session, or
+// allocates into a free slot when len(order) < size. When every slot holds a non-ephemeral session (or all slots are
+// busy), it returns (nil, decoder.ErrKVNoEvictDeclined) without mutating l.order, l.busy, or any session.
+func (l *LRU) AcquireNoEvict(prompt []int) (*decoder.Session, error) {
+	if l.size == 0 {
+		return l.newSession(), nil
+	}
+	hasRoom := len(l.order) < l.size
+	if !hasRoom && !l.hasIdleEphemeral() {
+		return nil, decoder.ErrKVNoEvictDeclined
+	}
+	lists, firsts := make([][]int, len(l.order)), make([]int, len(l.order))
+	for i, s := range l.order {
+		if l.busy[s] || !l.ephemeral[s] {
+			continue
+		}
+		lists[i], firsts[i] = s.Tokens(), l.first[s]
+	}
+	var s *decoder.Session
+	own := false
+	if i := PickFor(lists, firsts, prompt, true); i >= 0 {
+		own = scheduler.KeepsFirst(firsts[i], scheduler.CommonPrefix(lists[i], prompt))
+		moveToFront(l.order, i)
+		l.mark(l.order[0])
+		s = l.order[0]
+	}
+	if s == nil {
+		donor, hit := l.donorFor(prompt)
+		if donor != nil && !hasRoom && l.ephemeral[donor] && l.coldestIdle() >= 0 && l.order[l.coldestIdle()] == donor {
+			moveToFront(l.order, slices.Index(l.order, donor))
+			l.mark(donor)
+			donor.KeepPrefix(hit)
+			s = donor
+		} else {
+			s = l.freshNoEvict()
+			if s == nil {
+				return nil, decoder.ErrKVNoEvictDeclined
+			}
+			if donor != nil && donor != s {
+				if err := s.CopyPrefixFrom(donor, hit); err != nil {
+					fmt.Fprintf(os.Stderr, "kv share: a copy was declined (%v); the rows were prefilled\n", err)
+				}
+			}
+		}
+	}
+	if !own {
+		if l.first == nil {
+			l.first = map[*decoder.Session]int{}
+		}
+		l.first[s] = len(prompt)
+	}
+	if l.ephemeral == nil {
+		l.ephemeral = map[*decoder.Session]bool{}
+	}
+	l.ephemeral[s] = true
+	l.checkout(s)
+	return s, nil
+}
+
+func (l *LRU) freshNoEvict() *decoder.Session {
+	if len(l.order) < l.size {
+		s := l.newSession()
+		l.order = append([]*decoder.Session{s}, l.order...)
+		l.mark(s)
+		return s
+	}
+	for i, s := range slices.Backward(l.order) {
+		if !l.busy[s] && l.ephemeral[s] {
+			s.Reset()
+			moveToFront(l.order, i)
+			l.mark(s)
+			return s
+		}
+	}
+	return nil
+}
+
 func (l *LRU) hasIdleEphemeral() bool {
 	for _, s := range l.order {
 		if !l.busy[s] && l.ephemeral[s] {

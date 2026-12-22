@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"math"
 	"net/http"
@@ -537,4 +538,428 @@ func TestWindow_keptRowsNeverRefuseARequest(t *testing.T) {
 		t.Error("the running session's rows were dropped")
 	}
 	lm.sessions.Checkin(b)
+}
+
+func TestG7_SessionLRU_AcquireNoEvict_RealModel(t *testing.T) {
+	dir := filepath.Join("../../../testdata/llama-attnfa-tiny")
+	if _, err := os.Stat(filepath.Join(dir, "model.safetensors")); err != nil {
+		t.Skipf("no fixture at %s", dir)
+	}
+	m, err := decoder.Load(dir, decoder.Options{Backend: "cpu"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = m.Close() })
+
+	runGen := func(s *decoder.Session, prompt []int, maxTok int) ([]int, *decoder.Generation) {
+		t.Helper()
+		ch, g := s.Generate(context.Background(), prompt, maxTok, decoder.SamplingParams{})
+		var out []int
+		for id := range ch {
+			out = append(out, id)
+		}
+		if g.Err() != nil {
+			t.Fatalf("Generate: %v", g.Err())
+		}
+		return out, g
+	}
+
+	// size=0 returns throwaway session without declining.
+	l0 := newSessionLRU(m, 0, 0, "fp")
+	if s0, err := l0.AcquireNoEvict([]int{1, 2, 3}); err != nil || s0 == nil {
+		t.Fatalf("size=0 AcquireNoEvict = (%v, %v), want throwaway session", s0, err)
+	} else {
+		l0.Checkin(s0)
+	}
+
+	// size=1: empty -> NoEvict allowed (ephemeral) -> 2nd NoEvict reuses -> main takes slot -> NoEvict declined ->
+	// main Turn 2 gets 100% reuse -> non-NoEvict subagent succeeds (no deadlock).
+	l1 := newSessionLRU(m, 1, 0, "fp")
+	sE1, err := l1.AcquireNoEvict([]int{1, 2, 3, 4})
+	if err != nil || sE1 == nil {
+		t.Fatalf("empty 1-slot AcquireNoEvict = (%v, %v)", sE1, err)
+	}
+	runGen(sE1, []int{1, 2, 3, 4}, 2)
+	l1.Checkin(sE1)
+	if !l1.Ephemeral(sE1) {
+		t.Fatal("AcquireNoEvict session not marked ephemeral")
+	}
+	sE2, err := l1.AcquireNoEvict([]int{5, 6, 7, 8})
+	if err != nil || sE2 != sE1 {
+		t.Fatalf("2nd AcquireNoEvict on ephemeral 1-slot = (%v, %v), want reuse", sE2, err)
+	}
+	runGen(sE2, []int{5, 6, 7, 8}, 2)
+	l1.Checkin(sE2)
+
+	mainP := []int{10, 11, 12, 13, 14, 15, 16, 17}
+	sMain := l1.Acquire(mainP)
+	mainOut, _ := runGen(sMain, mainP, 3)
+	l1.Checkin(sMain)
+	origTokens := slices.Clone(sMain.Tokens())
+
+	if sDecl, err := l1.AcquireNoEvict([]int{20, 21, 22, 23}); !errors.Is(err, decoder.ErrKVNoEvictDeclined) || sDecl != nil {
+		t.Fatalf("1-slot with main session: AcquireNoEvict = (%v, %v), want ErrKVNoEvictDeclined", sDecl, err)
+	}
+	if !slices.Equal(sMain.Tokens(), origTokens) {
+		t.Fatalf("main tokens mutated after declined AcquireNoEvict")
+	}
+
+	mainT2 := append(append(slices.Clone(mainP), mainOut...), 18, 19)
+	sMain2 := l1.Acquire(mainT2)
+	_, g2 := runGen(sMain2, mainT2, 2)
+	l1.Checkin(sMain2)
+	if g2.PrefillReused != len(mainP)+len(mainOut) {
+		t.Fatalf("main turn 2 reused %d, want %d", g2.PrefillReused, len(mainP)+len(mainOut))
+	}
+
+	sub := l1.Acquire([]int{40, 41, 42, 43})
+	runGen(sub, []int{40, 41, 42, 43}, 2)
+	l1.Checkin(sub)
+
+	// size=2: 1 main + 1 free -> NoEvict takes spare slot -> 2nd NoEvict reuses ephemeral -> 2 mains -> NoEvict declined.
+	l2 := newSessionLRU(m, 2, 0, "fp")
+	sA := l2.Acquire([]int{10, 11, 12, 13, 14, 15})
+	runGen(sA, []int{10, 11, 12, 13, 14, 15}, 2)
+	l2.Checkin(sA)
+	tokA := slices.Clone(sA.Tokens())
+
+	e1, err := l2.AcquireNoEvict([]int{50, 51, 52})
+	if err != nil || e1 == nil || e1 == sA {
+		t.Fatalf("2-slot spare AcquireNoEvict = (%v, %v)", e1, err)
+	}
+	runGen(e1, []int{50, 51, 52}, 2)
+	l2.Checkin(e1)
+	e2, err := l2.AcquireNoEvict([]int{60, 61, 62})
+	if err != nil || e2 != e1 {
+		t.Fatalf("2-slot 2nd AcquireNoEvict = (%v, %v), want reuse of ephemeral", e2, err)
+	}
+	runGen(e2, []int{60, 61, 62}, 2)
+	l2.Checkin(e2)
+
+	sB := l2.Acquire([]int{70, 71, 72, 73, 74, 75})
+	runGen(sB, []int{70, 71, 72, 73, 74, 75}, 2)
+	l2.Checkin(sB)
+	tokB := slices.Clone(sB.Tokens())
+
+	if sDecl, err := l2.AcquireNoEvict([]int{80, 81, 82}); !errors.Is(err, decoder.ErrKVNoEvictDeclined) || sDecl != nil {
+		t.Fatalf("2-slot with 2 mains: AcquireNoEvict = (%v, %v), want ErrKVNoEvictDeclined", sDecl, err)
+	}
+	if !slices.Equal(sA.Tokens(), tokA) || !slices.Equal(sB.Tokens(), tokB) {
+		t.Fatal("main sessions mutated after declined AcquireNoEvict on 2-slot LRU")
+	}
+}
+
+// TestG7_KVNoEvict_EndToEnd verifies the full G7 wire contract across /v1/messages (529), /v1/chat/completions (503),
+// /v1/completions (503), and /v1/responses (503), both streaming and non-streaming (and tool-bearing), confirming
+// Session A's Turn 2 cache reuse stays 100% intact across short (<2K) and long (~3K) NoEvict side jobs.
+func TestG7_KVNoEvict_EndToEnd(t *testing.T) {
+	dir := filepath.Join("../../../testdata/llama-attnfa-tiny")
+	if _, err := os.Stat(filepath.Join(dir, "model.safetensors")); err != nil {
+		t.Skipf("no fixture at %s", dir)
+	}
+	m, err := decoder.Load(dir, decoder.Options{Backend: "cpu"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = m.Close() })
+
+	newServer := func(kvSlots int) *httptest.Server {
+		t.Helper()
+		tk := scriptTokenizer(t)
+		s := &server{cfg: config{fastAlias: true, kvSessions: kvSlots, maxConcurrent: 1, maxQueue: 4}}
+		lm := &loadedModel{
+			modelIdentity:    modelIdentity{name: "m", model: m, tk: tk},
+			modelConcurrency: modelConcurrency{sessions: newSessionLRU(m, kvSlots, 0, "fp"), concurrent: 1},
+		}
+		lm.tmpl = s.cfg.tuneTemplate(mellum21Template(t))
+		lm.turns.setCap(1)
+		s.models = map[string]*loadedModel{"m": lm}
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST /v1/messages", s.handleMessages)
+		mux.HandleFunc("POST /v1/chat/completions", s.handleChat)
+		mux.HandleFunc("POST /v1/completions", s.handleCompletions)
+		mux.HandleFunc("POST /v1/responses", s.handleResponses)
+		ts := httptest.NewServer(mux)
+		t.Cleanup(ts.Close)
+		return ts
+	}
+
+	doReq := func(ts *httptest.Server, path string, body map[string]any, hdr map[string]string) (*http.Response, []byte) {
+		t.Helper()
+		raw, _ := json.Marshal(body)
+		req, err := http.NewRequest(http.MethodPost, ts.URL+path, bytes.NewReader(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		for k, v := range hdr {
+			req.Header.Set(k, v)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		return resp, out
+	}
+
+	assertAnthropic529 := func(t *testing.T, resp *http.Response, out []byte) {
+		t.Helper()
+		if resp.StatusCode != 529 {
+			t.Fatalf("status = %d, want 529; headers=%v body=%s", resp.StatusCode, resp.Header, out)
+		}
+		if got := resp.Header.Get("Retry-After"); got != "1" {
+			t.Errorf("Retry-After = %q, want 1", got)
+		}
+		if got := resp.Header.Get("X-Goinfer-KV-Declined"); got != "no_evict_room" {
+			t.Errorf("X-Goinfer-KV-Declined = %q, want no_evict_room", got)
+		}
+		if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
+			t.Errorf("Content-Type = %q, want application/json", ct)
+		}
+		var parsed struct {
+			Type  string `json:"type"`
+			Error struct {
+				Type    string `json:"type"`
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal(out, &parsed); err != nil {
+			t.Fatalf("unmarshal 529 JSON: %v: %s", err, out)
+		}
+		if parsed.Type != "error" || parsed.Error.Type != "overloaded_error" || parsed.Error.Message == "" {
+			t.Fatalf("unexpected Anthropic 529 payload: %s", out)
+		}
+	}
+
+	assertOpenAI503 := func(t *testing.T, resp *http.Response, out []byte) {
+		t.Helper()
+		if resp.StatusCode != http.StatusServiceUnavailable {
+			t.Fatalf("status = %d, want 503; headers=%v body=%s", resp.StatusCode, resp.Header, out)
+		}
+		if got := resp.Header.Get("Retry-After"); got != "1" {
+			t.Errorf("Retry-After = %q, want 1", got)
+		}
+		if got := resp.Header.Get("X-Goinfer-KV-Declined"); got != "no_evict_room" {
+			t.Errorf("X-Goinfer-KV-Declined = %q, want no_evict_room", got)
+		}
+		if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
+			t.Errorf("Content-Type = %q, want application/json", ct)
+		}
+		var parsed struct {
+			Error struct {
+				Type    string `json:"type"`
+				Code    string `json:"code"`
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal(out, &parsed); err != nil {
+			t.Fatalf("unmarshal 503 JSON: %v: %s", err, out)
+		}
+		if parsed.Error.Type != "server_error" || parsed.Error.Code != "kv_cache_busy" || parsed.Error.Message == "" {
+			t.Fatalf("unexpected OpenAI 503 payload: %s", out)
+		}
+	}
+
+	t.Run("1-slot Anthropic and OpenAI streaming and non-streaming protect Turn 2 cache reuse", func(t *testing.T) {
+		ts := newServer(1)
+		sysA := strings.Repeat("You are session A working on a Go inference engine. ", 24)
+		userA1 := strings.Repeat("Analyze internal/runtime/residency/reuse.go carefully. ", 12)
+
+		resp1, out1 := doReq(ts, "/v1/messages", map[string]any{
+			"model":       "m",
+			"max_tokens":  4,
+			"temperature": 0,
+			"system":      sysA,
+			"messages":    []any{map[string]any{"role": "user", "content": userA1}},
+		}, nil)
+		if resp1.StatusCode != http.StatusOK {
+			t.Fatalf("Turn 1 status %d: %s", resp1.StatusCode, out1)
+		}
+		var msg1 struct {
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
+			Usage struct {
+				InputTokens  int `json:"input_tokens"`
+				OutputTokens int `json:"output_tokens"`
+			} `json:"usage"`
+		}
+		if err := json.Unmarshal(out1, &msg1); err != nil {
+			t.Fatal(err)
+		}
+		replyA1 := msg1.Content[0].Text
+
+		shortSys := "Generate a 3-word title for this session."
+		longSys := strings.Repeat("Distinct side-job system rubric for background evaluation. ", 52)
+		noEvictHdr := map[string]string{"X-Goinfer-KV-No-Evict": "1"}
+
+		for _, stream := range []bool{false, true} {
+			for _, sideSys := range []string{shortSys, longSys} {
+				r, o := doReq(ts, "/v1/messages", map[string]any{
+					"model": "m", "max_tokens": 8, "temperature": 0, "stream": stream,
+					"system":   sideSys,
+					"messages": []any{map[string]any{"role": "user", "content": "Side task payload"}},
+				}, noEvictHdr)
+				assertAnthropic529(t, r, o)
+
+				r, o = doReq(ts, "/v1/chat/completions", map[string]any{
+					"model": "m", "max_tokens": 8, "temperature": 0, "stream": stream,
+					"messages": []any{
+						map[string]any{"role": "system", "content": sideSys},
+						map[string]any{"role": "user", "content": "Side task payload"},
+					},
+				}, noEvictHdr)
+				assertOpenAI503(t, r, o)
+			}
+
+			r, o := doReq(ts, "/v1/completions", map[string]any{
+				"model": "m", "prompt": "Side completion task", "max_tokens": 4, "temperature": 0, "stream": stream,
+			}, noEvictHdr)
+			assertOpenAI503(t, r, o)
+
+			r, o = doReq(ts, "/v1/responses", map[string]any{
+				"model": "m", "input": "Side responses task", "max_output_tokens": 4, "temperature": 0, "stream": stream,
+			}, noEvictHdr)
+			assertOpenAI503(t, r, o)
+
+			r, o = doReq(ts, "/v1/messages", map[string]any{
+				"model": "m", "max_tokens": 8, "temperature": 0, "stream": stream,
+				"tools":    []any{map[string]any{"name": "echo", "description": "echo", "input_schema": map[string]any{"type": "object"}}},
+				"messages": []any{map[string]any{"role": "user", "content": "Side tool call"}},
+			}, noEvictHdr)
+			assertAnthropic529(t, r, o)
+
+			r, o = doReq(ts, "/v1/chat/completions", map[string]any{
+				"model": "m", "max_tokens": 8, "temperature": 0, "stream": stream,
+				"tools":    []any{map[string]any{"type": "function", "function": map[string]any{"name": "echo", "description": "echo", "parameters": map[string]any{"type": "object"}}}},
+				"messages": []any{map[string]any{"role": "user", "content": "Side tool call"}},
+			}, noEvictHdr)
+			assertOpenAI503(t, r, o)
+
+			r, o = doReq(ts, "/v1/responses", map[string]any{
+				"model": "m", "input": "Side tool call", "max_output_tokens": 8, "temperature": 0, "stream": stream,
+				"tools": []any{map[string]any{"type": "function", "name": "echo", "description": "echo", "parameters": map[string]any{"type": "object"}}},
+			}, noEvictHdr)
+			assertOpenAI503(t, r, o)
+		}
+
+		resp2, out2 := doReq(ts, "/v1/messages", map[string]any{
+			"model":       "m",
+			"max_tokens":  4,
+			"temperature": 0,
+			"system":      sysA,
+			"messages": []any{
+				map[string]any{"role": "user", "content": userA1},
+				map[string]any{"role": "assistant", "content": replyA1},
+				map[string]any{"role": "user", "content": "Now summarize what we found."},
+			},
+		}, nil)
+		if resp2.StatusCode != http.StatusOK {
+			t.Fatalf("Turn 2 status %d: %s", resp2.StatusCode, out2)
+		}
+		var msg2 struct {
+			Usage struct {
+				InputTokens          int `json:"input_tokens"`
+				CacheReadInputTokens int `json:"cache_read_input_tokens"`
+			} `json:"usage"`
+		}
+		if err := json.Unmarshal(out2, &msg2); err != nil {
+			t.Fatal(err)
+		}
+		if msg2.Usage.CacheReadInputTokens < msg1.Usage.InputTokens {
+			t.Fatalf("Turn 2 cache_read_input_tokens = %d, want >= Turn 1 input_tokens %d",
+				msg2.Usage.CacheReadInputTokens, msg1.Usage.InputTokens)
+		}
+
+		rSub, oSub := doReq(ts, "/v1/messages", map[string]any{
+			"model": "m", "max_tokens": 4, "temperature": 0,
+			"messages": []any{map[string]any{"role": "user", "content": "Subagent task"}},
+		}, nil)
+		if rSub.StatusCode != http.StatusOK {
+			t.Fatalf("subagent on 1-slot status = %d, want 200: %s", rSub.StatusCode, oSub)
+		}
+
+		rRO, oRO := doReq(ts, "/v1/chat/completions", map[string]any{
+			"model": "m", "max_tokens": 4, "temperature": 0,
+			"messages": []any{map[string]any{"role": "user", "content": "Best-effort read-only side call"}},
+		}, map[string]string{"X-Goinfer-KV-Read-Only": "1"})
+		if rRO.StatusCode != http.StatusOK {
+			t.Fatalf("Read-Only alone on 1-slot status = %d, want 200: %s", rRO.StatusCode, oRO)
+		}
+	})
+
+	t.Run("2-slot admits NoEvict streaming and non-streaming on spare slot and preserves Turn 2", func(t *testing.T) {
+		ts := newServer(2)
+		sysA := strings.Repeat("Session A persistent context. ", 20)
+		userA1 := "First question for session A."
+
+		r1, o1 := doReq(ts, "/v1/chat/completions", map[string]any{
+			"model": "m", "max_tokens": 4, "temperature": 0,
+			"messages": []any{
+				map[string]any{"role": "system", "content": sysA},
+				map[string]any{"role": "user", "content": userA1},
+			},
+		}, nil)
+		if r1.StatusCode != http.StatusOK {
+			t.Fatalf("Turn 1 status %d: %s", r1.StatusCode, o1)
+		}
+		var c1 struct {
+			Choices []struct {
+				Message struct {
+					Content string `json:"content"`
+				} `json:"message"`
+			} `json:"choices"`
+			Usage struct {
+				PromptTokens int `json:"prompt_tokens"`
+			} `json:"usage"`
+		}
+		_ = json.Unmarshal(o1, &c1)
+
+		noEvictHdr := map[string]string{"X-Goinfer-KV-No-Evict": "1"}
+		for _, tc := range []struct {
+			path string
+			body map[string]any
+		}{
+			{"/v1/messages", map[string]any{
+				"model": "m", "max_tokens": 4, "temperature": 0, "stream": true,
+				"messages": []any{map[string]any{"role": "user", "content": "Title this session"}},
+			}},
+			{"/v1/chat/completions", map[string]any{
+				"model": "m", "max_tokens": 4, "temperature": 0, "stream": true,
+				"messages": []any{map[string]any{"role": "user", "content": "Summarize tool output"}},
+			}},
+		} {
+			r, o := doReq(ts, tc.path, tc.body, noEvictHdr)
+			if r.StatusCode != http.StatusOK {
+				t.Fatalf("2-slot streaming NoEvict %s: status %d: %s", tc.path, r.StatusCode, o)
+			}
+			if ct := r.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/event-stream") {
+				t.Errorf("%s: Content-Type = %q, want text/event-stream", tc.path, ct)
+			}
+		}
+
+		r2, o2 := doReq(ts, "/v1/chat/completions", map[string]any{
+			"model": "m", "max_tokens": 4, "temperature": 0,
+			"messages": []any{
+				map[string]any{"role": "system", "content": sysA},
+				map[string]any{"role": "user", "content": userA1},
+				map[string]any{"role": "assistant", "content": c1.Choices[0].Message.Content},
+				map[string]any{"role": "user", "content": "Second question for session A."},
+			},
+		}, nil)
+		if r2.StatusCode != http.StatusOK {
+			t.Fatalf("Turn 2 status %d: %s", r2.StatusCode, o2)
+		}
+		var c2 struct {
+			Usage struct {
+				PrefillReused int `json:"prefill_reused_tokens"`
+			} `json:"usage"`
+		}
+		_ = json.Unmarshal(o2, &c2)
+		if c2.Usage.PrefillReused < c1.Usage.PromptTokens {
+			t.Fatalf("Turn 2 prefill_reused_tokens = %d, want >= %d", c2.Usage.PrefillReused, c1.Usage.PromptTokens)
+		}
+	})
 }

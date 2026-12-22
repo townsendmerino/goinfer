@@ -1,6 +1,13 @@
 package residency
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+// ErrKVNoEvictDeclined reports that a NoEvict request could not be admitted without evicting or overwriting a
+// non-ephemeral KV slot or its paged blocks.
+var ErrKVNoEvictDeclined = errors.New("residency: no non-evicting KV slot available")
 
 // KVScope is the sharing scope of one request's KV. A request
 // takes rows another sequence computed only from a sequence in the same Namespace, and under Off only by continuing a
@@ -31,6 +38,10 @@ type KVScope struct {
 	// It still commits its own tokens and rows: a side request that parts from the conversation before the checkpoint, or fails
 	// before its commit, loses the checkpoint as any request would.
 	ReadOnly bool
+	// NoEvict forbids evicting or overwriting any non-ephemeral KV slot or its paged blocks; implies ReadOnly. When no
+	// empty or idle ephemeral slot with sufficient non-evicting block headroom is available, acquisition fails with
+	// ErrKVNoEvictDeclined without mutating any existing slot.
+	NoEvict bool
 	// checkpoint: the caller restores a recurrent checkpoint when the acquire scores one (residentCheckpointRestore). Set only by
 	// a path that also saves one after its prefill (generateInto); every other path keeps today's strict-extension rule.
 	checkpoint bool
@@ -40,6 +51,9 @@ type kvScopeKey struct{}
 
 // ContextWithKVScope returns ctx carrying the request's KV sharing scope, which Generate and its variants read.
 func ContextWithKVScope(ctx context.Context, s KVScope) context.Context {
+	if s.NoEvict {
+		s.ReadOnly = true
+	}
 	return context.WithValue(ctx, kvScopeKey{}, s)
 }
 
