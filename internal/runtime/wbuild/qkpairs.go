@@ -41,13 +41,13 @@ func (b *ggufBuild) keepQKPairs() bool {
 
 // keepsStored reports whether nativeDenseMat or q4kMat keeps the tensor name as the file's blocks.
 func (b *ggufBuild) keepsStored(name string, keep q4kKeeps) bool {
-	if b.scales.has(name) {
-		return false
-	}
-	if b.h.NativeDense {
+	if b.h.NativeDense && (!b.scales.has(name) || !familyClaimsScale(b.scales.arch, name)) {
 		if _, _, _, _, ok, err := lowBitRows(b.g, name); err != nil || ok {
 			return err == nil
 		}
+	}
+	if b.scales.has(name) {
+		return false
 	}
 	if b.quant != QuantQ4K {
 		return false

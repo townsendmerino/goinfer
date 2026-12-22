@@ -62,18 +62,23 @@ func TestSafetensorsWeightBytes_branches(t *testing.T) {
 	mamba := func(r *Rates) { r.MambaProjInt8 = true }
 	mla := func(r *Rates) { r.MLAProjInt8 = true }
 	for _, c := range []tensorCase{
-		{"model.layers.0.q.weight", []int{2, 3}, nil, 3},                // matrix: 6 * 0.5
-		{"model.layers.0.norm.weight", []int{7}, nil, 28},               // 1-D: f32
-		{"model.embed_tokens.weight", []int{4, 5}, nil, 40},             // embedding: 20 * 2
-		{"lm_head.weight", []int{2, 11}, nil, 44},                       // embedding: 22 * 2
-		{"model.layers.0.x.qweight", []int{3, 2}, nil, 24},              // packed: 6 * 8 * 0.5
-		{"model.layers.0.x.scales", []int{9, 9}, nil, 0},                // GPTQ aux: never resident
-		{"model.layers.0.x.qzeros", []int{9, 9}, nil, 0},                // GPTQ aux
-		{"model.layers.0.x.g_idx", []int{9, 9}, nil, 0},                 // GPTQ aux
-		{"vision_tower.blocks.0.w", []int{3, 13}, nil, 156},             // f32: 39 * 4
-		{"multi_modal_projector.w", []int{3, 17}, nil, 204},             // f32: 51 * 4
-		{"model.layers.0.mixer.conv1d.weight", []int{5, 3}, nil, 60},    // f32 pinned: 15 * 4
-		{"model.layers.0.mixer.in_proj.weight", []int{6, 7}, mamba, 42}, // int8: 42 * 1
+		{"model.layers.0.q.weight", []int{2, 3}, nil, 3},                          // matrix: 6 * 0.5
+		{"model.layers.0.norm.weight", []int{7}, nil, 28},                         // 1-D: f32
+		{"model.embed_tokens.weight", []int{4, 5}, nil, 40},                       // embedding: 20 * 2
+		{"lm_head.weight", []int{2, 11}, nil, 44},                                 // embedding: 22 * 2
+		{"model.layers.0.x.qweight", []int{3, 2}, nil, 24},                        // packed: 6 * 8 * 0.5
+		{"model.layers.0.x.scales", []int{9, 9}, nil, 0},                          // GPTQ aux: never resident
+		{"model.layers.0.x.qzeros", []int{9, 9}, nil, 0},                          // GPTQ aux
+		{"model.layers.0.x.g_idx", []int{9, 9}, nil, 0},                           // GPTQ aux
+		{"model.layers.0.x.weight_scale", []int{9, 9}, nil, 0},                    // NVFP4 / packed_q4 aux
+		{"model.layers.0.x.weight_offset", []int{9, 9}, nil, 0},                   // packed_q4 aux
+		{"model.layers.0.x.weight_packed", []int{4, 3}, nil, 12},                  // packed_q4: 4*3*2 * 0.5
+		{"model.language_model.embed_tokens.weight_packed", []int{4, 5}, nil, 80}, // packed_q4 embedding: 4*5*2 * 2
+		{"lm_head.weight_packed", []int{2, 11}, nil, 88},                          // packed_q4 head: 2*11*2 * 2
+		{"vision_tower.blocks.0.w", []int{3, 13}, nil, 156},                       // f32: 39 * 4
+		{"multi_modal_projector.w", []int{3, 17}, nil, 204},                       // f32: 51 * 4
+		{"model.layers.0.mixer.conv1d.weight", []int{5, 3}, nil, 60},              // f32 pinned: 15 * 4
+		{"model.layers.0.mixer.in_proj.weight", []int{6, 7}, mamba, 42},           // int8: 42 * 1
 		{"model.layers.0.mixer.out_proj.weight", []int{3, 11}, mamba, 33},
 		{"model.layers.0.mixer.in_proj.weight", []int{6, 7}, nil, 168},      // not armed: f32 pinned
 		{"model.layers.0.self_attn.q_a_proj.weight", []int{4, 6}, mla, 24},  // MLA int8: 24 * 1
@@ -133,7 +138,9 @@ func TestTensorNameClassifiers(t *testing.T) {
 	if mlaInt8TensorName("blk.0.attn_kv_b.weight") || mlaInt8TensorName("blk.0.attn_kv_a_mqa.weight") || !mlaInt8TensorName("blk.0.attn_q_a.weight") {
 		t.Error("mlaInt8TensorName: kv_a_mqa and kv_b stay f32, q_a is int8")
 	}
-	if !embeddingTensorName("model.embed_tokens.weight") || !embeddingTensorName("output.weight") || embeddingTensorName("model.layers.0.embed_tokens.weight.bias") {
+	if !embeddingTensorName("model.embed_tokens.weight") || !embeddingTensorName("output.weight") ||
+		!embeddingTensorName("model.language_model.embed_tokens.weight_packed") || !embeddingTensorName("lm_head.weight_packed") ||
+		embeddingTensorName("model.layers.0.embed_tokens.weight.bias") {
 		t.Error("embeddingTensorName")
 	}
 }

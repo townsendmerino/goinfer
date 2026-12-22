@@ -44,6 +44,7 @@ func TestParseConfigAndReconstructors(t *testing.T) {
 
 	var _ RowStreamReconstructor = NVFP4Reconstructor{}
 	var _ RowStreamReconstructor = MLXReconstructor{}
+	var _ RowStreamReconstructor = PackedQ4Reconstructor{}
 }
 
 func TestFP8AndNVFP4Tables(t *testing.T) {
@@ -83,6 +84,10 @@ func TestParseConfig_accepts(t *testing.T) {
 		{"nvfp4 method", `{"quant_method":"nvfp4"}`, Config{Method: "nvfp4", Bits: 4, GroupSize: 16}},
 		{"modelopt, no algo", `{"quant_method":"modelopt"}`, Config{Method: "nvfp4", Bits: 4, GroupSize: 16}},
 		{"modelopt, lower-case algo", `{"quant_method":"modelopt","quant_algo":"nvfp4"}`, Config{Method: "nvfp4", Bits: 4, GroupSize: 16}},
+		{"modelopt, W4A16_NVFP4 algo", `{"quant_method":"modelopt","quant_algo":"W4A16_NVFP4"}`, Config{Method: "nvfp4", Bits: 4, GroupSize: 16}},
+		{"modelopt, mixed precision NVFP4 and W4A16_NVFP4",
+			`{"quant_method":"modelopt","quant_algo":"MIXED_PRECISION","quantized_layers":{"model.language_model.layers.0.mlp.gate_proj":{"quant_algo":"NVFP4","group_size":16},"model.language_model.layers.0.self_attn.q_proj":{"quant_algo":"w4a16_nvfp4"}}}`,
+			Config{Method: "nvfp4", Bits: 4, GroupSize: 16}},
 		{"compressed-tensors groups", `{"quant_method":"nvfp4","config_groups":{"group_0":{"weights":{"num_bits":4,"type":"float","group_size":16}},"g1":{"weights":{}}}}`,
 			Config{Method: "nvfp4", Bits: 4, GroupSize: 16}},
 		{"mlx default mode is affine", `{"bits":8,"group_size":32}`, Config{Method: "mlx", Bits: 8, GroupSize: 32, Mode: "affine"}},
@@ -121,6 +126,11 @@ func TestParseConfig_refuses(t *testing.T) {
 		{"fp8 zero block", `{"quant_method":"fp8","weight_block_size":[0,128]}`, "weight_block_size"},
 		{"fp8 negative block", `{"quant_method":"fp8","weight_block_size":[128,-1]}`, "weight_block_size"},
 		{"modelopt fp8 algo", `{"quant_method":"modelopt","quant_algo":"FP8"}`, `quant_algo "FP8"`},
+		{"modelopt mixed precision empty layers", `{"quant_method":"modelopt","quant_algo":"MIXED_PRECISION"}`, "quantized_layers"},
+		{"modelopt mixed precision empty map", `{"quant_method":"modelopt","quant_algo":"MIXED_PRECISION","quantized_layers":{}}`, "quantized_layers"},
+		{"modelopt mixed precision unknown layer algo", `{"quant_method":"modelopt","quant_algo":"MIXED_PRECISION","quantized_layers":{"l0":{"quant_algo":"NVFP4","group_size":16},"l1":{"quant_algo":"FP8","group_size":16}}}`, `quant_algo "FP8"`},
+		{"modelopt mixed precision empty layer algo", `{"quant_method":"modelopt","quant_algo":"MIXED_PRECISION","quantized_layers":{"l0":{"group_size":16}}}`, `quant_algo ""`},
+		{"modelopt mixed precision bad group size", `{"quant_method":"modelopt","quant_algo":"MIXED_PRECISION","quantized_layers":{"l0":{"quant_algo":"W4A16_NVFP4","group_size":32}}}`, "group_size=32"},
 		{"nvfp4 8-bit group", `{"quant_method":"nvfp4","config_groups":{"g":{"weights":{"num_bits":8}}}}`, "num_bits=8"},
 		{"nvfp4 group of 32", `{"quant_method":"modelopt","config_groups":{"g":{"weights":{"num_bits":4,"group_size":32}}}}`, "group_size=32"},
 		{"mlx affine 3-bit", `{"bits":3,"group_size":64}`, "3-bit"},
@@ -997,16 +1007,26 @@ func TestMLXExpertSlice3D_biasFreeModeChecked(t *testing.T) {
 
 func TestClassifyAndForTensor(t *testing.T) {
 	st := openST(t, map[string]stTensor{
-		"mlx.weight":      u32T([]int{1, 1}, 0),
-		"mlx.scales":      f32T([]int{1, 1}, 1),
-		"u32.weight":      u32T([]int{1, 1}, 0),
-		"nv.weight":       {"U8", []int{1, 1}, []byte{0}},
-		"nv.weight_scale": {"F8_E4M3", []int{1, 1}, []byte{0x38}},
-		"u8.weight":       {"U8", []int{1, 1}, []byte{0}},
-		"f.weight":        f32T([]int{1, 2}, 3, 4),
-		"f.scales":        f32T([]int{1, 1}, 1),
-		"bias":            u32T([]int{1, 1}, 0),
-		"bias.scales":     f32T([]int{1, 1}, 1),
+		"mlx.weight":         u32T([]int{1, 1}, 0),
+		"mlx.scales":         f32T([]int{1, 1}, 1),
+		"u32.weight":         u32T([]int{1, 1}, 0),
+		"nv.weight":          {"U8", []int{1, 1}, []byte{0}},
+		"nv.weight_scale":    {"F8_E4M3", []int{1, 1}, []byte{0x38}},
+		"u8.weight":          {"U8", []int{1, 1}, []byte{0}},
+		"pq.weight_packed":   {"U8", []int{1, 1}, []byte{0}},
+		"pq.weight_scale":    f32T([]int{1, 1}, 1),
+		"pq.weight_offset":   f32T([]int{1, 1}, -8),
+		"pqno.weight_packed": {"U8", []int{1, 1}, []byte{0}},
+		"pqno.weight_scale":  f32T([]int{1, 1}, 1),
+		"pqns.weight_packed": {"U8", []int{1, 1}, []byte{0}},
+		"pqns.weight_offset": f32T([]int{1, 1}, -8),
+		"pqi.weight_packed":  i32T([]int{1, 1}, 0),
+		"pqi.weight_scale":   f32T([]int{1, 1}, 1),
+		"pqi.weight_offset":  f32T([]int{1, 1}, -8),
+		"f.weight":           f32T([]int{1, 2}, 3, 4),
+		"f.scales":           f32T([]int{1, 1}, 1),
+		"bias":               u32T([]int{1, 1}, 0),
+		"bias.scales":        f32T([]int{1, 1}, 1),
 	})
 	for _, tc := range []struct {
 		name   string
@@ -1017,6 +1037,10 @@ func TestClassifyAndForTensor(t *testing.T) {
 		{"u32.weight", FormatNone, ""},
 		{"nv.weight", FormatNVFP4, "nvfp4"},
 		{"u8.weight", FormatNone, ""},
+		{"pq.weight", FormatPackedQ4, "packed_q4"},
+		{"pqno.weight", FormatNone, ""}, // missing weight_offset
+		{"pqns.weight", FormatNone, ""}, // missing weight_scale
+		{"pqi.weight", FormatNone, ""},  // weight_packed not U8
 		{"f.weight", FormatNone, ""},
 		{"bias", FormatNone, ""}, // not a .weight tensor
 		{"missing.weight", FormatNone, ""},
@@ -1039,4 +1063,147 @@ func TestClassifyAndForTensor(t *testing.T) {
 	}
 	_, _, err = ReconstructMat2D(st, nil, "f.weight", 2, 1)
 	wantErr(t, "unquantized of another shape", err, "!= want [2 1]")
+}
+
+func f16T(shape []int, vals ...uint16) stTensor {
+	b := make([]byte, 2*len(vals))
+	for i, v := range vals {
+		binary.LittleEndian.PutUint16(b[2*i:], v)
+	}
+	return stTensor{"F16", shape, b}
+}
+
+func bf16T(shape []int, vals ...float32) stTensor {
+	b := make([]byte, 2*len(vals))
+	for i, v := range vals {
+		binary.LittleEndian.PutUint16(b[2*i:], uint16(math.Float32bits(v)>>16))
+	}
+	return stTensor{"BF16", shape, b}
+}
+
+func TestPackedQ4DequantRow(t *testing.T) {
+	// Even group size (4): 2 groups across 4 packed bytes; low nibble is even index, high nibble is odd.
+	packed := []byte{0x20, 0xF5, 0xA1, 0x83} // grp0: 0,2,5,15; grp1: 1,10,3,8
+	dst := make([]float32, 9)
+	dst[8] = 99
+	if err := PackedQ4DequantRow(packed, []float32{0.5, 2.0}, []float32{-7.5, -4.25}, 8, dst); err != nil {
+		t.Fatal(err)
+	}
+	want := []float32{
+		(0 - 7.5) * 0.5, (2 - 7.5) * 0.5, (5 - 7.5) * 0.5, (15 - 7.5) * 0.5,
+		(1 - 4.25) * 2.0, (10 - 4.25) * 2.0, (3 - 4.25) * 2.0, (8 - 4.25) * 2.0,
+		99,
+	}
+	if !slices.Equal(dst, want) {
+		t.Errorf("even group: got %v, want %v", dst, want)
+	}
+
+	// Odd group size (3): 2 groups across 3 packed bytes (byte 1 straddles groups 0 and 1).
+	oddDst := make([]float32, 6)
+	if err := PackedQ4DequantRow([]byte{0x21, 0x43, 0x65}, []float32{1.0, 0.5}, []float32{-1.0, -2.0}, 6, oddDst); err != nil {
+		t.Fatal(err)
+	}
+	oddWant := []float32{0, 1, 2, 1, 1.5, 2}
+	if !slices.Equal(oddDst, oddWant) {
+		t.Errorf("odd group: got %v, want %v", oddDst, oddWant)
+	}
+
+	for _, tc := range []struct {
+		name            string
+		packed          []byte
+		scales, offsets []float32
+		in, dstLen      int
+		sub             string
+	}{
+		{"zero width", nil, []float32{1}, []float32{0}, 0, 4, "positive even"},
+		{"odd width", make([]byte, 2), []float32{1}, []float32{0}, 3, 4, "positive even"},
+		{"wrong packed len", make([]byte, 3), []float32{1}, []float32{0}, 8, 8, "3 packed bytes"},
+		{"no scales", make([]byte, 4), nil, nil, 8, 8, "0 scales"},
+		{"offset len mismatch", make([]byte, 4), []float32{1, 1}, []float32{0}, 8, 8, "2 scales and 1 offsets"},
+		{"groups not dividing width", make([]byte, 4), []float32{1, 1, 1}, []float32{0, 0, 0}, 8, 8, "do not divide"},
+		{"short dst", make([]byte, 4), []float32{1}, []float32{0}, 8, 7, "dst len 7"},
+	} {
+		err := PackedQ4DequantRow(tc.packed, tc.scales, tc.offsets, tc.in, make([]float32, tc.dstLen))
+		wantErr(t, tc.name, err, tc.sub)
+	}
+}
+
+func TestPackedQ4Reconstruct(t *testing.T) {
+	const out, in = 2, 8
+	// Row 0: nibbles 0,1,2,3,4,5,6,7; Row 1: nibbles 8,9,10,11,12,13,14,15.
+	packed := []byte{0x10, 0x32, 0x54, 0x76, 0x98, 0xBA, 0xDC, 0xFE}
+	// F16 bits: 0.5=0x3800, 1.0=0x3C00, 2.0=0x4000, -1.5=0xBE00, -4.0=0xC400, -7.5=0xC780.
+	base := map[string]stTensor{
+		"p.weight_packed": {"U8", []int{out, in / 2}, packed},
+		"p.weight_scale":  f16T([]int{out, 2}, 0x3800, 0x3C00, 0x4000, 0x3800), // [0.5, 1.0], [2.0, 0.5]
+		"p.weight_offset": f16T([]int{out, 2}, 0xBE00, 0xC400, 0xC780, 0xBE00), // [-1.5, -4.0], [-7.5, -1.5]
+	}
+	want := []float32{
+		(0 - 1.5) * 0.5, (1 - 1.5) * 0.5, (2 - 1.5) * 0.5, (3 - 1.5) * 0.5,
+		(4 - 4.0) * 1.0, (5 - 4.0) * 1.0, (6 - 4.0) * 1.0, (7 - 4.0) * 1.0,
+		(8 - 7.5) * 2.0, (9 - 7.5) * 2.0, (10 - 7.5) * 2.0, (11 - 7.5) * 2.0,
+		(12 - 1.5) * 0.5, (13 - 1.5) * 0.5, (14 - 1.5) * 0.5, (15 - 1.5) * 0.5,
+	}
+	// Verify F16, BF16, and F32 scale/offset dtypes all reconstruct identically.
+	variants := []struct {
+		name    string
+		tensors map[string]stTensor
+	}{
+		{"F16", base},
+		{"BF16", map[string]stTensor{
+			"p.weight_packed": base["p.weight_packed"],
+			"p.weight_scale":  bf16T([]int{out, 2}, 0.5, 1.0, 2.0, 0.5),
+			"p.weight_offset": bf16T([]int{out, 2}, -1.5, -4.0, -7.5, -1.5),
+		}},
+		{"F32", map[string]stTensor{
+			"p.weight_packed": base["p.weight_packed"],
+			"p.weight_scale":  f32T([]int{out, 2}, 0.5, 1.0, 2.0, 0.5),
+			"p.weight_offset": f32T([]int{out, 2}, -1.5, -4.0, -7.5, -1.5),
+		}},
+	}
+	for _, v := range variants {
+		st := openST(t, v.tensors)
+		got, fresh, err := ReconstructMat2D(st, nil, "p.weight", out, in)
+		if err != nil || !fresh {
+			t.Fatalf("%s ReconstructMat2D: fresh=%v err=%v", v.name, fresh, err)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: got %v, want %v", v.name, got, want)
+		}
+		rowInto, err := PackedQ4Reconstructor{}.RowReader2D(st, "p.weight", out, in)
+		if err != nil {
+			t.Fatalf("%s RowReader2D: %v", v.name, err)
+		}
+		row := make([]float32, in)
+		if err := rowInto(1, row); err != nil || !slices.Equal(row, want[in:]) {
+			t.Errorf("%s row 1: %v, %v", v.name, row, err)
+		}
+		wantErr(t, v.name+" row out of range", rowInto(2, row), "out of range")
+	}
+
+	// Plain float tensor passthrough.
+	plain := f32T([]int{1, 4}, 1, 2, 3, 4)
+	if got, err := PackedQ4Reconstruct(openST(t, map[string]stTensor{"f.weight": plain}), "f.weight", 1, 4); err != nil || !slices.Equal(got, []float32{1, 2, 3, 4}) {
+		t.Errorf("F32 passthrough: %v, %v", got, err)
+	}
+
+	for _, tc := range []struct {
+		name    string
+		tensors map[string]stTensor
+		out, in int
+		sub     string
+	}{
+		{"odd width", base, out, 7, "positive even"},
+		{"zero rows", base, 0, in, "positive even"},
+		{"shape mismatch", base, out, 16, "want [2,8]"},
+		{"I32 packed", with(base, "p.weight_packed", i32T([]int{out, 1}, 0, 0)), out, in, "want U8"},
+		{"non-dividing scales", with(base, "p.weight_scale", f32T([]int{out, 3}, 1, 1, 1, 1, 1, 1)), out, in, "p.weight_scale"},
+		{"missing scale", with(base, "p.weight_scale", stTensor{}), out, in, "p.weight_scale"},
+		{"missing offset", with(base, "p.weight_offset", stTensor{}), out, in, "p.weight_offset"},
+		{"offset shape mismatch", with(base, "p.weight_offset", f32T([]int{out, 1}, 0, 0)), out, in, "p.weight_offset"},
+		{"missing packed", map[string]stTensor{}, out, in, "not found"},
+	} {
+		_, err := PackedQ4RowReader2D(openST(t, tc.tensors), "p.weight", tc.out, tc.in)
+		wantErr(t, tc.name, err, tc.sub)
+	}
 }

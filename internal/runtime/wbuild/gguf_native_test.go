@@ -191,3 +191,109 @@ func TestNativeExperts_offIsUnchanged(t *testing.T) {
 		t.Fatalf("native into a .giw sink: err = %v, want a refusal", err)
 	}
 }
+
+// TestNativeDense_scalarScale: storedMat keeps a scaled NVFP4 dense projection natively under NativeDense with its
+// 1-element F32 .scale companion applied as outScale (consuming the scale once, including across fused splits), matches
+// scaledRowDequantizer bit for bit, and prices it at its stored bytes via NativeDensePricer; Q4_K with a .scale is
+// still left to the non-native path.
+func TestNativeDense_scalarScale(t *testing.T) {
+	const in, out = 256, 8
+	var nvSpec nativeKindSpec
+	for _, s := range nativeKindSpecs {
+		if s.kind == linalg.KindNVFP4 {
+			nvSpec = s
+			break
+		}
+	}
+	r := rand.New(rand.NewPCG(11, 40))
+	scaleBytes := func(v float32) []byte {
+		b := make([]byte, 4)
+		binary.LittleEndian.PutUint32(b, math.Float32bits(v))
+		return b
+	}
+	const qScale, qkvScale = float32(1.75), float32(0.375)
+	rowBlocks := in / nvSpec.blockElems
+	raw := nativeTestGGUF([]nativeTestTensor{
+		{"blk.0.attn_q.weight", []uint64{in, out}, nvSpec.typ, nvSpec.randomBlocks(out*rowBlocks, r)},
+		{"blk.0.attn_q.scale", []uint64{1}, 0, scaleBytes(qScale)},
+		{"blk.0.attn_qkv.weight", []uint64{in, 2 * out}, nvSpec.typ, nvSpec.randomBlocks(2*out*rowBlocks, r)},
+		{"blk.0.attn_qkv.scale", []uint64{1}, 0, scaleBytes(qkvScale)},
+		// Q4_K (ggml type 12, 144 bytes per 256-elem block) with a .scale must NOT take the q4kMat fast path.
+		{"blk.0.attn_k.weight", []uint64{in, out}, 12, make([]byte, out*144)},
+		{"blk.0.attn_k.scale", []uint64{1}, 0, scaleBytes(2.5)},
+	})
+	g, err := gguf.OpenGGUFBytes(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	alias := &ggufAlias{g: g, allowed: true}
+	sc := newGGUFScales(g)
+	sm := &storedMats{alias: alias, scales: sc, dense: true}
+
+	wm, _, _, ok, err := sm.storedMat("blk.0.attn_q.weight", out, in, QuantInt8I8, func(r int) int { return r * in })
+	if err != nil || !ok {
+		t.Fatalf("attn_q storedMat: ok=%v err=%v", ok, err)
+	}
+	kind, held, gotScale, gok := wm.GGML()
+	if !gok || kind != linalg.KindNVFP4 || gotScale != qScale {
+		t.Fatalf("attn_q GGML: ok=%v kind=%s scale=%v, want nvfp4 %v", gok, kind, gotScale, qScale)
+	}
+	_, _, fileRaw, _, _ := g.LowBitRaw("blk.0.attn_q.weight")
+	if &held[0] != &fileRaw[0] {
+		t.Fatal("attn_q does not alias the file's bytes")
+	}
+
+	// Fused split on scaled NVFP4 attn_qkv: two slices share one .scale consumed once.
+	qSlice, _, _, ok1, err1 := sm.storedMat("blk.0.attn_qkv.weight", out, in, QuantInt8I8, func(r int) int { return r * in })
+	kSlice, _, _, ok2, err2 := sm.storedMat("blk.0.attn_qkv.weight", out, in, QuantInt8I8, func(r int) int { return (out + r) * in })
+	if err1 != nil || !ok1 || err2 != nil || !ok2 {
+		t.Fatalf("attn_qkv fused storedMat: (%v,%v) (%v,%v)", ok1, err1, ok2, err2)
+	}
+	if _, _, s1, _ := qSlice.GGML(); s1 != qkvScale {
+		t.Errorf("attn_qkv slice 0 scale = %v, want %v", s1, qkvScale)
+	}
+	if _, _, s2, _ := kSlice.GGML(); s2 != qkvScale {
+		t.Errorf("attn_qkv slice 1 scale = %v, want %v", s2, qkvScale)
+	}
+
+	// Scaled Q4_K must NOT be kept natively by q4kMat (ok=false).
+	if _, _, _, q4ok, q4err := sm.storedMat("blk.0.attn_k.weight", out, in, QuantQ4K, func(r int) int { return r * in }); q4ok || q4err != nil {
+		t.Fatalf("scaled Q4_K storedMat: ok=%v err=%v, want false, nil", q4ok, q4err)
+	}
+	// Mark attn_k.scale as consumed (the fallback path would apply it) and verify all native scales were consumed.
+	if err := sc.mark("blk.0.attn_k.scale", "applied"); err != nil {
+		t.Fatal(err)
+	}
+	if err := sc.unconsumed(); err != nil {
+		t.Fatalf("unconsumed scales: %v", err)
+	}
+
+	// Bit-identity of rows against scaledRowDequantizer.
+	ref, err := gguf.OpenGGUFBytes(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refSc := newGGUFScales(ref)
+	_, qInto, err := scaledRowDequantizer(refSc, "blk.0.attn_q.weight")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, got := make([]float32, in), make([]float32, in)
+	for row := range out {
+		if err := qInto(row*in, want); err != nil {
+			t.Fatal(err)
+		}
+		wm.Row(row, got)
+		for j := range in {
+			if math.Float32bits(got[j]) != math.Float32bits(want[j]) {
+				t.Fatalf("attn_q row %d [%d] = %v, want %v", row, j, got[j], want[j])
+			}
+		}
+	}
+
+	// NativeDensePricer prices scaled NVFP4 at its stored byte count.
+	pricer := NativeDensePricer(g, nil)
+	if b, pok := pricer("blk.0.attn_q.weight", []int{in, out}); !pok || int(b) != len(fileRaw) {
+		t.Errorf("NativeDensePricer(scaled NVFP4) = (%v, %v), want (%d, true)", b, pok, len(fileRaw))
+	}
+}

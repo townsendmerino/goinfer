@@ -689,4 +689,429 @@ func TestFit_nvfp4AndMLXSafetensorsWeightBytes(t *testing.T) {
 	if gotMLX4 != wantBytes {
 		t.Fatalf("MLX 4-bit SafetensorsWeightBytes = %d, want %d", gotMLX4, wantBytes)
 	}
+
+	// 3. NVFP4 with quantized embed_tokens and lm_head, plus packed_q4 (.weight_packed/.weight_scale/.weight_offset).
+	embedLogical := map[string][]int{
+		"model.language_model.embed_tokens.weight": {256, 64},
+		"lm_head.weight": {256, 64},
+		"model.language_model.layers.0.mlp.up.weight": {128, 64},
+		"model.language_model.layers.0.norm.weight":   {64},
+	}
+	var embedLogicalNames []string
+	for k := range embedLogical {
+		embedLogicalNames = append(embedLogicalNames, k)
+	}
+	wantEmbedBytes := fit.SafetensorsWeightBytes(embedLogicalNames, func(n string) ([]int, bool) {
+		s, ok := embedLogical[n]
+		return s, ok
+	}, rates)
+
+	nvfp4Embed := map[string][]int{
+		"model.language_model.embed_tokens.weight":         {256, 32},
+		"model.language_model.embed_tokens.weight_scale":   {256, 4},
+		"model.language_model.embed_tokens.weight_scale_2": {1},
+		"lm_head.weight":                                    {256, 32},
+		"lm_head.weight_scale":                              {256, 4},
+		"lm_head.weight_scale_2":                            {1},
+		"model.language_model.layers.0.mlp.up.weight":       {128, 32},
+		"model.language_model.layers.0.mlp.up.weight_scale": {128, 4},
+		"model.language_model.layers.0.norm.weight":         {64},
+	}
+	var nvfp4EmbedNames []string
+	for k := range nvfp4Embed {
+		nvfp4EmbedNames = append(nvfp4EmbedNames, k)
+	}
+	if got := fit.SafetensorsWeightBytes(nvfp4EmbedNames, func(n string) ([]int, bool) {
+		s, ok := nvfp4Embed[n]
+		return s, ok
+	}, rates); got != wantEmbedBytes {
+		t.Fatalf("NVFP4 quantized embed/head SafetensorsWeightBytes = %d, want %d", got, wantEmbedBytes)
+	}
+
+	packedQ4 := map[string][]int{
+		"model.language_model.embed_tokens.weight_packed":    {256, 32},
+		"model.language_model.embed_tokens.weight_scale":     {256, 2},
+		"model.language_model.embed_tokens.weight_offset":    {256, 2},
+		"lm_head.weight_packed":                              {256, 32},
+		"lm_head.weight_scale":                               {256, 2},
+		"lm_head.weight_offset":                              {256, 2},
+		"model.language_model.layers.0.mlp.up.weight_packed": {128, 32},
+		"model.language_model.layers.0.mlp.up.weight_scale":  {128, 2},
+		"model.language_model.layers.0.mlp.up.weight_offset": {128, 2},
+		"model.language_model.layers.0.norm.weight":          {64},
+	}
+	var packedQ4Names []string
+	for k := range packedQ4 {
+		packedQ4Names = append(packedQ4Names, k)
+	}
+	if got := fit.SafetensorsWeightBytes(packedQ4Names, func(n string) ([]int, bool) {
+		s, ok := packedQ4[n]
+		return s, ok
+	}, rates); got != wantEmbedBytes {
+		t.Fatalf("packed_q4 SafetensorsWeightBytes = %d, want %d", got, wantEmbedBytes)
+	}
+}
+
+// f32ToF16Bits converts a finite normal/zero float32 to IEEE 754 binary16 bits (round-to-nearest-even).
+func f32ToF16Bits(v float32) uint16 {
+	bits := math.Float32bits(v)
+	sign := uint16((bits >> 16) & 0x8000)
+	exp := int((bits>>23)&0xFF) - 127 + 15
+	mant := bits & 0x7FFFFF
+	if exp <= 0 {
+		if exp < -10 {
+			return sign
+		}
+		mant = (mant | 0x800000) >> uint(1-exp)
+		return sign | uint16((mant+0x1000)>>13)
+	}
+	if exp >= 31 {
+		return sign | 0x7BFF
+	}
+	return sign | uint16(exp<<10) | uint16((mant+0x1000)>>13)
+}
+
+func f32SliceToF16LEBytes(vals []float32) []byte {
+	b := make([]byte, 2*len(vals))
+	for i, v := range vals {
+		binary.LittleEndian.PutUint16(b[2*i:], f32ToF16Bits(v))
+	}
+	return b
+}
+
+// quantizeMatrixPackedQ4 quantizes an [out, in] float32 matrix into Meta QAT fractional_q4
+// tensors: weight_packed U8 [out, in/2], weight_scale F16 [out, in/groupSize], weight_offset F16 [out, in/groupSize].
+func quantizeMatrixPackedQ4(src []float32, out, in, groupSize int) (packed, scaleF16, offsetF16 []byte) {
+	nGroups := in / groupSize
+	packed = make([]byte, out*(in/2))
+	scales := make([]float32, out*nGroups)
+	offsets := make([]float32, out*nGroups)
+	for r := range out {
+		row := src[r*in : (r+1)*in]
+		for g := range nGroups {
+			grp := row[g*groupSize : (g+1)*groupSize]
+			mn, mx := grp[0], grp[0]
+			for _, v := range grp[1:] {
+				if v < mn {
+					mn = v
+				}
+				if v > mx {
+					mx = v
+				}
+			}
+			sc := (mx - mn) / 15.0
+			if sc == 0 {
+				sc = 1.0
+			}
+			off := mn / sc
+			scales[r*nGroups+g] = sc
+			offsets[r*nGroups+g] = off
+			for j := range groupSize / 2 {
+				q0 := int(math.Round(float64(grp[2*j]/sc - off)))
+				q1 := int(math.Round(float64(grp[2*j+1]/sc - off)))
+				q0 = max(0, min(15, q0))
+				q1 = max(0, min(15, q1))
+				packed[r*(in/2)+g*(groupSize/2)+j] = byte(q0) | (byte(q1) << 4)
+			}
+		}
+	}
+	return packed, f32SliceToF16LEBytes(scales), f32SliceToF16LEBytes(offsets)
+}
+
+// TestMuseGlimmer_nvfp4MixedPrecisionWithQuantizedEmbedAndHead builds a synthetic
+// Muse-Glimmer-1.5-shaped NVIDIA ModelOpt MIXED_PRECISION NVFP4 checkpoint with NVFP4
+// embed_tokens, lm_head, and layer projections (mixing NVFP4, W4A16_NVFP4, and one
+// unquantized layer projection), verifying bit-exact forward parity against the
+// reference-dequantized F32 checkpoint and high cosine against the Muse Glimmer golden.
+func TestMuseGlimmer_nvfp4MixedPrecisionWithQuantizedEmbedAndHead(t *testing.T) {
+	const srcDir = "testdata/muse-glimmer-tiny"
+	rawGolden, err := os.ReadFile("testdata/muse_glimmer_tiny_text_golden.json")
+	if err != nil {
+		t.Fatalf("read golden: %v", err)
+	}
+	var g struct {
+		PromptIDs  []int     `json:"prompt_ids"`
+		LastLogits []float32 `json:"last_logits"`
+	}
+	if err := json.Unmarshal(rawGolden, &g); err != nil {
+		t.Fatalf("parse golden: %v", err)
+	}
+	srcSt, err := safetensors.OpenSafetensors(filepath.Join(srcDir, "model.safetensors"))
+	if err != nil {
+		t.Fatalf("open muse-glimmer-tiny safetensors: %v", err)
+	}
+	defer srcSt.Close()
+
+	tensors := make(map[string]stRawTensor)
+	refTensors := make(map[string]stRawTensor)
+	quantizedLayers := make(map[string]any)
+	for _, name := range srcSt.Names() {
+		tr, err := srcSt.Tensor(name)
+		if err != nil {
+			t.Fatalf("tensor %s: %v", name, err)
+		}
+		vals, err := srcSt.TensorF32(name)
+		if err != nil {
+			t.Fatalf("TensorF32 %s: %v", name, err)
+		}
+		// Leave layer 3 down_proj unquantized to verify MIXED_PRECISION passthrough alongside NVFP4 embed/head/layers.
+		if len(tr.Shape) == 2 && strings.HasSuffix(name, ".weight") && tr.Shape[1]%16 == 0 &&
+			!strings.HasSuffix(name, "layers.3.mlp.down_proj.weight") {
+			out, in := tr.Shape[0], tr.Shape[1]
+			wb, sb, s2b := quantizeMatrixNVFP4(vals, out, in)
+			prefix := strings.TrimSuffix(name, ".weight")
+			tensors[name] = stRawTensor{dtype: "U8", shape: []int{out, in / 2}, data: wb}
+			tensors[prefix+".weight_scale"] = stRawTensor{dtype: "F8_E4M3", shape: []int{out, in / 16}, data: sb}
+			tensors[prefix+".weight_scale_2"] = stRawTensor{dtype: "F32", shape: []int{1}, data: s2b}
+			algo := "NVFP4"
+			if strings.Contains(name, "embed_tokens") || name == "lm_head.weight" || strings.Contains(name, "self_attn.") {
+				algo = "W4A16_NVFP4"
+			}
+			quantizedLayers[prefix] = map[string]any{"quant_algo": algo, "group_size": 16}
+
+			s2 := math.Float32frombits(binary.LittleEndian.Uint32(s2b))
+			deq := make([]float32, out*in)
+			nBlocks := in / 16
+			for r := range out {
+				for blk := range nBlocks {
+					eff := float32(fp8E4M3RefTable[sb[r*nBlocks+blk]]) * s2
+					for j := range 8 {
+						b := wb[r*(in/2)+blk*8+j]
+						deq[r*in+blk*16+2*j] = quant.NVFP4E2M1ToF32(b&0x0F) * eff
+						deq[r*in+blk*16+2*j+1] = quant.NVFP4E2M1ToF32(b>>4) * eff
+					}
+				}
+			}
+			refTensors[name] = stRawTensor{dtype: "F32", shape: []int{out, in}, data: f32ToLEBytes(deq)}
+		} else {
+			tRaw := stRawTensor{dtype: "F32", shape: tr.Shape, data: f32ToLEBytes(vals)}
+			tensors[name] = tRaw
+			refTensors[name] = tRaw
+		}
+	}
+
+	rawCfg, err := os.ReadFile(filepath.Join(srcDir, "config.json"))
+	if err != nil {
+		t.Fatalf("read config.json: %v", err)
+	}
+	var cfgMap map[string]any
+	if err := json.Unmarshal(rawCfg, &cfgMap); err != nil {
+		t.Fatalf("unmarshal config.json: %v", err)
+	}
+	cfgMap["quantization_config"] = map[string]any{
+		"quant_method":     "modelopt",
+		"quant_algo":       "MIXED_PRECISION",
+		"quantized_layers": quantizedLayers,
+	}
+	cfgBytes, err := json.Marshal(cfgMap)
+	if err != nil {
+		t.Fatalf("marshal config.json: %v", err)
+	}
+
+	tmpDir := t.TempDir()
+	writeSyntheticSafetensors(t, filepath.Join(tmpDir, "model.safetensors"), tensors)
+	if err := os.WriteFile(filepath.Join(tmpDir, "config.json"), cfgBytes, 0o644); err != nil {
+		t.Fatalf("write config.json: %v", err)
+	}
+
+	refDir := t.TempDir()
+	writeSyntheticSafetensors(t, filepath.Join(refDir, "model.safetensors"), refTensors)
+	if err := os.WriteFile(filepath.Join(refDir, "config.json"), rawCfg, 0o644); err != nil {
+		t.Fatalf("write ref config.json: %v", err)
+	}
+
+	m, err := Load(tmpDir, Options{Backend: "cpu", Quant: "f32"})
+	if err != nil {
+		t.Fatalf("Load MIXED_PRECISION NVFP4 Muse Glimmer: %v", err)
+	}
+	defer m.Close()
+	if m.w.Arch.TiedLMHead {
+		t.Fatal("untied NVFP4 lm_head was silently tied to embed_tokens")
+	}
+	mRef, err := Load(refDir, Options{Backend: "cpu", Quant: "f32"})
+	if err != nil {
+		t.Fatalf("Load ref F32 Muse Glimmer: %v", err)
+	}
+	defer mRef.Close()
+
+	got, err := m.prefillLogits(context.Background(), g.PromptIDs, m.NewCache(64))
+	if err != nil {
+		t.Fatalf("prefillLogits NVFP4: %v", err)
+	}
+	want, err := mRef.prefillLogits(context.Background(), g.PromptIDs, mRef.NewCache(64))
+	if err != nil {
+		t.Fatalf("prefillLogits ref: %v", err)
+	}
+	if diff := maxAbsLogitDiff(got, want); diff > 0 {
+		t.Fatalf("MIXED_PRECISION NVFP4 vs reference F32: maxAbs=%e, want 0 (bit-exact)", diff)
+	}
+	if cos := logitCosine(got, g.LastLogits); cos < 0.90 {
+		t.Fatalf("MIXED_PRECISION NVFP4 cosine vs unquantized golden = %.6f, want >= 0.90", cos)
+	}
+	if gotFit, wantFit := estimateSafetensorsWeightBytes(tmpDir, quantInt4), estimateSafetensorsWeightBytes(refDir, quantInt4); gotFit != wantFit {
+		t.Fatalf("fit estimate NVFP4 = %d, ref = %d", gotFit, wantFit)
+	}
+}
+
+// TestMuseGlimmer_packedQ4EndToEnd builds a synthetic Muse-Glimmer-1.5-shaped
+// Meta QAT fractional_q4 checkpoint (no quantization_config in config.json;
+// embed_tokens, lm_head, and all layer projections stored as .weight_packed +
+// .weight_scale + .weight_offset in F16) and verifies bit-exact forward parity
+// against the BF16-dequantized reference checkpoint plus fit-estimate agreement.
+func TestMuseGlimmer_packedQ4EndToEnd(t *testing.T) {
+	const srcDir = "testdata/muse-glimmer-tiny"
+	rawGolden, err := os.ReadFile("testdata/muse_glimmer_tiny_text_golden.json")
+	if err != nil {
+		t.Fatalf("read golden: %v", err)
+	}
+	var g struct {
+		PromptIDs  []int     `json:"prompt_ids"`
+		LastLogits []float32 `json:"last_logits"`
+	}
+	if err := json.Unmarshal(rawGolden, &g); err != nil {
+		t.Fatalf("parse golden: %v", err)
+	}
+	srcSt, err := safetensors.OpenSafetensors(filepath.Join(srcDir, "model.safetensors"))
+	if err != nil {
+		t.Fatalf("open muse-glimmer-tiny safetensors: %v", err)
+	}
+	defer srcSt.Close()
+
+	const groupSize = 16
+	tensors := make(map[string]stRawTensor)
+	for _, name := range srcSt.Names() {
+		tr, err := srcSt.Tensor(name)
+		if err != nil {
+			t.Fatalf("tensor %s: %v", name, err)
+		}
+		vals, err := srcSt.TensorF32(name)
+		if err != nil {
+			t.Fatalf("TensorF32 %s: %v", name, err)
+		}
+		if len(tr.Shape) == 2 && strings.HasSuffix(name, ".weight") && tr.Shape[1]%groupSize == 0 {
+			out, in := tr.Shape[0], tr.Shape[1]
+			pb, sb, ob := quantizeMatrixPackedQ4(vals, out, in, groupSize)
+			prefix := strings.TrimSuffix(name, ".weight")
+			tensors[prefix+".weight_packed"] = stRawTensor{dtype: "U8", shape: []int{out, in / 2}, data: pb}
+			tensors[prefix+".weight_scale"] = stRawTensor{dtype: "F16", shape: []int{out, in / groupSize}, data: sb}
+			tensors[prefix+".weight_offset"] = stRawTensor{dtype: "F16", shape: []int{out, in / groupSize}, data: ob}
+		} else {
+			tensors[name] = stRawTensor{dtype: "F32", shape: tr.Shape, data: f32ToLEBytes(vals)}
+		}
+	}
+
+	rawCfg, err := os.ReadFile(filepath.Join(srcDir, "config.json"))
+	if err != nil {
+		t.Fatalf("read config.json: %v", err)
+	}
+	tmpDir := t.TempDir()
+	writeSyntheticSafetensors(t, filepath.Join(tmpDir, "model.safetensors"), tensors)
+	// No quantization_config in config.json: Meta QAT stores metadata in packed_quant_config.json.
+	if err := os.WriteFile(filepath.Join(tmpDir, "config.json"), rawCfg, 0o644); err != nil {
+		t.Fatalf("write config.json: %v", err)
+	}
+
+	// Build a BF16 reference checkpoint by dequantizing the packed_q4 tensors with F16 scales/offsets.
+	packedSt, err := safetensors.OpenSafetensors(filepath.Join(tmpDir, "model.safetensors"))
+	if err != nil {
+		t.Fatalf("open packed safetensors: %v", err)
+	}
+	defer packedSt.Close()
+
+	refTensors := make(map[string]stRawTensor)
+	for _, name := range srcSt.Names() {
+		tr, err := srcSt.Tensor(name)
+		if err != nil {
+			t.Fatalf("tensor %s: %v", name, err)
+		}
+		if len(tr.Shape) == 2 && strings.HasSuffix(name, ".weight") && tr.Shape[1]%groupSize == 0 {
+			out, in := tr.Shape[0], tr.Shape[1]
+			prefix := strings.TrimSuffix(name, ".weight")
+			pT, _ := packedSt.Tensor(prefix + ".weight_packed")
+			pb, _ := pT.Uint8s()
+			sc, err := packedSt.TensorF32(prefix+".weight_scale", out, in/groupSize)
+			if err != nil {
+				t.Fatalf("read scale %s: %v", prefix, err)
+			}
+			off, err := packedSt.TensorF32(prefix+".weight_offset", out, in/groupSize)
+			if err != nil {
+				t.Fatalf("read offset %s: %v", prefix, err)
+			}
+			deq := make([]float32, out*in)
+			nGroups := in / groupSize
+			for r := range out {
+				for grp := range nGroups {
+					s := sc[r*nGroups+grp]
+					o := off[r*nGroups+grp]
+					for j := range groupSize / 2 {
+						b := pb[r*(in/2)+grp*(groupSize/2)+j]
+						deq[r*in+grp*groupSize+2*j] = (float32(b&0x0F) + o) * s
+						deq[r*in+grp*groupSize+2*j+1] = (float32(b>>4) + o) * s
+					}
+				}
+			}
+			refTensors[name] = stRawTensor{dtype: "F32", shape: []int{out, in}, data: f32ToLEBytes(deq)}
+		} else {
+			vals, _ := srcSt.TensorF32(name)
+			refTensors[name] = stRawTensor{dtype: "F32", shape: tr.Shape, data: f32ToLEBytes(vals)}
+		}
+	}
+	refDir := t.TempDir()
+	writeSyntheticSafetensors(t, filepath.Join(refDir, "model.safetensors"), refTensors)
+	if err := os.WriteFile(filepath.Join(refDir, "config.json"), rawCfg, 0o644); err != nil {
+		t.Fatalf("write ref config.json: %v", err)
+	}
+
+	m, err := Load(tmpDir, Options{Backend: "cpu", Quant: "f32"})
+	if err != nil {
+		t.Fatalf("Load packed_q4 Muse Glimmer: %v", err)
+	}
+	defer m.Close()
+	if m.w.Arch.TiedLMHead {
+		t.Fatal("untied packed_q4 lm_head was silently tied to embed_tokens")
+	}
+	mRef, err := Load(refDir, Options{Backend: "cpu", Quant: "f32"})
+	if err != nil {
+		t.Fatalf("Load ref Muse Glimmer: %v", err)
+	}
+	defer mRef.Close()
+
+	got, err := m.prefillLogits(context.Background(), g.PromptIDs, m.NewCache(64))
+	if err != nil {
+		t.Fatalf("prefillLogits packed_q4: %v", err)
+	}
+	want, err := mRef.prefillLogits(context.Background(), g.PromptIDs, mRef.NewCache(64))
+	if err != nil {
+		t.Fatalf("prefillLogits ref: %v", err)
+	}
+	if diff := maxAbsLogitDiff(got, want); diff > 0 {
+		t.Fatalf("packed_q4 vs reference dequantized checkpoint: maxAbs=%e, want 0 (bit-exact)", diff)
+	}
+	if cos := logitCosine(got, g.LastLogits); cos < 0.92 {
+		t.Fatalf("packed_q4 cosine vs unquantized golden = %.6f, want >= 0.92", cos)
+	}
+	if gotFit, wantFit := estimateSafetensorsWeightBytes(tmpDir, quantInt4), estimateSafetensorsWeightBytes(refDir, quantInt4); gotFit != wantFit {
+		t.Fatalf("fit estimate packed_q4 = %d, ref = %d", gotFit, wantFit)
+	}
+
+	// Break-it-first: zeroing weight_offset must alter dequantized rows significantly.
+	qName := "model.language_model.layers.0.self_attn.q_proj.weight"
+	rowReader, err := quant.PackedQ4RowReader2D(packedSt, qName, 64, 32)
+	if err != nil {
+		t.Fatalf("PackedQ4RowReader2D: %v", err)
+	}
+	goodRow := make([]float32, 32)
+	if err := rowReader(0, goodRow); err != nil {
+		t.Fatalf("rowReader(0): %v", err)
+	}
+	pT, _ := packedSt.Tensor("model.language_model.layers.0.self_attn.q_proj.weight_packed")
+	pb, _ := pT.Uint8s()
+	sc, _ := packedSt.TensorF32("model.language_model.layers.0.self_attn.q_proj.weight_scale", 64, 2)
+	zeroOffRow := make([]float32, 32)
+	if err := quant.PackedQ4DequantRow(pb[:16], sc[:2], []float32{0, 0}, 32, zeroOffRow); err != nil {
+		t.Fatalf("PackedQ4DequantRow: %v", err)
+	}
+	if diff := maxAbsLogitDiff(goodRow, zeroOffRow); diff < 1e-2 {
+		t.Fatalf("zeroing weight_offset was not caught: maxAbs=%e", diff)
+	}
 }
