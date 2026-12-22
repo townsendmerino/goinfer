@@ -27,6 +27,7 @@ type residentBuild struct {
 	r                *resident
 	shape            program.Shape
 	pipe             func(name string) Pipeline
+	archive          *BinaryArchive
 	plan             metalCtxPlan // the context this build sizes from (residentPreBuild's, or the zero plan for a direct buildResident)
 	kvSlots          int
 	stepHeadroom     int64
@@ -84,8 +85,9 @@ func (b *residentBuild) compileKernels() error {
 	if err != nil {
 		return err
 	}
+	arch := d.OpenLibraryArchive(libSrc, MSL3_1, preciseMath)
 	pipe := func(name string) Pipeline {
-		p, e := d.NewComputePipeline(lib, name)
+		p, e := d.NewComputePipelineCached(lib, name, arch)
 		if e != nil {
 			panic(fmt.Sprintf("metal pipeline %s: %v", name, e))
 		}
@@ -101,7 +103,7 @@ func (b *residentBuild) compileKernels() error {
 	if r.ctxCap, err = resolveMetalCtxCap(m, b.plan); err != nil {
 		return err
 	}
-	b.bv, b.pipe, b.r, b.attnSoftcap = bv, pipe, r, attnSoftcap
+	b.bv, b.pipe, b.archive, b.r, b.attnSoftcap = bv, pipe, arch, r, attnSoftcap
 	return nil
 }
 

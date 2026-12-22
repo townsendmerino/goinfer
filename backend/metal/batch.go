@@ -578,13 +578,16 @@ func (r *resident) buildBatch() {
 	if r.preciseMath {
 		compile = r.d.CompileLibraryPrecise
 	}
-	lib, err := compile(batchKernelsHeader+batchKernels, MSL3_1) // its own small library: allKernels is compiled once, above
+	src := batchKernelsHeader + batchKernels
+	lib, err := compile(src, MSL3_1) // its own small library: allKernels is compiled once, above
 	if err != nil {
 		logs.Warnf("metal: batched decode off (compile: %v)", err)
 		return
 	}
+	arch := r.d.OpenLibraryArchive(src, MSL3_1, r.preciseMath)
+	defer arch.Close()
 	p := func(n string) Pipeline {
-		pp, e := r.d.NewComputePipeline(lib, n)
+		pp, e := r.d.NewComputePipelineCached(lib, n, arch)
 		if e != nil {
 			panic(fmt.Sprintf("metal pipeline %s: %v", n, e))
 		}
@@ -599,6 +602,8 @@ func (r *resident) buildBatch() {
 	b.qkvRows = b.nHhd + 2*g0.kvDim
 	b.kOff, b.vOff = b.nHhd*4, (b.nHhd+g0.kvDim)*4
 	b.pack, b.packLM, b.bt, b.btd, b.lm = p("mc3_pack"), p("mc3_pack_lm"), p("mc3_bt_fb2"), p("mc3_btd_fb2"), p("mc3_lm_fb4")
+	_ = arch.Flush()
+	arch.Close()
 	for _, sb := range r.stepShape().buffers(b) {
 		sb.set(sb.alloc(d))
 	}

@@ -359,8 +359,10 @@ func buildInkling2(d *Device, m residentModel, plan metalCtxPlan, mainPipe func(
 	if err != nil {
 		return nil, err
 	}
+	arch := d.OpenLibraryArchive(inkling2Kernels, MSL3_1, preciseMath)
+	defer arch.Close()
 	inkPipe := func(name string) Pipeline {
-		pl, e := d.NewComputePipeline(lib, name)
+		pl, e := d.NewComputePipelineCached(lib, name, arch)
 		if e != nil {
 			panic(fmt.Sprintf("metal inkling2 pipeline %s: %v", name, e))
 		}
@@ -407,6 +409,8 @@ func buildInkling2(d *Device, m residentModel, plan metalCtxPlan, mainPipe func(
 		paged:          paged,
 		slots:          slots,
 	}
+	_ = arch.Flush()
+	arch.Close()
 	ik.bindExpertLane(mainPipe, H, moeInter)
 
 	sc := ik.declareScratch(m, p, mo, bv.SlidingWindow(), H)

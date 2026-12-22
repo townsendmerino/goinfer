@@ -96,12 +96,15 @@ func NewWhisperDecoder(dec *whisper.Decoder) (*WhisperDecoder, error) {
 		if err != nil {
 			return fmt.Errorf("metal: compile the Whisper decoder's kernels: %w", err)
 		}
-		if t.linear, err = g.d.NewComputePipeline(lib, "whisper_linear"); err != nil {
+		arch := g.d.OpenLibraryArchive(kernels.WhisperDecoderMSL, gpu.MSL3_1, true)
+		defer arch.Close()
+		if t.linear, err = g.d.NewComputePipelineCached(lib, "whisper_linear", arch); err != nil {
 			return err
 		}
-		if t.attn, err = g.d.NewComputePipeline(lib, "whisper_attn"); err != nil {
+		if t.attn, err = g.d.NewComputePipelineCached(lib, "whisper_attn", arch); err != nil {
 			return err
 		}
+		_ = arch.Flush()
 		D, F := c.D, c.FFN
 		buf := func(n int) Buffer { return g.d.NewBufferLenOn(mem.LineCompanion, n) }
 		p := func(wt, b []float32, out, in int) gvProj { return gvProj{w: g.up(wt), b: g.up(b), out: out, in: in} }
