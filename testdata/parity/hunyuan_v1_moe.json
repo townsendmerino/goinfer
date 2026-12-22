@@ -11,7 +11,7 @@
     "internal/runtime/families/arch_modern_dense_wave4.go",
     "internal/runtime/families/arch_wave9_moe.go"
   ],
-  "deps_hash": "sha256:8ed40aee8650114927f8be705501aea6540ac2104df56dff4591a32dcb2ea198",
+  "deps_hash": "sha256:2e8015978f26ce3a8ee9053c8b62d1cad38a597154bb6f182836bea1d3576f99",
   "status": "validated",
   "validated_at": "fe1d1be75",
   "date": "2026-12-20",

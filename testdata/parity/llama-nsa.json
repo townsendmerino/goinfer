@@ -10,7 +10,7 @@
     "internal/runtime/families/arch_llama_nsa.go",
     "internal/runtime/cpuengine/nsa.go"
   ],
-  "deps_hash": "sha256:5d4a3e4ff62d9dc027e18b4cca003956743569edc8a9dea287f08374edcf2717",
+  "deps_hash": "sha256:4ce57d92ed50a334c1b5d03ffd95aa735f7bf4c7468d0e6814a570134054a9d2",
   "status": "validated",
   "validated_at": "703f6952d",
   "date": "2026-12-21",

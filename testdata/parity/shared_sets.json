@@ -155,6 +155,7 @@
     "decoder/quant/gptq.go",
     "decoder/quant/mlx.go",
     "decoder/quant/nvfp4.go",
+    "decoder/quant/packed_q4.go",
     "decoder/arch/kquant_native.go",
     "internal/runtime/archparts/kquant_native.go"
   ],

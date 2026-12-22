@@ -166,6 +166,9 @@ func SafetensorsWeightBytes(names []string, shape func(name string) ([]int, bool
 		} else if strings.HasSuffix(name, "_blocks") {
 			// MXFP4 safetensors (*_blocks U8 [..., nBlocks, 16]): 2 elements per packed byte.
 			n *= nvfp4PackFactor
+		} else if strings.HasSuffix(name, ".weight_packed") {
+			// Fractional-offset 4-bit safetensors (.weight_packed U8 [out, in/2]): 2 elements per packed byte.
+			n *= nvfp4PackFactor
 		} else if prefix, ok := strings.CutSuffix(name, ".weight"); ok {
 			if have[prefix+".weight_scale"] {
 				// NVIDIA ModelOpt NVFP4 (.weight U8 [out, in/2]): 2 elements per packed byte.
@@ -253,7 +256,7 @@ func visionTowerTensorName(name string) bool {
 // gptqAWQAuxSuffix reports whether name is a GPTQ/AWQ/NVFP4/FP8/MXFP4/MLX auxiliary tensor that is consumed during the one-time
 // reconstruct-then-requantize step and never kept resident: pricing it as a weight matrix would double-count storage the load discards.
 func gptqAWQAuxSuffix(name string) bool {
-	for _, s := range []string{".qzeros", ".g_idx", ".scales", ".biases", ".weight_scale", ".weight_scale_2", ".input_scale", ".weight_scale_inv", "_scales"} {
+	for _, s := range []string{".qzeros", ".g_idx", ".scales", ".biases", ".weight_scale", ".weight_scale_2", ".weight_offset", ".input_scale", ".weight_scale_inv", "_scales"} {
 		if strings.HasSuffix(name, s) {
 			return true
 		}
@@ -272,6 +275,9 @@ const (
 // embeddingTensorName reports a checkpoint tensor the loaders keep at the embedding precision: a token-embedding table or an untied
 // LM head, under the names the supported safetensors families use.
 func embeddingTensorName(name string) bool {
+	if p, ok := strings.CutSuffix(name, ".weight_packed"); ok {
+		name = p + ".weight"
+	}
 	if name == "output.weight" { // InternLM2's LM head
 		return true
 	}

@@ -406,17 +406,20 @@ func loadModelNorms(st *safetensors.SafetensorsFile, mp func(string) string, s *
 // model.text_model.*, language_model.model.*, thinker.model.*) and base-model prefix
 // stripping from the safetensors tensor index.
 func detectSafetensorsPrefixes(have map[string]bool) (modelPrefix, topPrefix string, stripModel bool) {
-	if have["model.language_model.embed_tokens.weight"] {
+	hasEmbed := func(prefix string) bool {
+		return have[prefix+"embed_tokens.weight"] || have[prefix+"embed_tokens.weight_packed"]
+	}
+	if hasEmbed("model.language_model.") {
 		modelPrefix = "language_model."
-	} else if have["model.text_model.embed_tokens.weight"] {
+	} else if hasEmbed("model.text_model.") {
 		modelPrefix = "text_model."
 	}
-	if have["language_model.model.embed_tokens.weight"] {
+	if hasEmbed("language_model.model.") {
 		topPrefix = "language_model."
 	}
-	if have["thinker.model.embed_tokens.weight"] {
+	if hasEmbed("thinker.model.") {
 		topPrefix = "thinker."
 	}
-	stripModel = !have["model.embed_tokens.weight"] && have["embed_tokens.weight"]
+	stripModel = !hasEmbed("model.") && hasEmbed("")
 	return modelPrefix, topPrefix, stripModel
 }

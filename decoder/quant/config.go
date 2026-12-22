@@ -9,6 +9,8 @@ package quant
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/townsendmerino/aikit/v2/safetensors"
@@ -75,28 +77,36 @@ const (
 	FormatNone TensorFormat = iota
 	FormatMLX
 	FormatNVFP4
+	FormatPackedQ4
 )
 
-// ClassifyTensor inspects name and its companion scale tensor in st to classify
+// ClassifyTensor inspects name and its companion tensors in st to classify
 // whether the tensor is MLX (U32 + .scales), NVIDIA ModelOpt NVFP4 (U8 + .weight_scale),
+// fractional-offset packed Q4 (.weight_packed U8 + .weight_scale + .weight_offset),
 // or a plain floating-point tensor (FormatNone).
 func ClassifyTensor(st *safetensors.SafetensorsFile, name string) TensorFormat {
 	prefix, ok := strings.CutSuffix(name, ".weight")
 	if !ok {
 		return FormatNone
 	}
-	wT, err := st.Tensor(name)
-	if err != nil {
+	if wT, err := st.Tensor(name); err == nil {
+		switch wT.DType {
+		case "U32":
+			if _, serr := st.Tensor(prefix + ".scales"); serr == nil {
+				return FormatMLX
+			}
+		case "U8":
+			if _, serr := st.Tensor(prefix + ".weight_scale"); serr == nil {
+				return FormatNVFP4
+			}
+		}
 		return FormatNone
 	}
-	switch wT.DType {
-	case "U32":
-		if _, serr := st.Tensor(prefix + ".scales"); serr == nil {
-			return FormatMLX
-		}
-	case "U8":
+	if pT, err := st.Tensor(prefix + ".weight_packed"); err == nil && pT.DType == "U8" {
 		if _, serr := st.Tensor(prefix + ".weight_scale"); serr == nil {
-			return FormatNVFP4
+			if _, oerr := st.Tensor(prefix + ".weight_offset"); oerr == nil {
+				return FormatPackedQ4
+			}
 		}
 	}
 	return FormatNone
@@ -104,7 +114,7 @@ func ClassifyTensor(st *safetensors.SafetensorsFile, name string) TensorFormat {
 
 // ForTensor returns the Reconstructor for name in st: the checkpoint-level
 // Reconstructor when qc is non-nil, else a per-tensor Reconstructor when
-// ClassifyTensor detects MLX or NVFP4 packing, else nil for unquantized tensors.
+// ClassifyTensor detects MLX, NVFP4, or packed Q4 packing, else nil for unquantized tensors.
 func ForTensor(st *safetensors.SafetensorsFile, qc *Config, name string) Reconstructor {
 	if qc != nil {
 		return qc.Reconstructor()
@@ -114,6 +124,8 @@ func ForTensor(st *safetensors.SafetensorsFile, qc *Config, name string) Reconst
 		return MLXReconstructor{}
 	case FormatNVFP4:
 		return NVFP4Reconstructor{}
+	case FormatPackedQ4:
+		return PackedQ4Reconstructor{}
 	default:
 		return nil
 	}
@@ -175,6 +187,10 @@ func ParseConfig(raw json.RawMessage) (*Config, error) {
 				GroupSize int    `json:"group_size"`
 			} `json:"weights"`
 		} `json:"config_groups"`
+		QuantizedLayers map[string]struct {
+			QuantAlgo string `json:"quant_algo"`
+			GroupSize int    `json:"group_size"`
+		} `json:"quantized_layers"`
 	}
 	if err := json.Unmarshal(raw, &obj); err != nil {
 		return nil, fmt.Errorf("quantization_config: %w", err)
@@ -195,8 +211,24 @@ func ParseConfig(raw json.RawMessage) (*Config, error) {
 	}
 	// NVIDIA ModelOpt / compressed-tensors NVFP4.
 	if obj.QuantMethod == "nvfp4" || obj.QuantMethod == "modelopt" {
-		if obj.QuantMethod == "modelopt" && obj.QuantAlgo != "" && obj.QuantAlgo != "NVFP4" && obj.QuantAlgo != "nvfp4" {
-			return nil, fmt.Errorf("quantization_config(modelopt): quant_algo %q unsupported (have: NVFP4)", obj.QuantAlgo)
+		if obj.QuantMethod == "modelopt" {
+			switch {
+			case strings.EqualFold(obj.QuantAlgo, "MIXED_PRECISION"):
+				if len(obj.QuantizedLayers) == 0 {
+					return nil, fmt.Errorf("quantization_config(modelopt): quant_algo %q requires non-empty quantized_layers", obj.QuantAlgo)
+				}
+				for _, layerName := range slices.Sorted(maps.Keys(obj.QuantizedLayers)) {
+					lc := obj.QuantizedLayers[layerName]
+					if !strings.EqualFold(lc.QuantAlgo, "NVFP4") && !strings.EqualFold(lc.QuantAlgo, "W4A16_NVFP4") {
+						return nil, fmt.Errorf("quantization_config(modelopt): quantized_layers[%q] quant_algo %q unsupported (have: NVFP4, W4A16_NVFP4)", layerName, lc.QuantAlgo)
+					}
+					if lc.GroupSize != 0 && lc.GroupSize != 16 {
+						return nil, fmt.Errorf("quantization_config(modelopt): quantized_layers[%q] group_size=%d unsupported (have: 16)", layerName, lc.GroupSize)
+					}
+				}
+			case obj.QuantAlgo != "" && !strings.EqualFold(obj.QuantAlgo, "NVFP4") && !strings.EqualFold(obj.QuantAlgo, "W4A16_NVFP4"):
+				return nil, fmt.Errorf("quantization_config(modelopt): quant_algo %q unsupported (have: NVFP4, W4A16_NVFP4, MIXED_PRECISION)", obj.QuantAlgo)
+			}
 		}
 		for gName, cg := range obj.ConfigGroups {
 			if cg.Weights.NumBits != 0 && cg.Weights.NumBits != 4 {
