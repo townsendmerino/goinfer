@@ -32,7 +32,7 @@ property names or string literals its form cannot write (a name with a colon, a 
 named choice is a 400 and `required` / `any` is checked after the reply. Each
 model's `/v1/models` entry says how a forced call is enforced on it (`forced_tool_call`: `grammar`, `post-check` or `off`;
 `docs/server.md`).
-Under `auto` the constraint is off on a server running speculative decoding, which keeps its drafter.
+Under `auto`, a server running speculative decoding keeps its drafter while the reply is prose and switches to the grammar at the call's opener.
 
 ## Census, 2026-09-24
 

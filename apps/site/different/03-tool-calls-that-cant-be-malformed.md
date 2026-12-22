@@ -5,21 +5,21 @@ order: 3
 summary: "When a model starts a tool call, goinfer holds it to valid JSON, a tool you supplied, and that tool's argument schema. It does not pick the tool for the model."
 stand: "goinfer builds one grammar over every tool a request supplies and applies it while the model writes a call. The call's form is guaranteed, and the choice of tool is still the model's."
 measured: 2026-09-24
-reviewed: 2026-09-29
+reviewed: 2026-12-21
 facts:
   - {label: "guaranteed", value: "valid JSON, a supplied tool name, arguments that fit that tool's schema"}
   - {label: "Qwen2.5-7B, 12 tools, auto", value: "14/111 unusable calls became 0"}
   - {label: "a prose answer", value: "decodes as it would with no constraint"}
-  - {label: "not covered", value: "Gemma 4 and other families: parsed only"}
+  - {label: "parsed only / no tools", value: "GLM-4.5 parsed only; Gemma 3 and Phi-3/4 (14B) define no tool form"}
 doesnt:
   - title: "It doesn't choose the right tool."
     text: "The grammar fixes the form of a call, not the model's judgement. Qwen2.5-Coder 0.5B and 1.5B write their calls as bare JSON, which goinfer now accepts when the name is a supplied tool. Those recovered calls were on the tool the transcript intended 9–11% of the time, against 27% for the 7B's parsed calls. A well-formed call to the wrong tool is still possible."
   - title: "It doesn't cover every model family."
-    text: "goinfer reads the tool-call format from the checkpoint's own chat template. Calls are constrained for the chatml and mellum2 formats (Qwen, Nemotron-3-Nano, Mellum2, Granite 4.2), for mistral v0.3, and for llama3. Gemma 4's own call syntax is parsed only: goinfer reads the call out of the reply but does not constrain it. Gemma 3, gpt-oss and ministral have no tool support here, and several other families have no recognised template. No mistral v0.3 checkpoint was on the test machine, so mistral v0.3 support is by design and has not been confirmed by a run."
-  - title: "A tool schema it can't compile turns the constraint off."
-    text: "The grammar supports a subset of JSON Schema: type, enum, const, properties, required, additionalProperties false, items, minItems, maxItems and minimum 0. A keyword outside it (pattern, oneOf, $ref, maxLength), a freeform object with no declared properties, or an object with more than 64 properties makes the whole tool list uncompilable. The request then decodes with no constraint and no error, except that a named tool_choice gets a 400."
+    text: "goinfer reads the tool-call format from the checkpoint's own chat template. Native renderers constrain calls for chatml and mellum2 (Qwen2 through Qwen4, Nemotron-3-Nano, Mellum2, Granite 4.2), mistral v0.3, ministral (Ministral 3), llama3, llama4 (the first release's template), gemma4, harmony (gpt-oss), deepseek_v3 (DeepSeek-V2.5 and V3), phi4_mini (Phi-4-mini) and muse (Muse Glimmer). GLM-4.5's unquoted XML argument form is parsed only. Gemma 3, Phi-3 and Phi-4 (14B) define no tool form in their released templates, and checkpoints without a native renderer run through the built-in Jinja template engine (--chat-template jinja) without tool parsing or constraints. Live call-failure rates were measured on Qwen and Llama 3.x checkpoints; the newer family grammars are verified against their released templates and parsers."
+  - title: "A tool parameter assertion outside the grammar is left to the tool."
+    text: "Tool parameter schemas compile leniently over the expanded JSON Schema grammar (objects up to 256 properties, arrays, numeric bounds, string minLength/maxLength and RE2 pattern, enum/const up to 1,024 entries, allOf, not, local $ref, and anyOf/oneOf). If a tool parameter uses a keyword or freeform object shape the grammar cannot enforce, the call's wrapper, tool name and declared structure stay constrained while that parameter accepts any JSON value (or any object) rather than turning constraints off for the whole tool list."
   - title: "Under auto it only starts at the call's opener."
-    text: "The model can still answer in prose. Qwen2.5-Coder models practically never write the `<tool_call>` opener, so the constraint never switches on for them. They rely instead on a parser that accepts a bare call naming a supplied tool. A server started with speculative decoding leaves auto unconstrained. A llama3 call that follows prose in the same reply is only parsed, not constrained."
+    text: "The model can still answer in prose. Qwen2.5-Coder models practically never write the `<tool_call>` opener, so the constraint never switches on for them. They rely instead on a parser that accepts a bare call naming a supplied tool. A llama3 or llama4 call that follows prose in the same reply is only parsed, not constrained."
   - title: "The measurement is narrow."
     text: "One agent transcript, one tool schema, CUDA only (one RTX 2070 SUPER), no mixture-of-experts model. A grammar cannot prevent a length stop, so a call cut off by max_tokens is still truncated."
 figures:

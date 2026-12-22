@@ -78,7 +78,7 @@ check(json.Unmarshal([]byte(raw), &amp;p), "unmarshal") // the shape is guarante
 <section id="doors" aria-labelledby="doors-h">
   <div class="s-head"><div><h2 class="s" id="doors-h">What are you here to do?</h2></div></div>
   <div class="doors">
-    <div class="door lead"><h3>Embed it</h3><p>A Go library. Ask a question, get a filled-in struct back. The <a href="/docs/use-from-go/">Use it from Go</a> page walks through the smallest program, struct and schema constraints, and per-field confidence.</p><pre>go get github.com/townsendmerino/goinfer/decoder@latest github.com/townsendmerino/goinfer/tokenizer@latest</pre></div>
+    <div class="door lead"><h3>Embed it</h3><p>A Go library. Open a model with <code>infer.Open</code> and get a filled-in struct back with <code>infer.GenerateStruct</code>, or drive <code>decoder</code> directly. <a href="/docs/use-from-go/">Use it from Go</a> walks through both levels and per-field confidence.</p><pre>go get github.com/townsendmerino/goinfer/decoder@latest github.com/townsendmerino/goinfer/tokenizer@latest</pre></div>
     <div class="door"><h3>Try it</h3><p>One file with a model inside. Download, run, ask. Nothing to install.</p><pre>./goinfer-chat-0.5b-&lt;os&gt;-&lt;arch&gt;</pre></div>
     <div class="door"><h3>Connect your tools</h3><p>OpenAI- and Anthropic-compatible. Setup notes for Claude Code, opencode and jevx.</p><pre>goinfer-serve -web -model
   ~/models/model.gguf</pre></div>
@@ -115,4 +115,17 @@ check(json.Unmarshal([]byte(raw), &amp;p), "unmarshal") // the shape is guarante
     <ol>{{range $m.Book}}<li><a href="{{cfg.BookURL}}{{.File}}">{{.Title}}</a></li>{{end}}</ol>
   </div>
 </section>{{end}}
+
+<section id="stack" aria-labelledby="stack-h">
+  <div class="read">
+    <h3 id="stack-h">Part of a pure-Go local stack</h3>
+    <ul>
+      <li><b><a href="https://github.com/townsendmerino/tack">tack</a></b> — a coding agent for macOS that runs only on local models, built on goinfer and ken (pre-release).</li>
+      <li><b>goinfer</b> — LLM inference as a pure-Go library, CLI and local server: no cgo, one static binary, output constrained to Go structs.</li>
+      <li><b><a href="https://github.com/townsendmerino/ken">ken</a></b> — hybrid lexical + semantic code search and Go type queries in a single binary (<code>ken</code> CLI and <code>ken-mcp</code> MCP server), with published retrieval measurements.</li>
+      <li><b><a href="https://github.com/townsendmerino/aikit">aikit</a></b> and <b><a href="https://github.com/townsendmerino/refforward">refforward</a></b> — the pure-Go retrieval/SIMD primitives underneath ken and goinfer, and the pinned reference forwards behind goinfer's parity gates.</li>
+    </ul>
+    <p class="ofoot prose"><b>How this is built.</b> Most of the Go across these repositories is written by AI coding sessions directed and reviewed by Francis Townsend-Merino. Every change lands behind automated lint, reference-forward parity gates, and reproducible measurement records with negative results left on the record.</p>
+  </div>
+</section>
 {{template "foot" .}}

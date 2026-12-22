@@ -43,6 +43,6 @@
 <section aria-labelledby="lib-h">
   <div class="s-head"><div><h2 class="s" id="lib-h">As a Go library</h2></div></div>
   <div class="dlcode"><pre>go get github.com/townsendmerino/goinfer/decoder@latest github.com/townsendmerino/goinfer/tokenizer@latest</pre></div>
-  <p class="prose">Run it from inside your own module, and name the packages you import: a bare <code>go get</code> of the module records the requirement without fetching enough to build, and the next build fails with <code>missing go.sum entry</code>. One such command covers every other package in the module. The engine has no cgo on the default build and needs Go 1.27 or newer. Its README has the API and a complete forty-line program.</p>
+  <p class="prose">Run it from inside your own module, and name a package you import: the root <code>goinfer</code> package holds documentation only, so naming an imported package fetches the module and its <code>go.sum</code> entries in one step (covering <code>infer</code>, <code>chat</code>, <code>constrain</code> and <code>server</code> too). Package <code>infer</code> opens a model with <code>decoder.DefaultOptions()</code>, its tokenizer and its chat template in one call and fills in a Go struct with <code>infer.GenerateStruct</code>. The engine has no cgo on the default build and needs Go 1.27 or newer; <a href="/docs/use-from-go/">Use it from Go</a> walks through complete tested programs at both levels.</p>
 </section>
 {{template "foot" .}}
