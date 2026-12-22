@@ -96,7 +96,7 @@ func TestPlanAgreesWithAdmission(t *testing.T) {
 		return why != ""
 	})
 	if len(diffs) > 0 {
-		t.Errorf("Plan disagrees with the load's admission in %d of %d cells:\n%s", len(diffs), cells, strings.Join(diffs[:min(len(diffs), 30)], "\n"))
+		t.Errorf("Plan disagrees with the load's admission in %d of %d cells:\n%s", len(diffs), cells, strings.Join(diffs, "\n"))
 	}
 	t.Logf("%d cells: Plan and the load's admission agree (%d with no CPU model, compared as declined)", cells, noModel*3)
 

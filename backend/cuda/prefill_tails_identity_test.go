@@ -355,7 +355,7 @@ func TestPrefillLaunch_sequencesHoldTheGolden(t *testing.T) {
 		t.Fatalf("%v: run with -prefilllaunch.update to record the launch sequences", err)
 	}
 	if len(diffs) > 0 {
-		t.Errorf("the prefill launch sequences differ from %s in %d line(s):\n%s", golden, len(diffs), strings.Join(diffs[:min(len(diffs), 30)], "\n"))
+		t.Errorf("the prefill launch sequences differ from %s in %d line(s):\n%s", golden, len(diffs), strings.Join(diffs, "\n"))
 	}
 }
 

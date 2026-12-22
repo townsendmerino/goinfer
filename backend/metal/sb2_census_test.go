@@ -234,7 +234,7 @@ func TestBackendAdmissionCensus_metal(t *testing.T) {
 		t.Fatalf("%v: the lines above (prefixed SB2METALCENSUS) are this architecture's census", err)
 	}
 	if len(diffs) > 0 {
-		t.Errorf("the metal admission census differs from %s in %d line(s):\n%s", golden, len(diffs), strings.Join(diffs[:min(len(diffs), 30)], "\n"))
+		t.Errorf("the metal admission census differs from %s in %d line(s):\n%s", golden, len(diffs), strings.Join(diffs, "\n"))
 	}
 }
 
@@ -1216,7 +1216,7 @@ func checkWalkGolden(t *testing.T, name string, lines []string) {
 		t.Fatalf("%v: run with -walk.update to record this architecture's dispatch sequences", err)
 	}
 	if len(diffs) > 0 {
-		t.Errorf("the dispatch sequences differ from %s in %d line(s):\n%s", golden, len(diffs), strings.Join(diffs[:min(len(diffs), 30)], "\n"))
+		t.Errorf("the dispatch sequences differ from %s in %d line(s):\n%s", golden, len(diffs), strings.Join(diffs, "\n"))
 	}
 }
 
@@ -2024,7 +2024,7 @@ func TestPrefillDispatch_sequencesHoldTheGolden(t *testing.T) {
 		t.Fatalf("%v: run with -prefilldispatch.update to record the dispatch sequences", err)
 	}
 	if len(diffs) > 0 {
-		t.Errorf("the prefill dispatch sequences differ from %s in %d line(s):\n%s", golden, len(diffs), strings.Join(diffs[:min(len(diffs), 30)], "\n"))
+		t.Errorf("the prefill dispatch sequences differ from %s in %d line(s):\n%s", golden, len(diffs), strings.Join(diffs, "\n"))
 	}
 }
 
