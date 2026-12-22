@@ -388,6 +388,92 @@ func TestBenchPeerGrade_firstToken(t *testing.T) {
 
 	doc["cells"].([]map[string]any)[0]["goinfer"] = arm(fast, lowMem, map[string]any{"decode_path": "cpu (int4)"})
 	if r := bpgGradeDoc(t, doc)["ollama"]; r["outcome"] != "VOID" {
-		t.Errorf("a cuda cell goinfer decoded on the CPU: outcome %v, want VOID", r["outcome"])
+		t.Errorf("a cuda cell goinfer decoded on the CPU: outcome %v, want VOID", r)
+	}
+}
+
+func TestBenchPeerGrade_coldStartAndMultiTurn(t *testing.T) {
+	// Blocked decode records with cold_start_ms across two A B B A blocks.
+	mkRec := func(engine string, block int, rate, coldMS float64, swapVoid any) map[string]any {
+		return map[string]any{
+			"engine": engine, "backend": "metal", "model": "1.5B", "depth": 128, "config": "greedy",
+			"block": block, "runs": []float64{rate},
+			"counts": map[string]any{
+				"tokens": 64, "token_gate": map[string]any{"verdict": "ok"},
+				"decode_path": "metal-resident (int4)", "swap": map[string]any{"swap_void": swapVoid},
+				"cold_start_ms": coldMS,
+			},
+			"machine": map[string]any{"loadavg": []float64{1.0}, "available_mb": 8000},
+		}
+	}
+	recs := []map[string]any{
+		{"kind": "provenance", "ctx_pin": 4096},
+		mkRec("goinfer", 0, 100, 500, nil),
+		mkRec("ollama", 0, 90, 1000, nil),
+		mkRec("goinfer", 1, 100, 520, nil),
+		mkRec("ollama", 1, 90, 1040, nil),
+	}
+	recsJSON, err := json.Marshal(recs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsed []map[string]any
+	if err := json.Unmarshal(recsJSON, &parsed); err != nil {
+		t.Fatal(err)
+	}
+	rows := bpgDecode("suite.json", parsed)
+	if len(rows) != 1 {
+		t.Fatalf("got %d rows, want 1", len(rows))
+	}
+	raw, err := json.Marshal(rows[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got["cold_start_ms_g"] != 510.0 || got["cold_start_ms_p"] != 1020.0 || got["cold_start_ratio"] != 2.0 || got["cold_start_label"] != "AHEAD" {
+		t.Errorf("cold start decode grading: got %v", got)
+	}
+	if !reflect.DeepEqual(got["cold_start_pairs"], []any{2.0, 2.0}) {
+		t.Errorf("cold_start_pairs = %v, want [2 2]", got["cold_start_pairs"])
+	}
+
+	// First-token cell with cold_start_ms and multi_turn.
+	arm := func(ms []float64, coldMS, mtCold, mtWarm float64, extra map[string]any) map[string]any {
+		a := map[string]any{
+			"ttft_ms_all": ms, "ttft_ms_median": ms[0], "prompt_tokens": 512,
+			"token_gate": map[string]any{"verdict": "ok"}, "swap": map[string]any{"swap_void": nil},
+			"cold_start_ms": coldMS,
+			"cache_speedup": mtCold / mtWarm,
+			"multi_turn":    map[string]any{"cold_ms": mtCold, "warm_ms": mtWarm, "speedup": mtCold / mtWarm},
+		}
+		maps.Copy(a, extra)
+		return a
+	}
+	fast := []float64{100, 100, 100, 100, 100, 100}
+	doc := map[string]any{
+		"header": map[string]any{"backend": "cpu"},
+		"cells": []map[string]any{{
+			"model": "G20", "depth": 512,
+			"goinfer": arm(fast, 1200, 6800, 340, map[string]any{"decode_path": "cpu (int4)"}),
+			"ollama":  arm(fast, 1800, 3600, 360, nil),
+		}},
+	}
+	ftRows := bpgGradeDoc(t, doc)
+	r := ftRows["ollama"]
+	if r["cold_start_ratio"] != 1.5 || r["cold_start_label"] != "AHEAD" {
+		t.Errorf("first-token cold_start: got %v", r)
+	}
+	mt, _ := r["multi_turn"].(map[string]any)
+	if mt == nil || mt["goinfer_warm_ms"] != 340.0 || mt["peer_warm_ms"] != 360.0 || mt["warm_ratio"] != 1.059 || mt["label"] != "AHEAD" {
+		t.Errorf("multi_turn grading: got %v", mt)
+	}
+	// Void propagates to cold_start_label and multi_turn.label.
+	doc["cells"].([]map[string]any)[0]["goinfer"].(map[string]any)["swap"] = map[string]any{"swap_void": "swapped"}
+	rv := bpgGradeDoc(t, doc)["ollama"]
+	if rv["cold_start_label"] != "VOID" || rv["multi_turn"].(map[string]any)["label"] != "VOID" {
+		t.Errorf("void propagation: cold_start_label=%v multi_turn=%v", rv["cold_start_label"], rv["multi_turn"])
 	}
 }
