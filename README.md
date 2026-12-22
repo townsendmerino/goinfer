@@ -9,7 +9,7 @@ cross-compile it like anything else. No Python, no llama.cpp, no C toolchain, no
 - **Output your types guarantee** — constrain generation to a Go struct or a JSON Schema; an
   invalid token is unreachable, not retried.
 - **One static binary** — and, if you want, the model baked into it.
-- **71 model families**, each [validated on released weights](docs/capability-matrix.md) and behind a [logit-parity gate](docs/what-parity-gated-means.md) against a reference forward.
+- **72 model families**, each [validated on released weights](docs/capability-matrix.md) and behind a [logit-parity gate](docs/what-parity-gated-means.md) against a reference forward.
 - **CPU, CUDA and Metal**, cgo-free; **WebGPU** as an opt-in cgo build.
 - **Runs offline** — no telemetry, no update check, no account. The one thing that reaches the network is fetching a
   model when you ask for one, from HuggingFace: `pull`, an `hf:` or `demo:` model reference, or the web UI's search and
@@ -53,20 +53,23 @@ _ = json.Unmarshal(out, &p)                          // shape guaranteed, not ma
 It works from any JSON Schema too (`constrain.JSONSchema(bytes)`), and from the command line:
 `go run ./demo/chat --model … --schema person.schema.json`.
 
-Supported subset: objects (required and optional, `additionalProperties:false`), arrays
-(`items`/`minItems`/`maxItems`), `string`/`number`/`integer`/`boolean`/`null`, `enum`/`const`,
-a string's `format` for `date`, `time`, `date-time`, `uuid`, `ipv4` and `email`, `$defs` with a
-local `$ref` (recursive ones included), nullable values and unions (`type` lists, `anyOf`,
-`oneOf`, objects with or without a discriminator), and nesting to 64 levels. Those are the
-shapes Pydantic gives a nested model, an optional field, a recursive model and a discriminated
-union. A keyword outside the subset is a compile error; [docs/server.md](docs/server.md) lists
+Supported subset: objects (required and optional, `additionalProperties:false`, up to 256 properties),
+arrays (`items`/`minItems`/`maxItems`), `string` (`minLength`/`maxLength`, RE2 `pattern`, and `format` for `date`,
+`time`, `date-time`, `uuid`, `ipv4` and `email`), `number` and `integer` (`minimum`/`maximum`/`exclusiveMinimum`/`exclusiveMaximum`;
+`GrammarFromStruct` bounds `int8`..`int32` and `uint8`..`uint32` automatically), `boolean`/`null`, `enum`/`const` (up to
+1,024 values), `allOf`, `not` (over a type or literals), `$defs`/`definitions` with a local `$ref` (recursive ones
+included), nullable values and unions (`type` lists, `anyOf`, `oneOf`, objects with or without a discriminator), and
+nesting to 64 levels. Those cover the shapes Pydantic gives a nested model, an optional field, a recursive model and a
+discriminated union. A keyword outside the subset is a compile error; [docs/server.md](docs/server.md) lists
 what is still refused, under "What a `json_schema` may contain". A property-based test asserts
 that every constrained generation validates against its schema.
 
-**Tool calls get the same treatment.** On the Qwen families (Qwen2 through Qwen3.8),
-Nemotron-3-Nano, Mellum2 and Granite 4.2, a tool call cannot be malformed or name a tool you did
-not send, with any number of tools, and a turn that answers in prose runs as fast as it would
-unconstrained: [docs/tool-call-coverage.md](docs/tool-call-coverage.md).
+**Tool calls get the same treatment.** On the Qwen families (Qwen2 through Qwen4),
+Nemotron-3-Nano, Mellum2 and Granite 4.2, and through grammar-held renderers for Llama 3.x, Llama 4,
+Gemma 4, `gpt-oss` (Harmony), DeepSeek-V3, Ministral 3, Phi-4-mini and Muse Glimmer, a tool call cannot
+be malformed or name a tool you did not send, with any number of tools, and a turn that answers in prose
+runs as fast as it would unconstrained ([docs/tool-call-coverage.md](docs/tool-call-coverage.md)). Checkpoints
+without a native Go renderer fall back to a built-in pure-Go Jinja template engine (`--chat-template`).
 
 **How sure was it?** `.CaptureConfidence(...)` on the masker reports, for each enum, boolean and
 integer field, the model's probability over what the schema allowed at the deciding position
@@ -93,20 +96,24 @@ Where things live (library packages, GPU backend modules, binaries, satellites, 
 go get github.com/townsendmerino/goinfer/decoder@latest github.com/townsendmerino/goinfer/tokenizer@latest
 ```
 
-Name the packages you import, as above. A bare `go get github.com/townsendmerino/goinfer` records
-the requirement but does not fetch enough to build against, and the next build fails with
-`missing go.sum entry for module providing package …`. One command like the one above is enough
-for every other package in the same module (`chat`, `constrain`, …). Until a file of yours imports
-one of them, `go.mod` marks goinfer `// indirect`; `go mod tidy` after the first import clears that
-(ordinary Go behaviour, not a goinfer quirk).
+Name the packages you import, as above. The root package (`github.com/townsendmerino/goinfer`) carries
+package documentation only with no imports of its own, so naming an imported package fetches the module
+and its transitive `go.sum` entries in one command — covering `infer`, `chat`, `constrain` and `server`
+as well. Until a file of yours imports one of them, `go.mod` marks goinfer `// indirect`; `go mod tidy`
+after the first import clears that (ordinary Go behaviour, not a goinfer quirk).
 
-[`apps/examples/embed/main.go`](apps/examples/embed/main.go) is a complete program: 76 lines, 48
-of them code once comments and blank lines are left out. `decoder.Model.Generate` is a raw completion
-primitive with no notion of chat turns, so the example resolves the checkpoint's own template with
-`chat.DetectFor` before encoding. Skip that step
-and an instruct model will repeat itself.
+The short path is package `infer` ([`apps/examples/chat/main.go`](apps/examples/chat/main.go), 58 lines):
+`infer.Open` loads a `.gguf`, a `.giw`, a safetensors directory or an `hf:` reference with
+`decoder.DefaultOptions()`, its tokenizer and its chat template together; `m.Chat`, `m.StreamChat` and
+`m.NewSession` run turns (reusing prompt KV across a session); `infer.GenerateStruct[T]` returns a
+schema-constrained Go struct; and `m.Embed` and `m.Rerank` score embeddings and documents.
 
-Requires Go 1.27+. A walkthrough of this example, the struct and schema constraints, and
+For lower-level control, [`apps/examples/embed/main.go`](apps/examples/embed/main.go) (79 lines) drives
+`decoder.Load` directly with `decoder.DefaultOptions()` (matching the binaries' `int4` weights and `auto`
+KV/backend settings; a zero `decoder.Options{}` loads `f32` on CPU) and resolves the checkpoint's template
+with `chat.DetectFor` before encoding.
+
+Requires Go 1.27+. A walkthrough of both levels, struct and schema constraints, and
 per-field confidence, with every code block taken from a tested example:
 [docs/use-from-go.md](docs/use-from-go.md). Which surfaces v1.0 will semver-bind is already
 decided: [docs/api-tiers.md](docs/api-tiers.md).
@@ -423,7 +430,7 @@ in-process. Longer form: [docs/positioning.md](docs/positioning.md).
 
 ## What it runs
 
-- **71 model families** — Gemma 1/2/3/4 (and CodeGemma), the Qwen line (Qwen 1, Qwen2, Qwen2.5, Qwen3, Qwen3-MoE, Qwen3-Next, Qwen3.5-MoE, Qwen3.8, Qwen4-MoE, Qwen2.5-VL,
+- **72 model families** — Gemma 1/2/3/4 (and CodeGemma), the Qwen line (Qwen 1, Qwen2, Qwen2.5, Qwen3, Qwen3-MoE, Qwen3-Next, Qwen3.5-MoE, Qwen3.8, Qwen4-MoE, Qwen2.5-VL,
   Qwen3-VL and its MoE, Qwen3-ASR), Llama, Mistral, Mixtral, Phi-3, DeepSeek/MLA,
   GLM, Kimi, Granite, Nemotron, Mellum, Olmo 3, Olmo Hybrid (on Metal at `int4` only; on WebGPU read only on the M1 Pro's adapter), Flint, Inkling-2-Mini (resident on CUDA and Metal) and more; one page each at
   [goinfer.dev/models](https://goinfer.dev/models/), generated from the `decoder` registry
@@ -510,7 +517,17 @@ is the one to read if you read only one. Source: [docs/book/](docs/book).
 
 Demos: `demo/chat` (single-binary local chat), `demo/agent` (fully-local stdlib RAG coding agent).
 
-Built on [`aikit`](https://github.com/townsendmerino/aikit)'s embedding and tensor primitives.
+## Part of the stack
+
+goinfer is one piece of a pure-Go local coding stack:
+
+- **[tack](https://github.com/townsendmerino/tack)** — a coding agent for macOS that runs only on local models, built on `goinfer` and `ken` (pre-release).
+- **goinfer** — this repository: in-process LLM inference, constrained output, CLI and local server.
+- **[ken](https://github.com/townsendmerino/ken)** — hybrid lexical + semantic code search and Go type queries in one binary (`ken` CLI and `ken-mcp` MCP server).
+- **[aikit](https://github.com/townsendmerino/aikit)** — pure-Go retrieval, quantization and SIMD tensor primitives that `goinfer` and `ken` build on.
+- **[refforward](https://github.com/townsendmerino/refforward)** — pinned reference forward passes anchoring `goinfer`'s per-family parity gates.
+
+**How this is built.** Most of the Go in this repository is written by AI coding sessions directed and reviewed by Francis Townsend-Merino. Every change lands behind automated lint, reference-forward parity gates, and reproducible measurement records with negative results left on the record.
 
 ## Status
 
@@ -525,4 +542,4 @@ signed off 2026-08-18).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). To report a vulnerability, see [SECURITY.md](SECURITY.md).

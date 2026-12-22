@@ -569,6 +569,12 @@ testdata/seed-oss-tiny int4/kv-i8
 testdata/seed-oss-tiny int4/kvquant-f16
 testdata/seed-oss-tiny int8int8
 testdata/seed-oss-tiny int8int8/g32
+testdata/sensenova-loop-tiny f32
+testdata/sensenova-loop-tiny f32/g32
+testdata/sensenova-loop-tiny int4
+testdata/sensenova-loop-tiny int4/g32
+testdata/sensenova-loop-tiny int8int8
+testdata/sensenova-loop-tiny int8int8/g32
 testdata/smollm3-tiny f32
 testdata/smollm3-tiny f32/g32
 testdata/smollm3-tiny int4

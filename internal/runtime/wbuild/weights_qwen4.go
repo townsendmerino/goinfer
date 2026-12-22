@@ -104,7 +104,7 @@ func buildQwen4Weights(cfg *config.Config, arch *darch.Architecture, st *safeten
 			return nil, err
 		}
 		// Sequence mixer: GDN (linear_attention) or QSA gated attention (full/indexed attention).
-		if err := loadQwen35Attn(i, l, arch, hd, tn, mkQ, f32, quant, needCanonical, skipRow4, h); err != nil {
+		if err := loadQwen35Attn(i, arch.IsLinearLayer(i), l, arch, hd, tn, mkQ, f32, quant, needCanonical, skipRow4, h); err != nil {
 			return nil, err
 		}
 		if !arch.IsLinearLayer(i) {

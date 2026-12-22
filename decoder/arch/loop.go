@@ -16,6 +16,8 @@ func (a *Architecture) StoredLayers() int {
 		return a.Loop.PhysLayers
 	case a.Inkling2 != nil:
 		return a.Inkling2.PhysLayers
+	case a.SenseNovaLoop != nil:
+		return a.SenseNovaLoop.PhysLayers
 	}
 	return a.NumLayers
 }

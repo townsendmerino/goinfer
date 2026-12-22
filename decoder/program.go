@@ -15,10 +15,10 @@ func buildProgram(a *darch.Architecture, experts func(l int) bool) *layerProgram
 	buildProgramCalls.Add(1)
 	p := &layerProgram{
 		Embed: embedParams{Scale: a.EffectiveEmbedScale(), LearnedPos: a.LearnedPosEmbed, PLE: a.Gemma4 != nil && a.Gemma4.HiddenSizePerLayerInput > 0},
-		Head: headParams{
-			Norm: normParams{Slot: slotFinal, Form: a.NormForm(), Eps: a.NormEps, AddOne: a.RMSAddOne, Bias: true},
+		Head: headParams{Norm: normParams{Slot: slotFinal, Form: a.NormForm(), Eps: a.NormEps, AddOne: a.RMSAddOne, Bias: true},
 			Tied: a.TiedLMHead, Softcap: a.FinalLogitSoftcap, LogitScale: a.LogitScale,
 		},
+		SenseNovaMHC: a.SenseNovaLoop != nil,
 	}
 	p.Layers = make([][]op, a.NumLayers)
 	for l := range a.NumLayers {

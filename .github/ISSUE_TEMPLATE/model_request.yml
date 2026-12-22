@@ -1,0 +1,32 @@
+name: Model request
+description: Ask for a model family, checkpoint, chat template, or GPU residency path that goinfer does not run yet.
+labels: [model-request]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [goinfer.dev/models](https://goinfer.dev/models/) (or `goinfer-chat models`) first: if the checkpoint's `model_type` is already among the supported families, any GGUF or safetensors release of that family should load via `hf:<owner>/<repo>:<quant>` or a local path. If it loads and fails or gives wrong output, open a **Bug report** instead.
+  - type: input
+    id: repo
+    attributes:
+      label: HuggingFace model repository
+      description: Link to the canonical weights (and a GGUF repo if you want to run a GGUF), plus `model_type` from `config.json` if you have it.
+      placeholder: https://huggingface.co/org/model-name
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: What do you want to run it for?
+      description: For example chat, coding agent / tool calls, structured Go struct output, vision or audio, embeddings or reranking — and which quant/size you care about.
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware and backend
+      description: |
+        OS, CPU/GPU, and RAM/VRAM (or paste `goinfer-chat check --hardware` — nothing is sent anywhere).
+      render: text
+    validations:
+      required: false

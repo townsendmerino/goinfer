@@ -1,0 +1,26 @@
+{
+  "uses": [
+    "core",
+    "loaders",
+    "quant"
+  ],
+  "own": [
+    "decoder/sensenova_loop_test.go",
+    "decoder/config/config_qwen35.go",
+    "internal/runtime/archparts/sensenova.go",
+    "internal/runtime/cpuengine/sensenova_mhc.go",
+    "internal/runtime/families/arch_sensenova_loop.go"
+  ],
+  "deps_hash": "sha256:b5a1663e221f87e9c73fba6e89c68b0a9c2a9dbdd19c8760ac81320eac53a1c5",
+  "status": "validated",
+  "validated_at": "HEAD",
+  "date": "2026-12-21",
+  "reference": "refforward v0.29.0 f64 (SenseNovaLoopForConditionalGeneration, tiny random, loop [1,5)x2 + 2-stream mHC), anchored to sensenova/SenseNova-Loop-9B-Preview modeling_sensenova_loop.py (float32 eager) in refforward docs/anchors.md (SenseNova Loop)",
+  "machine": "darwin-arm64",
+  "method": "full-forward-oracle",
+  "metrics": {
+    "argmax_pct": 100.0,
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
+  }
+}

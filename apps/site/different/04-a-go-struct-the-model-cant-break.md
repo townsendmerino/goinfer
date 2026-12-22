@@ -5,21 +5,21 @@ order: 4
 summary: "Give goinfer a Go struct and the model can only write JSON that fits it, so json.Unmarshal parses it. It fixes the shape, not whether the values are right."
 stand: "goinfer turns a Go struct's json tags into a grammar and holds the model to it while it writes. The output is always the struct's shape. What each field says is still the model's."
 measured: 2026-09-02
-reviewed: 2026-09-29
+reviewed: 2026-12-21
 facts:
   - {label: "output", value: "always the struct's shape, so json.Unmarshal parses it"}
-  - {label: "not guaranteed", value: "that a value is true, or that a number fits its Go type"}
+  - {label: "not guaranteed", value: "that a value is true, or that a 64-bit integer fits"}
   - {label: "cost of the mask", value: "1.21x a 6.2 ms decode step, on one PC, for one document"}
   - {label: "a parse rate on a real model", value: "not measured"}
 doesnt:
   - title: "It doesn't check what the values say."
     text: "The grammar knows a field is a string or an integer, not whether it is correct. An age of 412 fits an int. Free text inside a string is the model's own. A special control token that is not a stop token can also appear there as plain text: a known audit finding, deferred and not fixed."
-  - title: "It doesn't bound a number's size."
-    text: "JSON Schema integers have no width, so a uint8 field can be given 99999 and json.Unmarshal will return an error for it. Unsigned fields are stopped from going negative, and that is all."
+  - title: "It doesn't bound 64-bit integers from a Go struct."
+    text: "GrammarFromStruct bounds int8, int16, int32, uint8, uint16 and uint32 fields to their exact Go ranges and stops unsigned fields from going negative, while int, int64, uint and uint64 carry no upper bound — so a 20-digit integer can still make json.Unmarshal return an overflow error. In an explicit JSON Schema, integer and number minimum, maximum, exclusiveMinimum and exclusiveMaximum are enforced."
   - title: "It doesn't take every schema."
-    text: "Supported: objects, arrays with minItems and maxItems, string, number, integer, boolean, null, enum, const, minimum only when it is 0, $defs with a local $ref, and a value that is one of several alternatives (a type list, anyOf, oneOf) when its first character or an object's keys tell them apart. Any other keyword (pattern, maxLength, allOf, not, uniqueItems) is a compile error, not a silent skip. So are a union the grammar cannot split, a freeform object with no declared properties, more than 64 properties or enum entries, and nesting deeper than 64."
+    text: "Supported: objects (up to 256 properties, additionalProperties false), arrays with items, minItems and maxItems, string (with minLength, maxLength, RE2 pattern, and format for date, time, date-time, uuid, ipv4 and email), number and integer (with minimum, maximum, exclusiveMinimum and exclusiveMaximum), boolean, null, enum and const (up to 1,024 entries), allOf, not (over a type or literals), $defs or definitions with a local $ref (recursive ones cut at 64 levels), and alternatives (a type list, anyOf, oneOf) told apart by a value's first character or an object's keys and values. Anything outside that subset (if/then/else, multipleOf, uniqueItems, additionalProperties other than false, external $ref, lookaround or backreference patterns, or nesting past 64) is a compile error, not a silent skip."
   - title: "It doesn't take every Go type."
-    text: "Maps, interfaces and recursive types are refused, as is a type with its own UnmarshalJSON. Only json tags are read, so a struct has no way to say 'one of these three strings'; for that, write the schema by hand. A pointer field is optional, but the model cannot write null into it."
+    text: "Maps, interfaces and self-referential Go struct types are refused (write recursive shapes as a JSON Schema with $ref instead), as is a type with its own UnmarshalJSON other than time.Time and json.RawMessage (types implementing encoding.TextUnmarshaler map to string). Only json tags are read, so a struct has no way to say 'one of these three strings'; for that, write the schema by hand. A pointer field is optional, and its schema does not include null."
   - title: "It can't finish a document the token budget won't fit."
     text: "The grammar holds the model to valid prefixes; it does not make it hurry. If generation stops at the request's token limit (max_tokens) before the closing brace, you get a valid prefix that will not parse. The server reports that stop as finish_reason length."
 figures:
@@ -123,7 +123,7 @@ The record also says where this stops holding. One PC, one vocabulary and one sm
 go get github.com/townsendmerino/goinfer/decoder@latest github.com/townsendmerino/goinfer/tokenizer@latest
 ```
 
-Then import `github.com/townsendmerino/goinfer/constrain` beside `decoder`, `tokenizer` and `chat`. The complete program to copy is `apps/examples/confidence`. From a clone of the repo:
+Then import `github.com/townsendmerino/goinfer/infer` for the one-call `infer.GenerateStruct[T]` helper (`apps/examples/chat`), or import `github.com/townsendmerino/goinfer/constrain` beside `decoder`, `tokenizer` and `chat` for direct masker control (`apps/examples/confidence`). From a clone of the repo:
 
 ```sh
 go run ./apps/examples/confidence ~/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf "I was charged twice for order #123. - Ann"

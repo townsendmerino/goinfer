@@ -290,6 +290,11 @@ func TestSamplingThroughputGate(t *testing.T) {
 		t.Skip("throughput gate: skipped under -race (the detector distorts wall clock; ci.yml runs " +
 			"this test without -race on every push)")
 	}
+	// Coverage counters distort the ratio the same way: they cost the filtered arm more than the yardstick.
+	if testing.CoverMode() != "" {
+		t.Skip("throughput gate: skipped under -cover (the counters distort wall clock; ci.yml runs " +
+			"this test without coverage on every push)")
+	}
 	// The bar sits about twice the highest healthy serial reading, and the full sort is checked against it on every run, so a bar
 	// that stops seeing the regression it exists for fails too. Serial means the gate does not see the parallel path: lost
 	// parallelism or dispatch overhead there can pass. The synthetic logits overstate top_p's cost (randLogits is

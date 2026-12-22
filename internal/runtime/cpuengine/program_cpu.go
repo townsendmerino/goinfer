@@ -24,7 +24,7 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 	if m.LayerPager != nil {
 		defer m.LayerPager.FinishLayers()
 	}
-	pos, ink := cache.Pos(), inkling2.NewToken(arch)
+	pos, ink, snTok := cache.Pos(), inkling2.NewToken(arch), newSenseNovaToken(arch)
 	var t attnTimer
 	var g4 *gemma4Token // Gemma 4's per-token state: its PLE inputs are computed from the embedding, before layer 0
 	if arch.Gemma4 != nil {
@@ -44,6 +44,11 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 			m.LayerPager.EnterLayer(l)
 		}
 		lw := &m.W.Layers[l]
+		if handled, err := m.walkSenseNovaVisit(arch, lw, ops, snTok, l, pos, h, cache, scr); err != nil {
+			return nil, err
+		} else if handled {
+			continue
+		}
 		var ld *LoRALayerDelta
 		if len(cache.LoRALayers) > l {
 			ld = &cache.LoRALayers[l]

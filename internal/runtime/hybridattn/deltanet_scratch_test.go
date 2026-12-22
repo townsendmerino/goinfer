@@ -127,7 +127,8 @@ func TestDeltaNetCore_windowKeepsTheLastMixedRows(t *testing.T) {
 // TestDeltaScratch_noAllocsOnceWarm: at keyDim 2048 (past the stack buffers), once the conv window is full a DeltaScratch core
 // step allocates nothing, and a DeltaNetStep allocates only the two vectors that outlive the step (in_proj_qkv's output, which
 // the conv window keeps, and out_proj's output, which is returned) plus whatever linalg.MatmulBT allocates inside each of its
-// five M=1 projections, measured here rather than assumed.
+// five M=1 projections, measured here rather than assumed. The DeltaNetStep count is not checked under -race, where
+// MatmulBT's sync.Pool drops buffers at random; the core step uses no pool and is checked in both builds.
 func TestDeltaScratch_noAllocsOnceWarm(t *testing.T) {
 	const hidden, eps = 32, 1e-6
 	p := DeltaNetParams{ConvKernel: 4, NumKeyHeads: 16, NumValueHeads: 32, KeyHeadDim: 128, ValueHeadDim: 128}
@@ -145,7 +146,7 @@ func TestDeltaScratch_noAllocsOnceWarm(t *testing.T) {
 	}
 	y := make([]float32, p.NumValueHeads)
 	perMatmul := testing.AllocsPerRun(10, func() { linalg.MatmulBT(h, w.InProjB, y, 1, hidden, p.NumValueHeads) })
-	if allocs, want := testing.AllocsPerRun(10, func() { DeltaNetStep(h, dn, hidden, eps, st) }), 2+5*perMatmul; allocs != want {
+	if allocs, want := testing.AllocsPerRun(10, func() { DeltaNetStep(h, dn, hidden, eps, st) }), 2+5*perMatmul; !raceEnabled && allocs != want {
 		t.Errorf("a warm DeltaNetStep allocates %v times, want %v (the window's mixed row, the returned output, and %v in each of "+
 			"five MatmulBT calls)", allocs, want, perMatmul)
 	}

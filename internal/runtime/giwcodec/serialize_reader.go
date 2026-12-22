@@ -480,6 +480,9 @@ func (r *Reader) Layer(l *darch.LayerWeights) {
 	if r.Arch != nil && r.Arch.Inkling2 != nil {
 		r.inkling2Layer(l)
 	}
+	if r.Arch != nil && r.Arch.SenseNovaLoop != nil {
+		r.senseNovaMHCLayer(l)
+	}
 	r.v6Layer(l) // the completeness tail
 	r.v8Layer(l) // the LFM2 short-conv tail
 	r.v9Layer(l) // the KDA and MLA-gate tail
@@ -633,6 +636,17 @@ func (r *Reader) gemma4Layer(l *darch.LayerWeights) {
 		mo.ExpertsDown[e] = r.WeightMat()
 	}
 	l.Gemma4MoE = mo
+}
+
+// senseNovaMHCLayer mirrors Writer.senseNovaMHCLayer.
+func (r *Reader) senseNovaMHCLayer(l *darch.LayerWeights) {
+	if r.U8() == 0 {
+		return
+	}
+	l.SenseNovaMHC = &archparts.SenseNovaMHCLayerWeights{
+		Attn: archparts.MHCRouterWeights{Weight: r.F32(), Bias: r.F32()},
+		FFN:  archparts.MHCRouterWeights{Weight: r.F32(), Bias: r.F32()},
+	}
 }
 
 // inkling2Layer mirrors Writer.inkling2Layer.
