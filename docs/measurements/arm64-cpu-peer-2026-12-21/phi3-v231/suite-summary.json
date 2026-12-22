@@ -1,0 +1,31 @@
+{
+  "backend": "cpu",
+  "concurrency": 0,
+  "decode_depths": [
+    128
+  ],
+  "decode_file": "/Users/francistownsend-merino/goinfer-work/slice5-2026-12-21/cpu-peer-v231/phi3/decode.json",
+  "engines": [
+    "goinfer",
+    "llamacpp"
+  ],
+  "idle_gate": "instant",
+  "legacy_starts_est": 10,
+  "load_cap": 0,
+  "models": [
+    "phi3-mini"
+  ],
+  "ncomp": 4,
+  "prefill_depths": [
+    128,
+    256,
+    512
+  ],
+  "prefill_file": "/Users/francistownsend-merino/goinfer-work/slice5-2026-12-21/cpu-peer-v231/phi3/prefill.json",
+  "runs": 3,
+  "sampled_config": "temp0.8_topk40_topp0.9",
+  "server_starts": 2,
+  "swap_scope": "system",
+  "verify_nocache_once": true,
+  "wall_s": 427.2
+}

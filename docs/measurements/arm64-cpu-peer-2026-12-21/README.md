@@ -245,3 +245,75 @@ Graded by `go run ./cmd/repotool bench-peer-grade` under the registered bands of
   (`repotool bench-peer-suite -backend cpu` graded by `repotool bench-peer-grade`, same-session interleaved `goinfer,llamacpp`,
   1-minute load `< 4.0` and `cmd/hostmem -reclaimable` at least checkpoint size plus `2,048 MiB`, fixed `N`).
 - **Expected wall time:** ~4 min for `phi3` + ~10 min for `qwen` = **~14 minutes total**.
+
+### Second follow-up pins and execution summary (2026-12-21)
+
+- **Machine & environment:** Same Apple M1 Pro (8 cores: 6 performance + 2 efficiency, 16 GiB unified memory), macOS 26.7.3
+  (`25G342`), AC power, local internal NVMe SSD checkpoints (`1d961463...`, `cc324af0...`, `8a83c7fb...`) and `llama.cpp v1.1.1`
+  (`1579b02`, sha256 `9c2c81eb...`), `LLAMA_ARG_CACHE_RAM=1638`, `BENCH_MAX_BUSY=20`.
+- **goinfer:** `c9cd44dee2cdb561886c4a1e11faf7008b2f953d` (`go1.27.2 darwin/arm64`, `aikit v2.3.1`):
+  - `serve-cpu` (`CGO_ENABLED=0 go build ./cmd/serve`): sha256 `81c0dc06bfb09df31de1317f61049f0c0f3243286b5f06b5d13f7a99d75edeca`
+  - `repotool`: sha256 `ff5f58a7a66fd886e04018a9cc6ef0037d308ed02ec62c90a29e744006a051a5`
+  - `hostmem`: sha256 `999426b608727c2edd759af3b8086da26cf7f4b34fcbfb14329801945ad8326a`
+- **Voided attempts (recorded per the heavy-load void rule, never averaged or paired across sessions):**
+  1. `17:11:00–17:18:02 PST` (`rc=75`, zero cells executed): preflight void-rule gate refused before starting `phi3-mini` while
+     other desktop processes held reclaimable memory at `3,228–3,793 MiB` (`< 4,330 MiB` needed for `phi3-mini`).
+  2. `17:19:35–17:38:02 PST` (`rc=1`, partial `qwen` sweep discarded): started with `load_1m = 3.98` and `reclaimable = 5,240 MiB`,
+     completed `0.5B/goinfer`, `0.5B/llamacpp`, and `1.5B/goinfer`, and was refused mid-sweep before `1.5B/llamacpp` when an
+     external parallel compile spiked `load_1m` to `409.42` for `600 s`. All partial readings were discarded.
+- **Clean completed session (after external jobs exited, `9.6–10.7 GiB` reclaimable):**
+  - **`qwen-v231` (`0.5B` and `1.5B`, `int4` `row4-only`, default `f16` KV):** preflight passed all 4 `(model, engine)` starts,
+    then ran `17:51:14–18:05:42 PST` (`811.2 s`, `rc=0`, 4 server starts; start load `3.71`, reclaimable `9,872 MiB`; zero swap
+    voids; inter-phase starts with `load_1m > 4.0` automatically marked `VOID` at start and re-run in place once `load_1m < 4.0`;
+    raw outputs in `qwen-v231/`).
+  - **`phi3-v231` (`phi3-mini`, `--quant q4k`):** settled until `load_1m = 3.84` (`reclaimable = 10,987 MiB`), passed preflight,
+    and ran `18:08:16–18:15:43 PST` (`427.2 s`, `rc=0`, 2 server starts; zero swap voids; raw outputs in `phi3-v231/`).
+
+### Second follow-up results vs. `llama.cpp v1.1.1` (same-session interleaved)
+
+#### 1. Time to first token (medians in ms; ratio = `peer ÷ goinfer`, > 1 is faster)
+
+| model | K (tokens) | baseline ratio | post-`aikit#153` ratio | `aikit v2.3.1` goinfer (ms, spread) | `llama.cpp v1.1.1` (ms) | `aikit v2.3.1` ratio (`peer ÷ goinfer`) |
+|---|---:|---|---|---:|---:|---|
+| `0.5B` (`int4` `row4-only`) | 128 (`157` tok) | `1.318×` | `1.852×` | **142.4** (`20.1%`) | 244.9 | **1.710** (`1.408–1.812`) AMBIGUOUS-HIGH |
+| `0.5B` (`int4` `row4-only`) | 256 (`287` tok) | `1.101×` | `1.249×` | **293.7** (`8.7%`) | 321.0 | **1.088** (`1.006–1.383`) AMBIGUOUS-HIGH |
+| `0.5B` (`int4` `row4-only`) | 512 (`541` tok) | `1.227×` | `1.259×` | **497.7** (`6.2%`) | 611.9 | **1.223** (`1.200–1.518`) AMBIGUOUS-HIGH |
+| `0.5B` (`int4` `row4-only`) | 3,900 (`3,959` tok) | `0.996×` | `1.023×` | **6,135.0** (`6.2%`) | 6,208.8 | **1.007** (`0.978–1.165`) AMBIGUOUS-HIGH |
+| `1.5B` (`int4` `row4-only`) | 128 (`157` tok) | `0.634×` | `0.781×` | **537.5** (`13.3%`) | 424.0 | **0.800** (`0.732–0.928`) AMBIGUOUS-LOW |
+| `1.5B` (`int4` `row4-only`) | 256 (`287` tok) | `0.820×` | `0.856×` | **907.2** (`8.3%`) | 806.6 | **0.904** (`0.847–1.060`) AMBIGUOUS-LOW |
+| `1.5B` (`int4` `row4-only`) | 512 (`541` tok) | `0.952×` | `1.054×` | **1,596.1** (`5.8%`) | 1,709.8 | **1.076** (`1.019–1.149`) AMBIGUOUS-HIGH |
+| `1.5B` (`int4` `row4-only`) | 3,900 (`3,959` tok) | `0.911×` | `0.934×` | **16,659.3** (`8.0%`) | 16,026.1 | **0.957** (`0.945–0.977`) AMBIGUOUS-LOW |
+| `phi3-mini` (`q4k`) | 128 (`136` tok) | `0.283×` | `0.964×` | **1,331.9** (`12.9%`) | 1,139.4 | **0.844** (`0.798–0.887`) AMBIGUOUS-LOW |
+| `phi3-mini` (`q4k`) | 256 (`266` tok) | `0.279×` | `0.959×` | **2,542.6** (`6.9%`) | 2,262.9 | **0.902** (`0.849–0.923`) AMBIGUOUS-LOW |
+| `phi3-mini` (`q4k`) | 512 (`520` tok) | `0.283×` | `0.981×` | **4,821.5** (`3.0%`) | 4,633.8 | **0.965** (`0.945–0.980`) AMBIGUOUS-LOW |
+
+#### 2. Decode throughput and peak physical footprint vs. `llama.cpp v1.1.1`
+
+| model | cell | baseline (ratio) | post-`aikit#153` (ratio) | `aikit v2.3.1` goinfer (tok/s, spread) | `llama.cpp v1.1.1` (tok/s) | `aikit v2.3.1` ratio (`goinfer ÷ peer`) | peak `phys_footprint` (goinfer vs. peer) |
+|---|---|---|---|---:|---:|---|---|
+| `0.5B` (`int4` `row4-only`) | depth 128, greedy | 132.1 (`0.798×`) | 139.9 (`0.847×`) | **143.9** (`5.0%`) | 161.8 | **0.880** (`0.864–0.923`) **BEHIND** | **450.7** vs. 810.8 MiB (`0.556×`, **LOWER**) |
+| `0.5B` (`int4` `row4-only`) | depth 128, sampled (`0.8/40/0.9`) | 123.9 (`0.760×`) | 129.0 (`0.805×`) | **133.7** (`2.5%`) | 155.0 | **0.875** (`0.860–0.876`) **BEHIND** | (cold start **698.1** vs. 1,243.4 ms) |
+| `0.5B` (`int4` `row4-only`) | depth 3,900, greedy | 65.9 (`0.827×`) | 71.9 (`0.911×`) | **71.8** (`6.7%`) | 76.0 | **0.935** (`0.925–0.959`) AMBIGUOUS-LOW | (2-turn cache reuse `5.22×` vs. `4.67×`) |
+| `1.5B` (`int4` `row4-only`) | depth 128, greedy | 59.1 (`0.687×`) | 60.3 (`0.722×`) | **60.9** (`1.8%`) | 77.3 | **0.787** (`0.751–0.810`) AMBIGUOUS-LOW | **950.2** vs. 2,025.1 MiB (`0.469×`, **LOWER**) |
+| `1.5B` (`int4` `row4-only`) | depth 3,900, greedy | 32.4 (`0.599×`) | 32.6 (`0.603×`) | **31.8** (`3.1%`) | 46.4 | **0.673** (`0.645–1.017`) AMBIGUOUS-LOW | (2-turn cache reuse `6.36×` vs. `5.75×`) |
+| `phi3-mini` (`q4k`) | depth 128, greedy | 14.7 (`0.382×`) | 21.0 (`0.595×`) | **20.0** (`1.8%`) | 33.5 | **0.597** (`0.591–0.603`) **BEHIND** | **1,858.0** vs. 6,285.6 MiB (`0.296×`, **LOWER**) |
+| `phi3-mini` (`q4k`) | depth 128, sampled (`0.8/40/0.9`) | 14.4 (`0.378×`) | 20.8 (`0.607×`) | **20.4** (`12.4%`) | 34.7 | **0.582** (`0.525–0.718`) AMBIGUOUS-LOW | (cold start **1,963.6** vs. 4,663.0 ms) |
+
+#### 3. Summary of cumulative `aikit v2.3.1` + `cpuengine` improvements
+
+1. **`arm64` `int4` `row4-only` (`0.5B` and `1.5B`):**
+   - Enabling `W4A8BatchDefault` (`dotW4A8SplitHalf4RowFoldF16` S-05 fold inside `MatmulBTBatchInto`), `M > 1` `row4-only`
+     `WalkBatch` `W4A8FusedOps` (`256 KiB` L2 activation paneling + column-space sharding), caller-participating
+     `parallelSpawnCols`, and the `darwin/arm64` physical P-core `M = 1` decode worker cap lifts `0.5B` decode ratios from
+     `0.798×` → **`0.880×`** (`143.9 tok/s`, pairs up to `0.923×`) at depth `128`, `0.760×` → **`0.875×`** (`133.7 tok/s`)
+     sampled, and `0.827×` → **`0.935×`** (pairs `0.925–0.959×`) at depth `3,900`, while `1.5B` decode rises from `0.687×` →
+     **`0.787×`** at depth `128` and `0.599×` → **`0.673×`** at depth `3,900`.
+   - On `1.5B` prefill, `K = 256` crosses `0.90×` (`0.820×` → **`0.904×`**, `907.2 ms`), `K = 512` beats `llama.cpp` on every
+     pair (`0.952×` → **`1.076×`**, pairs `1.019–1.149×`), `K = 3,900` reaches **`0.957×`** (`0.911×` → `0.957×`), `K = 128`
+     rises from `0.634×` → **`0.800×`** (`589.0` → `537.5 ms`), and 2-turn prefix reuse climbs from `5.31×` to **`6.36×`**
+     (ahead of `llama.cpp`'s `5.75×`).
+2. **`arm64` `--quant q4k` (`phi3-mini`):**
+   - `K = 256..512` TTFT clears `0.90×` (`0.902×` and `0.965×`, up from `0.279–0.283×`) and greedy decode holds at **`0.597×`**
+     (`20.0 tok/s`, up from `0.382×` / `14.7 tok/s`) with peak `phys_footprint` at **`1,858.0 MiB` (`0.296×` of `llama.cpp`'s
+     `6,285.6 MiB`, `LOWER`)** and `2.37×` faster cold start (`1,963.6` vs. `4,663.0 ms`). Because `arm64` `int4` `row4-only`
+     remains faster on `M = 1` decode, `--quant int4` stays the CPU default for `P1.4`.

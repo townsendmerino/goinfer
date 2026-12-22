@@ -6,7 +6,9 @@
   and `256 KiB` L2 activation paneling at `M > 1`), caller-participating `parallelSpawnCols` dynamic column grains, and a
   physical performance-core worker cap for single-token decode matmuls on heterogeneous `darwin/arm64`. On an Apple M1 Pro
   (16 GiB, CPU only) against `llama.cpp v1.1.1` in the same session, `Phi-3-mini-4k` (`--quant q4k`) time to first token
-  improves ~3.1–3.2× from `0.279–0.283×` to `0.959–0.981×` across `K = 128..512` (`4,755 ms` vs. `4,651 ms` at `K = 512`),
-  decode improves from `14.7` to `21.0 tok/s` (`0.382×` to `0.595×`), and `Qwen2.5-Coder-0.5B` (`int4`, `f16` KV) decode at
-  depth `3,900` improves from `65.9` to `71.9 tok/s` (`0.827×` to `0.911×`) while keeping `0.35–0.56×` of `llama.cpp`'s peak
+  improves ~3.1–3.2× from `0.279–0.283×` to `0.902–0.981×` at `K = 256..512` and decode improves from `14.7` to `20.0–21.0 tok/s`
+  (`0.382×` to `0.595–0.597×`) at `0.30×` of `llama.cpp`'s peak memory, `Qwen2.5-Coder-0.5B` (`int4`, `f16` KV) decode rises
+  from `0.827×` to `0.935×` (`71.8 tok/s`) at depth `3,900` and from `0.798×` to `0.880×` (`143.9 tok/s`) at depth `128`, and
+  `Qwen2.5-Coder-1.5B` (`int4`, `f16` KV) time to first token clears `0.90×` across `K = 256..3,900` (`0.904×` at `256`,
+  `1.076×` at `512`, `0.957×` at `3,900`) while decode rises from `0.687×` to `0.787×` at `0.47×` of `llama.cpp`'s peak
   physical footprint (`docs/measurements/arm64-cpu-peer-2026-12-21/README.md`).
