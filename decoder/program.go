@@ -19,6 +19,7 @@ func buildProgram(a *darch.Architecture, experts func(l int) bool) *layerProgram
 			Norm: normParams{Slot: slotFinal, Form: a.NormForm(), Eps: a.NormEps, AddOne: a.RMSAddOne, Bias: true},
 			Tied: a.TiedLMHead, Softcap: a.FinalLogitSoftcap, LogitScale: a.LogitScale,
 		},
+		SenseNovaMHC: a.SenseNovaLoop != nil,
 	}
 	p.Layers = make([][]op, a.NumLayers)
 	for l := range a.NumLayers {
