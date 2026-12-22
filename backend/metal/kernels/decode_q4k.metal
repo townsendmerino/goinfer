@@ -338,3 +338,69 @@ template [[host_name("gemv_q6k_f32_rows4")]] kernel decltype(gemv_q6k_f32_rows<4
 template [[host_name("gemv_q6k_f32_resid_rows4")]] kernel decltype(gemv_q6k_f32_resid_rows<4>) gemv_q6k_f32_resid_rows<4>;
 template [[host_name("gemv_q6k_f32_bias_rows4")]] kernel decltype(gemv_q6k_f32_bias_rows<4>) gemv_q6k_f32_bias_rows<4>;
 
+// --- native Q8_0 on the q4k lane ---
+// Q8_0, 34 bytes per 32 weights: d (little-endian f16, bytes 0..1) and qs[32] (int8, bytes 2..33); w = float(d) * float(qs[i]).
+// Because 34 is 2-byte (not 4-byte) aligned, d and qs are read via byte offsets with no 4-byte alignment requirement.
+// Four lanes take one 32-weight block (8 weights a lane, 8 blocks in flight across the 32-lane simdgroup), supporting any K % 32 == 0.
+inline float q8_0_blk(device const uchar* blk, uint sub, float4 a0, float4 a1) {
+#pragma clang fp reassociate(off)
+    float d = float(as_type<half>(ushort(uint(blk[0]) | (uint(blk[1]) << 8u))));
+    device const char* q = (device const char*)(blk + 2u + sub*8u);
+    float s = dot(float4(float(q[0]), float(q[1]), float(q[2]), float(q[3])), a0)
+            + dot(float4(float(q[4]), float(q[5]), float(q[6]), float(q[7])), a1);
+    return d * s;
+}
+template <uint R>
+inline void q8_0_rows_acc(device const uchar* wq, device const float* ax, uint K, uint N, uint row0, uint lane,
+    thread float* acc) {
+#pragma clang fp reassociate(off)
+    const uint NB = K >> 5u, ix = lane >> 2u, sub = lane & 3u;
+    SA_ROWS_UNROLL for (uint r = 0u; r < R; r++) acc[r] = 0.0f;
+    for (uint b = ix; b < NB; b += 8u) {
+        device const float4* a4 = (device const float4*)(ax + b*32u + sub*8u);
+        float4 a0 = a4[0], a1 = a4[1];
+        SA_ROWS_UNROLL for (uint r = 0u; r < R; r++) {
+            if (row0 + r >= N) break;
+            acc[r] += q8_0_blk(wq + ((ulong)(row0 + r)*(ulong)NB + b)*34ul, sub, a0, a1);
+        }
+    }
+    SA_ROWS_UNROLL for (uint r = 0u; r < R; r++) acc[r] = simd_sum(acc[r]);
+}
+template <uint R>
+kernel void gemv_q8_0_f32_rows(device const uchar* wq[[buffer(0)]], device const float* ax[[buffer(1)]],
+    device float* out[[buffer(2)]], constant uint& K[[buffer(3)]], constant uint& N[[buffer(4)]],
+    uint tgid[[threadgroup_position_in_grid]], uint sgid[[simdgroup_index_in_threadgroup]],
+    uint lane[[thread_index_in_simdgroup]]) {
+    uint row0 = (tgid*8u + sgid)*R;
+    if (row0 >= N) return;
+    float acc[R]; q8_0_rows_acc<R>(wq, ax, K, N, row0, lane, acc);
+    if (lane==0) { SA_ROWS_UNROLL for (uint r = 0u; r < R; r++) if (row0 + r < N) out[row0 + r] = acc[r]; }
+}
+template <uint R>
+kernel void gemv_q8_0_f32_resid_rows(device const uchar* wq[[buffer(0)]], device const float* ax[[buffer(1)]],
+    device float* out[[buffer(2)]], constant uint& K[[buffer(3)]], constant uint& N[[buffer(4)]],
+    uint tgid[[threadgroup_position_in_grid]], uint sgid[[simdgroup_index_in_threadgroup]],
+    uint lane[[thread_index_in_simdgroup]]) {
+    uint row0 = (tgid*8u + sgid)*R;
+    if (row0 >= N) return;
+    float acc[R]; q8_0_rows_acc<R>(wq, ax, K, N, row0, lane, acc);
+    if (lane==0) { SA_ROWS_UNROLL for (uint r = 0u; r < R; r++) if (row0 + r < N) out[row0 + r] += acc[r]; }
+}
+template <uint R>
+kernel void gemv_q8_0_f32_bias_rows(device const uchar* wq[[buffer(0)]], device const float* ax[[buffer(1)]],
+    device float* out[[buffer(2)]], constant uint& K[[buffer(3)]], constant uint& N[[buffer(4)]],
+    device const float* bias[[buffer(5)]],
+    uint tgid[[threadgroup_position_in_grid]], uint sgid[[simdgroup_index_in_threadgroup]],
+    uint lane[[thread_index_in_simdgroup]]) {
+    uint row0 = (tgid*8u + sgid)*R;
+    if (row0 >= N) return;
+    float acc[R]; q8_0_rows_acc<R>(wq, ax, K, N, row0, lane, acc);
+    if (lane==0) { SA_ROWS_UNROLL for (uint r = 0u; r < R; r++) if (row0 + r < N) out[row0 + r] = acc[r] + bias[row0 + r]; }
+}
+template [[host_name("gemv_q8_0_f32")]] kernel decltype(gemv_q8_0_f32_rows<1>) gemv_q8_0_f32_rows<1>;
+template [[host_name("gemv_q8_0_f32_resid")]] kernel decltype(gemv_q8_0_f32_resid_rows<1>) gemv_q8_0_f32_resid_rows<1>;
+template [[host_name("gemv_q8_0_f32_bias")]] kernel decltype(gemv_q8_0_f32_bias_rows<1>) gemv_q8_0_f32_bias_rows<1>;
+template [[host_name("gemv_q8_0_f32_rows4")]] kernel decltype(gemv_q8_0_f32_rows<4>) gemv_q8_0_f32_rows<4>;
+template [[host_name("gemv_q8_0_f32_resid_rows4")]] kernel decltype(gemv_q8_0_f32_resid_rows<4>) gemv_q8_0_f32_resid_rows<4>;
+template [[host_name("gemv_q8_0_f32_bias_rows4")]] kernel decltype(gemv_q8_0_f32_bias_rows<4>) gemv_q8_0_f32_bias_rows<4>;
+

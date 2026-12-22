@@ -429,7 +429,7 @@ func (s decodeShape) mlaBuffers(l *scratchList, r *resident) {
 
 // layerUniforms is each attention geometry's, each q4k segment's and each layer's own uniforms.
 func (s decodeShape) layerUniforms(l *scratchList, r *resident) {
-	u32 := l.u32
+	u32, f32Of := l.u32, l.f32Of
 	for _, g := range s.geoms {
 		u32(&g.uNH, uint32(g.nH))
 		u32(&g.uHd, uint32(g.hd))
@@ -440,11 +440,14 @@ func (s decodeShape) layerUniforms(l *scratchList, r *resident) {
 		u32(&g.uQtotal, uint32(g.nH*g.half))
 		u32(&g.uKtotal, uint32(g.nKV*g.half))
 	}
-	for l := range r.layers { // the q4k lane's segments: each one's row count
+	for l := range r.layers { // the q4k lane's segments: each one's row count (and outScale for native NVFP4/MXFP4)
 		L := &r.layers[l]
 		for _, segs := range [][]q4kSeg{L.qkvSegs, L.oSegs, L.guSegs, L.dSegs} {
 			for i := range segs {
 				u32(&segs[i].uN, uint32(segs[i].rows))
+				if segs[i].kind == "nvfp4" || segs[i].kind == "mxfp4" {
+					f32Of(&segs[i].uScale, segs[i].outScale)
+				}
 			}
 		}
 	}

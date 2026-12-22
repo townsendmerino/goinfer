@@ -50,7 +50,7 @@ var windowConditions = []windowCondition{
 	{"no-drafter-kv", func(m residentModel) bool { return m.ExtraResidentKVPerPosition() == 0 }},
 	{"prefill-features", func(m residentModel) bool { return len(m.MissingResidentFeatures(prefillFeatures)) == 0 }},
 	{"prefill-steps", func(m residentModel) bool { return prefillStepsDecline(m.Program()) == "" }},
-	{"not-q4k", func(m residentModel) bool { return m.Quant() != "q4k" }},
+	{"not-q4k", func(m residentModel) bool { return !usesQ4KLane(m) }},
 	{"fast-prefill", func(m residentModel) bool {
 		fast, _ := m.Knob("GOINFER_METAL_FAST_PREFILL")
 		batched, _ := m.Knob("GOINFER_METAL_BATCHED_PREFILL")

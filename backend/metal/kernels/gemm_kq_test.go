@@ -11,7 +11,7 @@ import (
 )
 
 // kqKinds are gemm_kq_tile's weight kinds, in its KIND order.
-var kqKinds = []string{"q4k", "q5k", "q6k", "int8"}
+var kqKinds = []string{"q4k", "q5k", "q6k", "int8", "q8_0"}
 
 // kqTiles are the tiles gemm_kq_tile is instantiated at, the int4 GEMM's set (gemmTileSize picks among them).
 var kqTiles = []struct {
@@ -103,6 +103,21 @@ func kqMakeSegment(rng *rand.Rand, kind string, N, K int) kqSegment {
 				c := int8(rng.Intn(255) - 127)
 				s.raw[n*K+k] = byte(c)
 				s.w[n*K+k] = float64(float32(c) * s.scales[n])
+			}
+		}
+	case "q8_0":
+		nb8 := K / 32
+		s.raw = make([]byte, N*nb8*34)
+		for n := range N {
+			for b := range nb8 {
+				blk := s.raw[(n*nb8+b)*34 : (n*nb8+b+1)*34]
+				hd, d := f16(0.0005, 0.02)
+				blk[0], blk[1] = byte(hd), byte(hd>>8)
+				for i := range 32 {
+					c := int8(rng.Intn(255) - 127)
+					blk[2+i] = byte(c)
+					s.w[n*K+b*32+i] = float64(float32(c) * float32(d))
+				}
 			}
 		}
 	}
@@ -276,7 +291,7 @@ func TestGemmKQ_segmentsMatchReference(t *testing.T) {
 	}
 	cq := d.NewCommandQueue()
 	rng := rand.New(rand.NewSource(9))
-	for _, pair := range [][2]string{{"q5k", "q4k"}, {"q4k", "q6k"}, {"int8", "q5k"}, {"q6k", "int8"}} {
+	for _, pair := range [][2]string{{"q5k", "q4k"}, {"q4k", "q6k"}, {"int8", "q5k"}, {"q6k", "int8"}, {"q8_0", "q4k"}} {
 		const K = 768
 		N1, N2 := 136, 72
 		ldc := N1 + N2 + 8 // a guard band past the second segment, never written

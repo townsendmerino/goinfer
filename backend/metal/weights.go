@@ -24,11 +24,13 @@ func byteBuf(d *Device, n int) Buffer {
 }
 
 // q4kSeg is one run of a q4k-lane projection's output rows that share a weight kind, written at row off of the projection's
-// output (uN holds rows): Q4_K or Q5_K super-blocks as the GGUF stores them, Q6_K split into planes over the segment
-// (q6kPlanarRow; s unused for all three), or int8 rows with per-row scales s.
+// output (uN holds rows): Q4_K, Q5_K, Q8_0, NVFP4, or MXFP4 blocks as GGUF stores them (NVFP4/MXFP4 also carry outScale in
+// uScale), Q6_K split into planes over the segment (q6kPlanarRow; s unused for block kinds), or int8 rows with per-row scales s.
 type q4kSeg struct {
-	kind      string // "q4k", "q5k", "q6k" or "int8"
+	kind      string // "q4k", "q5k", "q6k", "q8_0", "nvfp4", "mxfp4" or "int8"
 	w, s, uN  Buffer
+	uScale    Buffer  // scalar f32 outScale uniform for "nvfp4" and "mxfp4"
+	outScale  float32 // host value for uScale
 	rows, off int
 }
 
@@ -36,11 +38,18 @@ type q4kSeg struct {
 // build.
 var q4kNativeOffForTest bool
 
-// q4kPartKind is the kind a q4k-lane part uploads as: its own kind for Q4_K, the file's Q5_K or Q6_K when kq serves it (the
-// part is then an int8 copy of it), else int8.
+// q4kPartKind is the kind a q4k-lane part uploads as: its own kind for Q4_K, Q8_0, NVFP4, or MXFP4, the file's Q5_K or Q6_K
+// when kq serves it (the part is then an int8 copy of it), else int8.
 func q4kPartKind(kq *decoder.KQuantReader, w *linalg.WeightMat) string {
-	if w.Kind() == "q4k" {
+	switch w.Kind() {
+	case linalg.KindQ4K:
 		return "q4k"
+	case linalg.KindQ8_0:
+		return "q8_0"
+	case linalg.KindNVFP4:
+		return "nvfp4"
+	case linalg.KindMXFP4:
+		return "mxfp4"
 	}
 	if k := kq.Kind(w); k != "" && !q4kNativeOffForTest {
 		return k
@@ -58,10 +67,11 @@ func q4kLaneProjOn(line string, d *Device, a *weightAlias, kq *decoder.KQuantRea
 	off := 0
 	for i := 0; i < len(wms); {
 		j, kind := i+1, q4kPartKind(kq, wms[i])
-		for j < len(wms) && q4kPartKind(kq, wms[j]) == kind {
+		for j < len(wms) && q4kSameRun(kq, wms[i], wms[j], kind) {
 			j++
 		}
 		group := wms[i:j]
+		outScale := q4kSegOutScale(kind, wms[i])
 		if kind == "q4k" && a != nil {
 			if buf, ok := a.concatQ4KOn(line, d, group); ok {
 				rows := 0
@@ -118,6 +128,62 @@ func q4kLaneProjOn(line string, d *Device, a *weightAlias, kq *decoder.KQuantRea
 				continue
 			}
 		}
+		if kind == "q8_0" && a != nil {
+			if buf, ok := a.concatQ80On(line, d, group); ok {
+				rows := 0
+				for _, w := range group {
+					rows += w.Rows()
+				}
+				segs = append(segs, q4kSeg{kind: kind, w: buf, rows: rows, off: off})
+				off += rows
+				i = j
+				continue
+			}
+			allAlias := true
+			for _, w := range group {
+				if !a.canAliasQ80(w) {
+					allAlias = false
+					break
+				}
+			}
+			if allAlias {
+				for _, w := range group {
+					buf, _ := a.q80SingleOn(line, d, w)
+					segs = append(segs, q4kSeg{kind: kind, w: buf, rows: w.Rows(), off: off})
+					off += w.Rows()
+				}
+				i = j
+				continue
+			}
+		}
+		if (kind == "nvfp4" || kind == "mxfp4") && a != nil {
+			if buf, ok := a.concatGGMLRawOn(line, d, group); ok {
+				rows := 0
+				for _, w := range group {
+					rows += w.Rows()
+				}
+				segs = append(segs, q4kSeg{kind: kind, w: buf, outScale: outScale, rows: rows, off: off})
+				off += rows
+				i = j
+				continue
+			}
+			allAlias := true
+			for _, w := range group {
+				if !a.canAliasGGMLRaw(w) {
+					allAlias = false
+					break
+				}
+			}
+			if allAlias {
+				for _, w := range group {
+					buf, _ := a.ggmlRawSingleOn(line, d, w)
+					segs = append(segs, q4kSeg{kind: kind, w: buf, outScale: outScale, rows: w.Rows(), off: off})
+					off += w.Rows()
+				}
+				i = j
+				continue
+			}
+		}
 		if kind == "int8" && a != nil {
 			if codes, ok := a.concatInt8CodesOn(line, d, group); ok {
 				rows := 0
@@ -160,7 +226,7 @@ func q4kLaneProjOn(line string, d *Device, a *weightAlias, kq *decoder.KQuantRea
 			rows += w.Rows()
 		}
 		w, s := q4kLaneBufOn(line, d, a, kq, kind, group...)
-		segs = append(segs, q4kSeg{kind: kind, w: w, s: s, rows: rows, off: off}) // uN: the decode list's, once the layer holds the slice
+		segs = append(segs, q4kSeg{kind: kind, w: w, s: s, outScale: outScale, rows: rows, off: off}) // uN: the decode list's, once the layer holds the slice
 		off += rows
 		i = j
 	}
@@ -189,6 +255,42 @@ func q4kLaneBufOn(line string, d *Device, a *weightAlias, kq *decoder.KQuantRead
 		off := 0
 		for _, w := range wms {
 			raw, _ := w.Q4K()
+			mustUpload(buf.At(off), raw)
+			off += len(raw)
+		}
+		return buf, Buffer{}
+	case "q8_0":
+		n := 0
+		for _, w := range wms {
+			raw, ok := w.Q8_0()
+			if !ok {
+				panic(fmt.Sprintf("metal: q4k lane: a fused group mixes Q8_0 with %q", w.Kind()))
+			}
+			n += len(raw)
+		}
+		a.addCopy(int64(n))
+		buf := gpu.NewBufferLenOfOn[int8](d, line, n)
+		off := 0
+		for _, w := range wms {
+			raw, _ := w.Q8_0()
+			mustUpload(buf.At(off), raw)
+			off += len(raw)
+		}
+		return buf, Buffer{}
+	case "nvfp4", "mxfp4":
+		n := 0
+		for _, w := range wms {
+			k, raw, _, ok := w.GGML()
+			if !ok || string(k) != kind {
+				panic(fmt.Sprintf("metal: q4k lane: a fused group mixes %s with %q", kind, w.Kind()))
+			}
+			n += len(raw)
+		}
+		a.addCopy(int64(n))
+		buf := gpu.NewBufferLenOfOn[int8](d, line, n)
+		off := 0
+		for _, w := range wms {
+			_, raw, _, _ := w.GGML()
 			mustUpload(buf.At(off), raw)
 			off += len(raw)
 		}

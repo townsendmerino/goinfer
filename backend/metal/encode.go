@@ -47,12 +47,14 @@ func qmvGrid(rows, rowsPerTG, tg int) int {
 type q4kState struct {
 	q4kLane                                                    bool
 	pQ4K, pQ4KResid, pQ4KBias, pW8F32, pW8F32Resid, pW8F32Bias Pipeline
-	pQ5K, pQ6K                                                 [3]Pipeline // native Q5_K and Q6_K GEMVs: plain, residual, bias
+	pQ5K, pQ6K, pQ8_0                                          [3]Pipeline // native Q5_K, Q6_K, and Q8_0 GEMVs: plain, residual, bias
+	pNVFP4, pMXFP4                                             [3]Pipeline // native dense NVFP4 and MXFP4 GEMVs: plain, residual, bias
+	nativeTabs                                                 Buffer      // shared nativetab.Blob() for dense NVFP4/MXFP4
 	q4kR, w8F32R                                               int
 	pRmsF32Out, pSwF32                                         Pipeline
 	axF32, swF32                                               Buffer
 	pQ4KRows, pW8F32Rows                                       [batchMaxSeqs + 1]Pipeline
-	pQ5KRows, pQ6KRows                                         [batchMaxSeqs + 1]Pipeline
+	pQ5KRows, pQ6KRows, pQ8_0Rows                              [batchMaxSeqs + 1]Pipeline
 	pRmsF32OutRows, pSwF32Rows                                 Pipeline
 }
 
@@ -188,8 +190,8 @@ const q4kGemvRows, w8F32GemvRows = 8, 2
 // gemv_q6k_f32_rows<R>). Only these R are instantiated.
 const q5kGemvRows, q6kGemvRows = 4, 4
 
-// q4kBlockPipes is the plain, residual and bias GEMV of a block-kind segment ("q4k", "q5k", "q6k") and its rows a simdgroup;
-// ok is false for int8.
+// q4kBlockPipes is the plain, residual and bias GEMV of a block-kind segment ("q4k", "q5k", "q6k", "q8_0") and its rows a
+// simdgroup; ok is false for int8, nvfp4, and mxfp4.
 func (r *resident) q4kBlockPipes(kind string) ([3]Pipeline, int, bool) {
 	switch kind {
 	case "q4k":
@@ -198,17 +200,22 @@ func (r *resident) q4kBlockPipes(kind string) ([3]Pipeline, int, bool) {
 		return r.pQ5K, q5kGemvRows, true
 	case "q6k":
 		return r.pQ6K, q6kGemvRows, true
+	case "q8_0":
+		return r.pQ8_0, q8_0GemvRows, true
 	}
 	return [3]Pipeline{}, 0, false
 }
 
 // q4kGemv dispatches one q4k-lane projection over the f32 activation ax (K = uK), one dispatch per segment into its
-// rows of out: gemv_q4k_f32_rows for Q4_K super-blocks, gemv_w8_f32_rows for int8 rows with per-row scales, at
-// ceil(rows/R) simdgroups. resid accumulates into out; a non-empty bias is added per row (resid and bias are never both
-// set).
+// rows of out: block GEMVs for Q4_K/Q5_K/Q6_K/Q8_0, native dense GEMVs for NVFP4/MXFP4, and gemv_w8_f32_rows for int8 rows
+// with per-row scales. resid accumulates into out; a non-empty bias is added per row (resid and bias are never both set).
 func (r *resident) q4kGemv(e *Encoder, segs []q4kSeg, resid bool, bias, ax, out, uK Buffer) {
 	for _, sg := range segs {
 		o := out.Add(sg.off * 4)
+		if sg.kind == "nvfp4" || sg.kind == "mxfp4" {
+			r.q4kNativeDenseDispatch(e, sg, resid, bias, ax, o, uK)
+			continue
+		}
 		nw := (sg.rows + r.w8F32R - 1) / r.w8F32R * 32
 		if p, R, ok := r.q4kBlockPipes(sg.kind); ok {
 			n := (sg.rows + R - 1) / R * 32

@@ -120,22 +120,8 @@ func (b *residentBuild) bindPipelines() {
 	r.pSAf16, r.pSAf16Bias = pipe("gemv_w4f16_sa"), pipe("gemv_w4f16_sa_bias")
 	r.pQmvF16BiasExact, r.pQmvF16Resid, r.pQmvF16Swiglu = pipe("gemv_w4f16_qmv_bias_exact"), pipe("gemv_w4f16_qmv_resid"), pipe("gemv_w4f16_qmv_swiglu")
 	r.decodeLaneW4F16 = metalDecodeLaneW4F16(modelKnob(m, "GOINFER_METAL_DECODE_LANE"))
-	if r.q4kLane = m.Quant() == "q4k"; r.q4kLane {
-		r.decodeLaneW4F16 = false
-		r.q4kR, r.w8F32R = q4kGemvRows, w8F32GemvRows
-		qr, wr := fmt.Sprint(q4kGemvRows), fmt.Sprint(w8F32GemvRows)
-		r.pQ4K, r.pQ4KResid, r.pQ4KBias = pipe("gemv_q4k_f32_rows"+qr), pipe("gemv_q4k_f32_resid_rows"+qr), pipe("gemv_q4k_f32_bias_rows"+qr)
-		r.pW8F32, r.pW8F32Resid, r.pW8F32Bias = pipe("gemv_w8_f32_rows"+wr), pipe("gemv_w8_f32_resid_rows"+wr), pipe("gemv_w8_f32_bias_rows"+wr)
-		r.pRmsF32Out, r.pSwF32 = pipe("rmsnorm_f32_out"), pipe("swiglu_f32")
-		r.pRmsF32OutRows, r.pSwF32Rows = pipe("mc3_rmsnorm_f32_out_rows"), pipe("mc3_swiglu_f32_rows")
-		for k, p := range map[string]*[3]Pipeline{"q5k": &r.pQ5K, "q6k": &r.pQ6K} {
-			R := map[string]int{"q5k": q5kGemvRows, "q6k": q6kGemvRows}[k]
-			*p = [3]Pipeline{pipe(fmt.Sprintf("gemv_%s_f32_rows%d", k, R)), pipe(fmt.Sprintf("gemv_%s_f32_resid_rows%d", k, R)), pipe(fmt.Sprintf("gemv_%s_f32_bias_rows%d", k, R))}
-		}
-		for B := 1; B <= batchMaxSeqs; B++ {
-			r.pQ4KRows[B], r.pW8F32Rows[B] = pipe(fmt.Sprintf("mc3_gemv_q4k_f32_rows%d", B)), pipe(fmt.Sprintf("mc3_gemv_w8_f32_rows%d", B))
-			r.pQ5KRows[B], r.pQ6KRows[B] = pipe(fmt.Sprintf("mc3_gemv_q5k_f32_rows%d", B)), pipe(fmt.Sprintf("mc3_gemv_q6k_f32_rows%d", B))
-		}
+	if r.q4kLane = usesQ4KLane(m); r.q4kLane {
+		b.bindQ4KLanePipelines()
 	}
 	r.pAttnFA, r.pAttnFACombine = pipe("attention_fa"), pipe("attention_fa_combine")
 	r.pAttnFARows, r.pAttnFACombineRows = pipe("mc3_attention_fa_rows"), pipe("mc3_attention_fa_combine_rows")
@@ -316,6 +302,11 @@ func (b *residentBuild) selectLanes() error {
 				return err
 			}
 		}
+		if hasNativeFP4Proj(m) {
+			if err := r.bindNativeDense(b.d); err != nil {
+				return err
+			}
+		}
 	}
 	if r.w8Attn {
 		r.decodeLaneW4F16 = false // the f16 lane reads int4 attention weights
@@ -371,6 +362,7 @@ func (b *residentBuild) selectLanes() error {
 	r.ksd7Old = ksd7OldDequantForTest
 	r.prefillOK = len(missing) == 0 && !m.HasPerLayerGeometry() &&
 		!(r.moe != nil && r.moe.paged) && dnetOK && !r.kvF32 &&
+		!hasNativeFP4Proj(m) &&
 		!r.attnSink && // gpt-oss's sink and clamped, biased SwiGLU are in no prefill kernel; explicit, so a feature-map edit cannot admit it
 		m.Weights().Arch.Llama4 == nil && // Llama 4 runs sequential Metal decode (post-RoPE QKL2, NoPE AttnTemp, chunked attn, input-scaled MoE)
 		prefillStepsDecline(m.Program()) == "" // a step with no batched block: MLA's latent attention, Gemma 4's MoE block
