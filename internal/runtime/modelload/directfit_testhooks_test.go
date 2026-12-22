@@ -46,7 +46,7 @@ func longQ4KSource(t *testing.T, arch string, ctx uint32) string {
 
 // A default load of a Q4_K .gguf on a GPU backend whose direct load the fit guard refuses, and whose sidecar load it does
 // not, takes the sidecar with a note, built or not: Plan and Load agree on it. With room for the direct load it stays
-// direct, and where neither fits the direct load's refusal stands.
+// direct, and where neither fits the direct load's refusal stands. An int4 default on Metal never tries the direct load.
 func TestLoad_refusedDirectQ4KTakesTheSidecarThatFits(t *testing.T) {
 	if !prequant.DefaultToSidecar(false) {
 		t.Skip("the sidecar default is darwin and linux only")
@@ -57,6 +57,9 @@ func TestLoad_refusedDirectQ4KTakesTheSidecarThatFits(t *testing.T) {
 		{"llama", "int4"},
 	} {
 		for _, backend := range []string{"metal", "cuda"} {
+			if backend == "metal" && c.quant == "int4" {
+				continue // TestPlan_defaultQ4KGGUFPerBackend
+			}
 			t.Run(c.arch+"/"+backend, func(t *testing.T) {
 				src := longQ4KSource(t, c.arch, ctx)
 				// The two *Default pairs are as the apps' flags leave them: on, and not asked for.
@@ -112,5 +115,39 @@ func TestLoad_refusedDirectQ4KTakesTheSidecarThatFits(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// With memory to spare, a default load of a Q4_K .gguf opens the file itself on CUDA and builds the int4 sidecar on Metal,
+// where int4 decodes faster. A family whose safe default already is q4k opens the file on both.
+func TestPlan_defaultQ4KGGUFPerBackend(t *testing.T) {
+	if !prequant.DefaultToSidecar(false) {
+		t.Skip("the sidecar default is darwin and linux only")
+	}
+	t.Cleanup(decoder.SetHostRAMAvailableForTest(1 << 40))
+	for _, c := range []struct {
+		arch, backend, quant string
+		sidecar              bool
+	}{
+		{"llama", "metal", "int4", true},
+		{"llama", "cuda", "q4k", false},
+		{"phi3", "metal", "q4k", false},
+		{"phi3", "cuda", "q4k", false},
+	} {
+		t.Run(c.arch+"/"+c.backend, func(t *testing.T) {
+			src := longQ4KSource(t, c.arch, 4096)
+			p, err := Plan(Request{Spec: src, Opts: decoder.Options{Backend: c.backend, Quant: "int4", ResidentContext: 256,
+				NativeExperts: true, NativeExpertsDefault: true, EmbedInt4: true, EmbedInt4Default: true}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := ""
+			if c.sidecar {
+				want = decoder.SidecarPath(src, c.quant, c.backend, true)
+			}
+			if p.Opts.Quant != c.quant || p.Build != want {
+				t.Errorf("Plan loads at %s and builds %q, want %s and %q", p.Opts.Quant, p.Build, c.quant, want)
+			}
+		})
 	}
 }
