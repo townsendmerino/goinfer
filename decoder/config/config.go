@@ -386,6 +386,8 @@ type Config struct {
 	// Qwen4 carries Qwen4-MoE geometry (model_type qwen4_moe / qwen4_moe_text) parsed from config.json/text_config;
 	// serialized under its own key so a .giw keeps it.
 	Qwen4 *Qwen4Config `json:"goinfer_qwen4,omitempty"`
+	// SenseNovaLoop carries SenseNova-Loop loop_settings and mhc config; serialized under its own key so a .giw keeps it.
+	SenseNovaLoop *SenseNovaLoopConfig `json:"goinfer_sensenova_loop,omitempty"`
 }
 
 // IsGlobalLayer reports whether layer i is a global (full) attention layer
@@ -694,6 +696,15 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 		// text_config.model_type "qwen3_5_text" under model.language_model.*. Route to qwen3_5.
 		if c.ModelType == "minicpm_ocr" && tcHeader.ModelType == "qwen3_5_text" {
 			c.ModelType = "qwen3_5"
+		}
+		// SenseNova-Loop-9B ships under outer model_type "sensenova_loop" wrapping
+		// text_config.model_type "qwen3_5_text" with outer loop_settings and mhc blocks.
+		if c.ModelType == "sensenova_loop" {
+			sn, err := parseSenseNovaLoopConfig(b, c.NumLayers)
+			if err != nil {
+				return nil, err
+			}
+			c.SenseNovaLoop = sn
 		}
 	}
 	if c.ModelType == "qwen4_moe" || c.ModelType == "qwen4_moe_text" {

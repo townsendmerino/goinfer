@@ -125,6 +125,8 @@ var censusList = []string{
 	"testdata/muse-glimmer-tiny",
 	// nanbeige-tiny: looped Llama (2 physical layers x 2 loops = 4 visits, FinalNorm between loops).
 	"testdata/nanbeige-tiny",
+	// sensenova-loop-tiny: looped qwen3_5 core (6 physical layers -> 10 visits) + 2-stream Sinkhorn mHC.
+	"testdata/sensenova-loop-tiny",
 	// glm4-tiny: Sandwich4 RMSNorm, fused gate_up, QKV bias, 50% partial pairwise RoPE.
 	"testdata/glm4-tiny",
 	// exaone4-tiny: NormPostOnly, per-head QK-norm, 3:1 sliding + NoPE full attention.

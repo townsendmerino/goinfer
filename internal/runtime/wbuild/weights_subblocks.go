@@ -20,7 +20,7 @@ import (
 // passed in because the quant resolution lives in buildWeights. mkQ and f32 are the loader's merge-aware readers
 // (loadMatMerged, loadF32Merged): every tensor here is read through one of them, so a LoRA delta on any projection is
 // merged on the on-disk tensor, before qwen3_next's fused split or Olmo's q/k/v concatenation rearranges it.
-func loadQwen35Attn(i int, l *darch.LayerWeights, arch *darch.Architecture, hidden int,
+func loadQwen35Attn(i int, isLinear bool, l *darch.LayerWeights, arch *darch.Architecture, hidden int,
 	tn func(int, string) string, mkQ func(string, int, int) (linalg.WeightMat, error),
 	f32 func(string, ...int) ([]float32, error), quant QuantMode, needCanonical, skipRow4 bool, h *Hooks) error {
 	g := arch.Qwen35
@@ -31,7 +31,7 @@ func loadQwen35Attn(i int, l *darch.LayerWeights, arch *darch.Architecture, hidd
 	qw := func(m linalg.WeightMat) linalg.WeightMat {
 		return h.QuantizeLayerWM(m, quant, needCanonical, skipRow4)
 	}
-	if arch.IsLinearLayer(i) {
+	if isLinear {
 		keyDim, valueDim := g.KeyHeadDim*g.NumKeyHeads, g.ValueHeadDim*g.NumValueHeads
 		convDim := 2*keyDim + valueDim
 		d := &archparts.DeltaNetWeights{}

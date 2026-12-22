@@ -334,6 +334,18 @@ func representativeConfig(modelType string) *Config {
 			NumKVHeads: 2, HeadDim: 16, IntermediateDim: 64, RMSNormEps: 1e-5,
 			RoPEGlobalBase: 120000000, LoopConfig: dconfig.LoopConfig{NumLoops: 2}, HiddenAct: "silu",
 		}
+	case "sensenova_loop":
+		return &Config{
+			ModelType: "sensenova_loop", VocabSize: 128, HiddenDim: 32, NumLayers: 6, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 32, IntermediateDim: 64, RMSNormEps: 1e-6, HiddenAct: "silu",
+			LayerTypes:          []string{"linear_attention", "linear_attention", "linear_attention", "full_attention", "linear_attention", "full_attention"},
+			LinearConvKernelDim: 4, LinearKeyHeadDim: 16, LinearValueHeadDim: 16, LinearNumKeyHeads: 2, LinearNumValueHeads: 4,
+			RopeParameters: json.RawMessage(`{"rope_theta":10000000,"partial_rotary_factor":0.25,"rope_type":"default","mrope_interleaved":true,"mrope_section":[2,1,1]}`),
+			SenseNovaLoop: &dconfig.SenseNovaLoopConfig{
+				LoopStart: 1, LoopEnd: 5, LoopPasses: 2,
+				MHCEnabled: true, MHCStart: 1, MHCEnd: 5, MHCStreams: 2, MHCIterations: 20, MHCPreScale: 1.0,
+			},
+		}
 	case "olmicro":
 		return &Config{
 			ModelType: "olmicro", VocabSize: 128, HiddenDim: 64, NumLayers: 4, NumHeads: 4,
@@ -788,6 +800,7 @@ var familyDocs = map[string]familyDoc{
 	"muse_glimmer":        {"Muse Glimmer", "Meta Muse-Glimmer-30B text decoder: weightless embed & QK RMSNorm, 4-norm centered sandwich with post_norm_eps, 3:1 sliding/full NoPE hybrid, sigmoid attention output gate, output_multiplier + final softcap", "safetensors, GGUF", "text"},
 	"muse_glimmer_text":   {"Muse Glimmer", "Meta Muse-Glimmer-30B text decoder: weightless embed & QK RMSNorm, 4-norm centered sandwich with post_norm_eps, 3:1 sliding/full NoPE hybrid, sigmoid attention output gate, output_multiplier + final softcap", "safetensors, GGUF", "text"},
 	"nanbeige":            {"Nanbeige", "Nanbeige4.3-3B: looped Llama (Pre2 RMSNorm + GQA + NeoX RoPE + SwiGLU) repeated num_loops times with FinalNorm between loops", "safetensors, GGUF", "text"},
+	"sensenova_loop":      {"SenseNova Loop", "SenseNova-Loop-9B: qwen3_5 3:1 Gated DeltaNet / full-attention hybrid with looped core layers (per-visit cache state) and 2/4-stream Sinkhorn mHC residual mixing", "safetensors", "text"},
 	// InternLM3 shares Llama's ROW deliberately. It is not a family riding llama's code with
 	// its own shape — it IS a llama, down to the tensor names, so the matrix should say
 	// "Llama: llama, internlm3" rather than open a second row that competes for the same
@@ -854,6 +867,7 @@ var siteDocs = map[string]siteDoc{
 	"olmicro":          {"Ai2's compact hybrid (275M-2.7B): Gated DeltaNet with NoPE gated full attention and embedding RMSNorm.", []string{"chat"}},
 	"muse_glimmer":     {"Meta's Muse-Glimmer-30B text decoder: 52-layer dense hybrid sliding/NoPE attention with gated attention and logit softcapping.", []string{"chat", "code"}},
 	"nanbeige":         {"Nanbeige4.3-3B: a compact 3B looped transformer that reuses its 22 layers across two passes.", []string{"chat", "code"}},
+	"sensenova_loop":   {"SenseNova-Loop-9B: a 9B hybrid looped model reusing its 24 core layers across two passes with 2-stream Sinkhorn mHC residual mixing.", []string{"chat", "code"}},
 	"qwen3_next":       {"Qwen's 80B mixture-of-experts with about 3B active per token, on hybrid attention.", []string{"chat"}},
 	"qwen4_moe":        {"Alibaba's Qwen4 mixture-of-experts (35B-A3B): 4-stream gated residual, Gated DeltaNet + QSA block-sparse attention, and PLE n-gram embedding.", []string{"chat", "code"}},
 	"qwen3_5_moe":      {"Qwen3.5 and 3.6 mixture-of-experts on hybrid attention.", []string{"chat"}},

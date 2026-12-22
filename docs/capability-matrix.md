@@ -26,6 +26,8 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 
 > **Qwen4-MoE** — Alibaba Qwen4-MoE (35B-A3B): 4-stream gated residual hyper-connections, Gated DeltaNet + QSA block-sparse attention, disk-paged PLE n-gram embedding, sparse MoE + gated shared expert
 
+> **SenseNova Loop** — SenseNova-Loop-9B: qwen3_5 3:1 Gated DeltaNet / full-attention hybrid with looped core layers (per-visit cache state) and 2/4-stream Sinkhorn mHC residual mixing
+
 | Family | model_type(s) | MoE | Sliding window | QK-norm | RoPE | Norm | Activation | Tied head | Loaders | Modality | GPU-resident | Parity |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Olmicro | `olmicro` | dense | none | yes | none | RMSNorm, sandwich | SwiGLU | no | safetensors | text | yes | full-oracle 100.0%/1.00000 |
@@ -34,6 +36,7 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 | Qwen3.5-MoE | `qwen3_5_moe`, `qwen3_5_moe_text` | sparse +shared | none | yes | partial | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 77.5%/0.99069 |
 | Qwen3.8 | `qwen3_5`, `qwen3_5_text` | dense | none | yes | m-RoPE | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text (+ vision tower) | yes | real-oracle 100.0%/0.99991 |
 | Qwen4-MoE | `qwen4_moe`, `qwen4_moe_text` | sparse +shared | none | yes | partial | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text (+ vision tower) | yes | layer-slice 100.0%/1.00000 |
+| SenseNova Loop | `sensenova_loop` | dense | none | yes | m-RoPE | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | no | full-oracle 100.0%/1.00000 |
 
 ## latent-KV (MLA)
 

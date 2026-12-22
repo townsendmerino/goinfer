@@ -1,0 +1,15 @@
+{
+ "meta": {
+  "note": "tiny-random SenseNovaLoopForConditionalGeneration built with sensenova/SenseNova-Loop-9B-Preview modeling_sensenova_loop.py (loop [1,5)x2 + 2-stream mHC). float64 reference logits from refforward v0.29.0 (go generate -run refforward ./decoder/). Anchored in refforward docs/anchors.md (SenseNova Loop).",
+  "prompt_ids": [1, 7, 42, 100, 5, 19, 2, 13, 88, 3]
+ },
+ "key_order": [
+  "note",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ],
+ "expect_continuation_ids": [109, 24, 111, 108, 108, 21]
+}

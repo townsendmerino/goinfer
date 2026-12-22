@@ -162,6 +162,31 @@
     "parity": "layer-slice 100.0%/1.00000"
   },
   {
+    "name": "sensenova_loop",
+    "model_types": [
+      "sensenova_loop"
+    ],
+    "display_name": "SenseNova Loop",
+    "description": "SenseNova-Loop-9B: qwen3_5 3:1 Gated DeltaNet / full-attention hybrid with looped core layers (per-visit cache state) and 2/4-stream Sinkhorn mHC residual mixing",
+    "summary": "SenseNova-Loop-9B: a 9B hybrid looped model reusing its 24 core layers across two passes with 2-stream Sinkhorn mHC residual mixing.",
+    "tasks": [
+      "chat",
+      "code"
+    ],
+    "coverage_axis": "gated-linear hybrid (Gated DeltaNet)",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": true,
+    "rope_style": "m-RoPE",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": false,
+    "parity": "full-oracle 100.0%/1.00000"
+  },
+  {
     "name": "deepseek_v2",
     "model_types": [
       "deepseek_v2"
