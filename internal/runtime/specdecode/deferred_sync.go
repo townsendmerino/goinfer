@@ -92,6 +92,7 @@ func (d *DeferredSync) MTPOverflowed() bool { return d.mtpOverflow }
 // starting at rd.Pos(), returning the predicted next draft token and the number of flushed rows.
 // When overflow was recorded, FlushMTP clears the overflow flag and returns needReset=true without
 // calling rd so the caller can Reset and re-seed from the current transition row.
+// On error, FlushMTP marks overflow so subsequent callers know rd's position is out of sync.
 func (d *DeferredSync) FlushMTP(rd resident.MTPDrafter, embed func(int) []float32) (draft, flushed int, needReset bool, err error) {
 	if d.mtpOverflow {
 		d.mtpOverflow = false
@@ -107,10 +108,11 @@ func (d *DeferredSync) FlushMTP(rd resident.MTPDrafter, embed func(int) []float3
 		embs[i] = embed(tok)
 	}
 	draft, err = rd.StepArgmax(embs, d.mtpHiddens, rd.Pos())
-	d.clearMTPRows()
 	if err != nil {
+		d.MarkMTPOverflow()
 		return 0, 0, false, err
 	}
+	d.clearMTPRows()
 	return draft, n, false, nil
 }
 
@@ -156,6 +158,7 @@ func (d *DeferredSync) DFlashOverflowed() bool { return d.dflashOverflow }
 
 // FlushDFlash fuses and extends rd's context KV over all queued tap rows in BlockSpecFuseRows
 // chunks. When overflow was recorded, FlushDFlash clears the flag and returns needReset=true.
+// On a mid-flush error, FlushDFlash marks overflow and returns the count of already-extended rows.
 func (d *DeferredSync) FlushDFlash(rd resident.BlockDrafter) (flushed int, needReset bool, err error) {
 	if d.dflashOverflow {
 		d.dflashOverflow = false
@@ -171,12 +174,12 @@ func (d *DeferredSync) FlushDFlash(rd resident.BlockDrafter) (flushed int, needR
 		hi := min(lo+BlockSpecFuseRows, n)
 		fused, e := rd.FuseContext(rows[lo:hi])
 		if e != nil {
-			d.clearDFlashRows()
-			return 0, false, e
+			d.MarkDFlashOverflow()
+			return lo, false, e
 		}
 		if e := rd.ExtendContext(fused); e != nil {
-			d.clearDFlashRows()
-			return 0, false, e
+			d.MarkDFlashOverflow()
+			return lo, false, e
 		}
 	}
 	d.clearDFlashRows()

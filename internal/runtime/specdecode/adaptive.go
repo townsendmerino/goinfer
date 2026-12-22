@@ -274,6 +274,26 @@ type AdaptivePolicy struct {
 	stats           AdaptivePolicyStats
 }
 
+func sanitizeSecs(dt float64) float64 {
+	if math.IsNaN(dt) || math.IsInf(dt, 0) || dt < 1e-6 {
+		return 1e-6
+	}
+	return dt
+}
+
+func validPosFloat(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0) && v > 0
+}
+
+func doubleClamped(iv, minIV, maxIV int) int {
+	if iv > maxIV/2 {
+		iv = maxIV
+	} else {
+		iv *= 2
+	}
+	return min(max(iv, minIV), maxIV)
+}
+
 // NewAdaptivePolicy constructs a ready-to-use AdaptivePolicy with defaults filled in.
 func NewAdaptivePolicy(cfg AdaptivePolicyConfig) *AdaptivePolicy {
 	if !cfg.HasDFlash && !cfg.HasMTP {
@@ -294,10 +314,10 @@ func NewAdaptivePolicy(cfg AdaptivePolicyConfig) *AdaptivePolicy {
 	if cfg.CalibrateL1Tokens <= 0 {
 		cfg.CalibrateL1Tokens = 6
 	}
-	if cfg.MTPSwitchRatio <= 0 {
+	if !validPosFloat(cfg.MTPSwitchRatio) {
 		cfg.MTPSwitchRatio = 0.98
 	}
-	if cfg.MTPRecoverRatio <= 0 {
+	if !validPosFloat(cfg.MTPRecoverRatio) {
 		cfg.MTPRecoverRatio = max(1.05, cfg.MTPSwitchRatio)
 	}
 	if cfg.MTPLowStreak <= 0 {
@@ -318,10 +338,10 @@ func NewAdaptivePolicy(cfg AdaptivePolicyConfig) *AdaptivePolicy {
 	if cfg.DFlashStochasticEvalWindow <= 0 {
 		cfg.DFlashStochasticEvalWindow = 10
 	}
-	if cfg.DFlashSwitchRatio <= 0 {
+	if !validPosFloat(cfg.DFlashSwitchRatio) {
 		cfg.DFlashSwitchRatio = 0.88
 	}
-	if cfg.DFlashCodeSwitchRatio <= 0 {
+	if !validPosFloat(cfg.DFlashCodeSwitchRatio) {
 		cfg.DFlashCodeSwitchRatio = 0.78
 	}
 	if cfg.DFlashReprobeMin <= 0 {
@@ -342,10 +362,10 @@ func NewAdaptivePolicy(cfg AdaptivePolicyConfig) *AdaptivePolicy {
 	if !cfg.HasMTP {
 		mtpPriorAL = 1.0
 		dfRatioMin = 1.25
-		if cfg.DFlashStepRatioPrior <= 0 {
+		if !validPosFloat(cfg.DFlashStepRatioPrior) {
 			cfg.DFlashStepRatioPrior = 1.85
 		}
-	} else if cfg.DFlashStepRatioPrior <= 0 {
+	} else if !validPosFloat(cfg.DFlashStepRatioPrior) {
 		cfg.DFlashStepRatioPrior = 1.35
 	}
 
@@ -366,10 +386,10 @@ func NewAdaptivePolicy(cfg AdaptivePolicyConfig) *AdaptivePolicy {
 		dfReprobeInt:    cfg.DFlashReprobeMin,
 		plainReprobeInt: cfg.PlainReprobeMin,
 	}
-	if init := cfg.Initial; init != nil && init.Calibrated && init.L1StepSecs > 0 && !cfg.HasDFlash {
+	if init := cfg.Initial; init != nil && init.Calibrated && validPosFloat(init.L1StepSecs) && !cfg.HasDFlash {
 		p.l1Calibrated = true
 		p.l1HasSecs = true
-		p.l1EmaSecs = max(init.L1StepSecs, 1e-6)
+		p.l1EmaSecs = sanitizeSecs(init.L1StepSecs)
 		p.calibratedL1TPS = 1.0 / p.l1EmaSecs
 		if init.PlainReprobeInterval > 0 {
 			p.plainReprobeInt = min(max(init.PlainReprobeInterval, cfg.PlainReprobeMin), cfg.PlainReprobeMax)
@@ -507,7 +527,7 @@ func (p *AdaptivePolicy) ObserveDFlash(emitted []int, stepSecs float64) bool {
 	}
 	p.dfWinSteps++
 	p.dfWinToks += len(emitted)
-	p.dfWinSecs += max(stepSecs, 1e-6)
+	p.dfWinSecs += sanitizeSecs(stepSecs)
 
 	codeLike := p.inCodeFence || p.inToolCall || p.inThink
 	wideWin := p.cfg.Stochastic || (p.inThink && !p.inToolCall)
@@ -529,7 +549,7 @@ func (p *AdaptivePolicy) ObserveDFlash(emitted []int, stepSecs float64) bool {
 	}
 
 	dfAL := float64(p.dfWinToks) / float64(p.dfWinSteps)
-	dfStepSecs := max(p.dfWinSecs/float64(p.dfWinSteps), 1e-6)
+	dfStepSecs := sanitizeSecs(p.dfWinSecs / float64(p.dfWinSteps))
 	fbAL, fbSecs, fbMeasured := p.fallbackEstimate()
 	timeRatio := p.cfg.DFlashStepRatioPrior
 	if fbMeasured {
@@ -589,13 +609,15 @@ func (p *AdaptivePolicy) switchFromDFlash(backoff bool) {
 		p.stats.SwitchesToPlain++
 	}
 	p.resetDFlashWindow()
+	p.resetMTPWindow()
 	p.dfWindowsPassed = 0
 	p.dfLowStreak = 0
+	p.mtpLowStreak = 0
 	p.mtpSinceDFProbe = 0
 	p.plainSinceProbe = 0
 	minIV := p.dflashMinReprobe()
 	if backoff {
-		p.dfReprobeInt = min(max(p.dfReprobeInt*2, minIV), p.cfg.DFlashReprobeMax)
+		p.dfReprobeInt = doubleClamped(p.dfReprobeInt, minIV, p.cfg.DFlashReprobeMax)
 	} else {
 		p.dfReprobeInt = minIV
 	}
@@ -606,8 +628,10 @@ func (p *AdaptivePolicy) switchToDFlash() {
 	p.stats.SwitchesToDFlash++
 	p.stats.Reprobes++
 	p.resetDFlashWindow()
+	p.resetMTPWindow()
 	p.dfWindowsPassed = 0
 	p.dfLowStreak = 0
+	p.mtpLowStreak = 0
 	p.mtpSinceDFProbe = 0
 	p.plainSinceProbe = 0
 }
@@ -619,7 +643,7 @@ func (p *AdaptivePolicy) ObserveMTP(emitted []int, stepSecs float64) bool {
 	sig := p.scanTokens(emitted)
 
 	stepAL := min(max(float64(len(emitted)), 1.0), 2.0)
-	s := max(stepSecs, 1e-6)
+	s := sanitizeSecs(stepSecs)
 	p.mtpEmaAL = 0.85*p.mtpEmaAL + 0.15*stepAL
 	if p.mtpHasSecs {
 		p.mtpEmaSecs = 0.85*p.mtpEmaSecs + 0.15*s
@@ -658,7 +682,7 @@ func (p *AdaptivePolicy) evalMTPThroughput(emittedLen int, stepSecs float64) boo
 		if p.mtpWinRounds < p.cfg.MTPWarmupRounds {
 			return false
 		}
-		p.lastMTPTPS = float64(p.mtpWinToks) / max(p.mtpWinSecs, 1e-6)
+		p.lastMTPTPS = float64(p.mtpWinToks) / sanitizeSecs(p.mtpWinSecs)
 		p.resetMTPWindow()
 		p.calibratingL1 = true
 		p.calL1Toks = 0
@@ -675,10 +699,10 @@ func (p *AdaptivePolicy) evalMTPThroughput(emittedLen int, stepSecs float64) boo
 		return false
 	}
 
-	mtpTPS := float64(p.mtpWinToks) / max(p.mtpWinSecs, 1e-6)
+	mtpTPS := float64(p.mtpWinToks) / sanitizeSecs(p.mtpWinSecs)
 	p.lastMTPTPS = mtpTPS
 	p.resetMTPWindow()
-	l1TPS := 1.0 / max(p.l1EmaSecs, 1e-6)
+	l1TPS := 1.0 / sanitizeSecs(p.l1EmaSecs)
 
 	threshold := p.cfg.MTPSwitchRatio
 	if p.mtpWindowsPass == 0 {
@@ -708,7 +732,7 @@ func (p *AdaptivePolicy) switchMTPToPlain(backoff bool) {
 	p.mtpWindowsPass = 0
 	p.plainSinceProbe = 0
 	if backoff {
-		p.plainReprobeInt = min(max(p.plainReprobeInt*2, p.cfg.PlainReprobeMin), p.cfg.PlainReprobeMax)
+		p.plainReprobeInt = doubleClamped(p.plainReprobeInt, p.cfg.PlainReprobeMin, p.cfg.PlainReprobeMax)
 	} else {
 		p.plainReprobeInt = p.cfg.PlainReprobeMin
 	}
@@ -720,7 +744,7 @@ func (p *AdaptivePolicy) ObservePlain(emitted []int, stepSecs float64) bool {
 	n := max(1, len(emitted))
 	p.stats.PlainTokens += n
 	sig := p.scanTokens(emitted)
-	s := max(stepSecs, 1e-6)
+	s := sanitizeSecs(stepSecs)
 
 	if p.calibratingL1 {
 		p.calL1Toks += n
@@ -728,7 +752,7 @@ func (p *AdaptivePolicy) ObservePlain(emitted []int, stepSecs float64) bool {
 		if p.calL1Toks < p.cfg.CalibrateL1Tokens {
 			return false
 		}
-		perTok := max(p.calL1Secs/float64(p.calL1Toks), 1e-6)
+		perTok := sanitizeSecs(p.calL1Secs / float64(p.calL1Toks))
 		p.l1EmaSecs = perTok
 		p.l1HasSecs = true
 		p.calibratedL1TPS = 1.0 / perTok
@@ -745,7 +769,7 @@ func (p *AdaptivePolicy) ObservePlain(emitted []int, stepSecs float64) bool {
 		return true
 	}
 
-	perTok := s / float64(n)
+	perTok := sanitizeSecs(s / float64(n))
 	if p.l1HasSecs {
 		p.l1EmaSecs = 0.85*p.l1EmaSecs + 0.15*perTok
 	} else {

@@ -400,7 +400,7 @@ func (s *mtpLoopState) singleStep() (cont, completed bool, err error) {
 	return true, true, nil
 }
 
-func (s *mtpLoopState) runPlainAdaptiveStep() (cont, completed bool, err error) {
+func (s *mtpLoopState) runPlainAdaptiveStep(ctx context.Context) (cont, completed bool, err error) {
 	if s.env.Fold != nil {
 		if err := s.env.Fold.FlushFold(); err != nil {
 			return false, false, err
@@ -428,6 +428,9 @@ func (s *mtpLoopState) runPlainAdaptiveStep() (cont, completed bool, err error) 
 		return false, true, nil
 	}
 	if switched && s.policy.Mode() == SpecModeMTP && s.canVerify2() {
+		if err := ctx.Err(); err != nil {
+			return false, false, err
+		}
 		return s.reenterMTP()
 	}
 	return true, true, nil
@@ -696,6 +699,7 @@ func RunMTPSpec(ctx context.Context, env MTPSpecEnv, prompt []int) (out []int, s
 		if env.AdaptiveConfig != nil {
 			cfg = *env.AdaptiveConfig
 		}
+		cfg.HasDFlash = false
 		cfg.HasMTP = true
 		if cfg.PromptLen == 0 {
 			cfg.PromptLen = len(prompt)
@@ -740,7 +744,7 @@ func RunMTPSpec(ctx context.Context, env MTPSpecEnv, prompt []int) (out []int, s
 		}
 		var cont, ok bool
 		if s.policy != nil && s.policy.Mode() == SpecModePlain {
-			cont, ok, err = s.runPlainAdaptiveStep()
+			cont, ok, err = s.runPlainAdaptiveStep(ctx)
 		} else {
 			cont, ok, err = s.runRound()
 		}

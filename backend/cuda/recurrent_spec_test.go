@@ -979,8 +979,8 @@ func TestCUDAMTP_bitIdenticalGreedy(t *testing.T) {
 					want, _ := plainGreedy(t, mc, r, prompt, maxNew)
 					plainState := dnSnapshot(t, r)
 
-					// 1. Real GPU MTP head.
-					got, st, err := spec.Generate(context.Background(), prompt, decoder.MTPSpecOptions{MaxTokens: maxNew})
+					// 1. Real GPU MTP head (fixed MTP path to verify raw fold parity on every prompt).
+					got, st, err := spec.Generate(context.Background(), prompt, decoder.MTPSpecOptions{MaxTokens: maxNew, DisableAdaptive: true})
 					if err != nil {
 						t.Fatalf("prompt %d real MTP Generate: %v", pi, err)
 					}
@@ -1034,15 +1034,23 @@ func TestCUDAMTP_bitIdenticalGreedy(t *testing.T) {
 				want, _ := plainGreedy(t, mc, r, prompt, maxNew)
 				plainState := dnSnapshot(t, r)
 				emits := 0
-				if _, _, err := spec.Generate(context.Background(), prompt, decoder.MTPSpecOptions{
-					MaxTokens: maxNew,
-					Emit:      func([]int) bool { emits++; return emits < 2 },
-				}); err != nil {
+				_, stEarly, err := spec.Generate(context.Background(), prompt, decoder.MTPSpecOptions{
+					MaxTokens:       maxNew,
+					DisableAdaptive: true,
+					Emit:            func([]int) bool { emits++; return emits < 2 },
+				})
+				if err != nil {
 					t.Fatalf("early-exit Generate: %v", err)
 				}
-				gotAfter, _, err := spec.Generate(context.Background(), prompt, decoder.MTPSpecOptions{MaxTokens: maxNew})
+				if stEarly.Rounds == 0 {
+					t.Fatalf("early-exit Generate ran 0 MTP rounds: %+v", stEarly)
+				}
+				gotAfter, stAfter, err := spec.Generate(context.Background(), prompt, decoder.MTPSpecOptions{MaxTokens: maxNew, DisableAdaptive: true})
 				if err != nil {
 					t.Fatalf("turn after early exit: %v", err)
+				}
+				if stAfter.Rounds == 0 {
+					t.Fatalf("turn after early exit ran 0 MTP rounds: %+v", stAfter)
 				}
 				if at := sp2Diverge(gotAfter, want); at >= 0 {
 					t.Fatalf("turn after early exit diverged at %d", at)
@@ -1063,15 +1071,46 @@ func TestCUDAMTP_bitIdenticalGreedy(t *testing.T) {
 					t.Fatalf("warm turn after MTP diverged from cold at token %d", at)
 				}
 				// MTP -> MTP multi-turn on the same resident.
-				if _, _, err := spec.Generate(context.Background(), prompt, decoder.MTPSpecOptions{MaxTokens: maxNew}); err != nil {
+				_, stT1, err := spec.Generate(context.Background(), prompt, decoder.MTPSpecOptions{MaxTokens: maxNew, DisableAdaptive: true})
+				if err != nil {
 					t.Fatalf("MTP turn 1: %v", err)
 				}
-				gotMTP2, _, err := spec.Generate(context.Background(), promptB, decoder.MTPSpecOptions{MaxTokens: 12})
+				if stT1.Rounds == 0 {
+					t.Fatalf("MTP turn 1 ran 0 MTP rounds: %+v", stT1)
+				}
+				gotMTP2, stT2, err := spec.Generate(context.Background(), promptB, decoder.MTPSpecOptions{MaxTokens: 12, DisableAdaptive: true})
 				if err != nil {
 					t.Fatalf("MTP turn 2: %v", err)
 				}
+				if stT2.Rounds == 0 {
+					t.Fatalf("MTP turn 2 ran 0 MTP rounds: %+v", stT2)
+				}
 				if at := sp2Diverge(gotMTP2, coldB); at >= 0 {
 					t.Fatalf("MTP turn 2 diverged from cold L=1 at token %d", at)
+				}
+
+				// 5. Adaptive MTP on a fresh MTPSpec must step down on random synthetic weights,
+				// preserve 100% greedy token identity, and leave identical final GDN state.
+				const adaptMaxNew = 48
+				mc.ForgetResidentForTest()
+				wantAdapt, _ := plainGreedy(t, mc, r, prompt, adaptMaxNew)
+				plainStateAdapt := dnSnapshot(t, r)
+				adaptSpec, err := decoder.NewMTPSpec(mc, w)
+				if err != nil {
+					t.Fatalf("adaptive NewMTPSpec: %v", err)
+				}
+				gotAdapt, stAdapt, err := adaptSpec.Generate(context.Background(), prompt, decoder.MTPSpecOptions{MaxTokens: adaptMaxNew})
+				if err != nil {
+					t.Fatalf("adaptive MTP Generate: %v", err)
+				}
+				if at := sp2Diverge(gotAdapt, wantAdapt); at >= 0 {
+					t.Fatalf("adaptive MTP diverged at token %d:\n got  %v\n want %v", at, gotAdapt, wantAdapt)
+				}
+				if dd := snapDiff(plainStateAdapt, dnSnapshot(t, r)); dd != "" {
+					t.Fatalf("adaptive MTP final GDN state differs from plain L=1: %s", dd)
+				}
+				if stAdapt.Rounds == 0 || stAdapt.PlainTokens == 0 || stAdapt.SwitchesToPlain == 0 {
+					t.Fatalf("adaptive MTP expected warmup + step-down to plain, got %+v", stAdapt)
 				}
 			})
 		}

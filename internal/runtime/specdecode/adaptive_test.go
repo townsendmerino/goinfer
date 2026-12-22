@@ -2,10 +2,14 @@ package specdecode
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"math"
 	"slices"
 	"testing"
 	"time"
 
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/decoder/resident"
 )
 
@@ -121,10 +125,8 @@ var testAdaptiveTokens = AdaptiveTokens{
 }
 
 func TestAdaptivePolicy_MTPToPlainStepDownAndBackoff(t *testing.T) {
-	clk := newFakeClock()
 	p := NewAdaptivePolicy(AdaptivePolicyConfig{
 		HasMTP: true,
-		Now:    clk.Now,
 	})
 	if p.Mode() != SpecModeMTP {
 		t.Fatalf("start mode = %v, want mtp", p.Mode())
@@ -404,6 +406,7 @@ type recordingMTPDrafter struct {
 	seenEmbs  [][]float32
 	seenHids  [][]float32
 	nextDraft int
+	err       error
 }
 
 func (d *recordingMTPDrafter) Reset()             { d.pos = 0 }
@@ -415,20 +418,33 @@ func (d *recordingMTPDrafter) StepArgmax(embs, hids [][]float32, startPos int) (
 	d.lastStart = startPos
 	d.seenEmbs = append(d.seenEmbs[:0], embs...)
 	d.seenHids = append(d.seenHids[:0], hids...)
+	if d.err != nil {
+		return 0, d.err
+	}
 	d.pos = startPos + len(embs)
 	return d.nextDraft, nil
 }
 
 type recordingBlockDrafter struct {
-	fuseCalls  []int
-	extendRows int
+	fuseCalls    []int
+	extendRows   int
+	failOnCall   int // 1-based FuseContext call to fail
+	failOnExtend int // 1-based ExtendContext call to fail
+	extendCalls  int
 }
 
 func (d *recordingBlockDrafter) FuseContext(rows [][]float32) ([][]float32, error) {
 	d.fuseCalls = append(d.fuseCalls, len(rows))
+	if d.failOnCall > 0 && len(d.fuseCalls) == d.failOnCall {
+		return nil, errors.New("injected fuse error")
+	}
 	return rows, nil
 }
 func (d *recordingBlockDrafter) ExtendContext(fused [][]float32) error {
+	d.extendCalls++
+	if d.failOnExtend > 0 && d.extendCalls == d.failOnExtend {
+		return errors.New("injected extend error")
+	}
 	d.extendRows += len(fused)
 	return nil
 }
@@ -521,11 +537,141 @@ func TestDeferredSync_MTPAndDFlashParityAndOverflow(t *testing.T) {
 			t.Fatalf("overflow FlushDFlash: needReset=%v err=%v", needReset, err)
 		}
 	})
+
+	t.Run("FlushMTP and FlushDFlash mark overflow on error and report partial DFlash progress", func(t *testing.T) {
+		ds := NewDeferredSync(8, BlockSpecFuseRows*2)
+		ds.EnqueueMTP(10, []float32{1, 2})
+		rdErr := &recordingMTPDrafter{pos: 3, err: resident.ErrMTPSpanLimit}
+		_, flushed, needReset, err := ds.FlushMTP(rdErr, func(int) []float32 { return []float32{0} })
+		if !errors.Is(err, resident.ErrMTPSpanLimit) || flushed != 0 || needReset {
+			t.Fatalf("FlushMTP err: flushed=%d needReset=%v err=%v", flushed, needReset, err)
+		}
+		if !ds.MTPOverflowed() || ds.MTPLen() != 0 {
+			t.Fatalf("FlushMTP error did not mark overflow: overflow=%v len=%d", ds.MTPOverflowed(), ds.MTPLen())
+		}
+
+		// Second chunk failure in FlushDFlash returns first chunk's committed row count and marks overflow.
+		rows := make([][]float32, BlockSpecFuseRows+7)
+		for i := range rows {
+			rows[i] = []float32{float32(i)}
+		}
+		ds.EnqueueDFlash(rows)
+		bdErr := &recordingBlockDrafter{failOnCall: 2}
+		flushed, needReset, err = ds.FlushDFlash(bdErr)
+		if err == nil || flushed != BlockSpecFuseRows || needReset {
+			t.Fatalf("partial FlushDFlash: flushed=%d needReset=%v err=%v, want %d/false/err", flushed, needReset, err, BlockSpecFuseRows)
+		}
+		if !ds.DFlashOverflowed() || ds.DFlashLen() != 0 {
+			t.Fatalf("partial FlushDFlash did not mark overflow: overflow=%v len=%d", ds.DFlashOverflowed(), ds.DFlashLen())
+		}
+
+		// ExtendContext failure on first chunk reports 0 extended and marks overflow.
+		ds.ResetDFlash()
+		ds.EnqueueDFlash(rows[:3])
+		bdExtErr := &recordingBlockDrafter{failOnExtend: 1}
+		flushed, _, err = ds.FlushDFlash(bdExtErr)
+		if err == nil || flushed != 0 || !ds.DFlashOverflowed() {
+			t.Fatalf("ExtendContext err: flushed=%d overflow=%v err=%v", flushed, ds.DFlashOverflowed(), err)
+		}
+	})
 }
 
-// oracleMTPHost serves a deterministic token sequence by target position regardless of whether
-// the caller uses FastGreedy, PrefillLastNArgmax, or VerifyLastNArgmax, advancing a fake clock
-// by configurable latencies per pass type.
+func TestAdaptivePolicy_SanitizationZeroTokensAndDFlashReset(t *testing.T) {
+	t.Run("NaN Inf zero and negative durations and config floats never poison state", func(t *testing.T) {
+		p := NewAdaptivePolicy(AdaptivePolicyConfig{
+			HasMTP:                true,
+			MTPSwitchRatio:        math.NaN(),
+			MTPRecoverRatio:       math.Inf(1),
+			DFlashSwitchRatio:     math.Inf(-1),
+			DFlashCodeSwitchRatio: math.NaN(),
+			DFlashStepRatioPrior:  math.NaN(),
+			Initial: &AdaptiveCalibration{
+				Calibrated: true,
+				L1StepSecs: math.NaN(),
+				Mode:       SpecModePlain,
+			},
+		})
+		if p.Mode() != SpecModeMTP {
+			t.Fatalf("NaN Initial.L1StepSecs should be rejected, got mode=%v", p.Mode())
+		}
+		for _, dt := range []float64{0, -0.05, math.NaN(), math.Inf(1), math.Inf(-1)} {
+			p.ObserveMTP([]int{1, 2}, dt)
+		}
+		for range 4 {
+			p.ObserveMTP([]int{1, 2}, 0.01)
+		}
+		for _, dt := range []float64{0, -0.01, math.NaN(), math.Inf(1), math.Inf(-1), 0.01} {
+			p.ObservePlain([]int{3}, dt)
+		}
+		st := p.Stats()
+		if math.IsNaN(st.CalibratedL1TPS) || math.IsInf(st.CalibratedL1TPS, 0) ||
+			math.IsNaN(st.LastMTPTPS) || math.IsInf(st.LastMTPTPS, 0) {
+			t.Fatalf("non-finite rates leaked into stats: %+v", st)
+		}
+
+		// Also verify DFlash with non-finite durations stays finite.
+		df := NewAdaptivePolicy(AdaptivePolicyConfig{HasDFlash: true, HasMTP: true})
+		for _, dt := range []float64{0, -1, math.NaN(), math.Inf(1), math.Inf(-1), 0.02} {
+			df.ObserveDFlash([]int{1, 2, 3}, dt)
+		}
+		if math.IsNaN(df.dfWinSecs) || math.IsInf(df.dfWinSecs, 0) {
+			t.Fatalf("dfWinSecs poisoned: %v", df.dfWinSecs)
+		}
+	})
+
+	t.Run("zero-valued AdaptiveTokens never triggers on token id 0", func(t *testing.T) {
+		p := NewAdaptivePolicy(AdaptivePolicyConfig{HasDFlash: true, HasMTP: true})
+		p.SeedPromptContext([]int{0, 0}, 0)
+		if p.Mode() != SpecModeDFlash || p.inToolCall || p.inThink || p.inCodeFence {
+			t.Fatalf("zero tokens mutated state at seed: mode=%v tool=%v think=%v code=%v", p.Mode(), p.inToolCall, p.inThink, p.inCodeFence)
+		}
+		if p.ObserveLookup([]int{0}) || p.Mode() != SpecModeDFlash {
+			t.Fatalf("ObserveLookup(0) fired with empty AdaptiveTokens")
+		}
+		if p.ObserveDFlash([]int{0, 0, 0, 0}, 0.02) || p.Mode() != SpecModeDFlash {
+			t.Fatalf("ObserveDFlash(0) fired with empty AdaptiveTokens")
+		}
+		p.switchFromDFlash(false)
+		if p.ObserveMTP([]int{0, 0}, 0.02) || p.Mode() != SpecModeMTP {
+			t.Fatalf("ObserveMTP(0) fired with empty AdaptiveTokens")
+		}
+		if p.inToolCall || p.inThink || p.inCodeFence {
+			t.Fatalf("token 0 toggled flags: tool=%v think=%v code=%v", p.inToolCall, p.inThink, p.inCodeFence)
+		}
+	})
+
+	t.Run("DFlash transitions reset MTP window and doubleClamped avoids int overflow", func(t *testing.T) {
+		p := NewAdaptivePolicy(AdaptivePolicyConfig{
+			HasDFlash:       true,
+			HasMTP:          true,
+			EnableL1Gate:    true,
+			MTPWarmupRounds: 4,
+			Tokens:          testAdaptiveTokens,
+		})
+		p.switchFromDFlash(false)
+		// Accumulate 3 warmup MTP rounds and then jump to DFlash on </think>.
+		for range 3 {
+			p.ObserveMTP([]int{1, 2}, 0.02)
+		}
+		if !p.ObserveMTP([]int{testAdaptiveTokens.ThinkClose}, 0.02) || p.Mode() != SpecModeDFlash {
+			t.Fatal("expected </think> to switch to DFlash")
+		}
+		if p.mtpWinRounds != 0 || p.mtpLowStreak != 0 {
+			t.Fatalf("switchToDFlash left stale MTP window: rounds=%d streak=%d", p.mtpWinRounds, p.mtpLowStreak)
+		}
+		p.mtpWinRounds, p.mtpLowStreak = 5, 1
+		p.switchFromDFlash(false)
+		if p.mtpWinRounds != 0 || p.mtpLowStreak != 0 {
+			t.Fatalf("switchFromDFlash left stale MTP window: rounds=%d streak=%d", p.mtpWinRounds, p.mtpLowStreak)
+		}
+		if got := doubleClamped(math.MaxInt-1, 16, math.MaxInt); got != math.MaxInt {
+			t.Fatalf("doubleClamped overflowed: got %d, want %d", got, math.MaxInt)
+		}
+	})
+}
+
+// oracleMTPHost serves a deterministic token sequence by target position while strictly enforcing
+// sequential positions, exact fed tokens, and FlushFold invariants before any non-verify forward.
 type oracleMTPHost struct {
 	resident.RuntimeSubsystem
 	clk         *fakeClock
@@ -535,11 +681,14 @@ type oracleMTPHost struct {
 	verifyDelay time.Duration
 	singleDelay time.Duration
 	capRows     int
+	nextPos     int
+	expectedTok int
 	marked      bool
 	flushes     int
 	drops       int
 	fastCalls   int
 	verifyCalls int
+	reenterRows int
 }
 
 func (h *oracleMTPHost) SetBatchedCapture([]int) error { return nil }
@@ -554,17 +703,39 @@ func (h *oracleMTPHost) tokAt(pos int) int {
 	return h.oracle[idx]
 }
 func (h *oracleMTPHost) PrefillLastNArgmax(embs [][]float32, startPos int) ([]int, error) {
+	if h.marked {
+		return nil, fmt.Errorf("PrefillLastNArgmax called with unflushed fold at pos %d", startPos)
+	}
 	h.capRows = len(embs)
-	if len(embs) == 1 {
-		h.clk.Advance(h.singleDelay)
+	if startPos == 0 {
+		h.nextPos = len(embs)
+	} else {
+		if startPos != h.nextPos {
+			return nil, fmt.Errorf("PrefillLastNArgmax startPos=%d != nextPos=%d", startPos, h.nextPos)
+		}
+		if len(embs) == 1 && int(embs[0][0]) != h.expectedTok {
+			return nil, fmt.Errorf("PrefillLastNArgmax fed tok=%d != expected=%d at pos %d", int(embs[0][0]), h.expectedTok, startPos)
+		}
+		h.nextPos += len(embs)
+		if len(embs) == 1 {
+			h.reenterRows++
+			h.clk.Advance(h.singleDelay)
+		}
 	}
 	out := make([]int, len(embs))
 	for i := range embs {
 		out[i] = h.tokAt(startPos + i)
 	}
+	h.expectedTok = out[len(out)-1]
 	return out, nil
 }
 func (h *oracleMTPHost) VerifyLastNArgmax(embs [][]float32, startPos int) ([]int, error) {
+	if startPos != h.nextPos {
+		return nil, fmt.Errorf("VerifyLastNArgmax startPos=%d != nextPos=%d", startPos, h.nextPos)
+	}
+	if int(embs[0][0]) != h.expectedTok {
+		return nil, fmt.Errorf("VerifyLastNArgmax fed row0 tok=%d != expected=%d at pos %d", int(embs[0][0]), h.expectedTok, startPos)
+	}
 	h.capRows = len(embs)
 	h.verifyCalls++
 	h.marked = false
@@ -575,7 +746,29 @@ func (h *oracleMTPHost) VerifyLastNArgmax(embs [][]float32, startPos int) ([]int
 	}
 	return out, nil
 }
-func (h *oracleMTPHost) FoldVerified(int) error { h.marked = true; return nil }
+func (h *oracleMTPHost) FastStep(emb []float32, pos int) (int, error) {
+	if h.marked {
+		return 0, fmt.Errorf("FastGreedy called with unflushed fold at pos %d", pos)
+	}
+	if pos != h.nextPos {
+		return 0, fmt.Errorf("FastGreedy pos=%d != nextPos=%d", pos, h.nextPos)
+	}
+	if int(emb[0]) != h.expectedTok {
+		return 0, fmt.Errorf("FastGreedy fed tok=%d != expected=%d at pos %d", int(emb[0]), h.expectedTok, pos)
+	}
+	h.fastCalls++
+	h.clk.Advance(h.singleDelay)
+	next := h.tokAt(pos)
+	h.nextPos++
+	h.expectedTok = next
+	return next, nil
+}
+func (h *oracleMTPHost) FoldVerified(n int) error {
+	h.marked = true
+	h.nextPos += n
+	h.expectedTok = h.tokAt(h.nextPos - 1)
+	return nil
+}
 func (h *oracleMTPHost) FlushFold() error {
 	if h.marked {
 		h.flushes++
@@ -637,12 +830,8 @@ func TestRunMTPSpec_AdaptiveTransitionsAndBitExactness(t *testing.T) {
 				}
 				return ids[len(ids)-1], nil
 			},
-			CanFastGreedy: true,
-			FastGreedy: func(_ []float32, pos int) (int, error) {
-				host.fastCalls++
-				clk.Advance(host.singleDelay)
-				return host.tokAt(pos), nil
-			},
+			CanFastGreedy:  true,
+			FastGreedy:     host.FastStep,
 			CtxCap:         func() int { return 512 },
 			AdaptiveConfig: cfg,
 		}
@@ -674,6 +863,9 @@ func TestRunMTPSpec_AdaptiveTransitionsAndBitExactness(t *testing.T) {
 		}
 		if rd.resets == 0 {
 			t.Fatal("expected MTP Reset on Plain -> MTP reprobe")
+		}
+		if host.flushes == 0 {
+			t.Fatal("expected FlushFold on MTP -> Plain transitions")
 		}
 	})
 
@@ -797,4 +989,195 @@ func (m *matchingDrafter) StepArgmax(embs, hids [][]float32, startPos int) (int,
 	}
 	// oracle[i] = 100 + i, so the token following curTok encoded in the last row's emb[0] is curTok+1.
 	return int(embs[len(embs)-1][0]) + 1, nil
+}
+
+func makeOracleEnv(host *oracleMTPHost, rd resident.MTPDrafter, maxToks, ctxCap int, eos map[int]bool, cfg *AdaptivePolicyConfig) MTPSpecEnv {
+	return MTPSpecEnv{
+		Host: host, RD: rd, Fold: host, HiddenDim: host.hidden, MaxTokens: maxToks, EOS: eos,
+		Embed: func(id int) []float32 {
+			v := make([]float32, host.hidden)
+			v[0] = float32(id)
+			return v
+		},
+		SeedAnchor: func(embs [][]float32, pos int) (int, error) {
+			ids, err := host.PrefillLastNArgmax(embs, pos)
+			if err != nil {
+				return 0, err
+			}
+			return ids[len(ids)-1], nil
+		},
+		CanFastGreedy:  true,
+		FastGreedy:     host.FastStep,
+		CtxCap:         func() int { return ctxCap },
+		AdaptiveConfig: cfg,
+	}
+}
+
+func TestRunMTPSpec_AdaptiveEdgeCasesAndMTPSpecEndToEnd(t *testing.T) {
+	prompt := []int{1, 2, 3, 4}
+	oracle := make([]int, 160)
+	for i := range oracle {
+		oracle[i] = 100 + i
+	}
+
+	t.Run("multi-transition Plain->MTP->Plain->MTP and HasDFlash forced off", func(t *testing.T) {
+		clk := newFakeClock()
+		// Alternate slow/fast verify delay so the loop transitions MTP -> Plain -> MTP -> Plain -> MTP.
+		host := &oracleMTPHost{clk: clk, hidden: 8, promptLen: len(prompt), oracle: oracle, verifyDelay: 18 * time.Millisecond, singleDelay: 10 * time.Millisecond}
+		rd := &matchingDrafter{timedOracleDrafter: &timedOracleDrafter{clk: clk, delay: 2 * time.Millisecond}}
+		// Passing HasDFlash=true must be forced off by RunMTPSpec so L=1 self-gating still runs.
+		env := makeOracleEnv(host, rd, 70, 512, nil, &AdaptivePolicyConfig{
+			HasDFlash:         true,
+			Now:               clk.Now,
+			MTPWarmupRounds:   2,
+			MTPEvalRounds:     2,
+			MTPReprobeRounds:  2,
+			CalibrateL1Tokens: 2,
+			MTPLowStreak:      1,
+			PlainReprobeMin:   4,
+		})
+		// First 2 warmup rounds slow (20ms/2tok=100 vs 100, actually make reject? Use 24ms -> 83 tok/s),
+		// then fast on reprobe 1 (12ms -> 166 tok/s), then slow again (24ms), then fast on reprobe 2.
+		host.verifyDelay = 22 * time.Millisecond
+		env.OnRound = func(int) {
+			switch host.verifyCalls {
+			case 2:
+				host.verifyDelay = 10 * time.Millisecond
+			case 4:
+				host.verifyDelay = 22 * time.Millisecond
+			case 6:
+				host.verifyDelay = 10 * time.Millisecond
+			}
+		}
+		out, st, _, completed, err := RunMTPSpec(context.Background(), env, prompt)
+		if err != nil || !completed {
+			t.Fatalf("multi-transition: completed=%v err=%v", completed, err)
+		}
+		if !slices.Equal(out, oracle[:70]) {
+			t.Fatalf("multi-transition token divergence")
+		}
+		if st.SwitchesToPlain < 2 || st.Reprobes < 2 || host.flushes < 2 {
+			t.Fatalf("expected >=2 step-downs, reprobes, and flushes, got stats=%+v flushes=%d", st, host.flushes)
+		}
+	})
+
+	t.Run("ctx cancel and Emit stop during plain mode and before reenterMTP", func(t *testing.T) {
+		clk := newFakeClock()
+		host := &oracleMTPHost{clk: clk, hidden: 8, promptLen: len(prompt), oracle: oracle, verifyDelay: 18 * time.Millisecond, singleDelay: 10 * time.Millisecond}
+		rd := &timedOracleDrafter{clk: clk, delay: 5 * time.Millisecond}
+		ctx, cancel := context.WithCancel(context.Background())
+		prior := AdaptiveCalibration{Calibrated: true, L1StepSecs: 0.010, Mode: SpecModePlain, PlainReprobeInterval: 4, PromptLen: len(prompt)}
+		emitted := 0
+		env := makeOracleEnv(host, rd, 40, 512, nil, &AdaptivePolicyConfig{Now: clk.Now, Initial: &prior})
+		// Cancel right on the 4th plain token (triggers ObservePlain->SpecModeMTP): ctx.Err() must block reenterMTP.
+		env.Emit = func(ids []int) bool {
+			emitted += len(ids)
+			if emitted == 5 { // seed + 4 plain
+				cancel()
+			}
+			return true
+		}
+		_, _, _, completed, err := RunMTPSpec(ctx, env, prompt)
+		if !errors.Is(err, context.Canceled) || completed {
+			t.Fatalf("cancel before reenterMTP: completed=%v err=%v, want false/context.Canceled", completed, err)
+		}
+		if host.reenterRows != 0 {
+			t.Fatalf("reenterMTP ran after ctx cancel: reenterRows=%d", host.reenterRows)
+		}
+
+		// Emit returning false inside reenterMTP stops cleanly with completed=false.
+		clk2 := newFakeClock()
+		host2 := &oracleMTPHost{clk: clk2, hidden: 8, promptLen: len(prompt), oracle: oracle, verifyDelay: 18 * time.Millisecond, singleDelay: 10 * time.Millisecond}
+		rd2 := &timedOracleDrafter{clk: clk2, delay: 5 * time.Millisecond}
+		emitted2 := 0
+		env2 := makeOracleEnv(host2, rd2, 40, 512, nil, &AdaptivePolicyConfig{Now: clk2.Now, Initial: &prior})
+		env2.Emit = func(ids []int) bool {
+			emitted2 += len(ids)
+			return emitted2 < 6 // stops on reenterMTP's emitted token (seed + 4 plain + 1 reenter)
+		}
+		out2, _, _, completed2, err2 := RunMTPSpec(context.Background(), env2, prompt)
+		if err2 != nil || completed2 || !slices.Equal(out2, oracle[:6]) {
+			t.Fatalf("Emit stop in reenterMTP: len=%d completed=%v err=%v", len(out2), completed2, err2)
+		}
+	})
+
+	t.Run("ctxCap boundary and EOS on reenterMTP transition token", func(t *testing.T) {
+		clk := newFakeClock()
+		host := &oracleMTPHost{clk: clk, hidden: 8, promptLen: len(prompt), oracle: oracle, verifyDelay: 18 * time.Millisecond, singleDelay: 10 * time.Millisecond}
+		rd := &timedOracleDrafter{clk: clk, delay: 5 * time.Millisecond}
+		prior := AdaptiveCalibration{Calibrated: true, L1StepSecs: 0.010, Mode: SpecModePlain, PlainReprobeInterval: 4, PromptLen: len(prompt)}
+		// prompt(4) + 4 plain + 1 reenter = pos 9; ctxCap=10 -> pos+2=11 > ctxCap so reenterMTP skips StepArgmax and finishPlain emits last token.
+		env := makeOracleEnv(host, rd, 40, 10, nil, &AdaptivePolicyConfig{Now: clk.Now, Initial: &prior})
+		out, st, pos, completed, err := RunMTPSpec(context.Background(), env, prompt)
+		if err != nil || !completed || pos != 10 || !slices.Equal(out, oracle[:7]) {
+			t.Fatalf("ctxCap on reenterMTP: len=%d pos=%d completed=%v err=%v", len(out), pos, completed, err)
+		}
+		if rd.calls != 0 || st.Rounds != 0 {
+			t.Fatalf("expected reenterMTP to skip StepArgmax when pos+2>ctxCap: rd.calls=%d st=%+v", rd.calls, st)
+		}
+
+		// EOS right on reenterMTP's transition token (oracle[5]).
+		clk2 := newFakeClock()
+		host2 := &oracleMTPHost{clk: clk2, hidden: 8, promptLen: len(prompt), oracle: oracle, verifyDelay: 18 * time.Millisecond, singleDelay: 10 * time.Millisecond}
+		rd2 := &timedOracleDrafter{clk: clk2, delay: 5 * time.Millisecond}
+		env2 := makeOracleEnv(host2, rd2, 40, 512, map[int]bool{oracle[5]: true}, &AdaptivePolicyConfig{Now: clk2.Now, Initial: &prior})
+		out2, _, _, completed2, err2 := RunMTPSpec(context.Background(), env2, prompt)
+		if err2 != nil || !completed2 || !slices.Equal(out2, oracle[:5]) {
+			t.Fatalf("EOS on reenterMTP: out=%v completed=%v err=%v", out2, completed2, err2)
+		}
+	})
+
+	t.Run("MTPSpec.Generate end-to-end Commit, DropFold, and calibration prompt-shift invalidation", func(t *testing.T) {
+		clk := newFakeClock()
+		host := &oracleMTPHost{clk: clk, hidden: 8, promptLen: len(prompt), oracle: oracle, verifyDelay: 18 * time.Millisecond, singleDelay: 10 * time.Millisecond}
+		rd := &timedOracleDrafter{clk: clk, delay: 5 * time.Millisecond}
+		var committed []int
+		sp := NewMTPSpec(MTPSpecHost{
+			Host: host, Fold: host, RD: rd, Arch: &darch.Architecture{NumLayers: 4, HiddenDim: 8},
+			HasRecurrent: true, CtxCap: func() int { return 2048 },
+			Embed: func(id int) []float32 {
+				v := make([]float32, 8)
+				v[0] = float32(id)
+				return v
+			},
+			SeedAnchor: func(embs [][]float32, pos int) (int, error) {
+				ids, err := host.PrefillLastNArgmax(embs, pos)
+				if err != nil {
+					return 0, err
+				}
+				return ids[len(ids)-1], nil
+			},
+			CanFastGreedy: true,
+			FastGreedy:    host.FastStep,
+			Commit:        func(_, out []int, keep int) { committed = slices.Clone(out[:keep]) },
+		})
+
+		// Warmup calibration via Generate stores calibration and commits full output (including trailing token).
+		out, _, err := sp.Generate(context.Background(), prompt, MTPSpecOptions{MaxTokens: 25})
+		if err != nil || !slices.Equal(out, oracle[:25]) || !slices.Equal(committed, oracle[:25]) {
+			t.Fatalf("Generate 1: err=%v len(out)=%d len(committed)=%d", err, len(out), len(committed))
+		}
+		if host.marked {
+			t.Fatal("pending fold not flushed after completed Generate")
+		}
+		// Seed a cached calibration at promptLen=4 and verify loadCalibration hits at 100 and invalidates at 600 (> 4*2+512).
+		sp.storeCalibration(AdaptiveCalibration{Calibrated: true, L1StepSecs: 0.010, Mode: SpecModePlain, PlainReprobeInterval: 32, PromptLen: 4})
+		if sp.loadCalibration(100) == nil {
+			t.Fatal("expected loadCalibration hit at similar prompt length")
+		}
+		if sp.loadCalibration(600) != nil {
+			t.Fatal("expected loadCalibration invalidation after prompt-length regime shift")
+		}
+		// Early exit via Emit returning false must DropFold and not Commit.
+		committed = nil
+		emits := 0
+		_, _, err = sp.Generate(context.Background(), prompt, MTPSpecOptions{
+			MaxTokens:       20,
+			DisableAdaptive: true,
+			Emit:            func([]int) bool { emits++; return emits < 2 },
+		})
+		if err != nil || host.drops == 0 || host.marked || committed != nil {
+			t.Fatalf("early exit Generate: err=%v drops=%d marked=%v committed=%v", err, host.drops, host.marked, committed)
+		}
+	})
 }
