@@ -333,10 +333,11 @@ func ggufNeedsDirectLoad(src string) bool {
 // nativeGGUFDefault is the default load of a .gguf whose layers hold Q4_K tensors on CUDA: the file itself at --quant q4k,
 // with no sidecar .giw, instead of an int4 sidecar built first (docs/measurements/gap-cuda-gguf-vs-giw-2026-12-18). Metal
 // does the same only where the default quant already is q4k (activationSafeQuant); at int4 it keeps the sidecar, because q4k
-// decodes and reads prompts slower there (docs/measurements/gap-metal-gguf-vs-giw-2026-12-17). An explicit --quant, weight
-// streaming, --native-dense, --native-experts and the CPU keep their own route. Where the fit guard would refuse the direct
-// load and not the sidecar's, the load keeps its sidecar (sidecarFitsInstead). It returns the quant and -direct-load the
-// load should use, and a note saying which of the two it chose.
+// decodes and reads prompts slower there (docs/measurements/gap-metal-gguf-vs-giw-2026-12-17). So does CUDA for a file with
+// projection rows that Q4_K's blocks do not divide: at q4k those load as int8, which has no tensor-core prefill there, so int4
+// is faster at both. An explicit --quant, weight streaming, --native-dense, --native-experts and the CPU keep their own route.
+// Where the fit guard would refuse the direct load and not the sidecar's, the load keeps its sidecar (sidecarFitsInstead). It
+// returns the quant and -direct-load the load should use, and a note saying which of the two it chose.
 func nativeGGUFDefault(src string, opts decoder.Options, explicitQuant string, directLoad bool) (string, bool, string) {
 	switch {
 	case directLoad, explicitQuant != "", !strings.HasSuffix(src, ".gguf"),
@@ -346,8 +347,16 @@ func nativeGGUFDefault(src string, opts decoder.Options, explicitQuant string, d
 		opts.StreamWeights, opts.NativeDense:
 		return opts.Quant, directLoad, ""
 	}
-	if decoder.NativeExpertsFor(src, opts) || !ggufHasQ4K(src) { // NativeExperts is still the flag's default here
+	if decoder.NativeExpertsFor(src, opts) { // NativeExperts is still the flag's default here
 		return opts.Quant, directLoad, ""
+	}
+	hasQ4K, narrow := ggufQ4KRows(src)
+	if !hasQ4K {
+		return opts.Quant, directLoad, ""
+	}
+	if narrow > 0 && opts.Quant == "int4" {
+		return opts.Quant, directLoad, fmt.Sprintf("note: loading %s through its --quant int4 sidecar .giw: it has rows %d weights wide, which Q4_K's 256-weight blocks do not divide, and --quant q4k runs those as int8, slower on CUDA; --quant q4k loads the file without a sidecar",
+			filepath.Base(src), narrow)
 	}
 	if sidecarFitsInstead(src, opts) {
 		return opts.Quant, directLoad, fmt.Sprintf("note: loading %s through its --quant %s sidecar .giw: loading the file directly at --quant q4k needs more memory than is available now, and the sidecar's weights are mapped from disk",
@@ -376,22 +385,33 @@ func sidecarFitsInstead(src string, opts decoder.Options) bool {
 	return pre.HeaderErr == nil && pre.Refusal == nil
 }
 
-// ggufHasQ4K reports whether a layer tensor of the .gguf at src is stored as Q4_K.
-func ggufHasQ4K(src string) bool {
+// ggufQ4KRows reports whether a layer tensor of the .gguf at src is stored as Q4_K, and the row width of a dense layer
+// projection that Q4_K's 256-weight blocks do not divide, 0 when they divide every one.
+func ggufQ4KRows(src string) (hasQ4K bool, narrow int) {
 	g, err := decoder.OpenGGUFMmap(src)
 	if err != nil {
-		return false
+		return false, 0
 	}
 	defer g.Close()
 	for _, name := range g.Names() {
-		if !strings.HasPrefix(name, "blk.") {
+		layer, ok := strings.CutPrefix(name, "blk.")
+		if !ok {
 			continue
 		}
 		if _, _, ok, err := g.Q4KRaw(name); err == nil && ok {
-			return true
+			hasQ4K = true
+			continue
+		}
+		_, kind, _ := strings.Cut(layer, ".")
+		switch kind {
+		case "attn_q.weight", "attn_k.weight", "attn_v.weight", "attn_qkv.weight", "attn_output.weight",
+			"ffn_gate.weight", "ffn_up.weight", "ffn_down.weight":
+			if dims, ok := g.Dims(name); ok && len(dims) == 2 && dims[0]%256 != 0 {
+				narrow = dims[0]
+			}
 		}
 	}
-	return false
+	return hasQ4K, narrow
 }
 
 // Planned is the file a Load of a Request would open and the options it would open it with, resolved without fetching a

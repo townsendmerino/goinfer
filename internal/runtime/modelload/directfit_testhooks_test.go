@@ -24,6 +24,12 @@ func longQ4KSource(t *testing.T, arch string, ctx uint32) string {
 	if arch == "llama" {
 		write = decoder.WriteLlamaQ4KTinyGGUFForTest
 	}
+	return longSource(t, arch, ctx, write)
+}
+
+// longSource is longQ4KSource for any writer of a .gguf of arch.
+func longSource(t *testing.T, arch string, ctx uint32, write func(string) error) string {
+	t.Helper()
 	src := filepath.Join(t.TempDir(), arch+".gguf")
 	if err := write(src); err != nil {
 		t.Fatal(err)
@@ -119,7 +125,8 @@ func TestLoad_refusedDirectQ4KTakesTheSidecarThatFits(t *testing.T) {
 }
 
 // With memory to spare, a default load of a Q4_K .gguf opens the file itself on CUDA and builds the int4 sidecar on Metal,
-// where int4 decodes faster. A family whose safe default already is q4k opens the file on both.
+// where int4 decodes faster. A family whose safe default already is q4k opens the file on both. A file whose rows Q4_K's blocks do
+// not divide keeps the int4 sidecar on CUDA too, with a note naming the width.
 func TestPlan_defaultQ4KGGUFPerBackend(t *testing.T) {
 	if !prequant.DefaultToSidecar(false) {
 		t.Skip("the sidecar default is darwin and linux only")
@@ -133,9 +140,17 @@ func TestPlan_defaultQ4KGGUFPerBackend(t *testing.T) {
 		{"llama", "cuda", "q4k", false},
 		{"phi3", "metal", "q4k", false},
 		{"phi3", "cuda", "q4k", false},
+		{"narrow", "metal", "int4", true},
+		{"narrow", "cuda", "int4", true},
 	} {
 		t.Run(c.arch+"/"+c.backend, func(t *testing.T) {
-			src := longQ4KSource(t, c.arch, 4096)
+			narrow := c.arch == "narrow"
+			var src string
+			if narrow {
+				src = longSource(t, "llama", 4096, decoder.WriteNarrowQ4KTinyGGUFForTest)
+			} else {
+				src = longQ4KSource(t, c.arch, 4096)
+			}
 			p, err := Plan(Request{Spec: src, Opts: decoder.Options{Backend: c.backend, Quant: "int4", ResidentContext: 256,
 				NativeExperts: true, NativeExpertsDefault: true, EmbedInt4: true, EmbedInt4Default: true}})
 			if err != nil {
@@ -147,6 +162,10 @@ func TestPlan_defaultQ4KGGUFPerBackend(t *testing.T) {
 			}
 			if p.Opts.Quant != c.quant || p.Build != want {
 				t.Errorf("Plan loads at %s and builds %q, want %s and %q", p.Opts.Quant, p.Build, c.quant, want)
+			}
+			noted := slices.ContainsFunc(p.Notes, func(n string) bool { return strings.Contains(n, "128 weights wide") })
+			if noted != (narrow && c.backend == "cuda") {
+				t.Errorf("Plan's notes: %q; want the row width named only for the narrow file on CUDA", p.Notes)
 			}
 		})
 	}

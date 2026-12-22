@@ -153,7 +153,8 @@ func TestLoad_safetensorsDirGoesThroughSidecar(t *testing.T) {
 }
 
 // TestNativeGGUFDefault_onlyAQ4KGGUFOnAGPUAtTheDefaultQuant pins the default: a .gguf with Q4_K layers loads directly at
-// q4k on CUDA, and on Metal where the default quant already is q4k, when nothing asked otherwise. Every other load keeps its route.
+// q4k on CUDA where Q4_K's blocks fit its rows, and on Metal where the default quant already is q4k, when nothing asked otherwise.
+// Every other load keeps its route. The asset's hidden width is 896, which the blocks do not divide.
 func TestNativeGGUFDefault_onlyAQ4KGGUFOnAGPUAtTheDefaultQuant(t *testing.T) {
 	noQ4K := testpath.Testdata(t, "gemma1-tiny.gguf")
 	keep := []struct {
@@ -185,10 +186,17 @@ func TestNativeGGUFDefault_onlyAQ4KGGUFOnAGPUAtTheDefaultQuant(t *testing.T) {
 	if err != nil {
 		t.Skipf("no Q4_K_M .gguf for the positive case: %v", err)
 	}
-	for backend, quant := range map[string]string{"metal": "q4k", "cuda": "int4"} {
-		q, direct, msg := nativeGGUFDefault(src, decoder.Options{Backend: backend, Quant: quant}, "", false)
-		if q != "q4k" || !direct || msg == "" {
-			t.Errorf("%s, Q4_K_M .gguf at the default quant %s: got (%q, %v, %q), want q4k, direct, a note", backend, quant, q, direct, msg)
+	for _, c := range []struct {
+		backend, quant string
+		direct         bool
+	}{
+		{"metal", "q4k", true},
+		{"cuda", "q4k", true}, // the family's activation-safe default: int4 is not an option
+		{"cuda", "int4", false},
+	} {
+		q, direct, msg := nativeGGUFDefault(src, decoder.Options{Backend: c.backend, Quant: c.quant}, "", false)
+		if q != c.quant || direct != c.direct || msg == "" {
+			t.Errorf("%s, Q4_K_M .gguf at the default quant %s: got (%q, %v, %q), want %s, direct %v, a note", c.backend, c.quant, q, direct, msg, c.quant, c.direct)
 		}
 	}
 }
