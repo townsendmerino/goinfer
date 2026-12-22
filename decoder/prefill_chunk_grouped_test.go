@@ -182,10 +182,10 @@ func TestPrefillChunked_oneRowExactPassGrouped(t *testing.T) {
 			if passes != 2 {
 				t.Fatalf("the chunked arm ran %d batched passes, want 2 (the second one row)", passes)
 			}
-			// The grouped kernels take group 6 or 7 on amd64 and group 6 over f32 rows on arm64 (every cell's rows are f32 at
-			// the default KV precision): a zero count where they apply means the one-row pass never reached them.
+			// The grouped kernels take group 6 or 7 on arm64 and amd64: a zero count where they apply means the one-row pass
+			// never reached them.
 			group := c.nH / c.nKV
-			if want := cpuengine.AttnGroupedKernels && (group == 6 || (group == 7 && runtime.GOARCH == "amd64")); want && grouped == 0 {
+			if want := cpuengine.AttnGroupedKernels && (group == 6 || (group == 7 && (runtime.GOARCH == "amd64" || runtime.GOARCH == "arm64"))); want && grouped == 0 {
 				t.Errorf("group %d on %s: the one-row exact pass took no grouped kernel", group, runtime.GOARCH)
 			}
 			kd, first := kvDiff(cw, cc)

@@ -20,6 +20,7 @@ import (
 // pleID is the token id behind h for the embedding stage's PLE inputs (Gemma 4); an image row passes the pad id.
 func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Cache) ([]float32, error) {
 	arch, scr := m.W.Arch, cache.Scr
+	scr.syncDecodeWorkers()
 	if m.LayerPager != nil {
 		defer m.LayerPager.FinishLayers()
 	}
@@ -296,6 +297,11 @@ func projQKVToken(be Backend, scr *DecodeScratch, lw *darch.LayerWeights, x, q, 
 		scr.qkvOpsW4[2], _ = WMW4A8Op(&lw.VProj, v)
 		scr.WS.SetThreshold(Int4ParThreshold)
 		MatmulW4A8Batch(be, scr.WS, x, 1, lw.QProj.Cols(), group, scr.qkvOpsW4[:], lw.QProj.ActQuantGroup())
+	} else if IsCPUKQuant(&lw.QProj) && IsCPUKQuant(&lw.KProj) && IsCPUKQuant(&lw.VProj) {
+		scr.qkvOps[0] = linalg.BatchOp{W: &lw.QProj, Dst: q}
+		scr.qkvOps[1] = linalg.BatchOp{W: &lw.KProj, Dst: k}
+		scr.qkvOps[2] = linalg.BatchOp{W: &lw.VProj, Dst: v}
+		MatmulKQuantBatch(scr.WS, x, 1, scr.qkvOps[:])
 	} else {
 		scr.hq.Prepare(be, &lw.QProj, x, 1) // x is quantized once for the three
 		MatmulIntoPre(scr.WS, be, &lw.QProj, &scr.hq, x, q, 1)
