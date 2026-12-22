@@ -174,7 +174,7 @@ func decodeUE8M0Scales(st *safetensors.SafetensorsFile, sName string, sR, sC int
 		}
 		return out, nil
 	default:
-		return nil, fmt.Errorf("ue8m0 scale dtype %s unsupported (want U8, F8_E8M0, I32, U32, F32, BF16, or F16)", sT.DType)
+		return nil, fmt.Errorf("ue8m0 scale dtype %s unsupported (want unsigned 8-bit, packed 32-bit int, or float)", sT.DType)
 	}
 }
 
