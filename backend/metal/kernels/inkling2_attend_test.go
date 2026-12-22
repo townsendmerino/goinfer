@@ -1,6 +1,6 @@
 //go:build darwin
 
-package metal
+package kernels
 
 import (
 	"math"
@@ -16,7 +16,7 @@ func TestInkling2AttendI8_equalsF32OnTheSameKV(t *testing.T) {
 	if err != nil {
 		t.Skipf("no metal device: %v", err)
 	}
-	lib, err := d.CompileLibrary(inkling2Kernels, MSL3_1)
+	lib, err := d.CompileLibrary(Inkling2Kernels, MSL3_1)
 	if err != nil {
 		t.Fatal(err)
 	}
