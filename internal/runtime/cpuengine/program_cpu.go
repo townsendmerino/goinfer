@@ -6,7 +6,6 @@ import (
 
 	"github.com/townsendmerino/aikit/v2/linalg"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
-	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/inkling2"
 	"github.com/townsendmerino/goinfer/internal/runtime/normact"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
@@ -24,12 +23,7 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 	if m.LayerPager != nil {
 		defer m.LayerPager.FinishLayers()
 	}
-	pos, ink := cache.Pos(), inkling2.NewToken(arch)
-	var snVisits []archparts.SenseNovaVisit
-	var mhcRes [][]float32
-	if sn := arch.SenseNovaLoop; sn != nil {
-		snVisits = sn.Visits()
-	}
+	pos, ink, snTok := cache.Pos(), inkling2.NewToken(arch), newSenseNovaToken(arch)
 	var t attnTimer
 	var g4 *gemma4Token // Gemma 4's per-token state: its PLE inputs are computed from the embedding, before layer 0
 	if arch.Gemma4 != nil {
@@ -49,36 +43,10 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 			m.LayerPager.EnterLayer(l)
 		}
 		lw := &m.W.Layers[l]
-		if sn := arch.SenseNovaLoop; sn != nil && sn.MHCEnabled && l < len(snVisits) {
-			phys := snVisits[l].Phys
-			if sn.HasMHC(phys) {
-				if phys == sn.MHCStart {
-					mhcRes = make([][]float32, sn.MHCStreams)
-					for s := range mhcRes {
-						row := make([]float32, arch.HiddenDim)
-						copy(row, h)
-						mhcRes[s] = row
-					}
-				}
-				if err := m.walkSenseNovaMHCLayer(arch, lw, ops, mhcRes, l, pos, cache, scr); err != nil {
-					return nil, err
-				}
-				if phys == sn.MHCEnd-1 {
-					invS := float32(1.0 / float64(sn.MHCStreams))
-					for j := range arch.HiddenDim {
-						var sum float32
-						for s := range sn.MHCStreams {
-							sum += mhcRes[s][j]
-						}
-						h[j] = sum * invS
-					}
-					mhcRes = nil
-				}
-				if cache.Seams.SeamPlant != PlantCaptureEarly {
-					m.captureLayer(cache, l, h)
-				}
-				continue
-			}
+		if handled, err := m.walkSenseNovaVisit(arch, lw, ops, snTok, l, pos, h, cache, scr); err != nil {
+			return nil, err
+		} else if handled {
+			continue
 		}
 		var ld *LoRALayerDelta
 		if len(cache.LoRALayers) > l {

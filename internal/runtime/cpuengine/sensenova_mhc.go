@@ -132,6 +132,67 @@ func senseNovaMHCMerge(res [][]float32, branch, post, mix []float32) {
 	copy(res, next)
 }
 
+type senseNovaToken struct {
+	visits []archparts.SenseNovaVisit
+	mhcRes [][]float32
+}
+
+func newSenseNovaToken(arch *darch.Architecture) *senseNovaToken {
+	if arch.SenseNovaLoop == nil || !arch.SenseNovaLoop.MHCEnabled {
+		return nil
+	}
+	return &senseNovaToken{visits: arch.SenseNovaLoop.Visits()}
+}
+
+// walkSenseNovaVisit handles one SenseNova-Loop visit inside WalkToken when the visit's
+// physical layer carries mHC routers, returning handled=true when it executed the visit.
+func (m *Engine) walkSenseNovaVisit(
+	arch *darch.Architecture,
+	lw *darch.LayerWeights,
+	ops []op,
+	snTok *senseNovaToken,
+	l, pos int,
+	h []float32,
+	cache *Cache,
+	scr *DecodeScratch,
+) (bool, error) {
+	if snTok == nil || l >= len(snTok.visits) {
+		return false, nil
+	}
+	sn := arch.SenseNovaLoop
+	phys := snTok.visits[l].Phys
+	if !sn.HasMHC(phys) {
+		return false, nil
+	}
+	if phys == sn.MHCStart {
+		res := make([][]float32, sn.MHCStreams)
+		for s := range res {
+			row := make([]float32, arch.HiddenDim)
+			copy(row, h)
+			res[s] = row
+		}
+		snTok.mhcRes = res
+	}
+	if err := m.walkSenseNovaMHCLayer(arch, lw, ops, snTok.mhcRes, l, pos, cache, scr); err != nil {
+		return true, err
+	}
+	if phys == sn.MHCEnd-1 {
+		invS := float32(1.0 / float64(sn.MHCStreams))
+		for j := range arch.HiddenDim {
+			var sum float32
+			for s := range sn.MHCStreams {
+				sum += snTok.mhcRes[s][j]
+			}
+			h[j] = sum * invS
+		}
+		snTok.mhcRes = nil
+	}
+	if cache.Seams.SeamPlant != PlantCaptureEarly {
+		m.captureLayer(cache, l, h)
+	}
+	return true, nil
+}
+
 // walkSenseNovaMHCLayer executes one SenseNova-Loop mHC layer visit over the multi-stream residual mhcRes.
 func (m *Engine) walkSenseNovaMHCLayer(
 	arch *darch.Architecture,

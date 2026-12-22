@@ -211,23 +211,8 @@ func (b *stBuild) loadLayer(i int) error {
 	if err = b.loadBlockNorms(i, l); err != nil {
 		return err
 	}
-	if sn := arch.SenseNovaLoop; sn != nil && sn.HasMHC(i) {
-		outSize := sn.MHCRouterOutSize()
-		inSize := sn.MHCStreams * hd
-		var mhc archparts.SenseNovaMHCLayerWeights
-		if mhc.Attn.Weight, err = st.TensorF32(tn(i, "mhc_attn.weight"), outSize, inSize); err != nil {
-			return err
-		}
-		if mhc.Attn.Bias, err = st.TensorF32(tn(i, "mhc_attn.bias"), outSize); err != nil {
-			return err
-		}
-		if mhc.FFN.Weight, err = st.TensorF32(tn(i, "mhc_ffn.weight"), outSize, inSize); err != nil {
-			return err
-		}
-		if mhc.FFN.Bias, err = st.TensorF32(tn(i, "mhc_ffn.bias"), outSize); err != nil {
-			return err
-		}
-		l.SenseNovaMHC = &mhc
+	if err = b.loadSenseNovaMHC(i, l); err != nil {
+		return err
 	}
 	// Gemma 4 FFN: the dense gated MLP is always present (the parallel dense
 	// branch), plus — when enable_moe_block — the MoE sub-block (own router/
@@ -543,5 +528,29 @@ func (b *stBuild) loadBlockNorms(i int, l *darch.LayerWeights) error {
 			return err
 		}
 	}
+	return nil
+}
+
+func (b *stBuild) loadSenseNovaMHC(i int, l *darch.LayerWeights) error {
+	sn := b.arch.SenseNovaLoop
+	if sn == nil || !sn.HasMHC(i) {
+		return nil
+	}
+	outSize, inSize := sn.MHCRouterOutSize(), sn.MHCStreams*b.hd
+	var mhc archparts.SenseNovaMHCLayerWeights
+	var err error
+	if mhc.Attn.Weight, err = b.st.TensorF32(b.tn(i, "mhc_attn.weight"), outSize, inSize); err != nil {
+		return err
+	}
+	if mhc.Attn.Bias, err = b.st.TensorF32(b.tn(i, "mhc_attn.bias"), outSize); err != nil {
+		return err
+	}
+	if mhc.FFN.Weight, err = b.st.TensorF32(b.tn(i, "mhc_ffn.weight"), outSize, inSize); err != nil {
+		return err
+	}
+	if mhc.FFN.Bias, err = b.st.TensorF32(b.tn(i, "mhc_ffn.bias"), outSize); err != nil {
+		return err
+	}
+	l.SenseNovaMHC = &mhc
 	return nil
 }
