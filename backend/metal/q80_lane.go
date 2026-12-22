@@ -60,7 +60,7 @@ func hasNativeFP4Proj(m residentModel) bool {
 }
 
 // unsupportedNativeDenseProj names the first dense body projection held in a native low-bit GGUF kind without a Metal
-// dense kernel (anything other than NVFP4 or MXFP4, e.g. Q2_0, IQ1_S, IQ2_XXS/XS/S), or "" when none exists.
+// dense kernel (anything other than NVFP4 or MXFP4), or "" when none exists.
 func unsupportedNativeDenseProj(m residentModel) string {
 	w := m.Weights()
 	if w == nil {

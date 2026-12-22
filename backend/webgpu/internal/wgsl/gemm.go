@@ -491,7 +491,10 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_id) lid
 // lanes are taken in bit-reversed order, which is that tree's leaves from left to right, and a seven-level stack adds
 // each finished subtree to its sibling. Every output is then the single-row kernel's own additions in its own pairing,
 // so a row's output equals GemvW4A8ShaderWGSL's bit for bit.
-const MatmulTiledW4A8KernelWGSL = `
+//
+// The kernel is completed by a W4TiledForm: how a group's integer sum is computed (Sum4, dot4) and where the unfinished
+// subtrees wait. MatmulTiledW4A8 fills it in; every form does the same float additions in the same order.
+const matmulTiledW4A8KernelWGSL = `
 struct Dims { m: u32, kp: u32, n: u32, _pad: u32 };
 
 @group(0) @binding(0) var<storage, read>       aq:      array<u32>;  // [M, kp/4] packed int8
@@ -509,7 +512,7 @@ var<workgroup> As: array<u32, 520>;  // [BK words][LD]: As[w*LD + r]
 var<workgroup> Bs: array<u32, 520>;  // [BK words][LD]: Bs[w*LD + c], the nibbles unpacked to int8
 var<workgroup> Ss: array<f32, 64>;   // the group's scale for each of the tile's columns
 
-%s
+%[1]s
 
 // nib4 turns four nibbles (value + 8, in the low 16 bits) into four little-endian int8 bytes.
 fn nib4(x16: u32) -> u32 {
@@ -537,8 +540,7 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_id) lid
     let rowBase = wid.y * BM;
     let colBase = wid.x * BN;
     let t = lid.y * 16u + lid.x;
-    var st: array<vec4<f32>, 28>;   // [7 levels][4 row blocks]: finished subtrees waiting for their siblings
-    for (var leaf: u32 = 0u; leaf < 64u; leaf = leaf + 1u) {
+%[2]s    for (var leaf: u32 = 0u; leaf < 64u; leaf = leaf + 1u) {
         let lane = reverseBits(leaf) >> 26u;
         var f0 = vec4<f32>(0.0);
         var f1 = vec4<f32>(0.0);
@@ -580,10 +582,10 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_id) lid
                 Ss[t] = sc;
             }
             workgroupBarrier();
-            var i0 = vec4<i32>(0);
-            var i1 = vec4<i32>(0);
-            var i2 = vec4<i32>(0);
-            var i3 = vec4<i32>(0);
+            var i0 = Sum4();
+            var i1 = Sum4();
+            var i2 = Sum4();
+            var i3 = Sum4();
             for (var w: u32 = 0u; w < BK; w = w + 1u) {
                 let ab = w * LD + lid.y;
                 let bb = w * LD + lid.x;
@@ -595,10 +597,10 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_id) lid
                 let b1 = Bs[bb + 16u];
                 let b2 = Bs[bb + 32u];
                 let b3 = Bs[bb + 48u];
-                i0 = i0 + vec4<i32>(dot4(a0, b0), dot4(a0, b1), dot4(a0, b2), dot4(a0, b3));
-                i1 = i1 + vec4<i32>(dot4(a1, b0), dot4(a1, b1), dot4(a1, b2), dot4(a1, b3));
-                i2 = i2 + vec4<i32>(dot4(a2, b0), dot4(a2, b1), dot4(a2, b2), dot4(a2, b3));
-                i3 = i3 + vec4<i32>(dot4(a3, b0), dot4(a3, b1), dot4(a3, b2), dot4(a3, b3));
+                i0 = i0 + Sum4(dot4(a0, b0), dot4(a0, b1), dot4(a0, b2), dot4(a0, b3));
+                i1 = i1 + Sum4(dot4(a1, b0), dot4(a1, b1), dot4(a1, b2), dot4(a1, b3));
+                i2 = i2 + Sum4(dot4(a2, b0), dot4(a2, b1), dot4(a2, b2), dot4(a2, b3));
+                i3 = i3 + Sum4(dot4(a3, b0), dot4(a3, b1), dot4(a3, b2), dot4(a3, b3));
             }
             let s4 = vec4<f32>(Ss[lid.x], Ss[lid.x + 16u], Ss[lid.x + 32u], Ss[lid.x + 48u]);
             f0 = f0 + vec4<f32>(i0) * s4;
@@ -607,28 +609,12 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_id) lid
             f3 = f3 + vec4<f32>(i3) * s4;
             workgroupBarrier();
         }
-        // This lane is a finished leaf: add it to every finished sibling subtree of its own size, smallest first.
-        var cnt = leaf + 1u;
-        var lvl: u32 = 0u;
-        loop {
-            if ((cnt & 1u) != 0u) { break; }
-            f0 = st[lvl * 4u] + f0;
-            f1 = st[lvl * 4u + 1u] + f1;
-            f2 = st[lvl * 4u + 2u] + f2;
-            f3 = st[lvl * 4u + 3u] + f3;
-            lvl = lvl + 1u;
-            cnt = cnt >> 1u;
-        }
-        st[lvl * 4u] = f0;
-        st[lvl * 4u + 1u] = f1;
-        st[lvl * 4u + 2u] = f2;
-        st[lvl * 4u + 3u] = f3;
-    }
-    let col0 = colBase + lid.x;
-    store4(st[24], rowBase + lid.y,       col0);
-    store4(st[25], rowBase + lid.y + 16u, col0);
-    store4(st[26], rowBase + lid.y + 32u, col0);
-    store4(st[27], rowBase + lid.y + 48u, col0);
+%[3]s    }
+%[4]s    let col0 = colBase + lid.x;
+    store4(root0, rowBase + lid.y,       col0);
+    store4(root1, rowBase + lid.y + 16u, col0);
+    store4(root2, rowBase + lid.y + 32u, col0);
+    store4(root3, rowBase + lid.y + 48u, col0);
 }
 `
 
