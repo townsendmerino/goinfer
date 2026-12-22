@@ -6,6 +6,7 @@ import (
 	"math"
 	"math/rand"
 	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -190,6 +191,50 @@ func TestRingMirror_decodeBitIdenticalToTheCopyPath(t *testing.T) {
 						t.Fatalf("layer %d: %s", l, why)
 					}
 				}
+			}
+		})
+	}
+}
+
+// TestRingF16_decodeReadsStoredPrecision is the f16 half: decode reads an f16 ring at its stored precision, in place until the
+// window wraps and through an f16 copy after, with every logit equal to the hand-rounded f32 reference's. F16InPlaceReads counts
+// every layer of every token, and the ring gains no second copy.
+func TestRingF16_decodeReadsStoredPrecision(t *testing.T) {
+	for _, dir := range []string{"../testdata/gemma2-tiny", "testdata/laguna-xs2-tiny", "../testdata/flint-tiny"} {
+		t.Run(filepath.Base(dir), func(t *testing.T) {
+			f16, ref := f1Arms(f1Load(t, dir))
+			_, _, _, _, _, _, vocab := f16.Dims()
+			ids := f1IDs(52, vocab)
+			c := f16.NewCache(len(ids))
+			var got [][]float32
+			for _, id := range ids {
+				lg, err := f16.forward(id, c)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got = append(got, slices.Clone(lg))
+			}
+			if d := f1Diff(got, f1Decode(t, ref, ids)); d != 0 {
+				t.Errorf("reading the f16 ring at its stored precision changes %d logits", d)
+			}
+			rings := 0
+			for l, r := range c.c.Rings {
+				if r == nil {
+					continue
+				}
+				rings++
+				if r.Count <= r.W {
+					t.Fatalf("layer %d never wrapped (count %d, window %d), so the wrapped read was not exercised", l, r.Count, r.W)
+				}
+				if len(r.KH) != r.W*r.Stride {
+					t.Errorf("layer %d holds %d f16 elements, want one window's %d", l, len(r.KH), r.W*r.Stride)
+				}
+			}
+			if rings == 0 {
+				t.Fatal("no ring layer, so this proved nothing")
+			}
+			if want := int64(len(ids) * c.c.NumLayers); c.c.F16InPlaceReads != want {
+				t.Errorf("decode read f16 rows without widening %d times, want %d (every layer of every token)", c.c.F16InPlaceReads, want)
 			}
 		})
 	}

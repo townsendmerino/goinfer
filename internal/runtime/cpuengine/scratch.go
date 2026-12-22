@@ -39,6 +39,8 @@ type DecodeScratch struct {
 	// localK/localV assemble a local (ring) layer's [base, pos] read window for K=1 decode (resident ring history plus this token's
 	// K/V); at most W rows.
 	localK, localV []float32
+	// localKH/localVH are the same for a wrapped f16 ring window, kept at f16 (Cache.ringWindowF16).
+	localKH, localVH []uint16
 
 	WS        *linalg.Workspace // W8A8/W4A8 activation-quant scratch (zero-alloc Into/Batch)
 	qkvOps    [3]linalg.BatchOp // reused q/k/v batch ops
@@ -551,6 +553,14 @@ func (s *DecodeScratch) LocalBufs(n int) (lk, lv []float32) {
 		s.localV = make([]float32, g)
 	}
 	return s.localK[:n], s.localV[:n]
+}
+
+// localBufsF16 is LocalBufs at f16. A window wraps only once it is full, so the first request is already the largest.
+func (s *DecodeScratch) localBufsF16(n int) (lk, lv []uint16) {
+	if cap(s.localKH) < n {
+		s.localKH, s.localVH = make([]uint16, n), make([]uint16, n)
+	}
+	return s.localKH[:n], s.localVH[:n]
 }
 
 // HeadLogits returns n floats the cache owns for a batched pass's LM-head output, valid until the next batched prefill or
