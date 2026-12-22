@@ -46,7 +46,7 @@ func TestAttnFA_declinesGroupsAboveMaxG(t *testing.T) {
 	} {
 		r := &resident{
 			attnFAState: attnFAState{decodeAttnFA: true, attnFAPartial: d.NewBufferLen(1)}, nH: c.nH,
-			layers:   []residLayer{{geom: &attnGeom{hd: 128, nKV: c.nKV}}},
+			layers:   []residLayer{{geom: &attnGeom{nH: c.nH, hd: 128, nKV: c.nKV}}},
 			curNKeys: 2 * attnFADepthFloor,
 		}
 		if got := r.canUseAttnFA(0); got != c.want {
