@@ -14,6 +14,7 @@ import (
 // in full. This reflects the REAL field set (so a field added later cannot silently stop being checked) and requires
 // go doc's own text to name each one.
 func TestGoDoc_listsEveryFieldOfOptionsAndSamplingParams(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("no go toolchain")
 	}

@@ -239,3 +239,73 @@ func TestAttendGroupedHeads_wrongGroupSizeStaysUngrouped(t *testing.T) {
 		t.Fatalf("group=4 (!= attnGroupedNEONSize=%d): attnGroupedRuns advanced by %d, want 0", attnGroupedNEONSize, got)
 	}
 }
+
+// TestAttendGroupedHeads_f16AndGroup7 verifies that grouped GQA decode attention dispatches and stays bit-identical
+// to the ungrouped per-head path for binary16 KV caches (KVQF16, CPU --kv auto's default) across both G=6 and G=7.
+func TestAttendGroupedHeads_f16AndGroup7(t *testing.T) {
+	withGroupedKernels(t)
+	const nKeys, hd = 203, 64
+	for _, group := range []int{6, 7} {
+		arch := &darch.Architecture{
+			NumLayers:  1,
+			NumHeads:   group * 2,
+			NumKVHeads: 2,
+			HeadDim:    hd,
+			AttnScale:  1 / math.Sqrt(float64(hd)),
+		}
+		kvDim := arch.NumKVHeads * hd
+		cc := cpuengine.NewCacheForArch(arch, nKeys+1, false, true, nil)
+		rng := rand.New(rand.NewSource(int64(0x5130 + group)))
+		for range nKeys {
+			k, v := make([]float32, kvDim), make([]float32, kvDim)
+			for j := range k {
+				k[j] = float32(rng.NormFloat64()) * 0.1
+				v[j] = float32(rng.NormFloat64()) * 0.1
+			}
+			cc.Append(0, k, v)
+		}
+		q := make([]float32, arch.NumHeads*hd)
+		for i := range q {
+			q[i] = float32(rng.NormFloat64()) * 0.1
+		}
+		newPool := func(n int) []headWorkerScratch {
+			pool := make([]headWorkerScratch, n)
+			for i := range pool {
+				pool[i] = headWorkerScratch{
+					QH: make([]float32, hd), CH: make([]float32, hd),
+					Scores:      make([]float32, nKeys),
+					AvAcc:       make([]float64, hd),
+					GroupScores: make([]float32, nKeys*group),
+					GroupCtx:    make([]float32, hd*group),
+					GroupAvAcc:  make([]float64, hd*group),
+				}
+			}
+			pool[0].GroupScoresCombined = make([]float32, arch.NumKVHeads*group*nKeys)
+			return pool
+		}
+		rs := cc.RowStride(kvDim)
+		keysH, valsH := cc.KeysH[0][:nKeys*rs], cc.ValsH[0][:nKeys*rs]
+		qDim := arch.NumHeads * hd
+		ap := cpuengine.AttnParamsFor(arch, cc, true)
+		syncCPUHooks()
+
+		t.Setenv("GOINFER_ATTN_GROUPED", "0")
+		ungrouped := make([]float32, qDim)
+		cpuengine.AttendBatchedHeadsKV(q, ungrouped, nil, nil, keysH, valsH, rs, 0, cc, 0, nKeys-1, 1, ap, arch, true, newPool(1))
+
+		for _, workers := range []int{1, maxAttnWorkers} {
+			t.Setenv("GOINFER_ATTN_GROUPED", "1")
+			before := atomic.LoadInt64(&cpuengine.AttnGroupedRuns)
+			grouped := make([]float32, qDim)
+			cpuengine.AttendBatchedHeadsKV(q, grouped, nil, nil, keysH, valsH, rs, 0, cc, 0, nKeys-1, 1, ap, arch, true, newPool(workers))
+			if got := atomic.LoadInt64(&cpuengine.AttnGroupedRuns) - before; got != int64(arch.NumKVHeads) {
+				t.Fatalf("group=%d workers=%d f16: AttnGroupedRuns advanced by %d, want %d", group, workers, got, arch.NumKVHeads)
+			}
+			for i := range ungrouped {
+				if math.Float32bits(ungrouped[i]) != math.Float32bits(grouped[i]) {
+					t.Fatalf("group=%d workers=%d idx=%d: ungrouped %08x vs grouped %08x", group, workers, i, math.Float32bits(ungrouped[i]), math.Float32bits(grouped[i]))
+				}
+			}
+		}
+	}
+}

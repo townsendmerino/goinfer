@@ -144,27 +144,7 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
 					}
 				})
 			case opProjQKV:
-				x := reg(o.In)
-				if IsW8A8(&lw.QProj) && IsW8A8(&lw.KProj) && IsW8A8(&lw.VProj) {
-					qkvOps[0] = linalg.BatchOp{W: &lw.QProj, Dst: q}
-					qkvOps[1] = linalg.BatchOp{W: &lw.KProj, Dst: k}
-					qkvOps[2] = linalg.BatchOp{W: &lw.VProj, Dst: v}
-					MatmulW8A8Batch(be, ws, x, K, lw.QProj.Cols(), qkvOps[:], lw.QProj.ActQuantGroup())
-				} else {
-					hq.prepareWS(be, ws, &lw.QProj, x, K)
-					MatmulPreWS(be, ws, &lw.QProj, hq, x, q, K)
-					MatmulPreWS(be, ws, &lw.KProj, hq, x, k, K)
-					MatmulPreWS(be, ws, &lw.VProj, hq, x, v, K)
-				}
-				if o.Proj.Bias {
-					parallelRows(K, qDim+2*kvDim, func(lo, hi int) {
-						for i := lo; i < hi; i++ {
-							AddBias(row(q, i, qDim), lw.QBias)
-							AddBias(row(k, i, kvDim), lw.KBias)
-							AddBias(row(v, i, kvDim), lw.VBias)
-						}
-					})
-				}
+				walkBatchProjQKV(be, ws, hq, &qkvOps, lw, reg(o.In), q, k, v, K, qDim, kvDim, o.Proj)
 			case opQKNorm:
 				parallelRows(K, qDim+kvDim, func(lo, hi int) {
 					for i := lo; i < hi; i++ {
@@ -298,6 +278,43 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
 	return h, nil
 }
 
+// walkBatchProjQKV projects K rows of x into q, k and v with bias, fusing projections where all three share a batched
+// W8A8, W4A8 or K-quant kernel.
+func walkBatchProjQKV(be Backend, ws *linalg.Workspace, hq *W4A8Act, qkvOps *[3]linalg.BatchOp, lw *darch.LayerWeights, x, q, k, v []float32, K, qDim, kvDim int, p projParams) {
+	ws3 := [3]*linalg.WeightMat{&lw.QProj, &lw.KProj, &lw.VProj}
+	dst3 := [3][]float32{q, k, v}
+	if IsW8A8(&lw.QProj) && IsW8A8(&lw.KProj) && IsW8A8(&lw.VProj) {
+		qkvOps[0] = linalg.BatchOp{W: &lw.QProj, Dst: q}
+		qkvOps[1] = linalg.BatchOp{W: &lw.KProj, Dst: k}
+		qkvOps[2] = linalg.BatchOp{W: &lw.VProj, Dst: v}
+		MatmulW8A8Batch(be, ws, x, K, lw.QProj.Cols(), qkvOps[:], lw.QProj.ActQuantGroup())
+	} else if group, ag, ok := w4a8BatchFusedOps(qkvOps[:], ws3[:], dst3[:]); ok {
+		ws.SetThreshold(Int4ParThreshold)
+		MatmulW4A8Batch(be, ws, x, K, lw.QProj.Cols(), group, qkvOps[:], ag)
+		ws.SetThreshold(DefaultDecodeParallelThreshold)
+	} else if IsCPUKQuant(&lw.QProj) && IsCPUKQuant(&lw.KProj) && IsCPUKQuant(&lw.VProj) {
+		qkvOps[0] = linalg.BatchOp{W: &lw.QProj, Dst: q}
+		qkvOps[1] = linalg.BatchOp{W: &lw.KProj, Dst: k}
+		qkvOps[2] = linalg.BatchOp{W: &lw.VProj, Dst: v}
+		MatmulKQuantBatch(ws, x, K, qkvOps[:])
+		ws.SetThreshold(DefaultDecodeParallelThreshold)
+	} else {
+		hq.prepareWS(be, ws, &lw.QProj, x, K)
+		MatmulPreWS(be, ws, &lw.QProj, hq, x, q, K)
+		MatmulPreWS(be, ws, &lw.KProj, hq, x, k, K)
+		MatmulPreWS(be, ws, &lw.VProj, hq, x, v, K)
+	}
+	if p.Bias {
+		parallelRows(K, qDim+2*kvDim, func(lo, hi int) {
+			for i := lo; i < hi; i++ {
+				AddBias(q[i*qDim:i*qDim+qDim], lw.QBias)
+				AddBias(k[i*kvDim:i*kvDim+kvDim], lw.KBias)
+				AddBias(v[i*kvDim:i*kvDim+kvDim], lw.VBias)
+			}
+		})
+	}
+}
+
 // ffnBatch writes the feed-forward output of K rows of x into out. A MoE layer (gpt-oss's included) runs its experts per row (the
 // router picks per token) or expert-major in chunks, its buffers in the pass scratch; a dense layer runs gate/up at M=K.
 func (m *Engine) ffnBatch(p *ffnParams, x, out []float32, outReg opReg, lw *darch.LayerWeights, K int, ws *linalg.Workspace, hq *W4A8Act,
@@ -362,10 +379,21 @@ func (m *Engine) ffnBatch(p *ffnParams, x, out []float32, outReg opReg, lw *darc
 	case ffnNonGated:
 		return ErrNotImplemented // canBatchN keeps a non-gated family on the per-token walker
 	}
+	ws2 := [2]*linalg.WeightMat{&lw.GateProj, &lw.UpProj}
+	dst2 := [2][]float32{gate, up}
 	if IsW8A8(&lw.GateProj) && IsW8A8(&lw.UpProj) {
 		guOps[0] = linalg.BatchOp{W: &lw.GateProj, Dst: gate}
 		guOps[1] = linalg.BatchOp{W: &lw.UpProj, Dst: up}
 		MatmulW8A8Batch(be, ws, x, K, lw.GateProj.Cols(), guOps[:], lw.GateProj.ActQuantGroup())
+	} else if group, ag, ok := w4a8BatchFusedOps(guOps[:], ws2[:], dst2[:]); ok {
+		ws.SetThreshold(Int4ParThreshold)
+		MatmulW4A8Batch(be, ws, x, K, lw.GateProj.Cols(), group, guOps[:], ag)
+		ws.SetThreshold(DefaultDecodeParallelThreshold)
+	} else if IsCPUKQuant(&lw.GateProj) && IsCPUKQuant(&lw.UpProj) {
+		guOps[0] = linalg.BatchOp{W: &lw.GateProj, Dst: gate}
+		guOps[1] = linalg.BatchOp{W: &lw.UpProj, Dst: up}
+		MatmulKQuantBatch(ws, x, K, guOps[:])
+		ws.SetThreshold(DefaultDecodeParallelThreshold)
 	} else {
 		hq.prepareWS(be, ws, &lw.GateProj, x, K)
 		MatmulPreWS(be, ws, &lw.GateProj, hq, x, gate, K)
@@ -481,6 +509,11 @@ func (m *Engine) WalkMulti(prog *layerProgram, h []float32, caches []*Cache) ([]
 					MatmulW8A8Batch(be, &ws, x, B, lw.QProj.Cols(), qkvOps[:], lw.QProj.ActQuantGroup())
 				} else if group, ag, ok := W4A8FusedOps(qkvOps4[:], []*linalg.WeightMat{&lw.QProj, &lw.KProj, &lw.VProj}, [][]float32{q, k, v}); ok {
 					MatmulW4A8Batch(be, &ws4, x, B, lw.QProj.Cols(), group, qkvOps4[:], ag) // q‖k‖v in one fork/join
+				} else if IsCPUKQuant(&lw.QProj) && IsCPUKQuant(&lw.KProj) && IsCPUKQuant(&lw.VProj) {
+					qkvOps[0] = linalg.BatchOp{W: &lw.QProj, Dst: q}
+					qkvOps[1] = linalg.BatchOp{W: &lw.KProj, Dst: k}
+					qkvOps[2] = linalg.BatchOp{W: &lw.VProj, Dst: v}
+					MatmulKQuantBatch(&ws4, x, B, qkvOps[:])
 				} else {
 					hq.Prepare(be, &lw.QProj, x, B)
 					MatmulPre(be, &lw.QProj, &hq, x, q, B)
@@ -568,6 +601,10 @@ func (m *Engine) WalkMulti(prog *layerProgram, h []float32, caches []*Cache) ([]
 					MatmulW8A8Batch(be, &ws, x, B, lw.GateProj.Cols(), guOps[:], lw.GateProj.ActQuantGroup())
 				} else if group, ag, ok := W4A8FusedOps(guOps4[:], []*linalg.WeightMat{&lw.GateProj, &lw.UpProj}, [][]float32{gate, up}); ok {
 					MatmulW4A8Batch(be, &ws4, x, B, lw.GateProj.Cols(), group, guOps4[:], ag) // gate‖up in one fork/join
+				} else if IsCPUKQuant(&lw.GateProj) && IsCPUKQuant(&lw.UpProj) {
+					guOps[0] = linalg.BatchOp{W: &lw.GateProj, Dst: gate}
+					guOps[1] = linalg.BatchOp{W: &lw.UpProj, Dst: up}
+					MatmulKQuantBatch(&ws4, x, B, guOps[:])
 				} else {
 					hq.Prepare(be, &lw.GateProj, x, B)
 					MatmulPre(be, &lw.GateProj, &hq, x, gate, B)

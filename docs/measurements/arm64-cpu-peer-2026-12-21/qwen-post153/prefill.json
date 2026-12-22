@@ -1,0 +1,3079 @@
+{
+  "cache_check": [
+    {
+      "depth": 128,
+      "engine": "goinfer",
+      "model": "0.5B",
+      "repeat_over_new": 0.05113430462994994
+    },
+    {
+      "depth": 256,
+      "engine": "goinfer",
+      "model": "0.5B",
+      "repeat_over_new": 0.05113430462994994
+    },
+    {
+      "depth": 512,
+      "engine": "goinfer",
+      "model": "0.5B",
+      "repeat_over_new": 0.05113430462994994
+    },
+    {
+      "depth": 3900,
+      "engine": "goinfer",
+      "model": "0.5B",
+      "repeat_over_new": 0.05113430462994994
+    },
+    {
+      "depth": 128,
+      "engine": "llamacpp",
+      "model": "0.5B",
+      "repeat_over_new": 0.03455492047747703
+    },
+    {
+      "depth": 256,
+      "engine": "llamacpp",
+      "model": "0.5B",
+      "repeat_over_new": 0.03455492047747703
+    },
+    {
+      "depth": 512,
+      "engine": "llamacpp",
+      "model": "0.5B",
+      "repeat_over_new": 0.03455492047747703
+    },
+    {
+      "depth": 3900,
+      "engine": "llamacpp",
+      "model": "0.5B",
+      "repeat_over_new": 0.03455492047747703
+    }
+  ],
+  "cells": [
+    {
+      "calibrated_tokens": 129,
+      "depth": 128,
+      "goinfer": {
+        "cache_repeat_over_new": 0.05113430462994994,
+        "cache_speedup": 5.05,
+        "checkpoint": "/Users/francistownsend-merino/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+        "checkpoint_bytes": 491400064,
+        "cold_start_ms": 702.6,
+        "ctx": 4096,
+        "decode_path": "cpu (int4) [int4 layout: row4-only (down, embed, gate/up, lm_head, qkv)]",
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 9939,
+          "end": {
+            "available_mb": 9838,
+            "loadavg": [
+              4.87,
+              5,
+              4.47
+            ],
+            "reclaimable_mb": 10338,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86290.875,
+            "swapout_mb": 140099.515625
+          },
+          "fit_need_lower_bound": true,
+          "fit_need_mb": 468,
+          "fit_need_source": "file size",
+          "gate": {
+            "busy_pct": 7.5,
+            "kind": "instant",
+            "wait_s": 3.3
+          },
+          "gpu": null,
+          "loadavg": [
+            3.17,
+            4.78,
+            4.35
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 10439,
+          "swap_mb": 906.0625,
+          "swapin_mb": 86290.625,
+          "swapout_mb": 140099.515625,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 454.4,
+          "host_peak_mib_runs": [
+            93.7,
+            93.7,
+            93.7,
+            98.8,
+            98.8,
+            98.8,
+            108.5,
+            110.3,
+            110.8,
+            120,
+            120,
+            120.5,
+            127.1,
+            146.2,
+            165.9,
+            169.4,
+            169.4,
+            169.4,
+            294.5,
+            427.2,
+            436.8,
+            452.6,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4
+          ],
+          "host_procs": [
+            {
+              "name": "serve-cpu",
+              "peak_mib": 454.4,
+              "pid": 69485
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 175.4,
+          "speedup": 5.05,
+          "warm_ms": 34.7
+        },
+        "ngen": 1,
+        "prompt_tokens": 157,
+        "prompt_tokens_all": [
+          157,
+          157,
+          157,
+          157,
+          157,
+          157
+        ],
+        "quant": "int4",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 86.9,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 20.4,
+        "swap": {
+          "swap_base_mb": 906.0625,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 906.0625,
+          "swap_void": null,
+          "swapin_mb": 0.3,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 157,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 64 of the 129 calibrated prompt tokens",
+          "threshold": 64,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          174.5,
+          147.4,
+          145.6,
+          148.1,
+          144.3,
+          167.8
+        ],
+        "ttft_ms_median": 147.7,
+        "ttft_tok_s": 1062.6
+      },
+      "llamacpp": {
+        "cache_repeat_over_new": 0.03455492047747703,
+        "cache_speedup": 4.68,
+        "checkpoint": "/Users/francistownsend-merino/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+        "checkpoint_bytes": 491400064,
+        "cold_start_ms": 1263.2,
+        "ctx": 4096,
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 9777,
+          "end": {
+            "available_mb": 9707,
+            "loadavg": [
+              6,
+              5.27,
+              4.63
+            ],
+            "reclaimable_mb": 10207,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291,
+            "swapout_mb": 140099.515625
+          },
+          "fit_need_lower_bound": false,
+          "fit_need_mb": 389,
+          "fit_need_source": "fit banner",
+          "gate": {
+            "busy_pct": 15.1,
+            "kind": "instant",
+            "wait_s": 3.3
+          },
+          "gpu": null,
+          "loadavg": [
+            3.57,
+            4.67,
+            4.37
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 10277,
+          "swap_mb": 898.0625,
+          "swapin_mb": 86291,
+          "swapout_mb": 140099.515625,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 805,
+          "host_peak_mib_runs": [
+            373.2,
+            375.1,
+            376.8,
+            378.6,
+            380.4,
+            382.3,
+            395.9,
+            396.2,
+            396.2,
+            399.4,
+            404.1,
+            407.6,
+            429.5,
+            437.7,
+            444.3,
+            450.7,
+            457,
+            463.5,
+            474.3,
+            520.9,
+            567.4,
+            614,
+            660.6,
+            707.1,
+            753.6,
+            753.6,
+            755.3,
+            758,
+            758,
+            758,
+            805,
+            805,
+            805
+          ],
+          "host_procs": [
+            {
+              "name": "llama-server",
+              "peak_mib": 805,
+              "pid": 69688
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 205.4,
+          "speedup": 4.68,
+          "warm_ms": 43.9
+        },
+        "ngen": 1,
+        "prompt_tokens": 157,
+        "prompt_tokens_all": [
+          157,
+          157,
+          157,
+          157,
+          157,
+          157
+        ],
+        "quant": "Q4_K_M",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 106,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 70,
+        "swap": {
+          "swap_base_mb": 898.0625,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 898.0625,
+          "swap_void": null,
+          "swapin_mb": 0,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 157,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 64 of the 129 calibrated prompt tokens",
+          "threshold": 64,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          315.8,
+          188.1,
+          386.6,
+          294.2,
+          273.3,
+          236.8
+        ],
+        "ttft_ms_median": 283.8,
+        "ttft_tok_s": 553.3,
+        "void_starts": [
+          {
+            "available_mb": 9822,
+            "gpu": null,
+            "loadavg": [
+              4.56,
+              4.93,
+              4.45
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10322,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86290.875,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 4.56 above half of 8 cores"
+          }
+        ]
+      },
+      "model": "0.5B"
+    },
+    {
+      "calibrated_tokens": 259,
+      "depth": 256,
+      "goinfer": {
+        "cache_speedup": 5.05,
+        "checkpoint": "/Users/francistownsend-merino/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+        "checkpoint_bytes": 491400064,
+        "cold_start_ms": 702.6,
+        "ctx": 4096,
+        "decode_path": "cpu (int4) [int4 layout: row4-only (down, embed, gate/up, lm_head, qkv)]",
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 9939,
+          "end": {
+            "available_mb": 9838,
+            "loadavg": [
+              4.87,
+              5,
+              4.47
+            ],
+            "reclaimable_mb": 10338,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86290.875,
+            "swapout_mb": 140099.515625
+          },
+          "fit_need_lower_bound": true,
+          "fit_need_mb": 468,
+          "fit_need_source": "file size",
+          "gate": {
+            "busy_pct": 7.5,
+            "kind": "instant",
+            "wait_s": 3.3
+          },
+          "gpu": null,
+          "loadavg": [
+            3.17,
+            4.78,
+            4.35
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 10439,
+          "swap_mb": 906.0625,
+          "swapin_mb": 86290.625,
+          "swapout_mb": 140099.515625,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 454.4,
+          "host_peak_mib_runs": [
+            93.7,
+            93.7,
+            93.7,
+            98.8,
+            98.8,
+            98.8,
+            108.5,
+            110.3,
+            110.8,
+            120,
+            120,
+            120.5,
+            127.1,
+            146.2,
+            165.9,
+            169.4,
+            169.4,
+            169.4,
+            294.5,
+            427.2,
+            436.8,
+            452.6,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4
+          ],
+          "host_procs": [
+            {
+              "name": "serve-cpu",
+              "peak_mib": 454.4,
+              "pid": 69485
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 175.4,
+          "speedup": 5.05,
+          "warm_ms": 34.7
+        },
+        "ngen": 1,
+        "prompt_tokens": 287,
+        "prompt_tokens_all": [
+          287,
+          287,
+          287,
+          287,
+          287,
+          287
+        ],
+        "quant": "int4",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 86.9,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 3.7,
+        "swap": {
+          "swap_base_mb": 906.0625,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 906.0625,
+          "swap_void": null,
+          "swapin_mb": 0.3,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 287,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 129 of the 259 calibrated prompt tokens",
+          "threshold": 129,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          294.8,
+          287.3,
+          284.1,
+          292.5,
+          288.4,
+          289.2
+        ],
+        "ttft_ms_median": 288.8,
+        "ttft_tok_s": 993.8
+      },
+      "llamacpp": {
+        "cache_speedup": 4.68,
+        "checkpoint": "/Users/francistownsend-merino/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+        "checkpoint_bytes": 491400064,
+        "cold_start_ms": 1263.2,
+        "ctx": 4096,
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 9777,
+          "end": {
+            "available_mb": 9707,
+            "loadavg": [
+              6,
+              5.27,
+              4.63
+            ],
+            "reclaimable_mb": 10207,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291,
+            "swapout_mb": 140099.515625
+          },
+          "fit_need_lower_bound": false,
+          "fit_need_mb": 389,
+          "fit_need_source": "fit banner",
+          "gate": {
+            "busy_pct": 15.1,
+            "kind": "instant",
+            "wait_s": 3.3
+          },
+          "gpu": null,
+          "loadavg": [
+            3.57,
+            4.67,
+            4.37
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 10277,
+          "swap_mb": 898.0625,
+          "swapin_mb": 86291,
+          "swapout_mb": 140099.515625,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 805,
+          "host_peak_mib_runs": [
+            373.2,
+            375.1,
+            376.8,
+            378.6,
+            380.4,
+            382.3,
+            395.9,
+            396.2,
+            396.2,
+            399.4,
+            404.1,
+            407.6,
+            429.5,
+            437.7,
+            444.3,
+            450.7,
+            457,
+            463.5,
+            474.3,
+            520.9,
+            567.4,
+            614,
+            660.6,
+            707.1,
+            753.6,
+            753.6,
+            755.3,
+            758,
+            758,
+            758,
+            805,
+            805,
+            805
+          ],
+          "host_procs": [
+            {
+              "name": "llama-server",
+              "peak_mib": 805,
+              "pid": 69688
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 205.4,
+          "speedup": 4.68,
+          "warm_ms": 43.9
+        },
+        "ngen": 1,
+        "prompt_tokens": 287,
+        "prompt_tokens_all": [
+          287,
+          287,
+          287,
+          287,
+          287,
+          287
+        ],
+        "quant": "Q4_K_M",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 106,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 26.7,
+        "swap": {
+          "swap_base_mb": 898.0625,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 898.0625,
+          "swap_void": null,
+          "swapin_mb": 0,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 287,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 129 of the 259 calibrated prompt tokens",
+          "threshold": 129,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          380.7,
+          326.1,
+          342.4,
+          422.7,
+          375.9,
+          348.9
+        ],
+        "ttft_ms_median": 362.4,
+        "ttft_tok_s": 791.9,
+        "void_starts": [
+          {
+            "available_mb": 9822,
+            "gpu": null,
+            "loadavg": [
+              4.56,
+              4.93,
+              4.45
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10322,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86290.875,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 4.56 above half of 8 cores"
+          }
+        ]
+      },
+      "model": "0.5B"
+    },
+    {
+      "calibrated_tokens": 513,
+      "depth": 512,
+      "goinfer": {
+        "cache_speedup": 5.05,
+        "checkpoint": "/Users/francistownsend-merino/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+        "checkpoint_bytes": 491400064,
+        "cold_start_ms": 702.6,
+        "ctx": 4096,
+        "decode_path": "cpu (int4) [int4 layout: row4-only (down, embed, gate/up, lm_head, qkv)]",
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 9939,
+          "end": {
+            "available_mb": 9838,
+            "loadavg": [
+              4.87,
+              5,
+              4.47
+            ],
+            "reclaimable_mb": 10338,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86290.875,
+            "swapout_mb": 140099.515625
+          },
+          "fit_need_lower_bound": true,
+          "fit_need_mb": 468,
+          "fit_need_source": "file size",
+          "gate": {
+            "busy_pct": 7.5,
+            "kind": "instant",
+            "wait_s": 3.3
+          },
+          "gpu": null,
+          "loadavg": [
+            3.17,
+            4.78,
+            4.35
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 10439,
+          "swap_mb": 906.0625,
+          "swapin_mb": 86290.625,
+          "swapout_mb": 140099.515625,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 454.4,
+          "host_peak_mib_runs": [
+            93.7,
+            93.7,
+            93.7,
+            98.8,
+            98.8,
+            98.8,
+            108.5,
+            110.3,
+            110.8,
+            120,
+            120,
+            120.5,
+            127.1,
+            146.2,
+            165.9,
+            169.4,
+            169.4,
+            169.4,
+            294.5,
+            427.2,
+            436.8,
+            452.6,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4
+          ],
+          "host_procs": [
+            {
+              "name": "serve-cpu",
+              "peak_mib": 454.4,
+              "pid": 69485
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 175.4,
+          "speedup": 5.05,
+          "warm_ms": 34.7
+        },
+        "ngen": 1,
+        "prompt_tokens": 541,
+        "prompt_tokens_all": [
+          541,
+          541,
+          541,
+          541,
+          541,
+          541
+        ],
+        "quant": "int4",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 86.9,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 4.4,
+        "swap": {
+          "swap_base_mb": 906.0625,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 906.0625,
+          "swap_void": null,
+          "swapin_mb": 0.3,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 541,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens",
+          "threshold": 256,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          511.4,
+          501.3,
+          520.2,
+          497.9,
+          504.3,
+          500.1
+        ],
+        "ttft_ms_median": 502.8,
+        "ttft_tok_s": 1076
+      },
+      "llamacpp": {
+        "cache_speedup": 4.68,
+        "checkpoint": "/Users/francistownsend-merino/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+        "checkpoint_bytes": 491400064,
+        "cold_start_ms": 1263.2,
+        "ctx": 4096,
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 9777,
+          "end": {
+            "available_mb": 9707,
+            "loadavg": [
+              6,
+              5.27,
+              4.63
+            ],
+            "reclaimable_mb": 10207,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291,
+            "swapout_mb": 140099.515625
+          },
+          "fit_need_lower_bound": false,
+          "fit_need_mb": 389,
+          "fit_need_source": "fit banner",
+          "gate": {
+            "busy_pct": 15.1,
+            "kind": "instant",
+            "wait_s": 3.3
+          },
+          "gpu": null,
+          "loadavg": [
+            3.57,
+            4.67,
+            4.37
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 10277,
+          "swap_mb": 898.0625,
+          "swapin_mb": 86291,
+          "swapout_mb": 140099.515625,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 805,
+          "host_peak_mib_runs": [
+            373.2,
+            375.1,
+            376.8,
+            378.6,
+            380.4,
+            382.3,
+            395.9,
+            396.2,
+            396.2,
+            399.4,
+            404.1,
+            407.6,
+            429.5,
+            437.7,
+            444.3,
+            450.7,
+            457,
+            463.5,
+            474.3,
+            520.9,
+            567.4,
+            614,
+            660.6,
+            707.1,
+            753.6,
+            753.6,
+            755.3,
+            758,
+            758,
+            758,
+            805,
+            805,
+            805
+          ],
+          "host_procs": [
+            {
+              "name": "llama-server",
+              "peak_mib": 805,
+              "pid": 69688
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 205.4,
+          "speedup": 4.68,
+          "warm_ms": 43.9
+        },
+        "ngen": 1,
+        "prompt_tokens": 541,
+        "prompt_tokens_all": [
+          541,
+          541,
+          541,
+          541,
+          541,
+          541
+        ],
+        "quant": "Q4_K_M",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 106,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 12.1,
+        "swap": {
+          "swap_base_mb": 898.0625,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 898.0625,
+          "swap_void": null,
+          "swapin_mb": 0,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 541,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens",
+          "threshold": 256,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          633.8,
+          627.9,
+          658.4,
+          677.9,
+          626.6,
+          704.4
+        ],
+        "ttft_ms_median": 646.1,
+        "ttft_tok_s": 837.3,
+        "void_starts": [
+          {
+            "available_mb": 9822,
+            "gpu": null,
+            "loadavg": [
+              4.56,
+              4.93,
+              4.45
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10322,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86290.875,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 4.56 above half of 8 cores"
+          }
+        ]
+      },
+      "model": "0.5B"
+    },
+    {
+      "calibrated_tokens": 3931,
+      "depth": 3900,
+      "goinfer": {
+        "cache_speedup": 5.05,
+        "checkpoint": "/Users/francistownsend-merino/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+        "checkpoint_bytes": 491400064,
+        "cold_start_ms": 702.6,
+        "ctx": 4096,
+        "decode_path": "cpu (int4) [int4 layout: row4-only (down, embed, gate/up, lm_head, qkv)]",
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 9939,
+          "end": {
+            "available_mb": 9838,
+            "loadavg": [
+              4.87,
+              5,
+              4.47
+            ],
+            "reclaimable_mb": 10338,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86290.875,
+            "swapout_mb": 140099.515625
+          },
+          "fit_need_lower_bound": true,
+          "fit_need_mb": 468,
+          "fit_need_source": "file size",
+          "gate": {
+            "busy_pct": 7.5,
+            "kind": "instant",
+            "wait_s": 3.3
+          },
+          "gpu": null,
+          "loadavg": [
+            3.17,
+            4.78,
+            4.35
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 10439,
+          "swap_mb": 906.0625,
+          "swapin_mb": 86290.625,
+          "swapout_mb": 140099.515625,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 454.4,
+          "host_peak_mib_runs": [
+            93.7,
+            93.7,
+            93.7,
+            98.8,
+            98.8,
+            98.8,
+            108.5,
+            110.3,
+            110.8,
+            120,
+            120,
+            120.5,
+            127.1,
+            146.2,
+            165.9,
+            169.4,
+            169.4,
+            169.4,
+            294.5,
+            427.2,
+            436.8,
+            452.6,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4,
+            454.4
+          ],
+          "host_procs": [
+            {
+              "name": "serve-cpu",
+              "peak_mib": 454.4,
+              "pid": 69485
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 175.4,
+          "speedup": 5.05,
+          "warm_ms": 34.7
+        },
+        "ngen": 1,
+        "prompt_tokens": 3959,
+        "prompt_tokens_all": [
+          3959,
+          3959,
+          3959,
+          3959,
+          3959,
+          3959
+        ],
+        "quant": "int4",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 86.9,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 2.7,
+        "swap": {
+          "swap_base_mb": 906.0625,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 906.0625,
+          "swap_void": null,
+          "swapin_mb": 0.3,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 3959,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 1965 of the 3931 calibrated prompt tokens",
+          "threshold": 1965,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          6168.5,
+          6273.7,
+          6108.9,
+          6149.8,
+          6251.6,
+          6265.5
+        ],
+        "ttft_ms_median": 6210,
+        "ttft_tok_s": 637.5
+      },
+      "llamacpp": {
+        "cache_speedup": 4.68,
+        "checkpoint": "/Users/francistownsend-merino/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+        "checkpoint_bytes": 491400064,
+        "cold_start_ms": 1263.2,
+        "ctx": 4096,
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 9777,
+          "end": {
+            "available_mb": 9707,
+            "loadavg": [
+              6,
+              5.27,
+              4.63
+            ],
+            "reclaimable_mb": 10207,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291,
+            "swapout_mb": 140099.515625
+          },
+          "fit_need_lower_bound": false,
+          "fit_need_mb": 389,
+          "fit_need_source": "fit banner",
+          "gate": {
+            "busy_pct": 15.1,
+            "kind": "instant",
+            "wait_s": 3.3
+          },
+          "gpu": null,
+          "loadavg": [
+            3.57,
+            4.67,
+            4.37
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 10277,
+          "swap_mb": 898.0625,
+          "swapin_mb": 86291,
+          "swapout_mb": 140099.515625,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 805,
+          "host_peak_mib_runs": [
+            373.2,
+            375.1,
+            376.8,
+            378.6,
+            380.4,
+            382.3,
+            395.9,
+            396.2,
+            396.2,
+            399.4,
+            404.1,
+            407.6,
+            429.5,
+            437.7,
+            444.3,
+            450.7,
+            457,
+            463.5,
+            474.3,
+            520.9,
+            567.4,
+            614,
+            660.6,
+            707.1,
+            753.6,
+            753.6,
+            755.3,
+            758,
+            758,
+            758,
+            805,
+            805,
+            805
+          ],
+          "host_procs": [
+            {
+              "name": "llama-server",
+              "peak_mib": 805,
+              "pid": 69688
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 205.4,
+          "speedup": 4.68,
+          "warm_ms": 43.9
+        },
+        "ngen": 1,
+        "prompt_tokens": 3959,
+        "prompt_tokens_all": [
+          3959,
+          3959,
+          3959,
+          3959,
+          3959,
+          3959
+        ],
+        "quant": "Q4_K_M",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 106,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 2.9,
+        "swap": {
+          "swap_base_mb": 898.0625,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 898.0625,
+          "swap_void": null,
+          "swapin_mb": 0,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 3959,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 1965 of the 3931 calibrated prompt tokens",
+          "threshold": 1965,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          6473.7,
+          6365.6,
+          6309.9,
+          6344.5,
+          6292.5,
+          6333.9
+        ],
+        "ttft_ms_median": 6339.2,
+        "ttft_tok_s": 624.5,
+        "void_starts": [
+          {
+            "available_mb": 9822,
+            "gpu": null,
+            "loadavg": [
+              4.56,
+              4.93,
+              4.45
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10322,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86290.875,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 4.56 above half of 8 cores"
+          }
+        ]
+      },
+      "model": "0.5B"
+    },
+    {
+      "calibrated_tokens": 129,
+      "depth": 128,
+      "goinfer": {
+        "cache_speedup": 5.86,
+        "checkpoint": "/Users/francistownsend-merino/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+        "checkpoint_bytes": 1117320768,
+        "cold_start_ms": 1575.2,
+        "ctx": 4096,
+        "decode_path": "cpu (int4) [int4 layout: row4-only (down, gate/up, qkv)]",
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 9709,
+          "end": {
+            "available_mb": 9737,
+            "loadavg": [
+              7.22,
+              6.22,
+              5.15
+            ],
+            "reclaimable_mb": 10237,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.0625,
+            "swapout_mb": 140099.515625
+          },
+          "fit_need_lower_bound": true,
+          "fit_need_mb": 1065,
+          "fit_need_source": "file size",
+          "gate": {
+            "busy_pct": 19.7,
+            "kind": "instant",
+            "wait_s": 8.7
+          },
+          "gpu": null,
+          "loadavg": [
+            3.93,
+            4.84,
+            4.5
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 10209,
+          "swap_mb": 898.0625,
+          "swapin_mb": 86291,
+          "swapout_mb": 140099.515625,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 1040.2,
+          "host_peak_mib_runs": [
+            99.3,
+            108,
+            111.7,
+            132.7,
+            132.8,
+            144.5,
+            145.8,
+            158.5,
+            187.6,
+            187.6,
+            190.3,
+            190.3,
+            195,
+            211.2,
+            228.8,
+            233.2,
+            285.8,
+            285.8,
+            544.4,
+            773.2,
+            808.5,
+            809.5,
+            968.6,
+            974.7,
+            974.7,
+            974.7,
+            974.7,
+            1040.2,
+            1040.2,
+            1040.2
+          ],
+          "host_procs": [
+            {
+              "name": "serve-cpu",
+              "peak_mib": 1040.2,
+              "pid": 69895
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 558,
+          "speedup": 5.86,
+          "warm_ms": 95.2
+        },
+        "ngen": 1,
+        "prompt_tokens": 157,
+        "prompt_tokens_all": [
+          157,
+          157,
+          157,
+          157,
+          157,
+          157
+        ],
+        "quant": "int4",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 227.2,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 7.4,
+        "swap": {
+          "swap_base_mb": 898.0625,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 898.0625,
+          "swap_void": null,
+          "swapin_mb": 0.1,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 157,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 64 of the 129 calibrated prompt tokens",
+          "threshold": 64,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          577.2,
+          559.5,
+          568.8,
+          573.7,
+          589.7,
+          601.9
+        ],
+        "ttft_ms_median": 575.4,
+        "ttft_tok_s": 272.8,
+        "void_starts": [
+          {
+            "available_mb": 9702,
+            "gpu": null,
+            "loadavg": [
+              5.6,
+              5.2,
+              4.61
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10202,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 5.60 above half of 8 cores"
+          },
+          {
+            "available_mb": 9679,
+            "gpu": null,
+            "loadavg": [
+              4.7,
+              5.02,
+              4.56
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10179,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 4.70 above half of 8 cores"
+          }
+        ]
+      },
+      "llamacpp": {
+        "cache_speedup": 5.31,
+        "checkpoint": "/Users/francistownsend-merino/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+        "checkpoint_bytes": 1117320768,
+        "cold_start_ms": 2496.8,
+        "ctx": 4096,
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 9710,
+          "end": {
+            "available_mb": 9576,
+            "loadavg": [
+              8.24,
+              7.07,
+              5.72
+            ],
+            "reclaimable_mb": 10076,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.421875,
+            "swapout_mb": 140099.515625
+          },
+          "fit_need_lower_bound": false,
+          "fit_need_mb": 1259,
+          "fit_need_source": "fit banner",
+          "gate": {
+            "busy_pct": 19.6,
+            "kind": "instant",
+            "wait_s": 3.3
+          },
+          "gpu": null,
+          "loadavg": [
+            3.5,
+            5.43,
+            4.94
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 10210,
+          "swap_mb": 898.0625,
+          "swapin_mb": 86291.0625,
+          "swapout_mb": 140099.515625,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 2031.5,
+          "host_peak_mib_runs": [
+            1149.1,
+            1155.3,
+            1159.6,
+            1163.5,
+            1167.9,
+            1172,
+            1193.8,
+            1201.7,
+            1209.6,
+            1217.5,
+            1225.3,
+            1233.2,
+            1275.6,
+            1290.4,
+            1305.3,
+            1321.9,
+            1338.5,
+            1353.4,
+            1372.8,
+            1481.2,
+            1589.8,
+            1698.3,
+            1806.8,
+            1915.2,
+            2023.6,
+            2023.6,
+            2023.6,
+            2031.5,
+            2031.5,
+            2031.5
+          ],
+          "host_procs": [
+            {
+              "name": "llama-server",
+              "peak_mib": 2031.5,
+              "pid": 70244
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 447.8,
+          "speedup": 5.31,
+          "warm_ms": 84.3
+        },
+        "ngen": 1,
+        "prompt_tokens": 157,
+        "prompt_tokens_all": [
+          157,
+          157,
+          157,
+          157,
+          157,
+          157
+        ],
+        "quant": "Q4_K_M",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 220.7,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 43.2,
+        "swap": {
+          "swap_base_mb": 898.0625,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 898.0625,
+          "swap_void": null,
+          "swapin_mb": 0.4,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 157,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 64 of the 129 calibrated prompt tokens",
+          "threshold": 64,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          602.7,
+          427.9,
+          408.9,
+          412.4,
+          469.6,
+          484.4
+        ],
+        "ttft_ms_median": 448.7,
+        "ttft_tok_s": 349.9,
+        "void_starts": [
+          {
+            "available_mb": 9679,
+            "gpu": null,
+            "loadavg": [
+              8.48,
+              6.5,
+              5.25
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10179,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.0625,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 8.48 above half of 8 cores"
+          },
+          {
+            "available_mb": 9714,
+            "gpu": null,
+            "loadavg": [
+              6.38,
+              6.14,
+              5.15
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10214,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.0625,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 6.38 above half of 8 cores"
+          },
+          {
+            "available_mb": 9715,
+            "gpu": null,
+            "loadavg": [
+              4.78,
+              5.79,
+              5.05
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10215,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.0625,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 4.78 above half of 8 cores"
+          }
+        ]
+      },
+      "model": "1.5B"
+    },
+    {
+      "calibrated_tokens": 259,
+      "depth": 256,
+      "goinfer": {
+        "cache_speedup": 5.86,
+        "checkpoint": "/Users/francistownsend-merino/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+        "checkpoint_bytes": 1117320768,
+        "cold_start_ms": 1575.2,
+        "ctx": 4096,
+        "decode_path": "cpu (int4) [int4 layout: row4-only (down, gate/up, qkv)]",
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 9709,
+          "end": {
+            "available_mb": 9737,
+            "loadavg": [
+              7.22,
+              6.22,
+              5.15
+            ],
+            "reclaimable_mb": 10237,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.0625,
+            "swapout_mb": 140099.515625
+          },
+          "fit_need_lower_bound": true,
+          "fit_need_mb": 1065,
+          "fit_need_source": "file size",
+          "gate": {
+            "busy_pct": 19.7,
+            "kind": "instant",
+            "wait_s": 8.7
+          },
+          "gpu": null,
+          "loadavg": [
+            3.93,
+            4.84,
+            4.5
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 10209,
+          "swap_mb": 898.0625,
+          "swapin_mb": 86291,
+          "swapout_mb": 140099.515625,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 1040.2,
+          "host_peak_mib_runs": [
+            99.3,
+            108,
+            111.7,
+            132.7,
+            132.8,
+            144.5,
+            145.8,
+            158.5,
+            187.6,
+            187.6,
+            190.3,
+            190.3,
+            195,
+            211.2,
+            228.8,
+            233.2,
+            285.8,
+            285.8,
+            544.4,
+            773.2,
+            808.5,
+            809.5,
+            968.6,
+            974.7,
+            974.7,
+            974.7,
+            974.7,
+            1040.2,
+            1040.2,
+            1040.2
+          ],
+          "host_procs": [
+            {
+              "name": "serve-cpu",
+              "peak_mib": 1040.2,
+              "pid": 69895
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 558,
+          "speedup": 5.86,
+          "warm_ms": 95.2
+        },
+        "ngen": 1,
+        "prompt_tokens": 287,
+        "prompt_tokens_all": [
+          287,
+          287,
+          287,
+          287,
+          287,
+          287
+        ],
+        "quant": "int4",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 227.2,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 24.1,
+        "swap": {
+          "swap_base_mb": 898.0625,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 898.0625,
+          "swap_void": null,
+          "swapin_mb": 0.1,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 287,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 129 of the 259 calibrated prompt tokens",
+          "threshold": 129,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          1061.7,
+          831.4,
+          920.5,
+          964.6,
+          951.1,
+          959.2
+        ],
+        "ttft_ms_median": 955.2,
+        "ttft_tok_s": 300.5,
+        "void_starts": [
+          {
+            "available_mb": 9702,
+            "gpu": null,
+            "loadavg": [
+              5.6,
+              5.2,
+              4.61
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10202,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 5.60 above half of 8 cores"
+          },
+          {
+            "available_mb": 9679,
+            "gpu": null,
+            "loadavg": [
+              4.7,
+              5.02,
+              4.56
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10179,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 4.70 above half of 8 cores"
+          }
+        ]
+      },
+      "llamacpp": {
+        "cache_speedup": 5.31,
+        "checkpoint": "/Users/francistownsend-merino/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+        "checkpoint_bytes": 1117320768,
+        "cold_start_ms": 2496.8,
+        "ctx": 4096,
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 9710,
+          "end": {
+            "available_mb": 9576,
+            "loadavg": [
+              8.24,
+              7.07,
+              5.72
+            ],
+            "reclaimable_mb": 10076,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.421875,
+            "swapout_mb": 140099.515625
+          },
+          "fit_need_lower_bound": false,
+          "fit_need_mb": 1259,
+          "fit_need_source": "fit banner",
+          "gate": {
+            "busy_pct": 19.6,
+            "kind": "instant",
+            "wait_s": 3.3
+          },
+          "gpu": null,
+          "loadavg": [
+            3.5,
+            5.43,
+            4.94
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 10210,
+          "swap_mb": 898.0625,
+          "swapin_mb": 86291.0625,
+          "swapout_mb": 140099.515625,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 2031.5,
+          "host_peak_mib_runs": [
+            1149.1,
+            1155.3,
+            1159.6,
+            1163.5,
+            1167.9,
+            1172,
+            1193.8,
+            1201.7,
+            1209.6,
+            1217.5,
+            1225.3,
+            1233.2,
+            1275.6,
+            1290.4,
+            1305.3,
+            1321.9,
+            1338.5,
+            1353.4,
+            1372.8,
+            1481.2,
+            1589.8,
+            1698.3,
+            1806.8,
+            1915.2,
+            2023.6,
+            2023.6,
+            2023.6,
+            2031.5,
+            2031.5,
+            2031.5
+          ],
+          "host_procs": [
+            {
+              "name": "llama-server",
+              "peak_mib": 2031.5,
+              "pid": 70244
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 447.8,
+          "speedup": 5.31,
+          "warm_ms": 84.3
+        },
+        "ngen": 1,
+        "prompt_tokens": 287,
+        "prompt_tokens_all": [
+          287,
+          287,
+          287,
+          287,
+          287,
+          287
+        ],
+        "quant": "Q4_K_M",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 220.7,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 17,
+        "swap": {
+          "swap_base_mb": 898.0625,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 898.0625,
+          "swap_void": null,
+          "swapin_mb": 0.4,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 287,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 129 of the 259 calibrated prompt tokens",
+          "threshold": 129,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          890.3,
+          808.5,
+          803.4,
+          905.4,
+          777.7,
+          768.5
+        ],
+        "ttft_ms_median": 806,
+        "ttft_tok_s": 356.1,
+        "void_starts": [
+          {
+            "available_mb": 9679,
+            "gpu": null,
+            "loadavg": [
+              8.48,
+              6.5,
+              5.25
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10179,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.0625,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 8.48 above half of 8 cores"
+          },
+          {
+            "available_mb": 9714,
+            "gpu": null,
+            "loadavg": [
+              6.38,
+              6.14,
+              5.15
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10214,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.0625,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 6.38 above half of 8 cores"
+          },
+          {
+            "available_mb": 9715,
+            "gpu": null,
+            "loadavg": [
+              4.78,
+              5.79,
+              5.05
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10215,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.0625,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 4.78 above half of 8 cores"
+          }
+        ]
+      },
+      "model": "1.5B"
+    },
+    {
+      "calibrated_tokens": 513,
+      "depth": 512,
+      "goinfer": {
+        "cache_speedup": 5.86,
+        "checkpoint": "/Users/francistownsend-merino/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+        "checkpoint_bytes": 1117320768,
+        "cold_start_ms": 1575.2,
+        "ctx": 4096,
+        "decode_path": "cpu (int4) [int4 layout: row4-only (down, gate/up, qkv)]",
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 9709,
+          "end": {
+            "available_mb": 9737,
+            "loadavg": [
+              7.22,
+              6.22,
+              5.15
+            ],
+            "reclaimable_mb": 10237,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.0625,
+            "swapout_mb": 140099.515625
+          },
+          "fit_need_lower_bound": true,
+          "fit_need_mb": 1065,
+          "fit_need_source": "file size",
+          "gate": {
+            "busy_pct": 19.7,
+            "kind": "instant",
+            "wait_s": 8.7
+          },
+          "gpu": null,
+          "loadavg": [
+            3.93,
+            4.84,
+            4.5
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 10209,
+          "swap_mb": 898.0625,
+          "swapin_mb": 86291,
+          "swapout_mb": 140099.515625,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 1040.2,
+          "host_peak_mib_runs": [
+            99.3,
+            108,
+            111.7,
+            132.7,
+            132.8,
+            144.5,
+            145.8,
+            158.5,
+            187.6,
+            187.6,
+            190.3,
+            190.3,
+            195,
+            211.2,
+            228.8,
+            233.2,
+            285.8,
+            285.8,
+            544.4,
+            773.2,
+            808.5,
+            809.5,
+            968.6,
+            974.7,
+            974.7,
+            974.7,
+            974.7,
+            1040.2,
+            1040.2,
+            1040.2
+          ],
+          "host_procs": [
+            {
+              "name": "serve-cpu",
+              "peak_mib": 1040.2,
+              "pid": 69895
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 558,
+          "speedup": 5.86,
+          "warm_ms": 95.2
+        },
+        "ngen": 1,
+        "prompt_tokens": 541,
+        "prompt_tokens_all": [
+          541,
+          541,
+          541,
+          541,
+          541,
+          541
+        ],
+        "quant": "int4",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 227.2,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 15.3,
+        "swap": {
+          "swap_base_mb": 898.0625,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 898.0625,
+          "swap_void": null,
+          "swapin_mb": 0.1,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 541,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens",
+          "threshold": 256,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          1781.9,
+          1536.8,
+          1580,
+          1619.9,
+          1575.4,
+          1648.5
+        ],
+        "ttft_ms_median": 1600,
+        "ttft_tok_s": 338.1,
+        "void_starts": [
+          {
+            "available_mb": 9702,
+            "gpu": null,
+            "loadavg": [
+              5.6,
+              5.2,
+              4.61
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10202,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 5.60 above half of 8 cores"
+          },
+          {
+            "available_mb": 9679,
+            "gpu": null,
+            "loadavg": [
+              4.7,
+              5.02,
+              4.56
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10179,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 4.70 above half of 8 cores"
+          }
+        ]
+      },
+      "llamacpp": {
+        "cache_speedup": 5.31,
+        "checkpoint": "/Users/francistownsend-merino/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+        "checkpoint_bytes": 1117320768,
+        "cold_start_ms": 2496.8,
+        "ctx": 4096,
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 9710,
+          "end": {
+            "available_mb": 9576,
+            "loadavg": [
+              8.24,
+              7.07,
+              5.72
+            ],
+            "reclaimable_mb": 10076,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.421875,
+            "swapout_mb": 140099.515625
+          },
+          "fit_need_lower_bound": false,
+          "fit_need_mb": 1259,
+          "fit_need_source": "fit banner",
+          "gate": {
+            "busy_pct": 19.6,
+            "kind": "instant",
+            "wait_s": 3.3
+          },
+          "gpu": null,
+          "loadavg": [
+            3.5,
+            5.43,
+            4.94
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 10210,
+          "swap_mb": 898.0625,
+          "swapin_mb": 86291.0625,
+          "swapout_mb": 140099.515625,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 2031.5,
+          "host_peak_mib_runs": [
+            1149.1,
+            1155.3,
+            1159.6,
+            1163.5,
+            1167.9,
+            1172,
+            1193.8,
+            1201.7,
+            1209.6,
+            1217.5,
+            1225.3,
+            1233.2,
+            1275.6,
+            1290.4,
+            1305.3,
+            1321.9,
+            1338.5,
+            1353.4,
+            1372.8,
+            1481.2,
+            1589.8,
+            1698.3,
+            1806.8,
+            1915.2,
+            2023.6,
+            2023.6,
+            2023.6,
+            2031.5,
+            2031.5,
+            2031.5
+          ],
+          "host_procs": [
+            {
+              "name": "llama-server",
+              "peak_mib": 2031.5,
+              "pid": 70244
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 447.8,
+          "speedup": 5.31,
+          "warm_ms": 84.3
+        },
+        "ngen": 1,
+        "prompt_tokens": 541,
+        "prompt_tokens_all": [
+          541,
+          541,
+          541,
+          541,
+          541,
+          541
+        ],
+        "quant": "Q4_K_M",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 220.7,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 9.4,
+        "swap": {
+          "swap_base_mb": 898.0625,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 898.0625,
+          "swap_void": null,
+          "swapin_mb": 0.4,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 541,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens",
+          "threshold": 256,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          1768.2,
+          1617.4,
+          1727.2,
+          1606.5,
+          1708.8,
+          1740.3
+        ],
+        "ttft_ms_median": 1718,
+        "ttft_tok_s": 314.9,
+        "void_starts": [
+          {
+            "available_mb": 9679,
+            "gpu": null,
+            "loadavg": [
+              8.48,
+              6.5,
+              5.25
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10179,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.0625,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 8.48 above half of 8 cores"
+          },
+          {
+            "available_mb": 9714,
+            "gpu": null,
+            "loadavg": [
+              6.38,
+              6.14,
+              5.15
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10214,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.0625,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 6.38 above half of 8 cores"
+          },
+          {
+            "available_mb": 9715,
+            "gpu": null,
+            "loadavg": [
+              4.78,
+              5.79,
+              5.05
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10215,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.0625,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 4.78 above half of 8 cores"
+          }
+        ]
+      },
+      "model": "1.5B"
+    },
+    {
+      "calibrated_tokens": 3931,
+      "depth": 3900,
+      "goinfer": {
+        "cache_speedup": 5.86,
+        "checkpoint": "/Users/francistownsend-merino/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+        "checkpoint_bytes": 1117320768,
+        "cold_start_ms": 1575.2,
+        "ctx": 4096,
+        "decode_path": "cpu (int4) [int4 layout: row4-only (down, gate/up, qkv)]",
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 9709,
+          "end": {
+            "available_mb": 9737,
+            "loadavg": [
+              7.22,
+              6.22,
+              5.15
+            ],
+            "reclaimable_mb": 10237,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.0625,
+            "swapout_mb": 140099.515625
+          },
+          "fit_need_lower_bound": true,
+          "fit_need_mb": 1065,
+          "fit_need_source": "file size",
+          "gate": {
+            "busy_pct": 19.7,
+            "kind": "instant",
+            "wait_s": 8.7
+          },
+          "gpu": null,
+          "loadavg": [
+            3.93,
+            4.84,
+            4.5
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 10209,
+          "swap_mb": 898.0625,
+          "swapin_mb": 86291,
+          "swapout_mb": 140099.515625,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 1040.2,
+          "host_peak_mib_runs": [
+            99.3,
+            108,
+            111.7,
+            132.7,
+            132.8,
+            144.5,
+            145.8,
+            158.5,
+            187.6,
+            187.6,
+            190.3,
+            190.3,
+            195,
+            211.2,
+            228.8,
+            233.2,
+            285.8,
+            285.8,
+            544.4,
+            773.2,
+            808.5,
+            809.5,
+            968.6,
+            974.7,
+            974.7,
+            974.7,
+            974.7,
+            1040.2,
+            1040.2,
+            1040.2
+          ],
+          "host_procs": [
+            {
+              "name": "serve-cpu",
+              "peak_mib": 1040.2,
+              "pid": 69895
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 558,
+          "speedup": 5.86,
+          "warm_ms": 95.2
+        },
+        "ngen": 1,
+        "prompt_tokens": 3959,
+        "prompt_tokens_all": [
+          3959,
+          3959,
+          3959,
+          3959,
+          3959,
+          3959
+        ],
+        "quant": "int4",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 227.2,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 3.4,
+        "swap": {
+          "swap_base_mb": 898.0625,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 898.0625,
+          "swap_void": null,
+          "swapin_mb": 0.1,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 3959,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 1965 of the 3931 calibrated prompt tokens",
+          "threshold": 1965,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          16361.3,
+          16760.3,
+          16929.8,
+          16615.2,
+          16483.9,
+          16511.9
+        ],
+        "ttft_ms_median": 16563.6,
+        "ttft_tok_s": 239,
+        "void_starts": [
+          {
+            "available_mb": 9702,
+            "gpu": null,
+            "loadavg": [
+              5.6,
+              5.2,
+              4.61
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10202,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 5.60 above half of 8 cores"
+          },
+          {
+            "available_mb": 9679,
+            "gpu": null,
+            "loadavg": [
+              4.7,
+              5.02,
+              4.56
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10179,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 4.70 above half of 8 cores"
+          }
+        ]
+      },
+      "llamacpp": {
+        "cache_speedup": 5.31,
+        "checkpoint": "/Users/francistownsend-merino/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+        "checkpoint_bytes": 1117320768,
+        "cold_start_ms": 2496.8,
+        "ctx": 4096,
+        "first_token_by_count": 0,
+        "machine": {
+          "available_mb": 9710,
+          "end": {
+            "available_mb": 9576,
+            "loadavg": [
+              8.24,
+              7.07,
+              5.72
+            ],
+            "reclaimable_mb": 10076,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.421875,
+            "swapout_mb": 140099.515625
+          },
+          "fit_need_lower_bound": false,
+          "fit_need_mb": 1259,
+          "fit_need_source": "fit banner",
+          "gate": {
+            "busy_pct": 19.6,
+            "kind": "instant",
+            "wait_s": 3.3
+          },
+          "gpu": null,
+          "loadavg": [
+            3.5,
+            5.43,
+            4.94
+          ],
+          "ncores": 8,
+          "reclaimable_mb": 10210,
+          "swap_mb": 898.0625,
+          "swapin_mb": 86291.0625,
+          "swapout_mb": 140099.515625,
+          "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded"
+        },
+        "mem": {
+          "device_kind": null,
+          "device_peak_mib": null,
+          "host_kind": "darwin: peak phys_footprint summed over the server's process tree",
+          "host_peak_mib": 2031.5,
+          "host_peak_mib_runs": [
+            1149.1,
+            1155.3,
+            1159.6,
+            1163.5,
+            1167.9,
+            1172,
+            1193.8,
+            1201.7,
+            1209.6,
+            1217.5,
+            1225.3,
+            1233.2,
+            1275.6,
+            1290.4,
+            1305.3,
+            1321.9,
+            1338.5,
+            1353.4,
+            1372.8,
+            1481.2,
+            1589.8,
+            1698.3,
+            1806.8,
+            1915.2,
+            2023.6,
+            2023.6,
+            2023.6,
+            2031.5,
+            2031.5,
+            2031.5
+          ],
+          "host_procs": [
+            {
+              "name": "llama-server",
+              "peak_mib": 2031.5,
+              "pid": 70244
+            }
+          ],
+          "server_swap_peak_mib": null
+        },
+        "multi_turn": {
+          "cold_ms": 447.8,
+          "speedup": 5.31,
+          "warm_ms": 84.3
+        },
+        "ngen": 1,
+        "prompt_tokens": 3959,
+        "prompt_tokens_all": [
+          3959,
+          3959,
+          3959,
+          3959,
+          3959,
+          3959
+        ],
+        "quant": "Q4_K_M",
+        "quant_class": "4-bit",
+        "quant_matched": true,
+        "secs": 220.7,
+        "sent": {
+          "seed": 1,
+          "temperature": 0
+        },
+        "spread_pct": 6.2,
+        "swap": {
+          "swap_base_mb": 898.0625,
+          "swap_growth_mb": 0,
+          "swap_killed": null,
+          "swap_peak_mb": 898.0625,
+          "swap_void": null,
+          "swapin_mb": 0.4,
+          "swapout_mb": 0
+        },
+        "system_info": null,
+        "token_gate": {
+          "min": 3959,
+          "rule": "void if any of 6 requests gave no first token or no prompt-token count, or under 1965 of the 3931 calibrated prompt tokens",
+          "threshold": 1965,
+          "verdict": "ok"
+        },
+        "ttft_ms_all": [
+          15246.1,
+          15652.2,
+          16056.7,
+          15642,
+          15403.4,
+          15099.7
+        ],
+        "ttft_ms_median": 15522.7,
+        "ttft_tok_s": 255,
+        "void_starts": [
+          {
+            "available_mb": 9679,
+            "gpu": null,
+            "loadavg": [
+              8.48,
+              6.5,
+              5.25
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10179,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.0625,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 8.48 above half of 8 cores"
+          },
+          {
+            "available_mb": 9714,
+            "gpu": null,
+            "loadavg": [
+              6.38,
+              6.14,
+              5.15
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10214,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.0625,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 6.38 above half of 8 cores"
+          },
+          {
+            "available_mb": 9715,
+            "gpu": null,
+            "loadavg": [
+              4.78,
+              5.79,
+              5.05
+            ],
+            "ncores": 8,
+            "reclaimable_mb": 10215,
+            "swap_mb": 898.0625,
+            "swapin_mb": 86291.0625,
+            "swapout_mb": 140099.515625,
+            "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+            "void": "load 4.78 above half of 8 cores"
+          }
+        ]
+      },
+      "model": "1.5B"
+    }
+  ],
+  "header": {
+    "backend": "cpu",
+    "cpu_count": 8,
+    "ctx_pin": 4096,
+    "deep_ctx": 0,
+    "distro": "",
+    "engines": [
+      "goinfer",
+      "llamacpp"
+    ],
+    "fit_need": "goinfer's fit: banner when one has been read, else BENCH_FIT_NEED_GB, else the checkpoint's file size, which is a lower bound (no KV or scratch) and is flagged per cell (machine.fit_need_lower_bound); the start check has no margin",
+    "free_mem_override": false,
+    "goinfer_commit": "c8cdb67e2",
+    "goinfer_tree_dirty": false,
+    "gpu": null,
+    "gpu_compute_apps_at_start": null,
+    "host": "macbookpro.lan",
+    "kind": "provenance",
+    "loadavg_at_start": [
+      3.74,
+      4.95,
+      4.4
+    ],
+    "mode": "first-token",
+    "n": 6,
+    "ngen": 1,
+    "peer": {
+      "libs_sha256": null,
+      "ollama_bin": "/Users/francistownsend-merino/ollama-0325/bin/ollama",
+      "sha256": null,
+      "version": null
+    },
+    "peer_llamacpp": {
+      "bin": "/Users/francistownsend-merino/goinfer-bench/peers/llama.cpp-v1.1.1/build/bin/llama-server",
+      "build_flags": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "GGML_ACCELERATE": "ON",
+        "GGML_BLAS": "ON",
+        "GGML_BLAS_VENDOR": "Apple",
+        "GGML_CCACHE": "ON",
+        "GGML_CPU": "ON",
+        "GGML_CPU_REPACK": "ON",
+        "GGML_CUDA_COMPRESSION_MODE": "size",
+        "GGML_CUDA_FA": "ON",
+        "GGML_CUDA_FA_QUANTS": "q4_0-q4_0;q8_0-q8_0;f16-f16;bf16-bf16;f8_e4m3-f8_e4m3",
+        "GGML_CUDA_GRAPHS": "ON",
+        "GGML_CUDA_NCCL": "ON",
+        "GGML_HIP_GRAPHS": "ON",
+        "GGML_HIP_MMQ_MFMA": "ON",
+        "GGML_HIP_NO_VMM": "ON",
+        "GGML_LASX": "ON",
+        "GGML_LLAMAFILE": "ON",
+        "GGML_LSX": "ON",
+        "GGML_METAL": "ON",
+        "GGML_METAL_EMBED_LIBRARY": "ON",
+        "GGML_METAL_TARGET_OS": "macos",
+        "GGML_NATIVE": "ON",
+        "GGML_OPENCL_ADRENO_BIN_KERNELS_FETCH": "ON",
+        "GGML_OPENCL_EMBED_KERNELS": "ON",
+        "GGML_OPENCL_TARGET_VERSION": "300",
+        "GGML_OPENCL_USE_ADRENO_BIN_KERNELS": "ON",
+        "GGML_OPENCL_USE_ADRENO_KERNELS": "ON",
+        "GGML_OPENMP": "ON",
+        "GGML_RVV": "ON",
+        "GGML_RV_ZFH": "ON",
+        "GGML_RV_ZICBOP": "ON",
+        "GGML_RV_ZIHINTPAUSE": "ON",
+        "GGML_RV_ZVFH": "ON",
+        "GGML_SCHED_MAX_COPIES": "4",
+        "GGML_SYCL_DNN": "ON",
+        "GGML_SYCL_GRAPH": "ON",
+        "GGML_SYCL_HOST_MEM_FALLBACK": "ON",
+        "GGML_SYCL_SUPPORT_LEVEL_ZERO_API": "ON",
+        "GGML_SYCL_SUPPORT_XMX": "ON",
+        "GGML_SYCL_TARGET": "INTEL",
+        "GGML_VXE": "ON",
+        "GGML_WEBGPU_JSPI": "ON",
+        "LLAMA_ALL_WARNINGS": "ON",
+        "LLAMA_BUILD_APP": "ON",
+        "LLAMA_BUILD_COMMON": "ON",
+        "LLAMA_BUILD_EXAMPLES": "ON",
+        "LLAMA_BUILD_IS_DEV": "ON",
+        "LLAMA_BUILD_SERVER": "ON",
+        "LLAMA_BUILD_TESTS": "ON",
+        "LLAMA_BUILD_TOOLS": "ON",
+        "LLAMA_OPENSSL": "ON",
+        "LLAMA_SUBPROCESS": "ON",
+        "LLAMA_TESTS_INSTALL": "ON",
+        "LLAMA_TOOLS_INSTALL": "ON",
+        "LLAMA_UI_GZIP": "ON",
+        "LLAMA_UI_HF_BUCKET": "ggml-org/llama-ui",
+        "LLAMA_USE_PREBUILT_UI": "ON",
+        "LLAMA_WASM_MEM64": "ON"
+      },
+      "cmake_cache": "/Users/francistownsend-merino/goinfer-bench/peers/llama.cpp-v1.1.1/build/CMakeCache.txt",
+      "libs_sha256": {
+        "libggml-base.1.2.0.dylib": "32e36e92590105056d0309cf5e3aedc1f05d73aa8241393bd139d65980347e91",
+        "libggml-base.1.dylib": "32e36e92590105056d0309cf5e3aedc1f05d73aa8241393bd139d65980347e91",
+        "libggml-base.dylib": "32e36e92590105056d0309cf5e3aedc1f05d73aa8241393bd139d65980347e91",
+        "libggml-blas.1.2.0.dylib": "ae8764b38e5f2f06b0faa859137a36eb50cc3b2c712c3030ea4dfdf9601e5774",
+        "libggml-blas.1.dylib": "ae8764b38e5f2f06b0faa859137a36eb50cc3b2c712c3030ea4dfdf9601e5774",
+        "libggml-blas.dylib": "ae8764b38e5f2f06b0faa859137a36eb50cc3b2c712c3030ea4dfdf9601e5774",
+        "libggml-cpu.1.2.0.dylib": "eee1a77196f44c8ad0040f3bb09add9ffaccc9f0caf2506e2dee375d5d6190ac",
+        "libggml-cpu.1.dylib": "eee1a77196f44c8ad0040f3bb09add9ffaccc9f0caf2506e2dee375d5d6190ac",
+        "libggml-cpu.dylib": "eee1a77196f44c8ad0040f3bb09add9ffaccc9f0caf2506e2dee375d5d6190ac",
+        "libggml-metal.1.2.0.dylib": "e897492f3ce73d49ac94d74f103a6cb44d0b7fb21a7ce4bf1d011da1339c8a9b",
+        "libggml-metal.1.dylib": "e897492f3ce73d49ac94d74f103a6cb44d0b7fb21a7ce4bf1d011da1339c8a9b",
+        "libggml-metal.dylib": "e897492f3ce73d49ac94d74f103a6cb44d0b7fb21a7ce4bf1d011da1339c8a9b",
+        "libggml.1.2.0.dylib": "97771a0749a99ea307fef2294a5bb3b9355f93208e9f5eaf2c610e1e293ff6ac",
+        "libggml.1.dylib": "97771a0749a99ea307fef2294a5bb3b9355f93208e9f5eaf2c610e1e293ff6ac",
+        "libggml.dylib": "97771a0749a99ea307fef2294a5bb3b9355f93208e9f5eaf2c610e1e293ff6ac",
+        "libllama-common.1.1.1.dylib": "b9ad1a1991ddf9e3c998ca54dd773b67df327cee8312a0f30f520c02f0d2801b",
+        "libllama-common.1.dylib": "b9ad1a1991ddf9e3c998ca54dd773b67df327cee8312a0f30f520c02f0d2801b",
+        "libllama-common.dylib": "b9ad1a1991ddf9e3c998ca54dd773b67df327cee8312a0f30f520c02f0d2801b",
+        "libllama-server-impl.dylib": "a0f839c4014b9d6ad55a23bc66657b76e68258b6ef9a48b1670389137684163e",
+        "libllama.1.1.1.dylib": "773bcc5b0c076add9a44a7b43ce7eaef593efa968af1a66a93d4b51af14bb9fe",
+        "libllama.1.dylib": "773bcc5b0c076add9a44a7b43ce7eaef593efa968af1a66a93d4b51af14bb9fe",
+        "libllama.dylib": "773bcc5b0c076add9a44a7b43ce7eaef593efa968af1a66a93d4b51af14bb9fe",
+        "libmtmd.1.1.1.dylib": "1e37fe5d95e5bbc00158da95e991baff28630b5463d687fc320f7838759a1c2c",
+        "libmtmd.1.dylib": "1e37fe5d95e5bbc00158da95e991baff28630b5463d687fc320f7838759a1c2c",
+        "libmtmd.dylib": "1e37fe5d95e5bbc00158da95e991baff28630b5463d687fc320f7838759a1c2c"
+      },
+      "sha256": "9c2c81eb12125e2001ab90a431cc9b7ca16dbaa45bcda3e398cd342759f74834",
+      "version": "1.1.1-dev (build 1, commit 1579b02)",
+      "version_text": "version: 1.1.1-dev (build 1, commit 1579b02)\nbuilt with AppleClang 21.0.0.21000401 for Darwin arm64"
+    },
+    "peer_mlx": {
+      "bin": "mlx_lm.server",
+      "sha256": null,
+      "version": null
+    },
+    "peer_old": null,
+    "sampling": "sent explicitly per cell; see each record's `sent`",
+    "serve_binaries": {
+      "cpu": {
+        "mtime": "2026-12-21T21:51:10Z",
+        "path": "/Users/francistownsend-merino/goinfer-work/slice5-2026-12-21/bin-post153/serve-cpu",
+        "sha256": "f2624f7546fe915bf1e95e81209b929d6145e71ac94245733d2f42b6506698a3",
+        "version": "serve-cpu v0.27.1-0.20261221215107-c8cdb67e2751\nbackends: cpu\ngo: go1.27.2 darwin/arm64"
+      },
+      "cuda": {
+        "mtime": null,
+        "path": "/home/francis/bench-v0.15.0/serve-cuda",
+        "sha256": null,
+        "version": null
+      },
+      "metal": {
+        "mtime": null,
+        "path": "/nonexistent/serve-metal",
+        "sha256": null,
+        "version": null
+      },
+      "webgpu": {
+        "mtime": null,
+        "path": "/home/francis/bench-v0.15.0/serve-webgpu",
+        "sha256": null,
+        "version": null
+      }
+    },
+    "serve_binaries_old": {},
+    "uname": "Darwin 25.6.0 arm64",
+    "utc": "2026-12-21T21:57:55Z"
+  },
+  "marginal": {
+    "goinfer:0.5B": {
+      "LINEAR_FIT_INVALID": "negative fitted overhead: TTFT is superlinear in K, so marginal_tok_s is not a constant for this engine -- read `local` instead",
+      "fixed_overhead_ms": -213.4,
+      "local": [
+        {
+          "from": 157,
+          "ms_per_token": 1.0854,
+          "to": 287,
+          "tok_s": 921.3
+        },
+        {
+          "from": 287,
+          "ms_per_token": 0.8425,
+          "to": 541,
+          "tok_s": 1186.9
+        },
+        {
+          "from": 541,
+          "ms_per_token": 1.6697,
+          "to": 3959,
+          "tok_s": 598.9
+        }
+      ],
+      "marginal_tok_s": 617.8,
+      "ms_per_token": 1.6187
+    },
+    "goinfer:1.5B": {
+      "LINEAR_FIT_INVALID": "negative fitted overhead: TTFT is superlinear in K, so marginal_tok_s is not a constant for this engine -- read `local` instead",
+      "fixed_overhead_ms": -344.6,
+      "local": [
+        {
+          "from": 157,
+          "ms_per_token": 2.9215,
+          "to": 287,
+          "tok_s": 342.3
+        },
+        {
+          "from": 287,
+          "ms_per_token": 2.5386,
+          "to": 541,
+          "tok_s": 393.9
+        },
+        {
+          "from": 541,
+          "ms_per_token": 4.3779,
+          "to": 3959,
+          "tok_s": 228.4
+        }
+      ],
+      "marginal_tok_s": 234.6,
+      "ms_per_token": 4.2623
+    },
+    "llamacpp:0.5B": {
+      "LINEAR_FIT_INVALID": "negative fitted overhead: TTFT is superlinear in K, so marginal_tok_s is not a constant for this engine -- read `local` instead",
+      "fixed_overhead_ms": -97.3,
+      "local": [
+        {
+          "from": 157,
+          "ms_per_token": 0.6046,
+          "to": 287,
+          "tok_s": 1653.9
+        },
+        {
+          "from": 287,
+          "ms_per_token": 1.1169,
+          "to": 541,
+          "tok_s": 895.3
+        },
+        {
+          "from": 541,
+          "ms_per_token": 1.6656,
+          "to": 3959,
+          "tok_s": 600.4
+        }
+      ],
+      "marginal_tok_s": 616.4,
+      "ms_per_token": 1.6223
+    },
+    "llamacpp:1.5B": {
+      "LINEAR_FIT_INVALID": "negative fitted overhead: TTFT is superlinear in K, so marginal_tok_s is not a constant for this engine -- read `local` instead",
+      "fixed_overhead_ms": -317,
+      "local": [
+        {
+          "from": 157,
+          "ms_per_token": 2.7485,
+          "to": 287,
+          "tok_s": 363.8
+        },
+        {
+          "from": 287,
+          "ms_per_token": 3.5906,
+          "to": 541,
+          "tok_s": 278.5
+        },
+        {
+          "from": 541,
+          "ms_per_token": 4.0388,
+          "to": 3959,
+          "tok_s": 247.6
+        }
+      ],
+      "marginal_tok_s": 250.2,
+      "ms_per_token": 3.9975
+    }
+  },
+  "scaling_check": {
+    "goinfer:0.5B": {
+      "depth_growth": 30.47,
+      "depths": [
+        128,
+        3900
+      ],
+      "ttft_growth": 42.04,
+      "ttft_ms": [
+        147.7,
+        6210
+      ]
+    },
+    "goinfer:1.5B": {
+      "depth_growth": 30.47,
+      "depths": [
+        128,
+        3900
+      ],
+      "ttft_growth": 28.79,
+      "ttft_ms": [
+        575.4,
+        16563.6
+      ]
+    },
+    "llamacpp:0.5B": {
+      "depth_growth": 30.47,
+      "depths": [
+        128,
+        3900
+      ],
+      "ttft_growth": 22.34,
+      "ttft_ms": [
+        283.8,
+        6339.2
+      ]
+    },
+    "llamacpp:1.5B": {
+      "depth_growth": 30.47,
+      "depths": [
+        128,
+        3900
+      ],
+      "ttft_growth": 34.59,
+      "ttft_ms": [
+        448.7,
+        15522.7
+      ]
+    }
+  }
+}

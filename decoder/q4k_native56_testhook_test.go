@@ -3,6 +3,8 @@
 package decoder
 
 import (
+	"context"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -172,6 +174,63 @@ func TestQ4K_native56CUDATarget(t *testing.T) {
 	for _, tgt := range []GIWTarget{GIWTargetMetal, GIWTargetWebGPU} {
 		if _, err := SerializeWeightsForTarget(m.w, "kmix", tgt); err == nil || !strings.Contains(err.Error(), "native") {
 			t.Errorf("serializing native Q5_K/Q6_K for %q: err %v, want a refusal naming the native kind", tgt, err)
+		}
+	}
+}
+
+// TestQ4K_native56PrefillMatchesTokenByToken verifies that batched prefill (WalkBatch/ffnBatch K-quant batch fusion and
+// 4x2 K-quant tiles) followed by single-token decode over Phi-3's mixed Q5_K/Q4_K/Q6_K layers produces bit-identical
+// logits to token-by-token ForwardForTest.
+func TestQ4K_native56PrefillMatchesTokenByToken(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "phi3-kmix.gguf")
+	if err := WritePhi3KMixTinyGGUFForTest(src); err != nil {
+		t.Fatal(err)
+	}
+	m, err := Load(src, Options{Backend: "cpu", Quant: "q4k", DirectLoad: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+
+	prompt := []int{3, 14, 15, 9, 26, 5, 35} // M=7: one 4-row tile plus a 3-row remainder
+	nextTok := 8
+
+	tokCache := m.NewCache(len(prompt) + 2)
+	var wantPrefill []float32
+	for _, id := range prompt {
+		wantPrefill, err = m.ForwardForTest(id, tokCache)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	wantPrefill = slices.Clone(wantPrefill)
+	wantNext, err := m.ForwardForTest(nextTok, tokCache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantNext = slices.Clone(wantNext)
+
+	batCache := m.NewCache(len(prompt) + 2)
+	gotPrefill, err := m.PrefillLogitsForTest(context.Background(), prompt, batCache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotPrefill = slices.Clone(gotPrefill)
+	gotNext, err := m.ForwardForTest(nextTok, batCache)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for i := range wantPrefill {
+		if math.Float32bits(gotPrefill[i]) != math.Float32bits(wantPrefill[i]) {
+			t.Fatalf("prefill logit[%d] = %v (%08x), want %v (%08x)",
+				i, gotPrefill[i], math.Float32bits(gotPrefill[i]), wantPrefill[i], math.Float32bits(wantPrefill[i]))
+		}
+	}
+	for i := range wantNext {
+		if math.Float32bits(gotNext[i]) != math.Float32bits(wantNext[i]) {
+			t.Fatalf("decode logit[%d] = %v (%08x), want %v (%08x)",
+				i, gotNext[i], math.Float32bits(gotNext[i]), wantNext[i], math.Float32bits(wantNext[i]))
 		}
 	}
 }
