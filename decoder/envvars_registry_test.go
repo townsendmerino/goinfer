@@ -17,6 +17,9 @@ import (
 // move without the other. It deliberately does NOT check what the doc SAYS about a variable, only that every variable
 // exists in both places. A wrong description is a different problem; a missing entry is this one.
 func TestEnvVars_docAndCodeAgree(t *testing.T) {
+	if !*updateMatrix {
+		t.Parallel()
+	}
 	root := ".."
 	docPath := filepath.Join(root, "docs", "env-vars.md")
 	doc, err := os.ReadFile(docPath)
@@ -69,7 +72,16 @@ func TestEnvVars_docAndCodeAgree(t *testing.T) {
 	referencedInNonTest := map[string]bool{} // any mention (not just a getenv call) outside _test.go
 
 	err = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			if d.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(p, ".go") {
 			return nil
 		}
 		b, rerr := os.ReadFile(p)
