@@ -532,7 +532,7 @@ func (r *cudaResident) gemmG32MMALoaded() bool {
 }
 
 // gemmG32ExactMinRows is the fewest rows a pass gives gemm_g32_exact.cu. Its tile is 32 rows at full cost, so a narrower pass runs
-// the rows GEMV sooner.
+// the rows GEMV sooner. Measurements: docs/code-notes/cuda.md#gemmG32ExactMinRows.
 const gemmG32ExactMinRows = 16
 
 // bGemvRowsG32 is bGemvRows under per-32 activations: gemm_g32_mma.cu's tensor-core MMA when useGemmG32MMA selects it, else, from

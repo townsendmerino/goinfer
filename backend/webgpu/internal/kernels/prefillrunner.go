@@ -48,7 +48,7 @@ func (c *Context) ensurePrefillBatched() error {
 		}
 	}
 	if c.attnKeysBatchedPipeline == nil {
-		if c.attnKeysBatchedShader, c.attnKeysBatchedPipeline, c.attnKeysBatchedLayout, err = mk("attn-keys-batched", wgsl.AttnKeysBatchedShaderWGSL); err != nil {
+		if c.attnKeysBatchedShader, c.attnKeysBatchedPipeline, c.attnKeysBatchedLayout, err = c.mkAttnKeysPipeline("attn-keys-batched", wgsl.AttnKeysBatchedShaderWGSL); err != nil {
 			return err
 		}
 	}
