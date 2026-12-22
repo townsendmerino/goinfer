@@ -37,13 +37,14 @@ func (l *deviceLedger) Lease(fileMapped bool, line string, requested, charged in
 }
 
 type (
-	Device       = gpu.Device
-	Buffer       = gpu.Buffer
-	Queue        = gpu.Queue
-	Pipeline     = gpu.Pipeline
-	Encoder      = gpu.Encoder
-	ARPool       = gpu.ARPool
-	ResidencySet = gpu.ResidencySet
+	Device        = gpu.Device
+	Buffer        = gpu.Buffer
+	Queue         = gpu.Queue
+	Pipeline      = gpu.Pipeline
+	Encoder       = gpu.Encoder
+	ARPool        = gpu.ARPool
+	ResidencySet  = gpu.ResidencySet
+	BinaryArchive = gpu.BinaryArchive
 )
 
 const MSL3_1 = gpu.MSL3_1

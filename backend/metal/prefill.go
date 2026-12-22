@@ -216,8 +216,9 @@ func (r *resident) ensurePrefill() {
 			panic(err)
 		}
 	}()
+	precise := (r.w8 || r.w8Attn) && r.preciseMath
 	compile := r.d.CompileLibrary
-	if (r.w8 || r.w8Attn) && r.preciseMath { // the owner's precise-math decision for native int8 (w8PreciseMath) covers its prefill too
+	if precise { // the owner's precise-math decision for native int8 (w8PreciseMath) covers its prefill too
 		compile = r.d.CompileLibraryPrecise
 	}
 	src, err := withAttnSoftcap(prefillKernels+kvI8PrefillKernels, r.attnSoftcap) // + the int8 cache's store and dequantize (kv_i8_prefill.go)
@@ -231,8 +232,10 @@ func (r *resident) ensurePrefill() {
 	if err != nil {
 		panic(fmt.Sprintf("metal prefill compile: %v", err))
 	}
+	arch := r.d.OpenLibraryArchive(src, MSL3_1, precise)
+	defer arch.Close()
 	p := func(n string) Pipeline {
-		pp, e := r.d.NewComputePipeline(lib, n)
+		pp, e := r.d.NewComputePipelineCached(lib, n, arch)
 		if e != nil {
 			panic(fmt.Sprintf("metal prefill pipeline %s: %v", n, e))
 		}
@@ -278,6 +281,7 @@ func (r *resident) ensurePrefill() {
 			}
 		}
 	}
+	_ = arch.Flush()
 }
 
 // parallelEmbedsF32ToF16 converts M rows of embs (each H wide) into dst[m*H:(m+1)*H] as f16 bits, splitting across up

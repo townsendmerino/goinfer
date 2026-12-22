@@ -340,6 +340,8 @@ func (d *Device) NewViT() (ViT, error) {
 	if err != nil {
 		return ViT{}, fmt.Errorf("metal: compile ViT library: %w", err)
 	}
+	arch := d.OpenLibraryArchive(vitMSL, MSL3_1, true)
+	defer arch.Close()
 	var v ViT
 	for _, bind := range []struct {
 		name string
@@ -370,11 +372,12 @@ func (d *Device) NewViT() (ViT, error) {
 		{KernelGEMMF32Bias, &v.GEMMF32Bias},
 		{KernelGEMMF32BiasAdd, &v.GEMMF32BiasAdd},
 	} {
-		p, err := d.NewComputePipeline(lib, bind.name)
+		p, err := d.NewComputePipelineCached(lib, bind.name, arch)
 		if err != nil {
 			return ViT{}, err
 		}
 		*bind.dst = p
 	}
+	_ = arch.Flush()
 	return v, nil
 }
