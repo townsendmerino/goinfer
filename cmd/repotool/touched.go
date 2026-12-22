@@ -1,13 +1,9 @@
 package main
 
 import (
-	"bytes"
-	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -15,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -105,6 +102,7 @@ type touchedCtx struct {
 	scans  []tsScan
 	out    io.Writer
 	errOut io.Writer
+	mu     sync.Mutex
 	ran    []string
 }
 
@@ -136,143 +134,9 @@ func touchedSummary(bad int, ran, skips []string) (head, line string, rc int) {
 		touchedVerdict("PASS", fmt.Sprintf("%d checks passed (CI runs the rest on push)%s", len(ran), skipped)), 0
 }
 
-func touchedExec(dir string, env []string, timeout time.Duration, name string, args ...string) (string, string, int, bool) {
-	ctx := context.Background()
-	var cancel context.CancelFunc
-	if timeout > 0 {
-		ctx, cancel = context.WithTimeout(ctx, timeout)
-		defer cancel()
-	}
-	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Dir = dir
-	if env != nil {
-		cmd.Env = env
-	}
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	err := cmd.Run()
-	if timeout > 0 && ctx.Err() == context.DeadlineExceeded {
-		return stdout.String(), stderr.String(), 1, true
-	}
-	if err != nil {
-		if ee, ok := err.(*exec.ExitError); ok {
-			return stdout.String(), stderr.String(), ee.ExitCode(), false
-		}
-		return stdout.String(), err.Error() + "\n" + stderr.String(), 1, false
-	}
-	return stdout.String(), stderr.String(), 0, false
-}
-
 func (c *touchedCtx) read(rel string) string {
 	b, _ := os.ReadFile(filepath.Join(c.root, filepath.FromSlash(rel)))
 	return string(b)
-}
-
-func (c *touchedCtx) step(name string, fn func() (bool, string)) bool {
-	c.ran = append(c.ran, name)
-	t0 := time.Now()
-	ok, out := fn()
-	tag := "ok  "
-	if !ok {
-		tag = "FAIL"
-	}
-	fmt.Fprintf(c.out, "  %s %s (%.1fs)\n", tag, name, time.Since(t0).Seconds())
-	if !ok {
-		lines := strings.Split(strings.TrimSpace(out), "\n")
-		start := max(0, len(lines)-25)
-		for _, l := range lines[start:] {
-			fmt.Fprintf(c.out, "      %s\n", l)
-		}
-	}
-	return ok
-}
-
-func (c *touchedCtx) testStep(name string, fn func() (bool, string), skips *[]string) bool {
-	t0 := time.Now()
-	ok, out := fn()
-	if ok && strings.Contains(out, touchedNoTestsMarker) {
-		fmt.Fprintf(c.out, "  skip %s: no selected test is built for this target (%.1fs)\n", name, time.Since(t0).Seconds())
-		*skips = append(*skips, name+" (no selected test built)")
-		return false
-	}
-	c.ran = append(c.ran, name)
-	tag := "ok  "
-	if !ok {
-		tag = "FAIL"
-	}
-	fmt.Fprintf(c.out, "  %s %s (%.1fs)\n", tag, name, time.Since(t0).Seconds())
-	if !ok {
-		lines := strings.Split(strings.TrimSpace(out), "\n")
-		start := max(0, len(lines)-25)
-		for _, l := range lines[start:] {
-			fmt.Fprintf(c.out, "      %s\n", l)
-		}
-	}
-	return !ok
-}
-
-func (c *touchedCtx) scriptStep(name string, argv []string, skips *[]string) bool {
-	t0 := time.Now()
-	var cmdName string
-	var cmdArgs []string
-	if len(argv) > 0 && argv[0] == "go" {
-		cmdName = argv[0]
-		cmdArgs = argv[1:]
-	} else {
-		cmdName = "python3"
-		if _, err := exec.LookPath(cmdName); err != nil {
-			cmdName = "python"
-		}
-		cmdArgs = append([]string{"-B"}, argv...)
-	}
-	env := append(os.Environ(), touchedNestedEnv+"=1")
-	stdout, stderr, rc, timedOut := touchedExec(c.root, env, touchedScriptTimeoutS, cmdName, cmdArgs...)
-	ok := rc == 0 && !timedOut
-	out := stdout + stderr
-	if timedOut {
-		out = fmt.Sprintf("timed out after %.0f s", touchedScriptTimeoutS.Seconds())
-	}
-	ranCnt := 0
-	for _, m := range touchedPyRanRe.FindAllStringSubmatch(out, -1) {
-		n, _ := strconv.Atoi(m[1])
-		ranCnt += n
-	}
-	skipCnt := 0
-	for _, m := range touchedPySkipRe.FindAllStringSubmatch(out, -1) {
-		n, _ := strconv.Atoi(m[1])
-		skipCnt += n
-	}
-	if ok && ranCnt > 0 && skipCnt >= ranCnt {
-		fmt.Fprintf(c.out, "  skip %s: each of its %d test(s) was skipped here (%.1fs)\n", name, ranCnt, time.Since(t0).Seconds())
-		*skips = append(*skips, name+" (every test skipped)")
-		return false
-	}
-	c.ran = append(c.ran, name)
-	counts := ""
-	if ranCnt > 0 {
-		plural := "s"
-		if ranCnt == 1 {
-			plural = ""
-		}
-		counts = fmt.Sprintf(": %d test%s", ranCnt, plural)
-		if skipCnt > 0 {
-			counts += fmt.Sprintf(", %d skipped", skipCnt)
-		}
-	}
-	tag := "ok  "
-	if !ok {
-		tag = "FAIL"
-	}
-	fmt.Fprintf(c.out, "  %s %s%s (%.1fs)\n", tag, name, counts, time.Since(t0).Seconds())
-	if !ok {
-		lines := strings.Split(strings.TrimSpace(out), "\n")
-		start := max(0, len(lines)-25)
-		for _, l := range lines[start:] {
-			fmt.Fprintf(c.out, "      %s\n", l)
-		}
-	}
-	return !ok
 }
 
 func touchedNamesFile(text, base string) bool {
@@ -410,9 +274,7 @@ func (c *touchedCtx) moduleOf(d string) string {
 	return ""
 }
 
-func (c *touchedCtx) workspaceModules() map[string]bool {
-	gw, _, _, _ := touchedExec(c.root, nil, 0, "go", "env", "GOWORK")
-	gw = strings.TrimSpace(gw)
+func (c *touchedCtx) workspaceModules(gw string) map[string]bool {
 	if gw == "" || gw == "off" {
 		return nil
 	}
@@ -891,352 +753,6 @@ func (c *touchedCtx) plan(changed map[string]bool, runFor map[string]string, cut
 	return tests, skipped
 }
 
-func (c *touchedCtx) classify(mod string, args, targs []string, env []string) map[string]string {
-	out := make(map[string]string)
-	if len(args) == 0 {
-		return out
-	}
-	dir := c.root
-	if mod != "" {
-		dir = filepath.Join(c.root, filepath.FromSlash(mod))
-	}
-	cmdArgs := append([]string{"list", "-e", "-json=Dir,ImportPath,Error,GoFiles,CgoFiles,TestGoFiles,XTestGoFiles"}, targs...)
-	cmdArgs = append(cmdArgs, args...)
-	stdout, stderr, _, _ := touchedExec(dir, env, 0, "go", cmdArgs...)
-	realRoot, err := filepath.EvalSymlinks(dir)
-	if err != nil {
-		realRoot = dir
-	}
-	want := make(map[string]bool, len(args))
-	for _, a := range args {
-		want[path.Clean(a)] = true
-	}
-	var stray []string
-	dec := json.NewDecoder(strings.NewReader(stdout))
-	for {
-		var p struct {
-			Dir          string   `json:"Dir"`
-			ImportPath   string   `json:"ImportPath"`
-			TestGoFiles  []string `json:"TestGoFiles"`
-			XTestGoFiles []string `json:"XTestGoFiles"`
-			Error        *struct {
-				Err string `json:"Err"`
-			} `json:"Error"`
-		}
-		if err := dec.Decode(&p); err != nil {
-			break
-		}
-		rp := ""
-		if p.Dir != "" {
-			realDir, err := filepath.EvalSymlinks(p.Dir)
-			if err != nil {
-				realDir = p.Dir
-			}
-			if rel, err := filepath.Rel(realRoot, realDir); err == nil {
-				rp = path.Clean(filepath.ToSlash(rel))
-			}
-		}
-		ip := ""
-		if p.ImportPath != "" {
-			ip = path.Clean(p.ImportPath)
-		}
-		key := ""
-		if rp != "" && !strings.HasPrefix(rp, "..") {
-			key = rp
-		} else if want[ip] {
-			key = ip
-		}
-		errMsg := ""
-		if p.Error != nil {
-			errMsg = strings.TrimSpace(p.Error.Err)
-		}
-		firstLine := func(s string) string {
-			l, _, _ := strings.Cut(s, "\n")
-			return l
-		}
-		if key == "" {
-			if errMsg != "" {
-				stray = append(stray, firstLine(errMsg))
-			} else {
-				stray = append(stray, fmt.Sprintf("go list gave an entry for %s", p.ImportPath))
-			}
-			continue
-		}
-		if errMsg != "" && strings.Contains(errMsg, touchedExcludedErr) {
-			out[key] = "empty"
-		} else if errMsg != "" {
-			out[key] = "error: " + firstLine(errMsg)
-		} else if len(p.TestGoFiles) == 0 && len(p.XTestGoFiles) == 0 {
-			out[key] = "notests"
-		} else {
-			out[key] = "ok"
-		}
-	}
-	why := "go list reported nothing for it"
-	if s := strings.TrimSpace(stderr); s != "" {
-		why, _, _ = strings.Cut(s, "\n")
-	} else if len(stray) > 0 {
-		why = stray[0]
-	}
-	for _, a := range args {
-		k := path.Clean(a)
-		if _, ok := out[k]; !ok {
-			out[k] = "error: " + why
-		}
-	}
-	return out
-}
-
-func touchedEnvWith(base []string, kv ...string) []string {
-	m := make(map[string]string, len(base))
-	for _, e := range base {
-		k, v, ok := strings.Cut(e, "=")
-		if ok {
-			m[k] = v
-		}
-	}
-	for i := 0; i+1 < len(kv); i += 2 {
-		m[kv[i]] = kv[i+1]
-	}
-	out := make([]string, 0, len(m))
-	for k, v := range m {
-		out = append(out, k+"="+v)
-	}
-	return out
-}
-
-func (c *touchedCtx) checkModule(mod, label string, files []string, tests map[touchedPkgKey]string, targetOS, hostOS string, skips *[]string) int {
-	if hostOS == "" {
-		ho, _, _, _ := touchedExec(c.root, nil, 0, "go", "env", "GOHOSTOS")
-		hostOS = strings.TrimSpace(ho)
-		if hostOS == "" {
-			hostOS = runtime.GOOS
-		}
-	}
-	bad := 0
-	tag := touchedTags[mod]
-	if mod == "backend/metal" && targetOS != "darwin" {
-		fmt.Fprintln(c.out, "  skip metal: builds on darwin only")
-		*skips = append(*skips, "metal")
-		return 0
-	}
-	cudaOffLinux := mod == "backend/cuda" && targetOS != "linux"
-	var tagarg []string
-	if !cudaOffLinux && tag != "" {
-		tagarg = []string{"-tags", tag}
-	}
-	env := touchedEnvWith(os.Environ(), "GOOS", targetOS)
-	if mod == "backend/cuda" {
-		env = touchedEnvWith(env, "CGO_ENABLED", "0")
-	}
-	modDir := c.root
-	if mod != "" {
-		modDir = filepath.Join(c.root, filepath.FromSlash(mod))
-	}
-	relOf := func(d string) string {
-		if d == "" || d == mod {
-			return "."
-		}
-		if mod == "" {
-			return "./" + d
-		}
-		return "./" + strings.TrimPrefix(d, mod+"/")
-	}
-	mrun := func(runEnv []string, name string, args ...string) (bool, string) {
-		stdout, stderr, rc, _ := touchedExec(modDir, runEnv, 0, name, args...)
-		return rc == 0, stdout + stderr
-	}
-
-	built := false
-	if len(files) > 0 {
-		pkgSet := make(map[string]bool)
-		for _, f := range files {
-			d := path.Dir(f)
-			if d == "." {
-				d = ""
-			}
-			pkgSet[d] = true
-		}
-		pkgs := sortedKeys(pkgSet)
-		args := make([]string, len(pkgs))
-		for i, d := range pkgs {
-			args[i] = relOf(d)
-		}
-		kinds := c.classify(mod, args, tagarg, env)
-		anyNonEmpty := false
-		for _, a := range args {
-			if kinds[path.Clean(a)] != "empty" {
-				anyNonEmpty = true
-				break
-			}
-		}
-		if anyNonEmpty {
-			built = true
-			buildArgs := append(append([]string{"build"}, tagarg...), "./...")
-			if !c.step("build "+label, func() (bool, string) { return mrun(env, "go", buildArgs...) }) {
-				bad++
-			}
-		} else {
-			fmt.Fprintf(c.out, "  skip build %s: every touched package is excluded for %s\n", label, targetOS)
-			*skips = append(*skips, fmt.Sprintf("build %s (no files for %s)", label, targetOS))
-		}
-		var live []string
-		for _, a := range args {
-			k := kinds[path.Clean(a)]
-			if k == "empty" {
-				suffix := ""
-				if cudaOffLinux {
-					suffix = " untagged"
-				}
-				fmt.Fprintf(c.out, "  skip vet %s/%s: build constraints exclude all its files for %s%s\n", label, path.Clean(a), targetOS, suffix)
-				*skips = append(*skips, fmt.Sprintf("vet %s/%s (no files for %s)", label, path.Clean(a), targetOS))
-			} else if strings.HasPrefix(k, "error: ") {
-				kCopy := k
-				if !c.step(fmt.Sprintf("list %s/%s", label, path.Clean(a)), func() (bool, string) { return false, kCopy }) {
-					bad++
-				}
-			} else {
-				live = append(live, a)
-			}
-		}
-		if len(live) > 0 {
-			if wholeTags, ok := touchedVetWhole[mod]; ok {
-				for _, tags := range wholeTags {
-					tCopy := tags
-					if !c.step(fmt.Sprintf("vet %s (./..., -tags '%s')", label, tCopy), func() (bool, string) {
-						return mrun(env, "go", "vet", "-tags", tCopy, "./...")
-					}) {
-						bad++
-					}
-				}
-			} else {
-				vetArgs := append(append([]string{"vet"}, tagarg...), live...)
-				if !c.step(fmt.Sprintf("vet %s (%d pkg)", label, len(live)), func() (bool, string) { return mrun(env, "go", vetArgs...) }) {
-					bad++
-				}
-			}
-		}
-		if mod == "backend/cuda" {
-			var otherEnv []string
-			var otag []string
-			var oname string
-			if cudaOffLinux {
-				otherEnv = touchedEnvWith(env, "GOOS", "linux", "GOARCH", "amd64")
-				otag = []string{"-tags", tag}
-				oname = "GOOS=linux, -tags " + tag
-				bArgs := append(append([]string{"build"}, otag...), "./...")
-				if !c.step(fmt.Sprintf("build %s (%s)", label, oname), func() (bool, string) { return mrun(otherEnv, "go", bArgs...) }) {
-					bad++
-				}
-			} else {
-				otherEnv = touchedEnvWith(env, "GOOS", "darwin", "GOARCH", "arm64")
-				oname = "GOOS=darwin, untagged"
-			}
-			vArgs := append(append([]string{"vet"}, otag...), "./...")
-			if !c.step(fmt.Sprintf("vet %s (%s, ./...)", label, oname), func() (bool, string) { return mrun(otherEnv, "go", vArgs...) }) {
-				bad++
-			}
-		}
-	}
-
-	return bad + c.checkModuleTests(mod, modDir, tests, tagarg, env, targetOS, hostOS, built, skips)
-}
-
-func (c *touchedCtx) checkModuleTests(
-	mod, modDir string,
-	tests map[touchedPkgKey]string,
-	tagarg, env []string,
-	targetOS, hostOS string,
-	built bool,
-	skips *[]string,
-) int {
-	bad := 0
-	relOf := func(d string) string {
-		if d == "" || d == mod {
-			return "."
-		}
-		if mod == "" {
-			return "./" + d
-		}
-		return "./" + strings.TrimPrefix(d, mod+"/")
-	}
-	mrun := func(runEnv []string, name string, args ...string) (bool, string) {
-		stdout, stderr, rc, _ := touchedExec(modDir, runEnv, 0, name, args...)
-		return rc == 0, stdout + stderr
-	}
-	var keys []touchedPkgKey
-	for k := range tests {
-		if k.mod == mod {
-			keys = append(keys, k)
-		}
-	}
-	sort.Slice(keys, func(i, j int) bool { return keys[i].dir < keys[j].dir })
-
-	for _, k := range keys {
-		sel := tests[k]
-		name := k.dir
-		if name == "" {
-			name = "."
-		}
-		targ := tagarg
-		if pt, ok := touchedPkgTags[name]; ok {
-			targ = []string{"-tags", pt}
-		}
-		rel := relOf(k.dir)
-		cls := c.classify(mod, []string{rel}, targ, env)[path.Clean(rel)]
-		if cls == "empty" {
-			fmt.Fprintf(c.out, "  skip test %s: build constraints exclude all its files for %s\n", name, targetOS)
-			*skips = append(*skips, fmt.Sprintf("test %s (no files for %s)", name, targetOS))
-			continue
-		}
-		if cls == "notests" {
-			fmt.Fprintf(c.out, "  skip test %s: no test file for %s\n", name, targetOS)
-			*skips = append(*skips, fmt.Sprintf("test %s (no test files for %s)", name, targetOS))
-			continue
-		}
-		if strings.HasPrefix(cls, "error: ") {
-			cCopy := cls
-			if !c.step("list "+name, func() (bool, string) { return false, cCopy }) {
-				bad++
-			}
-			continue
-		}
-		if targetOS != hostOS {
-			what := fmt.Sprintf("runs nothing for it (nothing of this module was built or vetted for %s)", targetOS)
-			if built {
-				what = "builds and vets only"
-			}
-			fmt.Fprintf(c.out, "  skip test %s: GOOS=%s on a %s host %s: a %s test binary cannot run here\n", name, targetOS, hostOS, what, targetOS)
-			*skips = append(*skips, fmt.Sprintf("test %s (cross target %s)", name, targetOS))
-			continue
-		}
-		runArgs := append([]string{"test"}, targ...)
-		runArgs = append(runArgs, "-count=1")
-		if sel != "" {
-			runArgs = append(runArgs, "-run", sel)
-		}
-		if touchedSlow[name] {
-			runArgs = append(runArgs, "-short")
-		}
-		runArgs = append(runArgs, rel)
-		stepName := "test " + name
-		if pt, ok := touchedPkgTags[name]; ok {
-			stepName += " (-tags " + pt + ")"
-		}
-		if sel != "" {
-			shortSel := sel
-			if len(shortSel) > 40 {
-				shortSel = shortSel[:40]
-			}
-			stepName += " -run " + shortSel
-		}
-		if c.testStep(stepName, func() (bool, string) { return mrun(env, "go", runArgs...) }, skips) {
-			bad++
-		}
-	}
-	return bad
-}
-
 func runTouched(args []string) int {
 	return runTouchedWith("", args, os.Stdout, os.Stderr)
 }
@@ -1288,24 +804,103 @@ func runTouchedWith(root string, args []string, out, errOut io.Writer) int {
 	return c.run(runFor)
 }
 
-func (c *touchedCtx) run(runFor map[string]string) int {
-	base := os.Getenv("TOUCHED_BASE")
-	if base == "" {
-		mb, _, _, _ := touchedExec(c.root, nil, 0, "git", "merge-base", "HEAD", "origin/main")
-		base = strings.TrimSpace(mb)
+func (c *touchedCtx) collectInputs() (base string, changed map[string]bool, stale []string, genv touchedGoEnv) {
+	base = os.Getenv("TOUCHED_BASE")
+	var (
+		diffOut      string
+		untrackedOut string
+		notesChanged map[string]bool
+		initWG       sync.WaitGroup
+	)
+	initWG.Go(func() {
 		if base == "" {
-			base = "HEAD~1"
+			mb, _, _, _ := touchedExec(c.root, nil, 0, "git", "merge-base", "HEAD", "origin/main")
+			base = strings.TrimSpace(mb)
+			if base == "" {
+				base = "HEAD~1"
+			}
 		}
-	}
-	diffOut, _, _, _ := touchedExec(c.root, nil, 0, "git", "diff", "--name-only", base)
-	untrackedOut, _, _, _ := touchedExec(c.root, nil, 0, "git", "ls-files", "--others", "--exclude-standard")
-	changed := make(map[string]bool)
+		diffOut, _, _, _ = touchedExec(c.root, nil, 0, "git", "diff", "--name-only", base)
+	})
+	initWG.Go(func() {
+		untrackedOut, _, _, _ = touchedExec(c.root, nil, 0, "git", "ls-files", "--others", "--exclude-standard")
+	})
+	initWG.Go(func() {
+		notesChanged = tsNotesChanges(c.root)
+	})
+	initWG.Go(func() {
+		stale = tsProblems(c.root, c.scans)
+	})
+	initWG.Go(func() {
+		genv = c.goEnv()
+	})
+	initWG.Wait()
+
+	changed = make(map[string]bool)
 	for _, f := range strings.Fields(diffOut + "\n" + untrackedOut) {
 		changed[f] = true
 	}
-	for f := range tsNotesChanges(c.root) {
+	for f := range notesChanged {
 		changed[f] = true
 	}
+	return base, changed, stale, genv
+}
+
+func (c *touchedCtx) planScriptAndLintJobs(scripts map[string]string, unrun []string, lint []touchedLintStep, skips *[]string) []touchedJob {
+	var jobs []touchedJob
+	scriptKeys := make([]string, 0, len(scripts))
+	for k := range scripts {
+		scriptKeys = append(scriptKeys, k)
+	}
+	sort.Strings(scriptKeys)
+	for _, test := range scriptKeys {
+		why := scripts[test]
+		reason := "names " + why
+		if why == test {
+			reason = "changed"
+		}
+		name := fmt.Sprintf("script test %s (%s)", test, reason)
+		if need, ok := touchedLocalOnly[test]; ok {
+			_, _, rc, _ := touchedExec(c.root, nil, 0, "python3", "-c", fmt.Sprintf("import importlib.util, sys; sys.exit(0 if importlib.util.find_spec(%q) else 1)", need))
+			if rc != 0 {
+				fmt.Fprintf(c.out, "  skip %s: it needs %s, which this python lacks, and no workflow runs it\n", name, need)
+				*skips = append(*skips, fmt.Sprintf("script test %s (needs %s)", test, need))
+				continue
+			}
+		}
+		testCopy := test
+		jobs = append(jobs, touchedJob{
+			priority: 3,
+			fn: func() int {
+				if c.scriptStep(name, []string{testCopy}, skips) {
+					return 1
+				}
+				return 0
+			},
+		})
+	}
+	for _, test := range unrun {
+		fmt.Fprintf(c.out, "  skip script test %s: no workflow runs it, so neither CI nor this run does (by hand: python3 -B %s)\n", test, test)
+		*skips = append(*skips, fmt.Sprintf("script test %s (no workflow runs it)", test))
+	}
+	for _, ls := range lint {
+		lsCopy := ls
+		stepName := fmt.Sprintf("%s (%s)", lsCopy.name, strings.Join(lsCopy.argv, " "))
+		jobs = append(jobs, touchedJob{
+			priority: 3,
+			fn: func() int {
+				if c.scriptStep(stepName, lsCopy.argv, skips) {
+					return 1
+				}
+				return 0
+			},
+		})
+	}
+	return jobs
+}
+
+func (c *touchedCtx) run(runFor map[string]string) int {
+	base, changed, stale, genv := c.collectInputs()
 
 	var goFiles []string
 	for f := range changed {
@@ -1319,7 +914,6 @@ func (c *touchedCtx) run(runFor map[string]string) int {
 
 	var cuts []touchedCut
 	tests, skipped := c.plan(changed, runFor, &cuts)
-	stale := tsProblems(c.root, c.scans)
 	scripts := map[string]string{}
 	if os.Getenv(touchedNestedEnv) == "" {
 		scripts = c.scriptTests(changed)
@@ -1406,24 +1000,20 @@ func (c *touchedCtx) run(runFor map[string]string) int {
 		skips = append(skips, "test "+name)
 	}
 
-	ws := c.workspaceModules()
-	to, _, _, _ := touchedExec(c.root, nil, 0, "go", "env", "GOOS")
-	targetOS := strings.TrimSpace(to)
-	if targetOS == "" {
-		targetOS = runtime.GOOS
-	}
+	ws := c.workspaceModules(genv.gowork)
 	modNames := make([]string, 0, len(mods))
 	for m := range mods {
 		modNames = append(modNames, m)
 	}
 	sort.Strings(modNames)
+
+	var jobs []touchedJob
 	for _, mod := range modNames {
 		label := mod
 		if label == "" {
 			label = "root"
 		}
 		if ws != nil && !ws[mod] {
-			gw, _, _, _ := touchedExec(c.root, nil, 0, "go", "env", "GOWORK")
 			var missed []string
 			for k, sel := range tests {
 				if k.mod == mod {
@@ -1436,46 +1026,20 @@ func (c *touchedCtx) run(runFor map[string]string) int {
 			}
 			sort.Strings(missed)
 			fmt.Fprintf(c.out, "  skip %s: not in go.work (%s); its tests here did not run: %s\n",
-				label, strings.TrimSpace(gw), strings.Join(missed, ", "))
+				label, genv.gowork, strings.Join(missed, ", "))
 			skips = append(skips, label)
 			continue
 		}
-		bad += c.checkModule(mod, label, mods[mod], tests, targetOS, "", &skips)
+		modJobs, modBad := c.planModuleJobs(mod, label, mods[mod], tests, genv.goos, genv.hostOS, &skips)
+		jobs = append(jobs, modJobs...)
+		bad += modBad
 	}
 
-	scriptKeys := make([]string, 0, len(scripts))
-	for k := range scripts {
-		scriptKeys = append(scriptKeys, k)
-	}
-	sort.Strings(scriptKeys)
-	for _, test := range scriptKeys {
-		why := scripts[test]
-		reason := "names " + why
-		if why == test {
-			reason = "changed"
-		}
-		name := fmt.Sprintf("script test %s (%s)", test, reason)
-		if need, ok := touchedLocalOnly[test]; ok {
-			_, _, rc, _ := touchedExec(c.root, nil, 0, "python3", "-c", fmt.Sprintf("import importlib.util, sys; sys.exit(0 if importlib.util.find_spec(%q) else 1)", need))
-			if rc != 0 {
-				fmt.Fprintf(c.out, "  skip %s: it needs %s, which this python lacks, and no workflow runs it\n", name, need)
-				skips = append(skips, fmt.Sprintf("script test %s (needs %s)", test, need))
-				continue
-			}
-		}
-		if c.scriptStep(name, []string{test}, &skips) {
-			bad++
-		}
-	}
-	for _, test := range unrun {
-		fmt.Fprintf(c.out, "  skip script test %s: no workflow runs it, so neither CI nor this run does (by hand: python3 -B %s)\n", test, test)
-		skips = append(skips, fmt.Sprintf("script test %s (no workflow runs it)", test))
-	}
-	for _, ls := range lint {
-		if c.scriptStep(fmt.Sprintf("%s (%s)", ls.name, strings.Join(ls.argv, " ")), ls.argv, &skips) {
-			bad++
-		}
-	}
+	jobs = append(jobs, c.planScriptAndLintJobs(scripts, unrun, lint, &skips)...)
+
+	workers := max(2, min(runtime.GOMAXPROCS(0)/2, 6))
+	bad += runTouchedJobs(jobs, workers)
+
 	head, line, rc := touchedSummary(bad, c.ran, skips)
 	fmt.Fprintln(c.out, head)
 	fmt.Fprintln(c.out, line)

@@ -19,6 +19,7 @@ import (
 // paritykey's today key, read under the tree's key marker, equals freshDepsHash for every family, so the shadow job's
 // "today" column is the gate's own hash.
 func TestParityKey_matchesFreshDepsHash(t *testing.T) {
+	t.Parallel()
 	raw, err := parityManifestJSON()
 	if err != nil {
 		t.Fatal(err)
@@ -83,6 +84,7 @@ func isBuilder(p string) bool {
 // then freshDepsHash's kernel tail) equals paritykey.ShadowKey for every family, and a family with no programs keeps
 // today's key.
 func TestParityKey_shadowMatchesDecoder(t *testing.T) {
+	t.Parallel()
 	raw, err := parityManifestJSON()
 	if err != nil {
 		t.Fatal(err)

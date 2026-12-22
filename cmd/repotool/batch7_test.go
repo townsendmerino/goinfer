@@ -196,3 +196,72 @@ func TestTouched_planAndScriptTests(t *testing.T) {
 		t.Fatal("verdict prefix mismatch")
 	}
 }
+
+func TestTouched_runJobsPriorityAndConcurrency(t *testing.T) {
+	// Single worker verifies strict priority ordering and stability within a tier.
+	var order []string
+	jobs := []touchedJob{
+		{priority: 3, fn: func() int { order = append(order, "p3a"); return 0 }},
+		{priority: 1, fn: func() int { order = append(order, "p1a"); return 1 }},
+		{priority: 0, fn: func() int { order = append(order, "p0"); return 0 }},
+		{priority: 1, fn: func() int { order = append(order, "p1b"); return 0 }},
+		{priority: 3, fn: func() int { order = append(order, "p3b"); return 1 }},
+	}
+	if bad := runTouchedJobs(jobs, 1); bad != 2 {
+		t.Fatalf("bad = %d, want 2", bad)
+	}
+	want := "p0,p1a,p1b,p3a,p3b"
+	if got := strings.Join(order, ","); got != want {
+		t.Fatalf("order = %q, want %q", got, want)
+	}
+
+	// Multiple workers run concurrently without dropping jobs or corrupting touchedCtx output.
+	var buf bytes.Buffer
+	c := &touchedCtx{out: &buf}
+	var skips []string
+	var parJobs []touchedJob
+	for range 12 {
+		parJobs = append(parJobs, touchedJob{
+			priority: 2,
+			fn: func() int {
+				c.testStep("pkg", func() (bool, string) { return true, "ok\n" }, &skips)
+				return 0
+			},
+		})
+	}
+	if bad := runTouchedJobs(parJobs, 4); bad != 0 {
+		t.Fatalf("parallel bad = %d, want 0", bad)
+	}
+	if len(c.ran) != 12 {
+		t.Fatalf("ran = %d, want 12", len(c.ran))
+	}
+	if lines := strings.Count(buf.String(), "\n"); lines != 12 {
+		t.Fatalf("output lines = %d, want 12", lines)
+	}
+}
+
+func TestTouched_classifyModuleBatches(t *testing.T) {
+	root := ccRepoRoot()
+	c := &touchedCtx{root: root, out: &bytes.Buffer{}, errOut: &bytes.Buffer{}}
+	genv := c.goEnv()
+	if genv.goos == "" || genv.hostOS == "" {
+		t.Fatalf("goEnv returned empty OS: %+v", genv)
+	}
+	relOf := func(d string) string {
+		if d == "" {
+			return "."
+		}
+		return "./" + d
+	}
+	keys := []touchedPkgKey{
+		{mod: "", dir: "cmd/repotool"},
+		{mod: "", dir: "internal/guard/qualityscan"},
+	}
+	res := c.classifyModuleBatches("", []string{"./cmd/repotool"}, keys, relOf, "goinfer_testhooks", []string{"-tags", "goinfer_testhooks"}, nil)
+	if got := res["goinfer_testhooks"]["cmd/repotool"]; got != "ok" {
+		t.Fatalf("default batch cmd/repotool = %q, want ok", got)
+	}
+	if got := res["quality_scan"]["internal/guard/qualityscan"]; got != "ok" {
+		t.Fatalf("quality_scan batch internal/guard/qualityscan = %q, want ok", got)
+	}
+}

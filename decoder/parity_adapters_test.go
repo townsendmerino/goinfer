@@ -116,6 +116,7 @@ func configFamilyFile(path string) bool {
 //   - every config_<family>.go is reached by some registry adapter, and its declarations are named nowhere outside
 //     decoder/config and internal/runtime/families, so the walk sees every path into it.
 func TestParityManifest_configFilesOwned(t *testing.T) {
+	t.Parallel()
 	raw, err := parityManifestJSON()
 	if err != nil {
 		t.Fatal(err)
