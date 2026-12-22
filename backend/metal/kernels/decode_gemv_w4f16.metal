@@ -1,9 +1,7 @@
-// gemv_w4f16_* — R1: a decode GEMV in the f16-FMA regime MLX and
-// llama.cpp use, instead of gemv_w4a8_sa's int8-activation W4A8 regime. NOT bit-identical to the
-// shipped path (no int8 activation quantization at all — arguably HIGHER fidelity, not lower;
-// still a fidelity-gated lane per the 2026-09-18 owner decision, §4). First slice only: the plain
-// dense (non-MoE, non-paged, non-sandwich, non-DeltaNet) QKV/o-proj/gate-up path — the down-proj
-// (gemv_w4a8_resid, the "coal" family, a different kernel shape entirely) stays W4A8 for now.
+// gemv_w4f16_* — opt-in W4F16 decode GEMV kernels in the f16-activation regime (no int8
+// activation quantization). Fidelity-gated opt-in lane (default W4A8 stays unchanged). Covers
+// plain dense layers' QKV, o-proj, fused gate+up+activation (written as half), and down-proj
+// (gemv_w4f16_qmv_resid); legacy SA kernels stay for fallback and unit tests.
 //
 // nib2half: the exponent-bias dequant trick named in the brief. A raw 4-bit nibble packed into a
 // half's mantissa bits [9:6] with a FIXED exponent field (biased 15 = 2^0) gives the half value
@@ -233,7 +231,7 @@ kernel void gemv_w4f16_qmv_swiglu(device const uint4* guW[[buffer(0)]], device c
     acc_g += simd_shuffle_down(acc_g, 4); acc_g += simd_shuffle_down(acc_g, 2); acc_g += simd_shuffle_down(acc_g, 1);
     acc_u += simd_shuffle_down(acc_u, 4); acc_u += simd_shuffle_down(acc_u, 2); acc_u += simd_shuffle_down(acc_u, 1);
     if (q_lane == 0u) {
-        out[out_r] = half(w4f16_glu_act(acc_g, act) * acc_u);
+        out[out_r] = half(clamp(w4f16_glu_act(acc_g, act) * acc_u, -65504.0f, 65504.0f));
     }
 }
 

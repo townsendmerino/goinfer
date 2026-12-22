@@ -5,7 +5,7 @@ package kernels
 import (
 	"fmt"
 	"math"
-	"math/rand"
+	"math/rand/v2"
 	"testing"
 )
 
@@ -36,7 +36,8 @@ func refDotW4F16(words []uint32, scalesU16 []uint16, actU16 []uint16, row, K int
 
 // TestW4F16QMV_correctnessAndEdges verifies the zero-SRAM half2 (0x64006400u) W4F16 QMV
 // kernels and fused gate+up+SwiGLU kernel against an independent float64 scalar reference
-// across all 16 nibbles, non-aligned N/K edge shapes, and production dimensions.
+// across all 16 nibbles, non-aligned N/K edge shapes, zero/negative/large scales, GELU-tanh
+// overflow clamping, and half-range clamping into down-proj.
 func TestW4F16QMV_correctnessAndEdges(t *testing.T) {
 	d, err := CreateSystemDefaultDevice()
 	if err != nil {
@@ -86,6 +87,9 @@ func TestW4F16QMV_correctnessAndEdges(t *testing.T) {
 		e := cq.Begin()
 		e.Dispatch(pQmv, qmvGrid(N, 16, 64), 64, dW, dS, dX, dOut, uK, uN)
 		e.End()
+		if err := e.Err(); err != nil {
+			t.Fatalf("dispatch: %v", err)
+		}
 		got := dOut.Floats()[:N]
 		for n := range N {
 			if want := float32(n - 8); got[n] != want {
@@ -105,7 +109,7 @@ func TestW4F16QMV_correctnessAndEdges(t *testing.T) {
 	}
 	for _, s := range shapes {
 		t.Run(fmt.Sprintf("N%d_K%d", s.N, s.K), func(t *testing.T) {
-			rng := rand.New(rand.NewSource(int64(s.N*1000 + s.K)))
+			rng := rand.New(rand.NewPCG(uint64(s.N*1000+s.K), 7))
 			words := make([]uint32, 0, s.N*(s.K/8))
 			scalesU16 := make([]uint16, 0, s.N*(s.K/32))
 			for range s.N {
@@ -183,7 +187,7 @@ func TestW4F16QMV_correctnessAndEdges(t *testing.T) {
 	for _, s := range []struct{ I, K int }{{37, 96}, {64, 1536}} {
 		for _, actKind := range []uint32{0, 1, 3} {
 			t.Run(fmt.Sprintf("swiglu_I%d_K%d_act%d", s.I, s.K, actKind), func(t *testing.T) {
-				rng := rand.New(rand.NewSource(int64(s.I*10000 + s.K + int(actKind))))
+				rng := rand.New(rand.NewPCG(uint64(s.I*10000+s.K+int(actKind)), 11))
 				words := make([]uint32, 0, 2*s.I*(s.K/8))
 				scalesU16 := make([]uint16, 0, 2*s.I*(s.K/32))
 				for range 2 * s.I {
@@ -235,4 +239,113 @@ func TestW4F16QMV_correctnessAndEdges(t *testing.T) {
 			})
 		}
 	}
+
+	// Zero, negative, and large scales plus ACT_GELU_TANH overflow clamp (|g| >= 12).
+	t.Run("edge_scales_and_gelu_tanh_clamp", func(t *testing.T) {
+		const K, I = 32, 4
+		// All nibbles = 9 (nibble - 8 = +1), act = 1.0 => raw group sum = +32 per row.
+		// Gate scales: [0, -0.5, +0.5, +1.0] => acc_g = [0, -16, +16, +32] (|g| >= 12 tests tanh clamp).
+		// Up scales:   [1.0, -2.0, +1.0, -1.0] => acc_u = [32, -64, 32, -32].
+		words := make([]uint32, 2*I*(K/8))
+		for i := range words {
+			words[i] = 0x99999999
+		}
+		scales := []uint16{
+			f32ToF16(0.0), f32ToF16(-0.5), f32ToF16(0.5), f32ToF16(1.0),
+			f32ToF16(1.0), f32ToF16(-2.0), f32ToF16(1.0), f32ToF16(-1.0),
+		}
+		act := make([]uint16, K)
+		for i := range act {
+			act[i] = f32ToF16(1.0)
+		}
+		dW, dS, dX := NewBufferUint32s(d, words), NewBufferU16s(d, scales), NewBufferU16s(d, act)
+		dQmvOut := d.NewBufferLen(2 * I)
+		dSwOut := NewBufferU16s(d, make([]uint16, I))
+		uK, u2I, uI, uAct := NewBufferU32(d, K), NewBufferU32(d, 2*I), NewBufferU32(d, I), NewBufferU32(d, 0) // ACT_GELU_TANH
+		e := cq.Begin()
+		e.Dispatch(pQmv, qmvGrid(2*I, 16, 64), 64, dW, dS, dX, dQmvOut, uK, u2I)
+		e.Dispatch(pSwiglu, qmvGrid(I, 16, 128), 128, dW, dS, dX, dSwOut, uK, uI, uAct)
+		e.End()
+		if err := e.Err(); err != nil {
+			t.Fatalf("dispatch: %v", err)
+		}
+		wantQmv := []float32{0, -16, 16, 32, 32, -64, 32, -32}
+		gotQmv := dQmvOut.Floats()[:2*I]
+		for i, want := range wantQmv {
+			if gotQmv[i] != want {
+				t.Errorf("qmv edge scale[%d] = %v, want %v", i, gotQmv[i], want)
+			}
+		}
+		// GELU(-16) = 0, GELU(16) = 16, GELU(32) = 32; products = [0, 0, 512, -1024] (no NaN from tanh overflow).
+		wantSw := []float32{0, 0, 512, -1024}
+		gotSw := dSwOut.U16s()[:I]
+		for i, want := range wantSw {
+			got := f16ToF32(gotSw[i])
+			if math.IsNaN(float64(got)) || math.IsInf(float64(got), 0) || math.Abs(float64(got-want)) > 1e-2 {
+				t.Errorf("gelu_tanh clamp[%d] = %v, want %v", i, got, want)
+			}
+		}
+	})
+
+	// Out-of-range SwiGLU product (> 65504) must clamp to ±65504.0h before narrowing to half so
+	// down_proj multiplying by a zero weight nibble (nibble == 8) never produces ±inf * 0 = NaN.
+	t.Run("swiglu_overflow_clamp_no_nan_in_down_proj", func(t *testing.T) {
+		const K, I, H = 32, 32, 16
+		// Gate and up: nibbles = 15 (+7), act = 8.0, scale = 1.0 => raw dot = 32 * 7 * 8 = 1792.
+		// SiLU(1792) * 1792 = 3,211,264 >> 65504 (and row 1 has negative up scale => -3,211,264 << -65504).
+		guWords := make([]uint32, 2*I*(K/8))
+		for i := range guWords {
+			guWords[i] = 0xFFFFFFFF
+		}
+		guScales := make([]uint16, 2*I)
+		for i := range 2 * I {
+			guScales[i] = f32ToF16(1.0)
+		}
+		guScales[I+1] = f32ToF16(-1.0)
+		act := make([]uint16, K)
+		for i := range act {
+			act[i] = f32ToF16(8.0)
+		}
+		// Down weights: all nibbles = 8 (value 0) — if swiglu wrote ±inf, 0 * ±inf would produce NaN.
+		downWords := make([]uint32, H*(I/8))
+		for i := range downWords {
+			downWords[i] = 0x88888888
+		}
+		downScales := make([]uint16, H*(I/32))
+		for i := range downScales {
+			downScales[i] = f32ToF16(1.0)
+		}
+		initX := make([]float32, H)
+		for i := range initX {
+			initX[i] = 1.25
+		}
+
+		dGuW, dGuS, dX := NewBufferUint32s(d, guWords), NewBufferU16s(d, guScales), NewBufferU16s(d, act)
+		dSw := NewBufferU16s(d, make([]uint16, I))
+		dDW, dDS := NewBufferUint32s(d, downWords), NewBufferU16s(d, downScales)
+		dResid := NewBufferFloats(d, initX)
+		uK, uI, uH, uAct := NewBufferU32(d, K), NewBufferU32(d, I), NewBufferU32(d, H), NewBufferU32(d, 1) // ACT_SILU
+
+		e := cq.Begin()
+		e.Dispatch(pSwiglu, qmvGrid(I, 16, 128), 128, dGuW, dGuS, dX, dSw, uK, uI, uAct)
+		e.Dispatch(pQmvResid, qmvGrid(H, 16, 64), 64, dDW, dDS, dSw, dResid, uI, uH)
+		e.End()
+		if err := e.Err(); err != nil {
+			t.Fatalf("dispatch: %v", err)
+		}
+
+		sw := dSw.U16s()[:I]
+		if got0 := f16ToF32(sw[0]); got0 != 65504.0 {
+			t.Errorf("sw[0] = %v, want clamped +65504", got0)
+		}
+		if got1 := f16ToF32(sw[1]); got1 != -65504.0 {
+			t.Errorf("sw[1] = %v, want clamped -65504", got1)
+		}
+		gotResid := dResid.Floats()[:H]
+		for i, v := range gotResid {
+			if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) || v != 1.25 {
+				t.Errorf("down_proj resid[%d] = %v, want finite 1.25 (zero weights x clamped half)", i, v)
+			}
+		}
+	})
 }

@@ -115,7 +115,7 @@ func (b *residentBuild) bindPipelines() {
 	r.pSA, r.pSABias, r.pSAResid = pipe("gemv_w4a8_sa"), pipe("gemv_w4a8_sa_bias"), pipe("gemv_w4a8_sa_resid")
 	r.pRmsF16 = pipe("rmsnorm_f16_act")
 	r.pF32ToF16 = pipe("f32_to_f16")
-	r.pSAf16, r.pSAf16Bias, r.pSAf16Resid = pipe("gemv_w4f16_sa"), pipe("gemv_w4f16_sa_bias"), pipe("gemv_w4f16_sa_resid")
+	r.pSAf16, r.pSAf16Bias = pipe("gemv_w4f16_sa"), pipe("gemv_w4f16_sa_bias")
 	r.pQmvF16BiasExact, r.pQmvF16Resid, r.pQmvF16Swiglu = pipe("gemv_w4f16_qmv_bias_exact"), pipe("gemv_w4f16_qmv_resid"), pipe("gemv_w4f16_qmv_swiglu")
 	r.decodeLaneW4F16 = modelKnob(m, "GOINFER_METAL_DECODE_LANE") == "w4f16"
 	if r.q4kLane = m.Quant() == "q4k"; r.q4kLane {

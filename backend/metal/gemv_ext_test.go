@@ -66,73 +66,167 @@ func TestGemvExt_bitIdentical(t *testing.T) {
 	}
 }
 
-// TestW4F16QMV_residentDecodeLane exercises the zero-SRAM half2 W4F16 QMV + fused SwiGLU
-// + f16 down_proj path through buildResident, encodeAttention, and encodeFFNWalk on a
-// synthetic dense int4 model, confirming default W4F16 stays off, opt-in W4F16 matches
-// W4A8 closely (cosine >= 0.99), and Close drives the device ledger to 0/0.
+// TestW4F16QMV_residentDecodeLane exercises the opt-in zero-SRAM half2 W4F16 QMV + fused
+// gate+up+activation + f16 down_proj path through buildResident, encodeMixerWalk,
+// encodeAttentionWalk, and encodeFFNWalk via GOINFER_METAL_DECODE_LANE=w4f16.
+// Covers:
+//   - default decode keeps W4F16 off (decodeLaneW4F16 == false);
+//   - real env-driven opt-in dispatches pQmvF16BiasExact, pQmvF16Resid, and pQmvF16Swiglu
+//     (and skips swiglu_quant) on both SiLU (synthetic dense) and GeGLU (gemma1-tiny);
+//   - excluded families (sandwich norm, gemma2-tiny) stay bit-identical under the opt-in;
+//   - Close drives the device ledger to 0/0.
 func TestW4F16QMV_residentDecodeLane(t *testing.T) {
 	if _, err := CreateSystemDefaultDevice(); err != nil {
 		t.Skipf("no metal device: %v", err)
 	}
-	w := genTinyWeights(rand.New(rand.NewSource(42)))
-	dir := t.TempDir()
-	writeDense(t, dir, w)
 
-	t.Setenv("GOINFER_METAL_DECODE_LANE", "")
-	m, err := decoder.Load(dir, decoder.Options{Quant: "int4", ResidentContext: 32})
-	if err != nil {
-		t.Fatalf("load: %v", err)
-	}
-	defer m.Close()
-
-	r, err := buildResident(m, metalCtxPlan{})
-	if err != nil {
-		t.Fatalf("buildResident: %v", err)
-	}
-	defer func() {
-		r.Close()
-		if a, o := r.d.LedgerLen(); a != 0 || o != 0 {
-			t.Errorf("after Close, LedgerLen = %d/%d, want 0/0", a, o)
+	runFixture := func(t *testing.T, modelPath string, laneEnv string, toks []int) ([][]float32, map[Pipeline]int, *resident, func()) {
+		t.Helper()
+		t.Setenv("GOINFER_METAL_DECODE_LANE", laneEnv)
+		m, err := decoder.Load(modelPath, decoder.Options{Quant: "int4", ResidentContext: 32})
+		if err != nil {
+			t.Fatalf("load %s (lane=%q): %v", modelPath, laneEnv, err)
 		}
-	}()
-
-	if r.decodeLaneW4F16 {
-		t.Fatal("decodeLaneW4F16 defaulted to true; default W4A8 lane must stay unchanged")
-	}
-
-	run := func(f16 bool) [][]float32 {
-		r.decodeLaneW4F16 = f16
-		defer func() { r.decodeLaneW4F16 = false }()
-		toks := []int{1, 7, 13, 5, 2, 9}
+		r, err := buildResident(m, metalCtxPlan{})
+		if err != nil {
+			_ = m.Close()
+			t.Fatalf("buildResident %s (lane=%q): %v", modelPath, laneEnv, err)
+		}
+		counts := map[Pipeline]int{}
+		r.d.SetDispatchHook(func(pl Pipeline) { counts[pl]++ })
 		out := make([][]float32, len(toks))
 		for pos, id := range toks {
 			lg := r.Forward(id, pos)
 			if err := r.takeExecErr(); err != nil {
-				t.Fatalf("Forward(f16=%v, pos=%d): %v", f16, pos, err)
+				r.d.SetDispatchHook(nil)
+				r.Close()
+				_ = m.Close()
+				t.Fatalf("Forward(%s, lane=%q, pos=%d): %v", modelPath, laneEnv, pos, err)
 			}
 			for j, v := range lg {
 				if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
-					t.Fatalf("Forward(f16=%v, pos=%d) logit[%d] = %v", f16, pos, j, v)
+					r.d.SetDispatchHook(nil)
+					r.Close()
+					_ = m.Close()
+					t.Fatalf("Forward(%s, lane=%q, pos=%d) logit[%d] = %v", modelPath, laneEnv, pos, j, v)
 				}
 			}
 			out[pos] = slices.Clone(lg)
 		}
-		return out
+		r.d.SetDispatchHook(nil)
+		cleanup := func() {
+			r.Close()
+			if a, o := r.d.LedgerLen(); a != 0 || o != 0 {
+				t.Errorf("%s (lane=%q): after Close, LedgerLen = %d/%d, want 0/0", modelPath, laneEnv, a, o)
+			}
+			_ = m.Close()
+		}
+		return out, counts, r, cleanup
 	}
 
-	w4a8 := run(false)
-	w4f16 := run(true)
-	for pos := range w4a8 {
-		var dot, na, nb float64
-		for i := range w4a8[pos] {
-			a, b := float64(w4a8[pos][i]), float64(w4f16[pos][i])
-			dot += a * b
-			na += a * a
-			nb += b * b
-		}
-		cos := dot / (math.Sqrt(na)*math.Sqrt(nb) + 1e-300)
-		if cos < 0.99 {
-			t.Errorf("pos %d: W4F16 vs W4A8 logit cosine = %.6f, want >= 0.99", pos, cos)
+	assertCosine := func(t *testing.T, a, b [][]float32, minCos float64) {
+		t.Helper()
+		for pos := range a {
+			var dot, na, nb float64
+			for i := range a[pos] {
+				x, y := float64(a[pos][i]), float64(b[pos][i])
+				dot += x * y
+				na += x * x
+				nb += y * y
+			}
+			cos := dot / (math.Sqrt(na)*math.Sqrt(nb) + 1e-300)
+			if cos < minCos {
+				t.Errorf("pos %d: W4F16 vs W4A8 logit cosine = %.6f, want >= %.2f", pos, cos, minCos)
+			}
 		}
 	}
+
+	toks := []int{1, 7, 13, 5, 2, 9}
+
+	t.Run("silu_dense_synthetic", func(t *testing.T) {
+		w := genTinyWeights(rand.New(rand.NewSource(42)))
+		dir := t.TempDir()
+		writeDense(t, dir, w)
+
+		w4a8, _, rOff, cleanOff := runFixture(t, dir, "", toks)
+		if rOff.decodeLaneW4F16 {
+			cleanOff()
+			t.Fatal("decodeLaneW4F16 defaulted to true; default W4A8 lane must stay unchanged")
+		}
+		cleanOff()
+
+		w4f16, counts, rOn, cleanOn := runFixture(t, dir, "w4f16", toks)
+		defer cleanOn()
+		if !rOn.decodeLaneW4F16 {
+			t.Fatal("GOINFER_METAL_DECODE_LANE=w4f16 did not enable decodeLaneW4F16")
+		}
+		for l := range rOn.nL {
+			if !rOn.canUseF16Lane(l) {
+				t.Fatalf("layer %d: canUseF16Lane = false on eligible dense model", l)
+			}
+		}
+		wantPerTok := rOn.nL * len(toks)
+		if counts[rOn.pQmvF16BiasExact] != wantPerTok {
+			t.Errorf("pQmvF16BiasExact dispatches = %d, want %d", counts[rOn.pQmvF16BiasExact], wantPerTok)
+		}
+		if counts[rOn.pQmvF16Resid] != 2*wantPerTok { // o-proj + down-proj
+			t.Errorf("pQmvF16Resid dispatches = %d, want %d (o-proj + down-proj)", counts[rOn.pQmvF16Resid], 2*wantPerTok)
+		}
+		if counts[rOn.pQmvF16Swiglu] != wantPerTok {
+			t.Errorf("pQmvF16Swiglu dispatches = %d, want %d", counts[rOn.pQmvF16Swiglu], wantPerTok)
+		}
+		if counts[rOn.pSw] != 0 {
+			t.Errorf("swiglu_quant dispatches = %d, want 0 on fused W4F16 lane", counts[rOn.pSw])
+		}
+		assertCosine(t, w4a8, w4f16, 0.99)
+	})
+
+	t.Run("geglu_gemma1_tiny", func(t *testing.T) {
+		p := filepath.Join("../../testdata/gemma1-tiny")
+		w4a8, _, _, cleanOff := runFixture(t, p, "", toks)
+		cleanOff()
+
+		w4f16, counts, rOn, cleanOn := runFixture(t, p, "w4f16", toks)
+		defer cleanOn()
+		if !rOn.decodeLaneW4F16 {
+			t.Fatal("GOINFER_METAL_DECODE_LANE=w4f16 did not enable decodeLaneW4F16 on gemma1-tiny")
+		}
+		for l := range rOn.nL {
+			if !rOn.canUseF16Lane(l) {
+				t.Fatalf("gemma1-tiny layer %d: canUseF16Lane = false", l)
+			}
+		}
+		wantPerTok := rOn.nL * len(toks)
+		if counts[rOn.pQmvF16BiasExact] != wantPerTok || counts[rOn.pQmvF16Resid] != 2*wantPerTok || counts[rOn.pQmvF16Swiglu] != wantPerTok {
+			t.Errorf("gemma1-tiny W4F16 dispatch counts = (qkv:%d resid:%d swiglu:%d), want (%d %d %d)",
+				counts[rOn.pQmvF16BiasExact], counts[rOn.pQmvF16Resid], counts[rOn.pQmvF16Swiglu], wantPerTok, 2*wantPerTok, wantPerTok)
+		}
+		assertCosine(t, w4a8, w4f16, 0.99)
+	})
+
+	t.Run("excluded_sandwich_gemma2_tiny_bit_identical", func(t *testing.T) {
+		p := filepath.Join("../../testdata/gemma2-tiny")
+		w4a8, _, _, cleanOff := runFixture(t, p, "", toks)
+		cleanOff()
+
+		w4f16, counts, rOn, cleanOn := runFixture(t, p, "w4f16", toks)
+		defer cleanOn()
+		for l := range rOn.nL {
+			if rOn.canUseF16Lane(l) {
+				t.Fatalf("gemma2-tiny (sandwich) layer %d: canUseF16Lane = true, want false", l)
+			}
+		}
+		if counts[rOn.pQmvF16BiasExact] != 0 || counts[rOn.pQmvF16Resid] != 0 || counts[rOn.pQmvF16Swiglu] != 0 {
+			t.Errorf("gemma2-tiny dispatched W4F16 QMV kernels despite sandwich exclusion: qkv=%d resid=%d swiglu=%d",
+				counts[rOn.pQmvF16BiasExact], counts[rOn.pQmvF16Resid], counts[rOn.pQmvF16Swiglu])
+		}
+		for pos := range w4a8 {
+			for i := range w4a8[pos] {
+				if math.Float32bits(w4a8[pos][i]) != math.Float32bits(w4f16[pos][i]) {
+					t.Fatalf("gemma2-tiny pos %d logit[%d] differed under W4F16 opt-in (%v vs %v); excluded family must stay bit-identical",
+						pos, i, w4a8[pos][i], w4f16[pos][i])
+				}
+			}
+		}
+	})
 }

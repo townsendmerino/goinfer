@@ -8,13 +8,13 @@ import (
 
 // w4f16Lane holds the W4F16 decode lane's pipelines, enable flag, and half-typed activation scratch buffers.
 type w4f16Lane struct {
-	pRmsF16                         Pipeline // rmsnorm_f16_act: f32 residual in, half activation out, no quant
-	pF32ToF16                       Pipeline // bare convert, for o-proj's input
-	pSAf16, pSAf16Bias, pSAf16Resid Pipeline
-	pQmvF16BiasExact, pQmvF16Resid  Pipeline
-	pQmvF16Swiglu                   Pipeline
-	decodeLaneW4F16                 bool
-	axF16, mxF16, cxF16             Buffer // half-typed activation buffers (QKV-in, gate/up-in, o-proj-in)
+	pRmsF16                        Pipeline // rmsnorm_f16_act: f32 residual in, half activation out, no quant
+	pF32ToF16                      Pipeline // bare convert, for o-proj's input
+	pSAf16, pSAf16Bias             Pipeline
+	pQmvF16BiasExact, pQmvF16Resid Pipeline
+	pQmvF16Swiglu                  Pipeline
+	decodeLaneW4F16                bool
+	axF16, mxF16, cxF16            Buffer // half-typed activation buffers (QKV-in, gate/up-in, o-proj-in)
 }
 
 // qmvGrid returns the dispatchThreads total for a zero-SRAM QMV kernel covering rows at
@@ -284,12 +284,11 @@ func saRowsPick(shipped, rowsKernel Pipeline, rows, R int) (Pipeline, int) {
 	return shipped, rows * 32
 }
 
-// canUseF16Lane reports whether layer l's attention block and FFN gate/up can use the W4F16 decode lane
-// instead of the shipped W4A8 path. It covers the plainest dense layer only: every special
-// case (Gemma sandwich, Olmo postOnly/qkNorm-whole, Cohere parallelBlock, GPT-2 non-gated MLP or FeatOutBias, qGate's
-// double-width Q, MoE/Gemma-4 MoE, DeltaNet, compute-time LoRA) keeps the int8 path, since each changes which kernel
-// family or epilogue is dispatched and none is ported. Down-proj (the coal family, a different kernel shape) is out of
-// scope regardless: encodeLayer's default branch never checks this for r.pGemvResid.
+// canUseF16Lane reports whether layer l's attention block and FFN (fused gate+up+activation and
+// down-proj in ffn_walk.go) can use the opt-in W4F16 decode lane instead of the default W4A8 path.
+// It covers plain dense layers only: special cases (Gemma sandwich, Olmo postOnly/qkNorm-whole,
+// Cohere parallelBlock, GPT-2 non-gated MLP or FeatOutBias, qGate's double-width Q, MoE/Gemma-4 MoE,
+// DeltaNet, compute-time LoRA) keep the W4A8 path because each changes kernel family or epilogue.
 func (r *resident) canUseF16Lane(l int) bool {
 	if !r.decodeLaneW4F16 {
 		return false
