@@ -1,0 +1,1 @@
+- **Startup GPU self-test:** fixture probes that decline residency (for example Gated-DeltaNet fixtures during an `int8int8` Metal probe) still record their decline in the self-test report (`check --hardware`) without printing `[resident] BuildResident declined` warnings on stderr ahead of the caller's own model load.

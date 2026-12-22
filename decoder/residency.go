@@ -600,11 +600,11 @@ func (m *Model) withResidency() *Model {
 		return m
 	}
 	if err != nil || !ok {
-		// Unconditional, for the same reason as the cuda side: a decline moves the entire forward to
-		// CPU, and the runtime's contract is to say so rather than quietly get slower.
-		logs.Warnf("[resident] BuildResident declined (ok=%v err=%v) — continuing on the CPU/staged path", ok, err)
-		// Falls back for correctness (a decline must never be fatal mid-load) but keeps the REASON: on a GPU backend this
-		// is the whole forward moving to CPU.
+		// A real load's decline moves the whole forward to the CPU, so say so and keep the reason;
+		// the startup self-test's own fixture probes (noSelfTest) record the reason in SelfTestResult instead.
+		if !m.opts.noSelfTest {
+			logs.Warnf("[resident] BuildResident declined (ok=%v err=%v) — continuing on the CPU/staged path", ok, err)
+		}
 		m.resDecline = buildDeclineReason(err)
 		return m
 	}

@@ -24,9 +24,8 @@ single-shot chat binary (`goinfer-chat`).
 
 [![goinfer chat — an entire LLM in one file](docs/assets/demo.gif)](docs/assets/demo.gif)
 
-*A 1.5B model and its runtime in one file: boots in about 0.4 s, under 100 MB of heap, runs
-offline. Recorded on an Apple M1 Pro (the `linux-amd64` filename on screen is left over from the
-tape's usual render target; a `darwin-arm64` binary is what ran). Details and the x86 figures are in
+*A 1.5B model and its runtime in one file: runs offline on Apple Silicon Metal (`darwin-arm64`,
+Apple M1 Pro). CPU decode figures on Apple Silicon and x86 are in
 [`docs/measurements/demo-chat-macbook-2026-08-22.md`](docs/measurements/demo-chat-macbook-2026-08-22.md).*
 
 ## A Go struct the model cannot violate
