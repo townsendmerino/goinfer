@@ -49,7 +49,8 @@ func TestW4A8FusedOps_row4AndWalkBatchBitIdentical(t *testing.T) {
 		group = 32
 	)
 	rng := rand.New(rand.NewPCG(0x51ce5, 0x231))
-	makeInt4 := func(rows int, repackedOnly bool) linalg.WeightMat {
+	makeInt4 := func(t *testing.T, rows int, repackedOnly bool) linalg.WeightMat {
+		t.Helper()
 		w := make([]float32, rows*K)
 		for i := range w {
 			w[i] = float32(rng.NormFloat64()) * 0.25
@@ -73,12 +74,12 @@ func TestW4A8FusedOps_row4AndWalkBatchBitIdentical(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			lw := &darch.LayerWeights{
-				QProj:    makeInt4(qDim, repackedOnly),
-				KProj:    makeInt4(kvDim, repackedOnly),
-				VProj:    makeInt4(kvDim, repackedOnly),
-				GateProj: makeInt4(inter, repackedOnly),
-				UpProj:   makeInt4(inter, repackedOnly),
-				DownProj: makeInt4(K, repackedOnly),
+				QProj:    makeInt4(t, qDim, repackedOnly),
+				KProj:    makeInt4(t, kvDim, repackedOnly),
+				VProj:    makeInt4(t, kvDim, repackedOnly),
+				GateProj: makeInt4(t, inter, repackedOnly),
+				UpProj:   makeInt4(t, inter, repackedOnly),
+				DownProj: makeInt4(t, K, repackedOnly),
 			}
 			var ops3 [3]linalg.BatchOp
 			qA, kA, vA := make([]float32, M*qDim), make([]float32, M*kvDim), make([]float32, M*kvDim)
