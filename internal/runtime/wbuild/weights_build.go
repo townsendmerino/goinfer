@@ -60,12 +60,16 @@ func (b *stBuild) loadLayer(i int) error {
 		if err = loadLFM2Conv(st, i, l, arch, hd, tn); err != nil {
 			return err
 		}
-	} else if arch.Qwen35 != nil && (arch.IsLinearLayer(i) || !arch.Qwen35.PlainFullAttn) {
+	} else if arch.Qwen35 != nil && (arch.IsLinearLayer(i) || arch.SenseNovaLoop != nil || !arch.Qwen35.PlainFullAttn) {
 		// PlainFullAttn (Olmo Hybrid): its full-attention layers are NOT
 		// qwen3.5's own double-width gated softmax attention, so only the
 		// linear (DeltaNet) layers come through here; the rest fall through
 		// to the generic tensorSchema-driven path below (olmo3's own shape).
-		if err = loadQwen35Attn(i, l, arch, hd, tn, loadMatMerged, loadF32Merged, quant, needCanonical, skipRow4, &b.h); err != nil {
+		isLin := arch.IsLinearLayer(i)
+		if arch.SenseNovaLoop != nil {
+			isLin = cfg.IsLinearLayer(i)
+		}
+		if err = loadQwen35Attn(i, isLin, l, arch, hd, tn, loadMatMerged, loadF32Merged, quant, needCanonical, skipRow4, &b.h); err != nil {
 			return err
 		}
 	} else if arch.KDA != nil && arch.IsLinearLayer(i) {
@@ -205,6 +209,9 @@ func (b *stBuild) loadLayer(i int) error {
 		}
 	}
 	if err = b.loadBlockNorms(i, l); err != nil {
+		return err
+	}
+	if err = b.loadSenseNovaMHC(i, l); err != nil {
 		return err
 	}
 	// Gemma 4 FFN: the dense gated MLP is always present (the parallel dense
@@ -521,5 +528,29 @@ func (b *stBuild) loadBlockNorms(i int, l *darch.LayerWeights) error {
 			return err
 		}
 	}
+	return nil
+}
+
+func (b *stBuild) loadSenseNovaMHC(i int, l *darch.LayerWeights) error {
+	sn := b.arch.SenseNovaLoop
+	if sn == nil || !sn.HasMHC(i) {
+		return nil
+	}
+	outSize, inSize := sn.MHCRouterOutSize(), sn.MHCStreams*b.hd
+	var mhc archparts.SenseNovaMHCLayerWeights
+	var err error
+	if mhc.Attn.Weight, err = b.st.TensorF32(b.tn(i, "mhc_attn.weight"), outSize, inSize); err != nil {
+		return err
+	}
+	if mhc.Attn.Bias, err = b.st.TensorF32(b.tn(i, "mhc_attn.bias"), outSize); err != nil {
+		return err
+	}
+	if mhc.FFN.Weight, err = b.st.TensorF32(b.tn(i, "mhc_ffn.weight"), outSize, inSize); err != nil {
+		return err
+	}
+	if mhc.FFN.Bias, err = b.st.TensorF32(b.tn(i, "mhc_ffn.bias"), outSize); err != nil {
+		return err
+	}
+	l.SenseNovaMHC = &mhc
 	return nil
 }

@@ -68,6 +68,7 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	"muse_glimmer":      {darch.FeatAttnOutputGateSigmoid, darch.FeatFinalLogitSoftcap, darch.FeatLogitScale, darch.FeatNoPE, darch.FeatPostNormEps, darch.FeatQKNorm, darch.FeatSandwichNorm, darch.FeatSlidingWindow},
 	"muse_glimmer_text": {darch.FeatAttnOutputGateSigmoid, darch.FeatFinalLogitSoftcap, darch.FeatLogitScale, darch.FeatNoPE, darch.FeatPostNormEps, darch.FeatQKNorm, darch.FeatSandwichNorm, darch.FeatSlidingWindow},
 	"nanbeige":          {darch.FeatLoopedLayers},
+	"sensenova_loop":    {darch.FeatDeltaNet, darch.FeatPartialRotary, darch.FeatQKNorm, darch.FeatRMSAddOne, darch.FeatSenseNovaMHC},
 	// InternLM3 is a llama alias: same descriptor, so the same (empty) feature profile.
 	// Its dynamic-NTK rope resolves to no scaling at all in-window, so it does not even
 	// need FeatRopeMscale.
@@ -258,6 +259,7 @@ var admissionGolden = map[string][]string{
 	"muse_glimmer":      {"cuda", "metal", "webgpu"},
 	"muse_glimmer_text": {"cuda", "metal", "webgpu"},
 	"nanbeige":          {"metal"},
+	"sensenova_loop":    {}, // FeatSenseNovaMHC undeclared everywhere -- CPU-only looped 2/4-stream mHC
 	"lfm2":              {"cuda", "metal", "webgpu"},
 	"inkling2_loop":     {"cuda", "metal"},           // CUDA and Metal implement OpInkling2; WebGPU declines it
 	"lfm2_vl":           {"cuda", "metal", "webgpu"}, // the same lfm2 decoder

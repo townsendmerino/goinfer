@@ -2,6 +2,7 @@ package wbuild
 
 import (
 	"runtime"
+	"slices"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
@@ -52,6 +53,9 @@ func storedLayers(w *darch.Weights, arch *darch.Architecture) []darch.LayerWeigh
 	if arch.Loop != nil {
 		return w.Layers[:arch.Loop.PhysLayers]
 	}
+	if arch.SenseNovaLoop != nil {
+		return w.Layers[:arch.SenseNovaLoop.PhysLayers]
+	}
 	return w.Layers
 }
 
@@ -61,6 +65,13 @@ func loadResidentLayers(w *darch.Weights, arch *darch.Architecture, abort <-chan
 	n := len(storedLayers(w, arch))
 	if err := ParallelLayers(n, abort, load); err != nil {
 		return err
+	}
+	if sn := arch.SenseNovaLoop; sn != nil {
+		phys := slices.Clone(w.Layers[:sn.PhysLayers])
+		for v, vis := range sn.Visits() {
+			w.Layers[v] = phys[vis.Phys]
+		}
+		return nil
 	}
 	for i := n; i < len(w.Layers); i++ {
 		w.Layers[i] = w.Layers[arch.WeightLayerOf(i)]

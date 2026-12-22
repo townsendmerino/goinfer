@@ -11,9 +11,10 @@ package program
 // changes the forward (gate L). Shapes (head counts, head and hidden widths) are not parameters: the weights fix them, and the
 // implementations read them from the Architecture. The fp tags are the field names decoder's program fingerprint hashes.
 type Program struct {
-	Embed  EmbedParams `fp:"embed"`
-	Layers [][]Op      `fp:"layers"`
-	Head   HeadParams  `fp:"head"`
+	Embed        EmbedParams `fp:"embed"`
+	Layers       [][]Op      `fp:"layers"`
+	Head         HeadParams  `fp:"head"`
+	SenseNovaMHC bool        `fp:"senseNovaMHC,omitzero"`
 }
 
 // OpKind is one kind of operation. The set is closed: a walker returns an error for a kind it does not implement.

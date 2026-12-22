@@ -517,6 +517,19 @@ func (w *Writer) gemma4Layer(l *darch.LayerWeights) {
 	}
 }
 
+// senseNovaMHCLayer writes the SenseNova-Loop per-layer FP32 mHC routers when present.
+func (w *Writer) senseNovaMHCLayer(l *darch.LayerWeights) {
+	if l.SenseNovaMHC == nil {
+		w.Raw([]byte{0})
+		return
+	}
+	w.Raw([]byte{1})
+	w.F32(l.SenseNovaMHC.Attn.Weight)
+	w.F32(l.SenseNovaMHC.Attn.Bias)
+	w.F32(l.SenseNovaMHC.FFN.Weight)
+	w.F32(l.SenseNovaMHC.FFN.Bias)
+}
+
 // inkling2Layer writes the Inkling 2 per-layer tensors outside the standard LayerWeights fields.
 func (w *Writer) inkling2Layer(l *darch.LayerWeights) {
 	if l.Inkling == nil {

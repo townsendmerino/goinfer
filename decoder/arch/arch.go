@@ -210,6 +210,9 @@ type Architecture struct {
 	// hyper-connections, Gated DeltaNet + QSA block-sparse attention, SparseMoE, and optional PLE n-gram layers.
 	Qwen4     *archparts.Qwen4Params
 	Qwen4Head *archparts.Qwen4HeadWeights
+	// SenseNovaLoop, when non-nil, marks a SenseNova-Loop decoder (sensenova_loop): looped qwen3_5 core
+	// with per-visit cache state and optional 2/4-stream Manifold-Constrained Hyper-Connections (mHC).
+	SenseNovaLoop *archparts.SenseNovaLoopParams
 }
 
 // PostEps is the epsilon of the sandwich norms on a sublayer's output (post-attention, post-MLP): PostNormEps, else
@@ -622,6 +625,13 @@ func (a *Architecture) KVRowPad(elemBytes int) int {
 func (a *Architecture) WeightLayerOf(i int) int {
 	if l := a.Loop; l != nil {
 		return i % l.PhysLayers
+	}
+	if sn := a.SenseNovaLoop; sn != nil {
+		v := sn.Visits()
+		if i < 0 || i >= len(v) || v[i].Pass == 0 {
+			return i
+		}
+		return v[i].Phys
 	}
 	p := a.Inkling2
 	if p == nil || p.LoopPasses <= 1 {

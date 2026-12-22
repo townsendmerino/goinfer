@@ -114,6 +114,9 @@ type LayerWeights struct {
 	// Inkling holds an Inkling 2 layer's tensors beyond the shared fields (its convolutions, clips, relative bias, sinks,
 	// attention-residual queries and loop controllers). nil for every other family.
 	Inkling *archparts.Inkling2LayerWeights
+
+	// SenseNovaMHC holds a SenseNova-Loop physical layer's FP32 mHC routers (mhc_attn, mhc_ffn). nil outside [MHCStart, MHCEnd).
+	SenseNovaMHC *archparts.SenseNovaMHCLayerWeights
 }
 
 // Weights is the immutable per-checkpoint bundle. Embeddings are TIED:

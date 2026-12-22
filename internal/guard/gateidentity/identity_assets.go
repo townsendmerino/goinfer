@@ -86,6 +86,7 @@ var identityTiny = []identityAsset{
 	{Family: "olmicro", Name: "tiny", Path: "decoder/testdata/olmicro-tiny", Golden: "decoder/testdata/olmicro_tiny_text_golden.json"},
 	{Family: "muse_glimmer", Name: "tiny", Path: "decoder/testdata/muse-glimmer-tiny", Golden: "decoder/testdata/muse_glimmer_tiny_text_golden.json"},
 	{Family: "nanbeige", Name: "tiny", Path: "decoder/testdata/nanbeige-tiny", Golden: "decoder/testdata/nanbeige_tiny_text_golden.json"},
+	{Family: "sensenova_loop", Name: "tiny", Path: "decoder/testdata/sensenova-loop-tiny", Golden: "decoder/testdata/sensenova_loop_tiny_text_golden.json"},
 	{Family: "phi3", Name: "tiny", Path: "testdata/phi3-tiny", Golden: "testdata/phi3_tiny_text_golden.json"},
 	{Family: "qwen2", Name: "0.5b", Path: "testdata/qwen2.5-0.5b", Golden: "testdata/qwen2_forward_golden.json"},
 	{Family: "qwen2_5_vl", Name: "tiny-text", Path: "testdata/qwen25vl-tiny", Golden: "testdata/qwen25vl_tiny_text_golden.json"},

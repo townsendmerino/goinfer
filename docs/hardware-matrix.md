@@ -74,6 +74,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Qwen3.8 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Qwen4-MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Seed-OSS | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| SenseNova Loop | ✅ | CPU | CPU | CPU |
 | SmolLM3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Spark-X2.5 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | StableLM-2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -140,6 +141,7 @@ admission runs.
 | Nanbeige | WebGPU | missing: `looped-layers` |
 | Nanbeige | CUDA | layer 1: operation 9 (norm): cuda has no step for it; missing: `looped-layers` |
 | Phi-3 / Phi-4 | WebGPU, CUDA, Metal | activation hazard: int8 activations, per row (see the note) |
+| SenseNova Loop | WebGPU, CUDA, Metal | missing: `sensenova-mhc` |
 
 The runner-shape reasons: **own forward, not bridged** is a family whose layers run its own loop on the CPU, which no
 GPU runner reproduces. **Local and global RoPE tables differ in length** is
