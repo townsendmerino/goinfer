@@ -23,11 +23,13 @@ type VLSpan struct {
 	Len int
 }
 
-// VLHooks supplies optional multimodal image encoding, VL hidden-state prefill, and LM-head slot readout.
+// VLHooks supplies optional multimodal image encoding, VL hidden-state prefill, LM-head slot readout,
+// and grammar-constrained autoregressive JSON generation for boolean/enum/object and image-text fallback.
 type VLHooks struct {
 	EncodeImages    func(ctx context.Context, images []ImageInput) (mediaIDs []int, spans []VLSpan, feats []float32, grids [][3]int, merge, imageTok int, err error)
 	PromptHiddenAll func(ctx context.Context, ids []int, spans []VLSpan, feats []float32, grids [][3]int, merge, imageTok int) ([][]float32, error)
 	SlotTopToken    func(state []float32) (id int, logProb float64)
+	GenerateJSON    func(ctx context.Context, ids []int, spans []VLSpan, feats []float32, grids [][3]int, merge, imageTok int, schemaJSON []byte, maxTokens int) (text string, outTokens int, err error)
 }
 
 // ImageInput holds one decoded image attached to a System One: Extract request.
@@ -254,7 +256,22 @@ func parseOrderedFields(raw json.RawMessage) ([]string, map[string]FieldSpec, er
 
 func validateFieldSpec(name string, s FieldSpec) error {
 	switch s.Type {
-	case "text", "number", "date", "time", "datetime", "duration":
+	case "text", "number", "date", "time", "datetime", "duration", "boolean":
+		return nil
+	case "enum":
+		if len(s.Enum) == 0 {
+			return &RequestError{Msg: fmt.Sprintf("field %q: enum values are required", name)}
+		}
+		return nil
+	case "object":
+		if len(s.Properties) == 0 {
+			return &RequestError{Msg: fmt.Sprintf("field %q: object properties are required", name)}
+		}
+		for k, child := range s.Properties {
+			if err := validateFieldSpec(name+"."+k, child); err != nil {
+				return err
+			}
+		}
 		return nil
 	case "estimate":
 		if s.Min == nil || s.Max == nil || *s.Max <= *s.Min {
@@ -291,42 +308,124 @@ func (m *Model) Extract(ctx context.Context, req *ExtractRequest) (*ExtractResul
 			return nil, err
 		}
 	}
-	ep, err := EncodePrompt(m.tok, req.State, req.FieldNames, req.Fields, req.ReferenceDate, mediaIDs, m.maxLen, m.Head.Cfg.AnswerSlots)
-	if err != nil {
-		return nil, &RequestError{Msg: err.Error()}
-	}
-	var hidden [][]float32
-	if len(req.Images) > 0 {
-		shifted := make([]VLSpan, len(spans))
-		for i, sp := range spans {
-			shifted[i] = VLSpan{Pos: ep.MediaStart + sp.Pos, Len: sp.Len}
+	var headNames, arNames []string
+	for _, name := range req.FieldNames {
+		if IsARField(req.Fields[name]) {
+			arNames = append(arNames, name)
+		} else {
+			headNames = append(headNames, name)
 		}
-		hidden, err = m.vl.PromptHiddenAll(ctx, ep.InputIDs, shifted, feats, grids, merge, imageTok)
-	} else {
-		hidden, err = m.backbone.PromptHiddenAll(ctx, ep.InputIDs)
 	}
-	if err != nil {
-		return nil, err
+	if len(arNames) > 0 && (m.vl == nil || m.vl.GenerateJSON == nil) {
+		return nil, &RequestError{Msg: fmt.Sprintf("field %q requires autoregressive JSON generation, which is not wired on this model", arNames[0])}
 	}
-	out, err := m.Head.ForwardStates(hidden, ep.InputStart, ep.InputStop, ep.Views)
-	if err != nil {
-		return nil, err
+
+	answers := make(map[string]map[string]any, len(req.FieldNames))
+	var (
+		truncated   bool
+		stateText   = req.State
+		stateTokens int
+		inputTokens int
+		passes      int
+	)
+	if len(headNames) > 0 {
+		ep, err := EncodePrompt(m.tok, req.State, headNames, req.Fields, req.ReferenceDate, mediaIDs, m.maxLen, m.Head.Cfg.AnswerSlots)
+		if err != nil {
+			return nil, &RequestError{Msg: err.Error()}
+		}
+		var hidden [][]float32
+		if len(req.Images) > 0 {
+			shifted := shiftSpans(spans, ep.MediaStart)
+			hidden, err = m.vl.PromptHiddenAll(ctx, ep.InputIDs, shifted, feats, grids, merge, imageTok)
+		} else {
+			hidden, err = m.backbone.PromptHiddenAll(ctx, ep.InputIDs)
+		}
+		if err != nil {
+			return nil, err
+		}
+		out, err := m.Head.ForwardStates(hidden, ep.InputStart, ep.InputStop, ep.Views)
+		if err != nil {
+			return nil, err
+		}
+		answers = m.decodeAllFields(hidden, out, ep, len(req.Images) > 0, req.Options.IncludeQuantiles)
+		truncated = ep.Truncated
+		stateText = ep.Text
+		stateTokens = ep.InputStop - ep.InputStart
+		inputTokens = len(ep.InputIDs)
+		passes++
+
+		// Fall back to grammar-constrained AR for image text fields whose parallel answer slots stuttered or had low confidence.
+		if len(req.Images) > 0 && m.vl != nil && m.vl.GenerateJSON != nil {
+			for _, f := range ep.Fields {
+				if f.Kind != "text" {
+					continue
+				}
+				pred := answers[f.Name]
+				if pred["value"] == nil {
+					continue
+				}
+				s, _ := pred["value"].(string)
+				conf, _ := pred["confidence"].(float64)
+				if s == "" || IsStuttering(s) || conf < 0.65 {
+					arNames = append(arNames, f.Name)
+				}
+			}
+		}
 	}
-	answers := m.decodeAllFields(hidden, out, ep, len(req.Images) > 0, req.Options.IncludeQuantiles)
-	stateToks := ep.InputStop - ep.InputStart
+
+	outTokens := 0
+	for _, name := range arNames {
+		spec := req.Fields[name]
+		sch, err := FieldJSONSchema(spec)
+		if err != nil {
+			return nil, err
+		}
+		arIDs, mediaStart := ARPrompt(m.tok, req.State, name, spec, mediaIDs)
+		var arSpans []VLSpan
+		if len(req.Images) > 0 {
+			arSpans = shiftSpans(spans, mediaStart)
+		}
+		raw, nOut, err := m.vl.GenerateJSON(ctx, arIDs, arSpans, feats, grids, merge, imageTok, sch, 128)
+		if err != nil {
+			return nil, err
+		}
+		val, err := parseARValue(raw)
+		if err != nil {
+			return nil, err
+		}
+		outTokens += nOut
+		passes++
+		if prev, ok := answers[name]; ok {
+			prev["value"] = val
+			prev["guess"] = val
+			prev["source"] = "ar"
+		} else {
+			answers[name] = map[string]any{"value": val, "source": "ar"}
+		}
+	}
+
 	imgToks := len(mediaIDs)
 	return &ExtractResult{
 		Answers:   answers,
-		Truncated: ep.Truncated,
-		StateText: ep.Text,
+		Truncated: truncated,
+		StateText: stateText,
 		Usage: ExtractUsage{
-			StateTokens:  stateToks,
+			StateTokens:  stateTokens,
 			ImageTokens:  imgToks,
-			SchemaTokens: len(ep.InputIDs) - stateToks - imgToks,
-			InputTokens:  len(ep.InputIDs),
-			Passes:       1,
+			SchemaTokens: max(0, inputTokens-stateTokens-imgToks),
+			InputTokens:  inputTokens,
+			OutputTokens: outTokens,
+			Passes:       passes,
 		},
 	}, nil
+}
+
+func shiftSpans(spans []VLSpan, offset int) []VLSpan {
+	shifted := make([]VLSpan, len(spans))
+	for i, sp := range spans {
+		shifted[i] = VLSpan{Pos: offset + sp.Pos, Len: sp.Len}
+	}
+	return shifted
 }
 
 func (m *Model) decodeAllFields(hidden [][]float32, out *HeadOutput, ep *EncodedPrompt, hasImages, includeQuantiles bool) map[string]map[string]any {
