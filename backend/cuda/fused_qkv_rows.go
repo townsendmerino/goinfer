@@ -58,6 +58,34 @@ func waveRowsPerWarpFor(rows, smemPerBlock, sms, threadsPerSM, smemPerSM int) in
 	return max(1, (rows+8*blocks-1)/(8*blocks))
 }
 
+// g32FusedBlocksPerSM and g32GemvBlocksPerSM are the blocks a SM the per-32 decode kernels' grids aim for. A fused kernel's block
+// recomputes the layer's rmsnorm and quantisation before it reads a weight, so it wants few blocks with many rows each; a GEMV's
+// has no prologue. The kernels are bit-identical at any grid, so a pick that suits a card badly costs speed only.
+// Measurements: docs/code-notes/cuda.md#g32FusedBlocksPerSM.
+const (
+	g32FusedBlocksPerSM = 2
+	g32GemvBlocksPerSM  = 4
+)
+
+// g32FusedRowsPerWarp is the rows a warp of fused_rms_qkv_g32 or fused_rms_gu_g32 computes, for `rows` output rows in blocks of 8
+// warps; `static` answers when the SM count could not be read.
+func (r *cudaResident) g32FusedRowsPerWarp(rows, static int) int {
+	if r.smCount < 1 {
+		return static
+	}
+	perWave := 8 * g32FusedBlocksPerSM * r.smCount
+	return max(1, (rows+perWave-1)/perWave)
+}
+
+// g32GemvGridX is the grid of gemv_q4k_g32 or gemv_q6k_g32 for n output rows, `full` being the blocks that give each warp one row.
+// Their warps walk the rows, so a full grid of more than one wave shrinks to one.
+func (r *cudaResident) g32GemvGridX(full int) uint32 {
+	if r.smCount < 1 {
+		return uint32(full)
+	}
+	return uint32(min(full, g32GemvBlocksPerSM*r.smCount))
+}
+
 func (r *cudaResident) waveRowsPerWarp(rows, smemPerBlock int) int {
 	return waveRowsPerWarpFor(rows, smemPerBlock, r.smCount, r.smThreads, r.smSmem)
 }
