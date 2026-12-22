@@ -132,6 +132,71 @@ func TestKV7_optionKVDiskBytes_resident(t *testing.T) {
 	}
 }
 
+// TestKV7_optionKVDiskBytes_coldRestartWithoutRAMOverflow verifies that a single-session server
+// whose snapshots never overflow KVHostBytes still persists live host snapshots on clean Close
+// and restores them on the first matching request after reload.
+func TestKV7_optionKVDiskBytes_coldRestartWithoutRAMOverflow(t *testing.T) {
+	dir := t.TempDir()
+	const hostBudget = 16 * 1024 * 1024 // roomy: no RAM eviction
+	const diskBudget = 16 * 1024 * 1024
+	be := &snapFakeBackend{}
+	name := fmt.Sprintf("fake-snap-disk-flush-%d", mc3FakeBackends.Add(1))
+	RegisterBackend(name, func() (Backend, error) {
+		cpu, err := NewBackend("cpu")
+		if err != nil {
+			return nil, err
+		}
+		be.Backend = cpu
+		return be, nil
+	})
+	m, err := Load(tinyFixture(t), Options{
+		Backend:     name,
+		KVHostBytes: hostBudget,
+		KVDiskBytes: diskBudget,
+		KVDiskDir:   dir,
+	})
+	if err != nil {
+		t.Fatalf("Load #1: %v", err)
+	}
+	testgate.SetForTest(t, &kvSnapMinPrompt, 256)
+	testgate.SetForTest(t, &stderrKV, io.Discard)
+
+	_, _, _, _, _, _, vocab := m.Dims()
+	p1 := snapToks(512+30, 11, vocab)
+	snapRun(t, m, "shared", p1)
+	st1, ok := m.KVSnapshotStats()
+	if !ok || st1.Held == 0 || st1.Evicted != 0 || st1.DiskHeld != 0 {
+		t.Fatalf("expected held RAM snapshot with 0 evictions and 0 disk entries before Close, got ok=%v stats=%+v", ok, st1)
+	}
+	if err := m.Close(); err != nil {
+		t.Fatalf("Close #1: %v", err)
+	}
+
+	m2, err := Load(tinyFixture(t), Options{
+		Backend:     name,
+		KVHostBytes: hostBudget,
+		KVDiskBytes: diskBudget,
+		KVDiskDir:   dir,
+	})
+	if err != nil {
+		t.Fatalf("Load #2: %v", err)
+	}
+	t.Cleanup(func() { _ = m2.Close() })
+	st2, ok := m2.KVSnapshotStats()
+	if !ok || st2.DiskHeld == 0 {
+		t.Fatalf("expected flushed snapshot on cold reload, got ok=%v stats=%+v", ok, st2)
+	}
+	p1Next := append(slices.Clone(p1[:512]), snapToks(30, 12, vocab)...)
+	_, gen2 := snapRun(t, m2, "shared", p1Next)
+	if gen2.KVSnapRestored == 0 {
+		t.Fatalf("expected KVSnapRestored > 0 on cold reload without RAM overflow, got %+v", gen2)
+	}
+	st2, _ = m2.KVSnapshotStats()
+	if st2.DiskPromoted == 0 {
+		t.Fatalf("expected DiskPromoted > 0 on cold reload, got %+v", st2)
+	}
+}
+
 type prefetchRecorderResident struct {
 	calls []struct {
 		slot, layer int
