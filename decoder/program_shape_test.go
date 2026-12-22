@@ -226,10 +226,10 @@ func tableHasSteps(s *program.Support, p *program.Program) error {
 
 // TestSublayers_consumeEveryOperationOnce is OP4m-b2's M2 and OP4m-c1's C1-1 over the fixtures, moved here from metal with the
 // derivation: on every tracked tiny checkpoint the
-// decoder loads on the CPU, the sublayers of each layer consume each of its operations exactly once, in order, each only
-// operations its block emits, exactly when Metal's table (program.Metal) has a step for every operation. Two plants must each
-// turn it red on at least one fixture: the attention sublayer also consumes the FFN sublayer's input norm, and the table lists
-// Kimi Delta Attention.
+// decoder loads on the CPU, and on synthetic layers with an unknown operation kind and FFN form, the sublayers of each layer
+// consume each of its operations exactly once, in order, each only operations its block emits, exactly when Metal's table
+// (program.Metal) has a step for every operation. Two plants must each turn it red on at least one fixture: the attention
+// sublayer also consumes the FFN sublayer's input norm, and the table omits Kimi Delta Attention.
 func TestSublayers_consumeEveryOperationOnce(t *testing.T) {
 	plantedTable := *program.Metal
 	plantedTable.Kinds = slices.DeleteFunc(slices.Clone(program.Metal.Kinds), func(k program.OpKind) bool { return k == program.OpKDA })
@@ -269,14 +269,40 @@ func TestSublayers_consumeEveryOperationOnce(t *testing.T) {
 		})
 		m.Close()
 	}
+	// Metal covers every OpKind and FFNForm in the tracked fixtures; exercise the decline half of the agreement with synthetic
+	// layers carrying one past the last defined kind and FFN form.
+	for _, synth := range []struct {
+		name string
+		ops  []program.Op
+	}{
+		{"synthetic unknown op kind", []program.Op{
+			{Kind: program.OpNorm, Norm: program.NormParams{Slot: program.SlotPreAttn}},
+			{Kind: program.OpQwen4 + 1},
+			{Kind: program.OpResidual},
+		}},
+		{"synthetic unknown FFN form", []program.Op{
+			{Kind: program.OpNorm, Norm: program.NormParams{Slot: program.SlotPreMLP}},
+			{Kind: program.OpFFN, FFN: program.FFNParams{Form: program.FfnGemma4Dense + 1}},
+			{Kind: program.OpResidual},
+		}},
+	} {
+		p := &program.Program{Layers: [][]program.Op{synth.ops}}
+		walk, table := sublayersAccept(p), tableHasSteps(program.Metal, p)
+		if (walk == nil) != (table == nil) {
+			t.Errorf("%s: the walker gives %v and the table %v; want both to accept or both to decline", synth.name, walk, table)
+		}
+		if walk != nil {
+			declined++
+		}
+	}
 	t.Logf("%d fixtures checked, %d declined for an operation with no step; plant red on %d, table plant red on %d", compared, declined, red, tableRed)
 	if declined == 0 {
-		t.Errorf("no fixture declines: the decline half of the agreement is untested")
+		t.Errorf("no fixture or synthetic layer declines: the decline half of the agreement is untested")
 	}
 	if red == 0 {
 		t.Errorf("plant (the attention sublayer consumes the FFN's input norm): no fixture goes red")
 	}
 	if tableRed == 0 {
-		t.Errorf("plant (the table lists kda): no fixture goes red")
+		t.Errorf("plant (the table omits kda): no fixture goes red")
 	}
 }
