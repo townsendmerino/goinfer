@@ -120,7 +120,7 @@ type stepInputs struct {
 	moeStep, recurrentStep        bool
 	gemma4Step, recurrentBlocks   bool
 	q4k                           bool
-	oneKVAllocation, w4f16Lane    bool
+	oneKVAllocation               bool
 	attnSink, pagedMoE            bool
 	layers                        []stepLayerInfo
 }
@@ -129,7 +129,7 @@ type stepInputs struct {
 func (r *resident) stepInputs() *stepInputs {
 	in := &stepInputs{prog: r.prog, stepsErr: stepsErrOf(r.prog), H: r.H, V: r.V, I: r.I, nH: r.nH, faPartial: r.attnFAPartialLen, moeStep: r.moeStep, recurrentStep: r.recurrentStep,
 		gemma4Step: r.gemma4Step, recurrentBlocks: r.recurrentBlocks(), q4k: r.q4kLane, oneKVAllocation: len(r.kvSlotBufs) > 0 && r.kvContig,
-		w4f16Lane: r.decodeLaneW4F16, attnSink: r.attnSink, pagedMoE: (r.moe != nil && r.moe.paged) || (r.ink != nil && r.ink.paged) || (r.q4 != nil && r.q4.paged)}
+		attnSink: r.attnSink, pagedMoE: (r.moe != nil && r.moe.paged) || (r.ink != nil && r.ink.paged) || (r.q4 != nil && r.q4.paged)}
 	if r.pleP > 0 {
 		in.pleIn = r.pleIn.Len()
 	}
@@ -153,7 +153,6 @@ func metalStepInputs(m residentModel, plan metalCtxPlan) *stepInputs {
 	wanted := metalKVSlotsWanted(m)
 	in := &stepInputs{prog: p, H: H, V: V, I: I, nH: nH, moeStep: m.ResidentMoEStep(), recurrentStep: m.ResidentRecurrentStepOn(wanted),
 		gemma4Step: m.ResidentGemma4StepOn(wanted), q4k: m.Quant() == "q4k"}
-	in.w4f16Lane = modelKnob(m, "GOINFER_METAL_DECODE_LANE") == "w4f16" && m.Quant() == "int4"
 	in.attnSink = m.BackendView().HasAttnSinks()
 	if mo, ok := m.BackendView().MoE(); ok {
 		n := metalMoESlotsFromEnv(m, plan)
@@ -217,8 +216,6 @@ func (in *stepInputs) ineligible() string {
 		return in.stepsErr
 	case !in.oneKVAllocation:
 		return "KV slots that are not one allocation per layer"
-	case in.w4f16Lane:
-		return "the w4f16 decode lane, whose kernels the step does not have"
 	case in.attnSink: // gpt-oss's learned sink is set from the weights at the call, not in the program
 		return "an attention sink"
 	}

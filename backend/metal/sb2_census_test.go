@@ -968,7 +968,6 @@ func TestStepInputs_reserveOnShapesNoFixtureHas(t *testing.T) {
 		"a layer the batched kernels do not hold": base(attn(16), kEqV),
 		"an attention sink":                       func() *stepInputs { in := base(attn(16)); in.attnSink = true; return in }(),
 		"a paged MoE":                             func() *stepInputs { in := base(attn(16)); in.pagedMoE = true; return in }(),
-		"the w4f16 lane":                          func() *stepInputs { in := base(attn(16)); in.w4f16Lane = true; return in }(),
 		"an untiled width":                        func() *stepInputs { in := base(attn(16)); in.V = 255; return in }(),
 	} {
 		if why, got := in.ineligible(), in.reserve(); why == "" || got != 0 {

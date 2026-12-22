@@ -108,7 +108,7 @@ func mc3RealResident(t *testing.T, slots, ctx int) (*decoder.Model, *resident) {
 	t.Helper()
 	m, r := mc3LoadCheckpoint(t, slots, ctx)
 	if r.moe != nil || r.g4moe != nil || r.sandwich || r.postOnly || r.parallelBlock || r.kvI8 || r.layerNorm ||
-		r.decodeLaneW4F16 || r.nonGatedMLP || r.outBias || r.loraLayers != nil || r.qkNormWhole || r.learnedPos { // per-head QK-norm (Qwen3) is in the step since E-P07
+		r.nonGatedMLP || r.outBias || r.loraLayers != nil || r.qkNormWhole || r.learnedPos { // per-head QK-norm (Qwen3) is in the step since E-P07
 		t.Skip("MC3 S1 covers the plain dense W4A8 decode path only")
 	}
 	for _, L := range r.layers {

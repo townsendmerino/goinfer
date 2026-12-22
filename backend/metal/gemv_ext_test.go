@@ -66,14 +66,16 @@ func TestGemvExt_bitIdentical(t *testing.T) {
 	}
 }
 
-// TestW4F16QMV_residentDecodeLane exercises the opt-in zero-SRAM half2 W4F16 QMV + fused
+// TestW4F16QMV_residentDecodeLane exercises the default zero-SRAM half2 W4F16 QMV + fused
 // gate+up+activation + f16 down_proj path through buildResident, encodeMixerWalk,
-// encodeAttentionWalk, and encodeFFNWalk via GOINFER_METAL_DECODE_LANE=w4f16.
+// encodeAttentionWalk, encodeFFNWalk, and StepBatch via GOINFER_METAL_DECODE_LANE.
 // Covers:
-//   - default decode keeps W4F16 off (decodeLaneW4F16 == false);
-//   - real env-driven opt-in dispatches pQmvF16BiasExact, pQmvF16Resid, and pQmvF16Swiglu
-//     (and skips swiglu_quant) on both SiLU (synthetic dense) and GeGLU (gemma1-tiny);
-//   - excluded families (sandwich norm, gemma2-tiny) stay bit-identical under the opt-in;
+//   - default decode (GOINFER_METAL_DECODE_LANE="") enables W4F16 and dispatches pQmvF16BiasExact,
+//     pQmvF16Resid, and pQmvF16Swiglu (skipping swiglu_quant) on SiLU (synthetic dense) and GeGLU (gemma1-tiny);
+//   - explicit GOINFER_METAL_DECODE_LANE=w4a8 disables W4F16 (decodeLaneW4F16 == false, zero pQmvF16* dispatches);
+//   - excluded families (sandwich norm, gemma2-tiny) stay bit-identical between default and w4a8;
+//   - B >= 2 batched concurrency (buildBatch / StepBatch) remains active under default W4F16 and stays
+//     bit-identical to single-slot Forward;
 //   - Close drives the device ledger to 0/0.
 func TestW4F16QMV_residentDecodeLane(t *testing.T) {
 	if _, err := CreateSystemDefaultDevice(); err != nil {
@@ -148,17 +150,22 @@ func TestW4F16QMV_residentDecodeLane(t *testing.T) {
 		dir := t.TempDir()
 		writeDense(t, dir, w)
 
-		w4a8, _, rOff, cleanOff := runFixture(t, dir, "", toks)
+		w4a8, countsOff, rOff, cleanOff := runFixture(t, dir, "w4a8", toks)
 		if rOff.decodeLaneW4F16 {
 			cleanOff()
-			t.Fatal("decodeLaneW4F16 defaulted to true; default W4A8 lane must stay unchanged")
+			t.Fatal("GOINFER_METAL_DECODE_LANE=w4a8 left decodeLaneW4F16 true")
+		}
+		if countsOff[rOff.pQmvF16BiasExact] != 0 || countsOff[rOff.pQmvF16Resid] != 0 || countsOff[rOff.pQmvF16Swiglu] != 0 {
+			cleanOff()
+			t.Fatalf("GOINFER_METAL_DECODE_LANE=w4a8 dispatched W4F16 kernels: qkv=%d resid=%d swiglu=%d",
+				countsOff[rOff.pQmvF16BiasExact], countsOff[rOff.pQmvF16Resid], countsOff[rOff.pQmvF16Swiglu])
 		}
 		cleanOff()
 
-		w4f16, counts, rOn, cleanOn := runFixture(t, dir, "w4f16", toks)
+		w4f16, counts, rOn, cleanOn := runFixture(t, dir, "", toks)
 		defer cleanOn()
 		if !rOn.decodeLaneW4F16 {
-			t.Fatal("GOINFER_METAL_DECODE_LANE=w4f16 did not enable decodeLaneW4F16")
+			t.Fatal("default GOINFER_METAL_DECODE_LANE=\"\" did not enable decodeLaneW4F16")
 		}
 		for l := range rOn.nL {
 			if !rOn.canUseF16Lane(l) {
@@ -183,13 +190,18 @@ func TestW4F16QMV_residentDecodeLane(t *testing.T) {
 
 	t.Run("geglu_gemma1_tiny", func(t *testing.T) {
 		p := filepath.Join("../../testdata/gemma1-tiny")
-		w4a8, _, _, cleanOff := runFixture(t, p, "", toks)
+		w4a8, countsOff, rOff, cleanOff := runFixture(t, p, "w4a8", toks)
+		if rOff.decodeLaneW4F16 || countsOff[rOff.pQmvF16BiasExact] != 0 || countsOff[rOff.pQmvF16Resid] != 0 || countsOff[rOff.pQmvF16Swiglu] != 0 {
+			cleanOff()
+			t.Fatalf("gemma1-tiny w4a8 opt-out failed: lane=%v dispatches=(%d,%d,%d)",
+				rOff.decodeLaneW4F16, countsOff[rOff.pQmvF16BiasExact], countsOff[rOff.pQmvF16Resid], countsOff[rOff.pQmvF16Swiglu])
+		}
 		cleanOff()
 
-		w4f16, counts, rOn, cleanOn := runFixture(t, p, "w4f16", toks)
+		w4f16, counts, rOn, cleanOn := runFixture(t, p, "", toks)
 		defer cleanOn()
 		if !rOn.decodeLaneW4F16 {
-			t.Fatal("GOINFER_METAL_DECODE_LANE=w4f16 did not enable decodeLaneW4F16 on gemma1-tiny")
+			t.Fatal("default GOINFER_METAL_DECODE_LANE=\"\" did not enable decodeLaneW4F16 on gemma1-tiny")
 		}
 		for l := range rOn.nL {
 			if !rOn.canUseF16Lane(l) {
@@ -206,10 +218,10 @@ func TestW4F16QMV_residentDecodeLane(t *testing.T) {
 
 	t.Run("excluded_sandwich_gemma2_tiny_bit_identical", func(t *testing.T) {
 		p := filepath.Join("../../testdata/gemma2-tiny")
-		w4a8, _, _, cleanOff := runFixture(t, p, "", toks)
+		w4a8, _, _, cleanOff := runFixture(t, p, "w4a8", toks)
 		cleanOff()
 
-		w4f16, counts, rOn, cleanOn := runFixture(t, p, "w4f16", toks)
+		w4f16, counts, rOn, cleanOn := runFixture(t, p, "", toks)
 		defer cleanOn()
 		for l := range rOn.nL {
 			if rOn.canUseF16Lane(l) {
@@ -223,8 +235,87 @@ func TestW4F16QMV_residentDecodeLane(t *testing.T) {
 		for pos := range w4a8 {
 			for i := range w4a8[pos] {
 				if math.Float32bits(w4a8[pos][i]) != math.Float32bits(w4f16[pos][i]) {
-					t.Fatalf("gemma2-tiny pos %d logit[%d] differed under W4F16 opt-in (%v vs %v); excluded family must stay bit-identical",
+					t.Fatalf("gemma2-tiny pos %d logit[%d] differed under default W4F16 (%v vs %v); excluded family must stay bit-identical",
 						pos, i, w4a8[pos][i], w4f16[pos][i])
+				}
+			}
+		}
+	})
+
+	t.Run("batched_step_active_and_bit_identical_under_default_w4f16", func(t *testing.T) {
+		t.Setenv("GOINFER_METAL_DECODE_LANE", "")
+		p := filepath.Join("../../testdata/llama-tiny")
+		m, err := decoder.Load(p, decoder.Options{Quant: "int4", ResidentContext: 64, ResidentKVSlots: 2})
+		if err != nil {
+			t.Fatalf("load llama-tiny: %v", err)
+		}
+		defer m.Close()
+		r, err := buildResident(m, metalCtxPlan{})
+		if err != nil {
+			t.Fatalf("buildResident llama-tiny: %v", err)
+		}
+		defer func() {
+			r.Close()
+			if al, ob := r.d.LedgerLen(); al != 0 || ob != 0 {
+				t.Errorf("llama-tiny: after Close, LedgerLen = %d/%d, want 0/0", al, ob)
+			}
+		}()
+		a := &metalResident{r: r}
+		if !r.decodeLaneW4F16 || !r.canUseF16Lane(0) {
+			t.Fatalf("llama-tiny default W4F16 inactive: decodeLaneW4F16=%v canUseF16Lane(0)=%v", r.decodeLaneW4F16, r.canUseF16Lane(0))
+		}
+		if why := r.stepInputs().ineligible(); why != "" {
+			t.Fatalf("batched step declined under default W4F16: %s", why)
+		}
+		lo, hi := a.BatchStepRange()
+		if r.batch == nil || lo != batchMinSeqs || hi < 2 {
+			t.Fatalf("BatchStepRange = (%d, %d), batch=%v; want active B>=2 batching under default W4F16", lo, hi, r.batch != nil)
+		}
+
+		seq0 := []int{1, 7, 13, 5}
+		seq1 := []int{9, 2, 11, 3}
+		emb := func(id int) []float32 {
+			e := make([]float32, r.H)
+			r.embed.Row(id, e)
+			return e
+		}
+		// Reference: single-slot Forward per sequence.
+		ref := make([][][]float32, 2)
+		for s, ids := range [][]int{seq0, seq1} {
+			if err := a.UseKVSlot(s); err != nil {
+				t.Fatalf("UseKVSlot(%d): %v", s, err)
+			}
+			a.Reset()
+			ref[s] = make([][]float32, len(ids))
+			for pos, id := range ids {
+				lg, err := a.Forward(emb(id), pos)
+				if err != nil {
+					t.Fatalf("Forward ref slot %d pos %d: %v", s, pos, err)
+				}
+				ref[s][pos] = slices.Clone(lg)
+			}
+		}
+		// Batched B=2 StepBatch on reset slots 0 and 1.
+		for s := range 2 {
+			if err := a.UseKVSlot(s); err != nil {
+				t.Fatalf("UseKVSlot(%d): %v", s, err)
+			}
+			a.Reset()
+		}
+		for pos := range seq0 {
+			out, _, err := r.forwardMulti([]batchSeq{
+				{slot: 0, pos: pos, emb: emb(seq0[pos])},
+				{slot: 1, pos: pos, emb: emb(seq1[pos])},
+			})
+			if err != nil {
+				t.Fatalf("forwardMulti pos %d: %v", pos, err)
+			}
+			for s := range 2 {
+				for j, v := range out[s] {
+					if math.Float32bits(v) != math.Float32bits(ref[s][pos][j]) {
+						t.Fatalf("slot %d pos %d logit[%d]: forwardMulti %v != Forward %v under default W4F16",
+							s, pos, j, v, ref[s][pos][j])
+					}
 				}
 			}
 		}

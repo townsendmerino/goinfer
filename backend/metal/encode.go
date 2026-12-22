@@ -285,10 +285,11 @@ func saRowsPick(shipped, rowsKernel Pipeline, rows, R int) (Pipeline, int) {
 }
 
 // canUseF16Lane reports whether layer l's attention block and FFN (fused gate+up+activation and
-// down-proj in ffn_walk.go) can use the opt-in W4F16 decode lane instead of the default W4A8 path.
+// down-proj in ffn_walk.go) can use the W4F16 decode lane instead of the W4A8 path.
 // It covers plain dense layers only: special cases (Gemma sandwich, Olmo postOnly/qkNorm-whole,
 // Cohere parallelBlock, GPT-2 non-gated MLP or FeatOutBias, qGate's double-width Q, MoE/Gemma-4 MoE,
-// DeltaNet, compute-time LoRA) keep the W4A8 path because each changes kernel family or epilogue.
+// MLA, DeltaNet/Mamba/ShortConv, compute-time LoRA) keep the W4A8 path because each changes kernel
+// family or epilogue.
 func (r *resident) canUseF16Lane(l int) bool {
 	if !r.decodeLaneW4F16 {
 		return false
@@ -300,7 +301,7 @@ func (r *resident) canUseF16Lane(l int) bool {
 		return false
 	}
 	L := &r.layers[l]
-	return L.moe == nil && L.g4moe == nil && !L.recurrent() && !L.qGate && L.gRows == 0
+	return L.moe == nil && L.g4moe == nil && L.mla == nil && !L.recurrent() && !L.qGate && L.gRows == 0
 }
 
 // attnFACoreCount is the GPU core count attention_fa's split count targets (kvHead x S >= 2x the core count): 14, the
