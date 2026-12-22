@@ -72,6 +72,7 @@ func TestSupport_metalClaimsOlmoHybridsDeltaNet(t *testing.T) {
 // a table that does not claim them.
 func metalWithoutDeltaParams() *Support {
 	c := *Metal
+	c.Kinds = slices.DeleteFunc(slices.Clone(Metal.Kinds), func(k OpKind) bool { return k == OpKDA })
 	c.DeltaNegEigval, c.DeltaONormEps, c.ResidualScale, c.AttnChunk = false, false, false, false
 	c.QKNorms = []QKNormForm{QKRMS}
 	c.Ropes = []RopeKernel{RopeAtKernel}
@@ -122,8 +123,9 @@ func TestSupport_recurrentSlotsCover(t *testing.T) {
 		{"metal, DeltaNet", Metal, layer(Op{Kind: OpDeltaNet}), true},
 		{"metal, Mamba-2", Metal, layer(Op{Kind: OpMamba2}), true},
 		{"metal, DeltaNet and Mamba-2", Metal, two(OpDeltaNet, OpMamba2), true},
-		{"metal, KDA", Metal, layer(Op{Kind: OpKDA}), false},
-		{"metal, DeltaNet and KDA", Metal, two(OpDeltaNet, OpKDA), false},
+		{"metal, KDA", Metal, layer(Op{Kind: OpKDA}), true},
+		{"metal, DeltaNet and KDA", Metal, two(OpDeltaNet, OpKDA), true},
+		{"metal, Inkling2", Metal, layer(Op{Kind: OpInkling2}), false},
 		{"metal, attention only", Metal, layer(Op{Kind: OpAttention}), true},
 		{"a table listing none, DeltaNet", MetalStep, layer(Op{Kind: OpDeltaNet}), false},
 		{"a table listing none, attention only", MetalStep, layer(Op{Kind: OpAttention}), true},

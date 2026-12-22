@@ -150,9 +150,13 @@ func (srv *server) routes(cfg config, authKey string, stderr io.Writer) (*http.S
 	mux.HandleFunc("POST /v1/audio/transcriptions", rl(auth(srv.haltGate(inf(maxBytes(audioCap, srv.handleTranscriptions))))))
 	mux.HandleFunc("POST /v1/audio/translations", rl(auth(srv.haltGate(inf(maxBytes(audioCap, srv.handleTranslations))))))
 	mux.HandleFunc("POST /v1/messages/count_tokens", auth(srv.haltGate(inf(maxBytes(textCap, srv.handleCountTokens)))))
-	// POST /v1/systemone is TypeSafe's wire shape, served by label scoring (internal/decide), so jevx and the TypeSafe SDKs
-	// work against goinfer through their base-URL override.
-	mux.HandleFunc("POST /v1/systemone", auth(srv.haltGate(inf(maxBytes(textCap, srv.handleSystemOne)))))
+	// POST /v1/systemone is TypeSafe's wire shape, served by label scoring (internal/decide), Clef, Nemotron Decision,
+	// or Clairic (which accepts base64 images, so it defaults to visionCap while honoring an explicit -max-body-bytes).
+	systemOneCap := visionCap
+	if cfg.maxBodyBytes > 0 {
+		systemOneCap = textCap
+	}
+	mux.HandleFunc("POST /v1/systemone", auth(srv.haltGate(inf(maxBytes(systemOneCap, srv.handleSystemOne)))))
 	// POST /v1/rerank is the shape Cohere, Jina and vLLM share, served by the same label scoring.
 	mux.HandleFunc("POST /v1/rerank", auth(srv.haltGate(inf(maxBytes(textCap, srv.handleRerank)))))
 	// Submitting a job starts new admission, so POST /v1/jobs gets the same haltGate/inf/maxBytes stack as every other POST

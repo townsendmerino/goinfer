@@ -30,18 +30,20 @@ var slotCounts = map[string]int{
 
 // FieldSpec describes one typed field requested in a System One: Extract call.
 type FieldSpec struct {
-	Type          string   `json:"type"`
-	Items         string   `json:"items,omitempty"`
-	Instructions  string   `json:"instructions,omitempty"`
-	Unit          string   `json:"unit,omitempty"`
-	Integer       bool     `json:"integer,omitempty"`
-	Decimals      *int     `json:"decimals,omitempty"`
-	Nullable      *bool    `json:"nullable,omitempty"`
-	NullThreshold *float64 `json:"null_threshold,omitempty"`
-	Min           *float64 `json:"min,omitempty"`
-	Max           *float64 `json:"max,omitempty"`
-	Scale         string   `json:"scale,omitempty"`
-	Step          *float64 `json:"step,omitempty"`
+	Type          string               `json:"type"`
+	Items         string               `json:"items,omitempty"`
+	Instructions  string               `json:"instructions,omitempty"`
+	Unit          string               `json:"unit,omitempty"`
+	Integer       bool                 `json:"integer,omitempty"`
+	Decimals      *int                 `json:"decimals,omitempty"`
+	Nullable      *bool                `json:"nullable,omitempty"`
+	NullThreshold *float64             `json:"null_threshold,omitempty"`
+	Min           *float64             `json:"min,omitempty"`
+	Max           *float64             `json:"max,omitempty"`
+	Scale         string               `json:"scale,omitempty"`
+	Step          *float64             `json:"step,omitempty"`
+	Enum          []any                `json:"enum,omitempty"`
+	Properties    map[string]FieldSpec `json:"properties,omitempty"`
 }
 
 // HeadKind returns the internal Clairic head kind for this field spec.
