@@ -57,7 +57,7 @@ func (c *Context) ensureAttnKeysRows() error {
 		if err != nil {
 			return err
 		}
-		sh, pl, ly, err := c.mkPipeline(map[bool]string{false: "attn-keys-rows", true: "attn-keys-wide-rows"}[wide], src)
+		sh, pl, ly, err := c.mkAttnKeysPipeline(map[bool]string{false: "attn-keys-rows", true: "attn-keys-wide-rows"}[wide], src)
 		if err != nil {
 			return err
 		}
