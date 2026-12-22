@@ -170,6 +170,45 @@ func GemmG32MMAGrid(n, m int) (x, y uint32) {
 	return uint32((n + GemmG32MMABN - 1) / GemmG32MMABN), uint32((m + GemmG32MMABM - 1) / GemmG32MMABM)
 }
 
+// GemmG32Exact* equal GXM, GXN, GXWARPS*32, GXASTR and GXWSTR in gemm_g32_exact.cu: a block computes a GemmG32ExactBM x
+// GemmG32ExactBN output tile with GemmG32ExactThreads threads. TestGemmG32Exact_matchesCuDefines holds them to the .cu.
+const (
+	GemmG32ExactBM      = 32
+	GemmG32ExactBN      = 64
+	GemmG32ExactThreads = 128
+	GemmG32ExactAStride = 20
+	GemmG32ExactWStride = 12
+)
+
+// GemmG32ExactShmem is gemm_g32_exact's shared memory in bytes: GemmG32ExactAStride words a row of M in the tile and
+// GemmG32ExactWStride a column of N.
+func GemmG32ExactShmem() uint32 {
+	return 4 * (GemmG32ExactBM*GemmG32ExactAStride + GemmG32ExactBN*GemmG32ExactWStride)
+}
+
+// GemmG32ExactGrid is gemm_g32_exact's grid for an n-column, m-row output. Its x runs over m, unlike the other GEMMs'.
+func GemmG32ExactGrid(n, m int) (x, y uint32) {
+	return uint32((m + GemmG32ExactBM - 1) / GemmG32ExactBM), uint32((n + GemmG32ExactBN - 1) / GemmG32ExactBN)
+}
+
+// GemmW8* equal W8BM, W8BN, W8WARPS*32, W8STEP and W8PAD in gemm_w8a8_mma.cu: a block computes a GemmW8BM x GemmW8BN output
+// tile with GemmW8Threads threads, staging GemmW8Step words of each row a step. TestGemmW8_matchesCuDefines holds them to the .cu.
+const (
+	GemmW8BM      = 64
+	GemmW8BN      = 64
+	GemmW8Threads = 128
+	GemmW8Step    = 32
+	GemmW8Pad     = 4
+)
+
+// GemmW8Shmem is gemm_w8a8_mma's shared memory in bytes: a step of both operands' rows.
+func GemmW8Shmem() uint32 { return 4 * (GemmW8BM + GemmW8BN) * (GemmW8Step + GemmW8Pad) }
+
+// GemmW8Grid is gemm_w8a8_mma's grid for an n-column, m-row output.
+func GemmW8Grid(n, m int) (x, y uint32) {
+	return uint32((n + GemmW8BN - 1) / GemmW8BN), uint32((m + GemmW8BM - 1) / GemmW8BM)
+}
+
 // GemmTC80Threads is TC_WARPS*32 in gemm_w4a8_tc80.cu, and GemmTC80BN its 16*TC_WARPS weight rows a block. The kernel comes in
 // token tiles of 16, 32, 48 and 64 rows (gemm_w4a8_tc80_bm16 .. _bm64); TestGemmTC80_matchesCuDefines holds both to the .cu.
 const (
