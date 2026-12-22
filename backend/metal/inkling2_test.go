@@ -85,9 +85,11 @@ func TestInkling2ResidentParityMetal(t *testing.T) {
 	g := loadInkling2Golden(t)
 	gguf := inkling2TinyDir + "/inkling2-loop-tiny.gguf"
 
-	giwInt8 := filepath.Join(t.TempDir(), "inkling2.int8.giw")
-	if err := decoder.TranscodeGIW(context.Background(), gguf, giwInt8, "int8", false, giwcodec.TargetMetal); err != nil {
-		t.Fatalf("TranscodeGIW(int8): %v", err)
+	// The label is int8int8, not int8: a .giw loads on the CPU at the quant it was written with, and int8 is weight-only there
+	// (float activations), while Metal runs both labels with int8 activations.
+	giwInt8 := filepath.Join(t.TempDir(), "inkling2.int8int8.giw")
+	if err := decoder.TranscodeGIW(context.Background(), gguf, giwInt8, "int8int8", false, giwcodec.TargetMetal); err != nil {
+		t.Fatalf("TranscodeGIW(int8int8): %v", err)
 	}
 	giwInt4 := filepath.Join(t.TempDir(), "inkling2.int4.giw")
 	if err := decoder.TranscodeGIW(context.Background(), gguf, giwInt4, "int4", false, giwcodec.TargetMetal); err != nil {
@@ -111,6 +113,7 @@ func TestInkling2ResidentParityMetal(t *testing.T) {
 		{"giw_int8int8_i8kv", giwInt8, "int8int8", false, "i8", true, 0.9},
 	}
 
+	var ggufInt8 [][]float32 // the .gguf int8int8 logits at f16 KV, which the .giw case must reproduce bit for bit
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			cpuM, err := decoder.Load(tc.path, decoder.Options{Backend: "cpu", Quant: tc.quant, DirectLoad: tc.direct})
@@ -118,6 +121,9 @@ func TestInkling2ResidentParityMetal(t *testing.T) {
 				t.Fatalf("CPU Load: %v", err)
 			}
 			defer cpuM.Close()
+			if got := cpuM.Quant(); got != tc.quant {
+				t.Fatalf("the CPU reference loaded at %q, want %q: it would not run the arithmetic the resident runs", got, tc.quant)
+			}
 			wantCPU := ink2CPUSeqLogits(t, cpuM, g.InputIDs)
 
 			e2e, mr := loadInkling2Metal(t, tc.path, decoder.Options{
@@ -180,6 +186,16 @@ func TestInkling2ResidentParityMetal(t *testing.T) {
 				t.Errorf("mean cosine to golden: resident %.4f, CPU %.4f", sumMetalGold/n, sumCPUGold/n)
 			}
 			t.Logf("worst cosine: vs CPU %.7f, vs golden %.7f", worstCPU, worstGold)
+			switch tc.name {
+			case "gguf_int8int8_f16kv":
+				ggufInt8 = pass1
+			case "giw_int8int8_f16kv":
+				for p := range ggufInt8 {
+					if !slices.Equal(pass1[p], ggufInt8[p]) {
+						t.Fatalf("pos %d: the .giw's logits differ from the .gguf's at the same quant and KV precision", p)
+					}
+				}
+			}
 
 			// Reset + second pass through Forward(id, pos) must be bit-identical to Forward(emb, pos), verifying both
 			// resetInkling2 (conv windows zeroed) and applyInkling2EmbedNorm in loadEmbedRow.

@@ -1724,6 +1724,9 @@ func mm5CheckPools(t *testing.T, f string, m *decoder.Model, r *resident) int {
 		if r.kvI8 && r.ks[l] != (Buffer{}) {
 			total += 4 * int64(r.ks[l].Len()+r.vs[l].Len()) // one f32 scale per position and head
 		}
+		if q := r.layers[l].q4; q != nil { // a QSA layer's compressed index keys, on the KV line beside its pool
+			total += 4 * int64(q.idxCompKeys.Len()) // f32 elements
+		}
 		pools++
 	}
 	if pools > 0 {

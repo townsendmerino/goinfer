@@ -105,7 +105,7 @@ func (m *Model) metalDecodeScratchByFamily(slots int) int64 {
 	if m.BackendView().QKNormWhole() {
 		u32s += 2
 	}
-	u32s += int64(7*len(geoms) + 2*attn + layerFFN) // each geometry's seven; each attention layer's sink flag and window; a distinct FFN width's
+	u32s += int64(8*len(geoms) + 2*attn + layerFFN) // each geometry's eight; each attention layer's sink flag and window; a distinct FFN width's
 	if P := m.BackendView().Gemma4PLEDim(); P > 0 {
 		f32 += int64(nL*P + P + 1)
 		bytes += int64(P)
@@ -174,7 +174,7 @@ func (m *Model) metalDecodeScratchByFamily(slots int) int64 {
 		if gptOss {
 			u32s += 3
 		}
-		if !gptOss && (2*inter)%8 == 0 && H%8 == 0 {
+		if !gptOss && w.Arch.Nemotron == nil && (2*inter)%8 == 0 && H%8 == 0 {
 			f32 += int64(k*2*inter + k + k*H)
 			bytes += int64(k * inter)
 		}

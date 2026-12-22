@@ -476,15 +476,10 @@ func (b *residentBuild) buildLayer(l int) error {
 	mixer, hasFFN := lv.Ops()
 	lb := &layerBuild{l: l, lw: &b.w.Layers[l], lv: lv, mixer: mixer, hasFFN: hasFFN, isAttn: mixer == decoder.MixerAttention}
 	lb.L.ffn = hasFFN
-	if err := b.buildMixer(lb); err != nil {
+	if err := b.buildWeights(lb); err != nil {
 		return err
 	}
-	if err := b.buildFFN(lb); err != nil {
-		return err
-	}
-	if err := b.buildNorms(lb); err != nil {
-		return err
-	}
+	lb.L.loopNorm = b.loopNormAfter(l)
 	if err := b.buildAttnKV(lb); err != nil {
 		return err
 	}
@@ -501,6 +496,7 @@ type layerBuild struct {
 	L              residLayer
 	mixer          decoder.ResidentMixer
 	hasFFN, isAttn bool
+	shared         bool // a looped decoder's later visit: L already holds its first visit's weight buffers (buildWeights)
 	kEqV           bool // false for isDelta (no geometry) and qGate (this family never has K=V); set by buildMixer otherwise
 }
 
@@ -839,9 +835,6 @@ func (b *residentBuild) buildNorms(lb *layerBuild) error {
 			L.uLayerScalar = NewBufferFloatsOn(mem.LineDense, d, []float32{s})
 		}
 	}
-	if lp := bv.Weights().Arch.Loop; lp != nil && !lp.SkipFinalNorm && (l+1)%lp.PhysLayers == 0 && l+1 < r.nL {
-		L.loopNorm = true
-	}
 	if r.pleP > 0 { // Gemma 4 E-model PLE branch weights
 		if lw.PLEGate.Rows() != r.pleP || lw.PLEProj.Rows() != H || len(lw.PostPLENorm) != H {
 			return fmt.Errorf("metal: layer %d: PLE weights %dx? / %dx? / %d, want P=%d and H=%d", l, lw.PLEGate.Rows(), lw.PLEProj.Rows(), len(lw.PostPLENorm), r.pleP, H)
@@ -871,7 +864,7 @@ func (b *residentBuild) buildAttnKV(lb *layerBuild) error {
 		if lp := m.Weights().Arch.Llama4; lp != nil && !lp.UseRope[l] {
 			invf, mscale = make([]float32, len(invf)), 1
 		}
-		if len(invf) > 0 { // GPT-2 (FeatLearnedPos): no RoPE at all, invf is empty — NewBufferFloats panics on empty; L.invf stays unused (rope dispatch is skipped)
+		if len(invf) > 0 && !lb.shared { // GPT-2 (FeatLearnedPos): no RoPE at all, invf is empty — NewBufferFloats panics on empty; L.invf stays unused (rope dispatch is skipped)
 			L.invf = NewBufferFloatsOn(mem.LineDense, d, invf)
 			L.mscale = NewBufferFloatsOn(mem.LineDense, d, []float32{mscale}) // 1.0 for every family without YaRN
 		}
@@ -913,7 +906,7 @@ func (b *residentBuild) buildAttnKV(lb *layerBuild) error {
 			}
 		}
 		L.window = lw2
-		if !L.qGate {
+		if !L.qGate && !lb.shared {
 			// combined qkv bias (zeros where absent) so the fused pSABias GEMV epilogue is
 			// uniform, sized for the full [Q|K|V] concat pSABias expects. qGate's K‖V is only
 			// a 2-way concat (Q is separate — see above), so it dispatches via the no-bias pSA

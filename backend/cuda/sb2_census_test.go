@@ -1238,16 +1238,27 @@ func walkDecode(t *testing.T, dir string, steps int) [][]float32 {
 	return out
 }
 
-// walkHasShortConv reports whether dir's CUDA resident has a short-conv layer, which legacyLayer cannot run.
-func walkHasShortConv(t *testing.T, dir string) bool {
+// walkStepLegacyLacks names a step of dir's CUDA resident that legacyLayer has no branch for, or "" when the pre-walk loop can
+// run every layer. Both were added after the walk replaced it: legacyLayer would run such a layer's absent projections.
+func walkStepLegacyLacks(t *testing.T, dir string) string {
 	t.Helper()
 	m, err := decoder.Load(dir, decoder.Options{Backend: "cuda", Quant: "int4"})
 	if err != nil {
-		return false
+		return ""
 	}
 	defer m.Close()
 	rf, ok := m.ResidentForwardForTest().(*cudaResident)
-	return ok && slices.ContainsFunc(rf.layers, func(L cudaLayer) bool { return L.mixer == decoder.MixerShortConv })
+	if !ok {
+		return ""
+	}
+	for _, L := range rf.layers {
+		for _, s := range L.steps {
+			if s == stepShortConv || s == stepMoEOnly {
+				return s.String()
+			}
+		}
+	}
+	return ""
 }
 
 // walkNamedDeclines are the fixtures the walk's build declines by a registered, named outcome change, which the pre-walk build
@@ -1260,9 +1271,11 @@ func walkEqualsLegacy(t *testing.T, report func(format string, args ...any), sto
 	const steps = 24
 	for _, dir := range walkFixtures(t) {
 		walk := walkDecode(t, dir, steps)
-		if walk != nil && walkHasShortConv(t, dir) {
-			t.Logf("NOT RUN: %s: the pre-walk loop has no short-conv branch, so there is nothing to compare", filepath.Base(dir))
-			continue
+		if walk != nil {
+			if step := walkStepLegacyLacks(t, dir); step != "" {
+				t.Logf("NOT RUN: %s: the pre-walk loop has no %s branch, so there is nothing to compare", filepath.Base(dir), step)
+				continue
+			}
 		}
 		var old [][]float32
 		func() { // the pre-walk loop, on a build that skips the walk's build checks, as the pre-walk build did

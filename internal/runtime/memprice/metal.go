@@ -251,7 +251,7 @@ var MetalRowTerms = map[string]func(p *program.Program, d MetalDecodeRows, slots
 		return MetalMoETerms(d, slots, "gptoss", false, 3)
 	},
 	"nemotronmoe-router": func(_ *program.Program, d MetalDecodeRows, slots int) (int64, int64, int64) {
-		return MetalMoETerms(d, slots, "nemotronmoe", true, 0)
+		return MetalMoETerms(d, slots, "nemotronmoe", false, 0) // no k-slot rows: its experts have no gate
 	},
 	"llama4moe-router": func(_ *program.Program, d MetalDecodeRows, slots int) (int64, int64, int64) {
 		return MetalMoETerms(d, slots, "llama4moe", true, 0)
@@ -335,15 +335,15 @@ func MetalDecodeScratchBytes(w *darch.Weights, p *program.Program, quant string,
 		f32++ // the post norms' own epsilon uniform
 	}
 	type geomKey struct {
-		hd, nKV, half int
-		kEqV          bool
+		nH, hd, nKV, half int
+		kEqV              bool
 	}
 	geoms := map[geomKey]bool{}
 	fa, attn, layerFFN := 0, 0, 0
 	for l, rows := range d.Layers {
 		s := d.Shapes[l]
 		if rows["q"] > 0 {
-			geoms[geomKey{s.HeadDim, s.KVHeads, len(LayerRopeInvFreq(a, l)), VFromK(w, l) && d.OwnsKV[l]}] = true
+			geoms[geomKey{s.Heads, s.HeadDim, s.KVHeads, len(LayerRopeInvFreq(a, l)), VFromK(w, l) && d.OwnsKV[l]}] = true
 			fa = max(fa, MetalAttnFAPartialFloats(s.HeadDim, s.Heads, s.KVHeads))
 			attn++
 		}
@@ -364,7 +364,7 @@ func MetalDecodeScratchBytes(w *darch.Weights, p *program.Program, quant string,
 	if d.QKWhole {
 		u32s += 2
 	}
-	u32s += int64(7*len(geoms) + 2*attn + layerFFN)
+	u32s += int64(8*len(geoms) + 2*attn + layerFFN)
 	if a.Qwen4 != nil {
 		af, ab, au := metalQwen4ScratchTerms(a, slots)
 		f32 += af - int64(W["qwen4-hc"])
@@ -384,7 +384,6 @@ func MetalDerivedDenseBytes(w *darch.Weights, p *program.Program) int64 {
 		return 0
 	}
 	a := w.Arch
-	nH := a.NumHeads
 	dnetOK := a.Qwen35 != nil
 	attnGate := dnetOK && a.Qwen35.AttnGate
 	isMoE := a.MoE != nil && a.MoE.NumExperts > 0
@@ -422,7 +421,7 @@ func MetalDerivedDenseBytes(w *darch.Weights, p *program.Program) int64 {
 			}
 			if !attnGate {
 				if lw.QBias == nil {
-					floats += int64(nH*hd+2*kvDim) - int64(len(lw.KBias)+len(lw.VBias))
+					floats += int64(a.HeadsAt(l)*hd+2*kvDim) - int64(len(lw.KBias)+len(lw.VBias))
 				}
 				if a.Gemma4KVSrcAt(l) == l && VFromK(w, l) {
 					bytes += metalW4A8Bytes(lw.KProj.Rows(), lw.KProj.Cols())
