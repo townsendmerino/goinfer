@@ -54,7 +54,7 @@ var selfTestFixtures = []selfTestFixture{
 	{"llama-fastprefill-tiny", resident.CUDAFastPrefillFloor}, // CUDA's fast prefill levers, at their floor
 }
 
-// selfTestQ4KFixtures is what a q4k load is probed with. Its bytes are writeQ4KTinyGGUF's (a test asserts it).
+// selfTestQ4KFixtures is what a q4k load is probed with. Its bytes are tinyQ4K's (a test asserts it).
 var selfTestQ4KFixtures = []selfTestFixture{
 	{"llama-q4k-tiny", 100}, // dense llama over Q4_K blocks
 }
