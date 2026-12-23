@@ -1,7 +1,8 @@
 # Faster int4 prefill sums on WebGPU (2026-12-22)
 
-**Answer: the in-order sums pass, the eight-row attention is parked.** `in-order` passed its fidelity gate on both adapters and is
-faster on both, so by the registration it goes to the maintainer as a possible default. `in-order+rows` passed on Metal and missed on
+**Answer: the in-order sums pass and are the default on NVIDIA and Metal; the eight-row attention is parked.** `in-order` passed its
+fidelity gate on both adapters and is faster on both. The maintainer chose it for both on 2026-12-22, because the gate found no loss on
+either and it costs no memory. `in-order+rows` passed on Metal and missed on
 Vulkan by one interval bound (−2.10 points against −2.00), which the registration calls ambiguous. No prompt was added after a reading.
 
 Two forms of the batched int4 prefill were graded against the shipped one, as the [registration](registration.md) sets out.
@@ -9,7 +10,7 @@ Two forms of the batched int4 prefill were graded against the shipped one, as th
 - **`in-order`** adds a row's group sums in index order, not in the order of the decode kernel's reduction tree.
 - **`in-order+rows`** does that and serves eight query rows a workgroup in prefill attention.
 
-Neither gives the row-by-row walk's bits. Both are off in the code.
+Neither gives the row-by-row walk's bits. The eight-row kernel is not in the tree; it is at commit `f842761d6`.
 
 ## Fidelity
 
@@ -48,14 +49,61 @@ checkpoints on local NVMe or internal SSD. Medians.
 
 At 4,096 tokens `in-order+rows` was unsteady: its slowest pass took 11.9 s, and its mean gain was 1.26×. On NVIDIA every arm compiles
 without wgpu's loop counters. The 1-minute load at the start was 0.7 and 0.6 on the NVIDIA machine, and 3.3 and 2.2 on the Mac. In one
-process, the build made second can prefill up to 4% faster whatever it contains, so the Mac row takes five pairs from each build order.
+process, the arm built second can prefill up to 4% faster whatever it contains, so the Mac row takes five pairs from each build order.
 The NVIDIA rows use one order; their gains are far larger than that. No Intel or AMD card was timed with these final kernels.
 
 **Memory.** No new buffer for `in-order`. **Portability.** Plain WGSL: no optional feature and no raised limit.
 
-## What is left to decide
+## What the default changes
 
-Turning `in-order` on means a batched prefill no longer gives the row-by-row walk's bits. `TestPrefillInt4_matchesWalk` would have to
-become the tolerance check `TestPrefillFast_nearWalk` already makes. A cached prefix holds rows that were decoded as well as rows that
-were prefilled, so a prompt continued from one could differ in its low bits from the same prompt answered cold. The gain is large on
-NVIDIA and small on Metal, and the maintainer chooses the adapters.
+**The form that ships.** `w4InOrderFor` names the adapters. There a pass of 16 rows or fewer also sums in index order, with its own
+kernel, `GemmRowsW4A8InOrderShaderWGSL`. Without it a prompt cut into passes would mix two orders, and its rows would depend on where it
+was cut. The two kernels give each other's bits (`TestW4InOrder`), and a prompt's K/V is the same however it is cut
+(`TestKV0_prefillInvariance_tiny`, and `_real1p5B` on the 1.5B).
+
+**The gate, repeated on that form** (the registration's addendum):
+
+| Pooled, graded, 64 prompts | Vulkan | Metal | Limit |
+|---|---|---|---|
+| Top-1 agreement, candidate / exact | 79.00% / 79.74% | 78.96% / 79.00% | |
+| Difference (lower bound) | −0.73 (−1.62) | −0.05 (−0.76) | bound at least −2.00 |
+| Mean KL ratio (upper bound) | 1.023 (1.048) | 0.999 (1.018) | bound at most 1.100 |
+| Hard flips, candidate / exact | 167 / 153 | 161 / 168 | exact plus twice its square root |
+| Verdict | pass | pass | |
+
+By prompt length, not graded: −0.49 points on the short prompts and −0.98 on the long ones on Vulkan, +0.20 and −0.29 on Metal. The
+pilots failed again on both: −6.25 points on Vulkan and −6.64 on Metal. Per-position data:
+`raw/positions-shipped-vulkan.jsonl.gz`, `raw/positions-shipped-metal.jsonl.gz`.
+
+**Image turns.** On Vulkan an image turn's prefill runs on the device and takes the same sums, so its own gate was repeated:
+Qwen2.5-VL 3B at int4, 49 prompts, 1,568 positions, prompt-set hash
+`7dc0e317583ac499c35715f812e00f28cfd076ed5b7dfc85a47c28a027a96bcd`. It passed. Agreement was 92.92% against 92.35% for the CPU's image
+prefill, +0.57 points (bound −0.23); the mean KL ratio was 0.993 (bound 1.089) and hard flips 55 against 58. Per-position data:
+`raw/positions-image-vulkan.jsonl.gz`. On Metal an image turn's prefill runs on the CPU, so it is unchanged.
+
+**A prefilled row is no longer a decoded row's bits.** The resident reports the batched pass as its own kernel class, as Metal's and
+CUDA's residents do, so a cached prefix is shared only with a prompt that would have written the same rows. Batched prefill against the
+walk is now a tolerance check (`TestPrefillInOrder_nearWalk`); `TestPrefillInt4_matchesWalk` holds the exact order, which every other
+adapter still runs.
+
+**Follow-up turns.** Qwen2.5-Coder 1.5B, 1,024 tokens already in the cache, 10 pairs a row, medians. A follow-up of fewer than 8 tokens
+used to be decoded a token at a time. It now takes the batched pass, so that its rows are the ones a cold prompt would write.
+
+| Added tokens | RTX 2070 SUPER, before → now, ms | Ratio | M1 Pro, before → now, ms | Ratio |
+|---|---|---|---|---|
+| 1 | 5.8 → 13.8 | 0.42× | 21.9 → 131.6 | 0.17× |
+| 4 | 21.3 → 20.4 | 1.05× | 77.6 → 150.0 | 0.52× |
+| 7 | 36.3 → 28.3 | 1.28× | 133.7 → 169.1 | 0.79× |
+| 8 | 32.5 → 30.2 | 1.07× | 211.7 → 175.2 | 1.21× |
+| 16 | 53.9 → 48.8 | 1.11× | 330.8 → 230.5 | 1.44× |
+| 17 | 95.4 → 45.3 | 2.11× | 415.8 → 372.4 | 1.12× |
+| 64 | 117.5 → 68.1 | 1.73× | 458.5 → 414.9 | 1.11× |
+
+Every pair went the way its median did. "Before" is the exact order with the old route. The NVIDIA figures repeat within 2% with the two
+arms built in the other order; the Mac's follow-up rows were read in one build order only.
+
+**Whole prompts on the form that ships.** RTX 2070 SUPER: 1,467 → 564 ms at 1,052 tokens (2.60×) and 8,040 → 4,731 ms at 4,096 (1.70×),
+10 of 10 pairs each, and 2.62× and 1.72× in the other build order. M1 Pro: 4,487 → 3,988 ms at 1,052 (1.13×), 5 of 5 pairs in each build
+order. The 1-minute load at the start was 3.2 and 0.8 on the NVIDIA machine, and 3.9 and 2.0 on the Mac.
+
+**Not checked.** The text gate read one small model. No Intel or AMD card ran it, so neither takes the in-order sums.
