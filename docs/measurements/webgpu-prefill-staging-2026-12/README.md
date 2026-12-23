@@ -39,16 +39,17 @@ power limit 235 W). The NVIDIA rows are from the commit before the last edit, wh
 NVIDIA card, it ran level with the old kernel (1.007× over 8 pairs), and so did the unpacked form (1.001×). No AMD card was tested.
 
 **Intel.** On an Iris Plus 645 (0.5B, 128 tokens, three pairs) the f16 form in the shipped order was slower than the shipped kernel,
-0.95×. In index order it was 1.64× faster, but index order rounds differently and has not been the default on Intel, so Intel keeps
-its kernel until that order passes its [accuracy gate](../webgpu-prefill-inorder-2026-12/registration.md) there.
+0.95×. In index order it was 1.64× faster. Index order rounds differently and is not the default on Intel, so Intel keeps its kernel
+here. That order has since [passed its accuracy gate](../webgpu-prefill-inorder-2026-12/README.md) there; the default has not changed.
 
 **Memory.** No new buffer. At most 16,384 bytes of workgroup memory and 256 threads, the WebGPU defaults. No optional feature.
 
 ## Why the integer form keeps 256 threads
 
-f16 pairs with 128 threads were faster on NVIDIA in short runs (1.13× to 1.19×), but not under sustained load. After 5 to 10 seconds
-of nonstop prefill, passes on the 1.5B at 2,048 tokens took 3.5 or 5.7 s instead of 1.3 s. Clocks stayed at full speed and power
-fell from about 225 W to 155 W. With 1.5 s idle, or 400 decoded tokens, before each pass, no pass was slow.
+The same packed form with 128 threads, each computing an 8×4 block, was faster on NVIDIA in short runs (1.13× to 1.19×), but not
+under sustained load. After 5 to 10 seconds of nonstop prefill, passes on the 1.5B at 2,048 tokens took 3.5 or 5.7 s instead of
+1.3 s. Clocks stayed at full speed and power fell from about 225 W to 155 W. With 1.5 s idle, or 400 decoded tokens, before each
+pass, no pass was slow.
 
 The shipped 256-thread form ran 32 passes nonstop in 1.35 to 1.41 s each, with one of 1.74 s. On the 7B at 2,048 tokens it ran 10
 passes nonstop in 4.74 to 4.75 s, against 5.05 to 5.07 s for the old kernel. The cause of the slow state is not known.
@@ -57,4 +58,5 @@ passes nonstop in 4.74 to 4.75 s, against 5.05 to 5.07 s for the old kernel. The
 
 `raw/metal.log`, `raw/vulkan-nvidia.log` and `raw/vulkan-nvidia-7b-nonstop.log` hold the tables above. `raw/stall-128-threads.log`
 and `.smi` hold a run that stalled, with the card sampled every 50 ms; `raw/nonstop-256-threads.log` and `.smi` hold the shipped
-form's nonstop run. In the logs `old` and `new` are the two kernels, except that `new` in the stalled run is the 128-thread form.
+form's nonstop run. In the logs `old` and `new` are the two kernels, except that `new` in the stalled run is the 128-thread packed
+form.
