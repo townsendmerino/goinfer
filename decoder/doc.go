@@ -15,9 +15,7 @@
 //
 // Each family's Architecture descriptor captures the per-family parameters that corrupt output if hardcoded: embedding
 // scale and tied vs. untied LM head, RMSNorm `(1 + weight)` vs. `weight`, dual local/global RoPE bases and frequency
-// scaling, soft-capping vs. per-head QK-norm, and causal grouped-query / sliding-window / hybrid recurrent mixers over
-// the KV cache.
+// scaling, soft-capping vs. per-head QK-norm, and causal grouped-query / sliding-window / hybrid recurrent mixers.
 //
-// See docs/ARCHITECTURE.md for the descriptor design, per-family adapters, and Backend seam, and docs/use-from-go.md
-// for end-to-end library walkthroughs.
+// See docs/ARCHITECTURE.md for the descriptor design and Backend seam, and docs/use-from-go.md for walkthroughs.
 package decoder

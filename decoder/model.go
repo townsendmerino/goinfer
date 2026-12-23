@@ -2,6 +2,7 @@ package decoder
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -591,12 +592,13 @@ func Load(dir string, opts Options) (*Model, error) {
 	return m, nil
 }
 
-// resolveLoadEOS resolves a safetensors directory's EOS set (config.json plus any extra ids generation_config.json adds)
-// and writes it back into w.Cfg.EOSTokenID so a .giw serialized from w carries the merged set. A bare .gguf reads only
-// its own embedded metadata, never a generation_config.json in its parent directory, which may belong to another model.
+// resolveLoadEOS resolves a safetensors directory's EOS set against generation_config.json, while a bare .gguf keeps only its
+// own embedded metadata (normalized to the JSON list form a .giw bundle serializes) so sibling files never fold in.
 func resolveLoadEOS(dir string, w *darch.Weights) []int {
 	if strings.HasSuffix(dir, ".gguf") {
-		return w.Cfg.EOSIDs()
+		ids := w.Cfg.EOSIDs()
+		w.Cfg.EOSTokenID, _ = json.Marshal(ids)
+		return ids
 	}
 	return giwcodec.FoldGenerationConfig(dir, &w.Cfg)
 }
