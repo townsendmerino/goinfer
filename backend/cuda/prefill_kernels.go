@@ -535,9 +535,12 @@ func (r *cudaResident) gemmG32MMALoaded() bool {
 // the rows GEMV sooner. Measurements: docs/code-notes/cuda.md#gemmG32ExactMinRows.
 const gemmG32ExactMinRows = 16
 
+// gemmW8G32MinRows is gemmG32ExactMinRows for int8 weights, on gemm_w8a8_g32_exact, whose narrower tile pays from fewer rows.
+const gemmW8G32MinRows = 4
+
 // bGemvRowsG32 is bGemvRows under per-32 activations: gemm_g32_mma.cu's tensor-core MMA when useGemmG32MMA selects it, else, from
-// gemmG32ExactMinRows rows, gemm_g32_exact.cu's, else prefill_g32.cu's rows GEMV. The last two give the same bits, the kind's
-// decode kernel's. a and as hold M activation rows of K/4 ints and actScaleLen(K) floats.
+// gemmG32ExactMinRows rows (gemmW8G32MinRows for int8), gemm_g32_exact.cu's, else prefill_g32.cu's rows GEMV. The last two give
+// the same bits, the kind's decode kernel's. a and as hold M activation rows of K/4 ints and actScaleLen(K) floats.
 func (r *cudaResident) bGemvRowsG32(wt cudaWQ, a, as Buffer, bias KernelArg, dst Buffer, M int, accum int32) error {
 	nSB, n, m := gpu.ArgValue(int32(wt.K/256)), gpu.ArgValue(int32(wt.N)), gpu.ArgValue(int32(M))
 	if r.useGemmG32MMA(wt.kind, wt.K, M) {
@@ -569,6 +572,13 @@ func (r *cudaResident) bGemvRowsG32(wt cudaWQ, a, as Buffer, bias KernelArg, dst
 		case "q6k":
 			return r.launch(r.bQ6KExact, xcfg, args...)
 		}
+	}
+	if M >= gemmW8G32MinRows && wt.kind == "int8" && wt.K%64 == 0 && r.bW8G32Exact != (Pipeline{}) {
+		gx, gy := launchgeom.GemmW8G32Grid(wt.N, M)
+		r.exactGemmLaunches++
+		return r.launch(r.bW8G32Exact, LaunchConfig{GridX: gx, GridY: gy, GridZ: 1,
+			BlockX: launchgeom.GemmW8G32Threads, BlockY: 1, BlockZ: 1, SharedMemBytes: launchgeom.GemmW8G32Shmem()},
+			Arg(wt.W), Arg(a), Arg(wt.ws), Arg(as), bias, n, gpu.ArgValue(int32(wt.K/4)), m, Arg(dst), gpu.ArgValue(accum))
 	}
 	cfg := LaunchConfig{GridX: uint32(launchgeom.PrefillG32RowsGridX(wt.N)), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1}
 	switch wt.kind {

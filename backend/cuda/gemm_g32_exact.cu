@@ -1,4 +1,4 @@
-// gemm_g32_exact.cu — tensor-core GEMMs for GGUF K-quant weights (Q4_K, Q5_K, Q6_K) under per-32 activations whose every
+// gemm_g32_exact.cu — tensor-core GEMMs for GGUF K-quant (Q4_K, Q5_K, Q6_K) and int8 weights under per-32 activations whose every
 // output equals prefill_g32.cu's rows GEMV, and so decode's, bit for bit. gemm_g32_mma.cu is the faster, re-associated form
 // for prompts past the fast-prefill floor; these serve the passes that must stay exact.
 //
@@ -8,8 +8,10 @@
 // Fold i is lane rev5(i)'s, so the tree is closed depth first and five saved partials hold it (closeFold). Keep both the lane
 // map and the term order of a fold equal to the rows body's: TestGemmG32Exact_matchesRows compares every output's bits.
 //
-// TILE. 32 rows of M by 64 columns of N, 4 warps, each warp 32 x 16. blockIdx.x runs over M, so blocks that read the same
-// weights are neighbours. Shared: one block's activation words and scales a row of M, and its weight words a column of N.
+// The int8 kernel folds in another shape, described at gemm_w8a8_g32_exact.
+//
+// TILE (K-quants). 32 rows of M by 64 columns of N, 4 warps, each warp 32 x 16. blockIdx.x runs over M, so blocks that read the
+// same weights are neighbours. Shared: one block's activation words and scales a row of M, and its weight words a column of N.
 //
 // Regenerate with:  ./build_ptx.sh gemm_g32_exact
 
@@ -383,6 +385,146 @@ __global__ void gemm_q6k_g32_exact(
         closeFold<0>(i, cur, saved);
     }
     writeOutputs(cur, bias, m0, M, nWarp, N, lr, q, dst, accum);
+}
+
+// gemm_w8a8_g32_exact: rowW8g32's fold, a term for every word of 4 weights: lane l's are words l, l + 32, ...
+//
+// An MMA sums k = 16, four words. To keep the words apart, the 8 rows of its A fragment are 2 rows of M by those 4 words, each
+// fragment row zero but for its own word: a thread at fragment row lr holds output row lr >> 2 of the pair and word lr & 3. The
+// thread keeps 8 partials an output, lanes 4·g + (lr & 3) for g of 0..7, so a step of 32 words advances every lane once, in the
+// rows body's order. warpSum's first three levels then join a thread's partials and its last two join 4 threads.
+//
+// The product accumulates onto GYMAGIC, 1.5 * 2^23 as a float's bits: for a sum under 2^22 (a word's is under 2^16) those bits
+// plus the sum are the bits of 12582912 + sum, so one subtraction gives the exact (float)sum.
+//
+// TILE. GYM rows of M by GYN of N, GYWARPS warps, each GYX x GYY MMA tiles of 2 x 8. The next step's loads are issued before
+// this step's arithmetic. grid: (ceil(M / GYM), ceil(N / GYN)) blocks.
+//
+// PRECONDITION: K is a multiple of 64 (16-byte loads of codes and of scales; a step past K stages zeros).
+#define GYM 16      // M rows per block
+#define GYN 32      // N columns per block
+#define GYWARPS 4   // warps per block (128 threads)
+#define GYX 4       // MMA tiles a warp covers along M, 2 rows each
+#define GYY 2       // and along N, 8 columns each
+#define GYSTR 36    // shared words a staged row takes: 32 of codes, 4 of scales (activations) or padding (weights)
+#define GYWN (GYN / (GYY * 8)) // warps side by side along N
+#define GYT (GYWARPS * 32)
+#define GYA (GYM * 8 / GYT)    // 16-byte vectors of a step's activations a thread stages
+#define GYW (GYN * 8 / GYT)    // and of its weights
+#define GYMAGIC 0x4B400000
+__global__ void gemm_w8a8_g32_exact(
+    const int* __restrict__ W, const int* __restrict__ A, const float* __restrict__ wScale, const float* __restrict__ aS,
+    const float* __restrict__ bias, int N, int Kdiv4, int M, float* __restrict__ dst, int accum)
+{
+    const int m0 = blockIdx.x * GYM, n0 = blockIdx.y * GYN;
+    if (m0 >= M || n0 >= N) return;
+    const int tid = threadIdx.x, warp = tid >> 5, lane = tid & 31, q = lane & 3, lr = lane >> 2;
+    const int mWarp = (warp / GYWN) * GYX * 2 + (lr >> 2), nWarp = (warp % GYWN) * GYY * 8; // the thread's first row, the warp's first column
+    extern __shared__ __align__(16) int sh[];
+    int* Ash = sh;               // [GYM][32 activation words, their 4 scales]
+    int* Wsh = sh + GYM * GYSTR; // [GYN][32 weight words, padding]
+    float part[8][GYX][GYY][2];  // [g][M tile][N tile][the MMA fragment's two columns]
+#pragma unroll
+    for (int g = 0; g < 8; g++)
+#pragma unroll
+        for (int x = 0; x < GYX; x++)
+#pragma unroll
+            for (int y = 0; y < GYY; y++) part[g][x][y][0] = part[g][x][y][1] = 0.f;
+
+    int4 na[GYA], nw[GYW];
+    float4 ns;
+    auto load = [&](int k0) {
+#pragma unroll
+        for (int z = 0; z < GYA; z++) {
+            const int it = tid + z * GYT, m = m0 + (it >> 3), k = k0 + ((it & 7) << 2);
+            na[z] = make_int4(0, 0, 0, 0);
+            if (m < M && k < Kdiv4) na[z] = *reinterpret_cast<const int4*>(A + (long)m * Kdiv4 + k);
+        }
+#pragma unroll
+        for (int z = 0; z < GYW; z++) {
+            const int it = tid + z * GYT, n = n0 + (it >> 3), k = k0 + ((it & 7) << 2);
+            nw[z] = make_int4(0, 0, 0, 0);
+            if (n < N && k < Kdiv4) nw[z] = *reinterpret_cast<const int4*>(W + (long)n * Kdiv4 + k);
+        }
+        // A row's scales are Kdiv4 / 4 floats apart: its Kdiv4 / 8 scales, then as many scaled sums (quantG32).
+        ns = make_float4(0.f, 0.f, 0.f, 0.f);
+        if (tid < GYM && m0 + tid < M) {
+            const float* p = aS + (long)(m0 + tid) * (Kdiv4 >> 2) + (k0 >> 3);
+            const float2 lo = *reinterpret_cast<const float2*>(p);
+            float2 hi = make_float2(0.f, 0.f);
+            if (k0 + 16 < Kdiv4) hi = *reinterpret_cast<const float2*>(p + 2);
+            ns = make_float4(lo.x, lo.y, hi.x, hi.y);
+        }
+    };
+    load(0);
+    for (int k0 = 0; k0 < Kdiv4; k0 += 32) {
+        __syncthreads();
+#pragma unroll
+        for (int z = 0; z < GYA; z++) {
+            const int it = tid + z * GYT;
+            int* ad = Ash + (it >> 3) * GYSTR + ((it & 7) << 2);
+            *reinterpret_cast<int4*>(ad) = na[z];
+        }
+#pragma unroll
+        for (int z = 0; z < GYW; z++) {
+            const int it = tid + z * GYT;
+            int* wd = Wsh + (it >> 3) * GYSTR + ((it & 7) << 2);
+            *reinterpret_cast<int4*>(wd) = nw[z];
+        }
+        if (tid < GYM) {
+            int* sd = Ash + tid * GYSTR + 32;
+            *reinterpret_cast<float4*>(sd) = ns;
+        }
+        __syncthreads();
+        if (k0 + 32 < Kdiv4) load(k0 + 32);
+        float sc[GYX][4];
+#pragma unroll
+        for (int x = 0; x < GYX; x++) {
+            const int* row = Ash + (mWarp + x * 2) * GYSTR;
+            const float4 s = *reinterpret_cast<const float4*>(row + 32);
+            sc[x][0] = s.x;
+            sc[x][1] = s.y;
+            sc[x][2] = s.z;
+            sc[x][3] = s.w;
+        }
+#pragma unroll
+        for (int g = 0; g < 8; g++) {
+            unsigned int wf[GYY];
+#pragma unroll
+            for (int y = 0; y < GYY; y++) wf[y] = (unsigned int)Wsh[(nWarp + y * 8 + lr) * GYSTR + g * 4 + q];
+#pragma unroll
+            for (int x = 0; x < GYX; x++) {
+                const unsigned int af = q == (lr & 3) ? (unsigned int)Ash[(mWarp + x * 2) * GYSTR + g * 4 + q] : 0u;
+#pragma unroll
+                for (int y = 0; y < GYY; y++) {
+                    int p[2] = {GYMAGIC, GYMAGIC};
+                    mma_gx_m8n8k16_s32(p[0], p[1], af, wf[y]);
+#pragma unroll
+                    for (int e = 0; e < 2; e++)
+                        part[g][x][y][e] = __fmaf_rn(__fsub_rn(__int_as_float(p[e]), 12582912.f), sc[x][g >> 1], part[g][x][y][e]);
+                }
+            }
+        }
+    }
+#pragma unroll
+    for (int x = 0; x < GYX; x++)
+#pragma unroll
+        for (int y = 0; y < GYY; y++)
+#pragma unroll
+            for (int e = 0; e < 2; e++) {
+                float t[4];
+#pragma unroll
+                for (int g = 0; g < 4; g++) t[g] = __fadd_rn(part[g][x][y][e], part[g + 4][x][y][e]);
+                float f = __fadd_rn(__fadd_rn(t[0], t[2]), __fadd_rn(t[1], t[3]));
+                f = __fadd_rn(f, __shfl_down_sync(0xffffffffu, f, 8));
+                f = __fadd_rn(f, __shfl_down_sync(0xffffffffu, f, 4));
+                const int m = m0 + mWarp + x * 2, n = n0 + nWarp + y * 8 + q * 2 + e;
+                if ((lr & 3) == 0 && m < M && n < N) {
+                    const float val = __fmaf_rn(f, wScale[n], (bias ? bias[n] : 0.f));
+                    const long o = (long)m * N + n;
+                    dst[o] = accum ? __fadd_rn(dst[o], val) : val;
+                }
+            }
 }
 
 } // extern "C"

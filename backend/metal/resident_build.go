@@ -302,11 +302,9 @@ func (b *residentBuild) selectLanes() error {
 				return err
 			}
 		}
-		if hasNativeFP4Proj(m) {
-			if err := r.bindNativeDense(b.d); err != nil {
-				return err
-			}
-		}
+	}
+	if err := b.checkNativeDenseLane(); err != nil {
+		return err
 	}
 	if r.w8Attn {
 		r.decodeLaneW4F16 = false // the f16 lane reads int4 attention weights
@@ -360,7 +358,7 @@ func (b *residentBuild) selectLanes() error {
 		})
 	}
 	if r.q4kLane && !r.q4kLaneShapeOK() {
-		return fmt.Errorf("metal: --quant q4k runs on Metal for the plain dense pre-norm shape only (Phi-3, Llama); this family has a variant the q4k lane does not cover")
+		return fmt.Errorf("metal: --quant q4k and --native-dense run on Metal for the plain dense pre-norm shape only (Phi-3, Llama, Qwen3); this family has a variant the q4k lane does not cover")
 	}
 	r.ksd7Old = ksd7OldDequantForTest
 	r.prefillOK = len(missing) == 0 && !m.HasPerLayerGeometry() &&

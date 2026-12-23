@@ -198,6 +198,24 @@ func GemmG32ExactGrid(n, m int) (x, y uint32) {
 	return uint32((m + GemmG32ExactBM - 1) / GemmG32ExactBM), uint32((n + GemmG32ExactBN - 1) / GemmG32ExactBN)
 }
 
+// GemmW8G32* equal GYM, GYN, GYWARPS*32 and GYSTR in gemm_g32_exact.cu, for gemm_w8a8_g32_exact: a block computes a GemmW8G32BM x
+// GemmW8G32BN output tile with GemmW8G32Threads threads, staging 32 words of each row a step.
+// TestGemmG32Exact_matchesCuDefines holds them to the .cu.
+const (
+	GemmW8G32BM      = 16
+	GemmW8G32BN      = 32
+	GemmW8G32Threads = 128
+	GemmW8G32Stride  = 36
+)
+
+// GemmW8G32Shmem is gemm_w8a8_g32_exact's shared memory in bytes: a step of both operands' rows.
+func GemmW8G32Shmem() uint32 { return 4 * (GemmW8G32BM + GemmW8G32BN) * GemmW8G32Stride }
+
+// GemmW8G32Grid is gemm_w8a8_g32_exact's grid for an n-column, m-row output. Its x runs over m, as GemmG32ExactGrid's.
+func GemmW8G32Grid(n, m int) (x, y uint32) {
+	return uint32((m + GemmW8G32BM - 1) / GemmW8G32BM), uint32((n + GemmW8G32BN - 1) / GemmW8G32BN)
+}
+
 // GemmW8* equal W8BM, W8BN, W8WARPS*32, W8STEP and W8PAD in gemm_w8a8_mma.cu: a block computes a GemmW8BM x GemmW8BN output
 // tile with GemmW8Threads threads, staging GemmW8Step words of each row a step. TestGemmW8_matchesCuDefines holds them to the .cu.
 const (
