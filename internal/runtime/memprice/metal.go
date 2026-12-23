@@ -151,9 +151,24 @@ func MetalMoEPaged(slots, nE int) bool { return slots > 0 && slots < nE }
 
 // MetalQ4KRuns counts consecutive runs of one segment kind in a fused projection group on Metal's q4k lane.
 func MetalQ4KRuns(group []*linalg.WeightMat, kquantKind func(*linalg.WeightMat) string) int {
-	kind := func(wm *linalg.WeightMat) string {
-		if wm.Kind() == "q4k" {
+	runs, _ := metalQ4KRunUniforms(group, kquantKind)
+	return runs
+}
+
+// metalQ4KRunUniforms returns the segment count (one uN uniform each) and native FP4 segment count (one uScale
+// uniform each) for a fused projection group on Metal's q4k lane, splitting consecutive NVFP4/MXFP4 parts whose
+// scalar outScales differ.
+func metalQ4KRunUniforms(group []*linalg.WeightMat, kquantKind func(*linalg.WeightMat) string) (runs, scales int) {
+	kindOf := func(wm *linalg.WeightMat) string {
+		switch wm.Kind() {
+		case linalg.KindQ4K:
 			return "q4k"
+		case linalg.KindQ8_0:
+			return "q8_0"
+		case linalg.KindNVFP4:
+			return "nvfp4"
+		case linalg.KindMXFP4:
+			return "mxfp4"
 		}
 		if kquantKind != nil {
 			if k := kquantKind(wm); k != "" {
@@ -162,17 +177,44 @@ func MetalQ4KRuns(group []*linalg.WeightMat, kquantKind func(*linalg.WeightMat) 
 		}
 		return "int8"
 	}
-	runs, prev := 0, ""
+	var prev string
+	var prevScale float32
 	for _, wm := range group {
 		if wm.Rows() == 0 {
 			continue
 		}
-		if k := kind(wm); runs == 0 || k != prev {
+		k := kindOf(wm)
+		sc := float32(1)
+		if k == "nvfp4" || k == "mxfp4" {
+			_, _, sc, _ = wm.GGML()
+		}
+		same := runs > 0 && k == prev && ((k != "nvfp4" && k != "mxfp4") || sc == prevScale)
+		if !same {
 			runs++
-			prev = k
+			if k == "nvfp4" || k == "mxfp4" {
+				scales++
+			}
+			prev, prevScale = k, sc
 		}
 	}
-	return runs
+	return runs, scales
+}
+
+// metalHasNativeDenseProj reports whether any dense body projection in w carries native Q8_0, NVFP4, or MXFP4 blocks.
+func metalHasNativeDenseProj(w *darch.Weights) bool {
+	if w == nil {
+		return false
+	}
+	for l := range w.Layers {
+		lw := &w.Layers[l]
+		for _, wm := range []*linalg.WeightMat{&lw.QProj, &lw.KProj, &lw.VProj, &lw.OProj, &lw.GateProj, &lw.UpProj, &lw.DownProj} {
+			switch wm.Kind() {
+			case linalg.KindQ8_0, linalg.KindNVFP4, linalg.KindMXFP4:
+				return true
+			}
+		}
+	}
+	return false
 }
 
 var metalSizedByRule = map[string]bool{"x": true, "b": true, "q": true, "k": true, "v": true, "ctx": true, "gate": true, "up": true,
@@ -322,7 +364,7 @@ func MetalDecodeScratchBytes(w *darch.Weights, p *program.Program, quant string,
 		nHhd, kvDim = 4, 4
 	}
 	gu := max(I, W["gate"], W["up"], W["shared-gate"], W["shared-up"])
-	q4k := quant == "q4k"
+	q4k := quant == "q4k" || metalHasNativeDenseProj(w)
 	aq := H
 	if q4k {
 		aq = 4 * H
@@ -353,7 +395,9 @@ func MetalDecodeScratchBytes(w *darch.Weights, p *program.Program, quant string,
 		if q4k && rows["q"] > 0 && rows["gate"] > 0 && !d.Routed[l] && l < len(w.Layers) {
 			lw := &w.Layers[l]
 			for _, group := range [][]*linalg.WeightMat{{&lw.QProj, &lw.KProj, &lw.VProj}, {&lw.OProj}, {&lw.DownProj}, {&lw.GateProj, &lw.UpProj}} {
-				u32s += int64(MetalQ4KRuns(group, kquantKind))
+				runs, scales := metalQ4KRunUniforms(group, kquantKind)
+				u32s += int64(runs)
+				f32 += int64(scales)
 			}
 		}
 	}
