@@ -46,8 +46,7 @@ func redactedCarrierBlock(mint *carriedMint) map[string]any {
 }
 
 func (s *server) anthropicModelNotFound(w http.ResponseWriter, name string) {
-	writeAnthropicErr(w, http.StatusNotFound, "not_found_error",
-		fmt.Sprintf("model %q not found (served: %s)", name, strings.Join(s.servedNames(), ", ")))
+	writeAnthropicErr(w, http.StatusNotFound, "not_found_error", s.generativeModelNotFoundMsg(name))
 }
 
 func applyToolConstraint(lm *loadedModel, gr *genRequest, mode, name string, tools []chat.Tool) error {
@@ -76,6 +75,10 @@ func (s *server) handleMessages(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) serveMessagesWith(w http.ResponseWriter, r *http.Request, req anthropicReq, lm *loadedModel) {
+	if err := lm.rerankerOnlyErr(); err != nil {
+		writeAnthropicErr(w, http.StatusBadRequest, "invalid_request_error", err.Error())
+		return
+	}
 	if err := lm.promptTooLargeForContext(anthropicInputBytes(&req)); err != nil {
 		writeAnthropicErr(w, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return
@@ -249,6 +252,10 @@ func (s *server) handleCountTokens(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) serveCountTokensWith(w http.ResponseWriter, req anthropicReq, lm *loadedModel) {
+	if err := lm.rerankerOnlyErr(); err != nil {
+		writeAnthropicErr(w, http.StatusBadRequest, "invalid_request_error", err.Error())
+		return
+	}
 	if err := lm.promptTooLargeForContext(anthropicInputBytes(&req)); err != nil {
 		writeAnthropicErr(w, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return

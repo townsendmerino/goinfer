@@ -19,6 +19,8 @@ import (
 
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/decoder/fit"
+	"github.com/townsendmerino/goinfer/internal/app/serveapp/towerload"
+	"github.com/townsendmerino/goinfer/internal/app/serveapp/towers"
 	"github.com/townsendmerino/goinfer/pull"
 )
 
@@ -208,6 +210,38 @@ func fitEstimate(fileSize, free int64) string {
 	}
 }
 
+// webPullContext attaches the server environment's HuggingFace token (HF_TOKEN, HUGGING_FACE_HUB_TOKEN, or the
+// cached huggingface-cli login token) to ctx when configured; anonymous when none is present.
+func webPullContext(ctx context.Context) context.Context {
+	if tok, err := pull.HFToken("", ""); err == nil && tok != "" {
+		return pull.WithHFToken(ctx, tok)
+	}
+	return ctx
+}
+
+// attachWebTower discovers and attaches a pulled checkpoint directory's vision or audio tower to lm,
+// wiring reloadWithTower so a dormant keep-alive reload re-attaches it as well.
+func attachWebTower(lm *loadedModel, file string, cfg config) error {
+	if lm == nil || lm.model == nil || lm.tk == nil {
+		return nil
+	}
+	dir := towerload.Discover(file)
+	if dir == "" {
+		return nil
+	}
+	if err := towers.VisionPathError(dir); err != nil {
+		return err
+	}
+	tc := cfg.towerConfig()
+	tc.VisionPath = dir
+	opts := towerload.Options{Tower: tc, Require: cfg.requireBE}
+	if err := towerload.Attach(dir, opts, []towerload.Target{lm}); err != nil {
+		return err
+	}
+	lm.reloadWithTower(dir, opts)
+	return nil
+}
+
 // handleWebList answers the UI's "what does this repo publish?" step. Separate from the
 // pull itself so the user chooses a concrete file before anything multi-gigabyte starts.
 func (s *server) handleWebList(w http.ResponseWriter, r *http.Request) {
@@ -223,7 +257,7 @@ func (s *server) handleWebList(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(webPullContext(r.Context()), 30*time.Second)
 	defer cancel()
 	if req.Checkpoint {
 		ref.Checkpoint = true
@@ -302,7 +336,7 @@ func (s *server) handleWebSearch(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(webPullContext(r.Context()), 10*time.Second)
 	defer cancel()
 	results, err := pull.Search(ctx, req.Query, req.Kind, searchLimit)
 	if err != nil {
@@ -382,7 +416,7 @@ func (s *server) handleWebPull(w http.ResponseWriter, r *http.Request) {
 	// r.Context() dies when the browser tab closes, which cancels the transfer. Download KEEPS the .part on a cancel,
 	// deliberately: the next pull of the same file resumes from it. Wrapped in our own cancel so a STALLED-but-open
 	// connection, caught by sseWriter's write deadline below and not by r.Context(), stops the download the same way.
-	ctx, cancel := context.WithCancel(r.Context())
+	ctx, cancel := context.WithCancel(webPullContext(r.Context()))
 	defer cancel()
 
 	send := sseJSONSender(w, flusher, cancel)
@@ -645,6 +679,15 @@ func (s *server) handleWebLoad(w http.ResponseWriter, r *http.Request) {
 			}
 		}()
 		lm, err := webLoadDecoder(ctx, modelSpec{name: name, path: file}, s.cfg)
+		if err == nil {
+			if terr := attachWebTower(lm, file, s.cfg); terr != nil {
+				lm.closeEntryNatives()
+				if c := lm.livenessKey(); c != nil {
+					_ = c.Close()
+				}
+				lm, err = nil, terr
+			}
+		}
 		doneCh <- result{lm, err}
 	}()
 	start := time.Now()

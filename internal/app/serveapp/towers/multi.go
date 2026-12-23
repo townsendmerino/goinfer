@@ -2,6 +2,7 @@ package towers
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/townsendmerino/goinfer/chat"
@@ -145,11 +146,15 @@ func AssembleImagesPrompt(a ImagesPromptArgs) (VisionInput, error) {
 	if kind == "pixtral" && len(a.Imgs) == 1 {
 		ordered = false
 	}
-	a.Turns[a.Idx].Content = PlaceImageBlocks(a.Turns[a.Idx].Content, a.MsgText, ordered, a.Imgs, blocks)
-	segs, err := codec.ImagesSegments(a.TM, a.System, a.Turns, blocks)
+	origContent := a.Turns[a.Idx].Content
+	nonces := mediaBlockNonces(a.System, a.Turns, len(blocks))
+	a.Turns[a.Idx].Content = PlaceImageBlocks(origContent, a.MsgText, ordered, a.Imgs, nonces)
+	segs, err := codec.ImagesSegments(a.TM, a.System, a.Turns, nonces)
+	a.Turns[a.Idx].Content = PlaceImageBlocks(origContent, a.MsgText, ordered, a.Imgs, blocks)
 	if err != nil {
 		return VisionInput{}, fmt.Errorf("encode: %w", err)
 	}
+	replaceNonceSegments(segs, nonces, blocks)
 	ids, err := codec.Encode(a.TK, segs)
 	if err != nil {
 		return VisionInput{}, fmt.Errorf("encode: %w", err)
@@ -176,4 +181,51 @@ func AssembleImagesPrompt(a ImagesPromptArgs) (VisionInput, error) {
 	}
 	vi.Features = ConcatImageFeatures(preps, a.HiddenDim)
 	return vi, nil
+}
+
+// EncodeVisionSegmentsAt splices block at the beginning of turns[idx] as a Special segment and encodes the prompt,
+// keeping turns[idx] distinct even when a later turn quotes sentinel text literally.
+func EncodeVisionSegmentsAt(tk *tokenizer.Tokenizer, tm *chat.Template, system string, turns []chat.Turn, idx int, block string) ([]int, error) {
+	orig := turns[idx].Content
+	nonces := mediaBlockNonces(system, turns, 1)
+	turns[idx].Content = nonces[0] + orig
+	segs, err := codec.ImageSegments(tm, system, turns, nonces[0])
+	turns[idx].Content = block + orig
+	if err != nil {
+		return nil, err
+	}
+	replaceNonceSegments(segs, nonces, []string{block})
+	return codec.Encode(tk, segs)
+}
+
+func mediaBlockNonces(system string, turns []chat.Turn, n int) []string {
+	for salt := 0; ; salt++ {
+		prefix := "\x00goinfer_media_block_" + strconv.Itoa(salt) + "_"
+		collision := strings.Contains(system, prefix)
+		for i := 0; !collision && i < len(turns); i++ {
+			collision = strings.Contains(turns[i].Content, prefix)
+		}
+		if collision {
+			continue
+		}
+		out := make([]string, n)
+		for k := range n {
+			out[k] = prefix + strconv.Itoa(k) + "\x00"
+		}
+		return out
+	}
+}
+
+func replaceNonceSegments(segs []chat.Segment, nonces, blocks []string) {
+	for i := range segs {
+		if !segs[i].Special {
+			continue
+		}
+		for k, nonce := range nonces {
+			if segs[i].Text == nonce {
+				segs[i].Text = blocks[k]
+				break
+			}
+		}
+	}
 }

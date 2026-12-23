@@ -113,6 +113,10 @@ func (s *server) handleEmbeddings(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
+	if req.Model != "" && req.Model != s.embedID {
+		writeErr(w, http.StatusNotFound, s.embedModelNotFoundMsg(req.Model))
+		return
+	}
 	inputs, err := parseEmbedInput(req.Input)
 	var mediaItems []embedItem // set only when the request carries an image or audio
 	if err != nil {
@@ -271,6 +275,22 @@ func (s *server) handleEmbeddings(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Goinfer-Embedding-Task", name)
 	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// embedModelNotFoundMsg formats a 404 message for POST /v1/embeddings when name does not match s.embedID,
+// directing cross-modality model names to the endpoint that serves them.
+func (s *server) embedModelNotFoundMsg(name string) string {
+	tail := fmt.Sprintf("(served: %s)", s.embedID)
+	if s.speechByName(name) != nil {
+		return fmt.Sprintf("model %q not found on this endpoint: it is a speech model served on POST /v1/audio/transcriptions %s", name, tail)
+	}
+	if lm := s.modelByName(name); lm.isCrossEncoderReranker() {
+		return fmt.Sprintf("model %q not found on this endpoint: it is a cross-encoder reranker served on POST /v1/rerank %s", name, tail)
+	}
+	if s.hasGenerativeModel(name) {
+		return fmt.Sprintf("model %q not found on this endpoint: it is a generative model served on POST /v1/chat/completions %s", name, tail)
+	}
+	return fmt.Sprintf("model %q not found %s", name, tail)
 }
 
 // parseEmbedInput reads "input" as a string or []string. (OpenAI also allows

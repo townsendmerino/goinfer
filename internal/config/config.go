@@ -158,6 +158,7 @@ var Settings = []Setting{
 	{Name: "tls-key", Flag: "tls-key", Apps: Serve, Doc: "docs/flags.md"},
 	{Name: "web", Flag: "web", Apps: Serve, Default: "false", Doc: "docs/flags.md"},
 	{Name: "allowed-hosts", Flag: "allowed-hosts", Apps: Serve, Doc: "docs/flags.md"},
+	{Name: "cors-origins", Flag: "cors-origins", Apps: Serve, Doc: "docs/flags.md"},
 	{Name: "allow-admin", Flag: "allow-admin", Apps: Serve, Default: "false", Doc: "docs/flags.md"},
 	{Name: "admin-socket", Flag: "admin-socket", Apps: Serve, Doc: "docs/flags.md"},
 	{Name: "halt-file", Flag: "halt-file", Apps: Serve, Doc: "docs/flags.md"},

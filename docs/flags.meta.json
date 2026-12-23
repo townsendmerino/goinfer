@@ -116,7 +116,7 @@
   {
    "name": "moe-cache-experts",
    "group": "Memory and swap safety",
-   "summary": "Run a MoE model whose experts exceed VRAM or RAM by streaming routed experts to the GPU per token. Bit-identical to fully resident, at the cost of a transfer per token. On Metal it is the default for a routed MoE whose experts do not fit resident, its slots auto-sized up to 64 a layer (a MoE that fits stays resident), and `=false` sends such a model to the CPU instead; on CUDA it is off by default.",
+   "summary": "Run a MoE model whose experts exceed VRAM or RAM by streaming routed experts to the GPU per token. Bit-identical to fully resident, at the cost of a transfer per token. On CUDA and Metal it turns on automatically for a routed MoE whose experts do not fit resident, auto-sizing slots from free memory (a MoE that fits stays resident); `=false` sends such a model to the CPU instead.",
    "type": "bool",
    "see": "docs/bigger-than-memory.md"
   },
@@ -162,7 +162,7 @@
   {
    "name": "backend",
    "group": "Backend, precision and context",
-   "summary": "The compute backend. `auto` (the default) picks `cuda` when a device answers, else `metal` on Apple silicon for int4 and q4k models (Metal re-quantizes other precisions, so those stay on the CPU), else `cpu`, and prints one line saying which. It never picks `webgpu`. `--version` lists the backends in this binary; naming one that is not there falls back to `cpu`.",
+   "summary": "The compute backend. `auto` (the default) picks `cuda` when a device answers, else `metal` on Apple silicon for int4, q4k and eligible int8int8 models (Metal re-quantizes other precisions, so those stay on the CPU), else `cpu`, and prints one line saying which. It never picks `webgpu`. `--version` lists the backends in this binary; naming one that is not there falls back to `cpu`.",
    "type": "auto | cpu | webgpu | cuda | metal"
   },
   {
@@ -400,6 +400,12 @@
    "see": "docs/server.md"
   },
   {
+   "name": "cors-origins",
+   "group": "Network and security",
+   "summary": "Comma-separated browser `Origin`s allowed to make cross-origin requests to `/v1/*` and `/health` (for example `http://localhost:5173,http://localhost:3000`), or `*` when `--api-key` is set. Off by default; `/web/*` remains same-origin only.",
+   "see": "docs/server.md"
+  },
+  {
    "name": "allow-admin",
    "group": "Network and security",
    "summary": "Enable `/admin/*` on the TCP listener: model load and unload, cancel, halt, resume. A deliberate opt-in that requires `--api-key`. Ignored when `--admin-socket` is set.",
@@ -512,8 +518,24 @@
  ],
  "subcommands": [
   {
+   "cmd": "models",
+   "summary": "List checkpoints goinfer has run, smallest first, with their size and download references."
+  },
+  {
    "cmd": "pull <ref>",
    "summary": "Fetch a model, sha256-verified, into the local cache."
+  },
+  {
+   "cmd": "cache",
+   "summary": "List what `pull` has placed on disk and the `--model` path for each."
+  },
+  {
+   "cmd": "fit <path>",
+   "summary": "Check whether a checkpoint fits on each backend and how it will load, without starting a server."
+  },
+  {
+   "cmd": "connect <agent>",
+   "summary": "Configure a local coding agent to talk to a running server."
   },
   {
    "cmd": "check",

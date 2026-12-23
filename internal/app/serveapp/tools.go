@@ -31,6 +31,10 @@ func (s *server) handleChatTools(w http.ResponseWriter, r *http.Request, req cha
 }
 
 func (s *server) serveChatToolsWith(w http.ResponseWriter, r *http.Request, req chatReq, lm *loadedModel) {
+	if err := lm.rerankerOnlyErr(); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	if lm.tmpl == nil || !lm.tmpl.SupportsTools() {
 		writeErr(w, http.StatusBadRequest, "this model has no tool-calling template")
 		return

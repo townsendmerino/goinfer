@@ -2,6 +2,7 @@ package servecheck
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -14,10 +15,10 @@ import (
 
 const usage = `%s check — drive a running goinfer server the way a harness would
 
-  %s check [url]        default http://127.0.0.1:8080
+  %s check [flags] [url]        default http://127.0.0.1:8080
 
 Starts nothing: it exercises whatever is already serving, with the flags its operator chose,
-which is the thing Claude Code / dsh / Open-WebUI will actually meet. Every row prints a
+which is the thing Claude Code / opencode / Codex / Open WebUI will actually meet. Every row prints a
 NUMBER, because "ok" alone hides the two figures that decide whether a model is usable for a
 given harness: time to first token, and the rate after it.
 
@@ -29,15 +30,26 @@ func Run(args []string, self string) int {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
 	fs.Usage = func() { fmt.Fprintf(os.Stderr, usage, self, self); fs.PrintDefaults() }
 	apiKey := fs.String("api-key", os.Getenv("GOINFER_API_KEY"), "bearer token, if the server was started with -api-key")
-	model := fs.String("model", "", "served model id to exercise (default: the first one /v1/models reports)")
+	model := fs.String("model", "", "served model id to exercise (default: the first generative model /v1/models reports)")
 	longPrompt := fs.Int("long-prompt", 2000, "word count for the long-prompt TTFT row (0 skips it)")
 	agentBudget := fs.Duration("agent-budget", time.Minute, "skip the agent-request tools row, with its estimated time, when its prompt would take longer than this to read; 0 always runs it")
 	timeout := fs.Duration("timeout", 10*time.Minute, "overall deadline")
 	hardware := fs.Bool("hardware", false, "print the hardware report (CPU, kernels, memory, GPUs, self-tests) and exit; starts and contacts no server, and sends nothing anywhere")
 	fit := fs.String("fit", "", "with --hardware: add the fit decisions for this model (a path or reference)")
 	noSelfTest := fs.Bool("no-selftest", false, "with --hardware: skip the startup self-tests")
-	if err := fs.Parse(args); err != nil {
-		return 2
+	var operands []string
+	for rest := args; ; {
+		if err := fs.Parse(rest); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				return 0
+			}
+			return 2
+		}
+		if fs.NArg() == 0 {
+			break
+		}
+		operands = append(operands, fs.Arg(0))
+		rest = fs.Args()[1:]
 	}
 	if *hardware {
 		if *noSelfTest {
@@ -46,9 +58,13 @@ func Run(args []string, self string) int {
 		hwreport.Write(os.Stdout, hwreport.Options{FitModel: *fit})
 		return 0
 	}
+	if len(operands) > 1 {
+		fmt.Fprintf(os.Stderr, "check: unexpected argument %q (one server URL at most)\n", operands[1])
+		return 2
+	}
 	base := "http://127.0.0.1:8080"
-	if fs.NArg() > 0 {
-		base = fs.Arg(0)
+	if len(operands) == 1 {
+		base = operands[0]
 	}
 	if !strings.Contains(base, "://") {
 		base = "http://" + base

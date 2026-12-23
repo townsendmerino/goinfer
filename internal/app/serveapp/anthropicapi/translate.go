@@ -3,6 +3,7 @@ package anthropicapi
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/townsendmerino/goinfer/chat"
@@ -117,7 +118,7 @@ func TurnsCarried(req *Req) (string, []chat.Turn, map[int]*carriedids.Carrier, *
 		var text, reasoning strings.Builder
 		var calls []chat.ToolCall
 		var carrier *carriedids.Carrier
-		sawToolResult := false
+		sawToolResult, sawImage := false, false
 		for _, bl := range blocks {
 			switch bl.Type {
 			case "text":
@@ -147,6 +148,7 @@ func TurnsCarried(req *Req) (string, []chat.Turn, map[int]*carriedids.Carrier, *
 				})
 				carried = append(carried, nil)
 			case "image":
+				sawImage = true
 			default:
 			}
 		}
@@ -155,7 +157,7 @@ func TurnsCarried(req *Req) (string, []chat.Turn, map[int]*carriedids.Carrier, *
 				turns = append(turns, chat.Turn{Role: "assistant", Content: text.String(), ToolCalls: calls, Reasoning: reasoning.String()})
 				carried = append(carried, carrier)
 			}
-		} else if text.Len() > 0 {
+		} else if text.Len() > 0 || sawImage {
 			turns = append(turns, chat.Turn{Role: "user", Content: text.String(), ToolLoop: sawToolResult})
 			carried = append(carried, nil)
 		}
@@ -245,6 +247,70 @@ func MediaText(req *Req) (string, bool) {
 		return "", false
 	}
 	return text, mediaIdx == lastUser
+}
+
+// MediaTurn returns the concatenated text of the newest image-bearing user message in req, whether in-turn block
+// ordering applies, and its post-merge user turn index in Turns(req) (-1 if none).
+func MediaTurn(req *Req) (string, bool, int) {
+	var turns []chat.Turn
+	rawMediaTurn := -1
+	var mediaText string
+	for mi, m := range req.Messages {
+		if m.Role == "system" && mi > 0 {
+			if s := Text(m.Content); s != "" {
+				turns = append(turns, chat.Turn{Role: "user", Content: s, ToolLoop: true})
+			}
+			continue
+		}
+		if m.Role != "user" && m.Role != "assistant" {
+			continue
+		}
+		var s string
+		if json.Unmarshal(m.Content, &s) == nil {
+			turns = append(turns, chat.Turn{Role: wireRole(m.Role), Content: s})
+			continue
+		}
+		var blocks []Block
+		if json.Unmarshal(m.Content, &blocks) != nil {
+			continue
+		}
+		var text strings.Builder
+		hasCall, sawToolResult, sawImage := false, false, false
+		for _, bl := range blocks {
+			switch bl.Type {
+			case "text":
+				text.WriteString(bl.Text)
+			case "tool_use":
+				hasCall = true
+			case "tool_result":
+				sawToolResult = true
+				turns = append(turns, chat.Turn{Role: "tool", Content: Text(bl.Content)})
+			case "image":
+				sawImage = true
+			}
+		}
+		if m.Role == "assistant" {
+			if text.Len() > 0 || hasCall {
+				turns = append(turns, chat.Turn{Role: "assistant", Content: text.String()})
+			}
+		} else if text.Len() > 0 || sawImage {
+			if sawImage {
+				rawMediaTurn = len(turns)
+				mediaText = text.String()
+			}
+			turns = append(turns, chat.Turn{Role: "user", Content: text.String(), ToolLoop: sawToolResult})
+		}
+	}
+	if rawMediaTurn < 0 {
+		return "", false, -1
+	}
+	_, from := MergeAdjacentFrom(turns)
+	for i, ks := range from {
+		if slices.Contains(ks, rawMediaTurn) {
+			return mediaText, true, i
+		}
+	}
+	return mediaText, false, -1
 }
 
 // OmitHistoryImages replaces image blocks in all but the newest image-bearing message with omission notes.

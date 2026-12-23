@@ -2,7 +2,6 @@ package serveapp
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -35,10 +34,14 @@ func runBatchChatLine(s *server, batch *stores.BatchRecord, i int, req chatReq) 
 	}
 	if lm == nil {
 		batch.SetResult(i, stores.LineError(customID, 404, "invalid_request_error",
-			fmt.Sprintf("model %q not found", req.Model)))
+			s.generativeModelNotFoundMsg(req.Model)))
 		return
 	}
 	defer release()
+	if err := lm.rerankerOnlyErr(); err != nil {
+		batch.SetResult(i, stores.LineError(customID, 400, "invalid_request_error", err.Error()))
+		return
+	}
 
 	if err := lm.promptTooLargeForContext(chatInputBytes(req.Messages)); err != nil {
 		batch.SetResult(i, stores.LineError(customID, 400, "invalid_request_error", err.Error()))
@@ -121,10 +124,14 @@ func runBatchMessageLine(s *server, batch *stores.BatchRecord, i int, req anthro
 	}
 	if lm == nil {
 		batch.SetResult(i, stores.LineError(customID, 404, "not_found_error",
-			fmt.Sprintf("model %q not found", req.Model)))
+			s.generativeModelNotFoundMsg(req.Model)))
 		return
 	}
 	defer release()
+	if err := lm.rerankerOnlyErr(); err != nil {
+		batch.SetResult(i, stores.LineError(customID, 400, "invalid_request_error", err.Error()))
+		return
+	}
 
 	system, turns, aerr := anthropicTurns(&req)
 	if aerr != nil {

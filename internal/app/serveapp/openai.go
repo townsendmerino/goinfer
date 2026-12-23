@@ -172,9 +172,69 @@ func (s *server) resolveBodyCaps(override int64) (textCap, visionCap, embedCap, 
 	return textCap, visionCap, embedCap, fileCap
 }
 
+// isCrossEncoderReranker reports whether lm is a dedicated cross-encoder reranker (ModernBERT or DeBERTa-v2).
+func (lm *loadedModel) isCrossEncoderReranker() bool {
+	return lm != nil && (lm.decisions.modernbert != nil || lm.decisions.deberta != nil)
+}
+
+func (lm *loadedModel) rerankerOnlyErr() error {
+	if lm.isCrossEncoderReranker() {
+		return fmt.Errorf("model %q is a cross-encoder reranker (use POST /v1/rerank), not a generative model", lm.name)
+	}
+	return nil
+}
+
+// generativeNames lists the loaded or dormant generative model IDs, sorted, excluding non-generative entries.
+func (s *server) generativeNames() []string {
+	s.regMu.RLock()
+	names := make([]string, 0, len(s.models)+len(s.dormant))
+	for n, lm := range s.models {
+		if !lm.isCrossEncoderReranker() {
+			names = append(names, n)
+		}
+	}
+	for n := range s.dormant {
+		names = append(names, n)
+	}
+	s.regMu.RUnlock()
+	slices.Sort(names)
+	return names
+}
+
+func (s *server) hasGenerativeModel(name string) bool {
+	s.regMu.RLock()
+	defer s.regMu.RUnlock()
+	if lm := s.models[name]; lm != nil && !lm.isCrossEncoderReranker() {
+		return true
+	}
+	return s.dormant[name] != nil
+}
+
+// generativeModelNotFoundMsg formats a 404 message for a generative route, directing cross-modality model names to
+// the endpoint that serves them and avoiding an empty "(served: )" trailer when no generative models are loaded.
+func (s *server) generativeModelNotFoundMsg(name string) string {
+	gen := s.generativeNames()
+	tail := "(no generative models loaded)"
+	if len(gen) > 0 {
+		tail = fmt.Sprintf("(served: %s)", strings.Join(gen, ", "))
+	}
+	if name != "" {
+		if s.embed != nil && name == s.embedID {
+			return fmt.Sprintf("model %q not found on this endpoint: it is an embedding model served on POST /v1/embeddings %s", name, tail)
+		}
+		if s.speechByName(name) != nil {
+			return fmt.Sprintf("model %q not found on this endpoint: it is a speech model served on POST /v1/audio/transcriptions %s", name, tail)
+		}
+		if lm := s.modelByName(name); lm.isCrossEncoderReranker() {
+			return fmt.Sprintf("model %q not found on this endpoint: it is a cross-encoder reranker served on POST /v1/rerank %s", name, tail)
+		}
+	}
+	return fmt.Sprintf("model %q not found %s", name, tail)
+}
+
 // modelNotFound writes the OpenAI-shaped 404 for an unknown model field.
 func (s *server) modelNotFound(w http.ResponseWriter, name string) {
-	writeErr(w, http.StatusNotFound, fmt.Sprintf("model %q not found (served: %s)", name, strings.Join(s.servedNames(), ", ")))
+	writeErr(w, http.StatusNotFound, s.generativeModelNotFoundMsg(name))
 }
 
 // modelByName is an exact registry lookup under the read lock. Unlike lookupLocked it has no single-model fallback,
@@ -387,6 +447,10 @@ func (s *server) handleChat(w http.ResponseWriter, r *http.Request) {
 // serveChatText runs the text (non-vision, non-tool) chat generation. Reached ONLY through withModel,
 // so the model's liveness RLock is held for this whole call — unload cannot free it out from under us.
 func (s *server) serveChatText(w http.ResponseWriter, r *http.Request, req chatReq, lm *loadedModel) {
+	if err := lm.rerankerOnlyErr(); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	// Reject an over-context prompt before tokenizing it, so a multi-MiB body costs a byte-length comparison, not a
 	// full BPE pass.
 	if err := lm.promptTooLargeForContext(chatInputBytes(req.Messages)); err != nil {
@@ -558,6 +622,10 @@ func (s *server) handleCompletions(w http.ResponseWriter, r *http.Request) {
 
 // serveCompletion runs a /v1/completions generation. Reached ONLY through withModel (liveness RLock held).
 func (s *server) serveCompletion(w http.ResponseWriter, r *http.Request, req completionReq, lm *loadedModel) {
+	if err := lm.rerankerOnlyErr(); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	if req.Logprobs != nil { // legacy Completions logprobs (integer) is unimplemented: reject cleanly
 		writeErr(w, http.StatusBadRequest, "logprobs is not supported on /v1/completions; use /v1/chat/completions with logprobs:true")
 		return

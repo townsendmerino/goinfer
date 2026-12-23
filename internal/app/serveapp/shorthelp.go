@@ -8,8 +8,12 @@ var shortHelp = cliutil.ShortHelp{
 	Usage: []cliutil.UsageLine{
 		{Args: "--model <file.gguf|dir|hf:owner/repo:quant>", Does: "serve one model"},
 		{Args: "--model <f> --web", Does: "and a browser chat UI at /"},
-		{Args: "check", Does: "drive a running server, per-feature verdicts"},
+		{Args: "models", Does: "what to download, and what each one costs"},
 		{Args: "pull <ref>", Does: "fetch a model, sha256-verified"},
+		{Args: "cache", Does: "what pull has put on disk, and the path for each"},
+		{Args: "fit <file.gguf|dir>", Does: "will this fit, and how — per backend, before loading"},
+		{Args: "connect <agent>", Does: "point a local coding agent at this server"},
+		{Args: "check", Does: "drive a running server, per-feature verdicts"},
 	},
 	Flags: []cliutil.FirstRunFlag{
 		{Name: "model", Arg: "<path|ref>", Summary: "what to serve: a .gguf, an HF checkpoint dir, or hf:<owner>/<repo>:<quant>, fetched on first use"},
