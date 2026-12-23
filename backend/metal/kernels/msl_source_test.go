@@ -11,7 +11,7 @@ import (
 func TestMSLSource_librariesArePinned(t *testing.T) {
 	for _, c := range []struct{ name, src, want string }{
 		{"AllKernels", AllKernels, "502cf07ecaa77130f81e30365b636148bcde41242907c3fb548f2fa30a383b47"},
-		{"PrefillKernels", PrefillKernels, "a5957cfbec9a9c96451ca69300dd2ab195fe8a6ab4deb62c363bbcaa5db5ae54"},
+		{"PrefillKernels", PrefillKernels, "1d0568b19983c4536ff3969ea50af51b2dafc162f57ca9bae87231ce2a9e07d8"},
 	} {
 		sum := sha256.Sum256([]byte(c.src))
 		if got := hex.EncodeToString(sum[:]); got != c.want {

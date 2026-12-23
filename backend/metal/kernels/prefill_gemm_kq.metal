@@ -77,7 +77,6 @@ kernel void gemm_kq_tile(device const half* A[[buffer(0)]], device const uchar* 
     constexpr ushort AT = TM >= 32 ? 128/TM : 4, BPT = 4/AT;
     threadgroup half sa[(TN/8)*4*72];
     threadgroup half sb[(TM/8)*4*64];
-    threadgroup float cs[4*64];
 
     const uint n0 = tgp.x*uint(TN), m0 = tgp.y*uint(TM);
     const ushort fh = sg & 1, th = sg >> 1;
@@ -126,10 +125,10 @@ kernel void gemm_kq_tile(device const half* A[[buffer(0)]], device const uchar* 
         }
     }
 
-    threadgroup float* myc = cs + sg*64;
+    const ushort2 at = frag_at(lane);
     for (ushort t = 0; t < TT; t++)
         for (ushort f = 0; f < TF; f++)
-            gemm_epilogue_ld(myc, acc[t*TF + f], m0 + (th*TT + t)*8u, n0 + (fh*TF + f)*8u, M, N, ldc, coff, C, bias, mode, lane);
+            gemm_epilogue_ld(acc[t*TF + f], m0 + (th*TT + t)*8u, n0 + (fh*TF + f)*8u, M, N, ldc, coff, C, bias, mode, at);
 }
 #define KQ_TILES(KIND, NAME) \
 template [[host_name("gemm_kq_" NAME "_m64n64")]] kernel decltype(gemm_kq_tile<64, 64, KIND>) gemm_kq_tile<64, 64, KIND>; \
