@@ -21,6 +21,7 @@ type inkling2Params struct {
 	nH, nKV, hd, qDim, kvDim          int
 	nE, topK, moeInter                int
 	maxStates, maxBank                int
+	maxStatesUsed, maxBankUsed        int
 	finalNormIdx, finalMixStates      int
 	relExtent, extSWA, slidingWindow  int
 	qkClip, relClip                   float32
@@ -82,6 +83,10 @@ type inkling2Resident struct {
 	pClipScale, pConvStep, pKVStore, pKVConvStore, pAttend                    Pipeline
 	pSituQuant, pSituF32, pSituF32Batch, pWSum                                Pipeline
 	pW8MoE, pW8MoEWacc                                                        Pipeline
+	pRep3B, pDepthMixB, pControlDownB, pControlApplyB                         Pipeline
+	pControlDown3B, pControlApply3B, pClipQRelB, pConvWinUpd                  Pipeline
+	pKVConvStoreB, pAttendB, pAttnPostB, pRouterB, pRouteB                    Pipeline
+	pSituF32Rows, pSituQuantRows, pWSumB, pWSumWgtB, pConvAddB, pW8MoERows    Pipeline
 
 	params         *inkling2Params
 	outputResQuery Buffer
@@ -94,6 +99,14 @@ type inkling2Resident struct {
 	qAct, qSc, dummyF32                             Buffer
 	ctrlG, moeGU, moeAct, moeDown                   Buffer
 	embScratch                                      []float32
+	prefillRuns                                     int // batched prefillInkling2 passes executed
+}
+
+func newInkling2Resident(p *inkling2Params) *inkling2Resident {
+	if p == nil {
+		return nil
+	}
+	return &inkling2Resident{params: p}
 }
 
 // inkling2PhysLayer holds one physical Inkling 2 layer's device weights and its owning visit index (whose cudaLayer
@@ -220,11 +233,17 @@ func buildInkling2Params(m residentModel, capE int) (*inkling2Params, error) {
 	if sw := bv.SlidingWindow(); sw > 0 {
 		extSWA = min(p.RelExtent, sw)
 	}
+	maxStatesUsed, maxBankUsed := finalMixStates, 0
+	for _, s := range visits {
+		maxStatesUsed = max(maxStatesUsed, s.attnMixStates, s.ffnMixStates)
+		maxBankUsed = max(maxBankUsed, s.nBank)
+	}
 	return &inkling2Params{
 		physLayers: p.PhysLayers, dRel: p.DRel, gateRank: p.GateRank, convK: p.ConvK,
 		nH: nH, nKV: nKV, hd: hd, qDim: nH * hd, kvDim: nKV * hd,
 		nE: mo.NumExperts, topK: mo.TopK, moeInter: mo.IntermediateDim,
 		maxStates: maxStates, maxBank: maxBank,
+		maxStatesUsed: maxStatesUsed, maxBankUsed: maxBankUsed,
 		finalNormIdx: finalNormIdx, finalMixStates: finalMixStates,
 		relExtent: p.RelExtent, extSWA: extSWA, slidingWindow: bv.SlidingWindow(),
 		qkClip: float32(p.QKClip), relClip: float32(p.RelClip),
@@ -437,10 +456,13 @@ func (r *cudaResident) loadInkling2Kernels(p *inkling2Params) error {
 	if err != nil {
 		return fmt.Errorf("cuda: JIT inkling2.ptx: %w", err)
 	}
-	ik := &inkling2Resident{
-		params: p,
-		phys:   make([]inkling2PhysLayer, p.physLayers),
+	ik := r.ink
+	if ik == nil {
+		ik = &inkling2Resident{params: p}
+	} else {
+		ik.params = p
 	}
+	ik.phys = make([]inkling2PhysLayer, p.physLayers)
 	for _, f := range []struct {
 		dst  *Pipeline
 		name string
@@ -450,6 +472,16 @@ func (r *cudaResident) loadInkling2Kernels(p *inkling2Params) error {
 		{&ik.pControl, "ink2_control"}, {&ik.pControlDown, "ink2_control_down"}, {&ik.pControlApply, "ink2_control_apply"}, {&ik.pControlDown3, "ink2_control_down3"}, {&ik.pControlApply3, "ink2_control_apply3"}, {&ik.pClipQRel, "ink2_clip_q_rel"}, {&ik.pAttnPost, "ink2_attn_post"}, {&ik.pRoute, "ink2_route"}, {&ik.pWSumConvAdd, "ink2_wsum_conv_add"}, {&ik.pClipScale, "ink2_clip_scale"}, {&ik.pConvStep, "ink2_conv_step"},
 		{&ik.pKVStore, "ink2_kv_store"}, {&ik.pKVConvStore, "ink2_kv_conv_norm_store"}, {&ik.pAttend, "ink2_attend"}, {&ik.pSituQuant, "ink2_situ_quant"}, {&ik.pSituF32, "ink2_situ_f32"}, {&ik.pSituF32Batch, "ink2_situ_f32_batch"}, {&ik.pWSum, "ink2_wsum"},
 		{&ik.pW8MoE, "ink2_w8a8_moe"}, {&ik.pW8MoEWacc, "ink2_w8a8_moe_wacc"},
+		{&ik.pRep3B, "ink2_rep3_batched"}, {&ik.pDepthMixB, "ink2_depth_mix_batched"},
+		{&ik.pControlDownB, "ink2_control_down_batched"}, {&ik.pControlApplyB, "ink2_control_apply_batched"},
+		{&ik.pControlDown3B, "ink2_control_down3_batched"}, {&ik.pControlApply3B, "ink2_control_apply3_batched"},
+		{&ik.pClipQRelB, "ink2_clip_q_rel_batched"}, {&ik.pConvWinUpd, "ink2_conv_win_update"},
+		{&ik.pKVConvStoreB, "ink2_kv_conv_norm_store_batched"}, {&ik.pAttendB, "ink2_attend_batched"},
+		{&ik.pAttnPostB, "ink2_attn_post_batched"}, {&ik.pRouterB, "ink2_router_batched"},
+		{&ik.pRouteB, "ink2_route_batched"}, {&ik.pSituF32Rows, "ink2_situ_f32_rows"},
+		{&ik.pSituQuantRows, "ink2_situ_quant_rows"}, {&ik.pWSumB, "ink2_wsum_batched"},
+		{&ik.pWSumWgtB, "ink2_wsum_wgt_batched"}, {&ik.pConvAddB, "ink2_conv_add_batched"},
+		{&ik.pW8MoERows, "ink2_w8a8_moe_rows"},
 	} {
 		if *f.dst, err = r.dev.NewComputePipeline(mod, f.name); err != nil {
 			return fmt.Errorf("cuda: inkling2 kernel %q: %w", f.name, err)

@@ -84,7 +84,7 @@ func (s *metalKVSnapshot) matches(r *resident) bool {
 }
 
 func (r *resident) kvSnapRecurrentOK() bool {
-	return (r.dnet != nil || r.mamba != nil || r.sconv != nil) && r.ink == nil && r.q4 == nil
+	return (r.dnet != nil || r.mamba != nil || r.sconv != nil || r.ink != nil) && r.q4 == nil
 }
 
 func (r *resident) recurrentSlotBufs(slot int) []Buffer {
@@ -109,6 +109,12 @@ func (r *resident) recurrentSlotBufs(slot int) []Buffer {
 				bufs = append(bufs, L.mamba.slotWin[slot], L.mamba.slotSSM[slot])
 			} else {
 				bufs = append(bufs, L.mamba.win, L.mamba.ssm)
+			}
+		case L.ink != nil:
+			if slot >= 0 && slot < len(L.ink.slotWin) {
+				bufs = append(bufs, L.ink.slotWin[slot])
+			} else {
+				bufs = append(bufs, L.ink.win)
 			}
 		}
 	}

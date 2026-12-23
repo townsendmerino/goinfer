@@ -41,7 +41,7 @@ func (r *cudaResident) readRecurrentFloats(m residentModel) error {
 		if !r.layers[l].isRecurrent() {
 			continue
 		}
-		rf, err := recurrentFloatsOf(m, l, r.layers[l].mixer == decoder.MixerShortConv)
+		rf, err := recurrentFloatsOf(m, l, r.layers[l].mixer == decoder.MixerShortConv || r.layers[l].mixer == decoder.MixerInkling2)
 		if err != nil {
 			return err
 		}
@@ -66,7 +66,7 @@ func zeroFloats() func(n int) []float32 {
 type recurrentPair struct{ win, state Buffer }
 
 func (L *cudaLayer) isRecurrent() bool {
-	return L.isDeltaNet() || L.mixer == decoder.MixerMamba || L.mixer == decoder.MixerShortConv
+	return L.isDeltaNet() || L.mixer == decoder.MixerMamba || L.mixer == decoder.MixerShortConv || L.mixer == decoder.MixerInkling2
 }
 
 // recurrentLive is the pair the layer's launches read now: the bound slot's.
@@ -76,6 +76,8 @@ func (L *cudaLayer) recurrentLive() recurrentPair {
 		return recurrentPair{L.dnWin, L.dnState}
 	case L.mixer == decoder.MixerShortConv:
 		return recurrentPair{win: L.sconv.win}
+	case L.mixer == decoder.MixerInkling2:
+		return recurrentPair{win: L.ink.win}
 	}
 	return recurrentPair{L.mbWin, L.mbSSM}
 }
@@ -86,6 +88,8 @@ func (L *cudaLayer) bindRecurrent(p recurrentPair) {
 		L.dnWin, L.dnState = p.win, p.state
 	case L.mixer == decoder.MixerShortConv:
 		L.sconv.win = p.win
+	case L.mixer == decoder.MixerInkling2:
+		L.ink.win = p.win
 	default:
 		L.mbWin, L.mbSSM = p.win, p.state
 	}

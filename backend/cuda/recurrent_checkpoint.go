@@ -95,18 +95,39 @@ func (r *cudaResident) recurrentStateCharged() int64 {
 	var n int64
 	for l := range r.layers {
 		if r.layers[l].isRecurrent() {
-			n += chargedBytes(int64(r.recFloats[l].win)*4) + chargedBytes(int64(r.recFloats[l].state)*4)
+			if r.recFloats[l].win > 0 {
+				n += chargedBytes(int64(r.recFloats[l].win) * 4)
+			}
+			if r.recFloats[l].state > 0 {
+				n += chargedBytes(int64(r.recFloats[l].state) * 4)
+			}
 		}
 	}
 	return n
 }
 
-// recurrentLayers is the number of recurrent layers, each with two live buffers the checkpoint copies.
+// recurrentLayers is the number of DeltaNet or Mamba-2 recurrent layers, each with two live buffers.
 func (r *cudaResident) recurrentLayers() int {
 	n := 0
 	for l := range r.layers {
 		if Ly := &r.layers[l]; Ly.isDeltaNet() || Ly.mixer == decoder.MixerMamba {
 			n++
+		}
+	}
+	return n
+}
+
+// recurrentBuffers is the number of checkpointed recurrent buffers per copy across all recurrent layers.
+func (r *cudaResident) recurrentBuffers() int {
+	n := 0
+	for l := range r.layers {
+		if r.layers[l].isRecurrent() {
+			if r.recFloats[l].win > 0 {
+				n++
+			}
+			if r.recFloats[l].state > 0 {
+				n++
+			}
 		}
 	}
 	return n
@@ -178,6 +199,9 @@ func (r *cudaResident) allocCheckpointCopy() (bufs []Buffer, ok bool) {
 		if L := &r.layers[l]; L.isRecurrent() {
 			p := L.recurrentLive()
 			for _, b := range []Buffer{p.win, p.state} {
+				if b.Len() == 0 {
+					continue
+				}
 				bufs = append(bufs, r.af(b.Len()))
 				if ckptAllocFailAfterForTest > 0 && len(r.ckptCopies) >= ckptAllocFailAfterForTest {
 					panic(allocFailureForTest())
@@ -204,6 +228,9 @@ func (r *cudaResident) bindCheckpoint(k int) {
 		}
 		p := L.recurrentLive()
 		for _, live := range []Buffer{p.win, p.state} {
+			if live.Len() == 0 {
+				continue
+			}
 			c := r.ckptCopies[k].bufs[i]
 			r.ckptSave = append(r.ckptSave, gpu.DeviceCopy{Dst: c, Src: live, Bytes: live.Len() * 4})
 			r.ckptRestore = append(r.ckptRestore, gpu.DeviceCopy{Dst: live, Src: c, Bytes: live.Len() * 4})

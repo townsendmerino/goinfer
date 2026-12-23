@@ -35,7 +35,52 @@ func (r *cudaResident) prefillFlagsDecline() error {
 		return fmt.Errorf("cuda prefill: batched kernels unavailable: %w", errPrefillDeclined)
 	}
 	if r.ink != nil {
-		return fmt.Errorf("cuda prefill: Inkling 2 visits run sequentially: %w", errPrefillDeclined)
+		if r.actG32 {
+			return fmt.Errorf("cuda prefill: Inkling 2 batched prefill does not support per-32 activations: %w", errPrefillDeclined)
+		}
+		if r.ink.params.nE > 256 {
+			return fmt.Errorf("cuda prefill: Inkling 2 batched router supports at most 256 experts (got %d): %w", r.ink.params.nE, errPrefillDeclined)
+		}
+		if r.ink.params.convK > 9 {
+			return fmt.Errorf("cuda prefill: Inkling 2 batched conv supports convK <= 9 (got %d): %w", r.ink.params.convK, errPrefillDeclined)
+		}
+		if len(r.hidCapTaps) > 0 || r.layerCap {
+			return fmt.Errorf("cuda prefill: Inkling 2 batched prefill does not support per-token hidden-state taps or layer capture: %w", errPrefillDeclined)
+		}
+		for i := range r.ink.phys {
+			pl := &r.ink.phys[i]
+			if pl.o.kind == "" {
+				continue // memory-plan mode before weights upload
+			}
+			var ws []cudaWQ
+			ws = append(ws, pl.o)
+			if pl.hasQRSG {
+				ws = append(ws, pl.qrsg)
+			} else {
+				ws = append(ws, pl.q, pl.rel, pl.sink, pl.g)
+			}
+			if pl.hasKKC {
+				ws = append(ws, pl.kkc)
+			} else {
+				ws = append(ws, pl.k)
+				if !pl.swa {
+					ws = append(ws, pl.kc)
+				}
+			}
+			if pl.hasVVC {
+				ws = append(ws, pl.vvc)
+			} else {
+				ws = append(ws, pl.v)
+				if !pl.swa {
+					ws = append(ws, pl.vc)
+				}
+			}
+			for _, w := range ws {
+				if !batchableKind(w.kind, false) {
+					return fmt.Errorf("cuda prefill: Inkling 2 physical layer %d has non-batchable dense weight %q: %w", i, w.kind, errPrefillDeclined)
+				}
+			}
+		}
 	}
 	if r.q4 != nil {
 		return fmt.Errorf("cuda prefill: Qwen4-MoE layers run sequentially: %w", errPrefillDeclined)
@@ -149,7 +194,7 @@ func nonBatchableKind(Ly *cudaLayer, actG32 bool) string {
 	case decoder.MixerNone:
 		return "feed-forward-only block"
 	case decoder.MixerInkling2:
-		return "Inkling 2 visit"
+		return ""
 	case decoder.MixerQwen4:
 		return "Qwen4-MoE layer"
 	}

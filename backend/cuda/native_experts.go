@@ -4,6 +4,7 @@ package cuda
 
 import (
 	"fmt"
+	"slices"
 	"unsafe"
 
 	"github.com/townsendmerino/aikit/v2/linalg"
@@ -21,7 +22,7 @@ import (
 
 // nativeKernelSet is the native_moe module's pipelines and the lookup-table blob they read.
 type nativeKernelSet struct {
-	fn    map[linalg.Kind][3]Pipeline // MoE: [_moe, _moe_wacc, _moe_batch]
+	fn    map[linalg.Kind][4]Pipeline // MoE: [_moe, _moe_wacc, _moe_batch, _moe_rows]
 	dense map[linalg.Kind][3]Pipeline // dense: [_f32, _f32_resid, _f32_bias]
 	tabs  Buffer
 }
@@ -110,12 +111,12 @@ func (r *cudaResident) loadNativeKernels() error {
 		return fmt.Errorf("cuda: JIT native_moe.ptx: %w", err)
 	}
 	ns := &nativeKernelSet{
-		fn:    map[linalg.Kind][3]Pipeline{},
+		fn:    map[linalg.Kind][4]Pipeline{},
 		dense: map[linalg.Kind][3]Pipeline{},
 	}
 	for kind, k := range nativetab.Kernels {
-		var p [3]Pipeline
-		for i, suffix := range []string{"_moe", "_moe_wacc", "_moe_batch"} {
+		var p [4]Pipeline
+		for i, suffix := range []string{"_moe", "_moe_wacc", "_moe_batch", "_moe_rows"} {
 			if p[i], err = r.dev.NewComputePipeline(mod, "gemv_"+k.Stem+suffix); err != nil {
 				return fmt.Errorf("cuda: native kernel gemv_%s%s: %w", k.Stem, suffix, err)
 			}
@@ -310,5 +311,61 @@ func (r *cudaResident) launchNativeExpertsBatch(w *cudaWQ, a, dst, idx Buffer, a
 		gpu.ArgValue(uw), gpu.ArgValue(rankPack), Arg(dst))
 }
 
-// nativeThreads and nativeRowsPerBlock are native_moe.cu's NATIVE_THREADS and NATIVE_ROWS_PER_BLOCK.
-const nativeThreads, nativeRowsPerBlock = 256, 32
+// launchNativeExpertsRows runs one expert (stored at slotIdx[0], expert id eid for outScale lookup) over nPairs
+// rows of f32 activations tiled by nativeMR along GridY.
+func (r *cudaResident) launchNativeExpertsRows(w *cudaWQ, a, dst, slotIdx Buffer, eid int, wgt Buffer,
+	aStride, dstStride int, useWgt bool, aIdx, dIdx, wIdx KernelArg, nPairs int) error {
+	k := nativetab.Kernels[linalg.Kind(w.kind)]
+	uw := int32(0)
+	if useWgt {
+		uw = 1
+	}
+	nRows := w.N / r.nE
+	return r.launch(r.nat.fn[linalg.Kind(w.kind)][3],
+		LaunchConfig{
+			GridX: uint32((nRows + nativeRowsPerBlock - 1) / nativeRowsPerBlock),
+			GridY: uint32((nPairs + nativeMR - 1) / nativeMR),
+			GridZ: 1, BlockX: nativeThreads, BlockY: 1, BlockZ: 1,
+			SharedMemBytes: uint32((k.SharedBytes + 15) &^ 15),
+		},
+		Arg(w.W), Arg(a), Arg(r.nat.tabs), Arg(w.outScale), Arg(slotIdx), gpu.ArgValue(int32(eid)), Arg(wgt),
+		gpu.ArgValue(int32(nRows)), gpu.ArgValue(int32(nRows)), gpu.ArgValue(int32(w.K/k.BlockElems)),
+		gpu.ArgValue(int32(aStride)), gpu.ArgValue(int32(dstStride)), gpu.ArgValue(uw),
+		aIdx, dIdx, wIdx, gpu.ArgValue(int32(nPairs)), Arg(dst))
+}
+
+// nativeThreads, nativeRowsPerBlock, and nativeMR match native_moe.cu's NATIVE_THREADS, NATIVE_ROWS_PER_BLOCK, and NATIVE_MR.
+const nativeThreads, nativeRowsPerBlock, nativeMR = 256, 32, 4
+
+type nativeKernelInfo struct {
+	kind        linalg.Kind
+	stem        string
+	blockElems  int
+	sharedBytes int
+	sharedMem   func(K int) int
+}
+
+// nativeKernelList returns the lookup-table blob and all registered native low-bit kernel specs in kind order.
+func nativeKernelList() ([]byte, []nativeKernelInfo, error) {
+	blob, err := nativetab.Blob()
+	if err != nil {
+		return nil, nil, err
+	}
+	kinds := make([]linalg.Kind, 0, len(nativetab.Kernels))
+	for k := range nativetab.Kernels {
+		kinds = append(kinds, k)
+	}
+	slices.Sort(kinds)
+	out := make([]nativeKernelInfo, 0, len(kinds))
+	for _, kind := range kinds {
+		spec := nativetab.Kernels[kind]
+		out = append(out, nativeKernelInfo{
+			kind:        kind,
+			stem:        spec.Stem,
+			blockElems:  spec.BlockElems,
+			sharedBytes: spec.SharedBytes,
+			sharedMem:   spec.SharedMem,
+		})
+	}
+	return blob, out, nil
+}

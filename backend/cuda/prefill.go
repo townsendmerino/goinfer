@@ -481,6 +481,22 @@ func (r *cudaResident) prefillCore(ctx context.Context, embeddings [][]float32, 
 	if e := r.prefillRoomDecline(startPos, M, tail, blocks, mropePos, rows); e != nil {
 		return nil, nil, e
 	}
+	if r.ink != nil {
+		if (tail != tailLastLogits && tail != tailKVOnly) || rows != nil || len(blocks) > 0 || mropePos != nil {
+			return nil, nil, fmt.Errorf("cuda prefill: Inkling 2 batches text prompts only: %w", errPrefillDeclined)
+		}
+		outs, err := r.prefillInkling2(ctx, embeddings, startPos, tail)
+		if err != nil {
+			if mem.DeviceAllocFailed(err) && !errors.Is(err, errPrefillDeclined) {
+				return nil, nil, fmt.Errorf("cuda prefill: out of device memory for M=%d scratch (%w; %w): %v", M, errPrefillDeclined, errPrefillOOM, err)
+			}
+			return nil, nil, err
+		}
+		for _, out := range outs {
+			r.transformLogits(out)
+		}
+		return outs, nil, nil
+	}
 	// Image-block prefill (decoder.ResidentPrefillSubsystem); empty blocks is the "no block" case. checkPrefillShmemImgBlocks is
 	// a separate call from checkPrefillShmem above, not a replacement: TestPrefillCoreAndDraftBlockCallTheShmemGuards pins
 	// prefillCore's call to checkPrefillShmem by name (see the header of cuda/attn_img_prefill.cu).

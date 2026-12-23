@@ -8,14 +8,19 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"unsafe"
 
+	"github.com/townsendmerino/aikit/v2/linalg"
+	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/testassets"
+	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
 // OP2b on CUDA, step 2b: Nemotron-H resident on CUDA. Gate M is the tiny model
@@ -1084,5 +1089,513 @@ func TestNemotronMoECacheCUDA_bitIdentical(t *testing.T) {
 	t.Logf("nemotron3nano-tiny, 2 slots of 4 experts: %d positions bit-identical to the resident build; cache hits %d, misses %d", steps, hits, misses)
 	if misses == 0 {
 		t.Fatal("the cache never missed: the comparison did not exercise a copied-in expert")
+	}
+}
+
+const inkling2TinyGGUF = "../../decoder/testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf"
+
+// TestInkling2_recurrentCheckpointBitExact verifies that CUDA recurrent checkpointing, host KV snapshots, and
+// multi-slot isolation on inkling2-loop-tiny reproduce cold prefill-from-scratch bit-for-bit, and that a planted
+// defect (corrupting a visit's conv window after restore) diverges.
+func TestInkling2_recurrentCheckpointBitExact(t *testing.T) {
+	if dev, err := CreateSystemDefaultDevice(); err != nil {
+		t.Skipf("no cuda device: %v", err)
+	} else {
+		dev.ReleaseObjects()
+	}
+	m, err := decoder.Load(inkling2TinyGGUF, decoder.Options{
+		Backend:         "cuda",
+		Quant:           "int4",
+		ResidentContext: 256,
+		ResidentKVSlots: 2,
+	})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	defer m.Close()
+	r, ok := m.ResidentForwardForTest().(*cudaResident)
+	if !ok {
+		t.Fatalf("expected CUDA resident, got path %s (%s)", m.DecodePath(), m.ResidentDecline())
+	}
+	if r.RecurrentCheckpointBytes() == 0 {
+		t.Fatalf("expected non-zero recurrent checkpoint bytes (declined: %s)", r.ckptDeclined)
+	}
+	if len(r.ckptCopies) < 2 {
+		t.Fatalf("expected >= 2 checkpoint copies for 2 slots, got %d", len(r.ckptCopies))
+	}
+	if okPath, reason := r.PrefillPath(); !okPath {
+		t.Fatalf("expected batched prefill path for Inkling 2, got declined: %s", reason)
+	}
+
+	_, _, _, _, _, _, vocab := m.Dims()
+	embed := func(ids []int) [][]float32 {
+		out := make([][]float32, len(ids))
+		for i, id := range ids {
+			out[i] = m.EmbedResidentForTest(id % vocab)
+		}
+		return out
+	}
+	prefix := make([]int, 64)
+	for i := range prefix {
+		prefix[i] = (i*37 + 13) % vocab
+	}
+	suffix := []int{2, 41, 77, 13, 50, 8, 29, 63}
+	diverge := []int{81, 4, 15, 66, 22, 39, 71, 12, 48, 55}
+	full := append(slices.Clone(prefix), suffix...)
+
+	// Cold reference: prefill prefix + suffix from scratch.
+	r.Reset()
+	wantLogits, err := r.PrefillLast(context.Background(), embed(full), 0)
+	if err != nil {
+		t.Fatalf("cold PrefillLast: %v", err)
+	}
+	wantLogits = slices.Clone(wantLogits)
+
+	// 1. Recurrent checkpoint save -> diverge -> restore -> suffix continuation.
+	r.Reset()
+	if _, err := r.PrefillLast(context.Background(), embed(prefix), 0); err != nil {
+		t.Fatalf("prefix PrefillLast: %v", err)
+	}
+	if err := r.SaveRecurrentCheckpoint(); err != nil {
+		t.Fatalf("SaveRecurrentCheckpoint: %v", err)
+	}
+	if _, err := r.PrefillLast(context.Background(), embed(diverge), len(prefix)); err != nil {
+		t.Fatalf("diverge PrefillLast: %v", err)
+	}
+	if err := r.RestoreRecurrentCheckpoint(); err != nil {
+		t.Fatalf("RestoreRecurrentCheckpoint: %v", err)
+	}
+	gotCkpt, err := r.PrefillLast(context.Background(), embed(suffix), len(prefix))
+	if err != nil {
+		t.Fatalf("checkpoint suffix PrefillLast: %v", err)
+	}
+	if !slices.Equal(gotCkpt, wantLogits) {
+		t.Fatalf("checkpoint-restored continuation differs from cold prefill")
+	}
+
+	// 2. Planted defect: corrupt visit 0's conv window after restore and confirm logits diverge.
+	if err := r.RestoreRecurrentCheckpoint(); err != nil {
+		t.Fatalf("RestoreRecurrentCheckpoint (planted): %v", err)
+	}
+	if err := r.do(func() error {
+		return gpu.Upload(r.layers[0].ink.win, make([]float32, r.layers[0].ink.winFloats))
+	}); err != nil {
+		t.Fatalf("corrupt conv window: %v", err)
+	}
+	gotPlanted, err := r.PrefillLast(context.Background(), embed(suffix), len(prefix))
+	if err != nil {
+		t.Fatalf("planted suffix PrefillLast: %v", err)
+	}
+	if slices.Equal(gotPlanted, wantLogits) {
+		t.Fatalf("planted defect (zeroed conv window) did not change continuation logits")
+	}
+
+	// 3. Host KV snapshot + Reset + RestoreKV -> suffix continuation.
+	r.Reset()
+	if _, err := r.PrefillLast(context.Background(), embed(prefix), 0); err != nil {
+		t.Fatalf("snap prefix PrefillLast: %v", err)
+	}
+	snap, err := r.SnapshotKV(0, len(prefix))
+	if err != nil {
+		t.Fatalf("SnapshotKV: %v", err)
+	}
+	r.Reset()
+	if err := r.RestoreKV(snap, 0, len(prefix)); err != nil {
+		t.Fatalf("RestoreKV: %v", err)
+	}
+	gotSnap, err := r.PrefillLast(context.Background(), embed(suffix), len(prefix))
+	if err != nil {
+		t.Fatalf("snap suffix PrefillLast: %v", err)
+	}
+	if !slices.Equal(gotSnap, wantLogits) {
+		t.Fatalf("host-snapshot restored continuation differs from cold prefill")
+	}
+
+	// 4. Multi-slot isolation: slot 0 holds prefix, slot 1 runs diverge, slot 0 continues suffix bit-exact.
+	if err := r.UseKVSlot(0); err != nil {
+		t.Fatalf("UseKVSlot(0): %v", err)
+	}
+	r.Reset()
+	if _, err := r.PrefillLast(context.Background(), embed(prefix), 0); err != nil {
+		t.Fatalf("slot 0 prefix: %v", err)
+	}
+	if err := r.UseKVSlot(1); err != nil {
+		t.Fatalf("UseKVSlot(1): %v", err)
+	}
+	r.Reset()
+	if _, err := r.PrefillLast(context.Background(), embed(diverge), 0); err != nil {
+		t.Fatalf("slot 1 diverge: %v", err)
+	}
+	if err := r.UseKVSlot(0); err != nil {
+		t.Fatalf("UseKVSlot(0) restore: %v", err)
+	}
+	gotSlot, err := r.PrefillLast(context.Background(), embed(suffix), len(prefix))
+	if err != nil {
+		t.Fatalf("slot 0 suffix: %v", err)
+	}
+	if !slices.Equal(gotSlot, wantLogits) {
+		t.Fatalf("multi-slot continuation differs from cold prefill")
+	}
+}
+
+// TestInkling2_batchedPrefillParity verifies that batched Inkling 2 CUDA prefill matches sequential per-token decode
+// across int4, int8int8, C' paged expert caches, native low-bit experts, multi-chunk continuation, and exact scratch
+// pricing (PrefillScratchBytes == pass allocations).
+func TestInkling2_batchedPrefillParity(t *testing.T) {
+	if dev, err := CreateSystemDefaultDevice(); err != nil {
+		t.Skipf("no cuda device: %v", err)
+	} else {
+		dev.ReleaseObjects()
+	}
+
+	nativeGGUF := filepath.Join(t.TempDir(), "testdata/inkling2-native-tiny.gguf")
+	if err := os.MkdirAll(filepath.Dir(nativeGGUF), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := testassets.WriteNativeTinyInkling2GGUF(inkling2TinyGGUF, nativeGGUF); err != nil {
+		t.Fatal(err)
+	}
+
+	ids := []int{3, 17, 42, 5, 88, 23, 23, 61, 7, 70, 11, 54, 19, 31, 64, 9, 2, 41, 77, 13, 50, 8, 29, 63}
+	cos := func(a, b []float32) float64 {
+		var ab, aa, bb float64
+		for i := range a {
+			ab += float64(a[i]) * float64(b[i])
+			aa += float64(a[i]) * float64(a[i])
+			bb += float64(b[i]) * float64(b[i])
+		}
+		return ab / math.Sqrt(aa*bb)
+	}
+	maxDiff := func(a, b []float32) float32 {
+		var mx float32
+		for i := range a {
+			if d := float32(math.Abs(float64(a[i] - b[i]))); d > mx {
+				mx = d
+			}
+		}
+		return mx
+	}
+
+	cases := []struct {
+		name string
+		path string
+		opts decoder.Options
+	}{
+		{"int4", inkling2TinyGGUF, decoder.Options{Backend: "cuda", Quant: "int4", ResidentContext: 256}},
+		{"int4_cache2", inkling2TinyGGUF, decoder.Options{Backend: "cuda", Quant: "int4", ResidentContext: 256, MoECacheExperts: true, MoECacheSlots: 2}},
+		{"int8int8", inkling2TinyGGUF, decoder.Options{Backend: "cuda", Quant: "int8int8", ResidentContext: 256}},
+		{"native_int4", nativeGGUF, decoder.Options{Backend: "cuda", Quant: "int4", ResidentContext: 256, NativeExperts: true}},
+		{"native_int4_cache2", nativeGGUF, decoder.Options{Backend: "cuda", Quant: "int4", ResidentContext: 256, NativeExperts: true, MoECacheExperts: true, MoECacheSlots: 2}},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m, err := decoder.Load(tc.path, tc.opts)
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			defer m.Close()
+			r, ok := m.ResidentForwardForTest().(*cudaResident)
+			if !ok {
+				t.Fatalf("expected CUDA resident, got %s (%s)", m.DecodePath(), m.ResidentDecline())
+			}
+			if okPath, reason := r.PrefillPath(); !okPath {
+				t.Fatalf("expected batched prefill path, got declined: %s", reason)
+			}
+
+			_, _, _, _, _, _, vocab := m.Dims()
+			embs := make([][]float32, len(ids))
+			for i, id := range ids {
+				embs[i] = m.EmbedResidentForTest(id % vocab)
+			}
+
+			// Sequential decode reference.
+			r.Reset()
+			var seqLast []float32
+			for i := range embs {
+				lg, err := r.Forward(embs[i], i)
+				if err != nil {
+					t.Fatalf("seq Forward pos %d: %v", i, err)
+				}
+				if i == len(embs)-1 {
+					seqLast = slices.Clone(lg)
+				}
+			}
+			seqNextTok := slices.Index(seqLast, slices.Max(seqLast))
+			seqFollow, err := r.Forward(m.EmbedResidentForTest(seqNextTok), len(embs))
+			if err != nil {
+				t.Fatalf("seq follow: %v", err)
+			}
+			seqFollow = slices.Clone(seqFollow)
+
+			// Batched single-chunk prefill + exact scratch price check.
+			r.Reset()
+			runsBefore := r.ink.prefillRuns
+			var seen int64
+			var batchedLast []float32
+			t.Run("scratch_price", func(t *testing.T) {
+				testgate.SetForTest(t, &prefillScratchSeenForTest, func(b int64) { seen += b + allocRoundSlack(b) })
+				var pe error
+				batchedLast, pe = r.PrefillLast(context.Background(), embs, 0)
+				if pe != nil {
+					t.Fatalf("batched PrefillLast: %v", pe)
+				}
+			})
+			if r.ink.prefillRuns <= runsBefore {
+				t.Fatalf("VOID: batched Inkling 2 prefill did not execute (runs=%d)", r.ink.prefillRuns)
+			}
+			if want := r.PrefillScratchBytes(len(embs)); want != seen {
+				t.Errorf("M=%d: PrefillScratchBytes %d B, pass allocated %d B", len(embs), want, seen)
+			}
+			cLast, dLast := cos(batchedLast, seqLast), maxDiff(batchedLast, seqLast)
+			t.Logf("single-chunk M=%d: cos=%.7f maxDiff=%g exact=%v", len(embs), cLast, dLast, slices.Equal(batchedLast, seqLast))
+			if !slices.Equal(batchedLast, seqLast) {
+				t.Errorf("single-chunk not bit-identical to sequential decode: cos=%.7f maxDiff=%g", cLast, dLast)
+			}
+			batchedFollow, err := r.Forward(m.EmbedResidentForTest(seqNextTok), len(embs))
+			if err != nil {
+				t.Fatalf("batched follow: %v", err)
+			}
+			cFol, dFol := cos(batchedFollow, seqFollow), maxDiff(batchedFollow, seqFollow)
+			t.Logf("post-prefill decode step: cos=%.7f maxDiff=%g exact=%v", cFol, dFol, slices.Equal(batchedFollow, seqFollow))
+			if !slices.Equal(batchedFollow, seqFollow) {
+				t.Errorf("post-prefill decode not bit-identical to sequential decode: cos=%.7f maxDiff=%g", cFol, dFol)
+			}
+
+			// Multi-chunk continuation (split at 10 + 14) must match single-chunk bit-for-bit.
+			r.Reset()
+			if _, err := r.PrefillLast(context.Background(), embs[:10], 0); err != nil {
+				t.Fatalf("chunk 1: %v", err)
+			}
+			chunkLast, err := r.PrefillLast(context.Background(), embs[10:], 10)
+			if err != nil {
+				t.Fatalf("chunk 2: %v", err)
+			}
+			cChunk, dChunk := cos(chunkLast, batchedLast), maxDiff(chunkLast, batchedLast)
+			t.Logf("two-chunk (10+14) vs single-chunk: cos=%.7f maxDiff=%g exact=%v", cChunk, dChunk, slices.Equal(chunkLast, batchedLast))
+			if !slices.Equal(chunkLast, batchedLast) {
+				t.Errorf("two-chunk continuation not bit-identical to single-chunk (maxDiff=%g)", dChunk)
+			}
+
+			// Planted defect: dropping pstepInkling2 must change logits (proving prefillLayerSteps gates the walk).
+			if tc.name == "int4" {
+				t.Run("plant_drop_visit", func(t *testing.T) {
+					testgate.SetForTest(t, &prefillPlant, prefillPlantDropInkling2)
+					r.Reset()
+					plantedLast, err := r.PrefillLast(context.Background(), embs, 0)
+					if err != nil {
+						t.Fatalf("planted PrefillLast: %v", err)
+					}
+					if slices.Equal(plantedLast, batchedLast) {
+						t.Errorf("planted defect prefillPlantDropInkling2 did not change logits")
+					}
+				})
+			}
+		})
+	}
+}
+
+// TestNativeMoERows_bitExact compares every gemv_<fmt>_moe_rows kernel against single-row gemv_<fmt>_moe across all
+// twelve native GGUF formats with scattered aIdx/dIdx/wIdx and both useWgt=false and useWgt=true.
+func TestNativeMoERows_bitExact(t *testing.T) {
+	dev, err := CreateSystemDefaultDevice()
+	if err != nil {
+		t.Skipf("no cuda device: %v", err)
+	}
+	defer dev.ReleaseObjects()
+
+	blob, specs, err := nativeKernelList()
+	if err != nil {
+		t.Fatalf("nativeKernelList: %v", err)
+	}
+	mod, err := dev.CompileLibrary(nativeMoEPTX)
+	if err != nil {
+		t.Fatalf("CompileLibrary(native_moe.ptx): %v", err)
+	}
+	stream := dev.NewCommandQueue()
+	tabWords := make([]uint32, (len(blob)+3)/4)
+	copy(unsafe.Slice((*byte)(unsafe.Pointer(&tabWords[0])), len(tabWords)*4), blob)
+	tabsBuf := dev.NewBufferBytes(len(tabWords) * 4)
+	defer dev.ReleaseBuf(tabsBuf)
+	if err := gpu.Upload(tabsBuf, tabWords); err != nil {
+		t.Fatalf("upload tabs: %v", err)
+	}
+
+	rng := rand.New(rand.NewPCG(20261223, 42))
+	const (
+		nE    = 4
+		eid   = 2
+		slot  = 1
+		N     = 37 // intentionally not a multiple of 32 to cover partial tail warps
+		K     = 512
+		maxP  = 13
+		nRows = 20
+	)
+	actHost := make([]float32, nRows*K)
+	for i := range actHost {
+		actHost[i] = float32(rng.NormFloat64() * 0.5)
+	}
+	wgtHost := make([]float32, maxP*2)
+	for i := range wgtHost {
+		wgtHost[i] = float32(0.1 + rng.Float64()*0.9)
+	}
+	outScHost := []float32{0.75, 1.25, 0.875, 1.5}
+
+	actBuf := dev.NewBufferBytes(len(actHost) * 4)
+	defer dev.ReleaseBuf(actBuf)
+	wgtBuf := dev.NewBufferBytes(len(wgtHost) * 4)
+	defer dev.ReleaseBuf(wgtBuf)
+	outScBuf := dev.NewBufferBytes(len(outScHost) * 4)
+	defer dev.ReleaseBuf(outScBuf)
+	slotBuf := dev.NewBufferBytes(4)
+	defer dev.ReleaseBuf(slotBuf)
+	eidBuf := dev.NewBufferBytes(4)
+	defer dev.ReleaseBuf(eidBuf)
+	aIdxBuf := dev.NewBufferBytes(maxP * 4)
+	defer dev.ReleaseBuf(aIdxBuf)
+	dIdxBuf := dev.NewBufferBytes(maxP * 4)
+	defer dev.ReleaseBuf(dIdxBuf)
+	wIdxBuf := dev.NewBufferBytes(maxP * 4)
+	defer dev.ReleaseBuf(wIdxBuf)
+	dstRef := dev.NewBufferBytes(N * 4)
+	defer dev.ReleaseBuf(dstRef)
+	dstRows := dev.NewBufferBytes(nRows * N * 4)
+	defer dev.ReleaseBuf(dstRows)
+
+	for _, up := range []func() error{
+		func() error { return gpu.Upload(actBuf, actHost) },
+		func() error { return gpu.Upload(wgtBuf, wgtHost) },
+		func() error { return gpu.Upload(outScBuf, outScHost) },
+		func() error { return gpu.Upload(slotBuf, []uint32{slot}) },
+		func() error { return gpu.Upload(eidBuf, []uint32{eid}) },
+	} {
+		if err := up(); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, spec := range specs {
+		t.Run(string(spec.kind), func(t *testing.T) {
+			fnRef, err := dev.NewComputePipeline(mod, "gemv_"+spec.stem+"_moe")
+			if err != nil {
+				t.Fatalf("bind _moe: %v", err)
+			}
+			fnRows, err := dev.NewComputePipeline(mod, "gemv_"+spec.stem+"_moe_rows")
+			if err != nil {
+				t.Fatalf("bind _moe_rows: %v", err)
+			}
+
+			kBlocks := K / spec.blockElems
+			rowBytes, ok := linalg.GGMLRowBytes(spec.kind, K)
+			if !ok {
+				t.Fatalf("GGMLRowBytes(%s, %d): not ok", spec.kind, K)
+			}
+			blockBytes := rowBytes / kBlocks
+			totalBytes := (nE*N*rowBytes + 3) &^ 3
+			wRaw := make([]byte, totalBytes)
+			for i := range wRaw {
+				// Avoid NaN/Inf in half-precision block scales by capping high byte exponent bits.
+				b := byte(rng.Uint32())
+				if i%blockBytes < 2 {
+					b &= 0x3f
+				}
+				wRaw[i] = b
+			}
+			wWords := unsafe.Slice((*uint32)(unsafe.Pointer(&wRaw[0])), len(wRaw)/4)
+			wBuf := dev.NewBufferBytes(len(wRaw))
+			defer dev.ReleaseBuf(wBuf)
+			if err := gpu.Upload(wBuf, wWords); err != nil {
+				t.Fatal(err)
+			}
+
+			for _, nPairs := range []int{1, 3, 4, 7, 13} {
+				aIdx := make([]uint32, nPairs)
+				dIdx := make([]uint32, nPairs)
+				wIdx := make([]uint32, nPairs)
+				for p := range nPairs {
+					aIdx[p] = uint32((p*3 + 1) % nRows)
+					dIdx[p] = uint32((nRows - 1 - p) % nRows)
+					wIdx[p] = uint32((p*2 + 1) % len(wgtHost))
+				}
+				if err := gpu.Upload(aIdxBuf, aIdx); err != nil {
+					t.Fatal(err)
+				}
+				if err := gpu.Upload(dIdxBuf, dIdx); err != nil {
+					t.Fatal(err)
+				}
+				if err := gpu.Upload(wIdxBuf, wIdx); err != nil {
+					t.Fatal(err)
+				}
+
+				for _, useWgt := range []bool{false, true} {
+					uw := int32(0)
+					if useWgt {
+						uw = 1
+					}
+					cfgRows := LaunchConfig{
+						GridX:          uint32((N + nativeRowsPerBlock - 1) / nativeRowsPerBlock),
+						GridY:          uint32((nPairs + nativeMR - 1) / nativeMR),
+						GridZ:          1,
+						BlockX:         nativeThreads,
+						BlockY:         1,
+						BlockZ:         1,
+						SharedMemBytes: uint32((spec.sharedBytes + 15) &^ 15),
+					}
+					if err := stream.Launch(fnRows, cfgRows,
+						Arg(wBuf), Arg(actBuf), Arg(tabsBuf), Arg(outScBuf), Arg(slotBuf), gpu.ArgValue(int32(eid)), Arg(wgtBuf),
+						gpu.ArgValue(int32(N)), gpu.ArgValue(int32(N)), gpu.ArgValue(int32(kBlocks)),
+						gpu.ArgValue(int32(K)), gpu.ArgValue(int32(N)), gpu.ArgValue(uw),
+						Arg(aIdxBuf), Arg(dIdxBuf), Arg(wIdxBuf), gpu.ArgValue(int32(nPairs)), Arg(dstRows)); err != nil {
+						t.Fatalf("launch _moe_rows: %v", err)
+					}
+					if err := stream.Sync(); err != nil {
+						t.Fatalf("sync _moe_rows: %v", err)
+					}
+					gotAll := make([]float32, nRows*N)
+					if err := gpu.Download(dstRows, gotAll); err != nil {
+						t.Fatal(err)
+					}
+
+					cfgRef := LaunchConfig{
+						GridX:          uint32((N + nativeRowsPerBlock - 1) / nativeRowsPerBlock),
+						GridY:          1,
+						GridZ:          1,
+						BlockX:         nativeThreads,
+						BlockY:         1,
+						BlockZ:         1,
+						SharedMemBytes: uint32(spec.sharedMem(K)),
+					}
+					ref := make([]float32, N)
+					for p := range nPairs {
+						if err := stream.Launch(fnRef, cfgRef,
+							Arg(wBuf), Arg(actBuf.At(int(aIdx[p])*K*4)), Arg(tabsBuf), Arg(outScBuf), Arg(slotBuf), Arg(eidBuf), Arg(wgtBuf),
+							gpu.ArgValue(int32(0)), gpu.ArgValue(int32(N)), gpu.ArgValue(int32(N)),
+							gpu.ArgValue(int32(kBlocks)), Arg(dstRef)); err != nil {
+							t.Fatalf("launch _moe ref: %v", err)
+						}
+						if err := stream.Sync(); err != nil {
+							t.Fatalf("sync _moe ref: %v", err)
+						}
+						if err := gpu.Download(dstRef, ref); err != nil {
+							t.Fatal(err)
+						}
+						got := gotAll[int(dIdx[p])*N : (int(dIdx[p])+1)*N]
+						for r := range N {
+							want := ref[r]
+							if useWgt {
+								// native_gemv computes outScale*acc; native_gemv_rows computes (wgt*outScale)*acc.
+								want = wgtHost[wIdx[p]] * ref[r]
+								if math.Abs(float64(got[r]-want)) > 1e-4*(1+math.Abs(float64(want))) {
+									t.Fatalf("nPairs=%d useWgt=true pair=%d row=%d: got %g want %g", nPairs, p, r, got[r], want)
+								}
+							} else if math.Float32bits(got[r]) != math.Float32bits(want) {
+								t.Fatalf("nPairs=%d useWgt=false pair=%d row=%d: got %g (0x%08x) want %g (0x%08x)",
+									nPairs, p, r, got[r], math.Float32bits(got[r]), want, math.Float32bits(want))
+							}
+						}
+					}
+				}
+			}
+		})
 	}
 }

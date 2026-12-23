@@ -184,7 +184,7 @@ var Metal = &Support{
 	AttnWindow: true, AttnSoftcap: true, QKNormWhole: true,
 	SandwichNorm: true, PostOnlyNorm: true, ParallelBlock: true, LayerNorm: true, OutBias: true, LearnedPos: true, ResidualScale: true, LoopedLayers: true,
 	DeltaNegEigval: true, DeltaONormEps: true, // delta_gates' betaScale and the gated norm's own epsilon (uDnBetaScale, uDnONormEps)
-	RecurrentSlots: []OpKind{OpDeltaNet, OpKDA, OpMamba2, OpShortConv}, // metal's useKVSlot binds each slot's own Gated-DeltaNet, KDA and Mamba-2 windows and states, and short-conv windows
+	RecurrentSlots: []OpKind{OpDeltaNet, OpKDA, OpMamba2, OpShortConv, OpInkling2}, // metal's useKVSlot binds each slot's own Gated-DeltaNet, KDA, Mamba-2, short-conv and Inkling 2 windows and states
 }
 
 // MetalStep is the table of Metal's multi-sequence step (metal/batch.go, the batched multi-sequence decode): one layer shape, pre-norm
@@ -274,7 +274,7 @@ var CUDA = &Support{
 	AttnWindow: true, AttnSoftcap: true, QKNormWhole: true,
 	SandwichNorm: true, PostOnlyNorm: true, ParallelBlock: true, LayerNorm: true, OutBias: true, LearnedPos: true, ResidualScale: true,
 	DeltaNegEigval: true, DeltaONormEps: true,
-	RecurrentSlots: []OpKind{OpDeltaNet, OpMamba2, OpShortConv}, // UseKVSlot binds each slot's own Gated-DeltaNet and Mamba-2 window and state, and short-conv window
+	RecurrentSlots: []OpKind{OpDeltaNet, OpMamba2, OpShortConv, OpInkling2}, // UseKVSlot binds each slot's own Gated-DeltaNet, Mamba-2, short-conv and Inkling 2 window and state
 }
 
 // CUDAStep is the table of CUDA's multi-sequence step (cuda/batchstep.go, the batched multi-sequence decode): what its rows run through
