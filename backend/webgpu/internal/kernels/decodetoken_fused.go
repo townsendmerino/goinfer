@@ -110,13 +110,13 @@ func (fe *fusedEnc) readOne(logits *wgpu.Buffer, vocab int) ([]float32, error) {
 	defer cmd.Release()
 	c.queue.Submit(cmd) // the ONE submit
 
-	st := wgpu.MapAsyncStatus(0)
-	if err := stag.TryMapAsync(wgpu.MapModeRead, 0, uint64(vocab*4), func(s wgpu.MapAsyncStatus) { st = s }); err != nil {
+	mapped, err := requestMap(stag, uint64(vocab*4))
+	if err != nil {
 		return nil, err
 	}
 	c.device.Poll(true, nil) // the ONE fence
-	if st != wgpu.MapAsyncStatusSuccess {
-		return nil, fmt.Errorf("gpu: DecodeTokenFused map failed: %v", st)
+	if err := mapped.wait(); err != nil {
+		return nil, fmt.Errorf("gpu: DecodeTokenFused map failed: %w", err)
 	}
 	out := make([]float32, vocab)
 	copy(out, wgpu.FromBytes[float32](stag.GetMappedRange(0, uint(vocab*4))))

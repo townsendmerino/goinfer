@@ -202,10 +202,9 @@ func (c *Context) BatchTiled(aq []int8, aScales []float32, M int, rms []*Residen
 	}
 	defer cmd.Release()
 	c.queue.Submit(cmd)
-	statuses := make([]wgpu.MapAsyncStatus, len(pops))
+	maps := make([]mapRead, len(pops))
 	for i := range pops {
-		idx := i
-		if err := pops[i].stag.TryMapAsync(wgpu.MapModeRead, 0, uint64(M*pops[i].n*4), func(s wgpu.MapAsyncStatus) { statuses[idx] = s }); err != nil {
+		if maps[i], err = requestMap(pops[i].stag, uint64(M*pops[i].n*4)); err != nil {
 			release()
 			return nil, fmt.Errorf("gpu: BatchTiled map: %w", err)
 		}
@@ -213,9 +212,9 @@ func (c *Context) BatchTiled(aq []int8, aScales []float32, M int, rms []*Residen
 	c.device.Poll(true, nil) // ONE sync for the whole batch
 	outs := make([][]float32, len(pops))
 	for i := range pops {
-		if statuses[i] != wgpu.MapAsyncStatusSuccess {
+		if err := maps[i].wait(); err != nil {
 			release()
-			return nil, fmt.Errorf("gpu: BatchTiled map[%d] failed: %v", i, statuses[i])
+			return nil, fmt.Errorf("gpu: BatchTiled map[%d] failed: %w", i, err)
 		}
 		out := make([]float32, M*pops[i].n)
 		copy(out, wgpu.FromBytes[float32](pops[i].stag.GetMappedRange(0, uint(M*pops[i].n*4))))
@@ -313,13 +312,13 @@ func (c *Context) MatmulW8A8Tiled(aq []int8, aScales []float32, rm *ResidentW8A8
 	}
 	defer cmd.Release()
 	c.queue.Submit(cmd)
-	status := wgpu.MapAsyncStatus(0)
-	if err := stage.TryMapAsync(wgpu.MapModeRead, 0, dstSize, func(s wgpu.MapAsyncStatus) { status = s }); err != nil {
+	mapped, err := requestMap(stage, dstSize)
+	if err != nil {
 		return nil, fmt.Errorf("gpu: tiled map: %w", err)
 	}
 	c.device.Poll(true, nil)
-	if status != wgpu.MapAsyncStatusSuccess {
-		return nil, fmt.Errorf("gpu: tiled map failed: %v", status)
+	if err := mapped.wait(); err != nil {
+		return nil, fmt.Errorf("gpu: tiled map failed: %w", err)
 	}
 	out := make([]float32, M*N)
 	copy(out, wgpu.FromBytes[float32](stage.GetMappedRange(0, uint(dstSize))))
