@@ -26,6 +26,15 @@ func (c *Context) attnBatchedKernel(hd, kvDim int, kvF16 ...bool) (*wgpu.Compute
 	return c.attnBatchedPipeline, c.attnBatchedLayout
 }
 
+// attnPrefillKernel is the pipeline the batched pass runs m query rows of a geometry through, with its grid's rows.
+func (c *Context) attnPrefillKernel(hd, kvDim, m int, kvF16 bool) (pl *wgpu.ComputePipeline, ly *wgpu.BindGroupLayout, gy uint32) {
+	if c.prefillRowsAttn && !AttnKeysDisabled && attnKeysEligible(hd, kvDim, kvF16, false) {
+		return c.attnPrefillRows.Pl, c.attnPrefillRows.Layout, uint32((m + wgsl.AttnPrefillRows - 1) / wgsl.AttnPrefillRows)
+	}
+	pl, ly = c.attnBatchedKernel(hd, kvDim, kvF16)
+	return pl, ly, uint32(m)
+}
+
 // ensurePrefillBatched lazily compiles the batched-row norm, rotary and attention kernels the batched pass needs beyond
 // its existing ensure-list. They are kept apart from ensureLayer/ensureAttn's M=1 pipelines so
 // the decode path never pays for, or risks, them. History: docs/code-notes/gpu.md#ensurePrefillBatched.
@@ -51,6 +60,13 @@ func (c *Context) ensurePrefillBatched() error {
 		if c.attnKeysBatchedShader, c.attnKeysBatchedPipeline, c.attnKeysBatchedLayout, err = c.mkAttnKeysPipeline("attn-keys-batched", wgsl.AttnKeysBatchedShaderWGSL); err != nil {
 			return err
 		}
+	}
+	if c.prefillRowsAttn && c.attnPrefillRows.Pl == nil {
+		sh, pl, ly, err := mk("attn-prefill-rows", wgsl.AttnPrefillRowsShaderWGSL)
+		if err != nil {
+			return err
+		}
+		c.attnPrefillRows = tiledPipes{sh: sh, Pl: pl, Layout: ly}
 	}
 	if c.attnBatchedF16Pipeline == nil {
 		if c.attnBatchedF16Shader, c.attnBatchedF16Pipeline, c.attnBatchedF16Layout, err = mk("attn-batched-f16", wgsl.AttnBatchedF16ShaderWGSL); err != nil {
@@ -631,11 +647,11 @@ func (pa *prefillPass) layerAttention(l prefillLayer, q, aGate *wgpu.Buffer) *wg
 				prefillBindEntry{buf: ctxv, off: uint32(r * qRow), n: uint32(qRow)}, whole(pa.sinks0), whole(rp), whole(pa.hs0)), uint32(nH), 1)
 		}
 	} else {
-		// ONE dispatch, grid (nH, M), against attnBatchedKernel's chosen kernel (the same tiled-vs-plain preference as
+		// ONE dispatch against attnPrefillKernel's chosen kernel (the same tiled-vs-plain preference as
 		// attnKernel, attention.go); q/ctxv are read and written at each row's own offset inside the shader.
-		attnPl, attnLy := c.attnBatchedKernel(lhd, lkvDim, m.KVF16)
+		attnPl, attnLy, gy := c.attnPrefillKernel(lhd, lkvDim, M, m.KVF16)
 		ap := pa.uni([]uint32{uint32(nH), uint32(lnKV), uint32(lhd), uint32(positions[0]), uint32(nH / lnKV), F32bits(scale), uint32(M), 0})
-		pa.disp(attnPl, pa.bind(attnLy, q, kCache, vCache, ctxv, ap), uint32(nH), uint32(M))
+		pa.disp(attnPl, pa.bind(attnLy, q, kCache, vCache, ctxv, ap), uint32(nH), gy)
 	}
 	if aGate != nil {
 		pa.dispFlat(c.deltaAttnGatePipeline, c.deltaAttnGateLayout, M*qRow, ctxv, aGate)

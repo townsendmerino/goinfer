@@ -1,13 +1,15 @@
-# In-order int4 prefill on WebGPU: registration
+# Faster int4 prefill on WebGPU: registration
 
-Written 2026-12-22, before any fidelity reading of this kernel.
+Written 2026-12-22, before any fidelity reading of these kernels. Amended the same day, still before any reading, to add the
+second candidate.
 
-**Question.** The tiled int4 prefill product adds a row's group sums in the order of the decode kernel's reduction tree, so that
-a batched prefill gives the row-by-row walk's bits. Adding them in index order is faster and gives other bits. Is a prefill
-that does so as near the model itself?
+**Question.** The tiled int4 prefill product adds a row's group sums in the order of the decode kernel's reduction tree, and prefill
+attention gives each query row its own workgroup, so that a batched prefill gives the row-by-row walk's bits. Two faster forms give
+other bits. Is a prefill that uses them as near the model itself?
 
-**Arms.** Qwen2.5 0.5B Instruct at int4 on two WebGPU residents of one load. Exact: the tree. Candidate: index order. Each
-prefills the prompt, then decodes from its own cache, fed the same tokens.
+**Arms.** Qwen2.5 0.5B Instruct at int4 on three WebGPU residents of one load. Exact: as shipped. Candidate 1, `in-order`: group sums
+in index order. Candidate 2, `in-order+rows`: that, and attention at eight query rows a workgroup. Each prefills the prompt, then
+decodes from its own cache, fed the same tokens.
 
 **Reference.** The same checkpoint in float32 on the CPU, and its own greedy tokens.
 
@@ -15,12 +17,14 @@ prefills the prompt, then decodes from its own cache, fed the same tokens.
 each (the prompt's last row and 31 decode steps), 2,048 positions. Prompt-set hash `385f55e6c01d14c964d1ba3b8382abc32797cdda5d95a1b2ac61052d1dd8a663`.
 
 **Bar.** `internal/fidelity` `NonInferior`, pooled, one-sided alpha 0.05: top-1 agreement no more than 2 points lower, mean KL
-no more than 10% higher, hard flips no more than the exact arm's plus twice their square root.
+no more than 10% higher, hard flips no more than the exact arm's plus twice their square root. The candidates are graded in order:
+candidate 2 counts only where candidate 1 passes, so alpha is not split.
 
-**Pilot.** Eight prompts whose last eight rows reach the candidate reversed. It must fail the bar; if it passes, the gate is void.
+**Pilot.** Eight prompts whose last eight rows reach both candidates reversed. Both must fail the bar; if either passes, the gate is
+void.
 
 **Runs and stopping.** One run of all 64 prompts on Metal (M1 Pro) and one on Vulkan (RTX 2070 SUPER). No prompt is added or
 dropped after a reading. A run that stops part way resumes from its log.
 
-**Outcomes.** Both pass: the kernel goes to the maintainer as a possible default, with its speed. Either fails on hard flips, or on
-a point estimate past a margin: it does not ship. Either fails only on an interval bound: ambiguous, parked.
+**Outcomes, for each candidate.** Both adapters pass: it goes to the maintainer as a possible default, with its speed. Either fails on
+hard flips, or on a point estimate past a margin: it does not ship. Either fails only on an interval bound: ambiguous, parked.

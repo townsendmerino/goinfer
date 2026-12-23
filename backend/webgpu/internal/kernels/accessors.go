@@ -139,6 +139,9 @@ func ContextBareLoops(x *Context) *bool { return &x.bareLoops }
 // ContextW4InOrder is whether the tiled int4 kernel sums in index order; set it before the first prompt pass.
 func ContextW4InOrder(x *Context) *bool { return &x.w4InOrder }
 
+// ContextPrefillRowsAttn is whether prefill attention serves several rows a workgroup; set it before the first prompt pass.
+func ContextPrefillRowsAttn(x *Context) *bool { return &x.prefillRowsAttn }
+
 func ContextW4MultiPin(x *Context) *int { return &x.w4MultiPin }
 
 func DecodeRunnerBaseSteps(x *DecodeRunner) *[]RunStep { return &x.baseSteps }

@@ -312,7 +312,11 @@ func TestW4InOrder_nearSingleRow(t *testing.T) {
 		return worst / most, differ
 	}
 	const bar = 2e-6
-	good, moved := build(src), 0
+	c.w4InOrder = true
+	if err := c.ensureW4Multi(); err != nil {
+		t.Fatal(err)
+	}
+	good, moved := c.w4Multi[W4MultiTiled], 0 // the one the batched pass would run
 	for _, sh := range []struct{ N, K, M int }{{131, 100, 5}, {64, 96, 17}, {200, 4160, 70}, {70, 6144, 64}} {
 		w := newW4Case(t, c, rand.New(rand.NewSource(int64(sh.N+sh.K))), sh.N, sh.K, sh.M)
 		rel, differ := grade(w, good)
