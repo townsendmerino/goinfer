@@ -229,7 +229,7 @@ func sameBits32(a, b []float32) int {
 // TestPrefillG32_rowsMatchDecode: each per-32 rows GEMV (prefill_g32.cu) equals its decode kernel (doG, one launch per activation
 // row) bit for bit, for Q4_K, Q5_K, Q6_K and int8, at M = 1..33 (inside and across the MT tile), N with a ragged last warp and
 // block, K from one super-block to the FFN width, with and without a bias, writing and accumulating. From gemmG32ExactMinRows rows
-// a block kind runs as the pass runs it, on gemm_g32_exact.cu, and again on the rows GEMV. The batched quantizer
+// (gemmW8G32MinRows for int8) a kind runs as the pass runs it, on gemm_g32_exact.cu, and again on the rows GEMV. The batched quantizer
 // produces both arms' activations, so a quantizer difference cannot hide here; TestPrefillG32_quantizersMatchDecode checks it.
 //
 // Q4_K also runs at walkN(K) rows, where a pass of 1 to 4 rows takes the persistent shape (q4kRowsShape: the weight is at least
@@ -276,7 +276,7 @@ func TestPrefillG32_rowsMatchDecode(t *testing.T) {
 										return e
 									}
 								}
-								takesGemm := kind != "int8" && M >= gemmG32ExactMinRows
+								takesGemm := kind != "int8" && M >= gemmG32ExactMinRows || kind == "int8" && M >= gemmW8G32MinRows
 								for _, rowsOnly := range []bool{false, true} {
 									if rowsOnly && !takesGemm {
 										continue // the pass above ran the rows GEMV
@@ -327,9 +327,9 @@ func TestPrefillG32_rowsMatchDecode(t *testing.T) {
 
 // withoutExactG32Gemm unloads the resident's gemm_g32_exact.cu kernels, so a pass runs the rows GEMVs, until the returned func.
 func withoutExactG32Gemm(rf *cudaResident) (restore func()) {
-	q4, q5, q6 := rf.bQ4KExact, rf.bQ5KExact, rf.bQ6KExact
-	rf.bQ4KExact, rf.bQ5KExact, rf.bQ6KExact = Pipeline{}, Pipeline{}, Pipeline{}
-	return func() { rf.bQ4KExact, rf.bQ5KExact, rf.bQ6KExact = q4, q5, q6 }
+	q4, q5, q6, w8 := rf.bQ4KExact, rf.bQ5KExact, rf.bQ6KExact, rf.bW8G32Exact
+	rf.bQ4KExact, rf.bQ5KExact, rf.bQ6KExact, rf.bW8G32Exact = Pipeline{}, Pipeline{}, Pipeline{}, Pipeline{}
+	return func() { rf.bQ4KExact, rf.bQ5KExact, rf.bQ6KExact, rf.bW8G32Exact = q4, q5, q6, w8 }
 }
 
 // q4kRowsShapes are prefill_g32.cu's q4kRows instantiations: R output rows a warp, T-row activation tiles. The first is the
