@@ -34,6 +34,7 @@ type prefillPass struct {
 	idTab                     Buffer
 	qgF, kvF, gateF           Buffer
 	u2NHhd, u2KvDim, uGateN   Buffer
+	loraT                     Buffer // [Mpad x loraMaxRank] f32: a delta between its two products
 	imgB, imgN                Buffer
 	dn                        *prefillDelta
 	mb                        *prefillMamba
@@ -115,6 +116,9 @@ func (r *resident) newPrefillPass(src rowSource, startPos int, mrope [][3]int, d
 	ps.residScale(residInv)
 	ps.pleScratch()
 	ps.hybridScratch()
+	if R := r.loraMaxRank(); R > 0 {
+		ps.loraT = prefillScratch[float32](d, Mpad*R)
+	}
 	ps.imageBlocks(blocks)
 	ps.scratch = ps.releaseList(residInv, uniformsOnly)
 	// planted defect (1): a shared layer attending over an empty cache instead of its source's (zero in production).
@@ -170,6 +174,9 @@ func (ps *prefillPass) releaseList(residInv float32, uniformsOnly [5]Buffer) []B
 	}
 	if r.mamba != nil {
 		list = append(list, ps.mb.bufs...)
+	}
+	if ps.loraT != (Buffer{}) {
+		list = append(list, ps.loraT)
 	}
 	if ps.imgB != (Buffer{}) {
 		list = append(list, ps.imgB, ps.imgN)
@@ -510,7 +517,7 @@ func (ps *prefillPass) attnBlock(l int, L *residLayer) *prefillPass {
 	r, pf, e := ps.r, ps.pf, ps.e
 	attnFusedTotal, attnFusedTg := ps.attnFusedGrid()
 	aw := &L.walk.Attn
-	lu := ps.layerUFor(L)
+	lu, la := ps.layerUFor(L), r.loraAt(l)
 	// pre-attn norm — addOne (Gemma's 1+w) matters even for a plain non-sandwich family's
 	// GEMV-input norm, so it is always passed (0 for every family without RMSAddOne).
 	// Post-only placement (NormCopy): no pre-norm; GEMV reads raw residual xF directly.
@@ -533,6 +540,9 @@ func (ps *prefillPass) attnBlock(l int, L *residLayer) *prefillPass {
 		ps.gemmSegs(e, ps.Mpad, L.qkvSegs, inAttn, ps.qkvF, ps.uM, ps.uH, lu.uQkv, L.qkvBias, ps.m1)
 	} else {
 		ps.gemmAttn(e, ps.Mpad, lu.qkvDim, inAttn, L.qkvW, L.qkvS, ps.qkvF, ps.uM, lu.uQkv, ps.uH, L.qkvBias, ps.m1)
+		ps.lora(la.q, inAttn, ps.qkvF, lu.qkvDim, 0)
+		ps.lora(la.k, inAttn, ps.qkvF, lu.qkvDim, lu.nHhd)
+		ps.lora(la.v, inAttn, ps.qkvF, lu.qkvDim, lu.nHhd+lu.kvDim)
 	}
 	if aw.QKNorm { // Qwen3 / Olmo 3: per-head or whole-vector Q/K RMSNorm before RoPE
 		qkNH, qkNKV, qkHD, qkNHhd := r.uNH, lu.g.uNKV, lu.g.uHd, lu.g.uNHhd
@@ -627,6 +637,7 @@ func (ps *prefillPass) attnBlock(l int, L *residLayer) *prefillPass {
 	// residual epilogue.
 	if aw.OutMode == program.OutPostNormResidual {
 		ps.gemmAttn(e, ps.Mpad, ps.H, ps.ctxF, L.oW, L.oS, ps.normF, ps.uM, ps.uH, lu.uQDim, ps.dummyBias, ps.m0)
+		ps.lora(la.o, ps.ctxF, ps.normF, ps.H, 0)
 		e.Dispatch(pf.pRms, ps.M*tgReduceNorm, tgReduceNorm, ps.normF, L.postAttnNorm, ps.normF, ps.uH, r.uPostEps, r.uAddOne)
 		if ps.uResidInv != (Buffer{}) {
 			e.Dispatch(pf.pResScaled, ps.M*ps.H, 256, ps.xF, ps.normF, ps.uResidInv)
@@ -637,6 +648,7 @@ func (ps *prefillPass) attnBlock(l int, L *residLayer) *prefillPass {
 		ps.gemmSegs(e, ps.Mpad, L.oSegs, ps.ctxF, ps.xF, ps.uM, lu.uQDim, ps.uH, ps.dummyBias, ps.m2)
 	} else {
 		ps.gemmAttn(e, ps.Mpad, ps.H, ps.ctxF, L.oW, L.oS, ps.xF, ps.uM, ps.uH, lu.uQDim, ps.dummyBias, ps.m2)
+		ps.lora(la.o, ps.ctxF, ps.xF, ps.H, 0)
 	}
 	return ps
 }
@@ -798,8 +810,9 @@ func (ps *prefillPass) moeBlock(l int, L *residLayer) bool {
 }
 
 // ffnBlock is the dense or non-gated FFN step.
-func (ps *prefillPass) ffnBlock(L *residLayer) {
+func (ps *prefillPass) ffnBlock(l int, L *residLayer) {
 	r, pf, e := ps.r, ps.pf, ps.e
+	la := r.loraAt(l)
 	fw := &L.walk.FFN
 	// pre-MLP norm. A parallel block (Cohere) has none: its MLP reads the same shared norm of the layer's input that the
 	// attention read, which normF still holds (the o-proj added into xF directly), so x ends as x + attn + mlp.
@@ -844,11 +857,14 @@ func (ps *prefillPass) ffnBlock(L *residLayer) {
 		e.Dispatch2D(pf.pGemmSwiglu, (fI+31)/32, (ps.Mpad+63)/64, 128, 1, inFFN, L.guW, L.guS, ps.dqF, ps.uM, uFI, ps.uH, r.uAct)
 	} else {
 		ps.gemm(e, ps.Mpad, 2*fI, inFFN, L.guW, L.guS, ps.guF, ps.uM, u2FI, ps.uH, ps.dummyBias, ps.m0)
+		ps.lora(la.gate, inFFN, ps.guF, 2*fI, 0)
+		ps.lora(la.up, inFFN, ps.guF, 2*fI, fI)
 		e.Dispatch(pf.pSw, ps.M*fI, 256, ps.guF, ps.dqF, uFI, r.uAct)
 	}
 	// down-proj, same plain-vs-sandwich split as o-proj above.
 	if fw.OutMode == program.OutPostNormResidual {
 		ps.gemm(e, ps.Mpad, ps.H, ps.dqF, L.dW, L.dS, ps.normF, ps.uM, ps.uH, uFI, ps.dummyBias, ps.m0)
+		ps.lora(la.down, ps.dqF, ps.normF, ps.H, 0)
 		e.Dispatch(pf.pRms, ps.M*tgReduceNorm, tgReduceNorm, ps.normF, L.postMLPNorm, ps.normF, ps.uH, r.uPostEps, r.uAddOne)
 		if ps.uResidInv != (Buffer{}) {
 			e.Dispatch(pf.pResScaled, ps.M*ps.H, 256, ps.xF, ps.normF, ps.uResidInv)
@@ -859,6 +875,7 @@ func (ps *prefillPass) ffnBlock(L *residLayer) {
 		ps.gemmSegs(e, ps.Mpad, L.dSegs, ps.dqF, ps.xF, ps.uM, uFI, ps.uH, ps.dummyBias, ps.m2)
 	} else {
 		ps.gemm(e, ps.Mpad, ps.H, ps.dqF, L.dW, L.dS, ps.xF, ps.uM, ps.uH, uFI, ps.dummyBias, ps.m2)
+		ps.lora(la.down, ps.dqF, ps.xF, ps.H, 0)
 	}
 }
 
@@ -921,7 +938,7 @@ func (ps *prefillPass) layers() bool {
 					return false
 				}
 			case stepDenseFFN, stepNonGatedFFN:
-				tail.ffnBlock(L)
+				tail.ffnBlock(l, L)
 			case stepPLE:
 				ps.pleBlock(l, L)
 			case stepLayerScale:

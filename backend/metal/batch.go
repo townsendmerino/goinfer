@@ -1126,10 +1126,10 @@ var (
 	_ specdecode.VerifyCostReporter = (*metalResident)(nil)
 )
 
-// stepPrefill reports whether a prompt can prefill on the step kernels: the step exists and no logit transform separates
-// its rows from Forward's. One KV slot is enough, since a prompt is one sequence's consecutive rows.
+// stepPrefill reports whether a prompt can prefill on the step kernels: the step exists, no adapter is bound (the step applies
+// no delta; checkStepRows refuses it), and no logit transform separates its rows from Forward's. One KV slot is enough, since a prompt is one sequence's consecutive rows.
 func (a *metalResident) stepPrefill() bool {
-	return a.r != nil && a.r.batch != nil && len(a.r.kvSlotBufs) > 0 && a.r.finalSoftcap == 0 && (a.r.logitScale == 0 || a.r.logitScale == 1)
+	return a.r != nil && a.r.batch != nil && a.r.loraLayers == nil && len(a.r.kvSlotBufs) > 0 && a.r.finalSoftcap == 0 && (a.r.logitScale == 0 || a.r.logitScale == 1)
 }
 
 // VerifyCost (decoder.VerifyCostReporter): the argmax-only verify's cost curve when this resident can run it on the

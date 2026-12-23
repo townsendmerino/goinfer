@@ -3,13 +3,16 @@
 package metal
 
 import (
+	"cmp"
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/decoder"
@@ -257,14 +260,286 @@ func TestSetAdapter_cachesDeviceBuffersAcrossRebind(t *testing.T) {
 	}
 }
 
-// buildLlamaTinyLoRAFixture writes a PEFT adapter directory targeting ALL SEVEN projections
-// (q,k,v,o,gate,up,down) across every layer of testdata/llama-tiny (4 layers, hidden=64,
-// qDim=64, kvDim=32, inter=128 — testdata/llama-tiny/config.json), rank 4 / alpha 8 (scale 2).
-// Deliberately exercises every projection G3 wires, not just the subset
+// loraPrefillFixtures are the output forms a delta is added into: a plain residual epilogue (llama), Gemma's norm of the
+// sublayer output over a residual stored scaled, a post-only norm whose projections read the raw residual (OLMo 2), and a parallel
+// block whose FFN reads the attention's input (Cohere).
+var loraPrefillFixtures = []struct {
+	name, ckpt string
+	shape      tinyLoRA
+}{
+	{"llama", "../../testdata/llama-tiny", tinyLoRA{hidden: 64, qDim: 64, kvDim: 32, inter: 128, layers: 4, rank: 6}},
+	{"gemma3", "../../testdata/gemma3-vl-tiny", tinyLoRA{hidden: 64, qDim: 64, kvDim: 32, inter: 128, layers: 2, rank: 6}},
+	{"olmo2", "../../decoder/testdata/olmo2-tiny", tinyLoRA{hidden: 64, qDim: 64, kvDim: 64, inter: 128, layers: 2, rank: 6}},
+	{"cohere", "../../testdata/cohere-tiny", tinyLoRA{hidden: 64, qDim: 64, kvDim: 32, inter: 128, layers: 4, rank: 6}},
+}
+
+// loadMetalForLoRA loads ckpt at int4 on Metal and returns it with its resident.
+func loadMetalForLoRA(t *testing.T, ckpt string) (*decoder.Model, *metalResident) {
+	t.Helper()
+	m, err := decoder.Load(ckpt, decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 512})
+	if err != nil {
+		t.Fatalf("load metal: %v", err)
+	}
+	t.Cleanup(func() { m.Close() })
+	a, ok := m.ResidentForwardForTest().(*metalResident)
+	if !ok {
+		t.Fatalf("%s did not go resident: %s", ckpt, m.ResidentDecline())
+	}
+	return m, a
+}
+
+// TestLoRAPrefillMetal_eachProjectionMatchesCPU: the batched pass applies each projection's delta as the CPU reference does. For
+// one targeted projection at a time, and all seven, the change the adapter makes to the pass's logits must point the same way and
+// have the same size as the change it makes on the CPU at the same int4 weights. Comparing changes rather than logits makes a
+// projection the pass skipped read as no change at all.
+func TestLoRAPrefillMetal_eachProjectionMatchesCPU(t *testing.T) {
+	for _, f := range loraPrefillFixtures {
+		t.Run(f.name, func(t *testing.T) {
+			m, a := loadMetalForLoRA(t, f.ckpt)
+			if !a.ResidentCaps().PrefillAppliesAdapter {
+				t.Fatal("the resident does not report PrefillAppliesAdapter")
+			}
+			cpu, err := decoder.Load(f.ckpt, decoder.Options{Backend: "cpu", Quant: "int4"})
+			if err != nil {
+				t.Fatalf("load cpu: %v", err)
+			}
+			defer cpu.Close()
+			_, _, _, _, _, _, vocab := cpu.Dims()
+			prompt := make([]int, 60)
+			for i := range prompt {
+				prompt[i] = (i*47 + 5) % vocab
+			}
+			embs := getEmbs(a.r, prompt)
+			pass := func() []float32 {
+				t.Helper()
+				lg, err := a.PrefillLast(context.Background(), embs, 0)
+				if err != nil {
+					t.Fatalf("batched pass: %v", err)
+				}
+				return slices.Clone(lg)
+			}
+			ref := func(name string) []float32 {
+				t.Helper()
+				lg, err := cpu.PrefillLogitsWithAdapterForTest(context.Background(), prompt, name)
+				if err != nil {
+					t.Fatalf("cpu prefill: %v", err)
+				}
+				return slices.Clone(lg)
+			}
+			change := func(with, without []float32) []float32 {
+				d := make([]float32, len(with))
+				for i := range d {
+					d[i] = with[i] - without[i]
+				}
+				return d
+			}
+			norm := func(v []float32) float64 {
+				var n float64
+				for _, x := range v {
+					n += float64(x) * float64(x)
+				}
+				return math.Sqrt(n)
+			}
+			gotBase, wantBase := pass(), ref("")
+			for _, only := range [][]string{{"q_proj"}, {"k_proj"}, {"v_proj"}, {"o_proj"}, {"gate_proj"}, {"up_proj"}, {"down_proj"}, nil} {
+				name := "all"
+				if only != nil {
+					name = only[0]
+				}
+				shape := f.shape
+				shape.only = only
+				dir := buildTinyLoRAFixture(t, shape)
+				for _, x := range []*decoder.Model{m, cpu} {
+					if err := x.LoadAdapter(name, dir); err != nil {
+						t.Fatalf("LoadAdapter %s: %v", name, err)
+					}
+				}
+				if err := a.SetAdapter(m.ResidentAdapterLayersForTest(name)); err != nil {
+					t.Fatalf("SetAdapter %s: %v", name, err)
+				}
+				got, want := change(pass(), gotBase), change(ref(name), wantBase)
+				if err := a.SetAdapter(nil); err != nil {
+					t.Fatal(err)
+				}
+				cos, _ := cosF32(want, got)
+				size := norm(got) / norm(want)
+				t.Logf("%-9s change on the CPU %.4g, on the pass %.3fx of it, cosine %.5f", name, norm(want), size, cos)
+				if !(cos >= 0.95) || !(size >= 0.9 && size <= 1.1) {
+					t.Errorf("%s: the adapter's change to the pass's logits has cosine %.5f and size %.3fx of the CPU's, want >= 0.95 and within 0.9 to 1.1", name, cos, size)
+				}
+			}
+			if d := norm(change(pass(), gotBase)); d != 0 {
+				t.Errorf("the pass still changes its logits by %.4g after the adapter is cleared", d)
+			}
+		})
+	}
+}
+
+// TestLoRAPrefillMetal_cutsAndTailsMatchCold: with an adapter bound the pass gives the same bits however the prompt is cut, so
+// PrefillTailExact and the block split hold for it as they do without one. The fixture's head width takes the steel attention, so
+// the last layer runs only its last block of rows (lastBlock). The deltas are small enough that no cut nears the f16 residual's
+// range, where the pass declines.
+func TestLoRAPrefillMetal_cutsAndTailsMatchCold(t *testing.T) {
+	m, a := loadMetalForLoRA(t, mc3ChainFixture)
+	r := a.r
+	g := r.prefillGeom()
+	dir := buildTinyLoRAFixture(t, tinyLoRA{hidden: r.H, qDim: r.nH * g.hd, kvDim: g.kvDim, inter: r.I, layers: r.nL, rank: 6, gain: 0.05})
+	if err := m.LoadAdapter("a", dir); err != nil {
+		t.Fatal(err)
+	}
+	const n = 200
+	embs := getEmbs(r, mc3ChainPrompt(2, n))
+	run := func(cuts ...int) []float32 {
+		t.Helper()
+		from := 0
+		var lg []float32
+		for _, to := range append(cuts, n) {
+			var err error
+			if lg, err = a.PrefillLast(context.Background(), embs[from:to], from); err != nil {
+				t.Fatalf("rows [%d, %d): %v", from, to, err)
+			}
+			from = to
+		}
+		return slices.Clone(lg)
+	}
+	base := run()
+	if err := a.SetAdapter(m.ResidentAdapterLayersForTest("a")); err != nil {
+		t.Fatal(err)
+	}
+	defer a.SetAdapter(nil)
+	cold := run()
+	if slices.Equal(base, cold) {
+		t.Fatal("the adapter changed no logit: this test would compare the base pass with itself")
+	}
+	for _, cuts := range [][]int{{n - 1}, {n - 2}, {n - 7}, {64, 128}, {33, 100, 199}} {
+		if got := run(cuts...); !slices.Equal(got, cold) {
+			t.Errorf("cut at %v: logits differ from the uncut pass", cuts)
+		}
+	}
+}
+
+// TestLoRAPrefillMetal_sessionPromptTakesThePass: an adapter session's prompt reaches the batched pass from the pass's own floor,
+// where a prompt without an adapter would still take the batched step, whose kernels apply no delta.
+func TestLoRAPrefillMetal_sessionPromptTakesThePass(t *testing.T) {
+	m, a := loadMetalForLoRA(t, "../../testdata/llama-tiny")
+	if err := m.LoadAdapter("a", buildLlamaTinyLoRAFixture(t)); err != nil {
+		t.Fatal(err)
+	}
+	unbound := a.PrefillKernelFloor()
+	if err := a.SetAdapter(m.ResidentAdapterLayersForTest("a")); err != nil {
+		t.Fatal(err)
+	}
+	floor := a.PrefillKernelFloor()
+	if err := a.SetAdapter(nil); err != nil {
+		t.Fatal(err)
+	}
+	if own := metalFastPrefillFloorFor(""); floor != own || unbound <= own {
+		t.Fatalf("the prefill's kernel floor is %d with an adapter bound and %d without, want the pass's own %d and a step's above it", floor, unbound, own)
+	}
+	ran := map[string]int{}
+	prefillAttnRanForTest = ran
+	defer func() { prefillAttnRanForTest = nil }()
+	for _, n := range []int{floor - 1, floor, floor + 1, 60} {
+		clear(ran)
+		s := m.NewSession(0)
+		if err := s.UseAdapter("a"); err != nil {
+			t.Fatal(err)
+		}
+		prompt := make([]int, n)
+		for i := range prompt {
+			prompt[i] = (i*31 + n) % 256
+		}
+		out, g := s.Generate(context.Background(), prompt, 2, decoder.SamplingParams{Seed: 1})
+		for range out {
+		}
+		if err := g.Err(); err != nil {
+			t.Fatalf("%d tokens: %v", n, err)
+		}
+		if g.ResidentDeclined != "" {
+			t.Fatalf("%d tokens: the session left the resident: %s", n, g.ResidentDeclined)
+		}
+		if took := len(ran) > 0; took != (n >= floor) {
+			t.Errorf("a %d-token adapter prompt took the batched pass: %v, want %v (floor %d)", n, took, n >= floor, floor)
+		}
+	}
+}
+
+// TestLoRAPrefillMetal_declinesWhereThePassAppliesNoDelta: a mixture of experts has no delta in its pass, so its resident reports
+// that and the pass refuses a prompt while an adapter is bound instead of running it on the base weights.
+func TestLoRAPrefillMetal_declinesWhereThePassAppliesNoDelta(t *testing.T) {
+	_, a := loadMetalForLoRA(t, "../../testdata/mixtral-tiny")
+	r := a.r
+	if a.ResidentCaps().PrefillAppliesAdapter {
+		t.Fatal("a MoE resident reports PrefillAppliesAdapter")
+	}
+	embs := getEmbs(r, mc3ChainPrompt(3, 60))
+	if _, err := a.PrefillLast(context.Background(), embs, 0); err != nil {
+		t.Fatalf("the fixture's pass declines without an adapter, so this test would prove nothing: %v", err)
+	}
+	r.loraLayers = make([]residLoRALayer, r.nL)
+	defer func() { r.loraLayers = nil }()
+	if _, err := a.PrefillLast(context.Background(), embs, 0); err == nil {
+		t.Error("the pass ran a MoE prompt with an adapter bound")
+	}
+}
+
+// TestLoRAPrefillMetal_scratchIsPlanned: PrefillScratchBytes counts what an adapter adds to a pass: the rank-wide rows between a
+// delta's two products, and the gate|up rows a gate or up delta keeps apart from the activation.
+func TestLoRAPrefillMetal_scratchIsPlanned(t *testing.T) {
+	m, a := loadMetalForLoRA(t, mc3ChainFixture)
+	r := a.r
+	g := r.prefillGeom()
+	embs := getEmbs(r, mc3ChainPrompt(2, 100))
+	measure := func() (seen, planned int64) {
+		t.Helper()
+		before := prefillScratchSeen.Load()
+		if _, err := a.PrefillLast(context.Background(), embs, 0); err != nil {
+			t.Fatal(err)
+		}
+		return prefillScratchSeen.Load() - before, a.PrefillScratchBytes(len(embs))
+	}
+	base, planned := measure()
+	if base != planned {
+		t.Fatalf("no adapter: the pass took %d bytes and the plan says %d", base, planned)
+	}
+	for _, only := range [][]string{{"q_proj"}, {"up_proj"}} {
+		shape := tinyLoRA{hidden: r.H, qDim: r.nH * g.hd, kvDim: g.kvDim, inter: r.I, layers: r.nL, rank: 6, only: only}
+		if err := m.LoadAdapter(only[0], buildTinyLoRAFixture(t, shape)); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.SetAdapter(m.ResidentAdapterLayersForTest(only[0])); err != nil {
+			t.Fatal(err)
+		}
+		seen, planned := measure()
+		t.Logf("%s: %d bytes with the adapter, %d without", only[0], seen, base)
+		if seen != planned || seen <= base {
+			t.Errorf("%s: the pass took %d bytes and the plan says %d (%d without an adapter)", only[0], seen, planned, base)
+		}
+	}
+	if err := a.SetAdapter(nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// buildLlamaTinyLoRAFixture writes a PEFT adapter for testdata/llama-tiny (hidden=64, qDim=64, kvDim=32, inter=128 —
+// testdata/llama-tiny/config.json), rank 4 / alpha 8 (scale 2), on every projection a resident applies, not just the subset
 // decoder/resident_adapter_seam_test.go's synthetic fixture targets.
 func buildLlamaTinyLoRAFixture(t *testing.T) string {
 	t.Helper()
-	const hidden, qDim, kvDim, inter, layers, r = 64, 64, 32, 128, 4, 4
+	return buildTinyLoRAFixture(t, tinyLoRA{hidden: 64, qDim: 64, kvDim: 32, inter: 128, layers: 4, rank: 4})
+}
+
+// tinyLoRA is the shape of an adapter buildTinyLoRAFixture writes: the base's widths, the rank, the projections it targets (all
+// seven when only is empty), and a factor on every delta (1 when gain is 0).
+type tinyLoRA struct {
+	hidden, qDim, kvDim, inter, layers, rank int
+	only                                     []string
+	gain                                     float32
+}
+
+// buildTinyLoRAFixture writes a PEFT adapter directory of shape f, at scale 2.
+func buildTinyLoRAFixture(t *testing.T, f tinyLoRA) string {
+	t.Helper()
 	fill := func(n, seed int) []float32 {
 		d := make([]float32, n)
 		for i := range d {
@@ -277,26 +552,30 @@ func buildLlamaTinyLoRAFixture(t *testing.T) string {
 	}
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "adapter_config.json"),
-		[]byte(`{"r":4,"lora_alpha":8}`), 0o644); err != nil {
+		fmt.Appendf(nil, `{"r":%d,"lora_alpha":%d}`, f.rank, 2*f.rank), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	at := map[string]loraStTensor{}
-	pfx := "base_model.model.model.layers."
-	itoa := func(i int) string {
-		return string(rune('0' + i))
-	}
-	for l := range layers {
+	for l := range f.layers {
 		add := func(mod string, inDim, outDim, seed int) {
-			at[pfx+itoa(l)+mod+".lora_A.weight"] = loraStTensor{[]int{r, inDim}, fill(r*inDim, seed)}
-			at[pfx+itoa(l)+mod+".lora_B.weight"] = loraStTensor{[]int{outDim, r}, fill(outDim*r, seed+1)}
+			if len(f.only) > 0 && !slices.Contains(f.only, mod[strings.LastIndex(mod, ".")+1:]) {
+				return
+			}
+			pfx := fmt.Sprintf("base_model.model.model.layers.%d%s", l, mod)
+			a := fill(f.rank*inDim, seed)
+			for i := range a {
+				a[i] *= cmp.Or(f.gain, 1)
+			}
+			at[pfx+".lora_A.weight"] = loraStTensor{[]int{f.rank, inDim}, a}
+			at[pfx+".lora_B.weight"] = loraStTensor{[]int{outDim, f.rank}, fill(outDim*f.rank, seed+1)}
 		}
-		add(".self_attn.q_proj", hidden, qDim, 100+l*10)
-		add(".self_attn.k_proj", hidden, kvDim, 200+l*10)
-		add(".self_attn.v_proj", hidden, kvDim, 300+l*10)
-		add(".self_attn.o_proj", qDim, hidden, 400+l*10)
-		add(".mlp.gate_proj", hidden, inter, 500+l*10)
-		add(".mlp.up_proj", hidden, inter, 600+l*10)
-		add(".mlp.down_proj", inter, hidden, 700+l*10)
+		add(".self_attn.q_proj", f.hidden, f.qDim, 100+l*10)
+		add(".self_attn.k_proj", f.hidden, f.kvDim, 200+l*10)
+		add(".self_attn.v_proj", f.hidden, f.kvDim, 300+l*10)
+		add(".self_attn.o_proj", f.qDim, f.hidden, 400+l*10)
+		add(".mlp.gate_proj", f.hidden, f.inter, 500+l*10)
+		add(".mlp.up_proj", f.hidden, f.inter, 600+l*10)
+		add(".mlp.down_proj", f.inter, f.hidden, 700+l*10)
 	}
 	writeAdapterSafetensors(t, filepath.Join(dir, "adapter_model.safetensors"), at)
 	return dir
