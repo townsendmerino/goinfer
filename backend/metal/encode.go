@@ -337,6 +337,16 @@ func (r *resident) canUseF16Lane(l int) bool {
 	return L.moe == nil && L.g4moe == nil && L.mla == nil && L.kda == nil && !L.recurrent() && !L.qGate && L.gRows == 0
 }
 
+// allF16Lane reports whether every layer runs the W4F16 lane.
+func (r *resident) allF16Lane() bool {
+	for l := range r.layers {
+		if !r.canUseF16Lane(l) {
+			return false
+		}
+	}
+	return len(r.layers) > 0
+}
+
 // checkActQuantHazard verifies at build time that a family carrying decoder.ActivationQuantHazard
 // runs either on the f32-activation q4k lane or with every layer on the f16-activation W4F16 lane.
 func (r *resident) checkActQuantHazard(archName string) error {

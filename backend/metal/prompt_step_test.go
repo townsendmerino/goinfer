@@ -26,8 +26,8 @@ func TestPrefillLast_stepRouteBitIdentical(t *testing.T) {
 		t.Fatalf("the resident has no step kernels (batchIneligible: %q)", r.batchIneligible())
 	}
 	floor := metalFastPrefillFloorFor(r.knobValue("GOINFER_METAL_FAST_PREFILL_FLOOR"))
-	if floor != 16 || metalStepPrefillCeiling != 32 {
-		t.Fatalf("fast-prefill floor %d, step bound %d; the cases below are laid out for 16 and 32 (A-P02)", floor, metalStepPrefillCeiling)
+	if floor != 16 || metalStepPrefillCeiling != 24 {
+		t.Fatalf("fast-prefill floor %d, step bound %d; the cases below are laid out for 16 and 24", floor, metalStepPrefillCeiling)
 	}
 	seed := uint32(24680)
 	rnd := func() int { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return int(seed % 20000) }
@@ -47,8 +47,8 @@ func TestPrefillLast_stepRouteBitIdentical(t *testing.T) {
 		start, n int
 		step     bool
 	}{
-		{0, 8, true}, {0, 9, true}, {0, 15, true}, {0, 20, true}, {0, 31, true}, {10, 21, true}, // ends below the step bound
-		{0, 32, false}, {0, 33, false}, {0, 63, false}, {24, 8, false}, {56, 8, false}, {100, 32, false}, // reaches it: the pass
+		{0, 8, true}, {0, 9, true}, {0, 15, true}, {0, 20, true}, {0, 23, true}, {10, 13, true}, // ends below the step bound
+		{0, 24, false}, {0, 31, false}, {0, 32, false}, {0, 63, false}, {16, 8, false}, {56, 8, false}, {100, 32, false}, // reaches it: the pass
 	}
 	for _, c := range cases {
 		if got := a.promptStepOK(c.n, c.start, floor); got != c.step {
@@ -127,7 +127,7 @@ func TestPrefillLast_stepRouteCancels(t *testing.T) {
 
 // TestPrefillLast_stepRouteNoHead is R-19's gate: the step route runs no head on
 // its pieces before the last (multiNoHead) and copies out only the last row of the last piece (multiLastRow). For
-// prompts of 9, 16, 20 and 31 tokens the last-row logits and every K/V element equal the route with every head run
+// prompts of 9, 16, 20 and 23 tokens the last-row logits and every K/V element equal the route with every head run
 // (stepPrefillAllHeads), and the head-less pieces were taken: ceil(n/8)-1 of them per prompt.
 func TestPrefillLast_stepRouteNoHead(t *testing.T) {
 	a := mc3PrefillResident(t, 2, 1024)
@@ -138,7 +138,7 @@ func TestPrefillLast_stepRouteNoHead(t *testing.T) {
 	defer func() { stepPrefillAllHeads = false }()
 	seed := uint32(13579)
 	rnd := func() int { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return int(seed % 20000) }
-	for _, n := range []int{9, 16, 20, 31} {
+	for _, n := range []int{9, 16, 20, metalStepPrefillCeiling - 1} {
 		embs := make([][]float32, n)
 		for i := range embs {
 			embs[i] = mc3Emb(r, rnd())

@@ -237,3 +237,117 @@ func TestSpecNgram_copyOnStepVerify(t *testing.T) {
 		t.Errorf("spec drafted %d tokens over %d rounds for %d tokens: the step verify did not draft on a copy prompt", st.Drafted, st.Rounds, len(spec))
 	}
 }
+
+// replayDrafter proposes the tokens of want, the ids expected after a prompt of n tokens, with every fifth one wrong, so rounds
+// both accept and reject.
+type replayDrafter struct {
+	n    int
+	want []int
+}
+
+func (d replayDrafter) Draft(ctx []int, k int) []int {
+	i := len(ctx) - d.n
+	if i < 0 || i >= len(d.want) {
+		return nil
+	}
+	out := slices.Clone(d.want[i:min(i+k, len(d.want))])
+	for j := range out {
+		if (i+j)%5 == 4 {
+			out[j]++
+		}
+	}
+	return out
+}
+
+// TestNgramSpec_plainDecodePastTheDepthFloor: greedy n-gram speculation past attnFADepthFloor, where plain decode runs attention_fa,
+// gives plain decode's ids and leaves its K/V.
+func TestNgramSpec_plainDecodePastTheDepthFloor(t *testing.T) {
+	if _, err := CreateSystemDefaultDevice(); err != nil {
+		t.Skipf("no metal device: %v", err)
+	}
+	m, err := decoder.Load(writeMC3FixtureGeom(t, 4096, 12, 2, 128), decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 2048, ResidentKVSlots: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	a, ok := m.ResidentForwardForTest().(*metalResident)
+	if !ok {
+		t.Fatalf("not resident: %s", m.ResidentDecline())
+	}
+	r := a.r
+	const maxTok = 48
+	prompt := make([]int, attnFADepthFloor-16) // decode crosses the floor
+	for i := range prompt {
+		prompt[i] = (i%40*37 + 5) % r.V
+	}
+	run := func(draft decoder.Drafter) (ids []int, kv [][]uint16, g *decoder.Generation) {
+		var ch <-chan int
+		if draft != nil {
+			if ch, g, err = m.GenerateNgramSpeculativeAdaptive(context.Background(), prompt, maxTok, draft,
+				&decoder.AdaptiveDepth{MaxDraft: 8}, decoder.SamplingParams{}); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			ch, g = m.Generate(context.Background(), prompt, maxTok, decoder.SamplingParams{})
+		}
+		for id := range ch {
+			ids = append(ids, id)
+		}
+		if g.Err() != nil {
+			t.Fatal(g.Err())
+		}
+		n := len(prompt) + len(ids) - 1
+		for l := range r.layers {
+			d := r.layers[l].geom.kvDim
+			o := r.kvHostOff(l, 2)
+			kv = append(kv, slices.Clone(r.kc[l].U16s()[o:o+n*d]), slices.Clone(r.vc[l].U16s()[o:o+n*d]))
+		}
+		return ids, kv, g
+	}
+	run(nil) // fills the cache, so both compared arms reuse the prompt
+	plain, kvPlain, gp := run(nil)
+	spec, kvSpec, gs := run(replayDrafter{len(prompt), plain})
+	if len(plain) != maxTok || gp.PrefillReused != gs.PrefillReused || gp.PrefillReused == 0 {
+		t.Fatalf("plain gave %d tokens, reused %d; spec reused %d", len(plain), gp.PrefillReused, gs.PrefillReused)
+	}
+	if !slices.Equal(plain, spec) {
+		t.Errorf("speculation gave %v, plain decode %v", spec, plain)
+	}
+	differ, total := 0, 0
+	for i := range kvPlain {
+		total += len(kvPlain[i])
+		for j := range min(len(kvPlain[i]), len(kvSpec[i])) {
+			if kvPlain[i][j] != kvSpec[i][j] {
+				differ++
+			}
+		}
+	}
+	if differ != 0 {
+		t.Errorf("%d of %d K/V elements differ from plain decode's", differ, total)
+	}
+	if st := gs.Spec; st.Accepted < maxTok/3 || st.Accepted == st.Drafted {
+		t.Errorf("drafted %d, accepted %d over %d rounds: want rounds that accept and rounds that reject", st.Drafted, st.Accepted, st.Rounds)
+	}
+}
+
+// TestVerifyCost_followsTheLane: the cost curve is the running lane's, and one entry a row up to a full step and the piece after it.
+func TestVerifyCost_followsTheLane(t *testing.T) {
+	for lane, want := range map[string][]float64{"": stepVerifyCostW4F16, "w4a8": stepVerifyCost} {
+		t.Setenv("GOINFER_METAL_DECODE_LANE", lane)
+		r := shallowFixture(t, 12, 2, 128, 2)
+		a := &metalResident{r: r, hidden: r.H}
+		if got := a.VerifyCost(); !slices.Equal(got, want) || len(got) != batchMaxSeqs+2 {
+			t.Errorf("lane %q: VerifyCost %v, want %v", lane, got, want)
+		}
+		if !a.ArgmaxVerifyIsDecode() {
+			t.Errorf("lane %q: the step verify is not reported as decode's", lane)
+		}
+		if !slices.IsSorted(want) {
+			t.Errorf("lane %q: a cost curve that falls: %v", lane, want)
+		}
+	}
+	one := shallowFixture(t, 12, 2, 128, 1)
+	if (&metalResident{r: one, hidden: one.H}).ArgmaxVerifyIsDecode() {
+		t.Error("a one-slot resident has no step verify, yet it is reported as decode's")
+	}
+}
