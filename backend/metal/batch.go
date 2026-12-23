@@ -24,7 +24,7 @@ import (
 // command buffer, each sequence on its own resident KV slot at its own position, and every logit bit-identical to
 // production's single-token forward on that sequence (TestMC3Step_bitIdentical). Per-row work runs production's own
 // kernels, per sequence: norm + int8 quantisation, RoPE, the KV store into that sequence's slot, attention over that slot
-// (attention_fa at or above attnFADepthFloor, as a single-token step would plan it), ctx quantisation, SwiGLU +
+// (attention_fa at or above attnFADepthFloor, attention_shallow below it, as a single-token step would plan it), ctx quantisation, SwiGLU +
 // quantisation, the final norm. The five matmuls run once for all sequences on the matrix units and must reproduce
 // production's arithmetic, so do not reorder their accumulation: the W4A8 projections (mc3_bt, mc3_btd) sum each 32-k
 // group exactly in the f32 fragment, accumulate per lane residue in the decode GEMV's lane order and reduce by simd_sum's

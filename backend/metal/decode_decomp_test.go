@@ -122,7 +122,7 @@ func TestMetalDecodeDecomp(t *testing.T) {
 		pipes []*Pipeline
 	}
 	cats := []cat{
-		{"attention", []*Pipeline{&r.pAttn, &r.pAttnFA, &r.pAttnFACombine}},
+		{"attention", []*Pipeline{&r.pAttn, &r.pAttnFA, &r.pAttnFACombine, &r.pAttnShallow[0], &r.pAttnShallow[1]}},
 		// each GEMV category no-ops both its shipped kernel and its R18 rows kernel (resident.gemvRows picks one)
 		{"GEMV qkv (+bias)", []*Pipeline{&r.pSABias, &r.pSABiasRows}},
 		{"GEMV o (+residual)", []*Pipeline{&r.pSAResid, &r.pSAResidRows}},

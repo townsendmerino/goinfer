@@ -333,7 +333,7 @@ type resident struct {
 	mlaState
 	specState
 
-	exactAttnDepth atomic.Int32 // non-zero while exact-attention scope suppresses split-KV attention_fa
+	exactAttnDepth atomic.Int32 // non-zero while an exact-attention scope holds off attention_fa (attention_shallow stays: canUseAttnShallowAt)
 
 	// Model geometry and feature flags.
 	H, nL, nH, I, V     int

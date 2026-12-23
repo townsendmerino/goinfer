@@ -32,3 +32,31 @@ for the registered cells, which stay missing until their references exist.
 **Seen before this registration.** A prototype of the same algorithm read closer to float64 than the exact kernel on the 1.5B, and
 it was faster per token in interleaved pairs. The shipped source has been compared with float64 on synthetic inputs only. No
 end-to-end KL of either has been computed.
+
+## Results, 2026-12-23
+
+Apple M1 Pro, 16 GB, macOS; checkpoints on the internal SSD; tests built from the registering commit.
+
+**P1, kernel error vs float64** (per-head relative L2, pooled over depths 128, 512 and 900; 10 prompts; capture sanity 100% bit-identical)
+
+| model | exact median | shallow median | exact p99 | shallow p99 | verdict |
+|---|---|---|---|---|---|
+| Qwen2.5-Coder 1.5B (hd 128, G 6) | 3.523e-07 | 1.616e-07 | 3.772e-06 | 2.218e-06 | PASS |
+| Qwen2.5-Coder 0.5B (hd 64, G 7) | 3.076e-07 | 1.605e-07 | 6.431e-06 | 3.436e-06 | PASS |
+| Qwen2.5 7B (hd 128, G 7) | | | | | **missing**: the checkpoint is not on this machine |
+
+**P2, end to end** (640 positions a cell)
+
+| cell | KL exact | KL shallow | ratio | `exact-null` ratio | critA, critB, ceiling | verdict |
+|---|---|---|---|---|---|---|
+| 0.5B, K = 900 | 0.1357 | 0.1357 | 1.0000 | 0.9997 | hold | PASSES |
+| 0.5B, K = 256 | 0.2989 | 0.2986 | 0.9991 | 0.9990 | hold | **VOID**: prompt 4's seed-row KL is 3.46 |
+| 1.5B, K = 256 and K = 900 | | | | | | **missing**: no references |
+
+- **The void cell.** The seed-row check stands in for a prompt identity check. Every reference's sidecar records its prompt's hash,
+  and all 20 match the prompts scored, so the 0.5B is far from its reference on that row rather than scored against another text.
+  The row comes from the prefill, which both arms share. The cell is still void under the rule registered above.
+- **The additional set A cells did not run.** The set A files on this machine hold the prompt-final row only, with no continuation
+  to score.
+
+**Verdict: incomplete.** Everything that could be graded passes; the 1.5B's end-to-end cells and the 7B's kernel error are missing.

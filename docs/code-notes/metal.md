@@ -696,6 +696,24 @@ S=1 as R2's own Build text first proposed ("S=1 below a measured crossover") —
 speed probe surfaced, recorded here rather than silently overriding the brief's own text.
 ```
 
+## attention_shallow
+
+Decode's kernel below `attnFADepthFloor` for head dims 64 and 128 (`backend/metal/attn_shallow.go`,
+`backend/metal/kernels/decode_attention_shallow.metal`).
+
+- **Shape.** One threadgroup of 1,024 threads per query head: 32 simdgroups, each walking every 32nd key with a running softmax,
+  then a merge of the 32 partial results. The per-query-head `attention` kernel runs 128 threads per head and stores its scores in
+  threadgroup memory before a second pass over V; this one reads K and V once per key and stores no scores. `attention_fa` shares
+  one K/V read across a KV head's query group instead, which pays only at depth, so the two meet at the floor.
+- **It is on inside an exact-attention scope.** A speculative generation holds `EnterExactAttention` for its whole run, and that
+  scope exists so that a verified position scores exactly as a decoded one. `attention_fa` cannot run in the verify passes, so the
+  scope turns it off; `attention_shallow` runs in all of them (single-token decode, the batched step, `ForwardBatch`,
+  `forwardVerifyArgmax`), so it stays. A path that skipped it would make speculation disagree with plain decode below the floor
+  (`TestAttnShallow_pathsAgree`).
+- **The running maximum starts at `-FLT_MAX`, not `-INFINITY`.** The library compiles with fast math, which may assume no
+  infinities, and a simdgroup that holds no key (fewer than 32 keys) keeps its starting value.
+- **Fidelity.** Not bit-identical to `attention`: `docs/measurements/metal-attention-shallow-PREREGISTERED.md`.
+
 ## gemvExtOn
 
 Moved from `backend/metal/model.go` (the comment above `gemvExtOn`) on 2026-10-09.

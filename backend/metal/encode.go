@@ -374,10 +374,9 @@ const attnFACoreCount = 14
 // cap never binds above attnFADepthFloor.
 const attnFABlkSplit = 16
 
-// attnFADepthFloor is where attention_fa takes over from the shipped kernel: 1024 keys.
-// Below it the two kernels were level. S=1 (no split) is not a
-// shallow-depth fallback within attention_fa: it measured uniformly worse than the shipped kernel at every depth, so
-// below the floor canUseAttnFA declines entirely and the shipped kernel runs.
+// attnFADepthFloor is where attention_fa takes over: 1024 keys. Below it canUseAttnFA declines entirely, and attention_shallow
+// runs where canUseAttnShallowAt admits the layer, the per-query-head `attention` kernel elsewhere. S=1 (no split) is not a
+// shallow-depth fallback within attention_fa: it measured uniformly worse than `attention` at every depth.
 // A revert to 1536 on the evidence of TestSpecNgram_copyOnStepVerify was a test artifact (its spec arm reused the
 // cache while the cold plain arm prefilled it, and the f16 prefill is not bit-identical to decode). Before moving the
 // floor, read docs/code-notes/metal.md#attnFADepthFloor.

@@ -201,8 +201,8 @@ func writeRowsAttnKernels(b *strings.Builder) {
 			"    uint pos = pos_rows[mc3_row]; device const uint* kt = kt_all + tabOff[mc3_row];"))
 	b.WriteString("\n")
 
-	// attention (the shipped per-head kernel, below attnFADepthFloor): M rows of nH threadgroups, row j serving batch row
-	// rowmap[j] (the rows whose attention plan is this kernel; rows at attention_fa depth keep their own dispatch); each
+	// attention (the per-head kernel, for rows on neither attention_fa nor attention_shallow): M rows of nH threadgroups, row j
+	// serving batch row rowmap[j] (the rows whose attention plan is this kernel); each
 	// reads its own q (a row of the fused qkv buffer: nH*hd + 2*nKV*hd floats), its own slot's K/V at its own key
 	// count through its own table, and writes its own row of ctx (nH*hd floats).
 	b.WriteString(edit(extractKernel(allKernels, "attention"),

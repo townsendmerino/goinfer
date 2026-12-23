@@ -184,8 +184,8 @@ func (r *resident) ensureSpecFwdScratch(n, nTaps int) (sf *specFwdScratch, err e
 	return sf, nil
 }
 
-// EnterExactAttention suppresses split-KV flash decode attention while the scope is active so
-// plain decode and speculative verification share identical attention numerics.
+// EnterExactAttention suppresses split-KV flash decode attention (attention_fa) while the scope is active so
+// plain decode and speculative verification share identical attention numerics. attention_shallow stays on: verify runs it too.
 func (a *metalResident) EnterExactAttention() func() {
 	if a.r == nil {
 		return func() {}
