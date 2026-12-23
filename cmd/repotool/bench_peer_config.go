@@ -178,11 +178,12 @@ func (c *bpConfig) ports() bpPorts {
 		Llamacpp: cmp.Or(c.Ports.Llamacpp, bpLPort), Mlx: cmp.Or(c.Ports.Mlx, bpMPort)}
 }
 
-// bpProbes are the machine readings a cell takes. A nil field reads the machine the harness runs on.
+// bpProbes are the machine readings a session and its cells take. A nil field reads the machine the harness runs on.
 type bpProbes struct {
 	Swap    func() *bpSwapWatch
 	Mem     func(backend string) bpMemSource
 	Machine func() map[string]any
+	GPUApps func() []string // the compute processes holding the GPU, one entry each
 }
 
 // swapWatch watches system swap over one cell. Under process scope it only records: bpApplyCellEndCheck decides from the
@@ -203,6 +204,13 @@ func (c *bpConfig) memSource(backend string) bpMemSource {
 		return c.Probes.Mem(backend)
 	}
 	return bpHostMemSource(backend)
+}
+
+func (c *bpConfig) gpuComputeApps() []string {
+	if c.Probes.GPUApps != nil {
+		return c.Probes.GPUApps()
+	}
+	return bpGPUComputeApps()
 }
 
 // bpFlags are the settings both peer harnesses take as flags rather than from the environment.

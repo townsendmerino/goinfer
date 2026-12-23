@@ -197,7 +197,7 @@ func bpFreePorts(t *testing.T) bpPorts {
 }
 
 // bpFakeConfig is a harness configuration whose every engine is a fake, on free ports, with a swap reading that never
-// moves and the real per-process memory reader of the machine the test runs on.
+// moves, a GPU no process holds, and the real per-process memory reader of the machine the test runs on.
 func bpFakeConfig(t *testing.T, log string, goinferEnv ...string) *bpConfig {
 	t.Helper()
 	dir := t.TempDir()
@@ -226,9 +226,12 @@ func bpFakeConfig(t *testing.T, log string, goinferEnv ...string) *bpConfig {
 		ServeLogDir:  filepath.Join(dir, "serve-logs"),
 		FitNeed:      map[string]int{},
 		Ports:        bpFreePorts(t),
-		Probes: bpProbes{Swap: func() *bpSwapWatch {
-			return newBPSwapWatch(func() *float64 { return &zero }, func() (*float64, *float64) { return &zero, &zero }, map[string]string{})
-		}},
+		Probes: bpProbes{
+			Swap: func() *bpSwapWatch {
+				return newBPSwapWatch(func() *float64 { return &zero }, func() (*float64, *float64) { return &zero, &zero }, map[string]string{})
+			},
+			GPUApps: func() []string { return nil },
+		},
 	}
 }
 

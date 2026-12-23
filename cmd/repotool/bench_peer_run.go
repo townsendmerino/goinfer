@@ -285,7 +285,7 @@ func bpPreflight(
 		readAvail = func() *float64 { a, _ := vrHostmemMB(); return a }
 	}
 	if gpuApps == nil {
-		gpuApps = bpGPUComputeApps
+		gpuApps = cfg.gpuComputeApps
 	}
 	if sleepFn == nil {
 		sleepFn = time.Sleep
@@ -411,7 +411,7 @@ func bpProvenance(cfg *bpConfig, repo string) map[string]any {
 		"gpu":                       bpGPUState(),
 		"cpu_count":                 runtime.NumCPU(),
 		"loadavg_at_start":          vrReadLoadAvg(),
-		"gpu_compute_apps_at_start": bpGPUComputeApps(),
+		"gpu_compute_apps_at_start": cfg.gpuComputeApps(),
 		"sampling":                  "sent explicitly per cell; see each record's `sent`",
 		"deep_ctx":                  cfg.DeepCtx,
 		"ctx_pin":                   cfg.CtxPin,
