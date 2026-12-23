@@ -20,7 +20,7 @@ type MetalDirectBytes struct {
 
 // offMetalQ4KLane are the features whose models Metal's q4k lane declines (backend/metal's q4kLaneShapeOK): such a load
 // decodes on the CPU, so nothing is copied for it.
-var offMetalQ4KLane = []darch.ResidentFeature{darch.FeatQKNorm, darch.FeatQKNormWhole, darch.FeatSandwichNorm, darch.FeatPostOnlyNorm,
+var offMetalQ4KLane = []darch.ResidentFeature{darch.FeatQKNormWhole, darch.FeatSandwichNorm, darch.FeatPostOnlyNorm,
 	darch.FeatParallelBlock, darch.FeatOutBias, darch.FeatLayerNorm, darch.FeatLearnedPos, darch.FeatMoE, darch.FeatMLA,
 	darch.FeatAttnSink, darch.FeatSSM, darch.FeatDeltaNet, darch.FeatShortConv, darch.FeatKDA, darch.FeatGemma4EModel,
 	darch.FeatInkling2, darch.FeatQwen4}
