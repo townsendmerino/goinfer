@@ -368,6 +368,9 @@ type RuntimeSubsystem interface {
 	VerifyCost() []float64
 	DecodeVerifyDivergence() error
 	EnterExactAttention() (leave func())
+	// ArgmaxVerifyIsDecode reports that PrefillLastNArgmax runs each row with the kernels a single-token step runs at that row's depth, so
+	// a generation that verifies only through it equals plain decode without EnterExactAttention.
+	ArgmaxVerifyIsDecode() bool
 
 	// SeedArgmaxAvailable is an OPTIONAL narrowing of PrefillLastNArgmax for the prompt seed, the one place the loop asks for M rows of argmax
 	// and reads exactly one of them. Without it the seed materialises the batched logits (M x vocab: gigabytes on a large-vocab target at

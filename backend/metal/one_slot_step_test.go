@@ -99,14 +99,14 @@ func oneSlotFixture(t *testing.T) *metalResident {
 
 // TestOneSlotStep_prefillBitIdentical: on one slot, a prompt prefilled on the step leaves the last row's logits and every K/V
 // byte of its positions bit-identical to production decode run token by token, and the next decoded token's logits agree
-// too. Prompts of 2 to 31 tokens go through PrefillLast's step route; on this lane 32 and up go to the f16 pass, so 32 to 64
-// call the step itself.
+// too. Prompts under metalStepPrefillCeiling go through PrefillLast's step route; longer ones go to the f16 pass, so those call the step
+// itself.
 func TestOneSlotStep_prefillBitIdentical(t *testing.T) {
 	a := oneSlotFixture(t)
 	for _, c := range []struct {
 		n     int
 		route bool
-	}{{2, true}, {3, true}, {5, true}, {8, true}, {9, true}, {16, true}, {17, true}, {31, true}, {32, false}, {48, false}, {64, false}} {
+	}{{2, true}, {3, true}, {5, true}, {8, true}, {9, true}, {16, true}, {17, true}, {metalStepPrefillCeiling - 1, true}, {31, false}, {32, false}, {48, false}, {64, false}} {
 		embs, cont := oneSlotEmbs(a.r, uint32(1000+c.n), c.n)
 		lg, kv, cg := oneSlotStepDiff(t, a, embs, cont, c.route)
 		if lg != 0 || kv != 0 || cg != 0 {
@@ -116,17 +116,17 @@ func TestOneSlotStep_prefillBitIdentical(t *testing.T) {
 	}
 }
 
-// TestOneSlotStep_q4kLaneBitIdentical is the same check on the q4k lane: prompts of 2 to 31 tokens through PrefillLast's step
-// route, and 32 to 64, which take the f16 pass there, through the step itself. It needs the Qwen2.5-Coder-0.5B q4_k_m file and
+// TestOneSlotStep_q4kLaneBitIdentical is the same check on the q4k lane: prompts under metalStepPrefillCeilingW8Q4K through
+// PrefillLast's step route, and longer ones, which take the f16 pass there, through the step itself. It needs the Qwen2.5-Coder-0.5B q4_k_m file and
 // skips without it.
 func TestOneSlotStep_q4kLaneBitIdentical(t *testing.T) {
 	a := q4kStepResident(t, 1, 1024)
 	if len(a.r.kvSlotBufs) != 1 || a.VerifyCost() != nil {
 		t.Fatalf("q4k one slot: %d slot buffers, verify cost %v", len(a.r.kvSlotBufs), a.VerifyCost())
 	}
-	for _, n := range []int{2, 3, 8, 9, 17, 31, 32, 48, 64} {
+	for _, n := range []int{2, 3, 8, 9, 17, metalStepPrefillCeilingW8Q4K - 1, 32, 48, 64} {
 		embs, cont := oneSlotEmbs(a.r, uint32(2000+n), n)
-		lg, kv, cg := oneSlotStepDiff(t, a, embs, cont, n < 32)
+		lg, kv, cg := oneSlotStepDiff(t, a, embs, cont, n < metalStepPrefillCeilingW8Q4K)
 		if lg != 0 || kv != 0 || cg != 0 {
 			t.Errorf("q4k, %d tokens: %d last-row logits, %d K/V elements, %d continuation logits differ from sequential", n, lg, kv, cg)
 		}

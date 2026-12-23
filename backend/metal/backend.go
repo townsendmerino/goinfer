@@ -689,9 +689,14 @@ const metalFastPrefillFloor = 16
 
 // metalStepPrefillCeiling bounds the batched step's range: a resident with the step runs a prompt that ends below this many
 // tokens as exact decode rows on it rather than the pass. The step is bit-identical to the sequential loop and the pass
-// is not, so it keeps every length where it is not slower (the step is faster at K = 16, the pass at K = 32, on both measured
-// models).
-const metalStepPrefillCeiling = 32
+// is not, so it keeps the lengths up to where the pass is faster on every measured model
+// (docs/code-notes/metal.md#metalStepPrefillCeiling).
+const metalStepPrefillCeiling = 24
+
+// metalStepPrefillCeilingW8Q4K is that bound on the q4k, int8 and int4mix lanes. The pass is faster than their step below it too, but its
+// fidelity gate at 16 to 64 tokens ran on int4 only; lowering this needs that gate on the lane
+// (docs/code-notes/metal.md#metalStepPrefillCeiling).
+const metalStepPrefillCeilingW8Q4K = 32
 
 // metalFastPrefillEnabled reports whether the batched f16-MMA prefill is selected. Default on above metalFastPrefillFloor
 // (TestPrefillGateVsReference, docs/measurements/metal-prefill-floor-2026-09-20.md); GOINFER_METAL_FAST_PREFILL=0/false/off or

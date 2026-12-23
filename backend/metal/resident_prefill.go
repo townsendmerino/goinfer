@@ -646,5 +646,5 @@ func (a *metalResident) PrefillTailExact() bool { return true }
 // inStepRange: a prompt of promptLen tokens is in the range the batched step takes on this resident (promptStepOK's
 // length test, without its two-row minimum).
 func (a *metalResident) inStepRange(promptLen, floor int) bool {
-	return !a.r.promptStepOff && a.stepPrefill() && floor > 0 && promptLen < max(floor, metalStepPrefillCeiling)
+	return !a.r.promptStepOff && a.stepPrefill() && floor > 0 && promptLen < a.stepPrefillBound(floor)
 }

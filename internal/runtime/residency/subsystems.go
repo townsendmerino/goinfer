@@ -189,6 +189,7 @@ func (NoopRuntime) VerifyPathInfo() (bool, string, bool) { return false, "", fal
 func (NoopRuntime) VerifyCost() []float64                { return nil }
 func (NoopRuntime) DecodeVerifyDivergence() error        { return nil }
 func (NoopRuntime) EnterExactAttention() func()          { return noopLeave }
+func (NoopRuntime) ArgmaxVerifyIsDecode() bool           { return false }
 func (NoopRuntime) SeedArgmaxAvailable() bool            { return false }
 func (NoopRuntime) PrefillSeedArgmax([][]float32, int) (int, error) {
 	return 0, errSubsystemUnavailable

@@ -94,6 +94,29 @@ conservative end of TestMC3Verify_rowCost on the M1 Pro (the 7B at depth 2048, t
 interpolated; 9 rows are an 8-row step plus one Forward. docs/tasks/parked/task-concurrency-2026-09.md, MC4.
 ```
 
+## stepVerifyCostW4F16
+
+The same curve on the W4F16 lane, where a step reads the weights once for up to 4 rows (`backend/metal/batch.go:stepVerifyCostW4F16`).
+Wall time of `PrefillLastNArgmax` over a single token's `Forward` and argmax, medians of 10 rotated repetitions, Apple M1 Pro, 16 GB,
+2026-12-23, Qwen2.5-Coder int4. The table takes the dearest cell of each column.
+
+| model, depth | token, ms | 2 rows | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|
+| 1.5B, 128 | 7.94 | 1.13 | 1.26 | 1.54 | 1.99 | 2.28 | 2.42 | 2.63 | 3.66 |
+| 1.5B, 512 | 8.17 | 1.16 | 1.30 | 1.59 | 2.05 | 2.34 | 2.50 | 2.69 | 3.73 |
+| 1.5B, 960 | 8.49 | 1.24 | 1.41 | 1.72 | 2.22 | 2.54 | 2.72 | 2.97 | 4.00 |
+| 1.5B, 2048 | 9.45 | 1.23 | 1.47 | 1.83 | 2.28 | 2.55 | 2.80 | 3.06 | 4.10 |
+| 0.5B, 128 | 4.04 | 1.20 | 1.34 | 1.53 | 2.03 | 2.21 | 2.34 | 2.42 | 3.47 |
+| 0.5B, 512 | 4.26 | 1.20 | 1.37 | 1.56 | 2.04 | 2.23 | 2.38 | 2.45 | 3.51 |
+| 0.5B, 960 | 4.47 | 1.21 | 1.38 | 1.62 | 2.07 | 2.28 | 2.43 | 2.52 | 3.59 |
+| 0.5B, 2048 | 5.49 | 1.18 | 1.38 | 1.61 | 2.02 | 2.26 | 2.44 | 2.58 | 3.69 |
+
+Whole generations of up to 160 tokens on seven prompts, the measured table against W4A8's on the W4F16 lane, 6 interleaved pairs each, on
+the 1.5B and the 0.5B: 1.26x and 1.22x on a code edit, 1.39x and 1.56x on an edit of 1,871 tokens, 1.15x and 1.03x on new code, 1.14x and
+1.00x on a summary of 1,901 tokens, 1.01x on an open question, 0.99x on a copy, and 0.97x and 0.92x on a summary of 635 tokens. The
+measured table drafts a little shorter where the older one drafted the full 8 rows, which costs a round or two on a long copy. Every
+generation gave plain decode's tokens.
+
 ## promptStepMaxAboveFloor
 
 Moved from `backend/metal/batch.go` (the comment above `promptStepMaxAboveFloor`) on 2026-10-09.
@@ -705,11 +728,13 @@ Decode's kernel below `attnFADepthFloor` for head dims 64 and 128 (`backend/meta
   then a merge of the 32 partial results. The per-query-head `attention` kernel runs 128 threads per head and stores its scores in
   threadgroup memory before a second pass over V; this one reads K and V once per key and stores no scores. `attention_fa` shares
   one K/V read across a KV head's query group instead, which pays only at depth, so the two meet at the floor.
-- **It is on inside an exact-attention scope.** A speculative generation holds `EnterExactAttention` for its whole run, and that
-  scope exists so that a verified position scores exactly as a decoded one. `attention_fa` cannot run in the verify passes, so the
-  scope turns it off; `attention_shallow` runs in all of them (single-token decode, the batched step, `ForwardBatch`,
-  `forwardVerifyArgmax`), so it stays. A path that skipped it would make speculation disagree with plain decode below the floor
-  (`TestAttnShallow_pathsAgree`).
+- **It is on inside an exact-attention scope.** A two-model, block-drafting, sampled or traced speculative generation holds
+  `EnterExactAttention` for its whole run, and that scope exists so that a verified position scores exactly as a decoded one.
+  `ForwardBatch` and `forwardVerifyArgmax` never run `attention_fa`, so the scope turns it off for single tokens too;
+  `attention_shallow` runs in every pass, so it stays. A path that skipped it would make speculation disagree with plain decode below
+  the floor (`TestAttnShallow_pathsAgree`). Greedy n-gram speculation holds no scope: it verifies on the batched step, which plans each row as a single token at
+  that depth, `attention_fa` included (`backend/metal/batch.go:metalResident.ArgmaxVerifyIsDecode`), so it equals plain decode at
+  every depth (`TestNgramSpec_plainDecodePastTheDepthFloor`).
 - **The running maximum starts at `-FLT_MAX`, not `-INFINITY`.** The library compiles with fast math, which may assume no
   infinities, and a simdgroup that holds no key (fewer than 32 keys) keeps its starting value.
 - **Fidelity.** Not bit-identical to `attention`: `docs/measurements/metal-attention-shallow-PREREGISTERED.md`.
@@ -1940,16 +1965,36 @@ below metalStepPrefillCeiling instead (promptStepOK).
 
 ## metalStepPrefillCeiling
 
-Moved from `backend/metal/backend.go` (the comment above `metalStepPrefillCeiling`) on 2026-10-09.
+A resident with the batched step runs a prompt that ends below this many tokens as exact decode rows on the step rather than on the
+batched pass. The step is bit-identical to the sequential loop and the pass is not, so the step keeps every length where the pass is not
+clearly faster. The pass itself is graded down to 16 tokens (`metalFastPrefillFloor`).
 
-```text
-metalStepPrefillCeiling (A-P02's step bound): a resident with the batched step runs a prompt that ends below this many
-tokens as exact decode rows on the step (E-P01) rather than the pass. The step is bit-identical to the sequential
-loop and the pass is not, so it keeps every length where it is not slower: the 1.5B measured step / pass 0.755 at
-K = 16 (the step faster in 7 of 7 reps) and 1.485 at K = 32 (the pass faster in 7 of 7), the 7B 0.627 and 1.243.
-Held at 64 for a morning (2026-10-04) on what was read as an MC3 identity defect and was a warm prompt taking a
-different route from the cold one (fixed: decoder.PrefillTailExact); released to the graded 32 the same day.
-```
+Whole call, step over pass, medians of 10 interleaved pairs, Apple M1 Pro, 16 GB, 2026-12-23, Qwen2.5-Coder int4. Above 1 the pass is
+faster. At 24 tokens it won 10 of 10 pairs on the W4F16 lane, the default, and lost all 10 by 0.7% on W4A8; from 25 it won every pair.
+
+| tokens | 1.5B, W4F16 | 0.5B, W4F16 | 1.5B, W4A8 |
+|---|---|---|---|
+| 16 | 1.10 | 1.19 | 1.02 |
+| 17 | 0.84 | 0.95 | 0.84 |
+| 20 | 0.91 | 1.04 | 0.98 |
+| 24 | 1.07 | 1.18 | 0.99 |
+| 28 | 1.26 | 1.40 | 1.30 |
+| 31 | 1.38 | 1.52 | 1.30 |
+
+The step pays for whole pieces of 8 rows and the pass for whole tiles of 16 or 32, so the ratio moves in stairs: the pass wins at exactly
+16 tokens and loses again from 17. One bound at 24 keeps the exact path for the lengths in between.
+
+The q4k, int8 and int4mix lanes keep 32 (`metalStepPrefillCeilingW8Q4K`). Their step costs more, so the pass is well ahead at every length
+from 17, but the pass's fidelity gate at 16 to 64 tokens ran on int4 only. Same machine, day and method, 10 of 10 pairs in every cell;
+int4mix was not timed.
+
+| tokens | 0.5B, q4k | 1.5B, q4k | 0.5B, int8 | 1.5B, int8 |
+|---|---|---|---|---|
+| 17 | 1.94 | 2.56 | 1.95 | 2.16 |
+| 20 | 2.12 | 2.96 | 2.18 | 2.48 |
+| 24 | 2.56 | 3.48 | 2.51 | 2.88 |
+| 28 | 2.97 | 4.11 | 2.99 | 3.41 |
+| 31 | 3.27 | 4.51 | 3.23 | 3.71 |
 
 ## metalFastPrefillEnabled
 
