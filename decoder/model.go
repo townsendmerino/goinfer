@@ -2,14 +2,10 @@ package decoder
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
-	"github.com/townsendmerino/goinfer/internal/runtime/loraload"
-	"github.com/townsendmerino/goinfer/internal/runtime/residency"
-	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,14 +14,17 @@ import (
 	"time"
 	"unsafe"
 
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/cost"
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvsnap"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
+	"github.com/townsendmerino/goinfer/internal/runtime/loraload"
 	"github.com/townsendmerino/goinfer/internal/runtime/normact"
-
-	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/internal/runtime/residency"
+	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
 )
 
 // decodeTiming env-gates per-component decode timing (GOINFER_DECODE_TIMING=1) so
@@ -477,12 +476,11 @@ func modelFromOptions(w *darch.Weights, be Backend, opts Options) *Model {
 func Load(dir string, opts Options) (*Model, error) {
 	loadCalls.Add(1)
 	ensureCPUSelfTest() // once per process, before any kernel runs concurrently: a CPU kernel tier that disagrees with its reference is stepped down, not trusted
-	// The head resolves before the sidecar is chosen: its cache key carries the head.
+	// The head and native-expert defaults resolve before the sidecar is chosen: the sidecar cache key carries the head,
+	// and NativeExpertsDefault must clear on non-native checkpoints so DefaultOptions takes the .giw sidecar route.
 	opts = resolveEmbedInt4(dir, opts.withAutoBackend())
-	if p, err := sidecarRoute(dir, opts); err != nil {
-		return nil, err
-	} else {
-		dir = p
+	if opts.RequireBackend && opts.BackendAuto && opts.Backend == "cpu" {
+		return nil, autoRequireBackendErr()
 	}
 	// Options.ExactPrefill is recorded on the Model (in its opts, set by modelFromOptions before withResidency, because
 	// CUDA reads it while building its resident) and consulted by each backend's fast-prefill switch alongside its env var. It is
@@ -499,12 +497,17 @@ func Load(dir string, opts Options) (*Model, error) {
 	if be == nil {
 		return nil, beErr
 	}
-
-	// A prequant bundle (.giw) aliases its weights straight out of the file (loadGIW).
 	if err := resolveNativeExperts(dir, &opts); err != nil {
 		closeBackend(be)
 		return nil, err
 	}
+	if p, err := sidecarRoute(dir, opts); err != nil {
+		closeBackend(be)
+		return nil, err
+	} else {
+		dir = p
+	}
+	// A prequant bundle (.giw) aliases its weights straight out of the file (loadGIW).
 	if strings.HasSuffix(dir, ".giw") {
 		return loadGIW(dir, opts, be, beErr, ctxFromCaller)
 	}
@@ -589,23 +592,15 @@ func Load(dir string, opts Options) (*Model, error) {
 	return m, nil
 }
 
-// resolveLoadEOS resolves a safetensors or GGUF load's EOS set (config.json plus any extra ids generation_config.json adds)
-// and writes it back into w.Cfg.EOSTokenID, not just onto the Model's eosIDs. w.Cfg is what a .giw bundle serializes
-// (TranscodeGIW, via SerializeWeightsToForTarget), and a .giw's own Load branch reads eosIDs straight from w.Cfg.EOSIDs()
-// with no directory to re-resolve generation_config.json from. Without this, a checkpoint whose stop ids live only in
-// generation_config.json (Qwen3: <|endoftext|> beside config.json's <|im_end|>) loses the extra id when it round-trips
-// through cmd/prequant, and a completion that emits it runs to max_tokens. Cfg.EOSTokenID has no other reader that needs the
-// unresolved value, so overwriting it is safe.
-//
-// generation_config.json is read through os.DirFS of a real directory. For a .gguf load dir is the file path, so
-// os.DirFS(dir) can never open anything inside it (internal/runtime/ggufconfig's ggufEOS comment describes a fallback that does not cover this case); a
-// GGUF conversion keeps generation_config.json beside the file, in its parent directory.
+// resolveLoadEOS resolves a safetensors directory's EOS set against generation_config.json, while a bare .gguf keeps only its
+// own embedded metadata (normalized to the JSON list form a .giw bundle serializes) so sibling files never fold in.
 func resolveLoadEOS(dir string, w *darch.Weights) []int {
-	eosDir := dir
 	if strings.HasSuffix(dir, ".gguf") {
-		eosDir = filepath.Dir(dir)
+		ids := w.Cfg.EOSIDs()
+		w.Cfg.EOSTokenID, _ = json.Marshal(ids)
+		return ids
 	}
-	return giwcodec.FoldGenerationConfig(eosDir, &w.Cfg)
+	return giwcodec.FoldGenerationConfig(dir, &w.Cfg)
 }
 
 // parseQuant maps Options.Quant to the internal quantMode.

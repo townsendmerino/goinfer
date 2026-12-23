@@ -36,16 +36,16 @@ func main() {
 	check(err, "load")
 	defer m.Close()
 
-	tok, err := tokenizer.LoadGGUF(path)
+	tok, err := tokenizer.Load(path)
 	check(err, "tokenizer")
 	if d := tok.PreTokenizerDecline(); d != "" {
 		fmt.Fprintln(os.Stderr, "!! tokenizer:", d)
 	}
 
-	ids, err := buildPrompt(tok, prompt)
+	ids, stop, err := buildPrompt(tok, prompt)
 	check(err, "encode")
 
-	out, _ := m.Generate(context.Background(), ids, 256, decoder.SamplingParams{})
+	out, gen := m.Generate(context.Background(), ids, 256, decoder.SamplingParams{StopIDs: stop})
 	// A Stream, not tok.Decode per id: it keeps each piece's leading space and holds half a multi-byte character
 	// until the next token completes it.
 	stream := tok.NewStream()
@@ -55,6 +55,7 @@ func main() {
 		fmt.Print(s)
 	}
 	fmt.Print(stream.Flush())
+	check(gen.Err(), "generate")
 	fmt.Println()
 }
 
@@ -63,12 +64,14 @@ func main() {
 // special segments, the prompt as content, so text in the prompt cannot forge a marker. A rendered template
 // already carries the family's own BOS marker (chat/chat.go:Template.Render); addBOS=true would double it on
 // Gemma/Llama-3/Mistral. Only the raw-text fallback needs the tokenizer to prepend one.
-func buildPrompt(tok *tokenizer.Tokenizer, prompt string) ([]int, error) {
+func buildPrompt(tok *tokenizer.Tokenizer, prompt string) ([]int, []int, error) {
 	tmpl, err := chat.DetectFor(tok)
 	if err != nil {
-		return tok.Encode(prompt, true)
+		ids, err := tok.Encode(prompt, true)
+		return ids, nil, err
 	}
-	return tok.EncodeSegments(tmpl.RenderSegments("", []chat.Turn{{Role: "user", Content: prompt}}), false)
+	ids, err := tok.EncodeSegments(tmpl.RenderSegments("", []chat.Turn{{Role: "user", Content: prompt}}), false)
+	return ids, tmpl.StopIDs(tok), err
 }
 
 func check(err error, what string) {

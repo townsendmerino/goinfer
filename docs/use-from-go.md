@@ -29,6 +29,22 @@ enough for every other package in the module (`infer`, `chat`, `constrain`, …)
 You also need a model file. Any GGUF of a [supported family](https://goinfer.dev/models/)
 works; `goinfer-chat pull qwen2.5-coder-0.5b` fetches a small one.
 
+### GPU backends (optional)
+
+The core module is pure Go and runs on the CPU out of the box. To accelerate inference on a GPU, add a blank import of
+the backend submodule to your `main` package, run `go mod tidy` so Go records the submodule requirement, and build as
+shown:
+
+| backend | blank import in Go | build flags |
+|---|---|---|
+| Apple Metal | `import _ "github.com/townsendmerino/goinfer/backend/metal"` | none (registers on `darwin`, no-op on other OSes so cross-compilation works) |
+| NVIDIA CUDA | `import _ "github.com/townsendmerino/goinfer/backend/cuda"` | `-tags cuda` (`CGO_ENABLED=0` works; `libcuda` / `nvcuda.dll` loads at runtime) |
+| WebGPU | `import _ "github.com/townsendmerino/goinfer/backend/webgpu"` | `CGO_ENABLED=1 -tags gpu` (explicit `Backend: "webgpu"` or `infer.WithBackend("webgpu")`) |
+
+With Metal or CUDA linked, `decoder.DefaultOptions()` and `infer.Open` select the GPU automatically (`Backend: "auto"`).
+Set `decoder.Options{Backend: "auto", RequireBackend: true}` (or `infer.WithModifyOptions(func(o *decoder.Options) { o.RequireBackend = true })`)
+to refuse the CPU fallback with `decoder.ErrBackendDeclined` when no GPU backend is linked or no device answers.
+
 ## The short path: `infer`
 
 [`apps/examples/chat/main.go`](../apps/examples/chat/main.go) streams an answer and then fills in a Go struct.
@@ -53,12 +69,14 @@ works; `goinfer-chat pull qwen2.5-coder-0.5b` fetches a small one.
 
 `Model.Chat` returns the whole reply instead, with a thinking model's reasoning apart from the answer, the token count and
 whether the reply was cut off. Breaking out of a `StreamChat` loop stops the generation. The zero `infer.Options` is
-greedy and at most 1,024 tokens; set `Sampling` for anything else.
+greedy, at most 1,024 tokens, and auto-caps a thinking model's reasoning so answer room remains (`Options.ReasoningBudget`;
+set a negative value for uncapped reasoning); pass `Sampling: m.RecommendedSampling()` to use the checkpoint's own
+sampling defaults instead of greedy decoding.
 
 `infer.GenerateStruct` returns a value of the type you name, with generation constrained to that type's JSON Schema:
 
 ```go
-	list, err := infer.GenerateStruct[Algorithms](ctx, m, "", turns, infer.Options{MaxTokens: 200})
+	list, err := infer.GenerateStruct[Algorithms](ctx, m, "Answer briefly.", turns, infer.Options{MaxTokens: 200})
 	check(err)
 	for _, a := range list.Items {
 		fmt.Printf("%s: %s\n", a.Name, a.Cost)
@@ -83,22 +101,24 @@ left, so each turn runs only the tokens that are new, and the replies are the on
 A turn joins the conversation when it succeeds; after an error, or a break out of `StreamChat`, the conversation is as it was.
 `Session.Turns` returns it, and `NewSession` takes such a history to start from.
 
-`Model.Embed` returns one unit-length vector per text, the vectors `/v1/embeddings` gives for documents
+`Model.EmbedQuery` embeds a search query with the checkpoint's query prompt, and `Model.Embed` returns one unit-length
+vector per document, the vectors `/v1/embeddings` gives for documents
 ([`apps/examples/search`](../apps/examples/search/main.go)):
 
 ```go
 	embedder, err := infer.Open(ctx, os.Args[1]) // an embedding GGUF, or an encoder's safetensors directory
 	check(err)
-	vecs, err := embedder.Embed(ctx, append([]string{query}, docs...)...)
+	qvec, err := embedder.EmbedQuery(ctx, query)
 	check(err)
-	for i, v := range vecs[1:] {
-		fmt.Printf("%.3f  %s\n", dot(vecs[0], v), docs[i]) // unit vectors: the dot product is the cosine similarity
+	vecs, err := embedder.Embed(ctx, docs...)
+	check(err)
+	for i, v := range vecs {
+		fmt.Printf("%.3f  %s\n", dot(qvec, v), docs[i]) // unit vectors: the dot product is the cosine similarity
 	}
 ```
 
 It takes a decoder trained as an embedder (Qwen3-Embedding) or an encoder checkpoint (`nomic_bert` or `embedding_gemma2`
-safetensors), which `Open` recognizes and which does nothing else. A model trained with an instruction for queries needs it
-written before the query's text.
+safetensors), which `Open` recognizes and which does nothing else.
 
 `Model.Rerank` orders documents by how well they answer a query, with the scoring behind [`/v1/rerank`](server.md):
 
@@ -110,8 +130,9 @@ written before the query's text.
 	}
 ```
 
-`infer.WithBackend`, `WithQuant`, `WithTemplate` and `WithOptions` change how `Open` loads. `Model.Decoder`, `Tokenizer`
-and `Template` hand out the parts, for tools, images or logprobs. `infer` is new and
+`infer.WithBackend`, `WithQuant`, `WithTemplate`, `WithDirectLoad`, `WithContext`, `WithModifyOptions` and `WithOptions`
+change how `Open` loads; `infer.Turn`, `ThinkMode` and `Assistant` avoid a separate `chat` import. `Model.Decoder`,
+`Tokenizer` and `Template` hand out the parts, for tools, images or logprobs. `infer` is new and
 [Experimental](api-tiers.md); the rest of this page is the same work done with the packages it is built on.
 
 ## The smallest program on `decoder` itself
@@ -173,21 +194,23 @@ the binaries set when no flag is given (`internal/app/loadflags`), and what each
 `MoEPager` is left at the platform default either way. `goinfer-serve` also sets the fields that
 run several conversations at once (`ResidentKVSlots`, `CPUBatchDecode`, the KV-sharing fields);
 they are its `-kv-sessions`, `-cpu-batch` and `-kv-*` flags. `decoder.DefaultOptions()` returns
-the table, and on a CPU-only machine it loads the model as the server does. Two values follow
-the backend in the binaries and not in `DefaultOptions`, which leaves `"auto"` for `Load` to
-resolve: they set `GOINFER_AMD64_ROW4` only on the CPU (delete it from `Knobs` when you name a GPU
-backend), and turn `EmbedInt4` off on Metal.
+the table, and `Load` resolves `"auto"` and turns `EmbedInt4Default` off on Metal automatically.
+`Knobs` carries `GOINFER_AMD64_ROW4` for the CPU fallback on amd64; delete it from `Knobs` when
+naming a GPU backend that will not fall back.
 Two more things can differ outside `Options`: the server encodes a chat with `EncodeSegments`, as
 this example does, and a request that sends no sampling fields is sampled with the model's
-recommended settings, or at temperature 1.0 when it has none, where a zero
-`decoder.SamplingParams` is greedy.
+recommended settings (`decoder.SamplingParamsFor(m.Config().Sampling)`), or at temperature 1.0
+when it has none, where a zero `decoder.SamplingParams` is greedy. For multi-turn KV prefix reuse
+on `decoder`, GPU-resident models reuse matching prefixes automatically across `Model.Generate`
+calls, whereas `Model.NewSession` owns a host-CPU `KVCache` for the CPU path.
 
-The tokenizer comes from the same file. `PreTokenizerDecline` names a pre-tokenizer the
-checkpoint declares and goinfer does not implement. Text can then split into different tokens
-than the reference tokenizer would produce, and the example says so rather than staying quiet:
+`tokenizer.Load` opens a `.gguf`, a `.giw` bundle, a safetensors directory, or a `tokenizer.json`
+directly. `PreTokenizerDecline` names a pre-tokenizer the checkpoint declares and goinfer does not
+implement. Text can then split into different tokens than the reference tokenizer would produce,
+and the example says so rather than staying quiet:
 
 ```go
-	tok, err := tokenizer.LoadGGUF(path)
+	tok, err := tokenizer.Load(path)
 	check(err, "tokenizer")
 	if d := tok.PreTokenizerDecline(); d != "" {
 		fmt.Fprintln(os.Stderr, "!! tokenizer:", d)
@@ -212,22 +235,24 @@ the fallback asks the tokenizer to add one:
 // special segments, the prompt as content, so text in the prompt cannot forge a marker. A rendered template
 // already carries the family's own BOS marker (chat/chat.go:Template.Render); addBOS=true would double it on
 // Gemma/Llama-3/Mistral. Only the raw-text fallback needs the tokenizer to prepend one.
-func buildPrompt(tok *tokenizer.Tokenizer, prompt string) ([]int, error) {
+func buildPrompt(tok *tokenizer.Tokenizer, prompt string) ([]int, []int, error) {
 	tmpl, err := chat.DetectFor(tok)
 	if err != nil {
-		return tok.Encode(prompt, true)
+		ids, err := tok.Encode(prompt, true)
+		return ids, nil, err
 	}
-	return tok.EncodeSegments(tmpl.RenderSegments("", []chat.Turn{{Role: "user", Content: prompt}}), false)
+	ids, err := tok.EncodeSegments(tmpl.RenderSegments("", []chat.Turn{{Role: "user", Content: prompt}}), false)
+	return ids, tmpl.StopIDs(tok), err
 }
 ```
 
 `Generate` returns a channel of token ids, which closes when generation ends, and a
 `*decoder.Generation`: once the channel has closed, its `Err` reports an error that stopped
-generation. The smallest example ignores it;
-the next one checks it.
+generation. Pass `StopIDs` from `Template.StopIDs` so end-of-turn markers not listed in the
+checkpoint's raw EOS config still end the turn cleanly:
 
 ```go
-	out, _ := m.Generate(context.Background(), ids, 256, decoder.SamplingParams{})
+	out, gen := m.Generate(context.Background(), ids, 256, decoder.SamplingParams{StopIDs: stop})
 	// A Stream, not tok.Decode per id: it keeps each piece's leading space and holds half a multi-byte character
 	// until the next token completes it.
 	stream := tok.NewStream()
@@ -237,6 +262,7 @@ the next one checks it.
 		fmt.Print(s)
 	}
 	fmt.Print(stream.Flush())
+	check(gen.Err(), "generate")
 	fmt.Println()
 ```
 
@@ -294,15 +320,17 @@ stop markers, which the masker allows only once the document is complete:
 	fmt.Printf("%+v\n", p)
 ```
 
-**What is guaranteed is the shape**: the keys, which are required, and each value's JSON type, with
+**What is guaranteed is the shape**: the keys, which are required, and each value's JSON type (pointer
+fields `*T` are optional and accept JSON `null` alongside `T`), with
 an `int8`/`int16`/`int32` or `uint8`/`uint16`/`uint32` field held to its range so `json.Unmarshal`
 cannot overflow it. **What is not** is the magnitude of an `int`, `int64`, `uint` or `uint64` field
 (a 20-digit number makes `json.Unmarshal` return an error), and that the values are correct. The
 model can still fill in the wrong name. `GrammarFromStruct` refuses a type it cannot describe:
-a recursive type, a struct with no exported fields, a string field tagged `,string`, and a type of
-any kind with its own `UnmarshalJSON` (except `time.Time` and `json.RawMessage`, which map to a
-string). A type that decodes through `UnmarshalText` maps to a string, a number or bool field tagged
-`,string` to a string, and an embedded pointer to an unexported struct is skipped.
+a `map` field (open key sets cannot be expressed as a closed-object grammar), a recursive type, a
+struct with no exported fields, a string field tagged `,string`, and a type of any kind with its own
+`UnmarshalJSON` (except `time.Time` and `json.RawMessage`, which map to a string). A type that decodes
+through `UnmarshalText` maps to a string, a number or bool field tagged `,string` to a string, and an
+embedded pointer to an unexported struct is skipped.
 
 ## Output shaped like a JSON Schema
 
@@ -435,22 +463,25 @@ with `server.NewHandler`, or `pull`'s download progress.
 ## What v1.0 will bind
 
 goinfer is pre-1.0, so any of this can still change. Which surfaces the v1.0 tag will hold to
-semver was decided on 2026-08-18 in [api-tiers.md](api-tiers.md). Its Hard tier covers what this
-page uses from `decoder`, `tokenizer` and `chat`:
+semver was decided on 2026-08-18 in [api-tiers.md](api-tiers.md). Its Hard tier covers the core
+primitives this page uses from `decoder`, `tokenizer`, `chat` and `constrain`:
 
-- `decoder.Load`, `decoder.Options` (with `Quant`), `Model.Generate`, `Close` and `Config`,
-  `decoder.SamplingParams` and `decoder.Generation`;
-- the `tokenizer.Tokenizer` methods used here (`Encode`, `EncodeSegments`, `Decode`,
-  `NewStream` and the `Stream`'s `Write` and `Flush`, `TokenText`, `TokenID`, `Has`, `Special`, `ChatTemplate`) and `tokenizer.LoadGGUF`;
-- `chat.Detect`, `chat.DetectFor`, `chat.Meta`, `chat.ErrUnknownTemplate`, `chat.Template`'s `Render`, `PrepareTokenizer` and
-  `RenderSegments`, and the `chat.Turn` and `chat.Stops` types;
-- from `constrain`: `NewMasker`, the `Masker`'s `Process` and `StopWhenComplete`, `TokenBytes`
-  and `SchemaFromStruct`.
+- `decoder.Load`, `decoder.DefaultOptions`, `decoder.Options` (with `Quant` and `LoRA`),
+  `Model.Generate`, `Close`, `Config` and `NewSession`, `decoder.Session`, `decoder.SamplingParams`,
+  `decoder.Generation` (`Err`) and `decoder.ErrClosed`;
+- `tokenizer.Load`, `tokenizer.LoadGGUF`, and the `tokenizer.Tokenizer` methods used here (`Encode`,
+  `EncodeSegments`, `Decode`, `NewStream` and `Stream`'s `Write` and `Flush`, `TokenText`, `TokenID`,
+  `Has`, `Special`, `ChatTemplate`);
+- `chat.Detect`, `chat.DetectFor`, `chat.Meta`, `chat.ErrUnknownTemplate`, `chat.Template`'s `Render`,
+  `RenderSegments`, `StopIDs` and `PrepareTokenizer`, and the `chat.Turn` and `chat.Stops` types;
+- from `constrain`: `NewMasker`, `Masker`'s `Process` and `StopWhenComplete`, `TokenBytes`,
+  `SchemaFromStruct`, `GrammarFromStruct`, `TemplateFromStruct` and `JSONSchema`.
 
-Three things this page uses are in neither of that page's lists today: `GrammarFromStruct`,
-`JSONSchema`, and the confidence API (`CaptureConfidence`, `FieldConfidence`). Until
-api-tiers.md places them, treat them as not yet promised. Two smaller ones are unlisted too:
-`Tokenizer.PreTokenizerDecline` and the `Template.Stops` method.
+The surfaces listed under Experimental in [api-tiers.md](api-tiers.md) — `infer`, the GPU backend
+submodules, `CaptureConfidence` and `FieldConfidence`, `multimodal` and `Model.GenerateQwenVL`,
+`decoder.SetLogger`, `decoder.SamplingParamsFor`, `Load`'s error kinds (`ErrUnsupportedModel`,
+`ErrUnknownQuant`, `ErrUnknownBackend`, `ErrBackendDeclined`, `ErrWontFitResident`),
+`Tokenizer.PreTokenizerDecline`, and `Template.Stops` — may still move between minor releases.
 
 ## Run the examples
 

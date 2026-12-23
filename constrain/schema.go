@@ -11,25 +11,6 @@ import (
 	"unicode/utf8"
 )
 
-// JSON Schema → Grammar. JSONSchema compiles a (subset of) JSON Schema into the
-// same incremental byte-level Grammar the free JSON validator implements, so the
-// streaming Masker drives it unchanged: at each step only the tokens that keep
-// the output a valid prefix of a schema-conforming document survive the mask.
-//
-// Supported subset (the part that matters for structured output):
-//   - object: properties (required + optional), additionalProperties:false (closed)
-//   - string, number, integer, boolean, null
-//   - enum, const
-//   - minimum, for the value 0 only (no leading '-')
-//   - array: items (one schema), minItems, maxItems
-//   - $defs / definitions with a local $ref, recursive ones included (schema_ref.go)
-//   - a type list, anyOf and oneOf, where a value's first byte tells the alternatives apart (schema_union.go)
-//     or the alternatives are objects (schema_variant.go)
-//   - arbitrary nesting of the above
-//
-// Unsupported keywords are a compile error rather than a silent no-op, so a
-// caller never thinks a constraint is in force when it isn't.
-
 // schemaKind is the compiled shape of a schema node. boolean/null/const collapse
 // onto kEnum (a fixed set of literal encodings), so the grammar has five shapes.
 type schemaKind int
@@ -147,8 +128,22 @@ type propNode struct {
 	schema *node
 }
 
-// JSONSchema compiles a JSON Schema document into a Grammar. It returns an error
-// for an unsupported keyword/shape (so an unenforceable constraint is loud).
+// JSONSchema compiles a JSON Schema document into an incremental byte-level Grammar for Masker.
+//
+// Supported subset:
+//   - closed objects (`properties`, `required`, `additionalProperties: false`, up to 256 properties);
+//   - arrays (`items`, `minItems`, `maxItems`);
+//   - `string`, `number`, `integer`, `boolean`, and `null`;
+//   - `minimum`, `maximum`, `exclusiveMinimum`, and `exclusiveMaximum` on `integer` and `number` (within ±10^18);
+//   - `minLength`, `maxLength`, and Go regular-expression `pattern` on `string`, plus `format` enforced for `date`,
+//     `time`, `date-time`, `uuid`, `ipv4`, and `email` (other formats are treated as annotations);
+//   - `enum` (up to 1,024 entries) and `const`;
+//   - `allOf` (merged at compile time) and `not` around `type`, `enum`, or `const`;
+//   - `$defs` / `definitions` with local `$ref`, including recursive references up to 64 levels of nesting;
+//   - `type` lists, `anyOf`, and `oneOf` (up to 64 alternatives) distinguishable by a value's first byte or
+//     between objects (with or without `discriminator`).
+//
+// Any keyword or shape outside this subset returns a compile error rather than being silently ignored.
 func JSONSchema(schema []byte) (Grammar, error) {
 	// UseNumber, not plain Unmarshal: an integer enum/const above 2^53 decoded into float64
 	// comes back out of encodeLiteral with different digits, and the grammar would then force a

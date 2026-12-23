@@ -97,6 +97,9 @@ func TestSchemaFromStruct_refusesWhatItCannotDescribe(t *testing.T) {
 		struct {
 			S string `json:"s,string"`
 		}{},
+		struct {
+			M map[string]int `json:"m"`
+		}{},
 	} {
 		if _, err := SchemaFromStruct(v); err == nil {
 			t.Errorf("%T: compiled, want an error", v)
@@ -111,6 +114,53 @@ func TestSchemaFromStruct_refusesWhatItCannotDescribe(t *testing.T) {
 	}{})
 	if err != nil || strings.Count(string(s), `"type":"string"`) != 2 {
 		t.Errorf("time.Time and json.RawMessage: %s, %v; want two string properties", s, err)
+	}
+}
+
+type subItem struct {
+	K string `json:"k"`
+}
+
+type nullableFields struct {
+	S    *string   `json:"s"`
+	U    *uint8    `json:"u"`
+	B    *bool     `json:"b,string"`
+	Sub  *subItem  `json:"sub"`
+	List *[]string `json:"list"`
+	Ptrs []*int    `json:"ptrs"`
+}
+
+// TestGrammarFromStruct_pointerFieldsAllowNull checks that pointer fields and pointer slice elements accept JSON null
+// alongside their target type and round-trip through json.Unmarshal.
+func TestGrammarFromStruct_pointerFieldsAllowNull(t *testing.T) {
+	g, err := GrammarFromStruct(nullableFields{})
+	if err != nil {
+		t.Fatalf("GrammarFromStruct: %v", err)
+	}
+	for _, doc := range []string{
+		`{"ptrs":[1,null,2],"s":null,"u":null,"b":null,"sub":null,"list":null}`,
+		`{"ptrs":[],"s":"ok","u":255,"b":"true","sub":{"k":"v"},"list":["a"]}`,
+		`{"ptrs":[null]}`,
+	} {
+		if !acceptsDocument(g, doc) {
+			t.Errorf("grammar refused valid pointer/null document %s", doc)
+			continue
+		}
+		var dst nullableFields
+		if err := json.Unmarshal([]byte(doc), &dst); err != nil {
+			t.Errorf("json.Unmarshal refused %s: %v", doc, err)
+		}
+	}
+	for _, bad := range []string{
+		`{"ptrs":[],"u":256}`,
+		`{"ptrs":[],"b":true}`,
+	} {
+		if acceptsDocument(g, bad) {
+			t.Errorf("grammar accepted invalid document %s", bad)
+		}
+	}
+	if _, err := TemplateFromStruct(nullableFields{}); err != nil {
+		t.Errorf("TemplateFromStruct(nullableFields): %v", err)
 	}
 }
 

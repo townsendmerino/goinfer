@@ -177,18 +177,22 @@ func NewBackend(name string) (Backend, error) {
 	if factory != nil {
 		return factory()
 	}
-	// The root cmd/serve cannot enable a GPU backend with a build tag: it lives in a submodule entrypoint, so name that one.
+	// GPU backends live in opt-in submodules: tell both Go library callers (blank import) and CLI builders how to link each.
 	if name == "webgpu" {
-		return &cpuBackend{}, fmt.Errorf("decoder: webgpu backend not built in; build the submodule entrypoint (go build -tags gpu github.com/townsendmerino/goinfer/backend/webgpu/cmd/serve) — not `-tags gpu` on the root cmd/serve; using cpu")
+		return &cpuBackend{}, fmt.Errorf("decoder: webgpu backend not built in; blank-import _ \"github.com/townsendmerino/goinfer/backend/webgpu\" and build with CGO_ENABLED=1 -tags gpu (or build github.com/townsendmerino/goinfer/backend/webgpu/cmd/serve with -tags gpu); using cpu")
 	}
 	if name == "cuda" {
-		return &cpuBackend{}, fmt.Errorf("decoder: cuda backend not built in; build the submodule entrypoint (CGO_ENABLED=0 go build -tags cuda github.com/townsendmerino/goinfer/backend/cuda/cmd/serve) — not `-tags cuda` on the root cmd/serve; using cpu")
+		return &cpuBackend{}, fmt.Errorf("decoder: cuda backend not built in; blank-import _ \"github.com/townsendmerino/goinfer/backend/cuda\" and build with -tags cuda (or CGO_ENABLED=0 go build -tags cuda github.com/townsendmerino/goinfer/backend/cuda/cmd/serve); using cpu")
 	}
 	if name == "metal" {
-		// Options.Validate accepts "metal", so an untagged build reaching here falls back to CPU rather than returning a nil backend.
-		return &cpuBackend{}, fmt.Errorf("decoder: metal backend not built in; build the submodule entrypoint (go build github.com/townsendmerino/goinfer/backend/metal/cmd/serve, darwin) — not `-tags metal` on the root cmd/serve; using cpu")
+		// Options.Validate accepts "metal", so an unlinked build reaching here falls back to CPU rather than returning a nil backend.
+		return &cpuBackend{}, fmt.Errorf("decoder: metal backend not built in; on darwin blank-import _ \"github.com/townsendmerino/goinfer/backend/metal\" (or go build github.com/townsendmerino/goinfer/backend/metal/cmd/serve); using cpu")
 	}
 	return nil, errorOfKind(ErrUnknownBackend, "decoder: unknown backend %q (have: cpu, webgpu, cuda, metal)", name)
+}
+
+func autoRequireBackendErr() error {
+	return errorOfKind(ErrBackendDeclined, "decoder: Backend \"auto\" resolved to cpu (%s) and RequireBackend refuses the CPU fallback", AutoBackend().Reason)
 }
 
 // cpuBackend dispatches the matmul to linalg.MatmulBT (SIMD dot kernels parallelized across output columns).

@@ -14,15 +14,17 @@ import (
 var embedInt4DefaultMaxParams int64 = 1e9
 
 // EmbedInt4For is the head precision a load of src takes under opts: opts.EmbedInt4, except that when it is the caller's
-// default (EmbedInt4Default) and src has embedInt4DefaultMaxParams parameters or more, the default int4 head becomes the
-// int8 one, and so does Qwen3-ASR's on CUDA, where the int4 head costs word errors (docs/quantization.md, "--embed-int4"). A
-// size it cannot read (a .giw, whose head is baked, or an unreadable file) keeps opts.EmbedInt4. It reads only the config and
-// the file's tensor directory.
+// default (EmbedInt4Default) it is turned off on Metal (whose resident runner needs an int8 table), on a model of
+// embedInt4DefaultMaxParams parameters or more, and on Qwen3-ASR on CUDA, where the int4 head costs word errors
+// (docs/quantization.md, "--embed-int4"). An unreadable size (a .giw, whose head is baked) keeps opts.EmbedInt4.
 func EmbedInt4For(src string, opts Options) bool {
 	if !opts.EmbedInt4 || !opts.EmbedInt4Default {
 		return opts.EmbedInt4
 	}
-	if opts.withAutoBackend().Backend == "cuda" {
+	switch opts.withAutoBackend().Backend {
+	case "metal":
+		return false
+	case "cuda":
 		if cfg, err := loadConfig(os.DirFS(src), "config.json"); err == nil && cfg.ModelType == "qwen3_asr" {
 			return false
 		}
