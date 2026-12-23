@@ -137,6 +137,31 @@ func TestAttnSplit_parity(t *testing.T) {
 	}
 }
 
+// The lane is on for the two adapter families that passed its fidelity gate, and for no other.
+func TestAttnSplitFloorFor(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		backend wgpu.BackendType
+		vendor  uint32
+		want    int
+	}{
+		{"Metal", wgpu.BackendTypeMetal, 0, 2048},
+		{"NVIDIA, Vulkan", wgpu.BackendTypeVulkan, vendorNVIDIA, 2048},
+		{"NVIDIA, D3D12", wgpu.BackendTypeD3D12, vendorNVIDIA, AttnSplitOff},
+		{"Intel, Vulkan", wgpu.BackendTypeVulkan, vendorIntel, AttnSplitOff},
+		{"AMD, Vulkan", wgpu.BackendTypeVulkan, 0x1002, AttnSplitOff},
+	} {
+		if got := attnSplitFloorFor(tc.backend, tc.vendor); got != tc.want {
+			t.Errorf("%s: a floor of %d keys, want %d", tc.name, got, tc.want)
+		}
+	}
+	c := newOrSkipHW(t)
+	t.Cleanup(func() { c.Close() })
+	if got, want := c.attnSplit.minKeys, attnSplitFloorFor(c.info.BackendType, c.info.VendorId); got != want {
+		t.Errorf("this adapter's context starts the lane at %d keys, want %d", got, want)
+	}
+}
+
 // attnRef64Sink is attnRef64 with one more key a head, of value zero, at the sink's score.
 func attnRef64Sink(q, keys, vals, sinks []float32, nH, nKV, hd, nKeys, start int, scale float32) []float32 {
 	kvDim, group := nKV*hd, nH/nKV

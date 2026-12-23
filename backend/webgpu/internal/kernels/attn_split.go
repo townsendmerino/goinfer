@@ -10,12 +10,21 @@ import (
 	"github.com/oliverbestmann/webgpu/wgpu"
 )
 
-// attnSplitMinKeys is the depth, in cached keys, from which decode attention takes the split-KV lane (wgsl.AttnSplits).
-// Below it the exact key-split kernel runs, so a shorter context's output is that kernel's bit for bit.
-const attnSplitMinKeys = 2048
+// AttnSplitMinKeys is the depth, in cached keys, from which decode attention takes the split-KV lane (wgsl.AttnSplits) where
+// it is on. Below it the exact key-split kernel runs, so a shorter context's output is that kernel's bit for bit.
+const AttnSplitMinKeys = 2048
 
 // AttnSplitOff is the split floor that keeps the exact kernel at every depth.
 const AttnSplitOff = math.MaxInt
+
+// attnSplitFloorFor is the lane's floor on an adapter. The lane rounds differently from the exact kernel, so it is on only
+// where it passed its fidelity gate against the float32 model (docs/measurements/webgpu-larger-gates-2026-12).
+func attnSplitFloorFor(backend wgpu.BackendType, vendor uint32) int {
+	if backend == wgpu.BackendTypeMetal || backend == wgpu.BackendTypeVulkan && vendor == vendorNVIDIA {
+		return AttnSplitMinKeys
+	}
+	return AttnSplitOff
+}
 
 // attnSplit is a Context's split-KV lane: its two pipelines and the depth it starts at.
 type attnSplit struct {

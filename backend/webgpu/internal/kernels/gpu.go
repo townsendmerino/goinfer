@@ -197,13 +197,12 @@ func New() (*Context, error) {
 		pipeline:    pipeline,
 		layout:      pipeline.GetBindGroupLayout(0),
 		hasDP4A:     probeDP4A(device),
-		attnPipes:   attnPipes{attnSplit: attnSplit{minKeys: attnSplitMinKeys}},
 		quantNarrow: QuantNarrowForTest.Load(),
 		gemmPipes:   gemmPipes{gemmTile: gemmTileDefault()},
 	}
 	c.bareLoops = bareLoopsFor(c.info.BackendType, c.info.VendorId)
 	c.w4InOrder = w4InOrderFor(c.info.BackendType, c.info.VendorId)
-	c.prefillRowsAttn = c.w4InOrder
+	c.attnSplit.minKeys = attnSplitFloorFor(c.info.BackendType, c.info.VendorId)
 	return c, nil
 }
 

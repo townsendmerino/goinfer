@@ -518,37 +518,45 @@ func TestAttnSplitLane_startsAtItsFloor(t *testing.T) {
 		t.Skipf("no WebGPU adapter: %v", err)
 	}
 	const n = 40
-	load := func(ctxCap int) (*decoder.Model, *residentDecoder, int64) {
+	m, err := decoder.Load("../../testdata/llama-tiny", decoder.Options{Quant: "int4"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { m.Close() })
+	build := func(ctxCap, floor int) (*residentDecoder, int64) {
 		testgate.SetForTest(t, &minCtxCapForTest, ctxCap)
-		m, err := decoder.Load("../../testdata/llama-tiny", decoder.Options{Backend: "webgpu", Quant: "int4"})
+		b, err := newWebGPUBackend("attn-split")
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { m.Close() })
-		rd, ok := m.ResidentForwardForTest().(*residentDecoder)
-		if !ok {
-			t.Fatalf("the resident is a %T", m.ResidentForwardForTest())
+		t.Cleanup(func() { b.Close() })
+		*kernels.ContextAttnSplitMinKeys(b.ctx) = floor // whatever this adapter's default
+		rf, ok, err := b.BuildResident(m)
+		if err != nil || !ok {
+			t.Fatalf("BuildResident: ok %v, %v", ok, err)
 		}
+		t.Cleanup(func() { rf.Close() })
+		rd := rf.(*residentDecoder)
 		var lane int64
 		for _, l := range rd.runner.ScratchList() {
 			if l.Role == "attnSplit" {
 				lane += l.Bytes
 			}
 		}
-		return m, rd, lane
+		return rd, lane
 	}
-	if _, _, bytes := load(2047); bytes != 0 {
+	if _, bytes := build(2047, kernels.AttnSplitMinKeys); bytes != 0 {
 		t.Errorf("a 2,047-row cache holds %d B for a lane it cannot reach", bytes)
 	}
-	m, rd, bytes := load(2048)
+	if _, bytes := build(2048, kernels.AttnSplitOff); bytes != 0 {
+		t.Errorf("the lane is off and holds %d B", bytes)
+	}
+	rd, bytes := build(2048, kernels.AttnSplitMinKeys)
 	_, _, nH, _, hd, _, vocab := m.Dims()
 	if want := int64(nH * wgsl.AttnSplits * (hd + 2) * 4); bytes != want {
 		t.Errorf("the lane holds %d B, want %d: one set of partials for the runner", bytes, want)
 	}
 	minKeys := kernels.ContextAttnSplitMinKeys(rd.c)
-	if *minKeys != 2048 {
-		t.Fatalf("the lane's floor is %d keys, want 2048", *minKeys)
-	}
 	rng := rand.New(rand.NewSource(3))
 	rows := make([][]float32, n)
 	for i := range rows {

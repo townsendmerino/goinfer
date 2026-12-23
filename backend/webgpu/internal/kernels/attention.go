@@ -55,8 +55,6 @@ type attnPipes struct {
 	attnKeysWide            tiledPipes
 	attnKeysRows            [2]tiledPipes
 	attnSplit               attnSplit
-	prefillRowsAttn         bool // prefill attention serves wgsl.AttnPrefillRows rows a workgroup: faster, and not the walk's bits
-	attnPrefillRows         tiledPipes
 	ropeStoreShader         *wgpu.ShaderModule
 	ropeStorePipeline       *wgpu.ComputePipeline
 	ropeStoreLayout         *wgpu.BindGroupLayout
