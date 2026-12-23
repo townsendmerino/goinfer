@@ -82,16 +82,31 @@ func (d *DFlash) EmbedDraft(id int, dst []float32) {
 }
 
 // EmbedBlockWith builds the trunk's block input for ids, using the drafter's own embedding
-// when present and fallback otherwise.
+// when present and fallback otherwise. On DFlash 2 checkpoints with input_embedding_scale != 1,
+// each row is scaled accordingly.
 func (d *DFlash) EmbedBlockWith(ids []int, fallback func([]int) [][]float32) [][]float32 {
 	d.mustHoldWeights()
+	var rows [][]float32
 	if !HasOwnEmbed(d) {
-		return fallback(ids)
+		rows = fallback(ids)
+	} else {
+		rows = make([][]float32, len(ids))
+		for i, id := range ids {
+			rows[i] = make([]float32, HiddenDim(&d.BlockTrunk))
+			d.EmbedDraft(id, rows[i])
+		}
 	}
-	rows := make([][]float32, len(ids))
-	for i, id := range ids {
-		rows[i] = make([]float32, HiddenDim(&d.BlockTrunk))
-		d.EmbedDraft(id, rows[i])
+	if d.dflash2 != nil && d.dflash2.cfg.InputEmbeddingScale != 0 && d.dflash2.cfg.InputEmbeddingScale != 1 {
+		scale := float32(d.dflash2.cfg.InputEmbeddingScale)
+		scaled := make([][]float32, len(rows))
+		for i, r := range rows {
+			cp := slices.Clone(r)
+			for j := range cp {
+				cp[j] *= scale
+			}
+			scaled[i] = cp
+		}
+		return scaled
 	}
 	return rows
 }
@@ -129,6 +144,7 @@ type BlockTrunk struct {
 	hiddenNorm []float32        // RMSNorm on the fused context
 	finalNorm  []float32        // RMSNorm at the end of the trunk
 	layers     []dflashLayer
+	dflash2    *dflash2State // non-nil for DFlash2DraftModel checkpoints
 
 	released bool // releaseHostWeights ran: the matrices and norms above are zero
 
@@ -314,7 +330,7 @@ func stRows(st *safetensors.SafetensorsFile, sf *stFile, name string, rows, cols
 
 // releaseHostWeights drops the trunk's matrices and norms; the geometry stays.
 func (d *BlockTrunk) releaseHostWeights() {
-	d.fc, d.hiddenNorm, d.finalNorm, d.rows = linalg.WeightMat{}, nil, nil, nil
+	d.fc, d.hiddenNorm, d.finalNorm, d.rows, d.dflash2 = linalg.WeightMat{}, nil, nil, nil, nil
 	for i := range d.layers {
 		d.layers[i] = dflashLayer{}
 	}
@@ -373,28 +389,34 @@ func (d *DFlash) ReleaseHostWeights() error {
 
 // dflashConfig is the subset of the checkpoint's config.json the loader needs.
 type dflashConfig struct {
-	HiddenSize        int     `json:"hidden_size"`
-	NumHiddenLayers   int     `json:"num_hidden_layers"`
-	NumAttentionHeads int     `json:"num_attention_heads"`
-	NumKeyValueHeads  int     `json:"num_key_value_heads"`
-	HeadDim           int     `json:"head_dim"`
-	IntermediateSize  int     `json:"intermediate_size"`
-	RMSNormEps        float64 `json:"rms_norm_eps"`
+	Architectures     []string `json:"architectures"`
+	HiddenSize        int      `json:"hidden_size"`
+	NumHiddenLayers   int      `json:"num_hidden_layers"`
+	NumAttentionHeads int      `json:"num_attention_heads"`
+	NumKeyValueHeads  int      `json:"num_key_value_heads"`
+	HeadDim           int      `json:"head_dim"`
+	IntermediateSize  int      `json:"intermediate_size"`
+	RMSNormEps        float64  `json:"rms_norm_eps"`
 	// RoPE comes in two spellings: flat rope_theta, or nested rope_parameters (as on DSpark checkpoints). Read both.
 	RopeTheta      float64         `json:"rope_theta"`
 	RopeParameters json.RawMessage `json:"rope_parameters"`
 	// block_size is top-level on some checkpoints and nested in dflash_config on others. Read either.
-	BlockSize int `json:"block_size"`
-	DFlash    struct {
-		BlockSize      int   `json:"block_size"`
-		MaskTokenID    int   `json:"mask_token_id"`
-		TargetLayerIDs []int `json:"target_layer_ids"`
-		// DFlash 2 markers. This loader implements v1, and a v2 checkpoint is field-compatible with it (same trunk tensor
-		// names, same config keys), so without these it would load silently. See the refusal in LoadDFlashDrafter.
-		ConvKernelSize int `json:"conv_kernel_size"`
-		ConvGroupSize  int `json:"conv_group_size"`
-		SelectorRank   int `json:"selector_rank"`
-		SelectorTopK   int `json:"selector_top_k"`
+	BlockSize        int      `json:"block_size"`
+	SlidingWindow    int      `json:"sliding_window"`
+	UseSlidingWindow bool     `json:"use_sliding_window"`
+	LayerTypes       []string `json:"layer_types"`
+	IsCausal         *bool    `json:"is_causal"`
+	DFlash           struct {
+		BlockSize             int     `json:"block_size"`
+		MaskTokenID           int     `json:"mask_token_id"`
+		TargetLayerIDs        []int   `json:"target_layer_ids"`
+		ConvKernelSize        int     `json:"conv_kernel_size"`
+		ConvGroupSize         int     `json:"conv_group_size"`
+		SelectorRank          int     `json:"selector_rank"`
+		SelectorTopK          int     `json:"selector_top_k"`
+		InputEmbeddingScale   float64 `json:"input_embedding_scale"`
+		OutputMultiplier      float64 `json:"output_multiplier"`
+		FinalLogitSoftcapping float64 `json:"final_logit_softcapping"`
 	} `json:"dflash_config"`
 
 	// vLLM "speculators" dialect (v0.5), which poolside's Laguna drafters ship: a fourth config spelling for the same
@@ -428,7 +450,7 @@ func LoadDFlash(dir string) (*DFlash, error) { return loadDFlashDrafter(dir, fal
 func OpenDFlash(dir string) (*DFlash, error) { return loadDFlashDrafter(dir, true) }
 
 func loadDFlashDrafter(dir string, streamed bool) (*DFlash, error) {
-	c, theta, err := readDFlashConfig(dir)
+	c, theta, err := readDFlashConfig(dir, streamed)
 	if err != nil {
 		return nil, err
 	}
@@ -577,6 +599,13 @@ func loadDFlashDrafter(dir string, streamed bool) (*DFlash, error) {
 			}
 		}
 	}
+	if c.isDFlash2() {
+		v2, err := loadDFlash2Weights(st, c)
+		if err != nil {
+			return nil, err
+		}
+		d.dflash2 = v2
+	}
 	if streamed {
 		// Nothing the drafter keeps is a view of the mapping now (its rows read through d.sf), so close it: an opened drafter
 		// holds one file and no mapping.
@@ -589,8 +618,10 @@ func loadDFlashDrafter(dir string, streamed bool) (*DFlash, error) {
 	return d, nil
 }
 
-// readDFlashConfig reads and checks a DFlash drafter's config.json, in either dialect, and resolves its RoPE base.
-func readDFlashConfig(dir string) (dflashConfig, float64, error) {
+// readDFlashConfig reads and checks a DFlash drafter's config.json, in v1, speculators, or DFlash 2 dialect,
+// and resolves its RoPE base. When streamed is true (OpenDFlash for resident GPU backends), DFlash 2 checkpoints
+// are refused because resident streaming only carries the v1 trunk.
+func readDFlashConfig(dir string, streamed bool) (dflashConfig, float64, error) {
 	var c dflashConfig
 	cfgBytes, err := os.ReadFile(filepath.Join(dir, "config.json"))
 	if err != nil {
@@ -599,18 +630,11 @@ func readDFlashConfig(dir string) (dflashConfig, float64, error) {
 	if err := json.Unmarshal(cfgBytes, &c); err != nil {
 		return c, 0, fmt.Errorf("dflash: parse config: %w", err)
 	}
-	// Refuse DFlash 2. A v2 config carries every field this loader reads and most of its tensors are v1-shaped, so it would
-	// load without error and silently drop the two-tap dynamic convolutions (layers.N.{attention,mlp}_conv.*) and the
-	// candidate selector (candidate_selector.*). The convs sit before and after every attention and FFN sublayer, so
-	// dropping them changes every layer's output. Verify is lossless, so the failure is not wrong tokens but a drafter
-	// that drafts badly (lower acceptance, slower than v1) with no diagnostic. Detected from config rather than tensor
-	// names because it is cheaper and is what the publisher controls; a v2 checkpoint that omitted these keys would still
-	// be caught by the missing-tensor path. DFlash 2 support is unbuilt: docs/spec/08-dspark-dflash.md, section "DFlash 2".
-	if c.DFlash.ConvKernelSize > 0 || c.DFlash.SelectorRank > 0 {
+	if streamed && c.isDFlash2() {
 		return c, 0, fmt.Errorf("dflash: %s is a DFlash 2 checkpoint (conv_kernel_size=%d, "+
-			"selector_rank=%d) and this loader implements v1 — it would load and silently ignore "+
-			"the dynamic-conv and candidate-selector weights, giving a drafter that verifies losslessly "+
-			"but drafts worse than v1. DFlash 2 is not supported yet (docs/spec/08-dspark-dflash.md, "+
+			"selector_rank=%d) and resident streaming (OpenDFlash) only supports v1 — "+
+			"streaming only the trunk would silently ignore the dynamic-conv and candidate-selector weights. "+
+			"Load on the host with LoadDFlash instead (docs/spec/08-dspark-dflash.md, "+
 			"section \"DFlash 2\")", dir, c.DFlash.ConvKernelSize, c.DFlash.SelectorRank)
 	}
 	// speculators dialect: the layer geometry lives one level down. Decode it into
@@ -656,6 +680,11 @@ func readDFlashConfig(dir string) (dflashConfig, float64, error) {
 	}
 	if theta <= 0 {
 		return c, 0, fmt.Errorf("dflash: rope_theta must be >0, got %v", theta)
+	}
+	if c.isDFlash2() {
+		if err := c.validateDFlash2(); err != nil {
+			return c, 0, err
+		}
 	}
 	return c, theta, nil
 }
@@ -765,7 +794,11 @@ func (d *BlockTrunk) DraftBlockCtx(be cpuengine.Backend, ctx *Context, blockIn [
 		h[i] = slices.Clone(row)
 	}
 	for i := range d.layers {
-		d.layer(be, &d.layers[i], ctx.k[i], ctx.v[i], h)
+		if d.dflash2 != nil {
+			d.layerDFlash2(be, i, ctx.k[i], ctx.v[i], h)
+		} else {
+			d.layer(be, &d.layers[i], ctx.k[i], ctx.v[i], h)
+		}
 	}
 	out := make([][]float32, len(h))
 	for i, row := range h {

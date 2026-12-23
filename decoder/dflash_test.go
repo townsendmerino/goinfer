@@ -278,17 +278,12 @@ func TestDFlash_targetEndToEnd(t *testing.T) {
 	}
 }
 
-// TestDFlash_refusesV2 pins the refusal of a DFlash 2 checkpoint (P15). It is a CONFIG-ONLY fixture on purpose: a v2
-// checkpoint is field-compatible with the v1 loader (most of its tensors are v1-shaped and every config key the loader
-// reads is present), so without the check it loads WITHOUT ERROR and silently discards the dynamic-conv +
-// candidate-selector weights, and the refusal has to fire before any tensor is read.
-//
-// Why that is worth gating: DFlash verify is lossless, so the failure produces correct tokens at a worse acceptance
-// rate: slower than v1, with nothing in the logs. A wrong answer gets noticed; a silent throughput loss does not.
+// TestDFlash_refusesV2 pins that resident streaming (OpenDFlashDrafter) refuses a DFlash 2 checkpoint from config
+// alone, before reading model.safetensors: resident GPU backends stream only v1 trunk tensors and do not yet run
+// DFlash 2 dynamic convolutions or candidate selection. Host loading (LoadDFlashDrafter) supports DFlash 2 and
+// validates its config before proceeding to open model.safetensors.
 func TestDFlash_refusesV2(t *testing.T) {
 	dir := t.TempDir()
-	// The released v2 config's shape, trimmed to what the loader reads. conv_kernel_size and
-	// selector_rank are the markers; everything else here is what makes it LOOK like v1.
 	cfg := `{
 	  "architectures": ["DFlash2DraftModel"],
 	  "hidden_size": 5120, "num_hidden_layers": 5, "num_attention_heads": 32,
@@ -303,28 +298,28 @@ func TestDFlash_refusesV2(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(cfg), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// No model.safetensors: the refusal must happen from config alone. If this ever fails with a
-	// "read weights" error instead, the check has drifted after the tensor load and a real v2
-	// checkpoint would get 3.8 GB of the way in before being told no.
-	_, err := LoadDFlashDrafter(dir)
+	// Streamed open must refuse from config alone before touching model.safetensors.
+	_, err := OpenDFlashDrafter(dir)
 	if err == nil {
-		t.Fatal("v1 loader ACCEPTED a DFlash 2 config — it would silently drop the conv and " +
-			"selector weights and draft worse than v1, with no error anywhere")
+		t.Fatal("OpenDFlashDrafter ACCEPTED a DFlash 2 config — resident streaming would silently drop the conv and selector weights")
 	}
 	for _, want := range []string{"DFlash 2", "conv_kernel_size=2", "selector_rank=256", "docs/spec/08-dspark-dflash.md"} {
 		if !strings.Contains(err.Error(), want) {
-			t.Errorf("refusal should name %q so the reader knows WHICH checkpoint and where the\n"+
-				"work is tracked; got: %v", want, err)
+			t.Errorf("refusal should name %q; got: %v", want, err)
 		}
 	}
-	// And a v1 config (same file minus the two markers) must still get PAST this check — a
-	// refusal that also rejects v1 would be a worse bug than the one it fixes.
-	v1 := strings.Replace(cfg, `"conv_kernel_size": 2, "conv_group_size": 16,`, "", 1)
+	// Host LoadDFlashDrafter accepts the valid DFlash 2 config and advances to opening model.safetensors.
+	if _, err := LoadDFlashDrafter(dir); err == nil || !strings.Contains(err.Error(), "open safetensors") {
+		t.Errorf("LoadDFlashDrafter on config-only DFlash 2 dir = %v, want open safetensors error", err)
+	}
+	// A v1 config (same file minus the DFlash 2 markers) must pass OpenDFlashDrafter's config check.
+	v1 := strings.Replace(cfg, `"architectures": ["DFlash2DraftModel"],`, "", 1)
+	v1 = strings.Replace(v1, `"conv_kernel_size": 2, "conv_group_size": 16,`, "", 1)
 	v1 = strings.Replace(v1, `"selector_rank": 256, "selector_top_k": 16`, `"unused": 0`, 1)
 	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(v1), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := LoadDFlashDrafter(dir); err != nil && strings.Contains(err.Error(), "DFlash 2") {
+	if _, err := OpenDFlashDrafter(dir); err != nil && strings.Contains(err.Error(), "DFlash 2") {
 		t.Errorf("a v1 config was refused as v2 — the marker check is too broad: %v", err)
 	}
 }

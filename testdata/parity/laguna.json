@@ -16,7 +16,7 @@
     "decoder/config/config_laguna.go",
     "decoder/config/mlp_layer_types.go"
   ],
-  "deps_hash": "sha256:75f09724207f7d435f6c0d0876203c2e3a862e9463d608bcc8285f3e585111dd",
+  "deps_hash": "sha256:0eb48ade0da618faa31886019f5d0d3d5684f942bd4355e82e8d99328a3cd383",
   "status": "validated",
   "validated_at": "f635f0566",
   "date": "2026-12-05",

@@ -23,7 +23,7 @@ type metalNativeKernels struct {
 }
 
 func loadMetalNativeKernels(d *Device) (*metalNativeKernels, error) {
-	blob, err := nativetab.Blob()
+	blob, err := nativetab.MetalBlob()
 	if err != nil {
 		return nil, fmt.Errorf("metal: native expert tables: %w", err)
 	}
@@ -34,11 +34,11 @@ func loadMetalNativeKernels(d *Device) (*metalNativeKernels, error) {
 	arch := d.OpenLibraryArchive(kernels.NativeMoEMSL, MSL3_1, false)
 	defer arch.Close()
 	ns := &metalNativeKernels{
-		fn:      make(map[linalg.Kind][2]Pipeline, len(nativetab.Kernels)),
+		fn:      make(map[linalg.Kind][2]Pipeline, len(nativetab.MetalKernels)),
 		tabs:    gpu.NewBufferOfOn(d, mem.LineScratch, blob),
 		kBlocks: map[int]Buffer{},
 	}
-	for kind, k := range nativetab.Kernels {
+	for kind, k := range nativetab.MetalKernels {
 		var p [2]Pipeline
 		for i, suffix := range []string{"_moe", "_moe_wacc"} {
 			if p[i], err = d.NewComputePipelineCached(lib, "gemv_"+k.Stem+suffix, arch); err != nil {
@@ -60,13 +60,17 @@ func (ns *metalNativeKernels) uKBlocks(d *Device, kblocks int) Buffer {
 	return b
 }
 
+func hasMetalNativeKernel(kind linalg.Kind) bool {
+	_, has := nativetab.MetalKernels[kind]
+	return has
+}
+
 func isNativeGGML(wm *linalg.WeightMat) bool {
 	kind, _, _, ok := wm.GGML()
 	if !ok {
 		return false
 	}
-	_, has := nativetab.Kernels[kind]
-	return has
+	return hasMetalNativeKernel(kind)
 }
 
 // collectNativeStack validates that ws is a homogeneous native GGUF stack of nE experts and returns its kind, raw
@@ -76,7 +80,7 @@ func collectNativeStack(ws []*linalg.WeightMat, nE int) (kind linalg.Kind, raws 
 	if !ok {
 		return "", nil, 0, 0, nil, nil
 	}
-	if _, has := nativetab.Kernels[k0]; !has {
+	if _, has := nativetab.MetalKernels[k0]; !has {
 		return "", nil, 0, 0, nil, fmt.Errorf("metal: no native kernel for %s experts", k0)
 	}
 	if nE <= 0 || len(ws)%nE != 0 {
@@ -149,11 +153,11 @@ func (ik *inkling2Resident) uploadPhysNativeExperts(d *Device, pl *inkling2PhysL
 	pl.guNative, pl.downNative = guKind, dnKind
 	if guKind != "" {
 		pl.expGuScale = NewBufferFloatsOn(mem.LineExperts, d, guSc)
-		pl.uGuKBlocks = ik.nat.uKBlocks(d, guK/nativetab.Kernels[guKind].BlockElems)
+		pl.uGuKBlocks = ik.nat.uKBlocks(d, guK/nativetab.MetalKernels[guKind].BlockElems)
 	}
 	if dnKind != "" {
 		pl.expDScale = NewBufferFloatsOn(mem.LineExperts, d, dnSc)
-		pl.uDownKBlocks = ik.nat.uKBlocks(d, dnK/nativetab.Kernels[dnKind].BlockElems)
+		pl.uDownKBlocks = ik.nat.uKBlocks(d, dnK/nativetab.MetalKernels[dnKind].BlockElems)
 	}
 	if ik.paged {
 		return true, ik.uploadPhysNativePaged(d, pl, experts, guKind, guRaws, guExpB, dnKind, dnRaws, dnExpB)
@@ -224,7 +228,7 @@ func (ik *inkling2Resident) uploadPhysNativePaged(d *Device, pl *inkling2PhysLay
 }
 
 func (ik *inkling2Resident) encodeNativeExpert(e *Encoder, kind linalg.Kind, wacc bool, wBuf, actBuf, scaleBuf, idxBuf, eidBuf, wgtBuf, uSlot, uRows, uKBlocks, dstBuf Buffer, rows int) {
-	k := nativetab.Kernels[kind]
+	k := nativetab.MetalKernels[kind]
 	acc := 0
 	if wacc {
 		acc = 1

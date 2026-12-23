@@ -2,6 +2,7 @@ package serveapp
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"github.com/townsendmerino/goinfer/chat"
 	"github.com/townsendmerino/goinfer/constrain"
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/tokenizer"
 )
 
 // The budget in the REAL decode loop. A gated processor is only as right as its first step: the gate is asked before any
@@ -102,6 +104,38 @@ func TestApplyBudget(t *testing.T) {
 	apply(lm, chat.ChatML(), &gr)
 	if gr.sp.LogitProcessor != nil {
 		t.Error("a template with no recognised thinking control must never get a budget")
+	}
+
+	// Muse Glimmer 1.5 uses a channel-transition budget over <|eom|>, <|start|>, <|message|>.
+	museVocab := map[string]int{"Ġ": 0, "ab": 1}
+	for _, r := range thinkAlphabet + "=" {
+		if r == ' ' || r == '\n' {
+			continue
+		}
+		if _, ok := museVocab[string(r)]; !ok {
+			museVocab[string(r)] = len(museVocab)
+		}
+	}
+	var added []map[string]any
+	for _, sp := range []string{"<|start|>", "<|message|>", "<|eom|>", "<|eot|>"} {
+		id := len(museVocab)
+		museVocab[sp] = id
+		added = append(added, map[string]any{"id": id, "content": sp, "special": true})
+	}
+	museRaw, _ := json.Marshal(map[string]any{
+		"model":        map[string]any{"type": "BPE", "vocab": museVocab, "merges": []string{"a b"}},
+		"added_tokens": added,
+		"decoder":      map[string]any{"type": "ByteLevel"},
+	})
+	museTK, err := tokenizer.LoadJSONBytes(museRaw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	museLM := &loadedModel{modelIdentity: modelIdentity{tk: museTK}}
+	gr = genRequest{maxTokens: 160}
+	srv.applyBudget(museLM, &gr, chat.MuseGlimmer(), nil, thinkSettings{Budget: 64})
+	if gr.sp.LogitProcessor == nil || gr.sp.LogitProcessorGate == nil {
+		t.Error("Muse Glimmer 1.5 with explicit thinking budget must get a gated budget processor")
 	}
 
 	// Composition with a gated constraint (the lazy tool union): both must run, and the gate is the OR of the two.
