@@ -188,7 +188,7 @@ func (f *Family) MeasuredOn() string {
 	return strings.Join(n, " and ")
 }
 
-// HasGGUF reports whether goinfer can fetch this family (a GGUF loader exists).
+// HasGGUF reports whether a GGUF loader exists for this family.
 func (f *Family) HasGGUF() bool { return strings.Contains(f.Loaders, "GGUF") }
 
 // IsMoE reports whether the family has experts.
@@ -477,17 +477,11 @@ func (m *Model) Gaps(f *Family, c *Checkpoint) (common []string, byMachine map[s
 	if strings.Contains(f.Modality, "ignored") {
 		add("The checkpoint has a vision tower, and goinfer skips it. Text only.")
 	}
-	if f.Name == "qwen3_vl" {
-		add("Images aren't supported yet: only the text decoder is implemented.")
-	}
 	switch {
 	case !f.RunsOnGPU():
 		add("Runs on the CPU only today. Not eligible to live on a GPU.")
 	case !f.GPUResident:
 		add("Running on a GPU is shown only for the measured runs on this page. Another file format or quantization of this family may fall back to the CPU.")
-	}
-	if !f.HasGGUF() {
-		add("goinfer can't download it for you: this family only loads from safetensors, which come as several files. That's planned (checkpoint fetch, P1–P9).")
 	}
 	if len(f.Checkpoints) == 0 {
 		if m.Speeds != nil && len(m.Speeds.Families[f.Name]) > 0 {

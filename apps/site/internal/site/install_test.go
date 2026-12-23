@@ -7,7 +7,10 @@ import (
 	"testing"
 )
 
-const readmeGoGet = "go get github.com/townsendmerino/goinfer/decoder@latest github.com/townsendmerino/goinfer/tokenizer@latest"
+const (
+	readmeGoGet        = "go get github.com/townsendmerino/goinfer/infer@latest"
+	readmeDecoderGoGet = "go get github.com/townsendmerino/goinfer/decoder@latest github.com/townsendmerino/goinfer/tokenizer@latest"
+)
 
 func TestReadmeInstallLines(t *testing.T) {
 	needRepo(t)
@@ -15,8 +18,10 @@ func TestReadmeInstallLines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !goGet[readmeGoGet] {
-		t.Errorf("the README's smoke-marked go get line is not %q; got %v", readmeGoGet, goGet)
+	for _, want := range []string{readmeGoGet, readmeDecoderGoGet} {
+		if !goGet[want] {
+			t.Errorf("the README is missing smoke-marked go get line %q; got %v", want, goGet)
+		}
 	}
 	if goGet["go get github.com/townsendmerino/goinfer"] {
 		t.Error("the bare-module go get counts as a smoke-marked README line")
@@ -53,10 +58,11 @@ func TestCheckInstallLines_goesRed(t *testing.T) {
 		ok   bool
 	}{
 		{"<pre>" + readmeGoGet + "</pre>", true},
+		{"<pre>" + readmeDecoderGoGet + "</pre>", true},
 		{"<pre>go install github.com/townsendmerino/goinfer/backend/metal/cmd/serve@latest</pre>", true},
 		{"<pre>go get github.com/townsendmerino/goinfer</pre>", false},                // the download page until 2026-09-30
 		{"<pre>go get github.com/\n  townsendmerino/goinfer</pre>", false},            // the home page's wrapped copy
-		{"<pre>go get github.com/townsendmerino/goinfer/decoder@latest</pre>", false}, // not the README's line
+		{"<pre>go get github.com/townsendmerino/goinfer/decoder@latest</pre>", false}, // not one of the README's lines
 		{"<pre>go install github.com/townsendmerino/goinfer/cmd/chat@latest</pre>", false},
 	} {
 		out := t.TempDir()

@@ -47,24 +47,45 @@ Ask a language model for JSON and you usually get JSON. Usually. Sometimes there
 
 ## What goinfer does
 
-You give the `constrain` package a Go value of your struct type. It reads the type and its `json` tags, derives a JSON Schema, and compiles the schema into a grammar. A model writes one token at a time (a token is a word or a piece of one). While it writes, goinfer removes every next token that would take the output outside that grammar. This is the example from the project's [README](https://github.com/townsendmerino/goinfer/blob/main/README.md):
+You give `infer.GenerateStruct` (or the lower-level `constrain` package) your Go struct type. goinfer reads the type and its `json` tags, derives a JSON Schema, and compiles the schema into a grammar. A model writes one token at a time (a token is a word or a piece of one). While it writes, goinfer removes every next token that would take the output outside that grammar. This is the complete program from the project's [README](https://github.com/townsendmerino/goinfer/blob/main/README.md):
 
 ```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"github.com/townsendmerino/goinfer/infer"
+)
+
 type Person struct {
-    Name string   `json:"name"`
-    Age  int      `json:"age"`
-    Tags []string `json:"tags"`
+	Name  string   `json:"name"`
+	Age   int      `json:"age"`
+	Langs []string `json:"langs"`
+	Email string   `json:"email,omitempty"` // omitempty (or a pointer) makes a field optional
 }
 
-g, _ := constrain.GrammarFromStruct(Person{})       // struct → JSON Schema → grammar
-sp.LogitProcessor = constrain.NewMasker(g, toks, eos).StopWhenComplete().Process
+func main() {
+	ctx := context.Background()
+	m, err := infer.Open(ctx, "hf:Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF:q4_k_m")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer m.Close()
 
-out := generate(sp)                                  // constrained decode
-var p Person
-_ = json.Unmarshal(out, &p)                          // shape guaranteed, not magnitude
+	p, err := infer.GenerateStruct[Person](ctx, m, "",
+		infer.User("Extract name, age and langs: Ann Lee, 34, writes Go and Rust."),
+		infer.Options{MaxTokens: 128})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%+v\n", p) // shape guaranteed; whether the values are right is still the model's
+}
 ```
 
-`generate`, `toks` (each token's bytes) and `eos` (the token ids that end generation) are stand-ins there. The real calls are in [`apps/examples/confidence`](https://github.com/townsendmerino/goinfer/blob/main/apps/examples/confidence/main.go). It uses a hand-written schema instead of a struct, and it also turns on per-field confidence, which [How sure was it?](/different/02-how-sure-was-it/) covers. This is its generation half, unchanged:
+Underneath, `infer.GenerateStruct` builds a `constrain.Masker` and attaches it to `decoder.SamplingParams`. You can drive that layer directly — for example in [`apps/examples/confidence`](https://github.com/townsendmerino/goinfer/blob/main/apps/examples/confidence/main.go), which uses a hand-written schema and turns on per-field confidence ([How sure was it?](/different/02-how-sure-was-it/)). This is its generation half, unchanged:
 
 ```go
 g, err := constrain.JSONSchema([]byte(schema))
@@ -120,10 +141,10 @@ The record also says where this stops holding. One PC, one vocabulary and one sm
 ## Use it
 
 ```sh
-go get github.com/townsendmerino/goinfer/decoder@latest github.com/townsendmerino/goinfer/tokenizer@latest
+go get github.com/townsendmerino/goinfer/infer@latest
 ```
 
-Then import `github.com/townsendmerino/goinfer/infer` for the one-call `infer.GenerateStruct[T]` helper (`apps/examples/chat`), or import `github.com/townsendmerino/goinfer/constrain` beside `decoder`, `tokenizer` and `chat` for direct masker control (`apps/examples/confidence`). From a clone of the repo:
+Import `github.com/townsendmerino/goinfer/infer` for `infer.Open` and `infer.GenerateStruct[T]` (`apps/examples/chat`), or `go get github.com/townsendmerino/goinfer/decoder@latest github.com/townsendmerino/goinfer/tokenizer@latest` and import `github.com/townsendmerino/goinfer/constrain` for direct `Masker` control (`apps/examples/structured`, `apps/examples/confidence`). From a clone of the repo:
 
 ```sh
 go run ./apps/examples/confidence ~/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf "I was charged twice for order #123. - Ann"

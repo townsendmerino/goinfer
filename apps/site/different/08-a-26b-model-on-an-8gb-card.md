@@ -2,14 +2,14 @@
 title: "A 26B model on an 8 GB card"
 area: "Memory"
 order: 8
-summary: "Gemma 4 26B-A4B runs on an 8 GB card by streaming its experts from host RAM: 39.3 tokens/s on 2026-09-29. An architecture comparison, not like-for-like."
+summary: "Gemma 4 26B-A4B runs on an 8 GB card by streaming its experts from host RAM automatically: 50.2 tok/s on 2026-11-20 (39.3 on 2026-09-29)."
 stand: "The 26B mixture-of-experts model does not fit an 8 GB card, so goinfer keeps its experts in host memory and copies the ones each token needs to the GPU. This page gives the one figure measured for that, and what it does not show."
 measured: 2026-09-25
 reviewed: 2026-09-29
 facts:
   - {label: "card", value: "RTX 2070 SUPER, 8 GB, driver 595.91.07"}
   - {label: "model", value: "Gemma 4 26B-A4B, goinfer's int4 .giw bundle"}
-  - {label: "generation rate, 2048-token context", value: "39.3 tok/s on 2026-09-29"}
+  - {label: "generation rate, 2048-token context", value: "50.2 tok/s on 2026-11-20 (39.3 on 2026-09-29)"}
   - {label: "peak host RAM", value: "20.0 GiB"}
 doesnt:
   - title: "It doesn't fit in a small amount of RAM."
@@ -48,14 +48,17 @@ figures:
   - {text: "1.271", source: "docs/measurements/moe-streaming-decode-overlap-ceiling-2026-09-22.md"}
   - {text: "5.98", source: "docs/measurements/m26-alias-fork-collapse-2026-09-24.md"}
   - {text: "6.19", source: "docs/measurements/m26-alias-fork-collapse-2026-09-24.md"}
+  - {text: "50.2", source: "docs/measurements/peer-reanchor-2026-11-19/README.md"}
+  - {text: "2.266", source: "docs/measurements/peer-reanchor-2026-11-19/README.md"}
+  - {text: "595.112.07", source: "docs/measurements/peer-reanchor-2026-11-19/README.md"}
 sources:
+  - docs/measurements/peer-reanchor-2026-11-19/README.md
   - docs/measurements/peer-sweep-2026-09-29.md
   - docs/measurements/peer-claim-2026-09-25.md
   - docs/benchmarks.md
   - docs/measurements/moe-streaming-decode-overlap-ceiling-2026-09-22.md
   - docs/measurements/m26-alias-fork-collapse-2026-09-24.md
   - docs/measurements/metal-moe-autopager-m26-2026-09-20.md
-  - docs/measurements/peer-sweep-2026-09-29.md
   - docs/capability-matrix.json
   - README.md
 ---
@@ -64,11 +67,11 @@ sources:
 
 Gemma 4 26B-A4B is a mixture-of-experts (MoE) model. Each MoE layer holds 128 small sub-networks, called experts, and a router picks 8 of them for each token. So only about 4 billion of the 26 billion parameters do work on any one token. Stored as int4 (4-bit weights), the experts add up to about 11.4 GB. That does not fit an 8 GB card.
 
-The usual answer is CPU offload: some layers stay in the card's memory (VRAM) and the rest run on the CPU. Ollama and llama.cpp do this. goinfer takes another route. Without the flag below, a model that does not fit runs on the CPU instead, and goinfer says why.
+The usual answer is CPU offload: some layers stay in the card's memory (VRAM) and the rest run on the CPU. Ollama and llama.cpp do this. goinfer takes another route automatically when routed experts exceed free VRAM (unless `-moe-cache-experts=false` declines the load to the CPU).
 
 ## What goinfer does
 
-With `-moe-cache-experts`, the small part of the model that every token needs stays on the GPU. The experts sit in host memory, and the experts each token needs are copied to the GPU before they run. Every expert still runs on the GPU, so no expert work is done on the CPU.
+When a mixture-of-experts model's shared layers fit on the GPU and its routed experts do not, `-moe-cache-experts` turns on automatically on CUDA and Metal. The small part of the model that every token needs stays on the GPU. The experts sit in host memory (or page from disk on Metal), and the experts each token needs are copied to the GPU before they run. Every expert still runs on the GPU, so no expert work is done on the CPU.
 
 This is the command that produced the number below. The benchmark harness ([`cmd/repotool/bench_peer_run.go`](https://github.com/townsendmerino/goinfer/blob/main/cmd/repotool/bench_peer_run.go)) starts it, using the CUDA build of the server:
 
@@ -104,16 +107,16 @@ Three cautions from the record:
 
 - Every completion repeats the same greedy prompt, so the expert cache sees the same routing each time. The rates are flat across completions, but a benefit carried over from the discarded warm-up run cannot be ruled out.
 - The goinfer server was built from commit [`411e7fc4`](https://github.com/townsendmerino/goinfer/commit/411e7fc4). That is the commit where the plan for this run, and the rules for reading its result, were set in writing before the run (pre-registered). [Numbers with their receipts](/different/16-numbers-with-receipts/) explains the method.
-- The figure is dated. A re-run of this measurement, part of a re-run of the whole comparison table at one commit, is queued in [the 2026-09-29 sweep plan](https://github.com/townsendmerino/goinfer/blob/main/docs/measurements/peer-sweep-2026-09-29.md), and its result will replace this one.
+- Re-anchored on 2026-11-20 after the NVIDIA driver update to 595.112.07 ([the 2026-11-19 re-anchor record](https://github.com/townsendmerino/goinfer/blob/main/docs/measurements/peer-reanchor-2026-11-19/README.md)), the same cell read 50.2 tok/s for goinfer against 22.2 tok/s for Ollama (median ratio 2.266, graded AHEAD). It remains the same `.giw`-versus-`Q4_K_M` architecture comparison.
 
 For context, the same model measured 16.12 tok/s at 30 slots and 17.62 tok/s at 40 slots on 2026-08-27, before the overlap. That was a Go test, not the server, and the GPU waited for every copy to finish. It is history, not a comparison.
 
 ## Use it
 
-- `-moe-cache-experts` (off by default) turns the streaming on. It is a load flag in `goinfer-serve` and in `goinfer-chat`.
+- `-moe-cache-experts` is on by default on CUDA and Metal whenever routed experts do not fit in device memory (`-moe-cache-experts=false` declines to the CPU instead; `-moe-experts-unpinned` on CUDA avoids the pinned host copy at lower PCIe bandwidth). It is a load flag in `goinfer-serve` and in `goinfer-chat`.
 - `-moe-cache-slots N` sets the number of slots per layer. On CUDA it is an upper bound. 0, the default, asks for all of them and lowers the count to fit free VRAM.
 - `-ctx N` sets the context length in tokens. It matters here, because the KV cache (the attention state kept for every token in the context) takes VRAM before the slots are sized. On the 2026-08-27 record, halving the context from 4096 to 2048 raised the slots from 30 to 40.
 - `-require-backend` makes the server exit at start-up if a model did not reach the fast GPU path, rather than run on the CPU quietly.
 - `GOINFER_MOE_DMA_OVERLAP=0`, set before the server starts, turns the overlap off, for comparison.
 - Once the server is up, send a request: `curl localhost:8080/v1/chat/completions -d '{"model":"bench","messages":[{"role":"user","content":"hi"}]}'`.
-- The README uses Google's q4_0 GGUF instead. It fetches the file with `goinfer-chat pull gemma-4-26b-a4b` and serves it with `goinfer-serve -backend cuda -moe-cache-experts -model ~/models/gemma-4-26B_q4_0-it.gguf`. The 39.3 figure was measured on the `.giw` bundle, not on that file.
+- The README uses Google's q4_0 GGUF instead. It fetches the file with `goinfer-chat pull gemma-4-26b-a4b` and serves it with `goinfer-serve -backend cuda -model gemma-4-26b-a4b`. The 39.3 and 50.2 figures were measured on the `.giw` bundle, not on that file.

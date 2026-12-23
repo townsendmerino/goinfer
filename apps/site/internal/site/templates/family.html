@@ -111,8 +111,8 @@
       <div class="blk"><h3>Get it</h3>
         {{if $f.HasGGUF}}<p class="prose">No vetted checkpoint yet. You can pull any GGUF of this family by repo and quant. goinfer checks it fits before downloading{{if not (unvetted $f)}}, but nobody here has timed it{{end}}.</p>
         <div class="copy"><code>goinfer-chat pull &lt;owner&gt;/&lt;repo&gt;:&lt;quant&gt;</code><button type="button">copy</button></div>
-        {{else}}<p class="prose">goinfer can't fetch this one yet. Download the safetensors folder with your usual tool, then point goinfer at it.</p>
-        <div class="copy"><code>goinfer-serve -model ./path/to/checkpoint-folder</code><button type="button">copy</button></div>{{end}}
+        {{else}}<p class="prose">No vetted checkpoint yet, and this family loads from safetensors rather than GGUF. Pull a HuggingFace checkpoint directory as one verified set with <code>:safetensors</code>, or pass <code>-model hf:&lt;owner&gt;/&lt;repo&gt;:safetensors</code> to <code>goinfer-serve</code>{{if not (unvetted $f)}}; nobody here has timed it{{end}}.</p>
+        <div class="copy"><code>goinfer-chat pull &lt;owner&gt;/&lt;repo&gt;:safetensors</code><button type="button">copy</button></div>{{end}}
       </div>
       {{template "gapsblock" (dict2 $f nil)}}
     </div>

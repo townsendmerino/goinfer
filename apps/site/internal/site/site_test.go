@@ -395,3 +395,19 @@ func TestDerive_vettedMustBeReleasedTier(t *testing.T) {
 		t.Fatalf("the real inputs must derive: %v", err)
 	}
 }
+
+func TestGaps_noRetiredClaims(t *testing.T) {
+	in := realInputs(t)
+	m, err := Derive(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range m.Families {
+		common, _ := m.Gaps(f, nil)
+		for _, g := range common {
+			if strings.Contains(g, "can't download it") || strings.Contains(g, "Images aren't supported yet") {
+				t.Errorf("family %s still carries retired gap %q", f.Name, g)
+			}
+		}
+	}
+}
