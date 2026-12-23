@@ -1,43 +1,23 @@
-// Package decoder runs autoregressive, decoder-only transformer language
-// models as a pure-Go forward pass. It is the generative sibling of encoder/
-// (bidirectional embeddings) and embed/ (Model2Vec), sharing embed/'s
-// safetensors loader.
+// Package decoder loads and runs autoregressive open-weight transformer language models in pure Go. For a higher-level
+// entry point bundling tokenization, chat templates and structured output, see package infer.
 //
-// One generic forward pass, parameterized by an Architecture descriptor
-// resolved from the checkpoint, serves a broad slice of the open-weights
-// ecosystem with logit/argmax parity validated against HuggingFace:
+// Load opens a `.gguf` file, a safetensors checkpoint directory, or a `.giw` prequantized bundle; pass DefaultOptions()
+// for the settings goinfer-serve and goinfer-chat run with (a zero Options loads f32 weights and an f32 KV cache). On
+// macOS and Linux, Load caches and mmaps a sidecar `.giw` beside a `.gguf` or safetensors source unless Options.DirectLoad
+// is set. Model.Generate streams token IDs and automatically reuses device prefix KV on GPU-resident models; Session holds
+// a host-CPU KVCache for prefix reuse on the CPU path.
 //
-//   - Families: Gemma, Qwen, Llama, Mistral/Mixtral, GPT-2, DeepSeek and others; docs/ARCHITECTURE.md and the
-//     Architecture descriptors (arch.go) are the current list.
-//   - Axes: RMSNorm/LayerNorm · RoPE (incl. llama3 scaling)/learned positions ·
-//     gated/non-gated/sparse-MoE MLP · full/sliding attention · tied/untied
-//     heads · optional QKV/output bias · Linear/Conv1D layouts.
-//   - Weights: f32, bf16, f16, and int8/int4 quantized; from a single safetensors file, a sharded checkpoint, or a
-//     self-describing GGUF needing no sidecar config or tokenizer. An optional PEFT LoRA adapter (Options.LoRA) is
-//     merged into the f32 weights before quantization, so it costs nothing extra at decode.
+// Optional GPU backends register via blank imports: `_ "github.com/townsendmerino/goinfer/backend/metal"` (darwin; no-op
+// elsewhere), `_ "github.com/townsendmerino/goinfer/backend/cuda"` (`-tags cuda`), and
+// `_ "github.com/townsendmerino/goinfer/backend/webgpu"` (`CGO_ENABLED=1 -tags gpu`).
 //
-// See docs/ARCHITECTURE.md for the descriptor design and the per-family adapters.
+// # Architecture invariants
 //
-// # Carry-over invariants (read once)
+// Each family's Architecture descriptor captures the per-family parameters that corrupt output if hardcoded: embedding
+// scale and tied vs. untied LM head, RMSNorm `(1 + weight)` vs. `weight`, dual local/global RoPE bases and frequency
+// scaling, soft-capping vs. per-head QK-norm, and causal grouped-query / sliding-window / hybrid recurrent mixers over
+// the KV cache.
 //
-// These are the knobs that silently corrupt output if mishandled; the
-// Architecture descriptor captures them per family rather than hardcoding
-// Gemma's values.
-//
-//   - Embedding scale and a tied vs. untied LM head are per-family and
-//     correctness-critical (Gemma scales by sqrt(hidden_dim) and ties the
-//     input embedding table to the head).
-//   - RMSNorm weighting differs by family: Gemma scales by (1 + weight),
-//     others by weight. The wrong one shifts every activation.
-//   - RoPE base(s) are per-family: Gemma 3 uses TWO tables (local θ=10000,
-//     global θ=1000000); llama3 applies a frequency scaling. Using one base,
-//     or the wrong scaling, corrupts long-context positions.
-//   - Gemma 3 dropped Gemma 2's logit/attention soft-capping in favor of query/key RMSNorm (QK-norm). The Gemma 3
-//     loader rejects a soft-capping checkpoint rather than ignoring the field.
-//   - Attention is causal with grouped-query heads, optionally with a sliding
-//     window on local layers. The KV cache, not a per-call growing buffer, is
-//     the memory model.
-//
-// All compute matmuls route through a Backend (see backend.go) so a GPU backend can replace the CPU one without
-// touching the forward pass.
+// See docs/ARCHITECTURE.md for the descriptor design, per-family adapters, and Backend seam, and docs/use-from-go.md
+// for end-to-end library walkthroughs.
 package decoder

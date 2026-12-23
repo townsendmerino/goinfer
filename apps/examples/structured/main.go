@@ -32,10 +32,10 @@ func main() {
 		os.Exit(2)
 	}
 	path, text := os.Args[1], os.Args[2]
-	m, err := decoder.Load(path, decoder.Options{Quant: "int4"}) // the zero Options loads f32
+	m, err := decoder.Load(path, decoder.DefaultOptions()) // the zero Options loads f32
 	check(err, "load")
 	defer m.Close()
-	tok, err := tokenizer.LoadGGUF(path)
+	tok, err := tokenizer.Load(path)
 	check(err, "tokenizer")
 	tmpl, err := chat.DetectFor(tok)
 	check(err, "chat template")

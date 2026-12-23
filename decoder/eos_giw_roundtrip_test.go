@@ -116,3 +116,32 @@ func TestGIWRoundTrip_preservesMergedEOSIDs(t *testing.T) {
 		t.Fatalf(".giw round-trip lost the merge: eosIDs = %v, want %v (M-04)", m2.eosIDs, want)
 	}
 }
+
+// TestLoad_ggufIgnoresParentDirGenerationConfigEOS checks that loading a bare .gguf file does not fold EOS token IDs
+// from an unrelated generation_config.json in the same directory.
+func TestLoad_ggufIgnoresParentDirGenerationConfigEOS(t *testing.T) {
+	raw, err := os.ReadFile("../testdata/gemma1-tiny.gguf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "gemma1-tiny.gguf")
+	if err := os.WriteFile(path, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "generation_config.json"), []byte(`{"eos_token_id":[151645,151643]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m, err := Load(path, Options{DirectLoad: true})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	defer m.Close()
+	for _, bogus := range []int{151645, 151643} {
+		for _, got := range m.eosIDs {
+			if got == bogus {
+				t.Fatalf("bare .gguf folded sibling generation_config.json EOS %d into m.eosIDs %v", bogus, m.eosIDs)
+			}
+		}
+	}
+}

@@ -174,6 +174,27 @@ func TestLoad_libraryDefaultOpensTheSidecar(t *testing.T) {
 	}
 }
 
+// TestLoad_defaultOptionsOpensTheSidecar checks that Load with DefaultOptions resolves NativeExpertsDefault before
+// choosing the sidecar route, so a non-Inkling-2 GGUF builds and maps its .giw sidecar rather than falling through to
+// a heap load.
+func TestLoad_defaultOptionsOpensTheSidecar(t *testing.T) {
+	mem1NeedsSidecarPlatform(t)
+	src := tokenizerTinyGGUF(t, t.TempDir())
+	sidecarDefaultOn(t)
+
+	opts := DefaultOptions()
+	opts.Backend = "cpu"
+	m, err := Load(src, opts)
+	if err != nil {
+		t.Fatalf("Load(DefaultOptions): %v", err)
+	}
+	defer m.Close()
+	want := SidecarPath(src, opts.Quant, "cpu", EmbedInt4For(src, opts))
+	if m.srcPath != want || m.mmap == nil {
+		t.Fatalf("Load(DefaultOptions) opened %q (mapped %v), want sidecar %q mapped", m.srcPath, m.mmap != nil, want)
+	}
+}
+
 // G2: DirectLoad loads the source into the heap and writes nothing beside it.
 func TestLoad_directLoadWritesNothing(t *testing.T) {
 	mem1NeedsSidecarPlatform(t)

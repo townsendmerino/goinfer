@@ -85,9 +85,12 @@ func TestBuildPrompt_rendersOnlyOneLeadingBOS(t *testing.T) {
 		t.Fatalf("chat.Detect does not recognise %s's template (%v), so the templated path would go untested", fixture, terr)
 	}
 
-	ids, err := buildPrompt(tok, "hi")
+	ids, stop, err := buildPrompt(tok, "hi")
 	if err != nil {
 		t.Fatalf("buildPrompt: %v", err)
+	}
+	if len(stop) == 0 {
+		t.Fatal("buildPrompt returned no template StopIDs")
 	}
 	if len(ids) < 2 {
 		t.Fatalf("buildPrompt returned only %d ids: %v", len(ids), ids)

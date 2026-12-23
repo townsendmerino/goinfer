@@ -11,7 +11,12 @@
 // Fusion is per-op (fused_qkv.cu), not one all-in-one decode-layer kernel: the megakernel design
 // did not ship (go/no-go).
 //
-// Build with `-tags cuda`. BuildResident builds a resident forward when the driver and the arch's features allow, and
-// declines (ok=false) otherwise, in which case the decoder falls back to the staged/CPU path. Blank-importing this
-// package is safe either way.
+// Build with `-tags cuda` (`CGO_ENABLED=0` works because the CUDA driver library is loaded at runtime):
+//
+//	import _ "github.com/townsendmerino/goinfer/backend/cuda"
+//
+// Without `-tags cuda` only this package doc compiles and `"cuda"` is not registered. BuildResident builds a resident
+// forward when the driver and the architecture's features allow, and declines (ok=false) otherwise, in which case the
+// decoder falls back to the CPU path (or returns decoder.ErrBackendDeclined when decoder.Options.RequireBackend is set).
+// Blank-importing this package is safe either way.
 package cuda

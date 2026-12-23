@@ -24,16 +24,37 @@ var ErrEmbeddingOnly = errors.New("infer: this checkpoint is an embedding encode
 // vectors POST /v1/embeddings gives for documents: an encoder checkpoint pools as it was trained to, and a decoder gives
 // its final hidden state at the last token, which means something only for one trained as an embedder (Qwen3-Embedding).
 //
-// The inputs are embedded as documents. A model trained with an instruction for queries needs it written before the
-// query's text: its model card has the wording. An input over the model's own token limit is cut to it, or refused by
-// EmbeddingGemma 2; an empty input to a decoder is an error.
+// The inputs are embedded as documents; use EmbedQuery to embed a search query with the checkpoint's query prompt
+// (Qwen3-Embedding's query instruction, or an encoder's "query" prompt). An input over the model's own token limit is
+// cut to it, or refused by EmbeddingGemma 2; an empty input to a decoder is an error.
 func (m *Model) Embed(ctx context.Context, inputs ...string) ([][]float32, error) {
+	return m.embedWithRole(ctx, inputs, false)
+}
+
+// EmbedQuery returns one unit-length vector for query using the model's query prompt (isQuery=true on both encoder
+// checkpoints and decoder embedders such as Qwen3-Embedding), so its dot product with a document vector from Embed is
+// their asymmetric query-to-document cosine similarity.
+func (m *Model) EmbedQuery(ctx context.Context, query string) ([]float32, error) {
+	vecs, err := m.embedWithRole(ctx, []string{query}, true)
+	if err != nil {
+		return nil, err
+	}
+	return vecs[0], nil
+}
+
+func (m *Model) embedWithRole(ctx context.Context, inputs []string, isQuery bool) ([][]float32, error) {
 	var vecs [][]float32
 	var err error
 	if m.enc != nil {
-		vecs, err = m.enc.embed(ctx, inputs)
+		vecs, err = m.enc.embed(ctx, inputs, isQuery)
 	} else {
-		vecs, _, err = m.embedder().EncodeBatchCountedContext(ctx, inputs, make([]bool, len(inputs)), 0)
+		flags := make([]bool, len(inputs))
+		if isQuery {
+			for i := range flags {
+				flags[i] = true
+			}
+		}
+		vecs, _, err = m.embedder().EncodeBatchCountedContext(ctx, inputs, flags, 0)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("infer: %w", err)
@@ -51,7 +72,7 @@ type textEncoder struct {
 	encoder.Encoder
 }
 
-func (e *textEncoder) embed(ctx context.Context, inputs []string) ([][]float32, error) {
+func (e *textEncoder) embed(ctx context.Context, inputs []string, isQuery bool) ([][]float32, error) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	if e.closed {
@@ -62,7 +83,7 @@ func (e *textEncoder) embed(ctx context.Context, inputs []string) ([][]float32, 
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		v, err := e.Encode(text, false)
+		v, err := e.Encode(text, isQuery)
 		if err != nil {
 			return nil, fmt.Errorf("embed input %d: %w", i, err)
 		}

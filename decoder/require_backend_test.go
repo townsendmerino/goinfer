@@ -38,3 +38,39 @@ func TestLoad_requireBackendRefusesADecline(t *testing.T) {
 		m.Close()
 	}
 }
+
+// TestLoad_requireBackendAutoRefusesCPU checks that RequireBackend with Backend "auto" refuses the CPU fallback with
+// ErrBackendDeclined both when no GPU backend is compiled into the binary and when a compiled GPU backend was skipped.
+func TestLoad_requireBackendAutoRefusesCPU(t *testing.T) {
+	if c := AutoBackend(); c.Backend != "cpu" {
+		t.Skipf("a GPU backend answered AutoBackend in this test binary (%+v)", c)
+	}
+	path := tinyFixture(t)
+	if m, err := Load(path, Options{Backend: "auto", RequireBackend: true}); !errors.Is(err, ErrBackendDeclined) {
+		if err == nil {
+			m.Close()
+		}
+		t.Errorf("Load(Backend=auto, RequireBackend) with no GPU backend: err = %v, want ErrBackendDeclined", err)
+	}
+
+	backendMu.RLock()
+	_, hadWebGPU := backendRegistry["webgpu"]
+	backendMu.RUnlock()
+	if !hadWebGPU {
+		RegisterBackend("webgpu", func() (Backend, error) { return NewBackend("cpu") })
+		t.Cleanup(func() {
+			backendMu.Lock()
+			delete(backendRegistry, "webgpu")
+			backendMu.Unlock()
+		})
+	}
+	if c := AutoBackend(); !c.Skipped || c.Backend != "cpu" {
+		t.Fatalf("with webgpu registered alone, AutoBackend() = %+v; want cpu with Skipped=true", c)
+	}
+	if m, err := Load(path, Options{Backend: "auto", RequireBackend: true}); !errors.Is(err, ErrBackendDeclined) {
+		if err == nil {
+			m.Close()
+		}
+		t.Errorf("Load(Backend=auto, RequireBackend) when AutoChoice.Skipped: err = %v, want ErrBackendDeclined", err)
+	}
+}

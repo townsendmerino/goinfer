@@ -62,6 +62,13 @@ func TestEmbed_decoder(t *testing.T) {
 	if got, err := m.Embed(t.Context()); err != nil || len(got) != 0 {
 		t.Errorf("Embed of nothing = %v, %v", got, err)
 	}
+	qgot, err := m.EmbedQuery(t.Context(), "one thing")
+	if err != nil {
+		t.Fatalf("EmbedQuery: %v", err)
+	}
+	if near(qgot, got[0]) {
+		t.Error("decoder EmbedQuery matched document Embed; want Qwen3 query-instruction prefix applied")
+	}
 }
 
 // tinyEncoderDir is the random-weight EmbeddingGemma 2 fixture with tinyDir's tokenizer, its <s> and </s> renamed.
@@ -77,7 +84,7 @@ func tinyEncoderDir(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
-	writeJSON(t, filepath.Join(dir, "config_sentence_transformers.json"), map[string]any{"prompts": map[string]string{"document": "doc "}})
+	writeJSON(t, filepath.Join(dir, "config_sentence_transformers.json"), map[string]any{"prompts": map[string]string{"document": "doc ", "query": "qry "}})
 	p := filepath.Join(dir, "tokenizer.json")
 	b, err := os.ReadFile(p)
 	if err != nil {
@@ -128,6 +135,17 @@ func TestOpen_embeddingEncoder(t *testing.T) {
 	}
 	if len(got) != 2 || !near(got[1], unit(want)) || near(got[0], got[1]) {
 		t.Error("Embed's vectors are not the encoder's")
+	}
+	wantQ, err := enc.Encode("some text", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotQ, err := m.EmbedQuery(t.Context(), "some text")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !near(gotQ, unit(wantQ)) || near(gotQ, got[1]) {
+		t.Error("EmbedQuery's vector is not the encoder's query vector")
 	}
 
 	calls := map[string]func() error{
