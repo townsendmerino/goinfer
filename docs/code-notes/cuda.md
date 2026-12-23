@@ -5219,6 +5219,27 @@ skips with the numbers. GOINFER_CUDA_KVSLOTS_MODEL runs it on a real checkpoint 
 against ~0.46 GB per slot).
 ```
 
+Rewritten on 2026-12-22: the text above describes the earlier form, which took both figures from the card's free VRAM
+(`MemInfo`) at the build's first `cudaFreeVRAM` read, and failed on `main` in two ways. The pricing it checks was right.
+Readings: RTX 2070 SUPER (8 GB), driver 620.70.06, `testdata/llama-tiny` int4, commit 5dde23a24 unless said.
+
+- **Alone, it calibrated on another model.** The process's first load at a precision runs the startup self-test, whose own
+  small builds read the stub first. The calibration kept the first self-test model's margin and slot (190,793,728 B and
+  393,256 B) where llama-tiny's at context 4096 are 216,186,880 B and 4,260,352 B, so the fictional figure was too small
+  for even one slot and the build declined. A warm-up load now runs the self-test before the stub is armed.
+- **Beside other test processes, it granted 3 slots.** A suite run in shards (7c907d96e) read 8 MiB before the KV in the
+  calibration and 2 MiB in the second build, more than a slot apart. `MemInfo` is device-wide and moves in the driver's
+  2 MiB pages: the same build reads as 4 MiB on a quiet card, every time, where the ledger charges 172,116 B. The other shards
+  are the likely cause of the difference; that was not reproduced. The stub now counts the ledger's bytes, which only this
+  build moves.
+
+The pre-KV figure came from the read under test, so a read that came too early moved the calibration with it. A planted early
+read did turn the earlier form red, but by a refusal, not by the extra slot: its stub priced the pools of layers not built yet.
+The figure is now taken when the KV pools are done (`kvPoolsDoneForTest`).
+
+On the ledger's bytes llama-tiny's weights (104,704 B) are far below half a slot at context 4096, so the context is pinned to
+two KV blocks.
+
 ## TestResidentDenseBytes_matchesCUDADevice
 
 Moved from `backend/cuda/kv_slots_test.go` (the comment above `TestResidentDenseBytes_matchesCUDADevice`) on 2026-10-09.
