@@ -10,14 +10,17 @@ import (
 	"github.com/townsendmerino/goinfer/internal/chat/chatcore"
 )
 
-// Muse Glimmer's control tokens.
+// Muse Glimmer's control tokens and channel headers.
 const (
-	BOS       = "<|begin_of_text|>"
-	EndOfText = "<|end_of_text|>"
-	Start     = "<|start|>"
-	Message   = "<|message|>"
-	EOM       = "<|eom|>" // ends a message; the turn goes on
-	EOT       = "<|eot|>" // ends the turn
+	BOS        = "<|begin_of_text|>"
+	EndOfText  = "<|end_of_text|>"
+	Start      = "<|start|>"
+	Message    = "<|message|>"
+	EOM        = "<|eom|>" // ends a message; the turn goes on
+	EOT        = "<|eot|>" // ends the turn
+	SelfHeader = " to=self"
+	SelfOpen   = SelfHeader + Message
+	UserHeader = "assistant to=user"
 )
 
 // DefaultEffort is the reasoning effort the template takes when none is given.

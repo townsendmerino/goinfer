@@ -4,6 +4,7 @@ package metal
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"fmt"
 	"math"
@@ -879,5 +880,406 @@ func TestQ4KLane_NVFP4_MXFP4_aliasAndDispatch(t *testing.T) {
 				t.Fatalf("q4kStepGemv NVFP4/MXFP4 row %d/%d: %g != %g (%s)", mIdx, rr, aVal, cVal, fmt.Sprintf("%#08x vs %#08x", math.Float32bits(aVal), math.Float32bits(cVal)))
 			}
 		}
+	}
+}
+
+// writeNativeDenseTestGGUF writes a synthetic dense GGUF v3 file of arch ("llama" or "qwen3") with one layer per
+// layerKinds entry ("nvfp4", "mxfp4", "iq2_s", or "f32"). When withScales is true, NVFP4 projections carry non-unit
+// scalar F32 .scale companions.
+func writeNativeDenseTestGGUF(t *testing.T, arch string, layerKinds []string, withScales bool) string {
+	t.Helper()
+	const hidden, heads, kvHeads, hd, inter, vocab = 256, 4, 2, 64, 512, 128
+	var hdr, data bytes.Buffer
+	wU32 := func(b *bytes.Buffer, v uint32) { _ = binary.Write(b, binary.LittleEndian, v) }
+	wU64 := func(b *bytes.Buffer, v uint64) { _ = binary.Write(b, binary.LittleEndian, v) }
+	wStr := func(b *bytes.Buffer, s string) { wU64(b, uint64(len(s))); b.WriteString(s) }
+	wF32 := func(b *bytes.Buffer, v float32) { wU32(b, math.Float32bits(v)) }
+
+	type kv struct {
+		key string
+		typ uint32
+		val []byte
+	}
+	mkStr := func(k, v string) kv {
+		var b bytes.Buffer
+		wStr(&b, v)
+		return kv{k, 8, b.Bytes()}
+	}
+	mkU32 := func(k string, v uint32) kv {
+		var b bytes.Buffer
+		wU32(&b, v)
+		return kv{k, 4, b.Bytes()}
+	}
+	mkF32 := func(k string, v float32) kv {
+		var b bytes.Buffer
+		wF32(&b, v)
+		return kv{k, 6, b.Bytes()}
+	}
+	mkStrArr := func(k string, vs []string) kv {
+		var b bytes.Buffer
+		wU32(&b, 8)
+		wU64(&b, uint64(len(vs)))
+		for _, s := range vs {
+			wStr(&b, s)
+		}
+		return kv{k, 9, b.Bytes()}
+	}
+	toks := make([]string, vocab)
+	for i := range toks {
+		toks[i] = fmt.Sprintf("t%d", i)
+	}
+	kvs := []kv{
+		mkStr("general.architecture", arch),
+		mkU32(arch+".context_length", 128),
+		mkU32(arch+".embedding_length", hidden),
+		mkU32(arch+".block_count", uint32(len(layerKinds))),
+		mkU32(arch+".feed_forward_length", inter),
+		mkU32(arch+".attention.head_count", heads),
+		mkU32(arch+".attention.head_count_kv", kvHeads),
+		mkU32(arch+".attention.key_length", hd),
+		mkF32(arch+".attention.layer_norm_rms_epsilon", 1e-6),
+		mkF32(arch+".rope.freq_base", 10000),
+		mkStr("tokenizer.ggml.model", "gpt2"),
+		mkStrArr("tokenizer.ggml.tokens", toks),
+	}
+
+	type rawT struct {
+		name string
+		dims []uint64
+		typ  uint32
+		raw  []byte
+	}
+	rng := randv2.New(randv2.NewPCG(77, 13))
+	f32T := func(name string, fn func() float32, dims ...uint64) rawT {
+		n := uint64(1)
+		for _, d := range dims {
+			n *= d
+		}
+		b := make([]byte, 4*n)
+		for i := range n {
+			binary.LittleEndian.PutUint32(b[4*i:], math.Float32bits(fn()))
+		}
+		return rawT{name, dims, 0, b}
+	}
+	one := func() float32 { return 1 }
+	small := func() float32 { return float32(rng.NormFloat64()) * 0.05 }
+
+	ts := []rawT{
+		f32T("token_embd.weight", small, hidden, vocab),
+		f32T("output_norm.weight", one, hidden),
+		f32T("output.weight", small, hidden, vocab),
+	}
+	projScales := map[string]float32{
+		"attn_q": 0.375, "attn_k": 1.75, "attn_v": 0.625, "attn_output": 2.25,
+		"ffn_gate": 0.5, "ffn_up": 1.5, "ffn_down": 0.25,
+	}
+	addProj := func(layer int, pName string, in, out int, kind string) {
+		base := fmt.Sprintf("blk.%d.%s", layer, pName)
+		switch kind {
+		case "nvfp4":
+			rb, _ := linalg.GGMLRowBytes(linalg.KindNVFP4, in)
+			raw := make([]byte, out*rb)
+			for i := range raw {
+				raw[i] = byte(rng.Uint32())
+			}
+			for b := 0; b < len(raw); b += 36 {
+				for s := range 4 {
+					raw[b+s] = byte(0x28 + rng.IntN(8))
+				}
+			}
+			ts = append(ts, rawT{base + ".weight", []uint64{uint64(in), uint64(out)}, 40, raw})
+			if withScales {
+				var sb bytes.Buffer
+				wF32(&sb, projScales[pName])
+				ts = append(ts, rawT{base + ".scale", []uint64{1}, 0, sb.Bytes()})
+			}
+		case "mxfp4":
+			rb, _ := linalg.GGMLRowBytes(linalg.KindMXFP4, in)
+			raw := make([]byte, out*rb)
+			for i := range raw {
+				raw[i] = byte(rng.Uint32())
+			}
+			for b := 0; b < len(raw); b += 17 {
+				raw[b] = byte(118 + rng.IntN(4))
+			}
+			ts = append(ts, rawT{base + ".weight", []uint64{uint64(in), uint64(out)}, 39, raw})
+		case "iq2_s":
+			rb, _ := linalg.GGMLRowBytes(linalg.KindIQ2S, in)
+			raw := make([]byte, out*rb)
+			for i := range raw {
+				raw[i] = byte(rng.Uint32())
+			}
+			for b := 0; b < len(raw); b += 82 {
+				binary.LittleEndian.PutUint16(raw[b:], []uint16{0x1800, 0x1C00, 0x2000}[rng.IntN(3)])
+			}
+			ts = append(ts, rawT{base + ".weight", []uint64{uint64(in), uint64(out)}, 22, raw})
+		case "f32":
+			ts = append(ts, f32T(base+".weight", small, uint64(in), uint64(out)))
+		default:
+			t.Fatalf("unknown test kind %q", kind)
+		}
+	}
+
+	for l, k := range layerKinds {
+		b := fmt.Sprintf("blk.%d.", l)
+		ts = append(ts, f32T(b+"attn_norm.weight", one, hidden), f32T(b+"ffn_norm.weight", one, hidden))
+		addProj(l, "attn_q", hidden, heads*hd, k)
+		addProj(l, "attn_k", hidden, kvHeads*hd, k)
+		addProj(l, "attn_v", hidden, kvHeads*hd, k)
+		addProj(l, "attn_output", heads*hd, hidden, k)
+		addProj(l, "ffn_gate", hidden, inter, k)
+		addProj(l, "ffn_up", hidden, inter, k)
+		addProj(l, "ffn_down", inter, hidden, k)
+		if arch == "qwen3" {
+			ts = append(ts, f32T(b+"attn_q_norm.weight", one, hd), f32T(b+"attn_k_norm.weight", one, hd))
+		}
+	}
+
+	wU32(&hdr, 0x46554747)
+	wU32(&hdr, 3)
+	wU64(&hdr, uint64(len(ts)))
+	wU64(&hdr, uint64(len(kvs)))
+	for _, k := range kvs {
+		wStr(&hdr, k.key)
+		wU32(&hdr, k.typ)
+		hdr.Write(k.val)
+	}
+	for _, tn := range ts {
+		for data.Len()%32 != 0 {
+			data.WriteByte(0)
+		}
+		wStr(&hdr, tn.name)
+		wU32(&hdr, uint32(len(tn.dims)))
+		for _, d := range tn.dims {
+			wU64(&hdr, d)
+		}
+		wU32(&hdr, tn.typ)
+		wU64(&hdr, uint64(data.Len()))
+		data.Write(tn.raw)
+	}
+	for hdr.Len()%32 != 0 {
+		hdr.WriteByte(0)
+	}
+	p := filepath.Join(t.TempDir(), fmt.Sprintf("native-dense-%s-%s.gguf", arch, strings.Join(layerKinds, "_")))
+	if err := os.WriteFile(p, append(hdr.Bytes(), data.Bytes()...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// TestNativeDense_metalEndToEnd verifies Options.NativeDense end-to-end on Apple Silicon Metal:
+// NVFP4 (with non-unit scalar .scale) and MXFP4 dense GGUFs admit as metal-resident, alias blocks zero-copy,
+// match CPU NativeDense logits (cos >= 0.99999, exact argmax) and multi-token greedy generation; unsupported
+// native kinds (IQ2_S) cleanly decline to CPU with matching output and no panic.
+func TestNativeDense_metalEndToEnd(t *testing.T) {
+	if _, err := CreateSystemDefaultDevice(); err != nil {
+		t.Skipf("no metal device: %v", err)
+	}
+	ctx := context.Background()
+	prompt := []int{3, 17, 42, 7, 91, 12}
+
+	collectGen := func(t *testing.T, m *decoder.Model, maxTok int) []int {
+		t.Helper()
+		ch, g := m.Generate(ctx, prompt, maxTok, decoder.SamplingParams{})
+		var out []int
+		for id := range ch {
+			out = append(out, id)
+		}
+		if err := g.Err(); err != nil {
+			t.Fatalf("Generate: %v", err)
+		}
+		return out
+	}
+	argmax := func(v []float32) int {
+		best := 0
+		for i := 1; i < len(v); i++ {
+			if v[i] > v[best] {
+				best = i
+			}
+		}
+		return best
+	}
+	cosine := func(a, b []float32) float64 {
+		var dot, na, nb float64
+		for i := range a {
+			dot += float64(a[i]) * float64(b[i])
+			na += float64(a[i]) * float64(a[i])
+			nb += float64(b[i]) * float64(b[i])
+		}
+		return dot / math.Sqrt(math.Max(na*nb, 1e-30))
+	}
+
+	for _, tc := range []struct {
+		name       string
+		arch       string
+		kinds      []string
+		withScales bool
+		quant      string
+		backend    string
+	}{
+		{"llama_nvfp4_scaled_int8int8", "llama", []string{"nvfp4"}, true, "int8int8", "metal"},
+		{"qwen3_nvfp4_scaled_int8int8", "qwen3", []string{"nvfp4"}, true, "int8int8", "metal"},
+		{"llama_mxfp4_int8int8", "llama", []string{"mxfp4"}, false, "int8int8", "metal"},
+		{"qwen3_mxfp4_auto_int8int8", "qwen3", []string{"mxfp4"}, false, "int8int8", "auto"},
+		{"llama_nvfp4_scaled_int4", "llama", []string{"nvfp4"}, true, "int4", "metal"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := writeNativeDenseTestGGUF(t, tc.arch, tc.kinds, tc.withScales)
+			// Compare against CPU NativeDense at weight-only int8 (f32 activations on the int8 head, matching Metal's
+			// gemv_w8f32_head) and against full CPU f32 dequant.
+			cpuM, err := decoder.Load(path, decoder.Options{
+				Backend: "cpu", Quant: "int8", NativeDense: true, DirectLoad: true,
+			})
+			if err != nil {
+				t.Fatalf("cpu native load: %v", err)
+			}
+			defer cpuM.Close()
+			f32M, err := decoder.Load(path, decoder.Options{
+				Backend: "cpu", Quant: "f32", DirectLoad: true,
+			})
+			if err != nil {
+				t.Fatalf("cpu f32 load: %v", err)
+			}
+			defer f32M.Close()
+
+			metM, err := decoder.Load(path, decoder.Options{
+				Backend: tc.backend, Quant: tc.quant, NativeDense: true, DirectLoad: true, ResidentContext: 64,
+			})
+			if err != nil {
+				t.Fatalf("metal load: %v", err)
+			}
+			defer metM.Close()
+
+			dp := metM.DecodePath()
+			if !metM.ResidentActive() || !strings.HasPrefix(dp, "metal-resident (") || strings.Contains(dp, "→int4") {
+				t.Fatalf("DecodePath() = %q (resident=%v, decline=%q), want native metal-resident", dp, metM.ResidentActive(), metM.ResidentDecline())
+			}
+
+			// Multi-token greedy generation via Model.Generate (exercises full decoder.Load Metal resident prefill + decode).
+			wantToks := collectGen(t, cpuM, 8)
+			gotToks := collectGen(t, metM, 8)
+			if !slices.Equal(gotToks, wantToks) {
+				t.Fatalf("greedy Generate metal=%v != cpu=%v", gotToks, wantToks)
+			}
+
+			// Inspect resident internals (q4kLane, zero-copy aliasing, decode scratch pricing) and compare per-position logits.
+			b := &metalBackend{}
+			rf, ok, err := b.BuildResident(metM)
+			if err != nil || !ok {
+				t.Fatalf("BuildResident: ok=%v err=%v", ok, err)
+			}
+			defer b.Close() // release Metal buffers before metM.Close unmaps the GGUF
+			mr := rf.(*metalResident)
+			r := mr.r
+			if !r.q4kLane {
+				t.Fatal("resident.q4kLane = false, want true")
+			}
+			if r.alias == nil || r.alias.nativeDenseBytes == 0 {
+				t.Fatalf("expected zero-copy nativeDense aliasing, got alias=%+v", r.alias)
+			}
+
+			// Verify MetalDecodeScratchBytes matches the built resident's decode buffer list.
+			chain := int64(0)
+			for _, sb := range r.chainBuffers(true, true) {
+				chain += int64(sb.bytes())
+			}
+			if got, want := metM.MetalDecodeScratchBytes(0), r.decode.listBytes(r)+chain; got != want {
+				t.Errorf("MetalDecodeScratchBytes = %d, built decode list + chain = %d (%+d)", got, want, got-want)
+			}
+
+			// Compare per-position logits across the prompt against CPU NativeDense and CPU f32.
+			prefixes := make([][]int, len(prompt))
+			for i := range prompt {
+				prefixes[i] = prompt[:i+1]
+			}
+			cpuLogits, err := cpuM.PromptLogitsMany(ctx, prefixes)
+			if err != nil {
+				t.Fatalf("cpu PromptLogitsMany: %v", err)
+			}
+			f32Logits, err := f32M.PromptLogitsMany(ctx, prefixes)
+			if err != nil {
+				t.Fatalf("f32 PromptLogitsMany: %v", err)
+			}
+			mr.Reset()
+			emb := make([]float32, metM.Shape().Hidden)
+			minCosCPU, minCosF32 := 1.0, 1.0
+			for i, tok := range prompt {
+				metM.Weights().Embed.Row(tok, emb)
+				got, err := mr.Forward(emb, i)
+				if err != nil {
+					t.Fatalf("metal Forward pos %d: %v", i, err)
+				}
+				cCPU := cosine(got, cpuLogits[i])
+				cF32 := cosine(got, f32Logits[i])
+				minCosCPU = min(minCosCPU, cCPU)
+				minCosF32 = min(minCosF32, cF32)
+				if cCPU < 0.99999 {
+					t.Fatalf("pos %d: cosine vs cpu-native %.7f < 0.99999 (vs f32 %.7f)", i, cCPU, cF32)
+				}
+				if cF32 < 0.999 {
+					t.Fatalf("pos %d: cosine vs cpu-f32 %.7f < 0.999", i, cF32)
+				}
+				if argmax(got) != argmax(cpuLogits[i]) {
+					t.Fatalf("pos %d: argmax metal=%d != cpu=%d (cos=%.7f)", i, argmax(got), argmax(cpuLogits[i]), cCPU)
+				}
+			}
+			t.Logf("%s: path=%q aliased=%d B minCosCPU=%.7f minCosF32=%.7f tokens=%v", tc.name, dp, r.alias.nativeDenseBytes, minCosCPU, minCosF32, gotToks)
+		})
+	}
+
+	// Unsupported native dense kind (IQ2_S, alone or mixed with NVFP4) must cleanly decline Metal resident to CPU
+	// without panicking and produce matching CPU output.
+	for _, tc := range []struct {
+		name  string
+		arch  string
+		kinds []string
+		quant string
+		want  string
+	}{
+		{"all_iq2_s", "qwen3", []string{"iq2_s"}, "int8int8", "iq2_s"},
+		{"mixed_nvfp4_iq2_s", "llama", []string{"nvfp4", "iq2_s"}, "int8int8", "iq2_s"},
+		{"mixed_nvfp4_f32_under_int4", "llama", []string{"nvfp4", "f32"}, "int4", "int8int8"},
+	} {
+		t.Run("decline_"+tc.name, func(t *testing.T) {
+			path := writeNativeDenseTestGGUF(t, tc.arch, tc.kinds, false)
+			// Compare against CPU NativeDense at weight-only int8 (f32 activations on the int8 head, matching Metal's
+			// gemv_w8f32_head) and against full CPU f32 dequant.
+			cpuM, err := decoder.Load(path, decoder.Options{
+				Backend: "cpu", Quant: "int8", NativeDense: true, DirectLoad: true,
+			})
+			if err != nil {
+				t.Fatalf("cpu native load: %v", err)
+			}
+			defer cpuM.Close()
+			f32M, err := decoder.Load(path, decoder.Options{
+				Backend: "cpu", Quant: "f32", DirectLoad: true,
+			})
+			if err != nil {
+				t.Fatalf("cpu f32 load: %v", err)
+			}
+			defer f32M.Close()
+
+			metM, err := decoder.Load(path, decoder.Options{
+				Backend: "metal", Quant: tc.quant, NativeDense: true, DirectLoad: true, ResidentContext: 64,
+			})
+			if err != nil {
+				t.Fatalf("metal load (expected CPU fallback): %v", err)
+			}
+			defer metM.Close()
+
+			if metM.ResidentActive() {
+				t.Fatalf("expected Metal resident decline, got active %q", metM.DecodePath())
+			}
+			decline := metM.ResidentDecline()
+			if strings.Contains(decline, "panicked") || !strings.Contains(decline, tc.want) {
+				t.Fatalf("ResidentDecline() = %q, want clean decline mentioning %q without panic", decline, tc.want)
+			}
+			wantToks := collectGen(t, cpuM, 6)
+			gotToks := collectGen(t, metM, 6)
+			if !slices.Equal(gotToks, wantToks) {
+				t.Fatalf("CPU fallback Generate=%v != cpu=%v", gotToks, wantToks)
+			}
+			t.Logf("decline_%s: decline=%q tokens=%v", tc.name, decline, gotToks)
+		})
 	}
 }

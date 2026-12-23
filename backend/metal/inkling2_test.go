@@ -669,26 +669,13 @@ func wrapTestGGMLMat(t *testing.T, kind linalg.Kind, rows, cols int) linalg.Weig
 	return wm
 }
 
-// TestNativeExperts_unsupportedKindsDeclineCleanly verifies that the CPU-only native GGUF kinds
-// (IQ1_M, IQ3_XXS, IQ3_S, IQ4_NL, IQ4_XS) are not reported as Metal GPU-supported by isNativeGGML
-// and cleanly return a descriptive error from collectNativeStack without panicking.
+// TestNativeExperts_unsupportedKindsDeclineCleanly verifies that all 12 native GGUF kinds are accepted by Metal's
+// isNativeGGML and collectNativeStack, while non-native weights and unknown kinds (such as "q4_0") decline cleanly.
 func TestNativeExperts_unsupportedKindsDeclineCleanly(t *testing.T) {
-	unsupported := []linalg.Kind{
-		linalg.KindIQ1M, linalg.KindIQ3XXS, linalg.KindIQ3S, linalg.KindIQ4NL, linalg.KindIQ4XS,
-	}
-	for _, kind := range unsupported {
-		wm := wrapTestGGMLMat(t, kind, 4, 256)
-		if isNativeGGML(&wm) {
-			t.Errorf("isNativeGGML(%s) = true, want false", kind)
-		}
-		_, _, _, _, _, err := collectNativeStack([]*linalg.WeightMat{&wm}, 1)
-		if err == nil || !strings.Contains(err.Error(), "no native kernel") || !strings.Contains(err.Error(), string(kind)) {
-			t.Errorf("collectNativeStack(%s): err = %v, want descriptive no-native-kernel decline", kind, err)
-		}
-	}
 	gpuSupported := []linalg.Kind{
-		linalg.KindQ2_0, linalg.KindMXFP4, linalg.KindNVFP4, linalg.KindIQ1S,
+		linalg.KindQ2_0, linalg.KindMXFP4, linalg.KindNVFP4, linalg.KindIQ1S, linalg.KindIQ1M,
 		linalg.KindIQ2XXS, linalg.KindIQ2XS, linalg.KindIQ2S,
+		linalg.KindIQ3XXS, linalg.KindIQ3S, linalg.KindIQ4NL, linalg.KindIQ4XS,
 	}
 	for _, kind := range gpuSupported {
 		wm := wrapTestGGMLMat(t, kind, 4, 256)
@@ -699,6 +686,19 @@ func TestNativeExperts_unsupportedKindsDeclineCleanly(t *testing.T) {
 		if err != nil || gotKind != kind {
 			t.Errorf("collectNativeStack(%s) = (%s, %v), want (%s, nil)", kind, gotKind, err, kind)
 		}
+	}
+	if hasMetalNativeKernel(linalg.Kind("q4_0")) {
+		t.Error(`hasMetalNativeKernel("q4_0") = true, want false`)
+	}
+	nonNative, err := linalg.WrapQ8_0(make([]byte, 4*(256/32)*34), 4, 256)
+	if err != nil {
+		t.Fatalf("WrapQ8_0: %v", err)
+	}
+	if isNativeGGML(&nonNative) {
+		t.Error("isNativeGGML(q8_0) = true, want false")
+	}
+	if gotKind, _, _, _, _, err := collectNativeStack([]*linalg.WeightMat{&nonNative}, 1); err != nil || gotKind != "" {
+		t.Errorf("collectNativeStack(q8_0) = (%q, %v), want (\"\", nil)", gotKind, err)
 	}
 }
 

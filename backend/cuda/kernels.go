@@ -280,8 +280,8 @@ var gemmMMAPTX []byte
 //go:embed testdata/gemm_g32_mma.ptx
 var gemmG32MMAPTX []byte
 
-// gemmG32ExactPTX: gemm_q4k_g32_exact / gemm_q5k_g32_exact / gemm_q6k_g32_exact, tensor-core GEMMs that equal prefill_g32.cu's rows
-// GEMVs bit for bit.
+// gemmG32ExactPTX: gemm_q4k_g32_exact / gemm_q5k_g32_exact / gemm_q6k_g32_exact / gemm_w8a8_g32_exact, tensor-core GEMMs that equal
+// prefill_g32.cu's rows GEMVs bit for bit.
 //
 //go:embed testdata/gemm_g32_exact.ptx
 var gemmG32ExactPTX []byte

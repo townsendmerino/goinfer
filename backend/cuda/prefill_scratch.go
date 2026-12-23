@@ -206,7 +206,7 @@ func (r *cudaResident) bindPrefillG32() {
 	r.bindExactG32Gemm()
 }
 
-// bindExactG32Gemm loads gemm_g32_exact.cu's three kernels, all or none: without them bGemvRowsG32 runs the rows GEMVs they equal.
+// bindExactG32Gemm loads gemm_g32_exact.cu's four kernels, all or none: without them bGemvRowsG32 runs the rows GEMVs they equal.
 func (r *cudaResident) bindExactG32Gemm() {
 	mod, e := r.dev.CompileLibrary(gemmG32ExactPTX)
 	if e != nil {
@@ -215,9 +215,9 @@ func (r *cudaResident) bindExactG32Gemm() {
 	for _, f := range []struct {
 		dst  *Pipeline
 		name string
-	}{{&r.bQ4KExact, "gemm_q4k_g32_exact"}, {&r.bQ5KExact, "gemm_q5k_g32_exact"}, {&r.bQ6KExact, "gemm_q6k_g32_exact"}} {
+	}{{&r.bQ4KExact, "gemm_q4k_g32_exact"}, {&r.bQ5KExact, "gemm_q5k_g32_exact"}, {&r.bQ6KExact, "gemm_q6k_g32_exact"}, {&r.bW8G32Exact, "gemm_w8a8_g32_exact"}} {
 		if *f.dst, e = r.dev.NewComputePipeline(mod, f.name); e != nil {
-			r.bQ4KExact, r.bQ5KExact, r.bQ6KExact = Pipeline{}, Pipeline{}, Pipeline{}
+			r.bQ4KExact, r.bQ5KExact, r.bQ6KExact, r.bW8G32Exact = Pipeline{}, Pipeline{}, Pipeline{}, Pipeline{}
 			return
 		}
 	}

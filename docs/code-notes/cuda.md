@@ -724,8 +724,38 @@ time, median of ten interleaved pairs, all outputs and the whole KV cache bit-eq
 | | 3,900 | 3,218 ms | 212.6 ms | 15.13x | 10 |
 | Qwen2.5-Coder-0.5B q4_k_m, `q4k` | 128 | 67.1 ms | 61.6 ms | 1.09x | 10 |
 
-Under 16 rows the 32-row tile runs part empty, which sets the floor. The 0.5B gains little under `q4k` because its 896-wide rows
-load as int8 with per-32 activations, which neither GEMM covers.
+Under 16 rows the 32-row tile runs part empty, which sets the floor. The 0.5B gains little here under `q4k` because its 896-wide
+rows load as int8 with per-32 activations, which neither of these kernels covers: `gemm_w8a8_g32_exact` does.
+
+## gemmW8G32MinRows
+
+`gemm_w8a8_g32_exact` against `gemv_w8a8_g32_rows`, both arms with the GEMMs above: whole prefill time, median of ten interleaved
+pairs, all logits and the whole KV cache bit-equal. RTX 2070 SUPER (8 GB), driver 620.70.06, 2026-12-22, in process, greedy,
+`q4k`, checkpoints on local NVMe. The int8 rows are those whose width is no multiple of 256: every projection but `ffn_down`
+in the 0.5B, and but `ffn_down` and the attention output in Gemma 3 1B.
+
+| model | tokens | before | after | speedup | pairs won |
+|---|---|---|---|---|---|
+| Qwen2.5-Coder-0.5B q4_k_m | 2 | 4.2 ms | 4.0 ms | 1.04x | 9 |
+| | 4 | 5.0 ms | 4.1 ms | 1.21x | 10 |
+| | 16 | 11.1 ms | 6.1 ms | 1.81x | 10 |
+| | 128 | 61.2 ms | 16.1 ms | 3.81x | 10 |
+| | 511 | 312.7 ms | 74.1 ms | 4.22x | 10 |
+| | 512 | 283.2 ms | 44.0 ms | 6.43x | 10 |
+| | 3,900 | 2,605 ms | 400.3 ms | 6.51x | 10 |
+| Gemma 3 1B q4_k_m | 4 | 7.0 ms | 5.9 ms | 1.19x | 10 |
+| | 16 | 18.7 ms | 10.7 ms | 1.75x | 10 |
+| | 128 | 98.9 ms | 26.8 ms | 3.70x | 10 |
+| | 511 | 547.4 ms | 115.8 ms | 4.73x | 10 |
+| | 512 | 508.5 ms | 77.4 ms | 6.57x | 10 |
+
+The step at 512 tokens is the fast prefill's floor: attention changes kernel there, not these rows.
+
+The tile is 16 rows by 32 columns, in 4 warps, the best of nine shapes over these models' tensors. A 32 by 16 tile was 1.17x
+faster on the 0.5B's 9,728-column tensor at 512 rows, but 1.7x slower at 16 rows and no faster on Gemma 3 1B's 13,824 columns.
+
+The fold limits it: `rowW8g32` scales and adds every 4 weights, so an equal kernel must too, where the K-quant kernels sum 32
+weights before the first float operation.
 
 ## gemm_w4a8_mma.cu and gemm_g32_mma.cu: loads ahead of the products
 
