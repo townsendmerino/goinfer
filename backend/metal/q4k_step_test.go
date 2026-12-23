@@ -145,7 +145,7 @@ func q4kStepPrompt(t *testing.T, a *metalResident, ids []int, startPos int) (lg,
 }
 
 // TestQ4KStep_promptMatchesSequential is gate (a): a q4k prompt on the step route gives the last row's logits and every K/V
-// byte that decode's single-token loop gives, at lengths that leave a one-row tail (9, 17), end on a full step (8, 24), or
+// byte that decode's single-token loop gives, at lengths that leave a one-row tail (9, 17), end on a full step (8, 16), or
 // fit in one step (2, 7), and for a continuation; all end below the step's bound (stepPrefillBound), past which a prompt takes
 // the f16 pass. It also pins PrefillPath's report of the route.
 func TestQ4KStep_promptMatchesSequential(t *testing.T) {
@@ -153,7 +153,7 @@ func TestQ4KStep_promptMatchesSequential(t *testing.T) {
 	if ok, why := a.PrefillPath(); !ok || !strings.Contains(why, "batched step") {
 		t.Errorf("PrefillPath() = %v, %q: want the batched step route", ok, why)
 	}
-	cases := []struct{ n, start int }{{2, 0}, {7, 0}, {8, 0}, {9, 0}, {17, 0}, {24, 0}, {26, 17}}
+	cases := []struct{ n, start int }{{2, 0}, {7, 0}, {8, 0}, {9, 0}, {16, 0}, {17, 0}, {23, 14}}
 	for i, c := range cases {
 		lg, kv := q4kStepPrompt(t, a, q4kStepIDs(uint32(9001+i), c.n), c.start)
 		t.Logf("%d tokens from %d: %d of %d last-row logits and %d K/V elements differ", c.n-c.start, c.start, lg, a.r.V, kv)
