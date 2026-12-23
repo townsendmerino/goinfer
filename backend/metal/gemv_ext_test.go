@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/townsendmerino/goinfer/backend/metal/kernels"
 	"github.com/townsendmerino/goinfer/decoder"
 	dresident "github.com/townsendmerino/goinfer/decoder/resident"
 )
@@ -581,7 +582,7 @@ func TestW4F16Step_rowsShareWeightReads(t *testing.T) {
 					t.Errorf("B=%d: %d projections read the weights for one row alone, want 0", B, n)
 				}
 				rows := 0
-				for n := 2; n <= w4f16RowsMax; n++ {
+				for n := 2; n <= kernels.W4F16RowsMax; n++ {
 					if a, o, g := counts[r.pQmvF16BiasRows[n]], counts[r.pQmvF16ResidRows[n]], counts[r.pQmvF16SwigluRows[n]]; a != g || o != 2*a {
 						t.Errorf("B=%d: %d-row dispatches: qkv %d, o and down %d, gate|up %d; want o and down at twice the others", B, n, a, o, g)
 					}

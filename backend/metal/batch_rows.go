@@ -5,6 +5,8 @@ package metal
 import (
 	"fmt"
 	"strings"
+
+	"github.com/townsendmerino/goinfer/backend/metal/kernels"
 )
 
 // Multi-row forms of the per-row kernels a batched step runs once per
@@ -23,24 +25,12 @@ import (
 // batch.go:q4kStepGemv). 2 to 4 measure alike; 6 and 8 spill.
 const stepRowsNR = 2
 
-// w4f16RowsMax is the most rows one read of the weights serves in the step's W4F16 projections (gemv_w4f16_qmv_*_rows).
-const w4f16RowsMax = 4
-
-// w4f16RowRun is how many of a W4F16 step's remaining rows the next dispatch takes: w4f16RowsMax at most, and never so many that
-// one row is left to read the weights alone.
-func w4f16RowRun(left int) int {
-	if left == w4f16RowsMax+1 {
-		return w4f16RowsMax - 1
-	}
-	return min(left, w4f16RowsMax)
-}
-
 // bindW4F16RowsPipelines binds the batched step's W4F16 kernels, decode's own at one row.
 func (b *residentBuild) bindW4F16RowsPipelines() {
 	r, pipe := b.r, b.pipe
 	r.pRmsF16Rows = pipe("mc3_rmsnorm_f16_act_rows")
 	r.pQmvF16BiasRows[1], r.pQmvF16ResidRows[1], r.pQmvF16SwigluRows[1] = r.pQmvF16BiasExact, r.pQmvF16Resid, r.pQmvF16Swiglu
-	for n := 2; n <= w4f16RowsMax; n++ {
+	for n := 2; n <= kernels.W4F16RowsMax; n++ {
 		r.pQmvF16BiasRows[n], r.pQmvF16ResidRows[n] = pipe(fmt.Sprintf("gemv_w4f16_qmv_bias_rows%d", n)), pipe(fmt.Sprintf("gemv_w4f16_qmv_resid_rows%d", n))
 		r.pQmvF16SwigluRows[n] = pipe(fmt.Sprintf("gemv_w4f16_qmv_swiglu_rows%d", n))
 	}

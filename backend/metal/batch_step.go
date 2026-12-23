@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"slices"
 
+	"github.com/townsendmerino/goinfer/backend/metal/kernels"
 	"github.com/townsendmerino/goinfer/internal/runtime/batchplan"
 )
 
@@ -189,7 +190,7 @@ func (s *stepEnc) attnRows(l int, L *residLayer) {
 		e.Dispatch(r.pRmsF16Rows, B*tgReduceNorm, tgReduceNorm, b.xB, L.preNorm, ax, r.uH, r.uEps, r.uAddOne)
 		if b.qkvRows%16 == 0 {
 			for m, n := 0, 0; m < B; m += n {
-				n = w4f16RowRun(B - m)
+				n = kernels.W4F16RowRun(B - m)
 				e.Dispatch(r.pQmvF16BiasRows[n], b.qkvRows*4, 64, L.qkvW, L.qkvS, ax.At(2*m*H), L.qkvBias, bufRow(b.qkvB, m, b.qkvRows), r.uH, b.uQKV)
 			}
 		} else { // decode's kernel at this width, which has no rows form
@@ -260,7 +261,7 @@ func (s *stepEnc) attnRows(l int, L *residLayer) {
 	} else if f16Lane {
 		e.Dispatch(r.pF32ToF16, B*nHhd, 256, b.ctxB, b.aT)
 		for m, n := 0, 0; m < B; m += n {
-			n = w4f16RowRun(B - m)
+			n = kernels.W4F16RowRun(B - m)
 			e.Dispatch(r.pQmvF16ResidRows[n], qmvGrid(H, 16, 64), 64, L.oW, L.oS, b.aT.At(2*m*nHhd), bufRow(b.xB, m, H), g.uNHhd, r.uH)
 		}
 	} else {
@@ -294,7 +295,7 @@ func (s *stepEnc) ffnRows(l int, L *residLayer) {
 		// b.guB holds one run's gated rows as halves: its down projection reads them before the next run writes.
 		e.Dispatch(r.pRmsF16Rows, B*tgReduceNorm, tgReduceNorm, b.xB, L.postNorm, b.aT, r.uH, r.uEps, r.uAddOne)
 		for m, n := 0, 0; m < B; m += n {
-			n = w4f16RowRun(B - m)
+			n = kernels.W4F16RowRun(B - m)
 			e.Dispatch(r.pQmvF16SwigluRows[n], qmvGrid(L.ffnI, 16, 128), 128, L.guW, L.guS, b.aT.At(2*m*H), b.guB, r.uH, L.uFFNI, r.uAct)
 			e.Dispatch(r.pQmvF16ResidRows[n], qmvGrid(H, 16, 64), 64, L.dW, L.dS, b.guB, bufRow(b.xB, m, H), L.uFFNI, r.uH)
 		}
