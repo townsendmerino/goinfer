@@ -200,7 +200,7 @@ func TestW4Multi_matchesSingleRow(t *testing.T) {
 	if err := c.ensureW4Multi(); err != nil {
 		t.Fatal(err)
 	}
-	forms := w4FormPipes(t, c)
+	forms := w4FormPipes(t, c, wgsl.W4TiledForms())
 	shapes := []struct{ N, K int }{
 		{256, 128},  // aligned: 4 groups
 		{131, 100},  // ragged N and K: 4 groups, the last padded
@@ -228,11 +228,11 @@ func TestW4Multi_matchesSingleRow(t *testing.T) {
 	}
 }
 
-// w4FormPipes compiles every form of the tiled kernel this adapter's compiler takes.
-func w4FormPipes(t *testing.T, c *Context) map[wgsl.W4TiledForm]tiledPipes {
+// w4FormPipes compiles the forms of the tiled kernel that this adapter's compiler takes.
+func w4FormPipes(t *testing.T, c *Context, forms []wgsl.W4TiledForm) map[wgsl.W4TiledForm]tiledPipes {
 	t.Helper()
 	ps := map[wgsl.W4TiledForm]tiledPipes{}
-	for _, f := range wgsl.W4TiledForms() {
+	for _, f := range forms {
 		if f.Dot == wgsl.W4DotPacked && !c.hasDP4A {
 			t.Logf("form %s: this adapter has no dot4I8Packed", f)
 			continue
@@ -272,15 +272,26 @@ func TestW4Tiled_extremeGroups(t *testing.T) {
 			w.act[m*rm.kp+k] = int8(127 - 255*(m&1)) // 127 or -128
 		}
 	}
-	ref := w.single(t, c)
-	for f, p := range w4FormPipes(t, c) {
-		if why := w4Grade(ref, w.multi(t, c, W4MultiTiled, p), M, N); why != "" {
-			t.Errorf("form %s: %s", f, why)
+	c.w4InOrder = true
+	if err := c.ensureW4Multi(); err != nil {
+		t.Fatal(err)
+	}
+	for _, order := range []struct {
+		ref   []float32
+		forms []wgsl.W4TiledForm
+	}{
+		{w.single(t, c), wgsl.W4TiledForms()},
+		{w.multi(t, c, W4MultiRows, c.w4Multi[W4MultiRows]), wgsl.W4InOrderForms()},
+	} {
+		for f, p := range w4FormPipes(t, c, order.forms) {
+			if why := w4Grade(order.ref, w.multi(t, c, W4MultiTiled, p), M, N); why != "" {
+				t.Errorf("form %s: %s", f, why)
+			}
 		}
 	}
 }
 
-// The in-order kernels are the same sum in another order. The row-shaped and the tiled one give each other's bits at every
+// The in-order kernels are the same sum in another order. The row-shaped one and every form of the tiled one give each other's bits at every
 // row count, so a prefill does not depend on how it was cut, and both stay within a few units in the last place of the
 // single-row kernel. A defect planted in either fails both checks.
 func TestW4InOrder(t *testing.T) {
@@ -293,6 +304,7 @@ func TestW4InOrder(t *testing.T) {
 	if err := c.ensureW4Multi(); err != nil {
 		t.Fatal(err)
 	}
+	forms := w4FormPipes(t, c, wgsl.W4InOrderForms())
 	const bar = 2e-6
 	far := func(ref, got []float32) (rel float64, differ int) {
 		var most, worst float64
@@ -315,6 +327,11 @@ func TestW4InOrder(t *testing.T) {
 			if why := w4Grade(tiled, rows, M, sh.N); why != "" {
 				t.Errorf("%+v M=%d: the row-shaped kernel against the tiled one: %s", sh, M, why)
 			}
+			for f, p := range forms {
+				if why := w4Grade(rows, w.multi(t, c, W4MultiTiled, p), M, sh.N); why != "" {
+					t.Errorf("%+v M=%d: tiled form %s against the row-shaped kernel: %s", sh, M, f, why)
+				}
+			}
 			rel, differ := far(w.single(t, c), tiled)
 			moved += differ
 			if !(rel <= bar) {
@@ -325,31 +342,59 @@ func TestW4InOrder(t *testing.T) {
 	if moved == 0 {
 		t.Error("no output's bits differ from the single-row kernel's: this is not another order of summation")
 	}
-	w := newW4Case(t, c, rand.New(rand.NewSource(5)), 70, 6144, 64)
-	ref, good := w.single(t, c), w.multi(t, c, W4MultiTiled, c.w4Multi[W4MultiTiled])
+	rowsSrc, _ := c.w4MultiSource(W4MultiRows)
+	type source struct {
+		name, code string
+		kind       W4MultiKind
+	}
+	tiled := func(f wgsl.W4TiledForm) source { return source{f.String(), wgsl.MatmulTiledW4A8(f), W4MultiTiled} }
+	rows := source{"rows", rowsSrc, W4MultiRows}
+	tall := tiled(wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tree: wgsl.W4InOrder, Tall: true})
+	pair := tiled(wgsl.W4TiledForm{Dot: wgsl.W4DotUnpacked, Tree: wgsl.W4InOrder, Pair: true})
+	even := newW4Case(t, c, rand.New(rand.NewSource(5)), 70, 6144, 64)
+	odd := newW4Case(t, c, rand.New(rand.NewSource(6)), 64, 96, 64) // the last pair of groups has one group
 	for _, d := range []struct {
-		kind           W4MultiKind
+		src            source
+		w              *w4Case
 		name, old, new string
 	}{
-		{W4MultiTiled, "every other group skipped", "const STRIDE: u32 = 1u;", "const STRIDE: u32 = 2u;"},
-		{W4MultiTiled, "a group's scale from its neighbor", "let si = bc * ng + g;", "let si = bc * ng + (g ^ 1u);"},
-		{W4MultiRows, "the last group of every 64 dropped", "min(ng - g0, 64u)", "min(ng - g0, 63u)"},
-		{W4MultiRows, "a group's scale from its neighbor", "* gs[i];", "* gs[i ^ 1u];"},
+		{tall, even, "every other group skipped", "const STRIDE: u32 = 1u;", "const STRIDE: u32 = 2u;"},
+		{tall, even, "a group's scale from its neighbor", "let si = bc * ng + gs;", "let si = bc * ng + (gs ^ 1u);"},
+		{tall, even, "the last row block's sum from the block above", "a7 = vals(As[ab + 56u])", "a7 = vals(As[ab + 48u])"},
+		{pair, even, "the second group of a pair dropped", "v < GROUPS;", "v < 1u;"},
+		{pair, even, "both groups of a pair scaled by the first", "let sb = v * BN + lid.x;", "let sb = lid.x;"},
+		{src: pair, w: odd, name: "a group past the row's last staged from the next row"},
+		{rows, even, "the last group of every 64 dropped", "min(ng - g0, 64u)", "min(ng - g0, 63u)"},
+		{rows, even, "a group's scale from its neighbor", "* gs[i];", "* gs[i ^ 1u];"},
 	} {
-		src, label := c.w4MultiSource(d.kind)
-		if strings.Count(src, d.old) != 1 {
-			t.Fatalf("%s, %s: the text to edit appears %d times", d.kind, d.name, strings.Count(src, d.old))
+		code := d.src.code
+		if d.w == odd {
+			for _, guard := range []string{" && g * BK + w < kw", " && g * 4u + nw < nwr", " && gs < ng"} {
+				if strings.Count(code, guard) != 1 {
+					t.Fatalf("%s: the guard %q appears %d times", d.src.name, guard, strings.Count(code, guard))
+				}
+				code = strings.Replace(code, guard, "", 1)
+			}
+		} else {
+			if strings.Count(code, d.old) != 1 {
+				t.Fatalf("%s, %s: the text to edit appears %d times", d.src.name, d.name, strings.Count(code, d.old))
+			}
+			code = strings.Replace(code, d.old, d.new, 1)
 		}
-		sh, pl, layout, err := c.mkPipeline(label+"-defect", strings.Replace(src, d.old, d.new, 1))
-		if err != nil {
-			t.Fatal(err)
+		build := func(name, code string) tiledPipes {
+			sh, pl, layout, err := c.mkPipeline(name, code)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return tiledPipes{sh: sh, Pl: pl, Layout: layout}
 		}
-		got := w.multi(t, c, d.kind, tiledPipes{sh: sh, Pl: pl, Layout: layout})
-		if rel, _ := far(ref, got); rel <= bar {
-			t.Errorf("%s, %s: the bar stayed green", d.kind, d.name)
+		good := d.w.multi(t, c, d.src.kind, build("w4-good", d.src.code))
+		got := d.w.multi(t, c, d.src.kind, build("w4-defect", code))
+		if rel, _ := far(d.w.single(t, c), got); rel <= bar {
+			t.Errorf("%s, %s: the bar stayed green", d.src.name, d.name)
 		}
-		if w4Grade(good, got, w.M, w.N) == "" {
-			t.Errorf("%s, %s: the bit comparison stayed green", d.kind, d.name)
+		if w4Grade(good, got, d.w.M, d.w.N) == "" {
+			t.Errorf("%s, %s: the bit comparison stayed green", d.src.name, d.name)
 		}
 	}
 }
@@ -376,20 +421,22 @@ func TestW4InOrderFor(t *testing.T) {
 
 // Each adapter family gets the form measured fastest on it, and an adapter nobody has timed the integer dot and stack.
 func TestW4TiledFormFor(t *testing.T) {
-	stack := func(d wgsl.W4Dot) wgsl.W4TiledForm { return wgsl.W4TiledForm{Dot: d, Tree: wgsl.W4TreeStack} }
 	for _, tc := range []struct {
-		name    string
-		backend wgpu.BackendType
-		vendor  uint32
-		packed  bool
-		want    wgsl.W4TiledForm
+		name            string
+		backend         wgpu.BackendType
+		vendor          uint32
+		packed, inOrder bool
+		want            wgsl.W4TiledForm
 	}{
-		{"Metal, no vendor id", wgpu.BackendTypeMetal, 0, true, stack(wgsl.W4DotFloat)},
-		{"Intel, Vulkan", wgpu.BackendTypeVulkan, 0x8086, true, wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tree: wgsl.W4TreeNamed}},
-		{"AMD, Vulkan, untimed", wgpu.BackendTypeVulkan, 0x1002, true, stack(wgsl.W4DotPacked)},
-		{"unknown, no packed dot", wgpu.BackendTypeVulkan, 0xffff, false, stack(wgsl.W4DotUnpacked)},
+		{"Metal, no vendor id", wgpu.BackendTypeMetal, 0, true, true, wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tree: wgsl.W4InOrder, Tall: true}},
+		{"NVIDIA, Vulkan", wgpu.BackendTypeVulkan, vendorNVIDIA, true, true, wgsl.W4TiledForm{Dot: wgsl.W4DotPacked, Tree: wgsl.W4InOrder, Pair: true}},
+		{"NVIDIA, Vulkan, no packed dot", wgpu.BackendTypeVulkan, vendorNVIDIA, false, true, wgsl.W4TiledForm{Dot: wgsl.W4DotUnpacked, Tree: wgsl.W4InOrder, Pair: true}},
+		{"NVIDIA, D3D12", wgpu.BackendTypeD3D12, vendorNVIDIA, true, false, wgsl.W4TiledForm{Dot: wgsl.W4DotPacked}},
+		{"Intel, Vulkan", wgpu.BackendTypeVulkan, 0x8086, true, false, wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tree: wgsl.W4TreeNamed}},
+		{"AMD, Vulkan, untimed", wgpu.BackendTypeVulkan, 0x1002, true, false, wgsl.W4TiledForm{Dot: wgsl.W4DotPacked}},
+		{"unknown, no packed dot", wgpu.BackendTypeVulkan, 0xffff, false, false, wgsl.W4TiledForm{Dot: wgsl.W4DotUnpacked}},
 	} {
-		if got := w4TiledFormFor(tc.backend, tc.vendor, tc.packed); got != tc.want {
+		if got := w4TiledFormFor(tc.backend, tc.vendor, tc.packed, tc.inOrder); got != tc.want {
 			t.Errorf("%s: %s, want %s", tc.name, got, tc.want)
 		}
 	}
@@ -405,8 +452,8 @@ var w4Defects = []struct {
 	{
 		name:  "a group's scale taken from the next group",
 		kinds: []W4MultiKind{W4MultiRows, W4MultiTiled},
-		old:   [2]string{"let s = wBase + v;", "let si = bc * ng + g;"},
-		new:   [2]string{"let s = wBase + v + 1u;", "let si = bc * ng + g + 1u;"},
+		old:   [2]string{"let s = wBase + v;", "let si = bc * ng + gs;"},
+		new:   [2]string{"let s = wBase + v + 1u;", "let si = bc * ng + gs + 1u;"},
 		count: [2]int{1, 1},
 	},
 	{
@@ -481,18 +528,21 @@ func TestW4Tiled_treeDefects(t *testing.T) {
 	if err := c.ensureGEMVW4(); err != nil {
 		t.Fatal(err)
 	}
-	const N, K, M = 70, 6144, 17
+	const N, K, M = 70, 6144, 64 // every row block of a tile
 	w := newW4Case(t, c, rand.New(rand.NewSource(13)), N, K, M)
 	ref := w.single(t, c)
 	for _, d := range []struct {
 		tree     wgsl.W4Tree
+		tall     bool
 		old, new string
 	}{
-		{wgsl.W4TreeStack, "let lane = reverseBits(leaf) >> 26u;", "let lane = leaf;"},
-		{wgsl.W4TreeNamed, "let lane = reverseBits(leaf) >> 26u;", "let lane = leaf;"},
-		{wgsl.W4TreeNamed, "f0 = l3r0 + f0;", "f0 = l2r0 + f0;"},
+		{wgsl.W4TreeStack, false, "let lane = reverseBits(leaf) >> 26u;", "let lane = leaf;"},
+		{wgsl.W4TreeNamed, false, "let lane = reverseBits(leaf) >> 26u;", "let lane = leaf;"},
+		{wgsl.W4TreeNamed, false, "f0 = l3r0 + f0;", "f0 = l2r0 + f0;"},
+		{wgsl.W4TreeStack, true, "f7 = st[lvl * 8u + 7u] + f7;", "f7 = st[lvl * 8u + 6u] + f7;"},
+		{wgsl.W4TreeNamed, true, "f7 = l3r7 + f7;", "f7 = l2r7 + f7;"},
 	} {
-		f := wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tree: d.tree}
+		f := wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tree: d.tree, Tall: d.tall}
 		code := wgsl.MatmulTiledW4A8(f)
 		if strings.Count(code, d.old) != 1 {
 			t.Fatalf("%s: %q appears %d times, want 1", f, d.old, strings.Count(code, d.old))
