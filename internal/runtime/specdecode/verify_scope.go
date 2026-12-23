@@ -7,11 +7,12 @@ type VerifyScoper interface {
 	EnterExactAttention() (leave func())
 }
 
-// EnterVerify holds the exact-attention scope for one n-gram generation and returns its release. argmaxOnly says that every verify of the
-// generation is the argmax-only one (greedy, untraced). When that verify already runs decode's kernels no scope is held: it would move
-// the generation off plain decode's numerics, and hold every other sequence on the resident off them too.
-func EnterVerify(rt VerifyScoper, argmaxOnly bool) (leave func()) {
-	if argmaxOnly && rt.ArgmaxVerifyIsDecode() {
+// EnterVerify holds the exact-attention scope for one n-gram generation and returns its release. A greedy, untraced generation verifies
+// only through the argmax-only verify; a sampled or traced one needs whole rows, which another verify computes. When the argmax-only
+// verify already runs decode's kernels no scope is held for it: the scope would move the generation off plain decode's numerics, and
+// hold every other sequence on the resident off them too.
+func EnterVerify(rt VerifyScoper, sampled, traced bool) (leave func()) {
+	if !sampled && !traced && rt.ArgmaxVerifyIsDecode() {
 		return func() {}
 	}
 	return rt.EnterExactAttention()
