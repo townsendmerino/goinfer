@@ -170,6 +170,7 @@ func mropeEqualPositions(t *testing.T, dir string, opts decoder.Options, counts 
 		if !ok {
 			t.Fatalf("the resident is a %T", m.ResidentForwardForTest())
 		}
+		*kernels.ContextW4InOrder(rd.c) = false // the walk's bits, whatever the adapter's default
 		_, _, _, _, _, _, vocab := m.Dims()
 		rng := rand.New(rand.NewSource(int64(n)))
 		rows := make([][]float32, n)
