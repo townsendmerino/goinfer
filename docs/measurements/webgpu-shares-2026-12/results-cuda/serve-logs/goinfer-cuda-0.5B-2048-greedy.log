@@ -1,0 +1,152 @@
+swap guard (load): armed for /home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.int4.e4h.cuda.v19.giw: PSI some>=25% or full>=10% of the last 30s, counted from arming, server swap +512 MiB over baseline, system swap +4096 MiB as a backstop (poll 500ms)
+swap guard (load): baseline pressure=normal, system swap 4862.4 MiB (zram_only=false)
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7071 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7075 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7075 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7075 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows
+cuda: prefill width 2048 rows (117 MiB of scratch; 6513 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+loaded "bench": 24-layer model (vocab 151936) in 2.373s [chat: chatml, thinking: unmanaged]
+  decode path: cuda-resident (int4)
+  prefill path: batched (weight-stationary CUDA passes of up to 2048 rows); attention: attn_fused (L2, head dim 64/96/128/256, M>=16) else attn_batched (exact)
+  head table: int4 (--embed-int4; --embed-int4=false pins int8)
+  sampling: the model recommends none; a request that sends no sampling fields gets temperature 1.0 over the whole vocabulary
+  context: 4096 tokens (--ctx; model maximum 32768) · KV f16 (requested auto: auto is f16 on CUDA for this family)
+  harness: 4096 tokens is short for a coding agent — its first request is about 11k tokens (opencode: 11137) and will be refused (context_length_exceeded); --ctx 16384 holds it for 0.75 GiB of KV (4 slots)
+  fit: 4 KV slots at a 4096-token cap hold 0.28 GiB KV (weights 0.33 GiB, budget 40.48 GiB, 40.20 GiB left for a request's own prefill)
+  KV plan: 4 conversations x 4096 positions (--ctx 4096)
+  KV pool: 16,384 tokens in blocks of 64 (f16, 288.0 MiB; group: full); a prompt can take another conversation's KV rows; one conversation can use up to 4,096 of them.
+  session reuse: on the GPU cache, 4 conversations kept resident — each reuses its own prefix; a further one takes the least recently used slot and re-prefills
+  prefix snapshots: budget 6.27 GiB (auto: 1/10 of 62.70 GiB of RAM, at most 8.00 GiB), 0 B held; host memory is held only while a snapshot is (taken after a cold first prefill of 2048 ids or more; /admin/status reports the use)
+  features: tools (constrainable call form) · structured output
+"bench" concurrency: 4 generations at once, each on its own resident KV slot, decode tokens batched (-max-concurrent); a long prompt arriving mid-decode prefills in 512-token chunks (-prefill-chunk)
+swap guard: baseline pressure=normal, system swap 4862.4 MiB (zram_only=false)
+swap guard: armed — PSI some>=25% or full>=10%, active disk swap I/O (on nvme0n1p4; zram is not counted), or system disk swap +4096 MiB (auto-recovers after 30s calm)
+goinfer serving on http://127.0.0.1:8099 [chat:[bench]]
+  routes: /v1/chat/completions /v1/completions /v1/responses /v1/messages /v1/embeddings
+  web UI: off (-web enables a browser UI at / for chat and model pulls)
+  request log: off (-log-requests prints one line per request: route, model, status, tokens, reused prefill, ttft and total ms)
+warning: no -api-key set — any web page open in your browser can silently send requests to this API while it's running. Set -api-key (or $GOINFER_API_KEY) to require authentication.
+request body cap: 16.0 MiB (text) / 48.0 MiB (vision) / 64.0 MiB (embeddings) / 64.0 MiB (batch files) [derived from context window]
+kv snapshot: took 2048 rows (24 MiB host) from slot 0 in 5.3 ms; 24 of 6420 MiB held
+
+shutting down…
+resident batch "bench": 1088 runs, 0 batched steps (0 tokens), 1088 solo tokens, 0 straggler runs, steps by size [0 0 0 0 0]
+resident batch "bench" held: 0 tokens in 0 holds
+resident batch "bench" time: runs 2.355 s, exclusive 0.450 s (prefill 17 passes 0.419 s, bookkeeping 0.031 s)
+swap guard (load): armed for /home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.int4.e4h.cuda.v19.giw: PSI some>=25% or full>=10% of the last 30s, counted from arming, server swap +512 MiB over baseline, system swap +4096 MiB as a backstop (poll 500ms)
+swap guard (load): baseline pressure=normal, system swap 4862.2 MiB (zram_only=false)
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7071 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7075 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7075 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7075 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows
+cuda: prefill width 2048 rows (117 MiB of scratch; 6513 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+loaded "bench": 24-layer model (vocab 151936) in 2.387s [chat: chatml, thinking: unmanaged]
+  decode path: cuda-resident (int4)
+  prefill path: batched (weight-stationary CUDA passes of up to 2048 rows); attention: attn_fused (L2, head dim 64/96/128/256, M>=16) else attn_batched (exact)
+  head table: int4 (--embed-int4; --embed-int4=false pins int8)
+  sampling: the model recommends none; a request that sends no sampling fields gets temperature 1.0 over the whole vocabulary
+  context: 4096 tokens (--ctx; model maximum 32768) · KV f16 (requested auto: auto is f16 on CUDA for this family)
+  harness: 4096 tokens is short for a coding agent — its first request is about 11k tokens (opencode: 11137) and will be refused (context_length_exceeded); --ctx 16384 holds it for 0.75 GiB of KV (4 slots)
+  fit: 4 KV slots at a 4096-token cap hold 0.28 GiB KV (weights 0.33 GiB, budget 40.49 GiB, 40.21 GiB left for a request's own prefill)
+  KV plan: 4 conversations x 4096 positions (--ctx 4096)
+  KV pool: 16,384 tokens in blocks of 64 (f16, 288.0 MiB; group: full); a prompt can take another conversation's KV rows; one conversation can use up to 4,096 of them.
+  session reuse: on the GPU cache, 4 conversations kept resident — each reuses its own prefix; a further one takes the least recently used slot and re-prefills
+  prefix snapshots: budget 6.27 GiB (auto: 1/10 of 62.70 GiB of RAM, at most 8.00 GiB), 0 B held; host memory is held only while a snapshot is (taken after a cold first prefill of 2048 ids or more; /admin/status reports the use)
+  features: tools (constrainable call form) · structured output
+"bench" concurrency: 4 generations at once, each on its own resident KV slot, decode tokens batched (-max-concurrent); a long prompt arriving mid-decode prefills in 512-token chunks (-prefill-chunk)
+swap guard: baseline pressure=normal, system swap 4862.2 MiB (zram_only=false)
+swap guard: armed — PSI some>=25% or full>=10%, active disk swap I/O (on nvme0n1p4; zram is not counted), or system disk swap +4096 MiB (auto-recovers after 30s calm)
+goinfer serving on http://127.0.0.1:8099 [chat:[bench]]
+  routes: /v1/chat/completions /v1/completions /v1/responses /v1/messages /v1/embeddings
+  web UI: off (-web enables a browser UI at / for chat and model pulls)
+  request log: off (-log-requests prints one line per request: route, model, status, tokens, reused prefill, ttft and total ms)
+warning: no -api-key set — any web page open in your browser can silently send requests to this API while it's running. Set -api-key (or $GOINFER_API_KEY) to require authentication.
+request body cap: 16.0 MiB (text) / 48.0 MiB (vision) / 64.0 MiB (embeddings) / 64.0 MiB (batch files) [derived from context window]
+kv snapshot: took 2048 rows (24 MiB host) from slot 0 in 5.2 ms; 24 of 6420 MiB held
+
+shutting down…
+resident batch "bench": 1088 runs, 0 batched steps (0 tokens), 1088 solo tokens, 0 straggler runs, steps by size [0 0 0 0 0]
+resident batch "bench" held: 0 tokens in 0 holds
+resident batch "bench" time: runs 2.356 s, exclusive 0.453 s (prefill 17 passes 0.424 s, bookkeeping 0.029 s)
+swap guard (load): armed for /home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.int4.e4h.cuda.v19.giw: PSI some>=25% or full>=10% of the last 30s, counted from arming, server swap +512 MiB over baseline, system swap +4096 MiB as a backstop (poll 500ms)
+swap guard (load): baseline pressure=normal, system swap 4862.2 MiB (zram_only=false)
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7071 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7075 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7075 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7075 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows
+cuda: prefill width 2048 rows (117 MiB of scratch; 6513 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+loaded "bench": 24-layer model (vocab 151936) in 2.371s [chat: chatml, thinking: unmanaged]
+  decode path: cuda-resident (int4)
+  prefill path: batched (weight-stationary CUDA passes of up to 2048 rows); attention: attn_fused (L2, head dim 64/96/128/256, M>=16) else attn_batched (exact)
+  head table: int4 (--embed-int4; --embed-int4=false pins int8)
+  sampling: the model recommends none; a request that sends no sampling fields gets temperature 1.0 over the whole vocabulary
+  context: 4096 tokens (--ctx; model maximum 32768) · KV f16 (requested auto: auto is f16 on CUDA for this family)
+  harness: 4096 tokens is short for a coding agent — its first request is about 11k tokens (opencode: 11137) and will be refused (context_length_exceeded); --ctx 16384 holds it for 0.75 GiB of KV (4 slots)
+  fit: 4 KV slots at a 4096-token cap hold 0.28 GiB KV (weights 0.33 GiB, budget 40.46 GiB, 40.18 GiB left for a request's own prefill)
+  KV plan: 4 conversations x 4096 positions (--ctx 4096)
+  KV pool: 16,384 tokens in blocks of 64 (f16, 288.0 MiB; group: full); a prompt can take another conversation's KV rows; one conversation can use up to 4,096 of them.
+  session reuse: on the GPU cache, 4 conversations kept resident — each reuses its own prefix; a further one takes the least recently used slot and re-prefills
+  prefix snapshots: budget 6.27 GiB (auto: 1/10 of 62.70 GiB of RAM, at most 8.00 GiB), 0 B held; host memory is held only while a snapshot is (taken after a cold first prefill of 2048 ids or more; /admin/status reports the use)
+  features: tools (constrainable call form) · structured output
+"bench" concurrency: 4 generations at once, each on its own resident KV slot, decode tokens batched (-max-concurrent); a long prompt arriving mid-decode prefills in 512-token chunks (-prefill-chunk)
+swap guard: baseline pressure=normal, system swap 4862.2 MiB (zram_only=false)
+swap guard: armed — PSI some>=25% or full>=10%, active disk swap I/O (on nvme0n1p4; zram is not counted), or system disk swap +4096 MiB (auto-recovers after 30s calm)
+goinfer serving on http://127.0.0.1:8099 [chat:[bench]]
+  routes: /v1/chat/completions /v1/completions /v1/responses /v1/messages /v1/embeddings
+  web UI: off (-web enables a browser UI at / for chat and model pulls)
+  request log: off (-log-requests prints one line per request: route, model, status, tokens, reused prefill, ttft and total ms)
+warning: no -api-key set — any web page open in your browser can silently send requests to this API while it's running. Set -api-key (or $GOINFER_API_KEY) to require authentication.
+request body cap: 16.0 MiB (text) / 48.0 MiB (vision) / 64.0 MiB (embeddings) / 64.0 MiB (batch files) [derived from context window]
+kv snapshot: took 2048 rows (24 MiB host) from slot 0 in 5.2 ms; 24 of 6420 MiB held
+
+shutting down…
+resident batch "bench": 1088 runs, 0 batched steps (0 tokens), 1088 solo tokens, 0 straggler runs, steps by size [0 0 0 0 0]
+resident batch "bench" held: 0 tokens in 0 holds
+resident batch "bench" time: runs 2.358 s, exclusive 0.454 s (prefill 17 passes 0.424 s, bookkeeping 0.030 s)
+swap guard (load): armed for /home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.int4.e4h.cuda.v19.giw: PSI some>=25% or full>=10% of the last 30s, counted from arming, server swap +512 MiB over baseline, system swap +4096 MiB as a backstop (poll 500ms)
+swap guard (load): baseline pressure=normal, system swap 4862.1 MiB (zram_only=false)
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7071 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7075 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7075 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7075 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows
+cuda: prefill width 2048 rows (117 MiB of scratch; 6513 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+loaded "bench": 24-layer model (vocab 151936) in 2.353s [chat: chatml, thinking: unmanaged]
+  decode path: cuda-resident (int4)
+  prefill path: batched (weight-stationary CUDA passes of up to 2048 rows); attention: attn_fused (L2, head dim 64/96/128/256, M>=16) else attn_batched (exact)
+  head table: int4 (--embed-int4; --embed-int4=false pins int8)
+  sampling: the model recommends none; a request that sends no sampling fields gets temperature 1.0 over the whole vocabulary
+  context: 4096 tokens (--ctx; model maximum 32768) · KV f16 (requested auto: auto is f16 on CUDA for this family)
+  harness: 4096 tokens is short for a coding agent — its first request is about 11k tokens (opencode: 11137) and will be refused (context_length_exceeded); --ctx 16384 holds it for 0.75 GiB of KV (4 slots)
+  fit: 4 KV slots at a 4096-token cap hold 0.28 GiB KV (weights 0.33 GiB, budget 40.50 GiB, 40.22 GiB left for a request's own prefill)
+  KV plan: 4 conversations x 4096 positions (--ctx 4096)
+  KV pool: 16,384 tokens in blocks of 64 (f16, 288.0 MiB; group: full); a prompt can take another conversation's KV rows; one conversation can use up to 4,096 of them.
+  session reuse: on the GPU cache, 4 conversations kept resident — each reuses its own prefix; a further one takes the least recently used slot and re-prefills
+  prefix snapshots: budget 6.27 GiB (auto: 1/10 of 62.70 GiB of RAM, at most 8.00 GiB), 0 B held; host memory is held only while a snapshot is (taken after a cold first prefill of 2048 ids or more; /admin/status reports the use)
+  features: tools (constrainable call form) · structured output
+"bench" concurrency: 4 generations at once, each on its own resident KV slot, decode tokens batched (-max-concurrent); a long prompt arriving mid-decode prefills in 512-token chunks (-prefill-chunk)
+swap guard: baseline pressure=normal, system swap 4862.1 MiB (zram_only=false)
+swap guard: armed — PSI some>=25% or full>=10%, active disk swap I/O (on nvme0n1p4; zram is not counted), or system disk swap +4096 MiB (auto-recovers after 30s calm)
+goinfer serving on http://127.0.0.1:8099 [chat:[bench]]
+  routes: /v1/chat/completions /v1/completions /v1/responses /v1/messages /v1/embeddings
+  web UI: off (-web enables a browser UI at / for chat and model pulls)
+  request log: off (-log-requests prints one line per request: route, model, status, tokens, reused prefill, ttft and total ms)
+warning: no -api-key set — any web page open in your browser can silently send requests to this API while it's running. Set -api-key (or $GOINFER_API_KEY) to require authentication.
+request body cap: 16.0 MiB (text) / 48.0 MiB (vision) / 64.0 MiB (embeddings) / 64.0 MiB (batch files) [derived from context window]
+kv snapshot: took 2048 rows (24 MiB host) from slot 0 in 5.4 ms; 24 of 6420 MiB held
+
+shutting down…
+resident batch "bench": 1088 runs, 0 batched steps (0 tokens), 1088 solo tokens, 0 straggler runs, steps by size [0 0 0 0 0]
+resident batch "bench" held: 0 tokens in 0 holds
+resident batch "bench" time: runs 2.361 s, exclusive 0.451 s (prefill 17 passes 0.420 s, bookkeeping 0.031 s)

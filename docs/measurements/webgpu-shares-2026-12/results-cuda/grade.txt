@@ -1,0 +1,10 @@
+decode 0.5B @128     VALID  native 539.8  webgpu 380.4  fraction 0.704 (0.703-0.706, 4 pairs)
+decode 0.5B @2048    VALID  native 461.5  webgpu 324.3  fraction 0.703 (0.701-0.705, 4 pairs)
+decode 1.5B @128     VALID  native 266.4  webgpu 206.2  fraction 0.774 (0.774-0.775, 4 pairs)
+decode 1.5B @2048    VALID  native 241.1  webgpu 174.6  fraction 0.724 (0.720-0.724, 4 pairs)
+decode 7B @128       VALID  native 83.1  webgpu 77.8  fraction 0.937 (0.936-0.939, 4 pairs)
+decode 7B @2048      VALID  native 76.8  webgpu 67.3  fraction 0.877 (0.875-0.880, 4 pairs)
+TTFT 0.5B @1024      VALID  native 43.1  webgpu 220.1  fraction 0.197 (0.194-0.198, 4 pairs)
+TTFT 1.5B @1024      VALID  native 102.9  webgpu 535.0  fraction 0.192 (0.192-0.194, 4 pairs)
+TTFT 7B @1024        VALID  native 460.9  webgpu 1917.8  fraction 0.240 (0.240-0.241, 4 pairs)
+G-WG0: every cell valid

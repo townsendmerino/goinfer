@@ -41,7 +41,7 @@ backends changed too:
 | decode @2048 | 0.35–0.60 | 0.45–0.75 | 0.60–0.85 | 0.25–0.45 | 0.30–0.48 |
 | first token | 0.15–0.35 | 0.20–0.38 | 0.25–0.50 | 0.12–0.28 | 0.15–0.30 |
 
-## Amendment, 2026-12-23 10:16 PST, before the 1.5B @2048 step is repeated on the M1 Pro
+## Amendment, 2026-12-23 10:14 PST, before the 1.5B @2048 step is repeated on the M1 Pro
 
 - **What happened:** that step stopped after 3 of its 4 pairs. The harness waited its full 10 minutes for the machine to fall under 10%
   busy, then refused to go on. Its first three pairs had been read (0.326, 0.325, 0.312). The whole step is repeated; the stopped

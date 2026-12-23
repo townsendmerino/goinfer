@@ -1794,7 +1794,7 @@ side. A ratio has two operands and this page has been bitten before by moving on
 quotient.
 
 **Shallow backends at depth 128** (Phase A, same run, deep-ctx protocol): goinfer CPU 22.4, Ollama
-CPU 57.4; goinfer CUDA **339.6**, Ollama CUDA 258.3 (goinfer 1.31×); goinfer WebGPU 126.9 (the 2026-08-26 build; superseded by [B8.1](#b81--goinfers-webgpu-against-its-own-native-backends-wg0-2026-11-2023)). The CUDA
+CPU 57.4; goinfer CUDA **339.6**, Ollama CUDA 258.3 (goinfer 1.31×); goinfer WebGPU 126.9 (the 2026-08-26 build; superseded by [B8.1](#b81--goinfers-webgpu-against-its-own-native-backends)). The CUDA
 row is consistent with §B8's 332.7 at the same depth on the same stack.
 
 **Scope kept as the original set it.** The 1.5B/32000 cell is still skipped — 45–70 minutes for a
@@ -1900,7 +1900,7 @@ backend rather than by model).
 | 7B | **5.0** (2026-09-23) | 6.0 ±0.0 | 73.1 ±0.0 | 72.8 ±0.1 |
 
 goinfer's WebGPU backend has no peer and no column here. It is read against goinfer's own CUDA and Metal in
-[B8.1](#b81--goinfers-webgpu-against-its-own-native-backends-wg0-2026-11-2023) below; the 2026-08-26 WebGPU column (127.6 / 90.1 / 46.1 tok/s
+[B8.1](#b81--goinfers-webgpu-against-its-own-native-backends) below; the 2026-08-26 WebGPU column (127.6 / 90.1 / 46.1 tok/s
 and its "38 / 41 / 63%" footnote) is retired to [`legacy-benchmarks.md`](legacy-benchmarks.md), verbatim.
 
 #### The peer is the control, and it held to <0.5%
@@ -1932,57 +1932,59 @@ goinfer's own cells moved **+0.7% to +4.3%** against 2026-08-09 at every depth e
 honest reading is that the old 512 cells were suspect, not that something got 25% faster. **The
 comparison in this subsection is cross-session and indicative; the anchor is the table above it.**
 
-### B8.1 — goinfer's WebGPU against its own native backends (WG0, 2026-11-20/23)
+### B8.1 — goinfer's WebGPU against its own native backends
 
 **Cross-backend, never a peer cell:** Ollama has no WebGPU build, so nothing here compares goinfer with another engine. Each
-fraction is goinfer's WebGPU backend divided by goinfer's own native backend on the same box, same build, same session,
+fraction is goinfer's WebGPU backend divided by goinfer's own native backend on the same machine, same build, same session,
 per A B B A pair; median of 4 pairs, min–max beside it. TTFT fractions are the native TTFT ÷ the WebGPU TTFT, so every
-column reads as WebGPU's share of the native speed. Full tables, per-pair values, the prediction it was graded against and
-the raw files: [`measurements/webgpu-baseline-2026-11/README.md`](measurements/webgpu-baseline-2026-11/README.md).
+column reads as WebGPU's share of the native speed. Raw files, the prediction it was graded against and the notes on single cells:
+[`measurements/webgpu-shares-2026-12/README.md`](measurements/webgpu-shares-2026-12/README.md). November's reading is in
+[`legacy-benchmarks.md`](legacy-benchmarks.md).
 
-**nobara-pc, 2026-11-20 12:09–12:43 PST** (WebGPU over Vulkan against CUDA). goinfer `018cbe74c`, aikit v1.76.0 · RTX 2070 SUPER,
-driver 595.112.07, Ryzen 7 3700X, Linux 7.3.0-202.nobara.fc44 · qwen2.5-coder 0.5B / 1.5B and qwen2.5-7b-instruct, Q4_K_M GGUF from
-`~/models` on NVMe, `-quant int4` on both arms, ctx 4096, greedy, seed 1 · one exclusive timing-lock session, load settled under
-0.8 before each step, page cache evicted before each cell, the desktop compositor holding 19 MiB of the card · both arms on their resident decode path.
+**RTX 2070 SUPER, 8 GB, 2026-12-23 09:16–09:37 PST** (WebGPU over Vulkan against CUDA). goinfer `0ee39f022`, aikit v2.4.0 · driver 620.70.06,
+Ryzen 9 5900XT, Linux 7.3.4-202.nobara.fc44 · qwen2.5-coder 0.5B / 1.5B and qwen2.5-7b-instruct, Q4_K_M GGUF from `~/models` on NVMe,
+`-quant int4` on both arms, ctx 4096, greedy, seed 1 · one exclusive timing-lock session, cells started at load under 1.0, the desktop
+compositor holding 117 MiB of the card · both arms on their resident decode path.
 
-| cell | CUDA | WebGPU | WebGPU's share of CUDA's speed (decode: WebGPU ÷ CUDA tok/s; TTFT: CUDA ÷ WebGPU ms) |
+| cell | CUDA | WebGPU | WebGPU's share of CUDA's speed |
 |---|---|---|---|
-| decode 0.5B @128 | 521.2 tok/s | 236.6 tok/s | **0.454** (0.452–0.456) |
-| decode 1.5B @128 | 277.1 tok/s | 141.9 tok/s | **0.512** (0.511–0.513) |
-| decode 7B @128 | 86.1 tok/s | 64.2 tok/s | **0.745** (0.745–0.746) |
-| decode 0.5B @2048 | 447.2 tok/s | 58.0 tok/s | **0.130** (0.129–0.130) |
-| decode 1.5B @2048 | 250.1 tok/s | 42.3 tok/s | **0.169** (0.169–0.169) |
-| decode 7B @2048 | 79.2 tok/s | 30.9 tok/s | **0.389** (0.388–0.390) |
-| TTFT 0.5B, 1,052-token prompt | 62.3 ms | 628.1 ms | **0.099** (0.098–0.101) |
-| TTFT 1.5B, 1,052-token prompt | 168.9 ms | 1,433.5 ms | **0.118** (0.116–0.120) |
-| TTFT 7B, 1,052-token prompt | 760.5 ms | 4,234.4 ms | **0.180** (0.179–0.180) |
+| decode 0.5B @128 | 539.8 tok/s | 380.4 tok/s | **0.704** (0.703–0.706) |
+| decode 1.5B @128 | 266.4 tok/s | 206.2 tok/s | **0.774** (0.774–0.775) |
+| decode 7B @128 | 83.1 tok/s | 77.8 tok/s | **0.937** (0.936–0.939) |
+| decode 0.5B @2048 | 461.5 tok/s | 324.3 tok/s | **0.703** (0.701–0.705) |
+| decode 1.5B @2048 | 241.1 tok/s | 174.6 tok/s | **0.724** (0.720–0.724) |
+| decode 7B @2048 | 76.8 tok/s | 67.3 tok/s | **0.877** (0.875–0.880) |
+| TTFT 0.5B, 1,052-token prompt | 43.1 ms | 220.1 ms | **0.197** (0.194–0.198) |
+| TTFT 1.5B, 1,052-token prompt | 102.9 ms | 535.0 ms | **0.192** (0.192–0.194) |
+| TTFT 7B, 1,052-token prompt | 460.9 ms | 1,917.8 ms | **0.240** (0.240–0.241) |
 
-**MacBook Pro M1 Pro (14-core GPU), 2026-11-23 08:18–09:01 PST** (WebGPU over Metal against goinfer's Metal backend). goinfer `018cbe74c`,
-aikit v1.76.0, macOS 26.7.3 · qwen2.5-coder 0.5B / 1.5B Q4_K_M GGUF from `~/models` on the internal SSD, `-quant int4` on both arms,
-ctx 4096, greedy, seed 1 · one exclusive timing-lock session with Francis's apps open (the idle gate waited up to 208 s before a cell;
-decode cells started at load 1.3–1.9); on battery for part of it and on AC for the rest, read for a power effect and none found (the record's
-§ "Power source"). The 7B was not run on the Mac.
+**MacBook Pro M1 Pro (14-core GPU), 16 GB, 2026-12-23 09:18–10:35 PST** (WebGPU over Metal against goinfer's Metal backend). goinfer `0ee39f022`,
+aikit v2.4.0, macOS 26.7.3 · qwen2.5-coder 0.5B / 1.5B Q4_K_M GGUF from `~/models` on the internal SSD, `-quant int4` on both arms, ctx 4096,
+greedy, seed 1 · exclusive timing lock, desktop apps open, no thermal warning recorded; the first three decode cells on battery, the rest on
+AC. The 7B was not run on this machine.
 
-| cell | Metal | WebGPU | WebGPU's share of Metal's speed (decode: WebGPU ÷ Metal tok/s; TTFT: Metal ÷ WebGPU ms) |
+| cell | Metal | WebGPU | WebGPU's share of Metal's speed |
 |---|---|---|---|
-| decode 0.5B @128 | 209.8 tok/s | 61.2 tok/s | **0.292** (0.289–0.293) |
-| decode 1.5B @128 | 99.2 tok/s | 36.8 tok/s | **0.371** (0.370–0.377) |
-| decode 0.5B @2048 | 174.8 tok/s | 27.8 tok/s | **0.159** (0.157–0.159) |
-| decode 1.5B @2048 | 91.1 tok/s | 18.2 tok/s | **0.201** (0.195–0.206) |
-| TTFT 0.5B, 1,052-token prompt | 289.1 ms | 2,739.9 ms | **0.106** (0.105–0.106) |
-| TTFT 1.5B, 1,052-token prompt | 1,041.7 ms | 7,811.0 ms | **0.133** (0.128–0.159) |
+| decode 0.5B @128 | 281.8 tok/s | 68.1 tok/s | **0.243** (0.204–0.289) |
+| decode 1.5B @128 | 129.9 tok/s | 36.7 tok/s | **0.283** (0.282–0.283) |
+| decode 0.5B @2048 | 193.9 tok/s | 54.8 tok/s | **0.283** (0.277–0.287) |
+| decode 1.5B @2048 | 109.2 tok/s | 34.4 tok/s | **0.315** (0.311–0.324) |
+| TTFT 0.5B, 1,052-token prompt | 255.5 ms | 1,299.6 ms | **0.197** (0.191–0.204) |
+| TTFT 1.5B, 1,052-token prompt | 875.5 ms | 3,911.9 ms | **0.224** (0.223–0.226) |
 
 What the numbers say, and what they do not:
-- At depth 128 the gap narrows as the model grows on nobara (0.45 / 0.51 / 0.75), which fits a dispatch-overhead story; this
-  run did not test that story. At depth 2048 the gap is far wider at every size on both boxes: WebGPU keeps 13 / 17 / 39% of CUDA's
-  rate on nobara and 16 / 20% of Metal's on the Mac. WebGPU loses 52–75% of its depth-128 rate by 2048 on nobara (55% / 51% on the Mac); CUDA loses 8–14% (Metal 17% / 8%).
-  Where that token goes is not established (the profile is WG1's open question).
-- The nobara depth-128 fractions are higher than the retired 38 / 41 / 63%. Both arms moved between builds and sessions, so that is not
-  a measured speedup of WebGPU (`measurements/noise-registry.md`, TE3).
-- The longest conversation that fits, from each server's banner: WebGPU's KV is f32 only and its cap is 16,384 positions; CUDA's default f16 KV and Metal
-  reach the model's 32,768-position window. On the 8 GB card the 7B plans 1 conversation on WebGPU where CUDA plans 4.
-- Not measured: WebGPU speed on any other GPU. The Intel Iris Plus 645 (Mesa Vulkan) ran correctness only, with no timing published
-  (`measurements/webgpu-intel-2026-11/README.md`); AMD and DX12 have not been run. No WebGPU-versus-peer comparison exists.
+- On the RTX card WebGPU decodes at 70 / 77 / 94% of CUDA's rate at depth 128 and 70 / 72 / 88% at depth 2048 (0.5B / 1.5B / 7B). From 128 to 2048 it
+  loses 15 / 15 / 13% of its own rate, where CUDA loses 15 / 9 / 8%.
+- On the M1 Pro it decodes at 24 / 28% of Metal's rate at depth 128 and 28 / 31% at depth 2048 (0.5B / 1.5B). The 0.5B @128 cell is uneven: two pairs read
+  0.28–0.29 and two read 0.20, for a reason not found.
+- The first token is the widest gap to CUDA: 4 to 5 times slower on a 1,052-token prompt at every size, and about as far behind Metal.
+- These are not a measured speedup over November's fractions. Both arms moved between builds and sessions
+  (`measurements/noise-registry.md`, TE3), and Metal's own rate rose.
+- The longest conversation that fits, from each server's banner: with its default f32 KV, WebGPU's cap is 16,384 positions; CUDA and Metal reach the models'
+  32,768-position window. `--kv f16` and `--kv i8` raise WebGPU's cap to 32,768 and 65,536. On the 8 GB card the 7B plans 1 conversation on WebGPU
+  where CUDA plans 4.
+- Not measured: this comparison on any other GPU. An Intel Iris Plus 645 (Mesa Vulkan) has only been timed against older WebGPU code
+  (`measurements/webgpu-attn-split-2026-12/README.md`); AMD and DX12 have not been run. No WebGPU-versus-peer comparison exists.
 
 ### B10 — decode-path decision matrix, re-measured (2026-09-02, goinfer `cd6895c2`)
 
@@ -3024,7 +3026,7 @@ longer have a block on this page; their full text is in
 
 | ID | what it was | status | current counterpart |
 |---|---|---|---|
-| **§B** | GPU residency vs native CUDA at equal quant (WebGPU int8 vs q8_0; the 60–70%-of-CUDA headline) | **RETIRED** 2026-08-27 — withdrawn, not corrected, not re-measured | none as a peer cell; §B8.1 places goinfer's WebGPU against its own CUDA and Metal (WG0, 2026-11-20/23). The earlier 38 / 41 / 63% figure is retired to `legacy-benchmarks.md` |
+| **§B** | GPU residency vs native CUDA at equal quant (WebGPU int8 vs q8_0; the 60–70%-of-CUDA headline) | **RETIRED** 2026-08-27 — withdrawn, not corrected, not re-measured | none as a peer cell; §B8.1 places goinfer's WebGPU against its own CUDA and Metal (2026-12-23). The earlier 38 / 41 / 63% figure and the November 2026 reading are retired to `legacy-benchmarks.md` |
 | **§B2** (historical rows) | peer tables against Ollama 0.5.7 and the 2026-08-04 v0.32.5 box; the batched-prefill chronology; the pre-re-anchor total-request-time crossover | superseded | §B8 (decode), §B2 above (prefill, 2026-09-01) |
 | **§B4** (595.58.03 record) | 16.98 tok/s @ 38 slots, 2026-08-02 | measured-but-unsafe; the configuration is no longer grantable | §B4.1 |
 | **§B5** | anchored re-measure 2026-08-09 vs Ollama v0.32.6, plus the v0.11.0 release qualification | superseded; the qualification was **RETIRED** rather than re-measured | §B5.1 (sampled, phi3-mini, gemma3-1b), §B8 (greedy) |
