@@ -1,8 +1,11 @@
 package decidecmd
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -44,5 +47,39 @@ func TestHeadFlag_refusesAConflictingLoRA(t *testing.T) {
 	_, _, err := c.open(context.Background(), nil)
 	if err == nil || !strings.Contains(err.Error(), "brings its adapter") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestHelpAndInterspersedFlags(t *testing.T) {
+	if code := Run([]string{"-h"}); code != 0 {
+		t.Errorf("decide -h exited %d, want 0", code)
+	}
+	if code := RunCalibrate([]string{"-h"}); code != 0 {
+		t.Errorf("decisions-calibrate -h exited %d, want 0", code)
+	}
+	// Positional input before --model and -o must parse -o instead of failing "-o calibration.json is required".
+	inFile := filepath.Join(t.TempDir(), "empty.jsonl")
+	if err := os.WriteFile(inFile, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	outFile := filepath.Join(t.TempDir(), "cal.json")
+	origErr := os.Stderr
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	done := make(chan struct{})
+	go func() { defer close(done); _, _ = buf.ReadFrom(r) }()
+	os.Stderr = w
+	code := RunCalibrate([]string{inFile, "-o", outFile})
+	w.Close()
+	os.Stderr = origErr
+	<-done
+	r.Close()
+	// With -o parsed after inFile, RunCalibrate reaches open() and fails with "--model is required" (exit 1),
+	// not "-o calibration.json is required" (exit 2).
+	if code == 2 || strings.Contains(buf.String(), "-o calibration.json is required") {
+		t.Errorf("trailing -o was dropped: code=%d stderr=%q", code, buf.String())
 	}
 }

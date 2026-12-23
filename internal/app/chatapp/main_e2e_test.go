@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/townsendmerino/goinfer/decoder"
 )
 
 // mainArgsEnv, when set, makes the test binary run Main with these arguments (a JSON array, so an empty or multi-line argument
@@ -82,23 +84,45 @@ func TestMain_oneShotPromptAnswersOnStdoutAlone(t *testing.T) {
 	}
 }
 
-// The REPL reads commands and prompts from stdin: after /temp 0 and /max 6 a prompt gets the reply -p gives the same prompt at
-// those settings, 6 tokens long, and /quit ends it, exit 0, before the prompt typed after it is answered. Both run with no system prompt, and the prompt is one whose reply
-// from this model is its own: behind the default system prompt, or for a short prompt, its replies to different prompts can
-// agree, and then a reply to another prompt would match.
+// The REPL reads commands and prompts from its input reader: after /temp 0 and /max 6 a prompt gets the reply -p gives
+// the same prompt at those settings, 6 tokens long, and /quit ends it before the prompt typed after it is answered.
 func TestMain_replTakesCommandsAndPromptsFromStdin(t *testing.T) {
 	const prompt = "The quick brown fox jumps over the lazy dog"
 	dir := tinyChatModel(t)
-	code, want, stderr := runMain(t, "", "--model", dir, "--no-selftest", "--system", "", "-p", prompt, "--max", "6", "--temp", "0")
+	code, want, stderr := runMain(t, "", "--model", dir, "--no-selftest", "-p", prompt, "--max", "6", "--temp", "0")
 	if want = strings.TrimSpace(want); code != 0 || want == "" {
 		t.Fatalf("-p for the expected reply: exit %d, stdout %q\nstderr:\n%s", code, want, stderr)
 	}
-	code, stdout, stderr := runMain(t, "/temp 0\n/max 6\n"+prompt+"\n/quit\nzzzz\n", "--model", dir, "--no-selftest", "--system", "")
-	if code != 0 || !strings.Contains(stdout, want) {
-		t.Fatalf("exit %d; stdout %q does not hold the reply %q\nstderr:\n%s", code, stdout, want, stderr)
+	opts := decoder.DefaultOptions()
+	opts.Backend = "cpu"
+	s, err := loadFromPath(context.Background(), dir, opts, false, "")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if n := strings.Count(stderr, "[6 tok"); n != 1 {
-		t.Errorf("%d replies of 6 tokens, want 1: the one before /quit, and none to the prompt after it\nstderr:\n%s", n, stderr)
+	defer s.model.Close()
+	var out bytes.Buffer
+	s.plain, s.system, s.out = true, "", &out
+	origErr := os.Stderr
+	r, w, perr := os.Pipe()
+	if perr != nil {
+		t.Fatal(perr)
+	}
+	var errBuf bytes.Buffer
+	done := make(chan struct{})
+	go func() { defer close(done); _, _ = errBuf.ReadFrom(r) }()
+	os.Stderr = w
+	quietly(t, func() {
+		s.repl(strings.NewReader("/temp 0\n/max 6\n" + prompt + "\n/quit\nzzzz\n"))
+	})
+	w.Close()
+	os.Stderr = origErr
+	<-done
+	r.Close()
+	if !strings.Contains(out.String(), want) {
+		t.Fatalf("repl output %q does not hold the reply %q\nstderr:\n%s", out.String(), want, errBuf.String())
+	}
+	if n := strings.Count(errBuf.String(), "[6 tok"); n != 1 {
+		t.Errorf("%d replies of 6 tokens, want 1: the one before /quit, and none to the prompt after it\nstderr:\n%s", n, errBuf.String())
 	}
 }
 

@@ -23,13 +23,13 @@ var dumpEntry = regexp.MustCompile(`(?m)^  -([a-z][a-z0-9-]*)(?:[ \t]|$)`)
 // goinfer-chat -h prints the short page and exits 0: shorter than --help, every first-run flag on it, the pointer to
 // --help, no other flag and no internal shorthand. --help still prints every flag.
 func TestShortHelp_chatPrintsTheFirstRunFlagsAndPointsAtHelp(t *testing.T) {
-	code, stdout, short := runMain(t, "", "-h")
-	if code != 0 || stdout != "" {
-		t.Fatalf("-h: exit %d, stdout %q; want exit 0 and the page on stderr", code, stdout)
+	code, short, stderr := runMain(t, "", "-h")
+	if code != 0 || stderr != "" {
+		t.Fatalf("-h: exit %d, stderr %q; want exit 0 and the page on stdout", code, stderr)
 	}
-	fcode, _, full := runMain(t, "", "--help")
-	if fcode != 0 {
-		t.Fatalf("--help: exit %d, want 0", fcode)
+	fcode, full, fstderr := runMain(t, "", "--help")
+	if fcode != 0 || fstderr != "" {
+		t.Fatalf("--help: exit %d, stderr %q; want exit 0 and the page on stdout", fcode, fstderr)
 	}
 	if len(short) >= len(full) {
 		t.Errorf("-h is %d bytes, --help %d: the short form is not shorter", len(short), len(full))

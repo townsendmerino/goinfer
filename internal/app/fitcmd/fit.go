@@ -13,6 +13,7 @@ package fitcmd
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -47,31 +48,42 @@ const fitUsage = `%[1]s fit <path> — show how this checkpoint would be placed 
                                  price it against a recorded machine as Load's own check would,
                                  without loading it; exit 0 when it proceeds, 4 when refused. On
                                  the cpu backend it prices the load the cpu line prices
-  fit <file.gguf|dir> -measure   also self-measure decode rate on the best admitted backend
-                                  (tasks/task-fit-to-hardware.md §5) — a REAL load + a short decode,
-                                  not free like the report above; off by default
+  fit <file.gguf|dir> -measure   also self-measure decode rate on the best admitted backend — a
+                                  REAL load + a short decode, not free like the report above; off
+                                  by default
 
 This loads the checkpoint (unlike a future header-only version): real bytes, real quantization,
 same load time %[1]s itself would pay. The one line that loads nothing is the cpu line of a .gguf
 whose sidecar .giw is not built yet: it is that load's own checks, read from the file's header, as the
 load makes them before it writes the sidecar. It reports EVERY backend compiled into this binary —
 a CPU-only build only ever reports "cpu"; the metal/cuda release assets report their own GPU
-backend too. WebGPU is planned correctly (tasks/task-fit-to-hardware.md Phase 3, M-32 fixed) but has
-no live free-memory probe yet — WebGPU exposes no portable query for it — so it reports "no
-memory probe available... skipped" until one exists.
+backend too. WebGPU is planned, and where no live free-memory probe is available — WebGPU exposes no
+portable query for it — it reports "no memory probe available... skipped" until one exists.
 `
 
 // defaultCtx is `fit`'s -ctx default: the GPU planners' candidate context (cuda/resident.go's fitDefaultCtx, decoder.MetalFitDefaultCtx), so the dry
 // run prices what the real load picks. TestDefaultCtx_agreesWithTheCudaPlannerAndHoldsAnAgentTurn keeps it equal to CUDA's.
 const defaultCtx = decoder.MetalFitDefaultCtx
 
-// Run implements `fit`. args excludes the program name and the "fit" word. Returns an exit code.
-func Run(args []string) int {
+type fitOptions struct {
+	path                 string
+	ctx                  int
+	ctxPinned            bool
+	quant, explicitQuant string
+	kvF16, kvI8, kvF32   bool
+	slots                int
+	profile, backend     string
+	moeCache, stream     bool
+	asJSON, directLoad   bool
+	measure              bool
+}
+
+func parseFitOptions(args []string) (fitOptions, int, bool) {
 	fs := flag.NewFlagSet("fit", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	fs.Usage = func() {
-		fmt.Fprintf(os.Stderr, fitUsage, self())
-		fmt.Fprintln(os.Stderr, "\nflags:")
+		fmt.Fprintf(fs.Output(), fitUsage, self())
+		fmt.Fprintln(fs.Output(), "\nflags:")
 		fs.PrintDefaults()
 	}
 	ctx := fs.Int("ctx", defaultCtx, "context to plan for. Unset, a line plans 16384 positions, a coding agent's turn "+
@@ -80,6 +92,7 @@ func Run(args []string) int {
 		"it does not fit, as a load without -ctx does. Set, it is a pin, as -ctx is for a load: refused rather than shrunk where it "+
 		"does not fit")
 	quant := fs.String("quant", "int4", "weight quant to plan at: int4 | int4mix | int8int8 | int8 | \"\" (f32)")
+	kv := fs.String("kv", "auto", "KV cache precision to plan at: auto (default) | f32 | f16 | i8")
 	kvF16 := fs.Bool("kv-f16", false, "plan KV at f16 instead of f32 (halves KV bytes; a lossy precision choice, never chosen silently)")
 	kvI8 := fs.Bool("kv-i8", false, "plan KV at int8 instead of f32 (further shrinks KV bytes; lossy)")
 	slots := fs.Int("moe-cache-slots", 0, "an explicit expert-cache slot count to plan against instead of letting Plan choose the largest that fits")
@@ -89,60 +102,97 @@ func Run(args []string) int {
 	stream := fs.Bool("stream-weights", false, "with -profile: the load streams its weights")
 	asJSON := fs.Bool("json", false, "with -profile: print the answer as one line of JSON")
 	directLoad := fs.Bool("direct-load", false, "price the cpu line (and -profile on the cpu backend) as the load -direct-load makes, the weights built in the heap, instead of the default load through a sidecar .giw")
-	measure := fs.Bool("measure", false, "self-measure decode rate on the best admitted backend (tasks/task-fit-to-hardware.md §5) — a real load + short decode, not free")
+	measure := fs.Bool("measure", false, "self-measure decode rate on the best admitted backend — a real load + short decode, not free")
 
-	var path string
-	rest := args
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		path, rest = args[0], args[1:]
+	operands, help, err := ParseInterspersed(fs, args)
+	if help {
+		return fitOptions{}, 0, true
 	}
-	if err := fs.Parse(rest); err != nil {
-		return 2
+	if err != nil {
+		return fitOptions{}, 2, true
 	}
-	if path == "" && fs.NArg() > 0 {
-		path = fs.Arg(0)
-	}
-	if path == "" {
+	if len(operands) == 0 {
 		fmt.Fprintf(os.Stderr, "%s: fit needs a checkpoint path\n\n", self())
 		fs.Usage()
-		return 2
+		return fitOptions{}, 2, true
 	}
-	// A short name or an hf:/demo: reference resolves to the copy pull left in the cache, and one not downloaded yet is
-	// refused, naming the pull command: a dry run that fetched gigabytes first would not be one. A plain path is untouched.
-	resolved, rerr := pull.Local(context.Background(), path)
+	if len(operands) > 1 {
+		fmt.Fprintf(os.Stderr, "%s: fit: unexpected argument %q (want one checkpoint path)\n", self(), operands[1])
+		return fitOptions{}, 2, true
+	}
+	fo := fitOptions{
+		path: operands[0], ctx: *ctx, quant: *quant, slots: *slots,
+		profile: *profile, backend: *backend, moeCache: *moeCache, stream: *stream,
+		asJSON: *asJSON, directLoad: *directLoad, measure: *measure,
+	}
+	kvSet := false
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "kv":
+			kvSet = true
+		case "quant":
+			fo.explicitQuant = *quant
+		case "ctx":
+			fo.ctxPinned = true
+		}
+	})
+	switch *kv {
+	case "auto", "f32", "f16", "i8":
+	default:
+		fmt.Fprintf(os.Stderr, "%s: -kv %q: want auto, f32, f16 or i8\n", self(), *kv)
+		return fitOptions{}, 2, true
+	}
+	if *kvF16 && *kvI8 {
+		fmt.Fprintf(os.Stderr, "%s: -kv-f16 and -kv-i8 cannot be combined\n", self())
+		return fitOptions{}, 2, true
+	}
+	if kvSet && (*kvF16 || *kvI8) {
+		fmt.Fprintf(os.Stderr, "%s: -kv cannot be combined with -kv-f16 or -kv-i8\n", self())
+		return fitOptions{}, 2, true
+	}
+	fo.kvF16 = *kvF16 || *kv == "f16"
+	fo.kvI8 = *kvI8 || *kv == "i8"
+	fo.kvF32 = *kv == "f32"
+
+	resolved, rerr := pull.Local(context.Background(), fo.path)
 	if rerr != nil {
 		fmt.Fprintf(os.Stderr, "%s: %v\n", self(), strings.Replace(rerr.Error(), "`pull ", "`"+self()+" pull ", 1))
-		return 1
+		return fitOptions{}, 1, true
 	}
-	path = resolved
-	explicitQuant := ""
-	fs.Visit(func(f *flag.Flag) {
-		if f.Name == "quant" {
-			explicitQuant = *quant
+	fo.path = resolved
+	if _, statErr := os.Stat(fo.path); statErr != nil && (fo.profile == "" || (!strings.HasPrefix(fo.path, "hf:") && !strings.HasPrefix(fo.path, "demo:"))) {
+		if errors.Is(statErr, os.ErrNotExist) && pull.LooksLikeBareRef(fo.path) {
+			fmt.Fprintf(os.Stderr, "%s: %v (did you mean hf:%s?)\n", self(), statErr, fo.path)
+			return fitOptions{}, 1, true
 		}
-	})
-	if *profile != "" {
-		opts := decoder.Options{Quant: *quant, Backend: *backend, MoECacheExperts: *moeCache, StreamWeights: *stream, ResidentWindowedKV: true}
-		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "ctx" {
-				opts.ResidentContext = *ctx // an explicit -ctx is a pin, as it is for Load
-			}
-		})
-		if *kvF16 {
+		fmt.Fprintf(os.Stderr, "%s: %v\n", self(), statErr)
+		return fitOptions{}, 1, true
+	}
+	return fo, 0, false
+}
+
+// Run implements `fit`. args excludes the program name and the "fit" word. Returns an exit code.
+func Run(args []string) int {
+	fo, code, done := parseFitOptions(args)
+	if done {
+		return code
+	}
+	if fo.profile != "" {
+		opts := decoder.Options{Quant: fo.quant, Backend: fo.backend, MoECacheExperts: fo.moeCache, StreamWeights: fo.stream, ResidentWindowedKV: true}
+		if fo.ctxPinned {
+			opts.ResidentContext = fo.ctx
+		}
+		if fo.kvF32 {
+			opts.KVPrecision, opts.KVQuant = "f32", "f32"
+		}
+		if fo.kvF16 {
 			opts.KVPrecision = "f16"
 		}
-		if *kvI8 {
+		if fo.kvI8 {
 			opts.KVQuant = "i8"
 		}
-		return runProfile(os.Stdout, path, *profile, opts, profileRoute{explicitQuant: explicitQuant, directLoad: *directLoad}, *asJSON)
+		return runProfile(os.Stdout, fo.path, fo.profile, opts, profileRoute{explicitQuant: fo.explicitQuant, directLoad: fo.directLoad}, fo.asJSON)
 	}
-	// An explicit -ctx pins it (declines rather than auto-shrinks); the default is NOT pinned.
-	ctxPinned := false
-	fs.Visit(func(f *flag.Flag) {
-		if f.Name == "ctx" {
-			ctxPinned = true
-		}
-	})
 
 	// The CPU free-RAM probe must be read BEFORE decoder.Load,
 	// or the budget it reports has already been depleted by the very model being planned for —
@@ -152,8 +202,8 @@ func Run(args []string) int {
 	hostFreeBeforeLoad := decoder.HostRAMAvailableBytes()
 
 	residentCtx := 0
-	if ctxPinned {
-		residentCtx = *ctx // an explicit -ctx is a pin, as it is for Load
+	if fo.ctxPinned {
+		residentCtx = fo.ctx // an explicit -ctx is a pin, as it is for Load
 	}
 
 	// Each backend is planned on what a load on it opens (sourceFor). Every probe is read before any load, which on unified
@@ -170,7 +220,7 @@ func Run(args []string) int {
 	for _, backend := range decoder.CompiledBackends() {
 		l := line{backend: backend}
 		if l.free, l.known = freeBytesFor(backend, hostFreeBeforeLoad); l.known {
-			src, err := sourceFor(path, *quant, explicitQuant, backend, residentCtx, *directLoad)
+			src, err := sourceFor(fo.path, fo.quant, fo.explicitQuant, backend, residentCtx, fo.directLoad)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "%s: %v\n", self(), err)
 				return 1
@@ -180,8 +230,8 @@ func Run(args []string) int {
 		lines = append(lines, l)
 	}
 	// One load per distinct source, closed before the next: two quantized copies at once could trip the guard being priced.
-	req := fit.PlanRequest{Ctx: *ctx, CtxPinned: ctxPinned, KVF16: *kvF16, KVI8: *kvI8, Slots: *slots}
-	fa := Args{Ctx: *ctx, CtxPinned: ctxPinned, Quant: *quant, ExplicitQuant: explicitQuant, KVF16: *kvF16, KVI8: *kvI8}
+	req := fit.PlanRequest{Ctx: fo.ctx, CtxPinned: fo.ctxPinned, KVF16: fo.kvF16, KVI8: fo.kvI8, Slots: fo.slots}
+	fa := Args{Ctx: fo.ctx, CtxPinned: fo.ctxPinned, Quant: fo.quant, ExplicitQuant: fo.explicitQuant, KVF16: fo.kvF16, KVI8: fo.kvI8, KVF32: fo.kvF32}
 	planned := make([]bool, len(lines))
 	for i := range lines {
 		if !lines[i].known || planned[i] {
@@ -211,7 +261,7 @@ func Run(args []string) int {
 		}
 	}
 
-	fmt.Printf("%s, ctx=%d%s\n\n", path, *ctx, ctxNote(ctxPinned))
+	fmt.Printf("%s, ctx=%d%s\n\n", fo.path, fo.ctx, ctxNote(fo.ctxPinned))
 	printed := map[string]bool{}
 	failed := false
 	var admitted []string // in CompiledBackends() order; "cpu" always eligible, sorted last
@@ -230,7 +280,7 @@ func Run(args []string) int {
 		}
 		via := ""
 		switch {
-		case l.src.path != path:
+		case l.src.path != fo.path:
 			via = ", read through its sidecar " + filepath.Base(l.src.path)
 		case l.src.sidecarFor != "":
 			via = ", priced as the " + l.src.sidecarFor + " sidecar its load builds first"
@@ -247,8 +297,8 @@ func Run(args []string) int {
 		srcOf[l.backend] = l.src
 		planOf[l.backend] = l.plan
 	}
-	if *measure {
-		selfMeasure(admitted, srcOf, planOf, residentCtx, *kvF16, *kvI8)
+	if fo.measure {
+		selfMeasure(admitted, srcOf, planOf, residentCtx, fo.kvF16, fo.kvI8)
 	}
 	if failed {
 		return 1
@@ -315,6 +365,9 @@ func planSidecarLoad(src fitSource, a Args) (fit.Plan, error) {
 	opts := decoder.Options{Quant: src.quant, ActQuantGroup: src.group, Backend: "cpu"}
 	if a.CtxPinned {
 		opts.ResidentContext = a.Ctx
+	}
+	if a.KVF32 {
+		opts.KVPrecision, opts.KVQuant = "f32", "f32"
 	}
 	if a.KVF16 {
 		opts.KVPrecision = "f16"
@@ -553,7 +606,7 @@ type Args struct {
 	Ctx                  int
 	CtxPinned            bool
 	Quant, ExplicitQuant string
-	KVF16, KVI8          bool
+	KVF16, KVI8, KVF32   bool
 }
 
 // CUDALine is fit's CUDA line: the plan it prints, and the KV slots the build keeps.
@@ -604,6 +657,8 @@ func planCUDA(src fitSource, a Args) (CUDALine, error) {
 		opts.KVPrecision = "i8"
 	case a.KVF16:
 		opts.KVPrecision = "f16"
+	case a.KVF32:
+		opts.KVPrecision = "f32"
 	}
 	price, why, err := decoder.PlanResidentLoad(src.path, opts)
 	if err != nil {
