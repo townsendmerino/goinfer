@@ -101,6 +101,28 @@ func GemvRNGridX(n int) int {
 	return (warps + perBlock - 1) / perBlock
 }
 
+// GemmW4Exact* equal X4M, X4N, X4WARPS*32, X4ASTR and X4WSTR in gemm_w4a8_exact.cu: a block computes a GemmW4ExactBM x
+// GemmW4ExactBN output tile with GemmW4ExactThreads threads, staging 32 weight words of each row a step.
+// TestGemmW4Exact_matchesCuDefines holds them to the .cu.
+const (
+	GemmW4ExactBM      = 16
+	GemmW4ExactBN      = 32
+	GemmW4ExactThreads = 128
+	GemmW4ExactAStride = 36
+	GemmW4ExactWStride = 12
+)
+
+// GemmW4ExactShmem is gemm_w4a8_exact's shared memory in bytes: a step's activations for 32 lanes, its weights for 32 lanes in each
+// of the tile's 8-column strips, and four words of scales a column.
+func GemmW4ExactShmem() uint32 {
+	return 4 * (32*GemmW4ExactAStride + GemmW4ExactBN*4*GemmW4ExactWStride + GemmW4ExactBN*4)
+}
+
+// GemmW4ExactGrid is gemm_w4a8_exact's grid for an n-column, m-row output. Its x runs over m, as GemmG32ExactGrid's.
+func GemmW4ExactGrid(n, m int) (x, y uint32) {
+	return uint32((m + GemmW4ExactBM - 1) / GemmW4ExactBM), uint32((n + GemmW4ExactBN - 1) / GemmW4ExactBN)
+}
+
 // KQuantGemvRows equals KQ_ROWS in actgroup.cu: the rows a warp of the standalone native Q5_K and Q6_K GEMVs (gemv_q5k_g32,
 // gemv_q6k_g32), A1-G0's pick. TestKQuantGemv_matchesCuDefine
 // holds the two together.

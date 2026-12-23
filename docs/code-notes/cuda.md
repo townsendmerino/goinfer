@@ -757,6 +757,51 @@ faster on the 0.5B's 9,728-column tensor at 512 rows, but 1.7x slower at 16 rows
 The fold limits it: `rowW8g32` scales and adds every 4 weights, so an equal kernel must too, where the K-quant kernels sum 32
 weights before the first float operation.
 
+## gemmW4ExactMinRows
+
+`gemm_w4a8_exact` against `gemv_w4a8_rn`: whole prefill time, median of interleaved pairs, all logits and the whole KV cache
+bit-equal. RTX 2070 SUPER (8 GB), driver 620.70.06, 2026-12-22, in process, greedy, `int4`, checkpoints on local NVMe.
+
+| model | tokens | before | after | speedup | pairs won |
+|---|---|---|---|---|---|
+| Qwen2.5-Coder-0.5B q4_k_m | 4 | 2.96 ms | 2.92 ms | 1.01x | 12 of 20 |
+| | 5 | 3.12 ms | 2.91 ms | 1.07x | 20 of 20 |
+| | 6 | 3.33 ms | 2.94 ms | 1.14x | 20 of 20 |
+| | 16 | 5.51 ms | 3.01 ms | 1.83x | 20 of 20 |
+| | 128 | 33.8 ms | 11.7 ms | 2.88x | 10 of 10 |
+| | 511 | 175.4 ms | 59.8 ms | 2.93x | 10 of 10 |
+| Qwen2.5-Coder-1.5B q4_k_m | 4 | 5.59 ms | 6.15 ms | 0.91x | 0 of 20 |
+| | 5 | 6.02 ms | 6.14 ms | 0.98x | 0 of 20 |
+| | 6 | 6.37 ms | 6.19 ms | 1.03x | 20 of 20 |
+| | 16 | 10.6 ms | 6.51 ms | 1.64x | 20 of 20 |
+| | 128 | 80.9 ms | 29.7 ms | 2.72x | 10 of 10 |
+| | 511 | 369.4 ms | 149.1 ms | 2.48x | 10 of 10 |
+| | 1,024, fast prefill off | 671.7 ms | 226.9 ms | 2.96x | 10 of 10 |
+| Qwen2.5-7B q4_k_m | 4 | 18.2 ms | 19.5 ms | 0.93x | 0 of 10 |
+| | 6 | 22.1 ms | 19.6 ms | 1.13x | 10 of 10 |
+| | 16 | 42.7 ms | 20.3 ms | 2.10x | 10 of 10 |
+| | 128 | 331.0 ms | 120.5 ms | 2.75x | 10 of 10 |
+| | 511 | 1,425 ms | 555.7 ms | 2.56x | 10 of 10 |
+
+A pass costs the same from 1 to 16 rows, a full tile, so 6 is where the rows GEMV starts to cost more on all three models.
+
+Nine shapes were timed alone over these models' tensors, on the same card with nothing else running; this one led, or was within 2%,
+on every launch over 20 µs. The figures marked "screen" come from rougher runs with other work on the machine.
+
+- **f16 products, not int8.** The fold scales and adds the sum of each 8 weights. `m8n8k16` s8 sums 16, so half of each activation
+  fragment has to be zero and every sum still has to be converted; `m16n8k8` f16 sums exactly 8 into an f32. The s8 form was 4 to
+  14% slower.
+- **Packed shared memory.** A lane reads whole vectors of nothing but its own fragments, 4 bytes of activations and 1 of weights a
+  product, and unpacks them to f16 in registers. Staging the f16 activations instead was up to 10% slower.
+- **The recursion.** The compiler left the 32-product loop rolled in some shapes, with the partials in local memory, and those ran
+  about 16 times slower (screen). `WordFold` makes every index a constant.
+- **Closing the tree depth first** (`gemm_g32_exact.cu`'s order) halves the partials held, but reads four words at a stride of 32,
+  and was 1.25 to 1.7x slower (screen).
+
+With the products, the fold, the staging or the unpacking removed in turn, a launch lost about 10 to 30% of its time (screen), so no
+one part limits it. At 128 rows and more it is about 2 to 3 times slower than `gemm_w4a8_mma`, which rounds once every 32 weights
+instead of every 8.
+
 ## gemm_w4a8_mma.cu and gemm_g32_mma.cu: loads ahead of the products
 
 Each K step's weights are loaded before the previous step's MMAs run and staged in shared memory beside the activations, so a

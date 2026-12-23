@@ -1160,15 +1160,15 @@ type prefillKernels struct {
 	bAttnBM128hd64, bAttnBM128hd128                                          Pipeline
 	attnTile                                                                 int
 	// L3: the tensor-core int4 GEMM. Zero-valued unless selected AND loaded; bGemvB
-	// treats the zero Pipeline as "use gemv_w4a8_rn", which is the exact path.
+	// treats the zero Pipeline as "use the exact path", gemm_w4a8_exact or gemv_w4a8_rn.
 	bGemmMMA Pipeline
 	// L3 for actG32: tensor-core s8xs8->s32 MMA GEMMs for Q4_K, Q5_K and Q6_K (gemm_g32_mma.cu).
 	// Zero-valued unless fastGemm and actG32 and loaded; bGemvRowsG32 falls back to the exact rows kernels.
 	bQ4KMMA, bQ5KMMA, bQ6KMMA Pipeline
-	// The tensor-core GEMMs that equal the exact kernels bit for bit: gemm_g32_exact.cu for bGemvRowsG32's rows GEMVs, and
-	// gemm_w8a8_mma for bW8. Zero when not loaded, and then the kernel they equal runs.
+	// The tensor-core GEMMs that equal the exact kernels bit for bit: gemm_g32_exact.cu for bGemvRowsG32's rows GEMVs,
+	// gemm_w8a8_mma for bW8 and gemm_w4a8_exact for bRN. Zero when not loaded, and then the kernel they equal runs.
 	bQ4KExact, bQ5KExact, bQ6KExact, bW8G32Exact Pipeline
-	bW8Gemm                                      Pipeline
+	bW8Gemm, bW4Exact                            Pipeline
 	// gemm_w4a8_tc80's token tiles (launchgeom.GemmTC80Tile): sm_80 and newer only, the module does not compile below. Zero
 	// unless fastGemm and loaded; when they are, they take useGemmMMA's passes in place of bGemmMMA (bit-identical to it).
 	bGemmTC16, bGemmTC32, bGemmTC48, bGemmTC64 Pipeline

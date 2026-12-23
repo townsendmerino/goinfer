@@ -23,8 +23,8 @@ import (
 // Default on above fastPrefillFloor, and `=0` is a complete undo. The default rests on the fidelity gate passing at
 // every cell at or above that floor on both bench models and failing below it, which is why the floor is 512 and not
 // lower; that failure stands on the record (docs/code-notes/cuda.md#fastPrefillEnabled,
-// ). The exact path (attn_batched, gemv_w4a8_rn) stays bit-identical to the M=1
-// decode kernels, is what spec-decode verify and the parity gates run, and serves every shape the fast kernels decline
+// ). The exact path (attn_batched, gemm_w4a8_exact, gemv_w4a8_rn) stays bit-identical to the
+// M=1 decode kernels, is what spec-decode verify and the parity gates run, and serves every shape the fast kernels decline
 // (hd not in {64,96,128}, M below the mma row floors, int8 bundles, K%32 != 0, every prompt below the floor).
 //
 // An actG32 model takes whichever levers are selected, as every other model does (attn_fused, gemm_g32_mma); it is on by
@@ -369,13 +369,17 @@ func (r *cudaResident) useAttnFused256(M int) (uint32, bool) {
 	return attnFused256Shmem, true
 }
 
-// gemmMMAMinRows: tensor cores lose below a warp's worth of rows, so M<16 takes gemv_w4a8_rn, the exact path. 16 is two
+// gemmMMAMinRows: tensor cores lose below a warp's worth of rows, so M<16 takes the exact path. 16 is two
 // m8n8k16 M-tiles. The kernel's tile geometry is launchgeom's GemmMMA*.
 const gemmMMAMinRows = 16
 
-// useGemmMMA is the ONE place the L3 kernel is chosen. Every "no" means gemv_w4a8_rn, the exact path, bit-identical to
-// the M=1 decode GEMV and what the parity gates run. forceExactKernels makes that unconditional for any prefillCore tail
-// but tailLastLogits (speculative verify's own M could otherwise cross the shape gates by coincidence).
+// gemmW4ExactMinRows is the fewest rows a pass gives gemm_w4a8_exact: under it the 16-row tile is mostly empty, and gemv_w4a8_rn,
+// which it equals bit for bit, is faster. Measurements: docs/code-notes/cuda.md#gemmW4ExactMinRows.
+const gemmW4ExactMinRows = 6
+
+// useGemmMMA is the ONE place the L3 kernel is chosen. Every "no" means the exact path (gemm_w4a8_exact or gemv_w4a8_rn),
+// bit-identical to the M=1 decode GEMV and what the parity gates run. forceExactKernels makes that unconditional for any
+// prefillCore tail but tailLastLogits (speculative verify's own M could otherwise cross the shape gates by coincidence).
 //
 // The K constraint is not defensive padding: the kernel contracts 32 elements per group scale and 8 per packed weight
 // word, so a K that is not a multiple of 32 would misalign the group-scale fold. The exact path serves such a shape
@@ -387,10 +391,11 @@ func (r *cudaResident) useGemmMMA(kind string, K, M int) bool {
 		r.aboveFastPrefillFloor() && (r.bGemmMMA != (Pipeline{}) || r.bGemmTC64 != (Pipeline{})) && K%32 == 0
 }
 
-// bGemvB launches the batched GEMV for a projection. int4 uses gemm_w4a8_mma when useGemmMMA selects it, else the
-// register-blocked gemv_w4a8_rn (RN rows per warp), bit-identical to the M=1 GEMV because each row keeps its own
-// accumulator across all K. int8 uses gemv_w8a8_batched, bit-identical to gemv_w8a8_fwd by construction (exact int32
-// accumulation, so tiling M changes no element).
+// bGemvB launches the batched GEMV for a projection. int4 uses gemm_w4a8_mma when useGemmMMA selects it, else, from
+// gemmW4ExactMinRows rows, gemm_w4a8_exact, else the register-blocked gemv_w4a8_rn (RN rows per warp). The last two are
+// bit-identical to the M=1 GEMV: each row keeps its own accumulator across all K, folded in the same order. int8 uses
+// gemm_w8a8_mma from gemmMMAMinRows rows, else gemv_w8a8_batched, both bit-identical to gemv_w8a8_fwd by construction (exact
+// int32 accumulation, so tiling M changes no element).
 func (r *cudaResident) bGemvB(wt cudaWQ, a, as Buffer, bias KernelArg, dst Buffer, M int, accum int32) error {
 	if c := r.stepChunk; c.split && c.rows > 0 {
 		// A ragged step's prefill chunk, rows [0, c.rows): the launch its own pass makes, in its class; the step's other rows
@@ -440,6 +445,15 @@ func (r *cudaResident) bGemvRows(wt cudaWQ, a, as Buffer, bias KernelArg, dst Bu
 				BlockX: launchgeom.GemmMMAThreads, BlockY: 1, BlockZ: 1, SharedMemBytes: launchgeom.GemmMMAShmem()}
 			r.fastGemmLaunches++
 			return r.launch(r.bGemmMMA, cfg, Arg(wt.W), Arg(a), Arg(wt.ws16), Arg(as), bias,
+				gpu.ArgValue(int32(wt.N)), gpu.ArgValue(int32(wt.K/8)), gpu.ArgValue(int32(wt.K/32)),
+				gpu.ArgValue(int32(M)), Arg(dst), gpu.ArgValue(accum))
+		}
+		if M >= gemmW4ExactMinRows && wt.K%32 == 0 && r.bW4Exact != (Pipeline{}) {
+			// Bit-identical to bRN, so every pass may take it, forceExactKernels or not.
+			gx, gy := launchgeom.GemmW4ExactGrid(wt.N, M)
+			cfg := LaunchConfig{GridX: gx, GridY: gy, GridZ: 1, BlockX: launchgeom.GemmW4ExactThreads, BlockY: 1, BlockZ: 1, SharedMemBytes: launchgeom.GemmW4ExactShmem()}
+			r.exactGemmLaunches++
+			return r.launch(r.bW4Exact, cfg, Arg(wt.W), Arg(a), Arg(wt.ws16), Arg(as), bias,
 				gpu.ArgValue(int32(wt.N)), gpu.ArgValue(int32(wt.K/8)), gpu.ArgValue(int32(wt.K/32)),
 				gpu.ArgValue(int32(M)), Arg(dst), gpu.ArgValue(accum))
 		}
