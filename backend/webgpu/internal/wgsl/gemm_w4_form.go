@@ -117,8 +117,8 @@ func w4StackTree(blocks int) w4Tree {
         var lvl: u32 = 0u;
         loop {
             if ((cnt & 1u) != 0u) { break; }
-` + add.String() + `            lvl = lvl + 1u;
             cnt = cnt >> 1u;
+` + add.String() + `            lvl = lvl + 1u;
         }
 ` + put.String() + "    }\n",
 		root: root.String(),
