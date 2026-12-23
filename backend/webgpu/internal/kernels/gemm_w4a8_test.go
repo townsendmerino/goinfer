@@ -279,6 +279,69 @@ func TestW4Tiled_extremeGroups(t *testing.T) {
 	}
 }
 
+// The in-order form is the same sum in another order: it stays within a few units in the last place of the single-row
+// kernel's, over the group counts where a tree is empty, partly full and several groups a lane. Its planted defects do not.
+func TestW4InOrder_nearSingleRow(t *testing.T) {
+	c := newOrSkipHW(t)
+	t.Cleanup(func() { c.Close() })
+	if err := c.ensureGEMVW4(); err != nil {
+		t.Fatal(err)
+	}
+	f := w4TiledFormFor(c.info.BackendType, c.info.VendorId, c.hasDP4A)
+	f.Tree = wgsl.W4InOrder
+	src := wgsl.MatmulTiledW4A8(f)
+	build := func(code string) tiledPipes {
+		sh, pl, layout, err := c.mkPipeline("w4-inorder", code)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tiledPipes{sh: sh, Pl: pl, Layout: layout}
+	}
+	grade := func(w *w4Case, p tiledPipes) (rel float64, differ int) {
+		ref, got := w.single(t, c), w.multi(t, c, W4MultiTiled, p)
+		var most, worst float64
+		for i := range ref {
+			most = math.Max(most, math.Abs(float64(ref[i])))
+			if d := math.Abs(float64(got[i]) - float64(ref[i])); !(d <= worst) {
+				worst = d
+			}
+			if math.Float32bits(ref[i]) != math.Float32bits(got[i]) {
+				differ++
+			}
+		}
+		return worst / most, differ
+	}
+	const bar = 2e-6
+	c.w4InOrder = true
+	if err := c.ensureW4Multi(); err != nil {
+		t.Fatal(err)
+	}
+	good, moved := c.w4Multi[W4MultiTiled], 0 // the one the batched pass would run
+	for _, sh := range []struct{ N, K, M int }{{131, 100, 5}, {64, 96, 17}, {200, 4160, 70}, {70, 6144, 64}} {
+		w := newW4Case(t, c, rand.New(rand.NewSource(int64(sh.N+sh.K))), sh.N, sh.K, sh.M)
+		rel, differ := grade(w, good)
+		moved += differ
+		if !(rel <= bar) {
+			t.Errorf("%+v: max |diff| is %.3g of the largest output, want at most %.0e", sh, rel, bar)
+		}
+	}
+	if moved == 0 {
+		t.Error("no output's bits differ: this is not another order of summation")
+	}
+	w := newW4Case(t, c, rand.New(rand.NewSource(5)), 70, 6144, 64)
+	for name, edit := range map[string][2]string{
+		"every other group skipped":         {"const STRIDE: u32 = 1u;", "const STRIDE: u32 = 2u;"},
+		"a group's scale from its neighbor": {"let si = bc * ng + g;", "let si = bc * ng + (g ^ 1u);"},
+	} {
+		if strings.Count(src, edit[0]) != 1 {
+			t.Fatalf("%s: the text to edit appears %d times", name, strings.Count(src, edit[0]))
+		}
+		if rel, _ := grade(w, build(strings.Replace(src, edit[0], edit[1], 1))); rel <= bar {
+			t.Errorf("%s: the bar stayed green", name)
+		}
+	}
+}
+
 // Each adapter family gets the form measured fastest on it, and an adapter nobody has timed the integer dot and stack.
 func TestW4TiledFormFor(t *testing.T) {
 	stack := func(d wgsl.W4Dot) wgsl.W4TiledForm { return wgsl.W4TiledForm{Dot: d, Tree: wgsl.W4TreeStack} }

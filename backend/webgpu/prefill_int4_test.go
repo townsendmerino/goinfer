@@ -33,6 +33,54 @@ func prefillInt4Run(t *testing.T, dir string, opts decoder.Options, n int, kind 
 	return prefillRowsRun(t, dir, opts, n, kind, nil)
 }
 
+// The two faster forms of the batched pass that do not keep the walk's bits, int4 sums in index order and attention
+// several rows a workgroup, stay near the walk on every fixture. The fixtures are too small for most sums to round
+// differently, so only the plain one, past 32 keys, shows that the attention ran; TestW4InOrder_nearSingleRow shows it for
+// the sums. The bar allows an int8 activation that rounds the other way, which moves a logit here by up to about 1%.
+// TestPrefillFastFidelity grades both on a real model.
+func TestPrefillFast_nearWalk(t *testing.T) {
+	if _, err := New(); err != nil {
+		t.Skipf("no WebGPU adapter: %v", err)
+	}
+	for _, f := range prefillInt4Fixtures {
+		for _, n := range f.rows {
+			t.Run(fmt.Sprintf("%s/%d-rows", f.name, n), func(t *testing.T) {
+				opts := f.opts
+				opts.ResidentContext = 96
+				moved := 0
+				want, got := prefillRowsRun(t, filepath.Join("../../testdata", f.dir), opts, n, kernels.W4MultiTiled, func(m *decoder.Model, rng *rand.Rand, n int) [][]float32 {
+					c := m.ResidentForwardForTest().(*residentDecoder).c
+					*kernels.ContextW4InOrder(c), *kernels.ContextPrefillRowsAttn(c) = true, true
+					_, _, _, _, _, _, vocab := m.Dims()
+					rows := make([][]float32, n)
+					for i := range rows {
+						rows[i] = m.EmbedResidentForTest(rng.Intn(vocab - 1))
+					}
+					return rows
+				})
+				for s := range want {
+					var most, worst float64
+					for j, w := range want[s] {
+						most = math.Max(most, math.Abs(float64(w)))
+						if d := math.Abs(float64(w) - float64(got[s][j])); !(d <= worst) {
+							worst = d
+						}
+						if math.Float32bits(w) != math.Float32bits(got[s][j]) {
+							moved++
+						}
+					}
+					if t.Logf("reading %d: max |diff| is %.3g of the largest logit", s, worst/most); !(worst <= 0.02*most) {
+						t.Errorf("reading %d: max |diff| %.3g against a largest logit of %.3g", s, worst, most)
+					}
+				}
+				if f.name == "plain" && n >= 40 && moved == 0 {
+					t.Error("every logit has the walk's bits: the several-rows attention never ran")
+				}
+			})
+		}
+	}
+}
+
 // prefillRowsRun is prefillInt4Run with the rows chosen by mkRows (nil: the embeddings of random tokens).
 func prefillRowsRun(t *testing.T, dir string, opts decoder.Options, n int, kind kernels.W4MultiKind, mkRows func(m *decoder.Model, rng *rand.Rand, n int) [][]float32) (want, got [][]float32) {
 	t.Helper()
