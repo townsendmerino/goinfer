@@ -1,0 +1,9 @@
+15:01:50 load averages: 3.89 8.77 10.36 qwen2.5-coder-0.5b-instruct-q4_k_m 256,1052
+AB backend metal, in order true, lane by default true
+AB       256 rows: off    215.5 ms, on    215.2 ms (213.1-216.8), 1.002x, won 6/10, differs 0.085 of the largest logit
+AB      1052 rows: off    863.5 ms, on    861.9 ms (853.4-894.1), 1.002x, won 6/10, differs 0.097 of the largest logit
+15:03:39 load averages: 3.76 7.41 9.64 qwen2.5-coder-1.5b-instruct-q4_k_m 256,1052
+AB backend metal, in order true, lane by default true
+AB       256 rows: off    572.4 ms, on    570.5 ms (565.5-573.5), 1.004x, won 6/10, differs 0.09 of the largest logit
+AB      1052 rows: off   2490.0 ms, on   2500.2 ms (2379.4-2637.0), 1.010x, won 6/10, differs 0.099 of the largest logit
+end Wed Dec 23 15:04:59 PST 2026

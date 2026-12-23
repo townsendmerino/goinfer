@@ -1,0 +1,96 @@
+=== RUN   TestS12MRoPEFidelity
+14:29:23 [    1s] mode gate: 49 prompts, prompt-set hash 7dc0e317583ac499c35715f812e00f28cfd076ed5b7dfc85a47c28a027a96bcd; rows by cell map[served:22485 small:8537]
+14:29:24 [    2s] loading the float32 reference (CPU) and the int4 resident (WebGPU)
+14:29:32 [   10s] backend "vulkan", decode path webgpu:vulkan-resident (int4); planted defect in the candidate: false; 0 of 49 prompts already in ~/goinfer-bench/wg1-logs/wg7-gate/image/positions-live.jsonl
+14:29:37 [   15s] tower: small|glm_ocr/invoices/inv01.png at [1 36 28] in 4.7 s
+14:30:12 [   50s] prompt 1 of 49 small|glm_ocr/invoices/inv01.png|q0: 281 rows (252 image); agreement exact 32/32 candidate 32/32; mean KL exact 0.0052 candidate 0.0079
+14:30:46 [   84s] prompt 2 of 49 small|glm_ocr/invoices/inv01.png|q1: 285 rows (252 image); agreement exact 28/32 candidate 30/32; mean KL exact 0.1582 candidate 0.1761
+14:31:02 [  100s] tower: served|glm_ocr/invoices/inv01.png at [1 82 64] in 16.5 s
+14:32:44 [  202s] prompt 3 of 49 served|glm_ocr/invoices/inv01.png|q2: 1341 rows (1312 image); agreement exact 30/32 candidate 30/32; mean KL exact 0.0450 candidate 0.0536
+14:32:48 [  206s] tower: small|glm_ocr/invoices/inv02.png at [1 34 28] in 4.2 s
+14:33:20 [  238s] prompt 4 of 49 small|glm_ocr/invoices/inv02.png|q0: 267 rows (238 image); agreement exact 30/32 candidate 31/32; mean KL exact 0.0529 candidate 0.0359
+14:33:53 [  271s] prompt 5 of 49 small|glm_ocr/invoices/inv02.png|q1: 271 rows (238 image); agreement exact 29/32 candidate 28/32; mean KL exact 0.1957 candidate 0.2506
+14:34:14 [  292s] tower: served|glm_ocr/invoices/inv02.png at [1 90 76] in 20.9 s
+14:36:24 [  422s] prompt 6 of 49 served|glm_ocr/invoices/inv02.png|q2: 1739 rows (1710 image); agreement exact 30/32 candidate 30/32; mean KL exact 0.0243 candidate 0.0272
+14:36:29 [  426s] tower: small|glm_ocr/invoices/inv03.png at [1 34 28] in 4.2 s
+14:36:58 [  456s] prompt 7 of 49 small|glm_ocr/invoices/inv03.png|q0: 267 rows (238 image); agreement exact 32/32 candidate 32/32; mean KL exact 0.0134 candidate 0.0139
+14:37:31 [  489s] prompt 8 of 49 small|glm_ocr/invoices/inv03.png|q1: 271 rows (238 image); agreement exact 24/32 candidate 24/32; mean KL exact 0.4509 candidate 0.7008
+14:37:50 [  508s] tower: served|glm_ocr/invoices/inv03.png at [1 86 72] in 18.4 s
+14:39:52 [  630s] prompt 9 of 49 served|glm_ocr/invoices/inv03.png|q2: 1577 rows (1548 image); agreement exact 30/32 candidate 30/32; mean KL exact 0.0402 candidate 0.0347
+14:39:56 [  634s] tower: small|glm_ocr/invoices/inv04.png at [1 34 28] in 4.2 s
+14:40:28 [  665s] prompt 10 of 49 small|glm_ocr/invoices/inv04.png|q0: 267 rows (238 image); agreement exact 31/32 candidate 31/32; mean KL exact 0.0115 candidate 0.0115
+14:41:00 [  698s] prompt 11 of 49 small|glm_ocr/invoices/inv04.png|q1: 271 rows (238 image); agreement exact 27/32 candidate 27/32; mean KL exact 0.6101 candidate 0.3943
+14:41:18 [  716s] tower: served|glm_ocr/invoices/inv04.png at [1 86 72] in 17.9 s
+14:43:19 [  837s] prompt 12 of 49 served|glm_ocr/invoices/inv04.png|q2: 1577 rows (1548 image); agreement exact 30/32 candidate 30/32; mean KL exact 0.0252 candidate 0.0226
+14:43:24 [  842s] tower: small|glm_ocr/invoices/inv05.png at [1 34 28] in 4.2 s
+14:43:57 [  875s] prompt 13 of 49 small|glm_ocr/invoices/inv05.png|q0: 267 rows (238 image); agreement exact 32/32 candidate 31/32; mean KL exact 0.0159 candidate 0.0247
+14:44:31 [  909s] prompt 14 of 49 small|glm_ocr/invoices/inv05.png|q1: 271 rows (238 image); agreement exact 29/32 candidate 28/32; mean KL exact 0.2202 candidate 0.2465
+14:44:47 [  925s] tower: served|glm_ocr/invoices/inv05.png at [1 78 68] in 16.3 s
+14:46:33 [ 1031s] prompt 15 of 49 served|glm_ocr/invoices/inv05.png|q2: 1355 rows (1326 image); agreement exact 30/32 candidate 28/32; mean KL exact 0.0235 candidate 0.0351
+14:46:37 [ 1035s] tower: small|glm_ocr/invoices/inv06.png at [1 34 28] in 4.2 s
+14:47:09 [ 1067s] prompt 16 of 49 small|glm_ocr/invoices/inv06.png|q0: 267 rows (238 image); agreement exact 32/32 candidate 31/32; mean KL exact 0.0163 candidate 0.0140
+14:47:42 [ 1100s] prompt 17 of 49 small|glm_ocr/invoices/inv06.png|q1: 271 rows (238 image); agreement exact 25/32 candidate 25/32; mean KL exact 0.4808 candidate 0.4234
+14:48:00 [ 1118s] tower: served|glm_ocr/invoices/inv06.png at [1 86 72] in 18.3 s
+14:49:59 [ 1237s] prompt 18 of 49 served|glm_ocr/invoices/inv06.png|q2: 1577 rows (1548 image); agreement exact 32/32 candidate 32/32; mean KL exact 0.0252 candidate 0.0273
+14:50:03 [ 1241s] tower: small|glm_ocr/invoices/inv07.png at [1 34 28] in 4.2 s
+14:50:37 [ 1275s] prompt 19 of 49 small|glm_ocr/invoices/inv07.png|q0: 267 rows (238 image); agreement exact 32/32 candidate 32/32; mean KL exact 0.0032 candidate 0.0042
+14:51:11 [ 1309s] prompt 20 of 49 small|glm_ocr/invoices/inv07.png|q1: 271 rows (238 image); agreement exact 26/32 candidate 25/32; mean KL exact 0.6310 candidate 0.5932
+14:51:31 [ 1329s] tower: served|glm_ocr/invoices/inv07.png at [1 90 76] in 20.0 s
+14:53:44 [ 1461s] prompt 21 of 49 served|glm_ocr/invoices/inv07.png|q2: 1739 rows (1710 image); agreement exact 31/32 candidate 31/32; mean KL exact 0.0294 candidate 0.0204
+14:53:48 [ 1466s] tower: small|glm_ocr/invoices/inv08.png at [1 34 28] in 4.2 s
+14:54:21 [ 1499s] prompt 22 of 49 small|glm_ocr/invoices/inv08.png|q0: 267 rows (238 image); agreement exact 30/32 candidate 30/32; mean KL exact 0.0317 candidate 0.0320
+14:54:55 [ 1533s] prompt 23 of 49 small|glm_ocr/invoices/inv08.png|q1: 271 rows (238 image); agreement exact 28/32 candidate 28/32; mean KL exact 0.1689 candidate 0.1068
+14:55:12 [ 1550s] tower: served|glm_ocr/invoices/inv08.png at [1 78 68] in 16.5 s
+14:56:48 [ 1645s] prompt 24 of 49 served|glm_ocr/invoices/inv08.png|q2: 1355 rows (1326 image); agreement exact 30/32 candidate 30/32; mean KL exact 0.0267 candidate 0.0217
+14:56:52 [ 1650s] tower: small|glm_ocr/invoices/inv09.png at [1 36 28] in 4.5 s
+14:57:26 [ 1683s] prompt 25 of 49 small|glm_ocr/invoices/inv09.png|q0: 281 rows (252 image); agreement exact 32/32 candidate 32/32; mean KL exact 0.0121 candidate 0.0123
+14:57:59 [ 1717s] prompt 26 of 49 small|glm_ocr/invoices/inv09.png|q1: 285 rows (252 image); agreement exact 27/32 candidate 28/32; mean KL exact 0.3411 candidate 0.5461
+14:58:16 [ 1733s] tower: served|glm_ocr/invoices/inv09.png at [1 82 64] in 16.5 s
+14:59:55 [ 1833s] prompt 27 of 49 served|glm_ocr/invoices/inv09.png|q2: 1341 rows (1312 image); agreement exact 31/32 candidate 31/32; mean KL exact 0.0177 candidate 0.0231
+15:00:00 [ 1837s] tower: small|glm_ocr/invoices/inv10.png at [1 34 28] in 4.3 s
+15:00:32 [ 1870s] prompt 28 of 49 small|glm_ocr/invoices/inv10.png|q0: 267 rows (238 image); agreement exact 31/32 candidate 32/32; mean KL exact 0.0116 candidate 0.0058
+15:01:05 [ 1903s] prompt 29 of 49 small|glm_ocr/invoices/inv10.png|q1: 271 rows (238 image); agreement exact 25/32 candidate 25/32; mean KL exact 0.8299 candidate 0.7236
+15:01:26 [ 1924s] tower: served|glm_ocr/invoices/inv10.png at [1 90 76] in 21.2 s
+15:03:43 [ 2061s] prompt 30 of 49 served|glm_ocr/invoices/inv10.png|q2: 1739 rows (1710 image); agreement exact 31/32 candidate 30/32; mean KL exact 0.0119 candidate 0.0176
+15:03:47 [ 2065s] tower: small|glm_ocr/invoices/inv11.png at [1 34 28] in 4.2 s
+15:04:16 [ 2094s] prompt 31 of 49 small|glm_ocr/invoices/inv11.png|q0: 267 rows (238 image); agreement exact 32/32 candidate 32/32; mean KL exact 0.0166 candidate 0.0204
+15:04:50 [ 2128s] prompt 32 of 49 small|glm_ocr/invoices/inv11.png|q1: 271 rows (238 image); agreement exact 31/32 candidate 32/32; mean KL exact 0.1439 candidate 0.1180
+15:05:07 [ 2145s] tower: served|glm_ocr/invoices/inv11.png at [1 78 68] in 16.7 s
+15:06:47 [ 2245s] prompt 33 of 49 served|glm_ocr/invoices/inv11.png|q2: 1355 rows (1326 image); agreement exact 32/32 candidate 32/32; mean KL exact 0.0180 candidate 0.0225
+15:06:52 [ 2249s] tower: small|glm_ocr/invoices/inv12.png at [1 36 28] in 4.4 s
+15:07:26 [ 2284s] prompt 34 of 49 small|glm_ocr/invoices/inv12.png|q0: 281 rows (252 image); agreement exact 32/32 candidate 32/32; mean KL exact 0.0134 candidate 0.0088
+15:08:00 [ 2318s] prompt 35 of 49 small|glm_ocr/invoices/inv12.png|q1: 285 rows (252 image); agreement exact 26/32 candidate 24/32; mean KL exact 0.4523 candidate 0.5273
+15:08:16 [ 2334s] tower: served|glm_ocr/invoices/inv12.png at [1 82 64] in 16.1 s
+15:09:57 [ 2435s] prompt 36 of 49 served|glm_ocr/invoices/inv12.png|q2: 1341 rows (1312 image); agreement exact 31/32 candidate 30/32; mean KL exact 0.0395 candidate 0.0538
+15:10:01 [ 2439s] tower: small|glm_ocr/invoices/inv13.png at [1 34 28] in 4.2 s
+15:10:35 [ 2472s] prompt 37 of 49 small|glm_ocr/invoices/inv13.png|q0: 267 rows (238 image); agreement exact 32/32 candidate 32/32; mean KL exact 0.0091 candidate 0.0058
+15:11:09 [ 2506s] prompt 38 of 49 small|glm_ocr/invoices/inv13.png|q1: 271 rows (238 image); agreement exact 27/32 candidate 28/32; mean KL exact 0.2920 candidate 0.3287
+15:11:25 [ 2523s] tower: served|glm_ocr/invoices/inv13.png at [1 78 68] in 16.4 s
+15:13:13 [ 2631s] prompt 39 of 49 served|glm_ocr/invoices/inv13.png|q2: 1355 rows (1326 image); agreement exact 31/32 candidate 30/32; mean KL exact 0.0420 candidate 0.0395
+15:13:18 [ 2635s] tower: small|glm_ocr/invoices/inv14.png at [1 34 28] in 4.3 s
+15:13:49 [ 2666s] prompt 40 of 49 small|glm_ocr/invoices/inv14.png|q0: 267 rows (238 image); agreement exact 31/32 candidate 32/32; mean KL exact 0.0148 candidate 0.0099
+15:14:21 [ 2698s] prompt 41 of 49 small|glm_ocr/invoices/inv14.png|q1: 271 rows (238 image); agreement exact 28/32 candidate 28/32; mean KL exact 0.2227 candidate 0.2641
+15:14:37 [ 2714s] tower: served|glm_ocr/invoices/inv14.png at [1 78 68] in 16.1 s
+15:16:16 [ 2813s] prompt 42 of 49 served|glm_ocr/invoices/inv14.png|q2: 1355 rows (1326 image); agreement exact 31/32 candidate 31/32; mean KL exact 0.0199 candidate 0.0165
+15:16:20 [ 2818s] tower: small|glm_ocr/invoices/inv15.png at [1 34 28] in 4.2 s
+15:16:53 [ 2850s] prompt 43 of 49 small|glm_ocr/invoices/inv15.png|q0: 267 rows (238 image); agreement exact 32/32 candidate 32/32; mean KL exact 0.0211 candidate 0.0178
+15:17:26 [ 2884s] prompt 44 of 49 small|glm_ocr/invoices/inv15.png|q1: 271 rows (238 image); agreement exact 27/32 candidate 29/32; mean KL exact 0.3158 candidate 0.2892
+15:17:47 [ 2905s] tower: served|glm_ocr/invoices/inv15.png at [1 90 76] in 20.9 s
+15:20:00 [ 3037s] prompt 45 of 49 served|glm_ocr/invoices/inv15.png|q2: 1739 rows (1710 image); agreement exact 30/32 candidate 29/32; mean KL exact 0.0270 candidate 0.0327
+15:20:04 [ 3042s] tower: small|gemma3_preprocess_image.png at [1 32 32] in 4.5 s
+15:20:38 [ 3076s] prompt 46 of 49 small|gemma3_preprocess_image.png|q4: 281 rows (256 image); agreement exact 28/32 candidate 30/32; mean KL exact 0.0683 candidate 0.0631
+15:20:38 [ 3076s] tower: small|qwen25vl_preprocess_image.png at [1 4 6] in 0.1 s
+15:20:56 [ 3094s] prompt 47 of 49 small|qwen25vl_preprocess_image.png|q4: 31 rows (6 image); agreement exact 27/32 candidate 30/32; mean KL exact 0.0976 candidate 0.0932
+15:20:57 [ 3095s] tower: small|qwen25vl_preprocess_image_resize.png at [1 6 10] in 1.0 s
+15:21:15 [ 3113s] prompt 48 of 49 small|qwen25vl_preprocess_image_resize.png|q4: 40 rows (15 image); agreement exact 28/32 candidate 27/32; mean KL exact 0.0644 candidate 0.0680
+15:21:15 [ 3113s] tower: small|qwen35vl_preprocess_image.png at [1 4 6] in 0.1 s
+15:21:33 [ 3131s] prompt 49 of 49 small|qwen35vl_preprocess_image.png|q4: 31 rows (6 image); agreement exact 25/32 candidate 28/32; mean KL exact 0.0810 candidate 0.0776
+G-S12.4b-4a-5 mode gate, backend vulkan, planted defect false, prompt-set hash 7dc0e317583ac499c35715f812e00f28cfd076ed5b7dfc85a47c28a027a96bcd
+criteria: agreement margin 2.0 pts, KL margin 0.10, one-sided alpha 0.05
+cell small: 34 prompts, 1088 positions; agreement candidate 91.73% exact 90.81% (difference +0.92 pts, lower bound -0.09); mean KL candidate 0.1828 exact 0.1786 (ratio 1.023, upper bound 1.143); hard flips candidate 52 exact 54; discordant positions 46
+cell served: 15 prompts, 480 positions; agreement candidate 94.58% exact 95.83% (difference -1.25 pts, lower bound -2.09); mean KL candidate 0.0299 exact 0.0277 (ratio 1.080, upper bound 1.183); hard flips candidate 9 exact 4; discordant positions 10
+pooled: 49 prompts, 1568 positions; agreement candidate 92.60% exact 92.35% (difference +0.26 pts, lower bound -0.52); mean KL candidate 0.1360 exact 0.1324 (ratio 1.027, upper bound 1.139); hard flips candidate 61 exact 58; discordant positions 56
+VERDICT PARKED (hard flips pass true, agreement pass true, KL pass false) KL ratio upper bound 1.139 > 1.100
+--- PASS: TestS12MRoPEFidelity (3130.96s)
+PASS
+ledger: 6 Context(s) closed in this run
