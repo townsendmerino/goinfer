@@ -1746,6 +1746,8 @@ func TestWrappedUpload_rows(t *testing.T) {
 	if _, err := CreateSystemDefaultDevice(); err != nil {
 		t.Skipf("no metal device: %v", err)
 	}
+	// The rows uploaded are the CPU's W4A8 forward's, compared with the device's own: the decode lane has to be the same one.
+	t.Setenv("GOINFER_METAL_DECODE_LANE", "w4a8")
 	wrappedupload.Rows(t, "metal")
 }
 
