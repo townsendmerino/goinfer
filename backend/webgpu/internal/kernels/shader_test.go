@@ -154,8 +154,10 @@ func TestShaderLoops_end(t *testing.T) {
 		if !wgsl.AttnRowBlockTakes(hd) {
 			continue
 		}
-		if why := loopEndless(wgsl.AttnRowBlockShaderWGSL(hd)); why != "" {
-			t.Errorf("block attention, %d floats a head: %s", hd, why)
+		for _, rows := range []int{4, 8, 16} {
+			if why := loopEndless(wgsl.AttnRowBlockShaderWGSL(hd, rows)); why != "" {
+				t.Errorf("block attention, %d floats a head, %d rows a block: %s", hd, rows, why)
+			}
 		}
 	}
 	if loops < 200 {

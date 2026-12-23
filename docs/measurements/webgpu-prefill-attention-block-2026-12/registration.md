@@ -28,3 +28,9 @@ stops part way resumes from its log.
 
 **Outcomes, on each adapter.** Every bar met, and a 1,052-token prefill at least 1.05 times as fast in 9 of 10 pairs: it becomes the
 default there. Any bar missed: it stays off there, and the kernel is not gated again.
+
+## Addendum, 2026-12-23, before any verdict
+
+The kernel now cuts a pass of fewer than 128 rows into blocks of 4 or 8 rows, so that a short pass keeps more of the GPU busy. Every
+block size gives the same bits as 16 rows (`TestAttnRowBlock_cutInvariant`, on both adapters), so the graded output is unchanged and
+the runs go on.

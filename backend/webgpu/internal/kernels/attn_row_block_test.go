@@ -5,6 +5,7 @@ package kernels
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -32,8 +33,18 @@ func newAttnRowBlockCase(nH, nKV, hd, M, basePos, cap int) attnRowBlockCase {
 
 func (b attnRowBlockCase) scale() float32 { return float32(1 / math.Sqrt(float64(b.hd))) }
 
-// run is rows [first, first+n) of the case in one dispatch, every key and value already in the cache.
-func (b attnRowBlockCase) run(t *testing.T, c *Context, p tiledPipes, first, n int) []float32 {
+// runLive is run with the pipeline a pass of n rows takes.
+func (b attnRowBlockCase) runLive(t *testing.T, c *Context, first, n int) []float32 {
+	t.Helper()
+	p, rows, err := c.attnRowBlockPipe(b.hd, n)
+	if err != nil {
+		t.Fatalf("a head of %d, %d rows: %v", b.hd, n, err)
+	}
+	return b.run(t, c, p, rows, first, n)
+}
+
+// run is rows [first, first+n) of the case in one dispatch, every key and value already in the cache. p takes blocks of rows.
+func (b attnRowBlockCase) run(t *testing.T, c *Context, p tiledPipes, rows, first, n int) []float32 {
 	t.Helper()
 	var bufs [3]*wgpu.Buffer
 	for i, s := range [][]float32{b.q[first*b.nH*b.hd : (first+n)*b.nH*b.hd], b.k, b.v} {
@@ -46,7 +57,7 @@ func (b attnRowBlockCase) run(t *testing.T, c *Context, p tiledPipes, first, n i
 	}
 	return w4Encode(t, c, n*b.nH*b.hd, func(dst *wgpu.Buffer, uni func([]uint32) *wgpu.Buffer, bind func(*wgpu.BindGroupLayout, ...*wgpu.Buffer) *wgpu.BindGroup, disp func(*wgpu.ComputePipeline, *wgpu.BindGroup, uint32, uint32)) {
 		u := uni([]uint32{uint32(b.nH), uint32(b.nKV), uint32(b.hd), uint32(b.basePos + first), uint32(b.nH / b.nKV), F32bits(b.scale()), uint32(n), 0})
-		disp(p.Pl, bind(p.Layout, bufs[0], bufs[1], bufs[2], dst, u), uint32(b.nH), uint32((n+wgsl.AttnRowBlockRows-1)/wgsl.AttnRowBlockRows))
+		disp(p.Pl, bind(p.Layout, bufs[0], bufs[1], bufs[2], dst, u), uint32(b.nH), uint32((n+rows-1)/rows))
 	})
 }
 
@@ -75,13 +86,9 @@ func TestAttnRowBlock_parity(t *testing.T) {
 			continue
 		}
 		widths++
-		p, err := c.attnRowBlockPipe(hd)
-		if err != nil {
-			t.Fatalf("a head of %d: %v", hd, err)
-		}
-		for _, k := range []struct{ M, basePos int }{{1, 0}, {15, 0}, {16, 0}, {17, 0}, {40, 100}, {5, 127}, {33, 128}, {20, 700}} {
+		for _, k := range []struct{ M, basePos int }{{1, 0}, {15, 0}, {16, 0}, {17, 0}, {2, 60}, {40, 100}, {3, 126}, {5, 127}, {33, 128}, {20, 700}, {130, 10}} {
 			b := newAttnRowBlockCase(4, 2, hd, k.M, k.basePos, k.basePos+k.M+150)
-			if why := b.grade(b.run(t, c, p, 0, k.M)); why != "" {
+			if why := b.grade(b.runLive(t, c, 0, k.M)); why != "" {
 				t.Errorf("a head of %d, %d rows from %d: %s", hd, k.M, k.basePos, why)
 			}
 		}
@@ -90,7 +97,7 @@ func TestAttnRowBlock_parity(t *testing.T) {
 		t.Errorf("%d head widths taken, want the 8 multiples of 16 up to 128", widths)
 	}
 
-	src := wgsl.AttnRowBlockShaderWGSL(64)
+	src := wgsl.AttnRowBlockShaderWGSL(64, wgsl.AttnRowBlockRows)
 	b := newAttnRowBlockCase(4, 2, 64, 40, 100, 300)
 	for _, d := range []struct{ name, old, new string }{
 		{"a row blind to its own key", "s0 <= key0 + sr + 0u", "s0 < key0 + sr + 0u"},
@@ -111,7 +118,7 @@ func TestAttnRowBlock_parity(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", d.name, err)
 		}
-		if why := b.grade(b.run(t, c, tiledPipes{sh: sh, Pl: pl, Layout: ly}, 0, b.M)); why == "" {
+		if why := b.grade(b.run(t, c, tiledPipes{sh: sh, Pl: pl, Layout: ly}, wgsl.AttnRowBlockRows, 0, b.M)); why == "" {
 			t.Errorf("%s: the grading stayed green", d.name)
 		} else {
 			t.Logf("%s: red (%s)", d.name, why)
@@ -119,23 +126,27 @@ func TestAttnRowBlock_parity(t *testing.T) {
 	}
 }
 
-// A row's bits are the same however the rows are cut into dispatches, which is what lets a pass over part of a prompt extend
-// a cache another cut filled.
+// A row's bits are the same however the rows are cut into dispatches and whatever block a dispatch takes, which is what lets a
+// pass over part of a prompt extend a cache another cut filled.
 func TestAttnRowBlock_cutInvariant(t *testing.T) {
 	c := newOrSkipHW(t)
 	t.Cleanup(func() { c.Close() })
-	for _, hd := range []int{64, 96, 128} {
-		p, err := c.attnRowBlockPipe(hd)
-		if err != nil {
-			t.Fatal(err)
-		}
+	for hd := 16; hd <= 128; hd += 16 {
 		b := newAttnRowBlockCase(4, 2, hd, 150, 45, 400)
-		whole := b.run(t, c, p, 0, b.M)
-		for _, cuts := range [][]int{{1, 149}, {16, 16, 118}, {7, 90, 3, 50}, {149, 1}} {
+		whole := b.runLive(t, c, 0, b.M)
+		for _, rows := range []int{4, 8} {
+			c.attnRowBlock.pinRows = rows
+			got := b.runLive(t, c, 0, b.M)
+			c.attnRowBlock.pinRows = 0
+			if !slices.EqualFunc(got, whole, func(x, y float32) bool { return math.Float32bits(x) == math.Float32bits(y) }) {
+				t.Errorf("a head of %d in blocks of %d rows: not the bits of blocks of %d", hd, rows, wgsl.AttnRowBlockRows)
+			}
+		}
+		for _, cuts := range [][]int{{1, 149}, {16, 16, 118}, {7, 90, 3, 50}, {149, 1}, {2, 4, 8, 9, 127}} {
 			var got []float32
 			first := 0
 			for _, n := range cuts {
-				got = append(got, b.run(t, c, p, first, n)...)
+				got = append(got, b.runLive(t, c, first, n)...)
 				first += n
 			}
 			if len(got) != len(whole) {
@@ -147,6 +158,15 @@ func TestAttnRowBlock_cutInvariant(t *testing.T) {
 					break
 				}
 			}
+		}
+	}
+}
+
+// A short pass is cut into smaller blocks than a long one.
+func TestAttnRowBlockForm(t *testing.T) {
+	for m, want := range map[int]int{1: 4, 32: 4, 33: 8, 127: 8, 128: 16, 512: 16} {
+		if got := wgsl.AttnRowBlockForm(m); got != want {
+			t.Errorf("%d rows: blocks of %d, want %d", m, got, want)
 		}
 	}
 }
