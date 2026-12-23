@@ -1,0 +1,11 @@
+decode 0.5B @128     VALID  native 281.8  webgpu 68.1  fraction 0.243 (0.204-0.289, 4 pairs)
+decode 0.5B @2048    VALID  native 193.9  webgpu 54.8  fraction 0.283 (0.277-0.287, 4 pairs)
+decode 1.5B @128     VALID  native 129.9  webgpu 36.7  fraction 0.283 (0.282-0.283, 4 pairs)
+decode 1.5B @2048    VALID  native 109.2  webgpu 34.4  fraction 0.315 (0.311-0.324, 4 pairs)
+TTFT 0.5B @1024      VALID  native 255.5  webgpu 1299.6  fraction 0.197 (0.191-0.204, 4 pairs)
+TTFT 1.5B @1024      VALID  native 875.5  webgpu 3911.9  fraction 0.224 (0.223-0.226, 4 pairs)
+G-WG0: every cell valid
+short: goinfer_old 1.5B @2048 block 0: 63 of 64 tokens (void under 32)
+short: goinfer_old 1.5B @2048 block 1: 63 of 64 tokens (void under 32)
+short: goinfer_old 1.5B @2048 block 2: 63 of 64 tokens (void under 32)
+short: goinfer_old 1.5B @2048 block 3: 63 of 64 tokens (void under 32)

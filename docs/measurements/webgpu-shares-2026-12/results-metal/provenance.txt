@@ -1,0 +1,22 @@
+started   2026-12-23 09:18:28 PST
+servers   goinfer 0ee39f022
+sha256    ddc4fdf0655bfeb13452376820d677d34d8224b81d1c9ab252db07793ffd6a71  serve-metal-0ee39f022
+sha256    7e774210ac0a5cb45766e949defbd4bb274261119d65b8f42474c28ea950cae2  serve-webgpu-0ee39f022
+harness   goinfer 018cbe74c, clean
+machine   Darwin 25.6.0 arm64, macOS 26.7.3
+gpu       Apple M1 Pro; 14; 
+thermal   Note: No thermal warning level has been recorded;Note: No performance warning level has been recorded;Note: No CPU power status has been recorded;
+steps     all
+state     load 10.08 14.80 11.42 free 84% swap 1383.88 MB power AC Power
+finished  2026-12-23 10:12:12 PST rc=1 load 1.97 2.07 2.69 free 86% swap 784.06 MB power AC Power
+started   2026-12-23 10:24:09 PST
+servers   goinfer 0ee39f022
+sha256    ddc4fdf0655bfeb13452376820d677d34d8224b81d1c9ab252db07793ffd6a71  serve-metal-0ee39f022
+sha256    7e774210ac0a5cb45766e949defbd4bb274261119d65b8f42474c28ea950cae2  serve-webgpu-0ee39f022
+harness   goinfer 018cbe74c, clean
+machine   Darwin 25.6.0 arm64, macOS 26.7.3
+gpu       Apple M1 Pro; 14; 
+thermal   Note: No thermal warning level has been recorded;Note: No performance warning level has been recorded;Note: No CPU power status has been recorded;
+steps     decode-1.5B-2048
+state     load 5.82 14.70 13.82 free 85% swap 1276.38 MB power AC Power
+finished  2026-12-23 10:35:49 PST rc=0 load 1.35 3.43 7.43 free 86% swap 1140.38 MB power AC Power

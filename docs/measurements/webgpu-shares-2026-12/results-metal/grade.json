@@ -1,0 +1,176 @@
+[
+ {
+  "cell": "decode 0.5B @128",
+  "valid": true,
+  "problems": [],
+  "voids_rerun": [],
+  "native_tok_s_median": 281.8,
+  "webgpu_tok_s_median": 68.1,
+  "fraction": {
+   "median": 0.2426,
+   "min": 0.2041,
+   "max": 0.2888,
+   "n": 4
+  },
+  "decode_paths": [
+   "metal-resident (int4)",
+   "webgpu:metal-resident (int4)"
+  ]
+ },
+ {
+  "cell": "decode 0.5B @2048",
+  "valid": true,
+  "problems": [],
+  "voids_rerun": [],
+  "native_tok_s_median": 193.9,
+  "webgpu_tok_s_median": 54.8,
+  "fraction": {
+   "median": 0.2829,
+   "min": 0.2773,
+   "max": 0.2874,
+   "n": 4
+  },
+  "decode_paths": [
+   "metal-resident (int4)",
+   "webgpu:metal-resident (int4)"
+  ]
+ },
+ {
+  "cell": "decode 1.5B @128",
+  "valid": true,
+  "problems": [],
+  "voids_rerun": [],
+  "native_tok_s_median": 129.9,
+  "webgpu_tok_s_median": 36.7,
+  "fraction": {
+   "median": 0.2826,
+   "min": 0.282,
+   "max": 0.2831,
+   "n": 4
+  },
+  "decode_paths": [
+   "metal-resident (int4)",
+   "webgpu:metal-resident (int4)"
+  ]
+ },
+ {
+  "cell": "decode 1.5B @2048",
+  "valid": true,
+  "problems": [],
+  "voids_rerun": [],
+  "native_tok_s_median": 109.2,
+  "webgpu_tok_s_median": 34.4,
+  "fraction": {
+   "median": 0.3147,
+   "min": 0.3111,
+   "max": 0.3241,
+   "n": 4
+  },
+  "decode_paths": [
+   "metal-resident (int4)",
+   "webgpu:metal-resident (int4)"
+  ]
+ },
+ {
+  "cell": "TTFT 0.5B @1024",
+  "valid": true,
+  "problems": [],
+  "voids_rerun": [],
+  "native_ttft_ms_median": 255.5,
+  "webgpu_ttft_ms_median": 1299.6,
+  "fraction": {
+   "median": 0.1974,
+   "min": 0.1905,
+   "max": 0.2036,
+   "n": 4
+  },
+  "prompt_tokens": [
+   1052
+  ],
+  "repeat_over_fresh": [
+   [
+    "native",
+    0.078
+   ],
+   [
+    "webgpu",
+    0.032
+   ],
+   [
+    "webgpu",
+    0.031
+   ],
+   [
+    "native",
+    0.079
+   ],
+   [
+    "native",
+    0.078
+   ],
+   [
+    "webgpu",
+    0.034
+   ],
+   [
+    "webgpu",
+    0.032
+   ],
+   [
+    "native",
+    0.076
+   ]
+  ]
+ },
+ {
+  "cell": "TTFT 1.5B @1024",
+  "valid": true,
+  "problems": [],
+  "voids_rerun": [],
+  "native_ttft_ms_median": 875.5,
+  "webgpu_ttft_ms_median": 3911.9,
+  "fraction": {
+   "median": 0.2238,
+   "min": 0.2234,
+   "max": 0.2262,
+   "n": 4
+  },
+  "prompt_tokens": [
+   1052
+  ],
+  "repeat_over_fresh": [
+   [
+    "native",
+    0.054
+   ],
+   [
+    "webgpu",
+    0.036
+   ],
+   [
+    "webgpu",
+    0.037
+   ],
+   [
+    "native",
+    0.052
+   ],
+   [
+    "native",
+    0.052
+   ],
+   [
+    "webgpu",
+    0.035
+   ],
+   [
+    "webgpu",
+    0.035
+   ],
+   [
+    "native",
+    0.053
+   ]
+  ]
+ }
+]

@@ -1,0 +1,70 @@
+started   2026-12-23 09:16:54 PST
+servers   goinfer 0ee39f022
+sha256    a14007138225a72773f6964dd642eb083cb942c3ab30b7ee7b6b05a240f1c757  serve-cuda-0ee39f022
+sha256    0f96e8c785e61a30cb9972a9d9ecb09f1c3fe0b7b854b007ab7ac2ff8c6b6f6e  serve-webgpu-0ee39f022
+harness   goinfer 018cbe74c, clean
+machine   Linux 7.3.4-202.nobara.fc44.x86_64 x86_64, AMD Ryzen 9 5900XT 16-Core Processor
+gpu       620.70.06, NVIDIA GeForce RTX 2070 SUPER
+desktop   /usr/bin/kwin_wayland, 117 MiB;
+steps     all
+state     load 0.02 0.01 0.66 MemAvailable 59545 MiB swap 4864 MiB
+== fit checks 2026-12-23 09:16:54 PST load 0.02 0.01 0.66 MemAvailable 59544 MiB swap 4864 MiB
+fit cuda-0.5B: cuda-resident (int4) | fit: 4 KV slots at a 4096-token cap hold 0.28 GiB KV (weights 0.33 GiB, budget 40.46 GiB, 40.18 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+fit webgpu-0.5B: webgpu:vulkan-resident (int4) | fit: 4096-token cap needs 0.09 GiB KV (weights 0.33 GiB, budget 40.20 GiB, 40.11 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+fit cuda-1.5B: cuda-resident (int4) | fit: 4 KV slots at a 4096-token cap hold 0.55 GiB KV (weights 1.12 GiB, budget 40.41 GiB, 39.86 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+fit webgpu-1.5B: webgpu:vulkan-resident (int4) | fit: 4096-token cap needs 0.22 GiB KV (weights 1.12 GiB, budget 39.85 GiB, 39.63 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+fit cuda-7B: cuda-resident (int4) | fit: 4 KV slots at a 4096-token cap hold 0.98 GiB KV (weights 4.44 GiB, budget 40.35 GiB, 39.37 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+fit webgpu-7B: webgpu:vulkan-resident (int4) | fit: 4096-token cap needs 0.44 GiB KV (weights 4.44 GiB, budget 37.49 GiB, 37.05 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+== longest-context probes 2026-12-23 09:17:33 PST
+ctxfit cuda-0.5B-default: ok | cuda-resident (int4) | KV plan: a 65536-position pool for 4 conversations; each is guaranteed 16384, and one can use up to 32768
+ctxfit webgpu-0.5B-default: ok | webgpu:vulkan-resident (int4) | KV plan: 4 conversations x 16384 positions
+ctxfit cuda-0.5B-one-32768: ok | cuda-resident (int4) | KV plan: 1 conversation x 32768 positions (--ctx 32768)
+ctxfit webgpu-0.5B-one-32768: ok | webgpu:vulkan-resident (int4) | KV plan: 1 conversation x 16384 positions (--ctx 32768)
+ctxfit cuda-1.5B-default: ok | cuda-resident (int4) | KV plan: a 65536-position pool for 4 conversations; each is guaranteed 16384, and one can use up to 32768
+ctxfit webgpu-1.5B-default: ok | webgpu:vulkan-resident (int4) | KV plan: 4 conversations x 16384 positions
+ctxfit cuda-1.5B-one-32768: ok | cuda-resident (int4) | KV plan: 1 conversation x 32768 positions (--ctx 32768)
+ctxfit webgpu-1.5B-one-32768: ok | webgpu:vulkan-resident (int4) | KV plan: 1 conversation x 16384 positions (--ctx 32768)
+ctxfit cuda-7B-default: ok | cuda-resident (int4) | KV plan: a 50944-position pool for 4 conversations; each is guaranteed 12736, and one can use up to 32768
+ctxfit webgpu-7B-default: ok | webgpu:vulkan-resident (int4) | KV plan: 1 conversation x 16384 positions (4 asked for)
+ctxfit cuda-7B-one-32768: ok | cuda-resident (int4) | KV plan: 1 conversation x 32768 positions (--ctx 32768)
+ctxfit webgpu-7B-one-32768: ok | webgpu:vulkan-resident (int4) | KV plan: 1 conversation x 16384 positions (--ctx 32768)
+== fit checks and probes done 2026-12-23 09:18:23 PST
+=== evict: fadvise DONTNEED over 6.3 GB of files
+=== settle: load 0.68 (target 0.8) after 45s
+=== 2026-12-23 09:19:08 PST START decode-0.5B-128 load 0.68 0.44 0.74 MemAvailable 59534 MiB swap 4862 MiB
+=== 2026-12-23 09:20:17 PST END decode-0.5B-128 rc=0 (69s) load 0.56 0.46 0.73 MemAvailable 59516 MiB swap 4862 MiB
+=== evict: fadvise DONTNEED over 6.3 GB of files
+=== settle: load 0.56 (target 0.8) after 0s
+=== 2026-12-23 09:20:17 PST START decode-0.5B-2048 load 0.56 0.46 0.73 MemAvailable 59543 MiB swap 4862 MiB
+=== 2026-12-23 09:21:32 PST END decode-0.5B-2048 rc=0 (75s) load 0.85 0.58 0.75 MemAvailable 59521 MiB swap 4862 MiB
+=== evict: fadvise DONTNEED over 6.3 GB of files
+=== settle: load 0.66 (target 0.8) after 15s
+=== 2026-12-23 09:21:47 PST START decode-1.5B-128 load 0.66 0.55 0.73 MemAvailable 59555 MiB swap 4861 MiB
+=== 2026-12-23 09:23:22 PST END decode-1.5B-128 rc=0 (95s) load 1.05 0.71 0.77 MemAvailable 59517 MiB swap 4861 MiB
+=== evict: fadvise DONTNEED over 6.3 GB of files
+=== settle: load 0.63 (target 0.8) after 30s
+=== 2026-12-23 09:23:52 PST START decode-1.5B-2048 load 0.63 0.64 0.74 MemAvailable 59568 MiB swap 4861 MiB
+=== 2026-12-23 09:25:38 PST END decode-1.5B-2048 rc=0 (106s) load 0.59 0.63 0.73 MemAvailable 59536 MiB swap 4860 MiB
+=== evict: fadvise DONTNEED over 6.3 GB of files
+=== settle: load 0.59 (target 0.8) after 0s
+=== 2026-12-23 09:25:38 PST START decode-7B-128 load 0.59 0.63 0.73 MemAvailable 59532 MiB swap 4860 MiB
+=== 2026-12-23 09:28:42 PST END decode-7B-128 rc=0 (184s) load 0.70 0.72 0.75 MemAvailable 59534 MiB swap 4859 MiB
+=== evict: fadvise DONTNEED over 6.3 GB of files
+=== settle: load 0.70 (target 0.8) after 0s
+=== 2026-12-23 09:28:42 PST START decode-7B-2048 load 0.70 0.72 0.75 MemAvailable 59532 MiB swap 4859 MiB
+=== 2026-12-23 09:32:45 PST END decode-7B-2048 rc=0 (243s) load 0.67 0.73 0.75 MemAvailable 59533 MiB swap 4858 MiB
+=== evict: fadvise DONTNEED over 6.3 GB of files
+=== settle: load 0.67 (target 0.8) after 0s
+=== 2026-12-23 09:32:45 PST START ttft load 0.67 0.73 0.75 MemAvailable 59537 MiB swap 4858 MiB
+=== 2026-12-23 09:37:43 PST END ttft rc=0 (298s) load 0.93 0.79 0.76 MemAvailable 59476 MiB swap 4853 MiB
+decode 0.5B @128     VALID  native 539.8  webgpu 380.4  fraction 0.704 (0.703-0.706, 4 pairs)
+decode 0.5B @2048    VALID  native 461.5  webgpu 324.3  fraction 0.703 (0.701-0.705, 4 pairs)
+decode 1.5B @128     VALID  native 266.4  webgpu 206.2  fraction 0.774 (0.774-0.775, 4 pairs)
+decode 1.5B @2048    VALID  native 241.1  webgpu 174.6  fraction 0.724 (0.720-0.724, 4 pairs)
+decode 7B @128       VALID  native 83.1  webgpu 77.8  fraction 0.937 (0.936-0.939, 4 pairs)
+decode 7B @2048      VALID  native 76.8  webgpu 67.3  fraction 0.877 (0.875-0.880, 4 pairs)
+TTFT 0.5B @1024      VALID  native 43.1  webgpu 220.1  fraction 0.197 (0.194-0.198, 4 pairs)
+TTFT 1.5B @1024      VALID  native 102.9  webgpu 535.0  fraction 0.192 (0.192-0.194, 4 pairs)
+TTFT 7B @1024        VALID  native 460.9  webgpu 1917.8  fraction 0.240 (0.240-0.241, 4 pairs)
+G-WG0: every cell valid
+finished  2026-12-23 09:37:43 PST rc=0 load 0.93 0.79 0.76 MemAvailable 59473 MiB swap 4853 MiB

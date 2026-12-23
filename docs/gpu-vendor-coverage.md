@@ -23,9 +23,9 @@ disagrees with its reference declines the backend rather than giving wrong numbe
 `dlopen libcuda`; Metal via `purego`'s `objc` package, no `import "C"`
 anywhere in either backend) and both sit on the same feature matrix,
 [docs/hardware-matrix.md](hardware-matrix.md), same as WebGPU. Same-box, CUDA is
-measurably faster than WebGPU on the boxes measured. On nobara (RTX 2070 SUPER), int4, WebGPU decodes at 45 / 51 / 75% of goinfer's own
-CUDA at 0.5B / 1.5B / 7B at depth 128 and 13 / 17 / 39% at depth 2048; on an M1 Pro against Metal, 29 / 37% (0.5B / 1.5B) at 128
-and 16 / 20% at 2048 (`docs/benchmarks.md` §B8.1, 2026-11-20 and 2026-11-23). There is no shared native kernel
+measurably faster than WebGPU on the boxes measured. On an RTX 2070 SUPER, int4, WebGPU decodes at 70 / 77 / 94% of goinfer's own
+CUDA at 0.5B / 1.5B / 7B at depth 128 and 70 / 72 / 88% at depth 2048; on an M1 Pro against Metal, 24 / 28% (0.5B / 1.5B) at 128
+and 28 / 31% at 2048 (`docs/benchmarks.md` §B8.1, 2026-12-23). There is no shared native kernel
 language across vendors, so each one is its own shader language *and* its own
 cgo-free driver binding.
 
