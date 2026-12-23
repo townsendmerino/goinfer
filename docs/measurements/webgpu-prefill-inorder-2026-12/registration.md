@@ -37,3 +37,9 @@ prompt's rows do not depend on how it was cut into passes. Twelve of the 64 prom
 
 The gate is repeated with the same prompts, reference, bar, pilot and stopping rule, for `in-order` only, once on each adapter. An
 adapter where it fails keeps the exact sums.
+
+**Image turns, registered before any reading.** On Vulkan an image turn's prefill runs on the device and takes the same sums, and its own
+gate (`TestS12MRoPEFidelity`, October 2026) read the exact order. It is repeated on the NVIDIA card in its `gate` mode, 49 prompts, with
+that gate's rule as it stands in the test: agreement at most 2 points lower, KL at most 10% higher, one-sided alpha 0.05, hard flips under
+the pooled bound. The arms are the CPU's int4 image prefill uploaded, and the device's. If it fails, in-order sums do not become the
+default on NVIDIA until an image turn can keep the exact ones.
