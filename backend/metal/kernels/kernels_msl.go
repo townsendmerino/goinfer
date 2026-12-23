@@ -16,7 +16,7 @@ import _ "embed"
 // TestMSLSource_librariesArePinned holds the joined bytes.
 var AllKernels = mslPrelude + AttnScoreMSL + KVRowMSL + "\n" +
 	decodeNorm + decodeGemvW8A8 + decodeGemvW4A8 + decodeGemvRows + decodeGemvW4A8Epilogue + decodeGemvW4F16 + decodeQ4K +
-	decodeHead + decodeRopeKV + decodeAttention + decodeAttentionFABlk + decodeAttentionI8 + decodeMLP + decodeLoRA +
+	decodeHead + decodeRopeKV + decodeAttention + decodeAttentionFABlk + decodeAttentionShallow + decodeAttentionI8 + decodeMLP + decodeLoRA +
 	decodeQKNormCopy +
 	MoeKernels + Gemma4MoeKernels + DeltaNetKernels + KDAKernels + GumbelMSLKernels + MoeBatchKernels + MambaKernels + MLAKernels
 
@@ -47,6 +47,8 @@ var (
 	decodeAttention string
 	//go:embed decode_attention_fa_blk.metal
 	decodeAttentionFABlk string
+	//go:embed decode_attention_shallow.metal
+	decodeAttentionShallow string
 	//go:embed decode_attention_i8.metal
 	decodeAttentionI8 string
 	//go:embed decode_mlp.metal

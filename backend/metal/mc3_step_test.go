@@ -1620,7 +1620,7 @@ func TestMC3StepBreakdown(t *testing.T) {
 	}
 	cats := map[string][]*Pipeline{
 		"matmul":    {&b.bt, &b.btd, &b.lm},
-		"attention": {&r.pAttn, &r.pAttnFA, &r.pAttnFACombine, &r.pAttnRows},
+		"attention": {&r.pAttn, &r.pAttnFA, &r.pAttnFACombine, &r.pAttnRows, &r.pAttnShallowRows[0], &r.pAttnShallowRows[1]},
 		"per-row":   {&r.pRms, &r.pRope2, &r.pKv, &r.pQv, &r.pSw, &b.pack, &b.packLM, &r.pRmsRows, &r.pQvRows, &r.pSwRows, &r.pRope2Rows, &r.pKvRows},
 	}
 	orig := map[*Pipeline]Pipeline{}

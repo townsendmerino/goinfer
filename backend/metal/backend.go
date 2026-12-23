@@ -715,15 +715,15 @@ func metalFastPrefillEnabled(fast, batched string) bool {
 	return true
 }
 
-// metalAttnFAEnabled reports whether decode attention defaults to attention_fa, the kvHead x split-gridded kernel gated per layer
-// by canUseAttnFA (dense GQA, hd=128, key count >= attnFADepthFloor; GQA group sizes 6 and 7 take the block kernel
-// attention_fa_blk). Default on, by owner decision after the fidelity gate of
+// metalAttnFAEnabled reports whether decode attention defaults to the running-softmax kernels: attention_fa, the kvHead x
+// split-gridded kernel gated per layer by canUseAttnFA (key count >= attnFADepthFloor), and attention_shallow below that floor
+// (canUseAttnShallowAt). Default on, by owner decision after the fidelity gate of
 // docs/measurements/metal-decode-attn-fidelity-setb-PREREGISTERED.md (kernel error in
 // docs/measurements/metal-decode-attn-r17-2026-09-25.md); the first gate was void:
 // docs/code-notes/metal.md#metalAttnFAEnabled.
 //
-// It is NOT bit-identical to the `attention` kernel (reduction and combine order differ by design), so it moves argmax at the
-// margin on some inputs and is a second source of decode/ForwardN divergence beside PrefillLast's f16-MMA activations
+// Neither is bit-identical to the `attention` kernel (reduction and combine order differ by design), so they move argmax at the
+// margin on some inputs, and attention_fa is a second source of decode/ForwardN divergence beside PrefillLast's f16-MMA activations
 // (docs/spec/08-dspark-dflash.md). Metal spec-decode verify is not a legal oracle for that reason and stays so.
 //
 //	GOINFER_METAL_ATTN_FA  1 | true | on    on (explicit; harmless, matches the default)

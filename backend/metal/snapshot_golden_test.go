@@ -126,8 +126,8 @@ func TestMetalSnapshotGolden(t *testing.T) {
 		// GQA Llama shaped to clear every other guard too (no sandwich/postOnly/parallelBlock/
 		// attnSink/kvI8/lora/MoE/DeltaNet/qGate/window — see canUseAttnFA). Checkpoints straddle
 		// the floor exactly: curNKeys = pos+1, so pos=1022 (curNKeys=1023) is the last declining
-		// position and pos=1023 (curNKeys=1024) is the first engaging one. 900 is a shipped-kernel-only
-		// control below the floor; 1100 confirms the engaged kernel stays stable past the boundary, not
+		// position and pos=1023 (curNKeys=1024) is the first engaging one. 900 and 1022 pin attention_shallow, the kernel
+		// below the floor; 1100 confirms the engaged kernel stays stable past the boundary, not
 		// just at it.
 		{"../../testdata/llama-attnfa-tiny", "int4", map[int]bool{900: true, 1022: true, 1023: true, 1100: true}, 1100},
 	}

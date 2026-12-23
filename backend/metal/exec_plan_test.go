@@ -48,7 +48,7 @@ func TestExecutorAttnPlan(t *testing.T) {
 	defer r.Close()
 	a := &metalResident{r: r, hidden: r.H}
 
-	// Non-vacuity: attention_fa must be on by default, engage at 1536 keys and decline at 1535 on this
+	// Non-vacuity: attention_fa must be on by default, engage at the floor and decline one key below it on this
 	// fixture, and change the numerics there — otherwise a lagging plan would be invisible to this test.
 	if !r.decodeAttnFA {
 		t.Fatalf("attention_fa is off by default — this test cannot see the attention plan")
@@ -167,11 +167,12 @@ func TestExecutorAttnPlan(t *testing.T) {
 		"long": syncOf(long), "longPrefilled": syncOf(longPrefilled), "short400": syncOf(short400),
 		"short700": syncOf(short700), "short1400": syncOf(short1400), "batchThenDecode": syncOf(batchThenDecode),
 	}
-	// Non-vacuity, numerically: at the first engaging position the shipped kernel gives different logits.
+	// Non-vacuity, numerically: at the first engaging position the shipped kernel gives different logits. The exact scope holds off
+	// attention_fa alone, so both runs reach that position over the same K/V.
 	{
-		r.decodeAttnFA = false
+		r.exactAttnDepth.Add(1)
 		off := syncOf(long)
-		r.decodeAttnFA = true
+		r.exactAttnDepth.Add(-1)
 		if engagedRow := 8; func() bool {
 			for j := range off[engagedRow] {
 				if math.Float32bits(off[engagedRow][j]) != math.Float32bits(want["long"][engagedRow][j]) {

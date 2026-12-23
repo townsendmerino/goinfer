@@ -64,7 +64,8 @@ var (
 	selName               = objc.RegisterName("name")
 	selMaxTgMem           = objc.RegisterName("maxThreadgroupMemoryLength") // device tile-memory limit (bytes)
 	selThreadExecWidth    = objc.RegisterName("threadExecutionWidth")       // pipeline SIMD-group width
-	selCurrentAllocSize   = objc.RegisterName("currentAllocatedSize")       // actual GPU-side bytes
+	selMaxTotalThreads    = objc.RegisterName("maxTotalThreadsPerThreadgroup")
+	selCurrentAllocSize   = objc.RegisterName("currentAllocatedSize") // actual GPU-side bytes
 )
 
 // nsString wraps a Go string as an autoreleased NSString.
@@ -432,6 +433,12 @@ type Pipeline struct{ id objc.ID }
 // and it must match the kernel's [[threads_per_simdgroup]] since both are the hardware width.
 func (p Pipeline) ThreadExecutionWidth() int {
 	return int(objc.Send[uintptr](p.id, selThreadExecWidth))
+}
+
+// MaxTotalThreads is the most threads one threadgroup of the pipeline may have. It depends on the compiled kernel's register
+// use as well as the device, so a kernel that needs a fixed group size checks its own pipeline.
+func (p Pipeline) MaxTotalThreads() int {
+	return int(objc.Send[uintptr](p.id, selMaxTotalThreads))
 }
 
 type Buffer struct {

@@ -201,8 +201,8 @@ func writeRowsAttnKernels(b *strings.Builder) {
 			"    uint pos = pos_rows[mc3_row]; device const uint* kt = kt_all + tabOff[mc3_row];"))
 	b.WriteString("\n")
 
-	// attention (the shipped per-head kernel, below attnFADepthFloor): M rows of nH threadgroups, row j serving batch row
-	// rowmap[j] (the rows whose attention plan is this kernel; rows at attention_fa depth keep their own dispatch); each
+	// attention (the per-head kernel, for rows on neither attention_fa nor attention_shallow): M rows of nH threadgroups, row j
+	// serving batch row rowmap[j] (the rows whose attention plan is this kernel); each
 	// reads its own q (a row of the fused qkv buffer: nH*hd + 2*nKV*hd floats), its own slot's K/V at its own key
 	// count through its own table, and writes its own row of ctx (nH*hd floats).
 	b.WriteString(edit(extractKernel(allKernels, "attention"),
@@ -220,6 +220,27 @@ func writeRowsAttnKernels(b *strings.Builder) {
 			"    device const float* q = q_rows + mc3_row*(nH*hd + 2u*nKV*hd); device float* out = out_rows + mc3_row*(nH*hd);\n"+
 			"    uint nKeys = nKeys_rows[mc3_row]; device const uint* kt = kt_all + tabOff[mc3_row];"))
 	b.WriteString("\n")
+
+	// attention_shallow (decode's kernel below attnFADepthFloor), with mc3_attention_rows' rows, strides and tables.
+	b.WriteString("template <uint V>\n")
+	b.WriteString(edit(extractKernel(allKernels, "attention_shallow"),
+		"kernel void attention_shallow(device const float* q[[buffer(0)]]",
+		"kernel void mc3_attention_shallow_rows(device const float* q_rows[[buffer(0)]]",
+		"device float* out[[buffer(3)]]", "device float* out_rows[[buffer(3)]]",
+		"constant uint& nKeys[[buffer(6)]]", "device const uint* nKeys_rows[[buffer(6)]]",
+		"device const uint* kt[[buffer(8)]],\n    uint qh[[threadgroup_position_in_grid]],",
+		"device const uint* kt_all[[buffer(8)]],\n"+
+			"    constant uint& mc3_M[[buffer(9)]], device const uint* rowmap[[buffer(10)]], device const uint* tabOff[[buffer(11)]],\n"+
+			"    uint qh_rows[[threadgroup_position_in_grid]],",
+		"    const uint hd = 32u*V;\n",
+		"    const uint hd = 32u*V;\n"+
+			"    uint mc3_j = qh_rows / nH; if (mc3_j >= mc3_M) return; uint mc3_row = rowmap[mc3_j]; uint qh = qh_rows % nH;\n"+
+			"    device const float* q = q_rows + mc3_row*(nH*hd + 2u*nKV*hd); device float* out = out_rows + mc3_row*(nH*hd);\n"+
+			"    uint nKeys = nKeys_rows[mc3_row]; device const uint* kt = kt_all + tabOff[mc3_row];\n"))
+	b.WriteString("\ntypedef decltype(mc3_attention_shallow_rows<4>) mc3_attention_shallow_rows_t;\n")
+	for _, hd := range []int{64, 128} {
+		fmt.Fprintf(b, "template [[host_name(\"mc3_attention_shallow_rows_hd%d\")]] kernel mc3_attention_shallow_rows_t mc3_attention_shallow_rows<%d>;\n", hd, hd/kernels.ShallowAttnSIMD)
+	}
 	// qk_norm (Qwen3's per-head Q/K RMSNorm): one threadgroup per (row, head); a row's fused qkv advances
 	// qkvStride floats, and the head is the threadgroup's index within its row.
 	b.WriteString(edit(extractKernel(allKernels, "qk_norm"),

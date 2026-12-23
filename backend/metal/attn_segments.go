@@ -5,6 +5,7 @@ package metal
 import (
 	"os"
 
+	"github.com/townsendmerino/goinfer/backend/metal/kernels"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
@@ -163,8 +164,8 @@ func (r *resident) attnRope(e *Encoder, a *attnEnc) {
 	e.Dispatch(r.pRope2, ropeN, 64, r.qkv, L.invf, g.uHd, a.rp, g.uQtotal, g.uKtotal, g.uHalf, L.mscale, g.uNHhd, uQT)
 }
 
-// attnCore stores the position's K and V and attends: the int8 cache's kernels, the split-KV attention at its depths, or the
-// exact kernel.
+// attnCore stores the position's K and V and attends: the int8 cache's kernels, the split-KV attention at its depths,
+// attention_shallow below them, or the exact kernel.
 func (r *resident) attnCore(e *Encoder, a *attnEnc) {
 	l, L, g := a.l, a.L, a.g
 	// A shared layer must never write its source's cache. The seam is planted defect (5), g4KeepSharedKVStoreForTest: the
@@ -199,6 +200,11 @@ func (r *resident) attnCore(e *Encoder, a *attnEnc) {
 		e.DispatchTG(r.pAttnFA, g.nKV*nSplit*128, 128, shmBytes, r.qkv, r.kc[l].At(0), r.vc[l].At(0), r.attnFAPartial,
 			g.uNKV, r.uAttnFAG, a.uNKeys, r.uScale, L.uWindow, r.fanSplitBuf(), r.kvKTRead(l))
 		e.Dispatch(r.pAttnFACombine, r.nH*g.hd, g.hd, r.attnFAPartial, r.ctx, r.uAttnFAG, g.uHd, r.fanSplitBuf())
+		return
+	}
+	if r.canUseAttnShallowAt(l, r.attnShallowNKeys()) {
+		e.Dispatch(r.pAttnShallow[attnShallowIndex(g.hd)], g.nH*kernels.ShallowAttnThreads, kernels.ShallowAttnThreads,
+			r.qkv, r.kc[l].At(0), r.vc[l].At(0), r.ctx, g.uNH, g.uNKV, a.uNKeys, r.uScale, r.kvKTRead(l))
 		return
 	}
 	e.Dispatch(r.pAttn, g.nH*tgReduceAttn, tgReduceAttn, r.qkv, r.kc[l].At(0), r.vc[l].At(0), r.ctx, g.uNH, g.uNKV, g.uHd, a.uNKeys, r.uScale, L.uWindow, L.attnSinks, L.uHasSink, r.kvKTRead(l))

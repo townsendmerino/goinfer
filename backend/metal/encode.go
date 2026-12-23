@@ -374,10 +374,9 @@ const attnFACoreCount = 14
 // cap never binds above attnFADepthFloor.
 const attnFABlkSplit = 16
 
-// attnFADepthFloor is where attention_fa takes over from the shipped kernel: 1024 keys.
-// Below it the two kernels were level. S=1 (no split) is not a
-// shallow-depth fallback within attention_fa: it measured uniformly worse than the shipped kernel at every depth, so
-// below the floor canUseAttnFA declines entirely and the shipped kernel runs.
+// attnFADepthFloor is where attention_fa takes over: 1024 keys. Below it canUseAttnFA declines entirely, and attention_shallow
+// runs where canUseAttnShallowAt admits the layer, the per-query-head `attention` kernel elsewhere. S=1 (no split) is not a
+// shallow-depth fallback within attention_fa: it measured uniformly worse than `attention` at every depth.
 // A revert to 1536 on the evidence of TestSpecNgram_copyOnStepVerify was a test artifact (its spec arm reused the
 // cache while the cold plain arm prefilled it, and the f16 prefill is not bit-identical to decode). Before moving the
 // floor, read docs/code-notes/metal.md#attnFADepthFloor.
@@ -496,7 +495,8 @@ func (r *resident) planNKeys() int {
 }
 
 // attnPlan is the part of an encoded decode command buffer that depends on its key count or on a runtime
-// toggle: whether attention_fa is dispatched (the depth gate), its split grid, and the f16 lane. Everything
+// toggle: whether attention_fa is dispatched (the depth gate), its split grid, whether the depth is
+// attention_shallow's (a model may take that kernel and never attention_fa), and the f16 lane. Everything
 // else an encode bakes in is fixed for the resident's life, and the per-token values (position, key count,
 // the split uniform) are written at commit time by setPos. The pipelined executor compares a pre-encoded
 // buffer's plan with the arriving job's and re-encodes on a mismatch (execLoop). nSplit is 0 when
@@ -505,6 +505,7 @@ func (r *resident) planNKeys() int {
 type attnPlan struct {
 	fa      bool
 	nSplit  int
+	shallow bool
 	f16Lane bool
 }
 
@@ -519,7 +520,7 @@ func (r *resident) attnFAFloor() int {
 
 // attnPlanFor is the plan a decode command buffer running at nKeys keys needs.
 func (r *resident) attnPlanFor(nKeys int) attnPlan {
-	p := attnPlan{f16Lane: r.decodeLaneW4F16}
+	p := attnPlan{f16Lane: r.decodeLaneW4F16, shallow: r.decodeAttnFA && r.attnShallowDepth(nKeys)}
 	if r.exactAttnDepth.Load() == 0 && r.decodeAttnFA && r.attnFAPartial != (Buffer{}) && r.attnFANKV > 0 && nKeys >= r.attnFAFloor() {
 		p.fa, p.nSplit = true, r.attnFASplitFor(nKeys, r.attnFANKV)
 	}
@@ -530,23 +531,7 @@ func (r *resident) attnPlanFor(nKeys int) attnPlan {
 // encoded (at planNKeys keys): dense GQA only, at a head dim attnFAHeadDimOK admits (the kernel's cooperative-load
 // tiling is fixed to 32 lanes x half4). Sinks, windows and the f32-KV twin are out of scope, for the reasons of
 // canUseF16Lane's family exclusions.
-func (r *resident) canUseAttnFA(l int) bool {
-	if r.exactAttnDepth.Load() != 0 || !r.decodeAttnFA || r.attnFAPartial == (Buffer{}) {
-		return false
-	}
-	if r.sandwich || r.postOnly || r.parallelBlock || r.attnSink || r.kvI8 || r.kvF32 || r.attnSoftcap != 0 {
-		return false
-	}
-	if r.loraLayers != nil {
-		return false
-	}
-	L := &r.layers[l]
-	if L.moe != nil || L.g4moe != nil || L.recurrent() || L.geom == nil || L.qGate || L.window != 0 {
-		return false
-	}
-	g := L.geom
-	return g != nil && g.nH == r.nH && attnFAHeadDimOK(g.hd, r.nH, g.nKV, r.faHD96On()) && attnFAGroupOK(r.nH, g.nKV) && r.planNKeys() >= r.attnFAFloor()
-}
+func (r *resident) canUseAttnFA(l int) bool { return r.canUseAttnFAAt(l, r.planNKeys()) }
 
 // attnFASplitFor picks S so kvHead*S clears 2x attnFACoreCount (the attention_fa lane's registered rule),
 // capped at r.attnFAMaxSplit (the partial buffer's own allocation) and at nKeys/32 (a floor on

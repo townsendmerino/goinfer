@@ -24,7 +24,7 @@ import (
 // command buffer, each sequence on its own resident KV slot at its own position, and every logit bit-identical to
 // production's single-token forward on that sequence (TestMC3Step_bitIdentical). Per-row work runs production's own
 // kernels, per sequence: norm + int8 quantisation, RoPE, the KV store into that sequence's slot, attention over that slot
-// (attention_fa at or above attnFADepthFloor, as a single-token step would plan it), ctx quantisation, SwiGLU +
+// (attention_fa at or above attnFADepthFloor, attention_shallow below it, as a single-token step would plan it), ctx quantisation, SwiGLU +
 // quantisation, the final norm. The five matmuls run once for all sequences on the matrix units and must reproduce
 // production's arithmetic, so do not reorder their accumulation: the W4A8 projections (mc3_bt, mc3_btd) sum each 32-k
 // group exactly in the f32 fragment, accumulate per lane residue in the decode GEMV's lane order and reduce by simd_sum's
@@ -64,7 +64,7 @@ type batchState struct {
 	// per-row positions and Q temperature scales for mc3_rope2_rows, and per-row attention outputs, so the ctx quantisation
 	// runs over every row at once
 	posB, qtB, ctxB          Buffer
-	nKeysB, rowmapB, tabOffB Buffer // per-row key counts; the rows mc3_attention_rows serves; each row's table, as an entry offset into kvTab
+	nKeysB, rowmapB, tabOffB Buffer // per-row key counts; the rows not on attention_fa (beginStep's order); each row's table, as an entry offset into kvTab
 	// per-row split counts, the rows the multi-row flash attention serves, one partial region per row, and the uniforms for
 	// that region's length and the step's largest split count
 	nSplitB, rowmapFA, faPartB Buffer
@@ -978,21 +978,11 @@ func batchSimdSumTreeOK(d *Device, p Pipeline) bool {
 // canUseAttnFAAt is canUseAttnFA for a given key count rather than the one planNKeys reports: the batched step plans
 // each sequence's attention for its own depth, exactly as that sequence's single-token step would.
 func (r *resident) canUseAttnFAAt(l, nKeys int) bool {
-	if r.exactAttnDepth.Load() != 0 || !r.decodeAttnFA || r.attnFAPartial == (Buffer{}) {
+	if r.exactAttnDepth.Load() != 0 || !r.decodeAttnFA || r.attnFAPartial == (Buffer{}) || !r.attnOnlineSoftmaxLayer(l) {
 		return false
 	}
-	if r.sandwich || r.postOnly || r.parallelBlock || r.attnSink || r.kvI8 || r.kvF32 {
-		return false
-	}
-	if r.loraLayers != nil {
-		return false
-	}
-	L := &r.layers[l]
-	if L.moe != nil || L.g4moe != nil || L.recurrent() || L.qGate || L.window != 0 {
-		return false
-	}
-	g := L.geom
-	return g != nil && attnFAHeadDimOK(g.hd, r.nH, g.nKV, r.faHD96On()) && attnFAGroupOK(r.nH, g.nKV) && nKeys >= r.attnFAFloor()
+	g := r.layers[l].geom
+	return g.nH == r.nH && attnFAHeadDimOK(g.hd, r.nH, g.nKV, r.faHD96On()) && attnFAGroupOK(r.nH, g.nKV) && nKeys >= r.attnFAFloor()
 }
 
 // forwardMulti runs one decode token for each of seqs — 1..batchMaxSeqs sequences, each on its own resident KV slot at
