@@ -461,20 +461,45 @@
    "notes": ""
   },
   {
+   "id": "metal-attention-shallow-shape",
+   "gate": "Metal pipeline limits for attention_shallow (1,024 threads a group, SIMD width 32)",
+   "kind": "metal-device",
+   "predicates": [
+    "metal:maxTotalThreadsPerThreadgroup",
+    "metal:threadExecutionWidth"
+   ],
+   "selected_when": "read once per kernel at every Metal resident build (attnShallowFits); a GPU that cannot run the group shape keeps the per-query-head attention kernel below attnFADepthFloor",
+   "files": [
+    "goinfer/backend/metal/internal/gpudev/metal.go",
+    "goinfer/backend/metal/attn_shallow.go"
+   ],
+   "our_machines": "the M1 Pro only, where the shape fits",
+   "last_executed": [
+    {
+     "machine": "MacBook Pro: M1 Pro, 16 GB unified memory, macOS (Darwin 25.6.0)",
+     "date": "2026-12-23",
+     "how": "native",
+     "goinfer": "96886dfb",
+     "aikit": "v1.57.0",
+     "gate": "metal: TestAttnShallow_selection and TestAttnShallow_pathsAgree (-tags goinfer_testhooks)"
+    }
+   ],
+   "notes": "The refusal has never run on a device: no GPU here lacks the shape."
+  },
+  {
    "id": "metal-unused-queries",
    "gate": "Metal device queries aikit/gpu exposes and goinfer does not call",
    "kind": "metal-device",
    "predicates": [
-    "metal:currentAllocatedSize",
-    "metal:threadExecutionWidth"
+    "metal:currentAllocatedSize"
    ],
-   "selected_when": "not reached from goinfer (aikit/gpu Device.CurrentAllocatedSize, Pipeline.ThreadExecutionWidth)",
+   "selected_when": "not reached from goinfer (aikit/gpu Device.CurrentAllocatedSize)",
    "files": [
     "aikit/gpu/metal.go"
    ],
    "our_machines": "n/a",
    "last_executed": [],
-   "notes": "Listed so a goinfer call to either is a census change, not a silent one."
+   "notes": "Listed so a goinfer call to it is a census change, not a silent one."
   },
   {
    "id": "metal-newer-gpus",
