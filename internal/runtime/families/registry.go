@@ -72,50 +72,51 @@ var Registry = map[string]Adapter{
 	// config departure is rope_scaling type "dynamic", which is exactly identity within the trained
 	// window (see rope.ParseScaling). So it is a registry ALIAS, not an adapter — the honest expression
 	// of "this is a llama". InternLM2 is NOT an alias: it renames every tensor and fuses qkv.
-	"internlm3":        llamaArchitecture,         // InternLM3 (llama-shaped; dynamic-NTK rope is in-window identity)
-	"internlm2":        internlm2Architecture,     // InternLM2 (llama math; renamed tensors + GROUPED fused wqkv, split at load)
-	"mistral":          mistralArchitecture,       // Llama + all-layer sliding-window attention
-	"mistral3":         ministral3Architecture,    // Ministral 3 (3B/8B/14B): Mistral GQA + YaRN + Llama4-style attention-temperature tuning on every layer, text_config extracted from the Mistral3ForConditionalGeneration VL wrapper
-	"ministral3":       ministral3Architecture,    // the nested text_config's own model_type (a plain, unwrapped Ministral3Config save carries this directly, not "mistral3")
-	"gpt2":             gpt2Architecture,          // GPT-2: LayerNorm, learned pos, non-gated GELU MLP, fused QKV
-	"gpt_bigcode":      gptBigCodeArchitecture,    // StarCoder 1 / SQLCoder: LayerNorm, learned pos, MQA fused c_attn (nn.Linear), non-gated GELU-tanh MLP
-	"starcoder2":       starcoder2Architecture,    // StarCoder2 (3B/7B/15B): LayerNorm, GQA, sliding window, QKV/O/MLP biases, non-gated GELU-tanh MLP
-	"qwen":             qwen1Architecture,         // Qwen 1 (1.8B–72B): RMSNorm, MHA fused c_attn+bias, NeoX RoPE, SwiGLU (w2 gate, w1 up, intermediate_size/2)
-	"cohere":           cohereArchitecture,        // Cohere / Command-R (+ Aya): bias-free LayerNorm + parallel attn/MLP block + logit_scale + GPT-J interleaved RoPE
-	"cohere2":          cohere2Architecture,       // Cohere2 / Command-R7B (+ Command-A): cohere1 stack + interleaved sliding-window + NoPE on the global layers, no QK-norm
-	"mixtral":          mixtralArchitecture,       // Llama + sparse MoE FFN (router + top-k experts)
-	"mellum":           mellumArchitecture,        // JetBrains Mellum2: MoE + sliding/full interleave + YaRN
-	"qwen3_5_moe":      qwen35Architecture,        // Qwen3.5/3.6-MoE: Gated DeltaNet (linear) + softmax hybrid + MoE
-	"qwen3_5_moe_text": qwen35Architecture,        // the text-only checkpoint's model_type
-	"qwen4_moe":        qwen4Architecture,         // Qwen4-MoE (e.g. Qwen4-35B-A3B): 4-stream gated residual, 3:1 Gated DeltaNet + QSA block-sparse attention, SparseMoE, and PLE n-gram layers
-	"qwen4_moe_text":   qwen4Architecture,         // the text-only Qwen4-MoE checkpoint's model_type
-	"qwen3_5":          qwen35DenseArchitecture,   // Qwen3.8 dense (Gated DeltaNet + softmax hybrid, plain SwiGLU FFN)
-	"sensenova_loop":   senseNovaLoopArchitecture, // SenseNova-Loop-9B: looped qwen3_5 core + 2/4-stream mHC residual mixer
-	"qwen3_5_text":     qwen35DenseArchitecture,   // the text_config's own model_type, for text-only checkpoints
-	"qwen3_next":       qwen3NextArchitecture,     // Qwen3-Next: same DeltaNet/softmax/MoE hybrid shape as qwen3_5_moe, but layer_types is COMPUTED (full_attention_interval) and partial_rotary_factor is a top-level field, not nested
-	"glm4_moe":         glm4moeArchitecture,       // GLM-4.5/4.6: DeepSeek-style MoE (sigmoid routing + bias) + dense prefix + QK-norm + partial RoPE
-	"minicpm5_moe":     minicpm5MoeArchitecture,   // MiniCPM5-15B-A2.5B: gated GQA (sigmoid output gate) + DeepSeek-style MoE + dense prefix
-	"laguna":           LagunaArchitecture,        // Laguna (poolside) XS-2.1 / XS.2 / M.1: sigmoid-routed MoE + shared expert + softplus attention output gating + per-layer query heads
-	"inkling2_loop":    inkling2Architecture,      // Inkling-2-Mini (thinkingmachines): attention-residual blocks, relative-bias attention with per-token sinks and short convolutions, SITU MoE, a core of layers visited three times; GGUF only
-	"flint":            flintArchitecture,         // Flint (Cognichip): hybrid sliding-window + NoPE full attention with per-head attention sinks + dense prefix + sigmoid-routed MoE + ungated shared expert
-	"spark2_5":         spark25Architecture,       // Spark-X2.5 (XHToken): fused QKV, sigmoid head-wise attention output gate, 1:3 full/sliding (512) with layer-dependent partial RoPE, gated exact-GELU MLP, plain sequential (non-parallel) block
-	"granitemoehybrid": graniteArchitecture,       // Granite-4.0-H: Mamba-2 + attention hybrid + MoE-on-every-layer + Granite multipliers
-	"granitemoe":       granitemoeArchitecture,    // Granite 3.0/3.1 MoE (1B/3B): GQA + routed SwiGLU MoE + Granite multipliers (no Mamba, no shared expert)
-	"granite":          graniteDenseArchitecture,  // Granite 4.2 (3B/8B/30B) dense: llama skeleton + Granite's four scalar multipliers
-	"lfm2":             lfm2Architecture,          // LFM2 / LFM2.5: gated short-conv + GQA hybrid (layer_types), tied head, per-head RMSNorm QK-norm
-	"lfm2_vl":          lfm2Architecture,          // LFM2-VL / LFM2.5-VL: the lfm2 decoder of an Lfm2VlForConditionalGeneration, text_config extracted; its SigLIP2 tower is multimodal/aikit's
-	"lfm3":             lfm3Architecture,          // LFM3: tri-hybrid (gated short-conv + sliding GQA + full GQA), head-wise sigmoid attn gate, zero-tail partial RoPE, sandwich norms
-	"lfm3_vl":          lfm3Architecture,          // LFM3-VL: the lfm3 text decoder extracted from Lfm3VlForConditionalGeneration
-	"nemotron_h":       NemotronHArchitecture,     // Nemotron-H: single-op-per-block hybrid (mamba | NoPE-attention | relu² MLP)
-	"deepseek_v2":      deepseekArchitecture,      // DeepSeek-V2 (MLA + DeepSeekMoE; softmax routing, V2-Lite has no q-LoRA)
-	"deepseek_v3":      deepseekArchitecture,      // DeepSeek-V3 (MLA + DeepSeekMoE; sigmoid + e_score_correction_bias group-limited routing)
-	"kimi_k2":          deepseekArchitecture,      // Kimi K2/K2.x (architectures=DeepseekV3ForCausalLM): MLA + DeepSeekMoE, "basically V3" — 64 heads / 384 experts, config scalars only
-	"bailing_hybrid":   bailingHybridArchitecture, // Ling 3.0 (inclusionAI): MLA (DeepSeek-shaped, reused) alternating with KDA (Kimi Delta Attention, per-channel-decay delta rule) every layer_group_size-th layer, over a DeepSeekMoE FFN
-	"phi3":             phi3Architecture,          // Phi-3 / Phi-4 dense: llama skeleton + fused qkv_proj / gate_up_proj (split at load) + partial rotary
-	"glm_ocr":          glmOcrArchitecture,        // GLM-OCR (zai-org, 0.9B document OCR) VL wrapper: the text decoder via the flattened text_config (top-level model_type wins)
-	"glm_ocr_text":     glmOcrArchitecture,        // GLM-OCR text decoder: Sandwich4 RMSNorm (names reversed vs Gemma's), fused gate_up_proj, explicit head_dim 128, pairwise m-RoPE [16,24,24], untied head, MTP layer skipped
-	"llama4_text":      llama4Architecture,        // Llama 4 (Scout/Maverick) text decoder: iRoPE (RoPE/NoPE interleave) + L2 QK-norm + attn-temp + dense/MoE interleave (top-1 sigmoid + shared)
-	"gpt_oss":          gptOssArchitecture,        // gpt-oss (20b/120b): sparse MoE + per-head attention sinks + clamped interleaved-SwiGLU + alternating sliding/full + YaRN (MXFP4 experts)
+	"internlm3":          llamaArchitecture,         // InternLM3 (llama-shaped; dynamic-NTK rope is in-window identity)
+	"internlm2":          internlm2Architecture,     // InternLM2 (llama math; renamed tensors + GROUPED fused wqkv, split at load)
+	"mistral":            mistralArchitecture,       // Llama + all-layer sliding-window attention
+	"mistral3":           ministral3Architecture,    // Ministral 3 (3B/8B/14B): Mistral GQA + YaRN + Llama4-style attention-temperature tuning on every layer, text_config extracted from the Mistral3ForConditionalGeneration VL wrapper
+	"ministral3":         ministral3Architecture,    // the nested text_config's own model_type (a plain, unwrapped Ministral3Config save carries this directly, not "mistral3")
+	"gpt2":               gpt2Architecture,          // GPT-2: LayerNorm, learned pos, non-gated GELU MLP, fused QKV
+	"gpt_bigcode":        gptBigCodeArchitecture,    // StarCoder 1 / SQLCoder: LayerNorm, learned pos, MQA fused c_attn (nn.Linear), non-gated GELU-tanh MLP
+	"starcoder2":         starcoder2Architecture,    // StarCoder2 (3B/7B/15B): LayerNorm, GQA, sliding window, QKV/O/MLP biases, non-gated GELU-tanh MLP
+	"qwen":               qwen1Architecture,         // Qwen 1 (1.8B–72B): RMSNorm, MHA fused c_attn+bias, NeoX RoPE, SwiGLU (w2 gate, w1 up, intermediate_size/2)
+	"cohere":             cohereArchitecture,        // Cohere / Command-R (+ Aya): bias-free LayerNorm + parallel attn/MLP block + logit_scale + GPT-J interleaved RoPE
+	"cohere2":            cohere2Architecture,       // Cohere2 / Command-R7B (+ Command-A): cohere1 stack + interleaved sliding-window + NoPE on the global layers, no QK-norm
+	"mixtral":            mixtralArchitecture,       // Llama + sparse MoE FFN (router + top-k experts)
+	"mellum":             mellumArchitecture,        // JetBrains Mellum2: MoE + sliding/full interleave + YaRN
+	"qwen3_5_moe":        qwen35Architecture,        // Qwen3.5/3.6-MoE: Gated DeltaNet (linear) + softmax hybrid + MoE
+	"qwen3_5_moe_text":   qwen35Architecture,        // the text-only checkpoint's model_type
+	"qwen4_moe":          qwen4Architecture,         // Qwen4-MoE (e.g. Qwen4-35B-A3B): 4-stream gated residual, 3:1 Gated DeltaNet + QSA block-sparse attention, SparseMoE, and PLE n-gram layers
+	"qwen4_moe_text":     qwen4Architecture,         // the text-only Qwen4-MoE checkpoint's model_type
+	"qwen3_5":            qwen35DenseArchitecture,   // Qwen3.8 dense (Gated DeltaNet + softmax hybrid, plain SwiGLU FFN)
+	"sensenova_loop":     senseNovaLoopArchitecture, // SenseNova-Loop-9B: looped qwen3_5 core + 2/4-stream mHC residual mixer
+	"qwen3_5_text":       qwen35DenseArchitecture,   // the text_config's own model_type, for text-only checkpoints
+	"qwen3_next":         qwen3NextArchitecture,     // Qwen3-Next: same DeltaNet/softmax/MoE hybrid shape as qwen3_5_moe, but layer_types is COMPUTED (full_attention_interval) and partial_rotary_factor is a top-level field, not nested
+	"glm4_moe":           glm4moeArchitecture,       // GLM-4.5/4.6: DeepSeek-style MoE (sigmoid routing + bias) + dense prefix + QK-norm + partial RoPE
+	"minicpm5_moe":       minicpm5MoeArchitecture,   // MiniCPM5-15B-A2.5B: gated GQA (sigmoid output gate) + DeepSeek-style MoE + dense prefix
+	"laguna":             LagunaArchitecture,        // Laguna (poolside) XS-2.1 / XS.2 / M.1: sigmoid-routed MoE + shared expert + softplus attention output gating + per-layer query heads
+	"inkling2_loop":      inkling2Architecture,      // Inkling-2-Mini (thinkingmachines): attention-residual blocks, relative-bias attention with per-token sinks and short convolutions, SITU MoE, a core of layers visited three times
+	"inkling2_loop_text": inkling2Architecture,      // standalone text_config form of inkling2_loop
+	"flint":              flintArchitecture,         // Flint (Cognichip): hybrid sliding-window + NoPE full attention with per-head attention sinks + dense prefix + sigmoid-routed MoE + ungated shared expert
+	"spark2_5":           spark25Architecture,       // Spark-X2.5 (XHToken): fused QKV, sigmoid head-wise attention output gate, 1:3 full/sliding (512) with layer-dependent partial RoPE, gated exact-GELU MLP, plain sequential (non-parallel) block
+	"granitemoehybrid":   graniteArchitecture,       // Granite-4.0-H: Mamba-2 + attention hybrid + MoE-on-every-layer + Granite multipliers
+	"granitemoe":         granitemoeArchitecture,    // Granite 3.0/3.1 MoE (1B/3B): GQA + routed SwiGLU MoE + Granite multipliers (no Mamba, no shared expert)
+	"granite":            graniteDenseArchitecture,  // Granite 4.2 (3B/8B/30B) dense: llama skeleton + Granite's four scalar multipliers
+	"lfm2":               lfm2Architecture,          // LFM2 / LFM2.5: gated short-conv + GQA hybrid (layer_types), tied head, per-head RMSNorm QK-norm
+	"lfm2_vl":            lfm2Architecture,          // LFM2-VL / LFM2.5-VL: the lfm2 decoder of an Lfm2VlForConditionalGeneration, text_config extracted; its SigLIP2 tower is multimodal/aikit's
+	"lfm3":               lfm3Architecture,          // LFM3: tri-hybrid (gated short-conv + sliding GQA + full GQA), head-wise sigmoid attn gate, zero-tail partial RoPE, sandwich norms
+	"lfm3_vl":            lfm3Architecture,          // LFM3-VL: the lfm3 text decoder extracted from Lfm3VlForConditionalGeneration
+	"nemotron_h":         NemotronHArchitecture,     // Nemotron-H: single-op-per-block hybrid (mamba | NoPE-attention | relu² MLP)
+	"deepseek_v2":        deepseekArchitecture,      // DeepSeek-V2 (MLA + DeepSeekMoE; softmax routing, V2-Lite has no q-LoRA)
+	"deepseek_v3":        deepseekArchitecture,      // DeepSeek-V3 (MLA + DeepSeekMoE; sigmoid + e_score_correction_bias group-limited routing)
+	"kimi_k2":            deepseekArchitecture,      // Kimi K2/K2.x (architectures=DeepseekV3ForCausalLM): MLA + DeepSeekMoE, "basically V3" — 64 heads / 384 experts, config scalars only
+	"bailing_hybrid":     bailingHybridArchitecture, // Ling 3.0 (inclusionAI): MLA (DeepSeek-shaped, reused) alternating with KDA (Kimi Delta Attention, per-channel-decay delta rule) every layer_group_size-th layer, over a DeepSeekMoE FFN
+	"phi3":               phi3Architecture,          // Phi-3 / Phi-4 dense: llama skeleton + fused qkv_proj / gate_up_proj (split at load) + partial rotary
+	"glm_ocr":            glmOcrArchitecture,        // GLM-OCR (zai-org, 0.9B document OCR) VL wrapper: the text decoder via the flattened text_config (top-level model_type wins)
+	"glm_ocr_text":       glmOcrArchitecture,        // GLM-OCR text decoder: Sandwich4 RMSNorm (names reversed vs Gemma's), fused gate_up_proj, explicit head_dim 128, pairwise m-RoPE [16,24,24], untied head, MTP layer skipped
+	"llama4_text":        llama4Architecture,        // Llama 4 (Scout/Maverick) text decoder: iRoPE (RoPE/NoPE interleave) + L2 QK-norm + attn-temp + dense/MoE interleave (top-1 sigmoid + shared)
+	"gpt_oss":            gptOssArchitecture,        // gpt-oss (20b/120b): sparse MoE + per-head attention sinks + clamped interleaved-SwiGLU + alternating sliding/full + YaRN (MXFP4 experts)
 }
 
 // Resolve picks the adapter for cfg.ModelType and builds the

@@ -9,10 +9,10 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 )
 
-// inkling2Architecture expresses Inkling 2 (thinkingmachines; inkling2 and inkling2_loop, read from llama.cpp's GGUF). It
-// has no RoPE (a relative-position bias carries positions), attention-residual blocks instead of one residual stream, and on
-// inkling2_loop a core of layers visited LoopPasses times. NumLayers counts those visits; each is one opInkling2 over its
-// physical layer's weights (Architecture.Inkling2).
+// inkling2Architecture expresses Inkling 2 (thinkingmachines; inkling2, inkling2_loop, and inkling2_loop_text, loaded from
+// safetensors or GGUF). It has no RoPE (a relative-position bias carries positions), attention-residual blocks instead of
+// one residual stream, and on inkling2_loop a core of layers visited LoopPasses times. NumLayers counts those visits; each
+// is one opInkling2 over its physical layer's weights (Architecture.Inkling2).
 func inkling2Architecture(cfg *Config) (*darch.Architecture, *archparts.TensorSchema, error) {
 	if err := cfg.ValidateInkling2(); err != nil {
 		return nil, nil, err
@@ -24,8 +24,10 @@ func inkling2Architecture(cfg *Config) (*darch.Architecture, *archparts.TensorSc
 		SituBeta: c.SituBeta, SituLinearBeta: c.SituLinearBeta, PaddedVocab: c.PaddedVocab,
 		LoopStart: c.LoopStart, LoopEnd: c.LoopEnd, LoopPasses: c.LoopPasses, GateRank: c.GateRank,
 	}
-	if cfg.ModelType == "inkling2" {
+	name := "inkling2_loop"
+	if cfg.ModelType == "inkling2" || cfg.ModelType == "inkling2_text" {
 		p.LoopPasses = 0
+		name = "inkling2"
 	}
 	if err := p.Validate(); err != nil {
 		return nil, nil, err
@@ -43,7 +45,7 @@ func inkling2Architecture(cfg *Config) (*darch.Architecture, *archparts.TensorSc
 		routedScale = 1
 	}
 	return &darch.Architecture{
-		Name:               cfg.ModelType,
+		Name:               name,
 		HiddenDim:          cfg.HiddenDim,
 		NumLayers:          len(visits),
 		NumHeads:           cfg.NumHeads,

@@ -150,7 +150,7 @@ func SafetensorsWeightBytes(names []string, shape func(name string) ([]int, bool
 			total += r.Int8 * float64(n)
 			continue
 		}
-		if F32PinnedTensorName(name) {
+		if F32PinnedTensorName(name) || inkling2SafetensorsF32Tensor(name) {
 			total += 4 * float64(n)
 			continue
 		}
@@ -177,6 +177,13 @@ func SafetensorsWeightBytes(names []string, shape func(name string) ([]int, bool
 				// MLX quantized (.weight U32 [..., out, in*bits/32]): 8 elements per U32 word at 4-bit, 4 at 8-bit.
 				n *= mlxPack
 			}
+		} else if (strings.HasSuffix(name, ".w13_weight") || strings.HasSuffix(name, ".w2_weight")) && have[name+"_amax"] {
+			// Inkling 2 native stacked NVFP4 (w13_weight / w2_weight U8 [E, out, in/2] paired with *_amax): 2 elements per packed byte.
+			// MXFP8 layers carry *_scale without *_amax and store 1 FP8 byte per element.
+			n *= nvfp4PackFactor
+		} else if (strings.HasSuffix(name, ".gate_up_proj") || strings.HasSuffix(name, ".down_proj")) && have[name+"_scale"] {
+			// Stacked NVFP4 experts (gate_up_proj / down_proj U8 [E, out, in/2] paired with *_scale): 2 elements per packed byte.
+			n *= nvfp4PackFactor
 		}
 		if embeddingTensorName(name) {
 			total += r.Embedding * float64(n)
@@ -256,7 +263,12 @@ func visionTowerTensorName(name string) bool {
 // gptqAWQAuxSuffix reports whether name is a GPTQ/AWQ/NVFP4/FP8/MXFP4/MLX auxiliary tensor that is consumed during the one-time
 // reconstruct-then-requantize step and never kept resident: pricing it as a weight matrix would double-count storage the load discards.
 func gptqAWQAuxSuffix(name string) bool {
-	for _, s := range []string{".qzeros", ".g_idx", ".scales", ".biases", ".weight_scale", ".weight_scale_2", ".weight_offset", ".input_scale", ".weight_scale_inv", "_scales"} {
+	for _, s := range []string{
+		".qzeros", ".g_idx", ".scales", ".biases",
+		".weight_scale", ".weight_scale_2", ".weight_offset", ".input_scale", ".weight_scale_inv",
+		"_scales", "_weight_scale", "_weight_amax", "_weight_outer_scale_denominator",
+		"_proj_scale", "_proj_scale_2",
+	} {
 		if strings.HasSuffix(name, s) {
 			return true
 		}
@@ -281,7 +293,7 @@ func embeddingTensorName(name string) bool {
 	if name == "output.weight" { // InternLM2's LM head
 		return true
 	}
-	for _, s := range []string{"embed_tokens.weight", "lm_head.weight", "tok_embeddings.weight", "wte.weight", "word_embeddings.weight", "embed_in.weight", "embed_out.weight"} {
+	for _, s := range []string{"embed_tokens.weight", "lm_head.weight", "tok_embeddings.weight", "wte.weight", "word_embeddings.weight", "embed_in.weight", "embed_out.weight", "embed.weight", "unembed.weight"} {
 		if name == s || strings.HasSuffix(name, "."+s) {
 			return true
 		}
@@ -320,6 +332,27 @@ func inkling2F32Tensor(name string) bool {
 	for _, s := range []string{"_conv.weight", "_clip.weight", "attn_rel_bias.weight", "_res_query.weight", "loop_msg_query.weight",
 		"_ctrl_down.weight", "_ctrl_gain.weight", "_ctrl_forget.weight"} {
 		if strings.HasSuffix(name, s) {
+			return true
+		}
+	}
+	return false
+}
+
+// inkling2SafetensorsF32Tensor reports whether an Inkling 2 safetensors tensor of two or more dimensions stays f32 on load
+// (short-conv taps, L2 clip scales, relative-bias profiles, attention-residual and message queries, and loop controllers),
+// covering both the HF transformers layout and Thinking Machines' model.llm.* layout.
+func inkling2SafetensorsF32Tensor(name string) bool {
+	for _, s := range []string{
+		"sconv.conv1d.weight", "sconv.static_weight", "sconv.static_w",
+		"k_sconv.weight", "v_sconv.weight", "attn_sconv.weight", "mlp_sconv.weight",
+		"post_attention_convolution.conv1d.weight", "post_mlp_convolution.conv1d.weight",
+		"q_proj.norm.scale", "relative_position_bias.norm.scale", "relative_position_bias.proj",
+		"q_l2_clip.scale", "rel_l2_clip.scale", "rel_logits_proj.proj",
+		"attention_input.query", "message_input.query",
+		"attn_res.attn_queries.", "middle_cycle_cross_pass_",
+		"_message_gate.", ".controllers.",
+	} {
+		if strings.Contains(name, s) {
 			return true
 		}
 	}
