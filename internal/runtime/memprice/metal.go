@@ -155,8 +155,13 @@ func MetalQ4KRuns(group []*linalg.WeightMat, kquantKind func(*linalg.WeightMat) 
 	return runs
 }
 
-// metalQ4KRunUniforms returns the segment count (one uN uniform each) and native FP4 segment count (one uScale
-// uniform each) for a fused projection group on Metal's q4k lane, splitting consecutive NVFP4/MXFP4 parts whose
+// isMetalNativeDenseKind reports whether k has a Metal dense native low-bit GEMV kernel (all twelve GGML low-bit kinds).
+func isMetalNativeDenseKind(k linalg.Kind) bool {
+	return linalg.IsGGMLKind(k)
+}
+
+// metalQ4KRunUniforms returns the segment count (one uN uniform each) and native low-bit segment count (one uScale
+// uniform each) for a fused projection group on Metal's q4k lane, splitting consecutive native low-bit parts whose
 // scalar outScales differ.
 func metalQ4KRunUniforms(group []*linalg.WeightMat, kquantKind func(*linalg.WeightMat) string) (runs, scales int) {
 	kindOf := func(wm *linalg.WeightMat) string {
@@ -165,10 +170,9 @@ func metalQ4KRunUniforms(group []*linalg.WeightMat, kquantKind func(*linalg.Weig
 			return "q4k"
 		case linalg.KindQ8_0:
 			return "q8_0"
-		case linalg.KindNVFP4:
-			return "nvfp4"
-		case linalg.KindMXFP4:
-			return "mxfp4"
+		}
+		if isMetalNativeDenseKind(wm.Kind()) {
+			return string(wm.Kind())
 		}
 		if kquantKind != nil {
 			if k := kquantKind(wm); k != "" {
@@ -184,14 +188,15 @@ func metalQ4KRunUniforms(group []*linalg.WeightMat, kquantKind func(*linalg.Weig
 			continue
 		}
 		k := kindOf(wm)
+		isNative := isMetalNativeDenseKind(linalg.Kind(k))
 		sc := float32(1)
-		if k == "nvfp4" || k == "mxfp4" {
+		if isNative {
 			_, _, sc, _ = wm.GGML()
 		}
-		same := runs > 0 && k == prev && ((k != "nvfp4" && k != "mxfp4") || sc == prevScale)
+		same := runs > 0 && k == prev && (!isNative || sc == prevScale)
 		if !same {
 			runs++
-			if k == "nvfp4" || k == "mxfp4" {
+			if isNative {
 				scales++
 			}
 			prev, prevScale = k, sc
@@ -200,7 +205,8 @@ func metalQ4KRunUniforms(group []*linalg.WeightMat, kquantKind func(*linalg.Weig
 	return runs, scales
 }
 
-// metalHasNativeDenseProj reports whether any dense body projection in w carries native Q8_0, NVFP4, or MXFP4 blocks.
+// metalHasNativeDenseProj reports whether any dense body projection in w carries native Q8_0 or Metal-supported
+// low-bit GGML blocks.
 func metalHasNativeDenseProj(w *darch.Weights) bool {
 	if w == nil {
 		return false
@@ -208,8 +214,8 @@ func metalHasNativeDenseProj(w *darch.Weights) bool {
 	for l := range w.Layers {
 		lw := &w.Layers[l]
 		for _, wm := range []*linalg.WeightMat{&lw.QProj, &lw.KProj, &lw.VProj, &lw.OProj, &lw.GateProj, &lw.UpProj, &lw.DownProj} {
-			switch wm.Kind() {
-			case linalg.KindQ8_0, linalg.KindNVFP4, linalg.KindMXFP4:
+			k := wm.Kind()
+			if k == linalg.KindQ8_0 || isMetalNativeDenseKind(k) {
 				return true
 			}
 		}

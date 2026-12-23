@@ -788,7 +788,8 @@
   {
     "name": "inkling2_loop",
     "model_types": [
-      "inkling2_loop"
+      "inkling2_loop",
+      "inkling2_loop_text"
     ],
     "display_name": "Inkling 2 Mini",
     "description": "thinkingmachines Inkling-2-Mini (26B-A1.8B): attention-residual blocks, relative-bias attention with per-token sinks and short convolutions, sigmoid-routed SITU MoE, a core of layers run three passes; resident on CUDA and Metal",
@@ -805,7 +806,7 @@
     "norm": "RMSNorm, pre-norm",
     "activation": "SITU (gated)",
     "tied_lm_head": false,
-    "loaders": "GGUF",
+    "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
     "parity": "layer-slice 100.0%/0.99853"

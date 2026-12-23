@@ -14,7 +14,7 @@ func (c *Context) ensureQKNorm() error {
 	if c.qkNormPipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "qkNorm", WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.QkNormWGSL},
 	})
 	if err != nil {
@@ -36,7 +36,7 @@ func (c *Context) ensureVNorm() error {
 	if c.vNormPipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "vNorm", WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.VNormWGSL},
 	})
 	if err != nil {
@@ -58,7 +58,7 @@ func (c *Context) ensureScaleVec() error {
 	if c.scaleVecPipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "scaleVec", WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.ScaleVecWGSL},
 	})
 	if err != nil {

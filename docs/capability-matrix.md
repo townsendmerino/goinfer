@@ -195,7 +195,7 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 | Helium 1 | `helium` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | yes | full-oracle 100.0%/1.00000 |
 | Hunyuan-V1 Dense | `hunyuan_v1_dense` | dense | none | yes | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
 | Hunyuan-V1 MoE | `hunyuan_v1_moe` | sparse +shared | none | yes | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | yes | layer-slice 100.0%/1.00000 |
-| Inkling 2 Mini | `inkling2_loop` | sparse, no-shared | interleave | no | none | RMSNorm, pre-norm | SITU (gated) | no | GGUF | text | yes | layer-slice 100.0%/0.99853 |
+| Inkling 2 Mini | `inkling2_loop`, `inkling2_loop_text` | sparse, no-shared | interleave | no | none | RMSNorm, pre-norm | SITU (gated) | no | safetensors, GGUF | text | yes | layer-slice 100.0%/0.99853 |
 | InternLM2 | `internlm2` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | yes | full-oracle 100.0%/1.00000 |
 | LFM2.5 | `lfm2`, `lfm2_vl` | dense | none | yes | full | RMSNorm, pre-norm | SwiGLU | yes | safetensors | text (+ vision tower) | yes | full-oracle 100.0%/1.00000 |
 | LFM3 | `lfm3`, `lfm3_vl` | dense | interleave | yes | partial | RMSNorm, sandwich | SwiGLU | yes | safetensors | text | yes | full-oracle 100.0%/1.00000 |

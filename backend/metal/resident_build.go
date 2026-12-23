@@ -309,9 +309,6 @@ func (b *residentBuild) selectLanes() error {
 	if r.w8Attn {
 		r.decodeLaneW4F16 = false // the f16 lane reads int4 attention weights
 	}
-	if why := unsupportedNativeDenseProj(m); why != "" {
-		return fmt.Errorf("native dense projection %s has no Metal kernel (Metal supports NVFP4 and MXFP4 dense blocks only)", why)
-	}
 	if why := f32Projection(m); why != "" {
 		// An f32 load reaches here only when f32 was asked for; this backend runs int4 or int8 weights and does not
 		// quantize them behind the request. A clear decline instead of
@@ -363,7 +360,7 @@ func (b *residentBuild) selectLanes() error {
 	r.ksd7Old = ksd7OldDequantForTest
 	r.prefillOK = len(missing) == 0 && !m.HasPerLayerGeometry() &&
 		!(r.moe != nil && r.moe.paged) && dnetOK && !r.kvF32 &&
-		!hasNativeFP4Proj(m) &&
+		!hasNativeGGMLProj(m) &&
 		!r.attnSink && // gpt-oss's sink and clamped, biased SwiGLU are in no prefill kernel; explicit, so a feature-map edit cannot admit it
 		m.Weights().Arch.Llama4 == nil && // Llama 4 runs sequential Metal decode (post-RoPE QKL2, NoPE AttnTemp, chunked attn, input-scaled MoE)
 		prefillStepsDecline(m.Program()) == "" // a step with no batched block: MLA's latent attention, Gemma 4's MoE block

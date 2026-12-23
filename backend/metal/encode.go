@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/townsendmerino/aikit/v2/linalg"
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
@@ -47,9 +48,9 @@ func qmvGrid(rows, rowsPerTG, tg int) int {
 type q4kState struct {
 	q4kLane                                                    bool
 	pQ4K, pQ4KResid, pQ4KBias, pW8F32, pW8F32Resid, pW8F32Bias Pipeline
-	pQ5K, pQ6K, pQ8_0                                          [3]Pipeline // native Q5_K, Q6_K, and Q8_0 GEMVs: plain, residual, bias
-	pNVFP4, pMXFP4                                             [3]Pipeline // native dense NVFP4 and MXFP4 GEMVs: plain, residual, bias
-	nativeTabs                                                 Buffer      // shared nativetab.Blob() for dense NVFP4/MXFP4
+	pQ5K, pQ6K, pQ8_0                                          [3]Pipeline                 // native Q5_K, Q6_K, and Q8_0 GEMVs: plain, residual, bias
+	pNativeDense                                               map[linalg.Kind][3]Pipeline // native dense low-bit GEMVs: plain, residual, bias
+	nativeTabs                                                 Buffer                      // shared nativetab.MetalBlob() for dense native low-bit kernels
 	q4kR, w8F32R                                               int
 	pRmsF32Out, pSwF32                                         Pipeline
 	axF32, swF32                                               Buffer
@@ -207,12 +208,13 @@ func (r *resident) q4kBlockPipes(kind string) ([3]Pipeline, int, bool) {
 }
 
 // q4kGemv dispatches one q4k-lane projection over the f32 activation ax (K = uK), one dispatch per segment into its
-// rows of out: block GEMVs for Q4_K/Q5_K/Q6_K/Q8_0, native dense GEMVs for NVFP4/MXFP4, and gemv_w8_f32_rows for int8 rows
-// with per-row scales. resid accumulates into out; a non-empty bias is added per row (resid and bias are never both set).
+// rows of out: block GEMVs for Q4_K/Q5_K/Q6_K/Q8_0, native dense GEMVs for Metal's native low-bit kinds, and
+// gemv_w8_f32_rows for int8 rows with per-row scales. resid accumulates into out; a non-empty bias is added per row
+// (resid and bias are never both set).
 func (r *resident) q4kGemv(e *Encoder, segs []q4kSeg, resid bool, bias, ax, out, uK Buffer) {
 	for _, sg := range segs {
 		o := out.Add(sg.off * 4)
-		if sg.kind == "nvfp4" || sg.kind == "mxfp4" {
+		if isNativeDenseSegKind(sg.kind) {
 			r.q4kNativeDenseDispatch(e, sg, resid, bias, ax, o, uK)
 			continue
 		}

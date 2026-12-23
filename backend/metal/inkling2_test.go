@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/townsendmerino/aikit/v2/linalg"
@@ -702,27 +701,15 @@ func TestNativeExperts_unsupportedKindsDeclineCleanly(t *testing.T) {
 	}
 }
 
-// TestNativeDense_unsupportedKindsDeclineCleanly verifies that unsupportedNativeDenseProj flags every
-// native GGUF kind without a Metal dense kernel (including IQ1_M, IQ3_XXS, IQ3_S, IQ4_NL, IQ4_XS)
-// while passing NVFP4 and MXFP4.
-func TestNativeDense_unsupportedKindsDeclineCleanly(t *testing.T) {
-	unsupported := []linalg.Kind{
-		linalg.KindQ2_0, linalg.KindIQ1S, linalg.KindIQ1M,
+// TestNativeDense_supportedKindsAdmitted verifies that unsupportedNativeDenseProj accepts all twelve
+// nativetab.MetalKernels native GGUF kinds cleanly.
+func TestNativeDense_supportedKindsAdmitted(t *testing.T) {
+	supported := []linalg.Kind{
+		linalg.KindQ2_0, linalg.KindMXFP4, linalg.KindNVFP4, linalg.KindIQ1S, linalg.KindIQ1M,
 		linalg.KindIQ2XXS, linalg.KindIQ2XS, linalg.KindIQ2S,
 		linalg.KindIQ3XXS, linalg.KindIQ3S, linalg.KindIQ4NL, linalg.KindIQ4XS,
 	}
-	for _, kind := range unsupported {
-		m := stubNativeWeightsModel{
-			w: &darch.Weights{
-				Layers: []darch.LayerWeights{{QProj: wrapTestGGMLMat(t, kind, 4, 256)}},
-			},
-		}
-		why := unsupportedNativeDenseProj(m)
-		if !strings.Contains(why, string(kind)) {
-			t.Errorf("unsupportedNativeDenseProj(%s) = %q, want kind named", kind, why)
-		}
-	}
-	for _, kind := range []linalg.Kind{linalg.KindNVFP4, linalg.KindMXFP4} {
+	for _, kind := range supported {
 		m := stubNativeWeightsModel{
 			w: &darch.Weights{
 				Layers: []darch.LayerWeights{{QProj: wrapTestGGMLMat(t, kind, 4, 256)}},

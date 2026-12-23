@@ -440,12 +440,12 @@ func (s decodeShape) layerUniforms(l *scratchList, r *resident) {
 		u32(&g.uQtotal, uint32(g.nH*g.half))
 		u32(&g.uKtotal, uint32(g.nKV*g.half))
 	}
-	for l := range r.layers { // the q4k lane's segments: each one's row count (and outScale for native NVFP4/MXFP4)
+	for l := range r.layers { // the q4k lane's segments: each one's row count (and outScale for native low-bit kinds)
 		L := &r.layers[l]
 		for _, segs := range [][]q4kSeg{L.qkvSegs, L.oSegs, L.guSegs, L.dSegs} {
 			for i := range segs {
 				u32(&segs[i].uN, uint32(segs[i].rows))
-				if segs[i].kind == "nvfp4" || segs[i].kind == "mxfp4" {
+				if isNativeDenseSegKind(segs[i].kind) {
 					f32Of(&segs[i].uScale, segs[i].outScale)
 				}
 			}

@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/testgate"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -145,12 +146,16 @@ func TestResolveCtxCapFit_shortcuts(t *testing.T) {
 	}
 }
 
-// TestResolveCtxCapFit_agreesWithCheckKVFits is M-12 and M-22's gate (docs/audit-2026-09-10.md), on a real device:
-// resolveCtxCapFit's PLANNING-time choice must pass checkKVFits' BUILD-time check (Plan must reserve the same margin
-// checkKVFits requires, or an INTERIOR choice, neither ceiling nor floor, fails almost every time). A real card usually has
-// far more free VRAM than testdata/llama-tiny plus 8192 positions need, so the default candidate hits the CEILING branch
-// (fits outright), which cannot show the finding. ExtraResidentBytes forces the INTERIOR branch deterministically: computed
-// from a real free-bytes probe so the remaining budget lands the candidate between the floor and the ceiling.
+// TestResolveCtxCapFit_agreesWithCheckKVFits is M-12 and M-22's gate (docs/audit-2026-09-10.md):
+// checkKVFits' BUILD-time check must keep resolveCtxCapFit's PLANNING-time choice, neither refusing nor trimming it. Plan
+// must reserve the same margin checkKVFits requires, or an INTERIOR choice, neither ceiling nor floor, overshoots almost
+// every time; checkKVFits trims an unpinned context that does, so its error alone does not show the finding. A real card
+// usually has far more free VRAM than testdata/llama-tiny plus fitDefaultCtx positions need, so the default candidate hits
+// the CEILING branch (fits outright), which cannot show it either. ExtraResidentBytes forces the INTERIOR branch.
+//
+// Both sides are handed one fixed free figure, so the test needs no device and nothing else on a card can move the budget
+// between the two. What it does not see is the two live probes themselves (liveCtxFree, cudaFreeVRAM): a device load that
+// plans its context reads both, and only ksh6cMarginPriced's opt-in tests hold the planned context to the built one there.
 //
 // Run with and without an ADDITIONAL simulated companion K/V rate (M-22) on that forced interior scenario:
 // resolveCtxCapFit prices the rate against its own candidate (never smaller than what it eventually picks), and the real
@@ -158,11 +163,8 @@ func TestResolveCtxCapFit_shortcuts(t *testing.T) {
 // companion rate (40960 B/position) is the audit's own real number: a 5-layer DFlash trunk's K/V, "5 x 8192 x 1024 x 8 B
 // ~ 335 MB" for an 8192-position target.
 func TestResolveCtxCapFit_agreesWithCheckKVFits(t *testing.T) {
-	dev, err := CreateSystemDefaultDevice()
-	if err != nil {
-		t.Skipf("no cuda device: %v", err)
-	}
-	defer dev.ReleaseObjects()
+	const free = int64(8 << 30) // the figure both sides read: an 8 GiB card with nothing on it
+	testgate.SetForTest(t, &cudaFreeVRAM, func(*cudaResident) (uint64, error) { return uint64(free), nil })
 
 	// First load: no extra, just to read this fixture's own DenseBytes/geometry — needed to compute
 	// an ExtraResidentBytes value that lands the interior branch, which can only be set at Load.
@@ -179,18 +181,12 @@ func TestResolveCtxCapFit_agreesWithCheckKVFits(t *testing.T) {
 	dense := probe.ResidentDenseWeightBytes() + probe.PlanSlack("cuda") // the weights and the driver's charge over them: what Plan prices
 	probe.Close()
 
-	free, ok := decoder.FreeBytesFor("cuda")
-	if !ok {
-		t.Skip("no cuda free-bytes probe available")
-	}
 	// Target the interior of (cudaCtxCapDefault, fitDefaultCtx]: an ExtraResidentBytes big enough that, with the SAME margin
 	// resolveCtxCapFit itself subtracts before calling Plan, dense+kv(fitDefaultCtx)+extra does NOT fit but
 	// dense+kv(targetCtx)+extra does, forcing chooseCtx's budget branch instead of its "fits outright" shortcut. Computed
 	// against the MARGINED budget on purpose: llama-tiny's perPos is tiny next to the margin (testCtxMargin), so a term sized
 	// against raw free would leave the margin subtraction nothing to bite on and land the floor. A planner without that
-	// internal margin subtraction lands at the ceiling (fitDefaultCtx) instead: still a checkable planning-vs-build
-	// disagreement (the checkKVFits assertion below), but not "interior" in that arm, so both arms are logged, not asserted
-	// on.
+	// internal margin subtraction lands at the ceiling (fitDefaultCtx) instead, which checkKVFits trims below.
 	const targetCtx = 6000
 	if targetCtx <= cudaCtxCapDefault || targetCtx >= fitDefaultCtx {
 		t.Fatalf("test bug: targetCtx %d must sit strictly inside (%d, %d)", targetCtx, cudaCtxCapDefault, fitDefaultCtx)
@@ -210,8 +206,7 @@ func TestResolveCtxCapFit_agreesWithCheckKVFits(t *testing.T) {
 			// no-companion case would over-constrain the companion one.
 			forcedExtra := free - testCtxMargin - dense - perPos*targetCtx - c.kvPerPosition*fitDefaultCtx
 			if forcedExtra <= 0 {
-				t.Skipf("this box's free VRAM (%d bytes) is too small relative to llama-tiny's dense "+
-					"weights (%d bytes) to construct a positive forcing term — nothing to check here", free, dense)
+				t.Fatalf("test bug: %d bytes free leave no positive forcing term beside llama-tiny's %d bytes of dense weights", free, dense)
 			}
 			m, err := decoder.Load("../../testdata/llama-tiny", decoder.Options{
 				Quant:                      "int4",
@@ -224,26 +219,33 @@ func TestResolveCtxCapFit_agreesWithCheckKVFits(t *testing.T) {
 			defer m.Close()
 
 			// Unpinned, modelCtx large enough that fitDefaultCtx itself is the real candidate.
-			ctx, margin := resolveCtxCapFit(m, 0, 1<<20, 1, fixedMargin(testCtxMargin))
+			ctx, margin := resolveCtxCapFitFree(m, 0, 1<<20, 1, fixedMargin(testCtxMargin), 0, func() (int64, bool) { return free, true })
 			if ctx <= cudaCtxCapDefault {
 				t.Fatalf("resolveCtxCapFit did not improve on the historical default (got %d) — the "+
 					"forcing term left no room at all; this test's own arithmetic needs adjusting, not "+
 					"a sign the fix is broken", ctx)
+			}
+			if ctx >= fitDefaultCtx {
+				t.Errorf("resolveCtxCapFit chose the ceiling (%d) where the budget holds about %d positions: either the plan "+
+					"counts less than the build reserves, or this case no longer forces an interior choice", ctx, targetCtx)
 			}
 			t.Logf("chosen ctx=%d (floor %d, forced-interior target %d, ceiling %d)", ctx, cudaCtxCapDefault, targetCtx, fitDefaultCtx)
 
 			// The SAME extraBytes arithmetic the real build uses (cuda/backend.go): priced at the
 			// FINAL ctx this test just got back, not the candidate resolveCtxCapFit tried internally.
 			r := &cudaResident{
-				dev:            dev,
 				ctxCap:         ctx,
 				layers:         layers,
 				extraBytes:     m.ExtraResidentBytes() + m.ExtraResidentKVPerPosition()*int64(ctx),
 				ctxMarginBytes: margin,
 			}
 			if err := r.checkKVFits(); err != nil {
-				t.Errorf("resolveCtxCapFit chose an INTERIOR ctx=%d, but checkKVFits refuses it at the "+
+				t.Errorf("resolveCtxCapFit chose ctx=%d, but checkKVFits refuses it at the "+
 					"real build (M-12/M-22, docs/audit-2026-09-10.md): %v", ctx, err)
+			}
+			if r.ctxCap != ctx {
+				t.Errorf("resolveCtxCapFit chose ctx=%d, but checkKVFits trims it to %d at the real build: the plan reserves "+
+					"less than the build does (M-12/M-22, docs/audit-2026-09-10.md)", ctx, r.ctxCap)
 			}
 		})
 	}

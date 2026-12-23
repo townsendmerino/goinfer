@@ -103,7 +103,7 @@ func (c *Context) ensureQuantize() error {
 	if err != nil {
 		return err
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label:      "quantizeRowsInt8",
 		WGSLSource: &wgpu.ShaderSourceWGSL{Code: code},
 	})

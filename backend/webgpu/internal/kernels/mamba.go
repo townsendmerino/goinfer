@@ -27,7 +27,7 @@ func (c *Context) ensureMambaConv() error {
 	if c.mambaConvPipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "mambaConv", WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.MambaConvShaderWGSL},
 	})
 	if err != nil {
@@ -49,7 +49,7 @@ func (c *Context) ensureMambaGNorm() error {
 	if c.mambaGNormPipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "mambaGNorm", WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.MambaGNormShaderWGSL},
 	})
 	if err != nil {
@@ -71,7 +71,7 @@ func (c *Context) ensureMambaSSM() error {
 	if c.mambaSSMPipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "mambaSSM", WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.MambaSSMShaderWGSL},
 	})
 	if err != nil {

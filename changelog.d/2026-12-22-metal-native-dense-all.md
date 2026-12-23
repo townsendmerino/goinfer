@@ -1,0 +1,1 @@
+- Metal `--native-dense` now runs all twelve native low-bit GGUF formats (`Q2_0`, `MXFP4`, `NVFP4`, `IQ1_S`, `IQ1_M`, `IQ2_XXS`, `IQ2_XS`, `IQ2_S`, `IQ3_XXS`, `IQ3_S`, `IQ4_NL`, `IQ4_XS`) natively on GPU with zero-copy `MAP_SHARED` aliasing and mixed-format layer support.

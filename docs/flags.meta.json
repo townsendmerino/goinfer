@@ -134,7 +134,7 @@
    "name": "native-dense",
    "group": "Memory and swap safety",
    "type": "bool",
-   "summary": "Keep a GGUF's low-bit dense projections (`Q2_0`, `MXFP4`, `NVFP4`, `IQ1_*`–`IQ4_*`) as stored blocks mapped in place instead of re-quantizing to `--quant`. CPU supports all twelve; Metal runs `NVFP4` (with `.scale`) and `MXFP4` on GPU and declines the rest to CPU. CUDA and WebGPU refuse it."
+   "summary": "Keep a GGUF's low-bit dense projections (`Q2_0`, `MXFP4`, `NVFP4`, `IQ1_*`–`IQ4_*`) as stored blocks mapped in place instead of re-quantizing to `--quant`. CPU and Metal support all twelve (including NVFP4 `.scale`). CUDA and WebGPU refuse it."
   },
   {
    "name": "native-experts",

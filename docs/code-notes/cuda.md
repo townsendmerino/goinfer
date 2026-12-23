@@ -5316,6 +5316,27 @@ skips with the numbers. GOINFER_CUDA_KVSLOTS_MODEL runs it on a real checkpoint 
 against ~0.46 GB per slot).
 ```
 
+Rewritten on 2026-12-22: the text above describes the earlier form, which took both figures from the card's free VRAM
+(`MemInfo`) at the build's first `cudaFreeVRAM` read, and failed on `main` in two ways. The pricing it checks was right.
+Readings: RTX 2070 SUPER (8 GB), driver 620.70.06, `testdata/llama-tiny` int4, commit 5dde23a24 unless said.
+
+- **Alone, it calibrated on another model.** The process's first load at a precision runs the startup self-test, whose own
+  small builds read the stub first. The calibration kept the first self-test model's margin and slot (190,793,728 B and
+  393,256 B) where llama-tiny's at context 4096 are 216,186,880 B and 4,260,352 B, so the fictional figure was too small
+  for even one slot and the build declined. A warm-up load now runs the self-test before the stub is armed.
+- **Beside other test processes, it granted 3 slots.** A suite run in shards (7c907d96e) read 8 MiB before the KV in the
+  calibration and 2 MiB in the second build, more than a slot apart. `MemInfo` is device-wide and moves in the driver's
+  2 MiB pages: the same build reads as 4 MiB on a quiet card, every time, where the ledger charges 172,116 B. The other shards
+  are the likely cause of the difference; that was not reproduced. The stub now counts the ledger's bytes, which only this
+  build moves.
+
+The pre-KV figure came from the read under test, so a read that came too early moved the calibration with it. A planted early
+read did turn the earlier form red, but by a refusal, not by the extra slot: its stub priced the pools of layers not built yet.
+The figure is now taken when the KV pools are done (`kvPoolsDoneForTest`).
+
+On the ledger's bytes llama-tiny's weights (104,704 B) are far below half a slot at context 4096, so the context is pinned to
+two KV blocks.
+
 ## TestResidentDenseBytes_matchesCUDADevice
 
 Moved from `backend/cuda/kv_slots_test.go` (the comment above `TestResidentDenseBytes_matchesCUDADevice`) on 2026-10-09.
@@ -5330,6 +5351,17 @@ scratch. Before the fix the untied 7B was priced with its ~520 MB host-side embe
 on the device (docs/measurements/concurrency-mc1-cuda-2026-09-27.md), so the first bound failed. GOINFER_HEAVY_TESTS
 adds the 7B, the one untied model here.
 ```
+
+Changed on 2026-12-22: the device figure is now the growth of this process's own device memory (`processVRAM`, the driver's
+per-process table), not the fall in free VRAM. Free VRAM is device-wide, so the test failed whenever the suite ran as several
+processes on one card. Readings on an RTX 2070 SUPER (8 GB), driver 620.70.06, int4, `main` at 78c00a7dc:
+
+- On a quiet card the two readings are equal to the MB: 4, 328 and 932 MB for llama-tiny and the Qwen2.5-Coder 0.5B and 1.5B.
+- Beside a process that loads the 0.5B and 1.5B in a loop, the free-VRAM form failed 3 runs of 3 (it read 1362 MB for the 0.5B
+  and -102 MB for the 1.5B). The per-process form read 4, 328 and 932 MB in 3 of 3.
+
+The bounds are unchanged. The 0.5B and 1.5B files are untied too (they ship their own output matrix), so pricing the host-side
+embedding turns the test red on both without the 7B: 454 against 328 MB, and 1151 against 932 MB.
 
 ## TestResidentDenseBytes_matchesCUDADevice.slack
 
@@ -6930,6 +6962,16 @@ room for, landing it at the ceiling (fitDefaultCtx) instead — still a real, ch
 disagreement between planning and build time (see the checkKVFits assertion below), just not
 "interior" in that one arm. Both arms are logged, not asserted on, for exactly that reason.
 ```
+
+Changed on 2026-12-22, for two reasons. Readings on an RTX 2070 SUPER (8 GB), driver 620.70.06, `main` at 78c00a7dc.
+
+- **It read the card's free VRAM three times** (the forcing term, the plan, checkKVFits), and other processes moved it in
+  between. Beside a process loading models in a loop it chose 4096, 5952 or 16384. The plan and checkKVFits are now handed
+  one fixed figure, so the test needs no device and runs in CI.
+- **It could no longer fail for M-12 or M-22.** checkKVFits has since learned to trim an unpinned context instead of refusing
+  it (checkKVFits.trim). With the plan's margin removed, or the companion's rate left out of the plan, the plan chose 16384,
+  checkKVFits trimmed it to 8000 and returned no error, and the test passed. It now also requires that checkKVFits keeps the
+  planned context, and that the choice is below the ceiling.
 
 ## TestGemma3ResidentReal_imageBlockAtomicity
 

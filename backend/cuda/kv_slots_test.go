@@ -16,6 +16,7 @@ import (
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/internal/cost"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
+	"github.com/townsendmerino/goinfer/internal/testgate"
 
 	"cmp"
 	"compress/gzip"
@@ -180,19 +181,15 @@ func TestCUDAKVSlots_graphs(t *testing.T) {
 	kvSlotsScenario(t, dir, decoder.Options{Quant: "int4"}, 8, 0)
 }
 
-// kvSlotsProbe is one armed cudaFreeVRAM stub of TestCUDAKVSlots_pricedAgainstWhatIsLeft: it reports live minus
-// the real bytes the device has allocated since it was armed (or the real free figure, live == 0), and records what
-// it saw at the build's first read, checkKVFits'. A later read (the prefill width, after the KV) is answered the same
-// way and recorded only in calls.
-type kvSlotsProbe struct {
-	free0   uint64   // the real free VRAM when the probe was armed
-	live    int64    // the fictional free figure the probe falls from; 0: report the real one
-	sawNeed int64    // one slot's KV at the probed resident's context, as the pools charge it
-	sawKV   [4]int64 // the pools' charged bytes for 0..3 slots at that context
-	sawRes  int64    // the build's context margin
-	sawDrop int64    // real bytes allocated between arming and the probe call
-	sawFree int64    // what the probe returned
-	calls   int
+// kvSlotsBuild is what one build of TestCUDAKVSlots_pricedAgainstWhatIsLeft showed, in the bytes the device's ledger charges.
+// Everything but calls and free is read when the KV pools are done, so it does not depend on when the build reads free VRAM.
+type kvSlotsBuild struct {
+	preKV   int64    // everything on the device but the KV
+	weights int64    // the weights' share of preKV
+	kv      [4]int64 // the pools' charged bytes for 0..3 slots at the build's context
+	margin  int64    // the build's context margin
+	free    int64    // what the stub answered the first read, checkKVFits'
+	calls   int      // the reads; one after the KV (the prefill width's) is answered the same way
 }
 
 // requireCUDADevice skips without a CUDA device (requireDeviceAndFixture without the fixture).
@@ -253,7 +250,7 @@ func TestCUDAKVSlots_clampedBuild(t *testing.T) {
 
 // TestCUDAKVSlots_pricedAgainstWhatIsLeft pins how the slot count is priced — the CUDA side of the Metal double-count
 // bug, where a weights-inclusive base was compared with a live figure the weights had already left. The
-// free-VRAM probe is stubbed to fall by exactly what the device really allocates from a fictional starting figure,
+// free-VRAM probe is stubbed to a fictional total less what the device's ledger charges at the read, the total
 // chosen (from a calibration build) so that precisely `want` slots fit beside everything the build puts on the device
 // before its KV. One more slot than that is requested, so the test is two-sided:
 //   - pricing that counts the weights twice (a weights-inclusive base against the post-weights probe) grants fewer
@@ -261,103 +258,109 @@ func TestCUDAKVSlots_clampedBuild(t *testing.T) {
 //   - pricing KV alone against a figure read before the weights are on the device grants `want`+1, which on a real
 //     card would not fit.
 //
-// A double count is visible only where the build's pre-KV bytes exceed half a slot, so a fixture where they do not
-// skips with the numbers. GOINFER_CUDA_KVSLOTS_MODEL runs it on a real checkpoint.
+// The stub counts the ledger's bytes, not the card's free VRAM: the driver's pages and pools, and other processes, move
+// that by more than a tiny fixture's slot (docs/code-notes/cuda.md#TestCUDAKVSlots_pricedAgainstWhatIsLeft).
+// TestLedger_closesAgainstDevice holds the ledger to the device.
+//
+// Either defect is visible only where the weights exceed half a slot, so the fixture's context is two KV blocks and a model
+// where they do not fails; where they exceed one and a half, a double count refuses the load instead of granting one slot.
+// The context is always pinned: an unpinned one shrinks until every requested slot fits. GOINFER_CUDA_KVSLOTS_MODEL runs it
+// on a real checkpoint at cudaCtxCapDefault.
 func TestCUDAKVSlots_pricedAgainstWhatIsLeft(t *testing.T) {
-	dir, quant := os.Getenv("GOINFER_CUDA_KVSLOTS_MODEL"), "int4"
+	const want = 2
+	opts := decoder.Options{Backend: "cuda", Quant: "int4", ResidentKVSlots: want + 1}
+	dir := os.Getenv("GOINFER_CUDA_KVSLOTS_MODEL")
 	if dir == "" {
-		dir = filepath.Join("../../testdata/llama-tiny")
+		dir, opts.ResidentContext = filepath.Join("../../testdata/llama-tiny"), 2*kvBlock
 		requireDeviceAndFixture(t, dir)
 	} else {
+		opts.ResidentContext = cudaCtxCapDefault
 		requireCUDADevice(t)
 	}
-	dev, err := gc.GetDevice(0)
+	// The process's first load runs the startup self-test, whose own builds would read the stub in this model's place.
+	w, err := decoder.Load(dir, opts)
 	if err != nil {
-		t.Skipf("no device: %v", err)
+		t.Fatalf("warm-up load: %v", err)
 	}
-	probe, err := dev.Primary()
-	if err != nil {
-		t.Skipf("primary ctx: %v", err)
-	}
-	realFree := func() uint64 {
-		f, _, e := probe.MemInfo()
-		if e != nil {
-			t.Fatalf("MemInfo: %v", e)
-		}
-		return f
-	}
-	orig := cudaFreeVRAM
-	t.Cleanup(func() { cudaFreeVRAM = orig })
+	_ = w.Close()
 
-	// build loads with the probe armed at `live` (0: report the real figure) and returns what the probe saw.
-	build := func(live int64, slots int) (granted int, p kvSlotsProbe) {
-		p = kvSlotsProbe{free0: realFree(), live: live}
+	origFree, origDone := cudaFreeVRAM, kvPoolsDoneForTest
+	t.Cleanup(func() { cudaFreeVRAM, kvPoolsDoneForTest = origFree, origDone })
+
+	// build loads on a card of total bytes (0: the real card) that holds nothing but this build.
+	build := func(total int64) (granted int, b kvSlotsBuild) {
+		var res *cudaResident
 		cudaFreeVRAM = func(r *cudaResident) (uint64, error) {
-			p.calls++
-			now := realFree()
-			if p.calls > 1 {
-				if p.live > 0 {
-					return uint64(p.live - (int64(p.free0) - int64(now))), nil
-				}
-				return now, nil
+			res = r
+			free, err := origFree(r)
+			if total > 0 {
+				free, err = uint64(max(total-ledgerOf(r.dev).Usage().ByTier[mem.VRAM], 0)), nil
 			}
-			p.sawNeed, p.sawDrop = kvChargedBytes(r.ctxCap, 1, r.layers), int64(p.free0)-int64(now)
-			for n := 1; n < len(p.sawKV); n++ {
-				p.sawKV[n] = kvChargedBytes(r.ctxCap, n, r.layers)
+			if b.calls++; b.calls == 1 {
+				b.free = int64(free)
 			}
-			p.sawRes = r.ctxMargin()
-			p.sawFree = int64(now)
-			if p.live > 0 {
-				p.sawFree = p.live - p.sawDrop
-			}
-			return uint64(p.sawFree), nil
+			return free, err
 		}
-		m, err := decoder.Load(dir, decoder.Options{Backend: "cuda", Quant: quant, ResidentKVSlots: slots})
+		kvPoolsDoneForTest = func() {
+			if res == nil {
+				return // no read yet: calls is 0 and the build fails below
+			}
+			u := ledgerOf(res.dev).Usage()
+			b.preKV, b.weights = u.ByTier[mem.VRAM]-u.ByLine[mem.LineKV], u.ByLine[mem.LineDense]+u.ByLine[mem.LineSlack]
+			b.margin = res.ctxMargin()
+			for n := 1; n < len(b.kv); n++ {
+				b.kv[n] = kvChargedBytes(res.ctxCap, n, res.layers)
+			}
+		}
+		m, err := decoder.Load(dir, opts)
 		if err != nil {
-			t.Fatalf("load: %v", err)
+			t.Fatalf("load with %d B in all (0: the real card): %v; a refusal of the fictional figure, which holds %d slots, means "+
+				"the price counts the weights again", total, err, want)
 		}
 		defer m.Close()
 		r, ok := m.ResidentForwardForTest().(*cudaResident)
 		if !ok {
 			t.Fatalf("not CUDA-resident: %s", m.ResidentDecline())
 		}
-		if p.calls == 0 {
-			t.Fatal("the free-VRAM probe never ran during the build; checkKVFits reads it first")
+		if b.calls == 0 {
+			t.Fatal("the free-VRAM probe never ran before the KV pools; checkKVFits reads it first")
 		}
-		return r.KVSlots(), p
+		if res != r {
+			t.Fatal("the probe was read by another build than this model's, so its figures are not this model's")
+		}
+		return r.KVSlots(), b
 	}
 
-	_, cal := build(0, 1) // calibration: what the build allocates before its KV, and one slot's KV
-	const want = 2
-	reserve := cal.sawRes // no companion attach in this test
-	if cal.sawDrop < cal.sawNeed/2 {
-		t.Skipf("the build allocates %d B before its KV against %d B per slot: a double count of that could not "+
-			"change the slot count here (run with GOINFER_CUDA_KVSLOTS_MODEL on a real checkpoint)", cal.sawDrop, cal.sawNeed)
+	_, cal := build(0) // calibration: what the build puts on the device beside its KV, and what the slots cost
+	if half := (cal.kv[want+1] - cal.kv[want]) / 2; cal.weights <= half {
+		t.Fatalf("the weights charge %d B against %d B for half a slot: neither a double count of them nor a read before "+
+			"them could change the slot count, so this model cannot grade the price", cal.weights, half)
 	}
-	live := cal.sawDrop + reserve + (cal.sawKV[want]+cal.sawKV[want+1])/2
-	got, p := build(live, want+1)
-	t.Logf("pre-KV bytes %d (calibration) / %d (this build), one slot %d B, probe returned %d B: %d of %d slots granted",
-		cal.sawDrop, p.sawDrop, p.sawNeed, p.sawFree, got, want+1)
+	got, b := build(cal.preKV + cal.margin + (cal.kv[want]+cal.kv[want+1])/2) // no companion attaches in this test
+	t.Logf("before the KV %d B (weights %d B), one slot %d B, margin %d B, probe answered %d B: %d of %d slots granted",
+		b.preKV, b.weights, b.kv[1], b.margin, b.free, got, want+1)
+	if b.preKV != cal.preKV || b.margin != cal.margin || b.kv != cal.kv {
+		t.Fatalf("the two builds differ, so the calibrated figure does not hold %d slots: calibration %+v, this build %+v", want, cal, b)
+	}
 	if got != want {
 		t.Errorf("granted %d slots where exactly %d fit beside what the build had already allocated: fewer means the "+
 			"price counts the weights again; more means it was read before they were on the device", got, want)
 	}
 }
 
-// TestResolveCtxCapFit_slotsShrinkTheContext pins the owner's decision: an unpinned load that asks for N resident KV slots gives up context until all N fit, instead of taking
-// the one-slot context and clamping the slots. The free-VRAM budget is forced (ExtraResidentBytes, from a real probe,
-// the way TestResolveCtxCapFit_agreesWithCheckKVFits does it) so that one slot fits the full candidate while 4 fit only
-// at about 5000 positions. It checks the planning-time choice against the build-time one: at the chosen context
-// checkKVFits must grant all 4 slots, and at the one-slot context it must not — the thrash the decision removes. A
-// budget where not even the floor holds 4 must return the floor, and an explicit -ctx must be untouched.
+// TestResolveCtxCapFit_slotsShrinkTheContext pins the owner's decision: an unpinned load that asks for N resident KV slots
+// gives up context until all N fit, instead of taking the one-slot context and clamping the slots. The free-VRAM budget is
+// forced (ExtraResidentBytes, the way TestResolveCtxCapFit_agreesWithCheckKVFits does it) so that one slot fits the full
+// candidate while 4 fit only at about 5000 positions. It checks the planning-time choice against the build-time one: at the
+// chosen context checkKVFits must grant all 4 slots and keep the context, and at the one-slot context it must not — the
+// thrash the decision removes. A budget where not even the floor holds 4 must return the floor, and an explicit -ctx must be
+// untouched by the plan and the build.
+//
+// The free figures are fixed, so the test needs no device and nothing else on a card moves the budget: the plan reads a card
+// with nothing on it, and checkKVFits the same card less the weights, as in a build. That leaves checkKVFits exactly the
+// charged KV the budget was made for, so a build that reserves any more than the plan did shows.
 func TestResolveCtxCapFit_slotsShrinkTheContext(t *testing.T) {
 	dir := filepath.Join("../../testdata/llama-tiny")
-	requireDeviceAndFixture(t, dir)
-	dev, err := CreateSystemDefaultDevice()
-	if err != nil {
-		t.Skipf("no cuda device: %v", err)
-	}
-	defer dev.ReleaseObjects()
 	probe, err := decoder.Load(dir, decoder.Options{Quant: "int4"})
 	if err != nil {
 		t.Fatalf("Load (probe): %v", err)
@@ -369,10 +372,10 @@ func TestResolveCtxCapFit_slotsShrinkTheContext(t *testing.T) {
 	}
 	dense := probe.ResidentDenseWeightBytesFor("cuda") + probe.PlanSlack("cuda") // what Plan prices for CUDA: the weights and the driver's charge over them
 	probe.Close()
-	free, ok := decoder.FreeBytesFor("cuda")
-	if !ok {
-		t.Skip("no cuda free-bytes probe available")
-	}
+	const free = int64(8 << 30) // what the plan reads
+	afterWeights := free - dense
+	readFree := func() (int64, bool) { return free, true }
+	testgate.SetForTest(t, &cudaFreeVRAM, func(*cudaResident) (uint64, error) { return uint64(afterWeights), nil })
 	const slots = 4
 	for _, c := range []struct {
 		name      string
@@ -389,7 +392,7 @@ func TestResolveCtxCapFit_slotsShrinkTheContext(t *testing.T) {
 			round := kvChargedBytes(c.target, slots, layers) - (int64(slots)*kvBytesForCap(c.target, layers) + kvPoolNullBytes(layers))
 			forced := free - testCtxMargin - dense - kvChargedBytes(c.target, slots, layers)
 			if forced <= 0 {
-				t.Skipf("free VRAM %d B too small to force this budget", free)
+				t.Fatalf("test bug: %d B free is too small to force this budget", free)
 			}
 			m, err := decoder.Load(dir, decoder.Options{Quant: "int4", ExtraResidentBytes: forced, ResidentKVSlots: slots})
 			if err != nil {
@@ -408,9 +411,9 @@ func TestResolveCtxCapFit_slotsShrinkTheContext(t *testing.T) {
 			defer mPinned.Close()
 			// Plan prices the KV linearly; it reserves the rounding at the target beside the margin, the exact figure where the build
 			// reserves its upper bound (kvRoundingBound), which on this fixture exceeds the whole KV.
-			one, _ := resolveCtxCapFitSlack(m, 0, 1<<20, 1, fixedMargin(testCtxMargin), round)
-			got, _ := resolveCtxCapFitSlack(m, 0, 1<<20, slots, fixedMargin(testCtxMargin), round)
-			pinned, _ := resolveCtxCapFitSlack(mPinned, mPinned.ResidentContextRequest(), 1<<20, slots, fixedMargin(testCtxMargin), round)
+			one, _ := resolveCtxCapFitFree(m, 0, 1<<20, 1, fixedMargin(testCtxMargin), round, readFree)
+			got, _ := resolveCtxCapFitFree(m, 0, 1<<20, slots, fixedMargin(testCtxMargin), round, readFree)
+			pinned, _ := resolveCtxCapFitFree(mPinned, mPinned.ResidentContextRequest(), 1<<20, slots, fixedMargin(testCtxMargin), round, readFree)
 			t.Logf("one slot: ctx %d; %d slots: ctx %d (target %d); explicit 8192 with %d slots: %d", one, slots, got, c.target, slots, pinned)
 			// One slot gets the smaller of the candidate and what the forced budget holds (slots*target positions of KV beside the weights).
 			// With the candidate at 8192 that was always the candidate; at 16384 the 2400-position case holds only ~9600, which is the
@@ -430,28 +433,23 @@ func TestResolveCtxCapFit_slotsShrinkTheContext(t *testing.T) {
 				t.Errorf("an explicit -ctx 8192 became %d with slots requested — a pinned context must never shrink", pinned)
 			}
 			grant := func(ctx int, pinned bool) (int, int) {
-				r := &cudaResident{dev: dev, ctxCap: ctx, ctxExplicit: pinned, layers: layers, kvSlotsReq: slots, extraBytes: m.ExtraResidentBytes(), ctxMarginBytes: testCtxMargin}
+				r := &cudaResident{ctxCap: ctx, ctxExplicit: pinned, layers: layers, kvSlotsReq: slots, extraBytes: m.ExtraResidentBytes(), ctxMarginBytes: testCtxMargin}
 				if err := r.checkKVFits(); err != nil {
 					t.Fatalf("checkKVFits at ctx %d: %v", ctx, err)
 				}
 				return r.kvSlotsN, r.ctxCap
 			}
-			if g, _ := grant(got, false); g != c.wantSlots {
-				t.Errorf("at the chosen ctx %d checkKVFits grants %d slots, want %d", got, g, c.wantSlots)
+			// checkKVFits trims an unpinned context that does not hold every slot, so the slot count alone hides a plan that overshot.
+			if g, ctx := grant(got, false); g != c.wantSlots || ctx != got {
+				t.Errorf("at the chosen ctx %d checkKVFits grants %d slots at ctx %d, want %d slots at the chosen ctx", got, g, ctx, c.wantSlots)
 			}
-			// The trade the rule removes: pinned at the one-slot context, fewer slots fit.
-			if g, _ := grant(one, true); g >= slots {
-				t.Errorf("pinned at the one-slot ctx %d checkKVFits still grants %d slots — the forced budget does not show the trade", one, g)
+			// The trade the rule removes: pinned at the one-slot context, fewer slots fit, and the build keeps the context.
+			if g, ctx := grant(one, true); g >= slots || ctx != one {
+				t.Errorf("pinned at the one-slot ctx %d checkKVFits grants %d slots at ctx %d, want fewer than %d at the pinned ctx", one, g, ctx, slots)
 			}
-			// Unpinned there, the build trims the context itself (TestCUDAKVSlots_buildTrimsTheContext) and fits them.
 			// Unpinned there, the build trims the context itself (TestCUDAKVSlots_buildTrimsTheContext) to the largest context whose
 			// charged pools for every requested slot fit what is free, never below cudaCtxCapDefault, where it clamps the slots instead.
-			// On this fixture the pools' rounding makes that context longer than the plan's linear figure for the same bytes.
-			f, _, e := dev.Context().MemInfo()
-			if e != nil {
-				t.Fatalf("MemInfo: %v", e)
-			}
-			budget := int64(f) - m.ExtraResidentBytes() - testCtxMargin
+			budget := afterWeights - m.ExtraResidentBytes() - testCtxMargin
 			exact, ok := kvChargedCapForBytes(budget, slots, cudaCtxCapDefault, one, layers)
 			if !ok {
 				exact = cudaCtxCapDefault
@@ -464,7 +462,7 @@ func TestResolveCtxCapFit_slotsShrinkTheContext(t *testing.T) {
 }
 
 // planOverPriceToleranceBytes is how far Plan's dense figure plus the allocation slack may exceed what the build put on the
-// device before its KV. It was one allocation quantum, and the 1.5B then passed only when it ran alone: the fall in free VRAM
+// device before its KV. It was one allocation quantum, and the 1.5B then passed only when it ran alone: the device reading
 // includes the kernel modules and context state a FIRST load of this process pays (1054 MB for the 1.5B alone, 1040 MB after
 // the suite's earlier tests had loaded them, 14 MB apart), and that cold-start memory hid an over-pricing of about 8 MB (0.8%)
 // that the rest of the suite exposes. Over-pricing is the safe direction (it shrinks the planned context; the 384 MiB margin
@@ -475,12 +473,14 @@ const planOverPriceToleranceBytes = 16 << 20
 
 // TestResidentDenseBytes_matchesCUDADevice pins Plan's dense-weight figure for CUDA
 // (decoder.Model.ResidentDenseWeightBytesFor("cuda")) against what a real build puts on the device before its KV: the
-// fall in free VRAM from before the load to checkKVFits' probe. That fall is the weights plus the build's scratch and
-// kernel modules, so the estimate must not exceed it by more than an allocation quantum per matrix-ish slack, and it
-// must fall short of it by less than the build's context margin (ctxMarginFor), which Plan and checkKVFits both reserve. The
-// test holds the primary context for its readings, so the startup self-test's pool, which serve releases with the fixtures'
-// context, survives here: a warm-up load pays it before the first drop is read. The untied 7B's host-side embedding table must not be priced as device weights
-// (docs/measurements/concurrency-mc1-cuda-2026-09-27.md). GOINFER_HEAVY_TESTS adds the 7B, the one untied model here.
+// growth of this process's device memory (processVRAM) from before the load to checkKVFits' probe. Free VRAM cannot grade
+// it: it is device-wide, and other processes move it inside the window; its fall is logged beside. The growth is the weights
+// plus the build's scratch and kernel modules, so the estimate must not exceed it by more than an allocation quantum per
+// matrix-ish slack, and it must fall short of it by less than the build's context margin (ctxMarginFor), which Plan and
+// checkKVFits both reserve. The test holds the primary context for its readings, so the startup self-test's pool, which serve
+// releases with the fixtures' context, survives here: a warm-up load pays it before the first reading. An untied model's
+// host-side embedding table must not be priced as device weights (docs/measurements/concurrency-mc1-cuda-2026-09-27.md).
+// GOINFER_HEAVY_TESTS adds the 7B.
 func TestResidentDenseBytes_matchesCUDADevice(t *testing.T) {
 	requireCUDADevice(t)
 	home, _ := os.UserHomeDir()
@@ -507,10 +507,19 @@ func TestResidentDenseBytes_matchesCUDADevice(t *testing.T) {
 		}
 		return int64(f)
 	}
-	orig := cudaFreeVRAM
-	t.Cleanup(func() { cudaFreeVRAM = orig })
+	if _, listed, ok := processVRAM(); !ok || !listed {
+		t.Skipf("this process's device memory cannot be read (nvidia-smi ran: %v, listed this process: %v); free VRAM is "+
+			"device-wide and moves with other processes, so it cannot grade Plan's figure", ok, listed)
+	}
+	procNow := func() int64 {
+		n, listed, ok := processVRAM()
+		if !ok || !listed {
+			t.Errorf("this process's device memory could be read at the start and now cannot (nvidia-smi ran: %v, listed this process: %v)", ok, listed)
+		}
+		return n
+	}
 	if w, err := decoder.Load(models[0], decoder.Options{Backend: "cuda", Quant: "int4"}); err == nil {
-		_ = w.Close() // the warm-up: the self-test's pool, before any drop is read
+		_ = w.Close() // the warm-up: the self-test's pool, before any reading is taken
 	}
 	ran := 0
 	for _, p := range models {
@@ -518,13 +527,19 @@ func TestResidentDenseBytes_matchesCUDADevice(t *testing.T) {
 			if _, err := os.Stat(p); err != nil {
 				t.Skipf("no model at %s", p)
 			}
-			var reads []int64 // every probe read in the build: checkKVFits' first, before the KV
-			free0 := realFree()
-			cudaFreeVRAM = func(r *cudaResident) (uint64, error) {
+			// This process's device memory and the card's free VRAM at every probe read in the build: checkKVFits' first, before the KV.
+			type reading struct{ proc, free int64 }
+			var reads []reading
+			var first *cudaResident
+			base := reading{procNow(), realFree()}
+			testgate.SetForTest(t, &cudaFreeVRAM, func(r *cudaResident) (uint64, error) {
 				f, _, err := r.dev.Context().MemInfo()
-				reads = append(reads, int64(f))
+				if first == nil {
+					first = r
+				}
+				reads = append(reads, reading{procNow(), int64(f)})
 				return f, err
-			}
+			})
 			m, err := decoder.Load(p, decoder.Options{Backend: "cuda", Quant: "int4"})
 			if err != nil {
 				t.Fatalf("load: %v", err)
@@ -534,25 +549,29 @@ func TestResidentDenseBytes_matchesCUDADevice(t *testing.T) {
 			if !ok || len(reads) == 0 {
 				t.Skipf("not CUDA-resident: %s", m.ResidentDecline())
 			}
+			if first != res {
+				t.Fatal("the probe was first read by another build than this model's, so the reading is not this model's")
+			}
 			ran++
-			drop := free0 - reads[0]
-			for i, f := range reads[1:] {
+			onDevice := reads[0].proc - base.proc
+			for i, r := range reads[1:] {
 				t.Logf("probe read %d: %.0f MB more on the device than at checkKVFits; the KV pools charge %.0f MB (%d slots at context %d)",
-					i+2, mb(reads[0]-f), mb(kvChargedBytes(res.ctxCap, res.KVSlots(), res.layers)), res.KVSlots(), res.ctxCap)
+					i+2, mb(r.proc-reads[0].proc), mb(kvChargedBytes(res.ctxCap, res.KVSlots(), res.layers)), res.KVSlots(), res.ctxCap)
 			}
 			est, all := m.ResidentDenseWeightBytesFor("cuda"), m.ResidentDenseWeightBytes()
 			// Plan prices the requested bytes; the driver rounds each buffer of a quantum or more up (allocRoundSlack), which the build prices into the plan on its own
 			// (res.allocSlackBytes). The margin is for what neither knows, so the bound below is on Plan + that slack, not on Plan alone: the rounding alone can exceed the whole margin on the 7B.
-			t.Logf("device before KV %.0f MB; Plan's CUDA dense %.0f MB (all dense, host tables included, %.0f MB) + allocation slack %.0f MB; "+
-				"under by %.0f MB (margin %.0f MB)", mb(drop), mb(est), mb(all), mb(res.allocSlackBytes), mb(drop-est-res.allocSlackBytes), mb(res.ctxMargin()))
+			t.Logf("device before KV %.0f MB in this process (free VRAM fell %.0f MB); Plan's CUDA dense %.0f MB (all dense, host tables included, %.0f MB) + allocation slack %.0f MB; "+
+				"under by %.0f MB (margin %.0f MB)", mb(onDevice), mb(base.free-reads[0].free), mb(est), mb(all), mb(res.allocSlackBytes),
+				mb(onDevice-est-res.allocSlackBytes), mb(res.ctxMargin()))
 			est += res.allocSlackBytes
-			if est > drop+planOverPriceToleranceBytes {
+			if est > onDevice+planOverPriceToleranceBytes {
 				t.Errorf("Plan prices %.0f MB of dense weights for CUDA, but the build put only %.0f MB on the device "+
-					"before its KV (tolerance %.0f MB): it counts something CUDA keeps on the host", mb(est), mb(drop), mb(planOverPriceToleranceBytes))
+					"before its KV (tolerance %.0f MB): it counts something CUDA keeps on the host", mb(est), mb(onDevice), mb(planOverPriceToleranceBytes))
 			}
-			if drop-est >= res.ctxMargin() {
+			if onDevice-est >= res.ctxMargin() {
 				t.Errorf("the build put %.0f MB on the device before its KV, %.0f MB more than Plan's %.0f MB: more than "+
-					"the %.0f MB margin reserved for scratch", mb(drop), mb(drop-est), mb(est), mb(res.ctxMargin()))
+					"the %.0f MB margin reserved for scratch", mb(onDevice), mb(onDevice-est), mb(est), mb(res.ctxMargin()))
 			}
 		})
 	}
