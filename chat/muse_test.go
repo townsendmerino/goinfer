@@ -255,3 +255,185 @@ func TestMuseGlimmer_replySplitter(t *testing.T) {
 		}
 	}
 }
+
+type museSegLookup struct {
+	specials map[string]int
+	pieces   map[string][]int
+	decode   map[int]string
+}
+
+func newMuseSegLookup() museSegLookup {
+	return museSegLookup{
+		specials: map[string]int{
+			"<|start|>":   100,
+			"<|message|>": 101,
+			"<|eom|>":     102,
+			"<|eot|>":     103,
+		},
+		pieces: map[string][]int{
+			" to=self":          {10, 11, 12},
+			"assistant to=user": {20, 10, 11, 21},
+		},
+		decode: map[int]string{
+			100: "<|start|>",
+			101: "<|message|>",
+			102: "<|eom|>",
+			103: "<|eot|>",
+			10:  " to",
+			11:  "=",
+			12:  "self",
+			20:  "assistant",
+			21:  "user",
+			50:  " think",
+			60:  "Answer.",
+		},
+	}
+}
+
+func (m museSegLookup) TokenID(s string) (int, bool) {
+	id, ok := m.specials[s]
+	return id, ok
+}
+
+func (m museSegLookup) EncodeSegments(segs []Segment, _ bool) ([]int, error) {
+	var out []int
+	for _, sg := range segs {
+		if sg.Special {
+			id, ok := m.specials[sg.Text]
+			if !ok {
+				return nil, json.Unmarshal([]byte("bad"), &id)
+			}
+			out = append(out, id)
+			continue
+		}
+		ids, ok := m.pieces[sg.Text]
+		if !ok {
+			return nil, json.Unmarshal([]byte("bad"), &out)
+		}
+		out = append(out, ids...)
+	}
+	return out, nil
+}
+
+// TestMuseGlimmer_thinkingAndReasoningBudget verifies that Muse Glimmer 1.5
+// implements thinkingEncoding (ThinkingPossible true, PromptOpensThink false,
+// self-channel opener/closer) and builds a channel-transition reasoning budget
+// whose forced close transitions cleanly through NewReplySplitter.
+func TestMuseGlimmer_thinkingAndReasoningBudget(t *testing.T) {
+	tmpl, err := Detect(Meta{ChatTemplate: upstreamTemplate(t, "muse_glimmer_1_5")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, effort := range []string{"", "low", "medium", "high", "xhigh"} {
+		for _, mode := range []ThinkMode{ThinkAsIs, ThinkTemplate, ThinkOn, ThinkOff} {
+			cur := tmpl.WithReasoningEffort(effort).WithThinking(mode)
+			if !cur.ThinkingPossible() {
+				t.Errorf("effort=%q mode=%v: ThinkingPossible = false, want true", effort, mode)
+			}
+			if cur.PromptOpensThink() {
+				t.Errorf("effort=%q mode=%v: PromptOpensThink = true, want false", effort, mode)
+			}
+			if cur.Reasoning() != nil {
+				t.Errorf("effort=%q mode=%v: Reasoning() = %+v, want nil (channel-routed reasoning)", effort, mode, cur.Reasoning())
+			}
+		}
+	}
+
+	tk := newMuseSegLookup()
+	const limit = 16
+	b := tmpl.NewReasoningBudgetFor(tk, nil, limit)
+	if b == nil {
+		t.Fatal("NewReasoningBudgetFor returned nil for Muse tokenizer")
+	}
+	wantHead := []int{10, 11, 12, 101}
+	wantForce := []int{102, 100, 20, 10, 11, 21, 101}
+	if !slices.Equal(b.Head(), wantHead) {
+		t.Fatalf("Head = %v, want %v", b.Head(), wantHead)
+	}
+	if !slices.Equal(b.Force(), wantForce) {
+		t.Fatalf("Force = %v, want %v", b.Force(), wantForce)
+	}
+	if b.EndID() != 102 {
+		t.Fatalf("EndID = %d, want 102 (<|eom|>)", b.EndID())
+	}
+
+	// Simulate decode: model opens to=self, thinks past trigger, budget forces
+	// <|eom|><|start|>assistant to=user<|message|>, then model answers and stops.
+	gen := slices.Clone(wantHead)
+	trigger := limit - len(wantForce)
+	for len(gen) < trigger {
+		if b.Gate(gen) {
+			t.Fatalf("budget fired early at len=%d (trigger=%d)", len(gen), trigger)
+		}
+		gen = append(gen, 50)
+	}
+	for step := range len(wantForce) {
+		if !b.Gate(gen) {
+			t.Fatalf("budget gate false at forced step %d (len=%d)", step, len(gen))
+		}
+		logits := make([]float32, 110)
+		b.Process(gen, logits)
+		got := b.ForcedHarmony(gen)
+		if got != wantForce[step] || logits[got] != 0 {
+			t.Fatalf("forced step %d: token=%d (logit=%v), want %d", step, got, logits[got], wantForce[step])
+		}
+		gen = append(gen, got)
+	}
+	if b.Gate(gen) {
+		t.Fatal("budget still gated after forced transition completed")
+	}
+	gen = append(gen, 60, 103) // "Answer.<|eot|>"
+
+	var raw strings.Builder
+	for _, id := range gen {
+		raw.WriteString(tk.decode[id])
+	}
+	sp := tmpl.NewReplySplitter(nil)
+	r1, a1 := sp.Push(raw.String())
+	r2, a2, trunc := sp.Finish()
+	if gotR, gotA := r1+r2, a1+a2; gotR != " think think think think think" || gotA != "Answer." || trunc {
+		t.Errorf("after forced close: reasoning=%q answer=%q truncated=%v", gotR, gotA, trunc)
+	}
+
+	// Direct to=user answer must never trigger the reasoning budget.
+	direct := []int{10, 11, 21, 101}
+	for len(direct) < limit {
+		if b.Gate(direct) {
+			t.Fatalf("direct to=user reply triggered budget at len=%d", len(direct))
+		}
+		direct = append(direct, 60)
+	}
+
+	// Reasoning that closes naturally with <|eom|> before trigger must not force.
+	early := append(slices.Clone(wantHead), 50, 102, 100, 20, 10, 11, 21, 101)
+	for len(early) < limit {
+		if b.Gate(early) {
+			t.Fatalf("already-closed reasoning triggered budget at len=%d", len(early))
+		}
+		early = append(early, 60)
+	}
+
+	// Missing control tokens or insufficient limit return nil.
+	for _, drop := range []string{"<|eom|>", "<|start|>", "<|message|>"} {
+		partial := newMuseSegLookup()
+		delete(partial.specials, drop)
+		if tmpl.NewReasoningBudgetFor(partial, nil, limit) != nil {
+			t.Errorf("missing %q still produced a budget", drop)
+		}
+	}
+	if tmpl.NewReasoningBudgetFor(tk, nil, len(wantHead)+len(wantForce)) != nil {
+		t.Error("limit leaving zero reasoning tokens must return nil")
+	}
+
+	// Single-token fallback works for plain TokenLookup without SegmentEncoder.
+	plain := mapLookup{
+		"<|eom|>":           102,
+		"<|start|>":         100,
+		"<|message|>":       101,
+		" to=self":          10,
+		"assistant to=user": 20,
+	}
+	if pb := tmpl.NewReasoningBudgetFor(plain, nil, 16); pb == nil || !slices.Equal(pb.Head(), []int{10, 101}) || !slices.Equal(pb.Force(), []int{102, 100, 20, 101}) {
+		t.Errorf("plain TokenLookup budget = %+v", pb)
+	}
+}

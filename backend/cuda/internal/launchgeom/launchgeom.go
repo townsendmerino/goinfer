@@ -125,20 +125,21 @@ func PrefillG32RowsGridX(n int) int {
 	return (n + 8*PrefillG32Rows - 1) / (8 * PrefillG32Rows)
 }
 
-// GemmMMABM, GemmMMABN, GemmMMAThreads, GemmMMAKStep and GemmMMAAPad equal GBM, GBN, GWARPS*32, GKSTEP and GAPAD in
-// gemm_w4a8_mma.cu: a block computes a GemmMMABM x GemmMMABN output tile with GemmMMAThreads threads, staging GemmMMAKStep K
-// elements of the activation panel per pass with a GemmMMAAPad-word row pad. TestGemmMMA_matchesCuDefines holds them to the .cu.
+// GemmMMABM, GemmMMABN, GemmMMAThreads, GemmMMAKStep, GemmMMAAPad and GemmMMAWPad equal GBM, GBN, GWARPS*32, GKSTEP, GAPAD and
+// GWPAD in gemm_w4a8_mma.cu: a block computes a GemmMMABM x GemmMMABN output tile with GemmMMAThreads threads, staging GemmMMAKStep K
+// elements of both operands per pass, each row padded by its pad's words. TestGemmMMA_matchesCuDefines holds them to the .cu.
 const (
 	GemmMMABM      = 64
 	GemmMMABN      = 64
 	GemmMMAThreads = 128
 	GemmMMAKStep   = 128
 	GemmMMAAPad    = 4
+	GemmMMAWPad    = 4
 )
 
-// GemmMMAShmem is gemm_w4a8_mma's shared memory in bytes: the activation panel, [GBM][GKSTEP/4 + GAPAD] int words.
+// GemmMMAShmem is gemm_w4a8_mma's shared memory in bytes: a pass of activations (a word per 4 elements) and weights (per 8).
 func GemmMMAShmem() uint32 {
-	return uint32(GemmMMABM * (GemmMMAKStep/4 + GemmMMAAPad) * 4)
+	return 4 * (GemmMMABM*(GemmMMAKStep/4+GemmMMAAPad) + GemmMMABN*(GemmMMAKStep/8+GemmMMAWPad))
 }
 
 // GemmMMAGrid is gemm_w4a8_mma's grid for an n-column, m-row output: one block a GemmMMABN x GemmMMABM tile.
@@ -146,9 +147,9 @@ func GemmMMAGrid(n, m int) (x, y uint32) {
 	return uint32((n + GemmMMABN - 1) / GemmMMABN), uint32((m + GemmMMABM - 1) / GemmMMABM)
 }
 
-// GemmG32MMA* equal G32BM, G32BN, G32WARPS*32, G32KSTEP, G32APAD and G32SPAD in gemm_g32_mma.cu: a block computes a
-// GemmG32MMABM x GemmG32MMABN output tile with GemmG32MMAThreads threads, staging one 256-element super-block of activations
-// and per-32 scales/sums per pass. TestGemmG32MMA_matchesCuDefines holds them to the .cu.
+// GemmG32MMA* equal G32BM, G32BN, G32WARPS*32, G32KSTEP, G32APAD, G32SPAD, G32SPAD6, G32WPAD and G32W6 in gemm_g32_mma.cu: a block
+// computes a GemmG32MMABM x GemmG32MMABN output tile with GemmG32MMAThreads threads, staging one 256-element super-block of
+// activations, per-32 scales and sums, and weights per pass. TestGemmG32MMA_matchesCuDefines holds them to the .cu.
 const (
 	GemmG32MMABM      = 64
 	GemmG32MMABN      = 64
@@ -156,18 +157,81 @@ const (
 	GemmG32MMAKStep   = 256
 	GemmG32MMAAPad    = 4
 	GemmG32MMASPad    = 1
+	GemmG32MMASPad6   = 2
+	GemmG32MMAWPad    = 4
+	GemmG32MMAW6      = 48
 )
 
-// GemmG32MMAShmem is gemm_g32_mma's shared memory in bytes: Ash[64][68] ints plus aSsh[64][9] and aUsh[64][9] floats.
-func GemmG32MMAShmem() uint32 {
-	aBytes := GemmG32MMABM * (GemmG32MMAKStep/4 + GemmG32MMAAPad) * 4
-	sBytes := 2 * GemmG32MMABM * (8 + GemmG32MMASPad) * 4
-	return uint32(aBytes + sBytes)
+// GemmG32MMAShmem is the shared memory in bytes of gemm_g32_mma.cu's kernel for a weight kind ("q4k", "q5k" or "q6k"): the words of a
+// row of activations, scales (Q6_K has no sums) and weights, for 64 rows of each.
+func GemmG32MMAShmem(kind string) uint32 {
+	act, scales, weights := GemmG32MMAKStep/4+GemmG32MMAAPad, 2*(8+GemmG32MMASPad), GemmG32MMAKStep/8+GemmG32MMAWPad
+	if kind == "q6k" {
+		scales, weights = 8+GemmG32MMASPad6, GemmG32MMAW6
+	}
+	return uint32(4 * (GemmG32MMABM*(act+scales) + GemmG32MMABN*weights))
 }
 
 // GemmG32MMAGrid is gemm_g32_mma's grid for an n-column, m-row output: one block a GemmG32MMABN x GemmG32MMABM tile.
 func GemmG32MMAGrid(n, m int) (x, y uint32) {
 	return uint32((n + GemmG32MMABN - 1) / GemmG32MMABN), uint32((m + GemmG32MMABM - 1) / GemmG32MMABM)
+}
+
+// GemmG32Exact* equal GXM, GXN, GXWARPS*32, GXASTR and GXWSTR in gemm_g32_exact.cu: a block computes a GemmG32ExactBM x
+// GemmG32ExactBN output tile with GemmG32ExactThreads threads. TestGemmG32Exact_matchesCuDefines holds them to the .cu.
+const (
+	GemmG32ExactBM      = 32
+	GemmG32ExactBN      = 64
+	GemmG32ExactThreads = 128
+	GemmG32ExactAStride = 20
+	GemmG32ExactWStride = 12
+)
+
+// GemmG32ExactShmem is gemm_g32_exact's shared memory in bytes: GemmG32ExactAStride words a row of M in the tile and
+// GemmG32ExactWStride a column of N.
+func GemmG32ExactShmem() uint32 {
+	return 4 * (GemmG32ExactBM*GemmG32ExactAStride + GemmG32ExactBN*GemmG32ExactWStride)
+}
+
+// GemmG32ExactGrid is gemm_g32_exact's grid for an n-column, m-row output. Its x runs over m, unlike the other GEMMs'.
+func GemmG32ExactGrid(n, m int) (x, y uint32) {
+	return uint32((m + GemmG32ExactBM - 1) / GemmG32ExactBM), uint32((n + GemmG32ExactBN - 1) / GemmG32ExactBN)
+}
+
+// GemmW8G32* equal GYM, GYN, GYWARPS*32 and GYSTR in gemm_g32_exact.cu, for gemm_w8a8_g32_exact: a block computes a GemmW8G32BM x
+// GemmW8G32BN output tile with GemmW8G32Threads threads, staging 32 words of each row a step.
+// TestGemmG32Exact_matchesCuDefines holds them to the .cu.
+const (
+	GemmW8G32BM      = 16
+	GemmW8G32BN      = 32
+	GemmW8G32Threads = 128
+	GemmW8G32Stride  = 36
+)
+
+// GemmW8G32Shmem is gemm_w8a8_g32_exact's shared memory in bytes: a step of both operands' rows.
+func GemmW8G32Shmem() uint32 { return 4 * (GemmW8G32BM + GemmW8G32BN) * GemmW8G32Stride }
+
+// GemmW8G32Grid is gemm_w8a8_g32_exact's grid for an n-column, m-row output. Its x runs over m, as GemmG32ExactGrid's.
+func GemmW8G32Grid(n, m int) (x, y uint32) {
+	return uint32((m + GemmW8G32BM - 1) / GemmW8G32BM), uint32((n + GemmW8G32BN - 1) / GemmW8G32BN)
+}
+
+// GemmW8* equal W8BM, W8BN, W8WARPS*32, W8STEP and W8PAD in gemm_w8a8_mma.cu: a block computes a GemmW8BM x GemmW8BN output
+// tile with GemmW8Threads threads, staging GemmW8Step words of each row a step. TestGemmW8_matchesCuDefines holds them to the .cu.
+const (
+	GemmW8BM      = 64
+	GemmW8BN      = 64
+	GemmW8Threads = 128
+	GemmW8Step    = 32
+	GemmW8Pad     = 4
+)
+
+// GemmW8Shmem is gemm_w8a8_mma's shared memory in bytes: a step of both operands' rows.
+func GemmW8Shmem() uint32 { return 4 * (GemmW8BM + GemmW8BN) * (GemmW8Step + GemmW8Pad) }
+
+// GemmW8Grid is gemm_w8a8_mma's grid for an n-column, m-row output.
+func GemmW8Grid(n, m int) (x, y uint32) {
+	return uint32((n + GemmW8BN - 1) / GemmW8BN), uint32((m + GemmW8BM - 1) / GemmW8BM)
 }
 
 // GemmTC80Threads is TC_WARPS*32 in gemm_w4a8_tc80.cu, and GemmTC80BN its 16*TC_WARPS weight rows a block. The kernel comes in

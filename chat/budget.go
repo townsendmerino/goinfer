@@ -29,10 +29,22 @@ var (
 	harmonyBudgetFor = reasoning.HarmonyBudgetFor
 )
 
+// budgetEncoding is an optional capability for custom encodings whose reasoning
+// channel uses a multi-token header and forced transition rather than single
+// open/close delimiter tokens.
+type budgetEncoding interface {
+	ReasoningBudget(tk TokenLookup, turns []Turn, limit int) *ReasoningBudget
+}
+
 // NewReasoningBudgetFor builds the reasoning budget for replies to prompts rendered by t from turns, or nil when none applies.
 func (t *Template) NewReasoningBudgetFor(tk TokenLookup, turns []Turn, limit int) *ReasoningBudget {
 	if !t.ThinkingPossible() || limit < 1 || tk == nil {
 		return nil
+	}
+	if t.enc != nil {
+		if be, ok := t.enc.(budgetEncoding); ok {
+			return be.ReasoningBudget(tk, turns, limit)
+		}
 	}
 	if t.name == "harmony" {
 		return harmonyBudgetFor(tk, limit)

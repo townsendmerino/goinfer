@@ -357,6 +357,8 @@ func tsBuildExtraScans() []tsScan {
 		tsScan{"backend/cuda/internal/launchgeom", "TestGemvRN_matchesCuDefines", tsF("backend/cuda/gemv_w4a8_rn.cu")},
 		tsScan{"backend/cuda/internal/launchgeom", "TestKQuantGemv_matchesCuDefine", tsF("backend/cuda/actgroup.cu")},
 		tsScan{"backend/cuda/internal/launchgeom", "TestGemmMMA_matchesCuDefines", tsF("backend/cuda/gemm_w4a8_mma.cu")},
+		tsScan{"backend/cuda/internal/launchgeom", "TestGemmG32Exact_matchesCuDefines", tsF("backend/cuda/gemm_g32_exact.cu")},
+		tsScan{"backend/cuda/internal/launchgeom", "TestGemmW8_matchesCuDefines", tsF("backend/cuda/gemm_w8a8_mma.cu")},
 		tsScan{"backend/cuda/internal/launchgeom", "TestGemmTC80_matchesCuDefines", tsF("backend/cuda/gemm_w4a8_tc80.cu")},
 		tsScan{"backend/cuda/internal/launchgeom", "TestPrefillG32_matchesCuDefines", tsF("backend/cuda/prefill_g32.cu")},
 		tsScan{"backend/cuda/internal/launchgeom", "TestGumbel_matchesCuDefine", tsF("backend/cuda/gumbel.cu")},

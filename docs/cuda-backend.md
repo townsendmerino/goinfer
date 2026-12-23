@@ -150,7 +150,7 @@ CUDA prefill code NOT bit-identical to decode:
   `checkPrefillShmem` enforces for the exact path.
 - **`gemm_w4a8_mma.cu`** (L3) — a real GEMM on `mma.sync.aligned.m8n8k16.row.col.s32.s8.s8.s32`,
   64×64 block tile, activation panel staged once in shared and reused across the block's N-slice,
-  weights read once per block. The pack-time nibble permutation already yields four consecutive k
+  weights read once per block, each K step loaded into shared before the previous step's products run. The pack-time nibble permutation already yields four consecutive k
   per unpacked register, so B-fragments come straight from the packed weight word with no
   shared-memory transpose.
 
@@ -179,6 +179,13 @@ path (`attn_batched` + `gemv_w4a8_rn`) remains bit-identical to the M=1 decode k
 spec-decode verify and the parity gates run whatever this knob says, and still serves every shape
 the fast kernels decline: head dims outside {64, 128}, M below the mma row floors, int8 bundles,
 K not a multiple of 32, and every prompt below the floor.
+
+**The exact path has tensor-core GEMMs too, for K-quant and int8 weights.** `gemm_g32_exact.cu` (`Q4_K`, `Q5_K`, `Q6_K` under
+per-32 activations, and the int8 rows of a `q4k` load, whose width is no multiple of 256) and `gemm_w8a8_mma.cu` (int8) give
+every output of the rows GEMVs they stand in for bit for bit: the integer sums are exact, and the first replays the rows GEMV's
+float fold in its order. So neither has a prompt floor or a fidelity gate, and `forceExactKernels` does not turn them off; they
+need 16 rows, or 4 for int8 under per-32 activations. `int4` below the floor still runs `gemv_w4a8_rn`. Speeds:
+`code-notes/cuda.md` § "gemmG32ExactMinRows".
 
 **The lesson outlived the specific bug, and then repeated itself in a form nothing on this page
 would have caught.** The batched pass allocates M-sized scratch, so it can pass every LOAD-time

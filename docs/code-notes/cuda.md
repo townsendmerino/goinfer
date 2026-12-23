@@ -703,6 +703,81 @@ gemmMMAMinRows: tensor cores lose below a warp's worth of rows, and §4 L3 pre-r
 gemv_w4a8_rn — the EXACT path — as the M<16 path for that reason. 16 is two m8n8k16 M-tiles.
 ```
 
+## gemmG32ExactMinRows
+
+The exact tensor-core GEMMs (`gemm_g32_exact.cu`, `gemm_w8a8_mma.cu`) against the rows GEMVs they stand in for: whole prefill
+time, median of ten interleaved pairs, all outputs and the whole KV cache bit-equal. RTX 2070 SUPER (8 GB), driver 620.70.06,
+2026-12-22, in process, greedy, checkpoints on local NVMe.
+
+| model | tokens | before | after | speedup | pairs won |
+|---|---|---|---|---|---|
+| Qwen2.5-Coder-1.5B q4_k_m, `q4k` | 12 | 16.3 ms | 17.9 ms | 0.91x | 0 |
+| | 16 | 18.8 ms | 18.1 ms | 1.05x | 10 |
+| | 32 | 34.9 ms | 19.4 ms | 1.80x | 10 |
+| | 64 | 66.8 ms | 25.1 ms | 2.66x | 10 |
+| | 128 | 131.2 ms | 43.2 ms | 3.03x | 10 |
+| | 511 | 566.7 ms | 172.8 ms | 3.28x | 10 |
+| Phi-3-mini-4k q4, `q4k` | 128 | 285.0 ms | 106.2 ms | 2.68x | 10 |
+| | 511 | 1,239.0 ms | 463.8 ms | 2.67x | 10 |
+| Qwen2.5-Coder-0.5B, `int8int8` | 64 | 35.8 ms | 5.8 ms | 6.18x | 10 |
+| | 128 | 75.6 ms | 8.2 ms | 9.17x | 10 |
+| | 3,900 | 3,218 ms | 212.6 ms | 15.13x | 10 |
+| Qwen2.5-Coder-0.5B q4_k_m, `q4k` | 128 | 67.1 ms | 61.6 ms | 1.09x | 10 |
+
+Under 16 rows the 32-row tile runs part empty, which sets the floor. The 0.5B gains little here under `q4k` because its 896-wide
+rows load as int8 with per-32 activations, which neither of these kernels covers: `gemm_w8a8_g32_exact` does.
+
+## gemmW8G32MinRows
+
+`gemm_w8a8_g32_exact` against `gemv_w8a8_g32_rows`, both arms with the GEMMs above: whole prefill time, median of ten interleaved
+pairs, all logits and the whole KV cache bit-equal. RTX 2070 SUPER (8 GB), driver 620.70.06, 2026-12-22, in process, greedy,
+`q4k`, checkpoints on local NVMe. The int8 rows are those whose width is no multiple of 256: every projection but `ffn_down`
+in the 0.5B, and but `ffn_down` and the attention output in Gemma 3 1B.
+
+| model | tokens | before | after | speedup | pairs won |
+|---|---|---|---|---|---|
+| Qwen2.5-Coder-0.5B q4_k_m | 2 | 4.2 ms | 4.0 ms | 1.04x | 9 |
+| | 4 | 5.0 ms | 4.1 ms | 1.21x | 10 |
+| | 16 | 11.1 ms | 6.1 ms | 1.81x | 10 |
+| | 128 | 61.2 ms | 16.1 ms | 3.81x | 10 |
+| | 511 | 312.7 ms | 74.1 ms | 4.22x | 10 |
+| | 512 | 283.2 ms | 44.0 ms | 6.43x | 10 |
+| | 3,900 | 2,605 ms | 400.3 ms | 6.51x | 10 |
+| Gemma 3 1B q4_k_m | 4 | 7.0 ms | 5.9 ms | 1.19x | 10 |
+| | 16 | 18.7 ms | 10.7 ms | 1.75x | 10 |
+| | 128 | 98.9 ms | 26.8 ms | 3.70x | 10 |
+| | 511 | 547.4 ms | 115.8 ms | 4.73x | 10 |
+| | 512 | 508.5 ms | 77.4 ms | 6.57x | 10 |
+
+The step at 512 tokens is the fast prefill's floor: attention changes kernel there, not these rows.
+
+The tile is 16 rows by 32 columns, in 4 warps, the best of nine shapes over these models' tensors. A 32 by 16 tile was 1.17x
+faster on the 0.5B's 9,728-column tensor at 512 rows, but 1.7x slower at 16 rows and no faster on Gemma 3 1B's 13,824 columns.
+
+The fold limits it: `rowW8g32` scales and adds every 4 weights, so an equal kernel must too, where the K-quant kernels sum 32
+weights before the first float operation.
+
+## gemm_w4a8_mma.cu and gemm_g32_mma.cu: loads ahead of the products
+
+Each K step's weights are loaded before the previous step's MMAs run and staged in shared memory beside the activations, so a
+block waits on memory while it still has products to compute. The fold order is the one the kernels had, so every output is the same
+bits. Whole prefill time against the kernels before, median of interleaved pairs, all won, logits and the whole KV cache bit-equal.
+RTX 2070 SUPER (8 GB), driver 620.70.06, 2026-12-22, in process, greedy, checkpoints on local NVMe.
+
+| model | tokens | before | after | speedup | pairs |
+|---|---|---|---|---|---|
+| Qwen2.5-Coder-1.5B q4_k_m, `int4` | 512 | 81.4 ms | 47.6 ms | 1.70x | 10 |
+| | 1,024 | 155.3 ms | 94.5 ms | 1.64x | 10 |
+| | 3,900 | 620.1 ms | 403.7 ms | 1.54x | 10 |
+| Qwen2.5-Coder-1.5B q4_k_m, `q4k` | 512 | 79.2 ms | 70.6 ms | 1.12x | 10 |
+| | 1,024 | 147.9 ms | 136.0 ms | 1.09x | 10 |
+| | 3,900 | 608.4 ms | 562.6 ms | 1.08x | 10 |
+| Phi-3-mini-4k q4, `q4k` | 512 | 194.2 ms | 181.8 ms | 1.07x | 10 |
+| | 3,900 | 2,076 ms | 1,975 ms | 1.05x | 10 |
+| Qwen2.5-7B q4_k_m, `int4` | 512 | 359.5 ms | 216.0 ms | 1.66x | 5 |
+| | 3,900 | 2,847 ms | 1,767 ms | 1.61x | 5 |
+| Gemma 3 1B q4_k_m, `int4` | 512 | 53.7 ms | 33.5 ms | 1.61x | 10 |
+
 ## BuildResident: KV slots partially granted
 
 Moved from `backend/cuda/backend.go` (the comment in the body of `BuildResident`) on 2026-10-09.
@@ -1508,6 +1583,28 @@ at grid-size thresholds (wave quantisation on 40 SMs) — rows-per-warp 16 is -1
 qwen3-4b (2560,9728) 79.6 -> 76.2 (16); qwen3-1.7b (2048,6144) 46.3 -> 40.3 (16); llama3-8b (4096,14336) 179.6 -> 164.2 (32); gemma3-1b (1152,6912) 35.5 -> 32.7 (16);
 phi3-mini (3072,8192) 79.1 -> 75.7 (16). Not in the table (no gain): 1.5B (1536,8960), 0.5B (896,4864).
 ```
+
+## g32FusedBlocksPerSM
+
+One decoded token, prefill excluded, against the kernels before: `rowQ4K` unpacks both groups' scales and minimums at once, the fused
+kernels take two blocks a SM, and `gemv_q4k_g32` and `gemv_q6k_g32` at most four. Median of interleaved pairs, all won, logits
+bit-equal over 16 tokens. RTX 2070 SUPER (8 GB, 40 SMs), driver 620.70.06, 2026-12-22, in process, greedy, `q4k`, local NVMe.
+
+| model | depth | before | after | speedup | pairs |
+|---|---|---|---|---|---|
+| Qwen2.5-Coder-1.5B q4_k_m | 128 | 4.342 ms | 3.663 ms | 1.18x | 10 |
+| | 512 | 4.896 ms | 4.216 ms | 1.16x | 10 |
+| | 3,900 | 5.038 ms | 4.376 ms | 1.15x | 10 |
+| Phi-3-mini-4k q4 | 128 | 7.374 ms | 7.219 ms | 1.02x | 10 |
+| | 3,900 | 11.384 ms | 11.238 ms | 1.01x | 10 |
+| Qwen2.5-Coder-0.5B q4_k_m | 128 | 2.465 ms | 2.300 ms | 1.07x | 10 |
+| | 3,900 | 3.004 ms | 2.833 ms | 1.06x | 10 |
+| Qwen2.5-Coder-7B q4_k_m | 128 | 12.143 ms | 12.111 ms | 1.00x | 6 |
+
+The picks, 1.5B at depth 128 (six pairs) and Phi-3 (four): three blocks a SM for the fused kernels give 1.11x on the 1.5B; three
+instead of four for the GEMVs, 1.195x and 1.017x; a full grid for `Q4_K` rows wider than 2,048, 1.175x and 1.027x. Holding a
+one-pass row's activations in registers across a warp's rows gained 0.4% in `gemv_q4k_g32` and nothing in the fused kernels, and
+in one kernel with the wide-row path it made Phi-3 0.98x, so no kernel does it.
 
 ## waveRowsPerWarpFor
 

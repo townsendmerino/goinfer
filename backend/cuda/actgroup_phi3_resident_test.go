@@ -228,7 +228,8 @@ func sameBits32(a, b []float32) int {
 
 // TestPrefillG32_rowsMatchDecode: each per-32 rows GEMV (prefill_g32.cu) equals its decode kernel (doG, one launch per activation
 // row) bit for bit, for Q4_K, Q5_K, Q6_K and int8, at M = 1..33 (inside and across the MT tile), N with a ragged last warp and
-// block, K from one super-block to the FFN width, with and without a bias, writing and accumulating. The batched quantizer
+// block, K from one super-block to the FFN width, with and without a bias, writing and accumulating. From gemmG32ExactMinRows rows
+// (gemmW8G32MinRows for int8) a kind runs as the pass runs it, on gemm_g32_exact.cu, and again on the rows GEMV. The batched quantizer
 // produces both arms' activations, so a quantizer difference cannot hide here; TestPrefillG32_quantizersMatchDecode checks it.
 //
 // Q4_K also runs at walkN(K) rows, where a pass of 1 to 4 rows takes the persistent shape (q4kRowsShape: the weight is at least
@@ -269,30 +270,47 @@ func TestPrefillG32_rowsMatchDecode(t *testing.T) {
 								if withBias {
 									ba = Arg(bb)
 								}
-								want, got := rf.tup32(init[:M*N]), rf.tup32(init[:M*N])
+								want := rf.tup32(init[:M*N])
 								for m := range M {
 									if e := rf.doG(wt, aq.At(m*K), as.At(m*rf.actScaleLen(K)*4), ba, want.At(m*N*4), accum); e != nil {
 										return e
 									}
 								}
-								if e := rf.bGemvRowsG32(wt, aq, as, ba, got, M, accum); e != nil {
-									return e
+								takesGemm := kind != "int8" && M >= gemmG32ExactMinRows || kind == "int8" && M >= gemmW8G32MinRows
+								for _, rowsOnly := range []bool{false, true} {
+									if rowsOnly && !takesGemm {
+										continue // the pass above ran the rows GEMV
+									}
+									got := rf.tup32(init[:M*N])
+									before := rf.exactGemmLaunches
+									restore := func() {}
+									if rowsOnly {
+										restore = withoutExactG32Gemm(rf)
+									}
+									e := rf.bGemvRowsG32(wt, aq, as, ba, got, M, accum)
+									restore()
+									if e != nil {
+										return e
+									}
+									if ran := rf.exactGemmLaunches > before; ran != (takesGemm && !rowsOnly) {
+										t.Fatalf("%s M=%d rowsOnly=%v: the exact GEMM ran = %v", kind, M, rowsOnly, ran)
+									}
+									if e := rf.stream.Sync(); e != nil {
+										return e
+									}
+									w, g := make([]float32, M*N), make([]float32, M*N)
+									if e := gpu.Download(want, w); e != nil {
+										return e
+									}
+									if e := gpu.Download(got, g); e != nil {
+										return e
+									}
+									if i := sameBits32(w, g); i >= 0 {
+										t.Errorf("%s K=%d N=%d M=%d bias=%v accum=%d rowsOnly=%v: element (m=%d, n=%d) decode %v, batched kernel %v",
+											kind, K, N, M, withBias, accum, rowsOnly, i/N, i%N, w[i], g[i])
+									}
+									cases++
 								}
-								if e := rf.stream.Sync(); e != nil {
-									return e
-								}
-								w, g := make([]float32, M*N), make([]float32, M*N)
-								if e := gpu.Download(want, w); e != nil {
-									return e
-								}
-								if e := gpu.Download(got, g); e != nil {
-									return e
-								}
-								if i := sameBits32(w, g); i >= 0 {
-									t.Errorf("%s K=%d N=%d M=%d bias=%v accum=%d: element (m=%d, n=%d) decode %v, rows kernel %v",
-										kind, K, N, M, withBias, accum, i/N, i%N, w[i], g[i])
-								}
-								cases++
 							}
 						}
 					}
@@ -305,6 +323,13 @@ func TestPrefillG32_rowsMatchDecode(t *testing.T) {
 		}
 	}
 	t.Logf("%d cases, every output bit-equal to the decode kernel's", cases)
+}
+
+// withoutExactG32Gemm unloads the resident's gemm_g32_exact.cu kernels, so a pass runs the rows GEMVs, until the returned func.
+func withoutExactG32Gemm(rf *cudaResident) (restore func()) {
+	q4, q5, q6, w8 := rf.bQ4KExact, rf.bQ5KExact, rf.bQ6KExact, rf.bW8G32Exact
+	rf.bQ4KExact, rf.bQ5KExact, rf.bQ6KExact, rf.bW8G32Exact = Pipeline{}, Pipeline{}, Pipeline{}, Pipeline{}
+	return func() { rf.bQ4KExact, rf.bQ5KExact, rf.bQ6KExact, rf.bW8G32Exact = q4, q5, q6, w8 }
 }
 
 // q4kRowsShapes are prefill_g32.cu's q4kRows instantiations: R output rows a warp, T-row activation tiles. The first is the

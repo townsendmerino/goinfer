@@ -28,9 +28,9 @@ func TestMetalNativeMoEKernels_allFormats(t *testing.T) {
 	if err != nil {
 		t.Fatalf("compile NativeMoEMSL: %v", err)
 	}
-	blob, err := nativetab.Blob()
+	blob, err := nativetab.MetalBlob()
 	if err != nil {
-		t.Fatalf("nativetab.Blob: %v", err)
+		t.Fatalf("nativetab.MetalBlob: %v", err)
 	}
 	tabsBuf := gpu.NewBufferOf(d, blob)
 
@@ -56,8 +56,8 @@ func TestMetalNativeMoEKernels_allFormats(t *testing.T) {
 	uRows := NewBufferU32(d, rows)
 	uN := NewBufferU32(d, rows)
 
-	for _, kind := range slices.Sorted(maps.Keys(nativetab.Kernels)) {
-		k := nativetab.Kernels[kind]
+	for _, kind := range slices.Sorted(maps.Keys(nativetab.MetalKernels)) {
+		k := nativetab.MetalKernels[kind]
 		t.Run(string(kind), func(t *testing.T) {
 			h := fnv.New64a()
 			h.Write([]byte(kind))
@@ -70,16 +70,24 @@ func TestMetalNativeMoEKernels_allFormats(t *testing.T) {
 			for i := range raw {
 				raw[i] = byte(rng.Intn(256))
 			}
-			// Keep f16 block scales finite (mask exponent bits to avoid NaN/Inf on random bytes).
+			// Keep block scales finite (mask exponent bits to avoid NaN/Inf on random bytes).
 			for e := range nE * rows {
 				rowRaw := raw[e*rb : (e+1)*rb]
 				nblk := cols / k.BlockElems
 				bbytes := rb / nblk
-				if kind == linalg.KindMXFP4 {
+				switch kind {
+				case linalg.KindMXFP4:
 					for b := range nblk {
 						rowRaw[b*bbytes] = byte(115 + rng.Intn(25)) // finite e8m0 scale
 					}
-				} else if kind != linalg.KindNVFP4 {
+				case linalg.KindNVFP4:
+					// ue4m3 scales are always finite.
+				case linalg.KindIQ1M:
+					for b := range nblk {
+						// IQ1_M stores d's top nibble in the high nibble of scales[3] (byte 55).
+						rowRaw[b*bbytes+55] = (rowRaw[b*bbytes+55] & 0x8F) | 0x30
+					}
+				default:
 					for b := range nblk {
 						rowRaw[b*bbytes+1] = (rowRaw[b*bbytes+1] & 0x1F) | 0x30 // finite f16
 					}
@@ -125,12 +133,20 @@ func TestMetalNativeMoEKernels_allFormats(t *testing.T) {
 				t.Fatalf("plain err: %v", err)
 			}
 			got := dstBuf.Floats()
+			var dotGW, nG, nW float64
 			for r := range rows {
 				diff := math.Abs(float64(got[r]) - float64(want[r]))
 				tol := nativeMoEBar * absDot[r]
 				if !(diff <= tol) {
 					t.Fatalf("plain row %d: got %g, want %g (diff %g > tol %g)", r, got[r], want[r], diff, tol)
 				}
+				dotGW += float64(got[r]) * float64(want[r])
+				nG += float64(got[r]) * float64(got[r])
+				nW += float64(want[r]) * float64(want[r])
+			}
+			cosPlain := dotGW / math.Sqrt(math.Max(nG*nW, 1e-30))
+			if cosPlain < 0.99999 {
+				t.Fatalf("plain cosine = %.7f < 0.99999", cosPlain)
 			}
 
 			// Wacc GEMV onto non-zero initial dst.
@@ -151,6 +167,7 @@ func TestMetalNativeMoEKernels_allFormats(t *testing.T) {
 				t.Fatalf("wacc err: %v", err)
 			}
 			got = dstBuf.Floats()
+			var dotW, nWG, nWE float64
 			for r := range rows {
 				exp := initDst[r] + wgt[0]*want[r]
 				diff := math.Abs(float64(got[r]) - float64(exp))
@@ -158,7 +175,15 @@ func TestMetalNativeMoEKernels_allFormats(t *testing.T) {
 				if !(diff <= tol) {
 					t.Fatalf("wacc row %d: got %g, want %g (diff %g > tol %g)", r, got[r], exp, diff, tol)
 				}
+				dotW += float64(got[r]) * float64(exp)
+				nWG += float64(got[r]) * float64(got[r])
+				nWE += float64(exp) * float64(exp)
 			}
+			cosWacc := dotW / math.Sqrt(math.Max(nWG*nWE, 1e-30))
+			if cosWacc < 0.99999 {
+				t.Fatalf("wacc cosine = %.7f < 0.99999", cosWacc)
+			}
+			t.Logf("%s: cosPlain=%.7f cosWacc=%.7f", kind, cosPlain, cosWacc)
 		})
 	}
 }
