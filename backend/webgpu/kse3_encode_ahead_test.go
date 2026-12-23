@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/townsendmerino/goinfer/backend/webgpu/internal/kernels"
 	"math"
+	"math/rand"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -13,8 +14,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/townsendmerino/goinfer/backend/webgpu/internal/wgsl"
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem/probe"
+	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
 // kse3Resident builds m's WebGPU resident on its own backend.
@@ -502,5 +505,154 @@ func TestBareLoops_sameBits(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The split-KV decode lane starts at its depth floor and nowhere else. One resident decodes the same tokens with the lane
+// off and with the floor inside the run: every token below the floor is bit-identical, every token from the floor on goes
+// through the other kernel, and stays close. A token's command buffer is recorded ahead, before its position is known, so the
+// run then rewinds to below the floor, and is repeated with recording ahead off and in one ForwardN batch across the
+// floor: all must give the same bits.
+func TestAttnSplitLane_startsAtItsFloor(t *testing.T) {
+	if _, err := New(); err != nil {
+		t.Skipf("no WebGPU adapter: %v", err)
+	}
+	const n = 40
+	m, err := decoder.Load("../../testdata/llama-tiny", decoder.Options{Quant: "int4"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { m.Close() })
+	build := func(ctxCap, floor int) (*residentDecoder, int64) {
+		testgate.SetForTest(t, &minCtxCapForTest, ctxCap)
+		b, err := newWebGPUBackend("attn-split")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { b.Close() })
+		*kernels.ContextAttnSplitMinKeys(b.ctx) = floor // whatever this adapter's default
+		rf, ok, err := b.BuildResident(m)
+		if err != nil || !ok {
+			t.Fatalf("BuildResident: ok %v, %v", ok, err)
+		}
+		t.Cleanup(func() { rf.Close() })
+		rd := rf.(*residentDecoder)
+		var lane int64
+		for _, l := range rd.runner.ScratchList() {
+			if l.Role == "attnSplit" {
+				lane += l.Bytes
+			}
+		}
+		return rd, lane
+	}
+	if _, bytes := build(2047, kernels.AttnSplitMinKeys); bytes != 0 {
+		t.Errorf("a 2,047-row cache holds %d B for a lane it cannot reach", bytes)
+	}
+	if _, bytes := build(2048, kernels.AttnSplitOff); bytes != 0 {
+		t.Errorf("the lane is off and holds %d B", bytes)
+	}
+	rd, bytes := build(2048, kernels.AttnSplitMinKeys)
+	_, _, nH, _, hd, _, vocab := m.Dims()
+	if want := int64(nH * wgsl.AttnSplits * (hd + 2) * 4); bytes != want {
+		t.Errorf("the lane holds %d B, want %d: one set of partials for the runner", bytes, want)
+	}
+	minKeys := kernels.ContextAttnSplitMinKeys(rd.c)
+	rng := rand.New(rand.NewSource(3))
+	rows := make([][]float32, n)
+	for i := range rows {
+		rows[i] = slices.Clone(m.EmbedResidentForTest(rng.Intn(vocab - 1)))
+	}
+	walk := func(at int) [][]float32 {
+		*minKeys = at
+		rd.Reset()
+		out := make([][]float32, n)
+		for i, r := range rows {
+			l, err := rd.Forward(r, i)
+			if err != nil {
+				t.Fatalf("position %d: %v", i, err)
+			}
+			out[i] = slices.Clone(l)
+		}
+		return out
+	}
+	diff := func(a, b []float32) (bits int, worst float64) {
+		for v := range a {
+			if math.Float32bits(a[v]) != math.Float32bits(b[v]) {
+				bits++
+			}
+			if d := math.Abs(float64(a[v]) - float64(b[v])); !(d <= worst) {
+				worst = d
+			}
+		}
+		return bits, worst
+	}
+
+	// The floor is in cached keys: the token at position floor-1 is the first in the lane. The two kernels often agree to the
+	// bit on so few keys, so take the first floor at whose own position they do not.
+	exact := walk(kernels.AttnSplitOff)
+	floor, split := 0, [][]float32(nil)
+	for f := 20; f <= n-4 && floor == 0; f++ { // from 20, so that some position below the floor tells the kernels apart too
+		out := walk(f)
+		if bits, _ := diff(exact[f-1], out[f-1]); bits != 0 {
+			floor, split = f, out
+		}
+	}
+	if floor == 0 {
+		t.Fatal("no floor changed the token at its own position: the lane never ran, or it starts late")
+	}
+	for i := range rows {
+		bits, worst := diff(exact[i], split[i])
+		switch {
+		case i+1 < floor && bits != 0:
+			t.Errorf("position %d, below the floor: %d logits differ", i, bits)
+		case i+1 >= floor && !(worst <= 1e-3):
+			t.Errorf("position %d, in the lane: max |diff| %.3g from the exact kernel, want at most 1e-3", i, worst)
+		}
+	}
+
+	// A rewind out of the lane without a Reset, as a kept prefix does: the buffer recorded ahead is the deep one. Rewind
+	// to each position where the two kernels disagree.
+	deep, rewinds := walk(1), 0
+	for back := range floor - 1 {
+		if bits, _ := diff(exact[back], deep[back]); bits == 0 {
+			continue
+		}
+		rewinds++
+		walk(floor)
+		l, err := rd.Forward(rows[back], back)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bits, _ := diff(split[back], l); bits != 0 {
+			t.Errorf("position %d after a rewind from %d: %d logits differ from the first time", back, n, bits)
+		}
+	}
+	if rewinds == 0 {
+		t.Fatal("the kernels agree at every position below the floor: a rewind proves nothing")
+	}
+
+	testgate.SetForTest(t, &kernels.EncodeAheadOffForTest, true)
+	for i, l := range walk(floor) {
+		if bits, _ := diff(split[i], l); bits != 0 {
+			t.Errorf("position %d: %d logits differ between recording ahead and recording in line", i, bits)
+		}
+	}
+
+	*minKeys = floor
+	rd.Reset()
+	from := floor - 4
+	for i := range from {
+		if _, err := rd.Forward(rows[i], i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	batch, err := rd.ForwardN(rows[from:from+8], from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, l := range batch {
+		if bits, _ := diff(split[from+i], l); bits != 0 {
+			t.Errorf("position %d: %d logits differ between ForwardN and Forward", from+i, bits)
+		}
 	}
 }

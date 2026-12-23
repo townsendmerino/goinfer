@@ -194,6 +194,7 @@ type decodeRunnerBuild struct {
 	role string
 
 	noAttnSinks *wgpu.Buffer
+	splitPart   map[int]*wgpu.Buffer // the split-KV lane's partials, by size
 	moeZeroBias *wgpu.Buffer
 	geomCache   map[[4]int]*attnGeom
 	rp          pairwisePipes
@@ -1233,8 +1234,7 @@ func (b *decodeRunnerBuild) emitAttnMixer(i int, lw *RunLayer) (parAq, parAs *wg
 		}
 		b.add(pl, b.bind(ly, q, lw.KCache, lw.VCache, lw.KScale, lw.VScale, ctxv, attnSinks, aUni, hasSinkUni), uint32(b.nH), 1)
 	} else {
-		attnPl, attnLy := b.c.attnKernel(g.hd, g.kvDim, b.m.KvF16)
-		b.add(attnPl, b.bind(attnLy, q, lw.KCache, lw.VCache, ctxv, attnSinks, aUni, hasSinkUni), uint32(b.nH), 1)
+		b.addAttention(g, q, lw.KCache, lw.VCache, ctxv, attnSinks, aUni, hasSinkUni)
 	}
 	if aGate != nil {
 		gateHD := 0

@@ -139,6 +139,10 @@ func ContextBareLoops(x *Context) *bool { return &x.bareLoops }
 // ContextW4InOrder is whether the multi-row int4 kernels sum in index order; set it before the first prompt pass.
 func ContextW4InOrder(x *Context) *bool { return &x.w4InOrder }
 
+// ContextAttnSplitMinKeys is the depth the split-KV decode lane starts at, AttnSplitOff for never. A build reads it to decide
+// whether a runner holds the lane, and the runner for every token.
+func ContextAttnSplitMinKeys(x *Context) *int { return &x.attnSplit.minKeys }
+
 func ContextW4MultiPin(x *Context) *int { return &x.w4MultiPin }
 
 func DecodeRunnerBaseSteps(x *DecodeRunner) *[]RunStep { return &x.baseSteps }
