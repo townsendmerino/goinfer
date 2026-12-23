@@ -7,3 +7,13 @@ AB backend metal, in order true, lane by default true
 AB       256 rows: off    572.4 ms, on    570.5 ms (565.5-573.5), 1.004x, won 6/10, differs 0.09 of the largest logit
 AB      1052 rows: off   2490.0 ms, on   2500.2 ms (2379.4-2637.0), 1.010x, won 6/10, differs 0.099 of the largest logit
 end Wed Dec 23 15:04:59 PST 2026
+== second session, 15:42 and 15:45
+15:42:24 load averages: 2.04 3.11 3.60 qwen2.5-coder-0.5b-instruct-q4_k_m 256,1052
+AB backend metal, in order true, lane by default true
+AB       256 rows: off    208.3 ms, on    208.8 ms (201.4-211.4), 0.997x, won 4/10, differs 0.085 of the largest logit
+AB      1052 rows: off    822.9 ms, on    835.7 ms (827.3-843.8), 0.985x, won 0/10, differs 0.097 of the largest logit
+--
+15:45:41 load averages: 1.60 2.40 3.20 qwen2.5-coder-1.5b-instruct-q4_k_m 256,1052
+AB backend metal, in order true, lane by default true
+AB       256 rows: off    543.7 ms, on    540.3 ms (535.6-545.0), 1.003x, won 8/10, differs 0.09 of the largest logit
+AB      1052 rows: off   2288.3 ms, on   2291.5 ms (2281.2-2434.3), 0.999x, won 2/10, differs 0.099 of the largest logit
