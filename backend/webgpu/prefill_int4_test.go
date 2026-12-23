@@ -33,6 +33,71 @@ func prefillInt4Run(t *testing.T, dir string, opts decoder.Options, n int, kind 
 	return prefillRowsRun(t, dir, opts, n, kind, nil)
 }
 
+// The batched pass with int4 sums in index order does not give the walk's bits. It stays near them on every fixture, at row
+// counts that reach either multi-row kernel. The bar allows an int8 activation that rounds the other way, which moves a logit
+// here by up to about 1%. TestPrefillFastFidelity grades the order on a real model, and TestW4InOrder the kernels.
+func TestPrefillInOrder_nearWalk(t *testing.T) {
+	if _, err := New(); err != nil {
+		t.Skipf("no WebGPU adapter: %v", err)
+	}
+	for _, f := range prefillInt4Fixtures {
+		for _, n := range f.rows {
+			t.Run(fmt.Sprintf("%s/%d-rows", f.name, n), func(t *testing.T) {
+				opts := f.opts
+				opts.ResidentContext = 96
+				want, got := prefillRowsRun(t, filepath.Join("../../testdata", f.dir), opts, n, w4MultiAuto, func(m *decoder.Model, rng *rand.Rand, n int) [][]float32 {
+					*kernels.ContextW4InOrder(m.ResidentForwardForTest().(*residentDecoder).c) = true
+					_, _, _, _, _, _, vocab := m.Dims()
+					rows := make([][]float32, n)
+					for i := range rows {
+						rows[i] = m.EmbedResidentForTest(rng.Intn(vocab - 1))
+					}
+					return rows
+				})
+				for s := range want {
+					var most, worst float64
+					for j, w := range want[s] {
+						most = math.Max(most, math.Abs(float64(w)))
+						if d := math.Abs(float64(w) - float64(got[s][j])); !(d <= worst) {
+							worst = d
+						}
+					}
+					if t.Logf("reading %d: max |diff| is %.3g of the largest logit", s, worst/most); !(worst <= 0.02*most) {
+						t.Errorf("reading %d: max |diff| %.3g against a largest logit of %.3g", s, worst, most)
+					}
+				}
+			})
+		}
+	}
+}
+
+// A model whose batched int4 pass sums in index order reports it: a prompt of 8 tokens or more is one kernel class, decode's
+// rows another, and a cut of any length gives the whole pass's bits. A model or an adapter without that order reports one class.
+func TestPrefillInOrder_reportsItsClass(t *testing.T) {
+	if _, err := New(); err != nil {
+		t.Skipf("no WebGPU adapter: %v", err)
+	}
+	for _, tc := range []struct {
+		quant   string
+		inOrder bool
+		want    bool
+	}{{"int4", true, true}, {"int4", false, false}, {"int8int8", true, false}} {
+		m, err := decoder.Load(filepath.Join("../../testdata/llama-tiny"), decoder.Options{Backend: "webgpu", Quant: tc.quant, ResidentContext: 96})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rd := m.ResidentForwardForTest().(*residentDecoder)
+		*kernels.ContextW4InOrder(rd.c) = tc.inOrder
+		caps, tail := rd.ResidentCaps(), rd.ResidentSubsystems().Prefill.PrefillTailExact()
+		if caps.HasKernelFloor != tc.want || (caps.KernelFloor == 8) != tc.want || tail != tc.want {
+			t.Errorf("%s, in order %v: floor %v at %d, exact tail %v; want %v", tc.quant, tc.inOrder, caps.HasKernelFloor, caps.KernelFloor, tail, tc.want)
+		}
+		if err := m.Close(); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
 // prefillRowsRun is prefillInt4Run with the rows chosen by mkRows (nil: the embeddings of random tokens).
 func prefillRowsRun(t *testing.T, dir string, opts decoder.Options, n int, kind kernels.W4MultiKind, mkRows func(m *decoder.Model, rng *rand.Rand, n int) [][]float32) (want, got [][]float32) {
 	t.Helper()
@@ -53,6 +118,7 @@ func prefillRowsRun(t *testing.T, dir string, opts decoder.Options, n int, kind 
 	if !ok {
 		t.Fatalf("%s: the resident is a %T", dir, rf)
 	}
+	*kernels.ContextW4InOrder(rd.c) = false // the order that keeps the walk's bits, whatever the adapter's default; mkRows can set it
 	(*kernels.ContextW4MultiPin(rd.c)) = int(kind) + 1
 	if b := rd.c.Backend(); !kernels.W4MultiVerified[b] {
 		// This run is the backend's check: open the pass to it for the test's duration.

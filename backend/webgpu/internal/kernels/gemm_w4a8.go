@@ -9,8 +9,9 @@ import (
 )
 
 // Multi-row int4 projections: M quantized activation rows against one ResidentW4A8, the weight streamed once for all of
-// them. Two kernels compute the same product, each bit for bit the single-row kernel's. Both read the activations in the layout quantizeShaderWGSL writes with
-// np = the weight's kPad() ([M, kp/4] packed int8 words, one scale a row) and write dst [M, N] row-major.
+// them. Two kernels compute the same product, bit for bit alike: in the single-row kernel's order of summation, or on an adapter
+// w4InOrderFor names, in index order. Both read the activations in the layout quantizeShaderWGSL writes with np = the weight's
+// kPad() ([M, kp/4] packed int8 words, one scale a row) and write dst [M, N] row-major.
 
 // w4MultiMaxRows is the most rows one dispatch of the row-shaped kernel takes.
 const w4MultiMaxRows = 16
@@ -19,7 +20,7 @@ const w4MultiMaxRows = 16
 type W4MultiKind int
 
 const (
-	W4MultiRows  W4MultiKind = iota // gemmRowsW4A8ShaderWGSL
+	W4MultiRows  W4MultiKind = iota // gemmRowsW4A8ShaderWGSL, or its in-order twin
 	W4MultiTiled                    // matmulTiledW4A8KernelWGSL
 )
 
@@ -30,8 +31,8 @@ func (k W4MultiKind) String() string {
 	return "rows"
 }
 
-// W4MultiVerified lists the WebGPU backends on which the multi-row int4 kernels have been checked bit for bit against
-// the single-row kernel and the batched pass against the row-by-row walk (TestW4Multi_matchesSingleRow,
+// W4MultiVerified lists the WebGPU backends on which the multi-row int4 kernels, summing in the single-row kernel's order, have
+// been checked bit for bit against it and the batched pass against the row-by-row walk (TestW4Multi_matchesSingleRow,
 // TestPrefillInt4_matchesWalk). Each kernel's output is a float sum in a fixed order, and a backend's shader compiler
 // may evaluate the same expression differently in two kernels, so the identity is a property of a backend, not of the
 // source. The batched pass takes an int4 model only on a backend listed here; add one after those tests pass on it.
@@ -39,7 +40,8 @@ var W4MultiVerified = map[string]bool{"metal": true, "vulkan": true}
 
 // w4MultiFor is the kernel for a projection over M rows: the row-shaped one while a single dispatch of it holds the
 // rows, the tiled one beyond. The tiled kernel computes whole 64-row tiles however few rows there are, so below a
-// block of rows it does more work than the row-shaped one. The choice changes speed only: both give the same bits.
+// block of rows it does more work than the row-shaped one. The choice changes speed only: both give the same bits, so a
+// prompt's K/V does not depend on how it was cut into passes (TestKV0_prefillInvariance_tiny).
 func (c *Context) w4MultiFor(M int) W4MultiKind {
 	if c.w4MultiPin != 0 {
 		return W4MultiKind(c.w4MultiPin - 1)
@@ -53,9 +55,17 @@ func (c *Context) w4MultiFor(M int) W4MultiKind {
 // vendorIntel is the PCI vendor id WebGPU adapters report for Intel.
 const vendorIntel = 0x8086
 
-// w4TiledFormFor is the tiled int4 kernel's form for an adapter: the fastest one measured there. An adapter nobody has
-// timed gets the integer dot and the stack. The choice changes speed only: every form gives the same bits
-// (TestW4Multi_matchesSingleRow).
+// w4InOrderFor reports whether an adapter's multi-row int4 kernels add a row's groups in index order. That is faster and gives
+// a prefilled row other low bits than a decoded one, so the resident reports the two as separate classes
+// (residentDecoder.ResidentCaps). It is on where a prefill in that order passed its fidelity gate against the float32 model
+// (docs/measurements/webgpu-prefill-inorder-2026-12); any other adapter keeps the single-row kernel's order.
+func w4InOrderFor(backend wgpu.BackendType, vendor uint32) bool {
+	return backend == wgpu.BackendTypeMetal || backend == wgpu.BackendTypeVulkan && vendor == vendorNVIDIA
+}
+
+// w4TiledFormFor is the tiled int4 kernel's form for an adapter that sums in the single-row kernel's order: the fastest one
+// measured there. An adapter nobody has timed gets the integer dot and the stack. The choice changes speed only: every form
+// gives the same bits (TestW4Multi_matchesSingleRow).
 func w4TiledFormFor(backend wgpu.BackendType, vendor uint32, packedDot bool) wgsl.W4TiledForm {
 	switch {
 	case backend == wgpu.BackendTypeMetal:
@@ -71,9 +81,15 @@ func w4TiledFormFor(backend wgpu.BackendType, vendor uint32, packedDot bool) wgs
 // w4MultiSource is kind's shader for this context's adapter.
 func (c *Context) w4MultiSource(kind W4MultiKind) (code, label string) {
 	if kind == W4MultiRows {
+		if c.w4InOrder {
+			return wgsl.GemmRowsW4A8InOrderShaderWGSL, "gemmRowsW4A8-inorder"
+		}
 		return wgsl.GemmRowsW4A8ShaderWGSL, "gemmRowsW4A8"
 	}
 	f := w4TiledFormFor(c.info.BackendType, c.info.VendorId, c.hasDP4A)
+	if c.w4InOrder {
+		f.Tree = wgsl.W4InOrder
+	}
 	return wgsl.MatmulTiledW4A8(f), "matmulTiledW4A8-" + f.String()
 }
 

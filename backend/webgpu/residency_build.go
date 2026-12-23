@@ -527,6 +527,8 @@ func (bs *webgpuBuild) bindRunner() error {
 	}
 	rd.newRunner = func() (*DecodeRunner, error) { return rd.runnerFor(rd.rm) }
 	rd.mropeAxis = m.BackendView().MRopeAxis
+	_, pp, ok := kernels.RunModelToPrefill(&rd.rm, bs.hd)
+	rd.prefillInt4 = ok && pp.Int4()
 	rd.prefillLast = func(xs [][]float32, startPos int, mrope [][3]int) ([]float32, error) {
 		mw, pp, ok := kernels.RunModelToPrefill(&rd.rm, bs.hd)
 		pp.MropeAxis = rd.mropeAxis
