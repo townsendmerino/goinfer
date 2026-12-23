@@ -36,11 +36,13 @@ func WithAmbientHFToken(ctx context.Context, spec string) (context.Context, erro
 	if spec == "" {
 		return ctx, nil
 	}
-	if _, err := os.Stat(spec); err == nil {
-		return ctx, nil
-	}
-	if _, isRec := pull.Recommended(spec); !isRec && !pull.IsRef(spec) {
-		return ctx, nil
+	if !pull.IsRef(spec) {
+		if _, err := os.Stat(spec); err == nil {
+			return ctx, nil
+		}
+		if _, isRec := pull.Recommended(spec); !isRec {
+			return ctx, nil
+		}
 	}
 	tok, err := pull.HFToken("", "")
 	if err != nil {
@@ -53,13 +55,15 @@ func WithAmbientHFToken(ctx context.Context, spec string) (context.Context, erro
 // otherwise an hf:/demo: reference or curated registry short name is fetched (or found in the cache) with progress on
 // stderr, and anything else is returned untouched.
 func Resolve(ctx context.Context, spec string) (string, error) {
-	if spec != "" {
-		if _, err := os.Stat(spec); err == nil {
+	if !pull.IsRef(spec) {
+		if spec != "" {
+			if _, err := os.Stat(spec); err == nil {
+				return spec, nil
+			}
+		}
+		if _, isRec := pull.Recommended(spec); !isRec {
 			return spec, nil
 		}
-	}
-	if _, isRec := pull.Recommended(spec); !isRec && !pull.IsRef(spec) {
-		return spec, nil
 	}
 	path, err := pull.ResolveVerbose(ctx, spec)
 	if err != nil {

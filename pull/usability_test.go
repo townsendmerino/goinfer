@@ -74,6 +74,16 @@ func TestResolve_curatedShortNameAndLocalPathPriority(t *testing.T) {
 	if got, err := ResolveCheckpointFor(context.Background(), shortDir, AnyLoads); err != nil || got != ckDir {
 		t.Errorf("cached directory short name %q: ResolveCheckpointFor = (%q, %v), want (%q, nil)", shortDir, got, err, ckDir)
 	}
+
+	// 3. Explicit hf:/demo: references parse before os.Stat (on Windows, os.Stat("hf:../..") canonicalizes to "..").
+	if err := os.WriteFile(filepath.Join(work, "hf:notarepo"), []byte("x"), 0o644); err == nil {
+		if _, err := Resolve(context.Background(), "hf:notarepo", nil); err == nil {
+			t.Errorf("Resolve(\"hf:notarepo\") returned local file instead of rejecting malformed hf: reference")
+		}
+		if _, err := Local(context.Background(), "hf:notarepo"); err == nil {
+			t.Errorf("Local(\"hf:notarepo\") returned local file instead of rejecting malformed hf: reference")
+		}
+	}
 }
 
 func TestResolveVerbose_nonTTYStderrEmitsNoCarriageReturns(t *testing.T) {

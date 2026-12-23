@@ -33,10 +33,15 @@ func LooksLikeBareRef(spec string) bool {
 	return err == nil
 }
 
-// resolveSpec classifies spec for Resolve, ResolveVerbose and ResolveCheckpointFor. An existing local path on disk
-// always wins untouched; otherwise a curated registry short name or an hf:/demo: reference is parsed into a Ref, and
+// resolveSpec classifies spec for Resolve, ResolveVerbose and ResolveCheckpointFor. Explicit hf:/demo: references are
+// parsed before touching the filesystem (on Windows, os.Stat("hf:../..") canonicalizes across the colon to ".."); for
+// everything else, an existing local path on disk wins untouched, then curated registry short names (Recommended), and
 // any other string is returned untouched (isRef=false, err=nil).
 func resolveSpec(spec string) (ref Ref, isRef bool, err error) {
+	if IsRef(spec) {
+		r, err := ParseRef(strings.TrimPrefix(spec, "hf:"))
+		return r, true, err
+	}
 	if spec != "" {
 		if _, statErr := os.Stat(spec); statErr == nil {
 			return Ref{}, false, nil
@@ -45,14 +50,7 @@ func resolveSpec(spec string) (ref Ref, isRef bool, err error) {
 	if r, ok := RecommendedRef(spec); ok {
 		return r, true, nil
 	}
-	if !IsRef(spec) {
-		return Ref{}, false, nil
-	}
-	r, err := ParseRef(strings.TrimPrefix(spec, "hf:"))
-	if err != nil {
-		return Ref{}, true, err
-	}
-	return r, true, nil
+	return Ref{}, false, nil
 }
 
 // resolveOffline reports an already-cached, verified hit for ref without network access — possible whenever the exact

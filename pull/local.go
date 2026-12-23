@@ -40,8 +40,10 @@ func (e *NotDownloadedError) Error() string {
 // the caller's own open to report. A short name or demo: reference with a pinned digest is checked without the network; an
 // hf: quant or file asks HuggingFace which file and digest it names (metadata only).
 func Local(ctx context.Context, spec string) (string, error) {
-	if _, err := os.Stat(spec); err == nil {
-		return spec, nil
+	if !IsRef(spec) && spec != "" {
+		if _, err := os.Stat(spec); err == nil {
+			return spec, nil
+		}
 	}
 	ref, ok := RecommendedRef(spec)
 	if !ok {

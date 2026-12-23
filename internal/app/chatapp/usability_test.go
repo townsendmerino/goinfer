@@ -140,20 +140,22 @@ func TestMain_oneShotDropsDefaultSystemAndReadsPipedStdin(t *testing.T) {
 }
 
 func TestMain_shortHelpOnErrorsAndHelpOnStdout(t *testing.T) {
-	// Missing --model prints 1-line error + shortHelp (not 400-line flag dump), exits 2.
-	code, stdout, stderr := runMain(t, "", "-p", "hi")
-	if code != 2 || stdout != "" {
-		t.Fatalf("missing --model: code=%d stdout=%q", code, stdout)
-	}
-	if !strings.Contains(stderr, "--model is required") || !strings.Contains(stderr, "Flags for a first run:") {
-		t.Errorf("missing --model stderr missing error or shortHelp:\n%s", stderr)
-	}
-	if strings.Contains(stderr, "All flags:") {
-		t.Errorf("missing --model dumped full 400-line help instead of shortHelp:\n%s", stderr)
+	// Missing --model (in non-embedded builds) prints 1-line error + shortHelp (not 400-line flag dump), exits 2.
+	if !hasEmbeddedModel {
+		code, stdout, stderr := runMain(t, "", "-p", "hi")
+		if code != 2 || stdout != "" {
+			t.Fatalf("missing --model: code=%d stdout=%q", code, stdout)
+		}
+		if !strings.Contains(stderr, "--model is required") || !strings.Contains(stderr, "Flags for a first run:") {
+			t.Errorf("missing --model stderr missing error or shortHelp:\n%s", stderr)
+		}
+		if strings.Contains(stderr, "All flags:") {
+			t.Errorf("missing --model dumped full 400-line help instead of shortHelp:\n%s", stderr)
+		}
 	}
 
 	// Unknown flag prints error + shortHelp, exits 2.
-	code, stdout, stderr = runMain(t, "", "--not-a-real-flag")
+	code, stdout, stderr := runMain(t, "", "--not-a-real-flag")
 	if code != 2 || stdout != "" || !strings.Contains(stderr, "Flags for a first run:") || strings.Contains(stderr, "All flags:") {
 		t.Errorf("unknown flag: code=%d stdout=%q stderr:\n%s", code, stdout, stderr)
 	}
