@@ -4,6 +4,7 @@ package webgpu_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -58,10 +59,11 @@ Reproduce the source list exactly:
 // batched-ForwardN verify on the device, with NO draft model occupying VRAM (the
 // n-gram drafter is pure-Go, so unlike GenerateSpeculative the whole 8 GB is the
 // target's, and every accepted token is pure win). Parity is hard-gated; speedup is
-// logged per workload for fixed K=8 vs adaptive vs plain resident greedy.
+// logged per workload for fixed K=8 vs adaptive vs plain resident greedy. The adaptive arm must
+// speculate exactly when Model.NgramSpecDecline is empty.
 //
-//	GOINFER_SPEC_TARGET=~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf \
-//	  go test -tags gpu ./gpu/ -run TestNgramSpecResident_throughput -v -timeout 30m
+//	GOINFER_HEAVY_TESTS=1 GOINFER_SPEC_TARGET=~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf \
+//	  go test -tags gpu ./backend/webgpu/ -run TestNgramSpecResident_throughput -v -timeout 30m
 func TestNgramSpecResident_throughput(t *testing.T) {
 	if os.Getenv("GOINFER_HEAVY_TESTS") == "" {
 		t.Skip("heavy-checkpoint test: set GOINFER_HEAVY_TESTS=1 to opt in (loads a multi-GB model from ~/models)")
@@ -115,6 +117,10 @@ func TestNgramSpecResident_throughput(t *testing.T) {
 		return toks, float64(len(toks)) / dt.Seconds(), g
 	}
 
+	decline := target.NgramSpecDecline()
+	if decline != "" {
+		t.Logf("the adaptive arm runs plain decode here: %s", decline)
+	}
 	t.Logf("%-11s %-8s %6s  %6s  %7s  %7s", "workload", "mode", "tok", "tok/v", "tok/s", "speedup")
 	for _, w := range ngramWorkloads {
 		prompt, err := tk.Encode(w.prompt, true)
@@ -150,6 +156,13 @@ func TestNgramSpecResident_throughput(t *testing.T) {
 		if gAda.Err() != nil || !slices.Equal(ada, ref) {
 			t.Fatalf("%s adaptive: resident spec != greedy (err %v)", w.name, gAda.Err())
 		}
-		t.Logf("%-11s %-8s %6d  %6.2f  %7.1f  %6.2fx", w.name, "adaptive", len(ada), gAda.Spec.TokensPerRound(), adaTPS, adaTPS/refTPS)
+		if speculated := gAda.Spec != nil; speculated != (decline == "") {
+			t.Fatalf("%s adaptive: speculated=%v, but NgramSpecDecline is %q", w.name, speculated, decline)
+		}
+		perRound := "-" // a declined run is a plain generation, with no rounds
+		if gAda.Spec != nil {
+			perRound = fmt.Sprintf("%.2f", gAda.Spec.TokensPerRound())
+		}
+		t.Logf("%-11s %-8s %6d  %6s  %7.1f  %6.2fx", w.name, "adaptive", len(ada), perRound, adaTPS, adaTPS/refTPS)
 	}
 }

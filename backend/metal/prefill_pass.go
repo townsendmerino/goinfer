@@ -4,6 +4,7 @@ package metal
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/runtime/moecache"
@@ -465,10 +466,47 @@ func (ps *prefillPass) addDeep(k int) {
 	e.Dispatch(pf.pResF32, (hi-lo)*ps.H, 256, ps.xF.At((lo-ps.startPos)*ps.H*2), ps.deepB[k].At((lo-ps.deep.start)*ps.H*4))
 }
 
+// lastBlock is the view of the pass that layer l runs on once its K and V are stored: the pass itself, or in the last layer its
+// last block of up to lastBlockRows rows. Only the last row's logits are read (lastRowLogits), so no earlier row's attention or
+// FFN output in that layer is used. The block starts at a multiple of the attention kernels' row block, and a row's output does not
+// depend on the rows computed beside it, so the last row's bits do not change.
+//
+// It declines (returns ps) for a layer with more to run than a dense FFN and its layer scale, and where an attention kernel other
+// than the steel ones runs. The view shares the pass's buffers and uniform cache; the caller takes back its scratch list.
+func (ps *prefillPass) lastBlock(l int, L *residLayer, lu *layerU) *prefillPass {
+	r := ps.r
+	if l != r.nL-1 || ps.M <= lastBlockRows || r.pf.wholeLastLayer || ps.imgB != (Buffer{}) || !(lu.steel || lu.split) {
+		return ps
+	}
+	for _, st := range L.steps[slices.Index(L.steps, stepAttention)+1:] {
+		if st != stepDenseFFN && st != stepNonGatedFFN && st != stepLayerScale {
+			return ps
+		}
+	}
+	from := (ps.M - 1) / lastBlockRows * lastBlockRows
+	M := ps.M - from
+	Mpad := (M + 7) / 8 * 8
+	uM, uMReal, uStart := ps.u32(Mpad), ps.u32(M), ps.u32(ps.startPos+from)
+	v := *ps
+	v.M, v.Mpad, v.startPos = M, Mpad, ps.startPos+from
+	v.uM, v.uMReal, v.uStartPos = uM, uMReal, uStart
+	// The buffers that carry a row across the cut; the rest (ctxF, guF, dqF) are written before they are read and reused from
+	// their start.
+	v.xF, v.normF, v.qkvF = ps.xF.At(2*from*ps.H), ps.normF.At(2*from*ps.H), ps.qkvF.At(2*from*lu.qkvDim)
+	if ps.gateF != (Buffer{}) {
+		v.gateF = ps.gateF.At(2 * from * ps.nHhd)
+	}
+	return &v
+}
+
+// lastBlockRows is the steel attention kernels' largest row block (R19_BQ).
+const lastBlockRows = 32
+
 // attnBlock, moeBlock, ffnBlock, pleBlock and layerScaleBlock are the batched pass's blocks, one for each layer step it
 // implements, each encoding into ps.e. attnBlock is the attention step: the input norm, the q|k|v projection, QK-norm,
-// RoPE, the K/V store, attention and the output projection with its residual.
-func (ps *prefillPass) attnBlock(l int, L *residLayer) {
+// RoPE, the K/V store, attention and the output projection with its residual. It returns the pass the layer's remaining steps run
+// on: ps, or its last block of rows (lastBlock).
+func (ps *prefillPass) attnBlock(l int, L *residLayer) *prefillPass {
 	r, pf, e := ps.r, ps.pf, ps.e
 	attnFusedTotal, attnFusedTg := ps.attnFusedGrid()
 	aw := &L.walk.Attn
@@ -548,6 +586,7 @@ func (ps *prefillPass) attnBlock(l int, L *residLayer) {
 	if L.kvShared && emodelBatchDefect == 1 {
 		kc, vc, kt = ps.zeroKV, ps.zeroKV, idTab
 	}
+	ps = ps.lastBlock(l, L, lu) // every row's K and V are stored
 	// causal attention → ctx (per-layer window: 0 = full causal on a global layer)
 	ran := ""
 	if prefillAttnSkipForTest {
@@ -599,6 +638,7 @@ func (ps *prefillPass) attnBlock(l int, L *residLayer) {
 	} else {
 		ps.gemmAttn(e, ps.Mpad, ps.H, ps.ctxF, L.oW, L.oS, ps.xF, ps.uM, ps.uH, lu.uQDim, ps.dummyBias, ps.m2)
 	}
+	return ps
 }
 
 // moeBlock is the MoE step. It commits ps.e to read the routing on the host and begins the next, and reports false when an
@@ -867,10 +907,11 @@ func (ps *prefillPass) layers() bool {
 			ps.addDeep(l - 1)
 		}
 		L := &r.layers[l]
+		tail := ps // what the layer's steps after attention run on
 		for _, st := range L.steps {
 			switch st {
 			case stepAttention:
-				ps.attnBlock(l, L)
+				tail = ps.attnBlock(l, L)
 			case stepDeltaNet:
 				r.encodePrefillDeltaMixer(ps.e, L, ps.xF, ps.normF, ps.dn, ps.M, ps.Mpad, ps.gemm, ps.uM, ps.m0, ps.m2, ps.dummyBias)
 			case stepMamba:
@@ -880,17 +921,18 @@ func (ps *prefillPass) layers() bool {
 					return false
 				}
 			case stepDenseFFN, stepNonGatedFFN:
-				ps.ffnBlock(L)
+				tail.ffnBlock(L)
 			case stepPLE:
 				ps.pleBlock(l, L)
 			case stepLayerScale:
-				ps.layerScaleBlock(L)
+				tail.layerScaleBlock(L)
 			case stepLoopNorm:
 				ps.e.Dispatch(ps.pf.pRms, ps.M*tgReduceNorm, tgReduceNorm, ps.xF, ps.r.finalNorm, ps.xF, ps.uH, ps.uEpsX, ps.r.uAddOne)
 			default:
 				panic(fmt.Sprintf("metal: the batched prefill has no block for the %v step, and prefillStepsDecline admits none", st))
 			}
 		}
+		ps.scratch = tail.scratch // tail may have allocated uniforms, which ps releases
 	}
 	ps.addDeep(r.nL - 1)
 	return true
