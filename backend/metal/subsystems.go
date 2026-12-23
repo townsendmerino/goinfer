@@ -197,6 +197,7 @@ func (s metalRuntimeSub) PrefillSeedArgmax(embeddings [][]float32, startPos int)
 	return s.a.PrefillSeedArgmax(embeddings, startPos)
 }
 func (s metalRuntimeSub) EnterExactAttention() func() { return s.a.EnterExactAttention() }
+func (s metalRuntimeSub) ArgmaxVerifyIsDecode() bool  { return s.a.ArgmaxVerifyIsDecode() }
 func (s metalRuntimeSub) DrafterHostAvailable() bool  { return s.a.DrafterHostAvailable() }
 func (s metalRuntimeSub) AttachBlockDrafter(w dresident.BlockDrafterWeights) (dresident.BlockDrafter, error) {
 	return s.a.AttachBlockDrafter(w)

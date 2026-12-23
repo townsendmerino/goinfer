@@ -18,6 +18,16 @@ func (m *Model) enterExactAttention() func() {
 	return m.resRuntime().EnterExactAttention()
 }
 
+// enterNgramVerify holds the exact-attention scope for an n-gram generation, unless every verify it makes is the resident's argmax-only one
+// (greedy, untraced) and that verify already runs decode's kernels: the scope would then move the generation off plain decode's
+// numerics, and hold every other sequence on the resident off them too.
+func (m *Model) enterNgramVerify(sp SamplingParams, tr specTracer) func() {
+	if m != nil && m.resident != nil && sp.Temperature <= 0 && tr == nil && m.resRuntime().ArgmaxVerifyIsDecode() {
+		return noopLeave
+	}
+	return m.enterExactAttention()
+}
+
 // SpecDecodeConflict reports why speculative decoding on this model would not be lossless, or nil when it would be.
 // Two independent sources, checked in order:
 //

@@ -611,14 +611,7 @@ func (r *resident) buildBatch() {
 		return
 	}
 	r.batch = b
-	allF16 := len(r.layers) > 0
-	for l := range r.layers {
-		if !r.canUseF16Lane(l) {
-			allF16 = false
-			break
-		}
-	}
-	if allF16 {
+	if r.allF16Lane() {
 		return // every layer runs W4F16 kernels; rowsQKV/rowsGU are never read
 	}
 	r.calibrateRows()
@@ -1124,6 +1117,11 @@ func (a *metalResident) StepBatch(seqs []dresident.BatchSeq) ([]dresident.BatchO
 // are an 8-row step plus one Forward. Derivation: docs/code-notes/metal.md#stepVerifyCost.
 var stepVerifyCost = []float64{0, 1, 1.79, 1.95, 2.11, 2.25, 2.38, 2.52, 2.65, 3.65}
 
+// stepVerifyCostW4F16 is stepVerifyCost for a resident whose every layer runs the W4F16 lane, whose step shares each weight read between
+// up to 4 rows: wall time of PrefillLastNArgmax, the dearest cell of the measured models and depths, every count measured
+// (docs/code-notes/metal.md#stepVerifyCostW4F16).
+var stepVerifyCostW4F16 = []float64{0, 1, 1.24, 1.47, 1.83, 2.28, 2.55, 2.80, 3.06, 4.10}
+
 var (
 	_ specdecode.VerifyCostReporter = (*metalResident)(nil)
 )
@@ -1141,7 +1139,16 @@ func (a *metalResident) VerifyCost() []float64 {
 	if !a.stepPrefill() || len(a.r.kvSlotBufs) < 2 {
 		return nil
 	}
+	if a.r.allF16Lane() {
+		return stepVerifyCostW4F16
+	}
 	return stepVerifyCost
+}
+
+// ArgmaxVerifyIsDecode: PrefillLastNArgmax on the step kernels plans each row's attention for that row's own depth, attention_fa
+// included, as a single-token step does (TestMC3Verify_sameSlotRowsBitIdentical). An armed capture takes the batched verify instead.
+func (a *metalResident) ArgmaxVerifyIsDecode() bool {
+	return a.VerifyCost() != nil && len(a.r.capTaps) == 0
 }
 
 // PrefillLastNArgmax is the n-gram loop's argmax-only verify (decoder spec_ngram.go, idsVerify) on the step kernels:

@@ -715,8 +715,8 @@ func TestMC3Step_moePromptRouteChangesNoOutput(t *testing.T) {
 			}
 			aOn, aOff := &metalResident{r: on, hidden: on.H}, &metalResident{r: off, hidden: off.H}
 			floor := metalFastPrefillFloorFor(on.knobValue("GOINFER_METAL_FAST_PREFILL_FLOOR"))
-			if floor != 16 || metalStepPrefillCeiling != 32 {
-				t.Fatalf("fast-prefill floor %d, step bound %d; the cases below are laid out for 16 and 32", floor, metalStepPrefillCeiling)
+			if floor != 16 || metalStepPrefillCeiling != 24 {
+				t.Fatalf("fast-prefill floor %d, step bound %d; the cases below are laid out for 16 and 24", floor, metalStepPrefillCeiling)
 			}
 			if got := aOn.prefillKernelFloor(); got != floor {
 				t.Errorf("the MoE resident's prefill kernel floor is %d with the block on, want the pass's %d", got, floor)
@@ -743,7 +743,7 @@ func TestMC3Step_moePromptRouteChangesNoOutput(t *testing.T) {
 			for _, c := range []struct {
 				n    int
 				step bool
-			}{{8, true}, {15, true}, {16, false}, {20, false}, {31, false}} {
+			}{{8, true}, {15, true}, {16, false}, {20, false}, {23, false}} {
 				if got := aOn.promptStepOK(c.n, 0, floor); got != c.step {
 					t.Errorf("%d tokens: promptStepOK = %v with the block on, want %v", c.n, got, c.step)
 				}
