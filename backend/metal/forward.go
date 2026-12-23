@@ -897,7 +897,8 @@ func (r *resident) ForwardBatch(embeddings [][]float32, startPos int) ([][]float
 	// This path drives encodeAttentionResidualWith with its own per-token r.batchUNKeys[m] buffers, never through
 	// setPos, so r.curNKeys (planNKeys, canUseAttnFA's depth gate) would otherwise stay stale from whatever a
 	// prior single-token call set. Force it to 0 for the whole batch rather than dispatch attention_fa off a stale
-	// depth: attention_fa targets decode (M=1), so the shipped kernel is the intended choice here too. The
+	// depth: attention_fa targets decode (M=1), so the shipped kernel is the intended choice here too. Below
+	// attention_fa's floor each row runs decode's kernel for its own key count (encRowNKeys). The
 	// executor does not read this zero: it encodes each job for its own key count (execLoop).
 	r.curNKeys = 0
 
@@ -939,9 +940,11 @@ func (r *resident) ForwardBatch(embeddings [][]float32, startPos int) ([][]float
 	e := r.q.Begin()
 	for l := 0; l < r.nL; l++ {
 		for m := range n {
+			r.encRowNKeys = startPos + m + 1
 			r.encodeLayerResidualWith(e, l, r.batchX.At(m*r.H*4), r.batchUPos[m], r.batchUNKeys[m], r.batchUQTempScale[m])
 		}
 	}
+	r.encRowNKeys = 0
 	for m := range n {
 		if r.q4kLane {
 			e.Dispatch(r.pRmsF32Out, tgReduceNorm, tgReduceNorm, r.batchX.At(m*r.H*4), r.finalNorm, r.aq, r.uH, r.uEps, r.uAddOne)

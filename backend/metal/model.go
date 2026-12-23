@@ -318,6 +318,7 @@ type resident struct {
 	w4f16Lane
 	q4kState
 	attnFAState
+	attnShallowState
 	gemvRowsState
 	chainState
 	gumbelState

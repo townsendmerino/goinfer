@@ -603,7 +603,8 @@ func (r *resident) forwardVerifyArgmax(embeddings [][]float32, startPos int, spe
 		ar.uFlagsRule.SetU32(ruleFlags)
 	}
 
-	// Keep attention_fa off in batched verify, matching ForwardBatch and exact decode numerics.
+	// Keep attention_fa off in batched verify, matching ForwardBatch and the exact-attention scope's decode; below its floor each
+	// row runs decode's kernel for its own key count (encRowNKeys).
 	r.curNKeys = 0
 
 	e := r.q.Begin()
@@ -612,8 +613,10 @@ func (r *resident) forwardVerifyArgmax(embeddings [][]float32, startPos int, spe
 			r.encodeDeltaNetSpecLayer(e, l, n, pBank, wBank, sf)
 		} else {
 			for m := range n {
+				r.encRowNKeys = startPos + m + 1
 				r.encodeLayerResidualWith(e, l, sf.x.At(m*r.H*4), sf.uPos[m], sf.uNKeys[m], sf.uQTemp[m])
 			}
+			r.encRowNKeys = 0
 		}
 		if ti, ok := tapAt[l]; ok {
 			e.Dispatch(r.pCopyVec, n*r.H, 256, sf.x, sf.capBufs[ti], sf.uNH)

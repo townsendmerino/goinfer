@@ -132,6 +132,7 @@ type stepEnc struct {
 
 	faRow             []bool // the row runs attention_fa: its depth is past the floor
 	nPlain, nFA, maxS int
+	nShallow          int  // of the nPlain rows, those at attention_shallow's depths: rowmapB's first
 	faRows            bool // the attention_fa rows run as one dispatch pair
 }
 
@@ -148,19 +149,27 @@ func (r *resident) beginStep(seqs []batchSeq) *stepEnc {
 	pq, nq := saRowsPick(r.pSABias, r.pSABiasRows, b.qkvRows, r.gemvRows.qkv)
 	pg, ng := saRowsPick(r.pSA, r.pSARows, 2*I, r.gemvRows.gu)
 	// Each row's attention plan, once per step: batchIneligible admits only uniform layers without a window, so a row's
-	// plan depends on its depth alone. Rows on the per-head kernel run in one dispatch (rowmapB); a row at attention_fa
-	// depth keeps its own two dispatches.
+	// plan depends on its depth alone. A row at attention_fa depth keeps its own two dispatches; the rest are listed in
+	// rowmapB with those at attention_shallow's depths first, so a layer runs each part, or the whole list, in one dispatch.
 	faRow := make([]bool, B)
-	nPlain, nFA, maxS := 0, 0, 0
+	nShallow, nFA, maxS := 0, 0, 0
 	for m, q := range seqs {
 		faRow[m] = r.canUseAttnFAAt(0, q.pos+1)
-		if !faRow[m] {
-			b.rowmapB.U32s()[nPlain] = uint32(m)
-			nPlain++
-		} else {
+		switch {
+		case faRow[m]:
 			b.rowmapFA.U32s()[nFA] = uint32(m)
 			nFA++
 			maxS = max(maxS, int(b.nSplitB.U32s()[m]))
+		case r.attnShallowDepth(q.pos + 1):
+			b.rowmapB.U32s()[nShallow] = uint32(m)
+			nShallow++
+		}
+	}
+	nPlain := nShallow
+	for m, q := range seqs {
+		if !faRow[m] && !r.attnShallowDepth(q.pos+1) {
+			b.rowmapB.U32s()[nPlain] = uint32(m)
+			nPlain++
 		}
 	}
 	faRows := mc3FARowsOn && nFA > 0 && b.faPartB != (Buffer{})
@@ -169,7 +178,7 @@ func (r *resident) beginStep(seqs []batchSeq) *stepEnc {
 	}
 	return &stepEnc{r: r, b: b, e: r.q.Begin(), seqs: seqs, B: B,
 		rowsQKV: rowsQKV, rowsGU: rowsGU, w8Rows: w8Rows, w8AttnRows: w8AttnRows, w8Attn: w8Attn, pq: pq, pg: pg, nq: nq, ng: ng,
-		faRow: faRow, nPlain: nPlain, nFA: nFA, maxS: maxS, faRows: faRows}
+		faRow: faRow, nPlain: nPlain, nShallow: nShallow, nFA: nFA, maxS: maxS, faRows: faRows}
 }
 
 // attnRows is the step's attention block on layer l: every layer the step admits is an attention step and a dense FFN
@@ -252,9 +261,17 @@ func (s *stepEnc) attnRows(l int, L *residLayer) {
 	if s.nPlain > 0 && r.kvI8 {
 		e.Dispatch(r.pAttnI8Rows, s.nPlain*r.nH*tgReduceAttn, tgReduceAttn, b.qkvB, kcPool, vcPool, r.ks[l].At(0), r.vs[l].At(0),
 			b.ctxB, r.uNH, g.uNKV, g.uHd, b.nKeysB, r.uScale, L.uWindow, b.uCount[s.nPlain], b.rowmapB, r.kvTabOf(l), b.tabOffB)
-	} else if s.nPlain > 0 {
-		e.Dispatch(r.pAttnRows, s.nPlain*r.nH*tgReduceAttn, tgReduceAttn, b.qkvB, kcPool, vcPool, b.ctxB, r.uNH, g.uNKV, g.uHd,
-			b.nKeysB, r.uScale, L.uWindow, L.attnSinks, L.uHasSink, r.kvTabOf(l), b.uCount[s.nPlain], b.rowmapB, b.tabOffB)
+	} else {
+		from := 0 // the rows this layer runs on attention_shallow, as the layer's single-token step would
+		if s.nShallow > 0 && r.attnShallowLayer(l) {
+			from = s.nShallow
+			e.Dispatch(r.pAttnShallowRows[attnShallowIndex(g.hd)], from*r.nH*kernels.ShallowAttnThreads, kernels.ShallowAttnThreads,
+				b.qkvB, kcPool, vcPool, b.ctxB, r.uNH, g.uNKV, b.nKeysB, r.uScale, r.kvTabOf(l), b.uCount[from], b.rowmapB, b.tabOffB)
+		}
+		if n := s.nPlain - from; n > 0 {
+			e.Dispatch(r.pAttnRows, n*r.nH*tgReduceAttn, tgReduceAttn, b.qkvB, kcPool, vcPool, b.ctxB, r.uNH, g.uNKV, g.uHd,
+				b.nKeysB, r.uScale, L.uWindow, L.attnSinks, L.uHasSink, r.kvTabOf(l), b.uCount[n], b.rowmapB.At(4*from), b.tabOffB)
+		}
 	}
 	if r.q4kLane { // o-proj + residual reads the f32 ctx rows directly
 		r.q4kStepGemv(e, B, L.oSegs, Buffer{}, b.ctxB, nHhd, b.xB, H, g.uNHhd, true)

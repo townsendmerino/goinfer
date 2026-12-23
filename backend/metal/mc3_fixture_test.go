@@ -5,10 +5,12 @@ package metal
 import (
 	"context"
 	"fmt"
+	"math"
 	"math/rand"
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/decoder"
@@ -259,4 +261,171 @@ func TestAttnFAFloorOverride_stepsPlanAlike(t *testing.T) {
 	}
 	r.curNKeys = 0
 	mc3IdentityWith(t, []int{200, 250, 300, 40}, 1024, func(r *resident) { r.attnFAFloorOverride = 256 })
+}
+
+// shallowFixture is the MC3 fixture's model at another attention geometry, on `slots` KV slots.
+func shallowFixture(t *testing.T, heads, kvHeads, hd, slots int) *resident {
+	t.Helper()
+	prev := mc3FixtureWriter
+	defer func() { mc3FixtureWriter = prev }()
+	mc3FixtureWriter = func(t *testing.T, maxPositions int) string {
+		return writeMC3FixtureGeom(t, maxPositions, heads, kvHeads, hd)
+	}
+	_, r := mc3FixtureResident(t, slots, 2048)
+	return r
+}
+
+// TestAttnShallow_selection: attention_shallow serves every depth below the attention_fa floor at head dims 64 and 128, whatever the
+// group size; not a depth of 0 (unknown), the floor itself, another head dim, an opted-out resident, or a GPU without the kernel's
+// group shape. The exact-attention scope leaves it on. The executor's plan tells the two sides of the floor apart even on a model that
+// never takes attention_fa.
+func TestAttnShallow_selection(t *testing.T) {
+	for _, c := range []struct {
+		heads, kvHeads, hd int
+		want, fa           bool
+	}{
+		{12, 2, 128, true, true}, {4, 4, 128, true, true}, {8, 2, 64, true, false}, {4, 4, 96, false, false},
+	} {
+		t.Run(fmt.Sprintf("hd%d-G%d", c.hd, c.heads/c.kvHeads), func(t *testing.T) {
+			r := shallowFixture(t, c.heads, c.kvHeads, c.hd, 2)
+			at := func(n int) bool { return r.canUseAttnShallowAt(0, n) }
+			if at(1) != c.want || at(attnFADepthFloor-1) != c.want {
+				t.Fatalf("at 1 and %d keys: %v and %v, want %v", attnFADepthFloor-1, at(1), at(attnFADepthFloor-1), c.want)
+			}
+			if at(0) || at(attnFADepthFloor) {
+				t.Errorf("at 0 and %d keys: %v and %v, want neither", attnFADepthFloor, at(0), at(attnFADepthFloor))
+			}
+			if got := r.canUseAttnFAAt(0, attnFADepthFloor); got != c.fa {
+				t.Errorf("attention_fa at the floor: %v, want %v", got, c.fa)
+			}
+			if below, above := r.attnPlanFor(attnFADepthFloor-1), r.attnPlanFor(attnFADepthFloor); below == above {
+				t.Errorf("one plan %+v on both sides of the floor", below)
+			}
+			leave := (&metalResident{r: r}).EnterExactAttention()
+			if at(100) != c.want {
+				t.Error("the exact-attention scope changes attention_shallow's selection")
+			}
+			leave()
+			r.decodeAttnFA = false
+			if at(100) || r.attnPlanFor(100).shallow {
+				t.Error("an opted-out resident selects attention_shallow")
+			}
+			r.decodeAttnFA = true
+			if !c.want {
+				return
+			}
+			i := attnShallowIndex(c.hd)
+			p := r.pAttnShallow[i]
+			r.pAttnShallow[i] = Pipeline{}
+			if at(100) {
+				t.Error("selected with no pipeline bound")
+			}
+			r.pAttnShallow[i] = p
+		})
+	}
+}
+
+// TestAttnShallow_pathsAgree: twelve positions across the floor score bit for bit the same through every path that can run one: the
+// synchronous forward, the pipelined executor, the batched step, ForwardN, and forwardVerifyArgmax (read through the K/V it leaves, by
+// the next position's logits). Inside the exact-attention scope that holds at every depth, which is what makes a speculative
+// generation agree with itself; outside it ForwardN and forwardVerifyArgmax stay off attention_fa, so they are held to it below the
+// floor, where the scope must also change nothing.
+func TestAttnShallow_pathsAgree(t *testing.T) {
+	const steps, before = 12, 6
+	start := attnFADepthFloor - 1 - before // the first `before` positions run below the floor
+	for _, c := range []struct{ heads, kvHeads, hd int }{{12, 2, 128}, {8, 2, 64}} {
+		t.Run(fmt.Sprintf("hd%d-G%d", c.hd, c.heads/c.kvHeads), func(t *testing.T) {
+			r := shallowFixture(t, c.heads, c.kvHeads, c.hd, 5)
+			a := &metalResident{r: r, hidden: r.H}
+			ids := make([]int, start+steps+1)
+			for i := range ids {
+				ids[i] = (i*7919 + 13) % 20000
+			}
+			embs := make([][]float32, 0, steps)
+			for _, id := range ids[start : start+steps] {
+				embs = append(embs, mc3Emb(r, id))
+			}
+			bind := func(slot int) {
+				t.Helper()
+				mc3Fill(t, r, slot, ids[:start])
+				if err := r.useKVSlot(slot); err != nil {
+					t.Fatal(err)
+				}
+			}
+			next := func() []float32 { return slices.Clone(r.ForwardEmb(mc3Emb(r, ids[start+steps]), start+steps)) }
+			decode := func(slot int) (rows [][]float32, after []float32) {
+				bind(slot)
+				for i, e := range embs {
+					rows = append(rows, slices.Clone(r.ForwardEmb(e, start+i)))
+				}
+				return rows, next()
+			}
+			same := func(what string, got, want [][]float32) {
+				t.Helper()
+				for i := range got {
+					if n := diffBits(got[i], want[i]); n != 0 {
+						t.Errorf("%s: %d of %d logits differ from the synchronous forward at %d keys", what, n, r.V, start+i+1)
+					}
+				}
+			}
+			run := func(scope string, n int, want [][]float32, after []float32) {
+				t.Helper()
+				bind(1)
+				var got [][]float32
+				for i, e := range embs {
+					lg, err := a.Forward(e, start+i)
+					if err != nil {
+						t.Fatal(err)
+					}
+					got = append(got, slices.Clone(lg))
+				}
+				r.stopExec()
+				same(scope+": executor", got, want)
+				bind(2)
+				got = nil
+				for i, e := range embs {
+					got = append(got, mc3Step(t, r, []batchSeq{{slot: 2, pos: start + i, emb: e}})[0])
+				}
+				same(scope+": batched step", got, want)
+				bind(3)
+				got, err := a.ForwardN(embs[:n], start)
+				if err != nil {
+					t.Fatal(err)
+				}
+				same(scope+": ForwardN", got, want[:n])
+				bind(4)
+				if _, err := r.forwardVerifyArgmax(embs[:n], start, false, false); err != nil {
+					t.Fatal(err)
+				}
+				for i := n; i < steps; i++ {
+					r.ForwardEmb(embs[i], start+i)
+				}
+				same(scope+": after forwardVerifyArgmax", [][]float32{next()}, [][]float32{after})
+			}
+			plain, after := decode(0)
+			run("plain", before, plain, after)
+			leave := a.EnterExactAttention()
+			exact, exactAfter := decode(0)
+			same("the scope below the floor", exact[:before], plain[:before])
+			run("exact scope", steps, exact, exactAfter)
+			leave()
+
+			r.decodeAttnFA = false
+			old, _ := decode(0)
+			r.decodeAttnFA = true
+			if diffBits(old[0], plain[0]) == 0 {
+				t.Error("the opted-out resident scores the same bits below the floor, so this test cannot see which kernel ran")
+			}
+		})
+	}
+}
+
+// diffBits counts the elements of a and b whose bits differ.
+func diffBits(a, b []float32) (n int) {
+	for i := range a {
+		if math.Float32bits(a[i]) != math.Float32bits(b[i]) {
+			n++
+		}
+	}
+	return n
 }
