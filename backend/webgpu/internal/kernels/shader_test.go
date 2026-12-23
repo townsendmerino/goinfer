@@ -21,7 +21,7 @@ func TestBareLoopsFor(t *testing.T) {
 		vendor  uint32
 		want    bool
 	}{
-		{wgpu.BackendTypeVulkan, vendorNVIDIA, true}, {wgpu.BackendTypeVulkan, vendorIntel, true},
+		{wgpu.BackendTypeVulkan, vendorNVIDIA, true}, {wgpu.BackendTypeVulkan, vendorIntel, false},
 		{wgpu.BackendTypeVulkan, 0x1002, false}, {wgpu.BackendTypeMetal, 0, false}, {wgpu.BackendTypeD3D12, vendorNVIDIA, false},
 	} {
 		if got := bareLoopsFor(c.backend, c.vendor); got != c.want {

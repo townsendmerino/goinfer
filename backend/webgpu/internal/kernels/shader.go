@@ -11,10 +11,10 @@ import (
 // vendorNVIDIA is the PCI vendor id WebGPU adapters report for NVIDIA.
 const vendorNVIDIA = 0x10DE
 
-// bareLoopsFor reports whether shaders compile without wgpu's loop counters (shadermod) on an adapter: the ones where a run
-// showed every logit bit-identical with and without them. Metal's compiler reorders float sums once the counters are gone.
+// bareLoopsFor reports whether shaders compile without wgpu's loop counters (shadermod) on an adapter: only where the whole
+// test suite ran that way and every logit kept its bits. Metal's compiler reorders float sums once the counters are gone.
 func bareLoopsFor(backend wgpu.BackendType, vendor uint32) bool {
-	return backend == wgpu.BackendTypeVulkan && (vendor == vendorNVIDIA || vendor == vendorIntel)
+	return backend == wgpu.BackendTypeVulkan && vendor == vendorNVIDIA
 }
 
 // newShader compiles one of this module's WGSL shaders, without loop counters where bareLoops says so. Each of their loops
