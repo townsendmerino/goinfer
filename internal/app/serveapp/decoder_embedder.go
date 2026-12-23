@@ -3,7 +3,6 @@ package serveapp
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -49,7 +48,7 @@ func (s *server) loadDecoderEmbedder(cfg config) error {
 	}
 	name := cfg.embedName
 	if name == "" {
-		name = strings.TrimSuffix(filepath.Base(cfg.embedPath), ".gguf")
+		name = servedNameFor(cfg.embedPath)
 	}
 	e := newDecoderEmbedder(m, tk, qwen3EmbedQueryPrompt, qwen3EmbedDocPrompt)
 	if e.AppendID() < 0 {

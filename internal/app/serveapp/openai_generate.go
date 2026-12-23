@@ -414,18 +414,22 @@ func (lm *loadedModel) extraStopIDs(tm *chat.Template) []int {
 }
 
 func (lm *loadedModel) prepare(sm sampling, promptIDs []int, residentPath bool) (genRequest, error) {
+	if err := lm.rerankerOnlyErr(); err != nil {
+		return genRequest{}, err
+	}
 	sm, fromModel := withRecommended(sm, lm.sampling)
 	stopIDs := lm.stopIDs
 	if len(sm.ExtraStopIDs) > 0 {
 		stopIDs = slices.Concat(lm.stopIDs, sm.ExtraStopIDs)
 	}
 	sp := samplingp.SamplingParams{
-		Temperature: deref(sm.Temperature, 1.0),
-		MinP:        deref(sm.MinP, 0),
-		Seed:        seedOrRandom(sm.Seed), // omitted seed: fresh random, not seed 0
-		StopIDs:     stopIDs,
-		Logprobs:    sm.Logprobs,
-		TopLogprobs: deref(sm.TopLogprobs, 0),
+		Temperature:   deref(sm.Temperature, 1.0),
+		MinP:          deref(sm.MinP, 0),
+		RepeatPenalty: deref(sm.RepeatPenalty, 0),
+		Seed:          seedOrRandom(sm.Seed), // omitted seed: fresh random, not seed 0
+		StopIDs:       stopIDs,
+		Logprobs:      sm.Logprobs,
+		TopLogprobs:   deref(sm.TopLogprobs, 0),
 	}
 	// A negative temperature is rejected, as a negative top_p is. 0 is the documented greedy setting and stays valid.
 	if sm.Temperature != nil && *sm.Temperature < 0 {
@@ -441,6 +445,11 @@ func (lm *loadedModel) prepare(sm sampling, promptIDs []int, residentPath bool) 
 			sp.Temperature = 0
 		case p < 1:
 			sp.TopP = p
+		}
+	}
+	if sm.MinP != nil {
+		if p := *sm.MinP; math.IsNaN(p) || p < 0 || p > 1 {
+			return genRequest{}, fmt.Errorf("min_p must be in [0,1] (got %v)", p)
 		}
 	}
 	// top_logprobs is validated because it is the most expensive sampling field to get wrong: each retained entry is

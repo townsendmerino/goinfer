@@ -74,25 +74,35 @@ func (s *server) loadAdapters(cfg config) error {
 // splitShardSuffix is a split GGUF's first-shard suffix, "-00001-of-00004.gguf".
 var splitShardSuffix = regexp.MustCompile(`(?i)-00001-of-\d{5}\.gguf$`)
 
-// servedNameFor is the default served name for a model path: its base name without ".gguf", and for a split GGUF
-// (named by its first shard) without the "-00001-of-NNNNN" too, so a split model is served as the model it is.
-// Only ".gguf" is cut: a checkpoint directory named "Qwen2.5-0.5B-Instruct" has no extension, and filepath.Ext would
-// take ".5B-Instruct" for one.
+// servedNameFor is the default served name for a model path: its base name without a ".gguf" or ".giw" extension
+// (matched case-insensitively), and for a split GGUF without its "-00001-of-NNNNN" shard suffix. Directory names
+// such as "Qwen2.5-0.5B-Instruct" keep their dots intact.
 func servedNameFor(path string) string {
-	name := filepath.Base(path)
+	name := filepath.Base(strings.TrimRight(path, "/"))
 	if loc := splitShardSuffix.FindStringIndex(name); loc != nil {
 		return name[:loc[0]]
 	}
-	if strings.EqualFold(filepath.Ext(name), ".gguf") {
-		name = name[:len(name)-len(".gguf")]
+	ext := filepath.Ext(name)
+	if strings.EqualFold(ext, ".gguf") || strings.EqualFold(ext, ".giw") {
+		name = name[:len(name)-len(ext)]
 	}
 	return name
+}
+
+// withDefaultHFToken attaches the ambient Hugging Face credential (from $HF_TOKEN, $HUGGING_FACE_HUB_TOKEN, or the
+// local huggingface-cli token file) to ctx when one is present, so hf: model references can access gated checkpoints.
+func withDefaultHFToken(ctx context.Context) context.Context {
+	if tok, err := pull.HFToken("", ""); err == nil && tok != "" {
+		return pull.WithHFToken(ctx, tok)
+	}
+	return ctx
 }
 
 // loadDecoder loads one generative model + tokenizer, resolves its chat template,
 // and returns it as a *loadedModel. The served name is the spec's name=, else (a
 // single unnamed --model) --served-model-name, else the file/dir basename.
 func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel, error) {
+	ctx = withDefaultHFToken(ctx)
 	if modernbert.IsModernBERT(spec.path) {
 		return loadModernBERT(spec, cfg)
 	}
@@ -182,10 +192,7 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 		if len(cfg.models) == 1 && cfg.name != "" {
 			name = cfg.name
 		} else {
-			name = strings.TrimSuffix(filepath.Base(spec.path), ".gguf")
-			if loc := splitShardSuffix.FindStringIndex(filepath.Base(spec.path)); loc != nil {
-				name = filepath.Base(spec.path)[:loc[0]] // a split model is served as the model, not as its first shard
-			}
+			name = servedNameFor(spec.path)
 		}
 	}
 	fp := modelFingerprint(spec.path, model.Quant())

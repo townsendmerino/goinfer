@@ -48,10 +48,9 @@ func isVersionArg(a string) bool {
 	return false
 }
 
-// countFlags reports how many flags are registered, so the help header's "all N flags" line cannot drift from reality
-// the way a hand-typed count would.
-func countFlags() int {
+// countFlagsIn reports how many flags are registered on fs, so the help header's "all N flags" line cannot drift.
+func countFlagsIn(fs *flag.FlagSet) int {
 	n := 0
-	flag.VisitAll(func(*flag.Flag) { n++ })
+	fs.VisitAll(func(*flag.Flag) { n++ })
 	return n
 }
