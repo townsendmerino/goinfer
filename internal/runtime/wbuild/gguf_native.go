@@ -44,9 +44,19 @@ func NativeExpertPricer(g *gguf.GGUFFile, sum *int64) func(name string, dims []i
 	}
 }
 
+// gpuNativeExpertKind reports whether kind has CUDA and Metal native MoE expert kernels (nativetab.Kernels).
+func gpuNativeExpertKind(k linalg.Kind) bool {
+	switch k {
+	case linalg.KindQ2_0, linalg.KindMXFP4, linalg.KindNVFP4, linalg.KindIQ1S, linalg.KindIQ2XXS, linalg.KindIQ2XS, linalg.KindIQ2S:
+		return true
+	}
+	return false
+}
+
 // NativeExpertsFor resolves whether NativeExperts stays enabled for src: an explicit choice (!isDefault) stays as given,
 // while the caller's default stays on only for a .gguf on a supported backend (not Quant q4k), of a family nativeByDefault
-// names, that carries supported native low-bit expert tensors.
+// names, that carries supported native low-bit expert tensors. When backend is not "cpu", every kept native expert kind
+// must have a GPU kernel so default resolution never forces a GPU load to decline to CPU.
 func NativeExpertsFor(src, backend, quant string, on, isDefault bool, open func(string) (*gguf.GGUFFile, error)) bool {
 	if !on {
 		return false
@@ -68,16 +78,27 @@ func NativeExpertsFor(src, backend, quant string, on, isDefault bool, open func(
 	if arch, _ := g.Str("general.architecture"); !nativeByDefault(arch) {
 		return false
 	}
-	var native int64
-	k := NativeExpertPricer(g, &native)
+	hasNative := false
+	gpuOnly := backend != "cpu"
 	for _, name := range g.Names() {
-		if dims, ok := g.Dims(name); ok {
-			if _, kept := k(name, dims); kept {
-				return true
-			}
+		dims, ok := g.Dims(name)
+		if !ok || len(dims) != 3 || !strings.Contains(name, "_exps") {
+			continue
 		}
+		_, typ, _, low, err := g.LowBitRaw(name)
+		if err != nil || !low {
+			continue
+		}
+		kind := linalg.Kind(strings.ToLower(typ))
+		if _, ok := linalg.GGMLRowBytes(kind, dims[0]); !ok {
+			continue
+		}
+		if gpuOnly && !gpuNativeExpertKind(kind) {
+			return false
+		}
+		hasNative = true
 	}
-	return false
+	return hasNative
 }
 
 // CheckNativeExpertsLoad refuses NativeExperts where its weights could not run: non-.gguf sources, unsupported backends,

@@ -311,6 +311,9 @@ func (b *residentBuild) selectLanes() error {
 	if r.w8Attn {
 		r.decodeLaneW4F16 = false // the f16 lane reads int4 attention weights
 	}
+	if why := unsupportedNativeDenseProj(m); why != "" {
+		return fmt.Errorf("native dense projection %s has no Metal kernel (Metal supports NVFP4 and MXFP4 dense blocks only)", why)
+	}
 	if why := f32Projection(m); why != "" {
 		// An f32 load reaches here only when f32 was asked for; this backend runs int4 or int8 weights and does not
 		// quantize them behind the request. A clear decline instead of

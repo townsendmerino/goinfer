@@ -280,6 +280,17 @@ var gemmMMAPTX []byte
 //go:embed testdata/gemm_g32_mma.ptx
 var gemmG32MMAPTX []byte
 
+// gemmG32ExactPTX: gemm_q4k_g32_exact / gemm_q5k_g32_exact / gemm_q6k_g32_exact, tensor-core GEMMs that equal prefill_g32.cu's rows
+// GEMVs bit for bit.
+//
+//go:embed testdata/gemm_g32_exact.ptx
+var gemmG32ExactPTX []byte
+
+// gemmW8PTX: gemm_w8a8_mma, the tensor-core int8xint8 GEMM that equals gemv_w8a8_batched bit for bit.
+//
+//go:embed testdata/gemm_w8a8_mma.ptx
+var gemmW8PTX []byte
+
 // gemmTC80PTX: gemm_w4a8_tc80, gemm_w4a8_mma's sm_80 successor (m16n8k32, staged weights, ldmatrix), in token tiles of 16, 32,
 // 48 and 64 rows. compute_80 PTX, unlike the rest of this directory: an older device fails to load it and keeps gemm_w4a8_mma.
 //

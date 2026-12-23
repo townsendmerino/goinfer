@@ -18,7 +18,7 @@ var denseProj = regexp.MustCompile(`^blk\.\d+\.(attn_q|attn_k|attn_v|attn_qkv|at
 // IsDenseProj reports whether a GGUF tensor name is one of those projections.
 func IsDenseProj(name string) bool { return denseProj.MatchString(name) }
 
-var errNoNativeDense = errors.New("decoder: NativeDense: the file has no dense projection in a native GGUF kind (Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_XXS/XS/S); load it without NativeDense")
+var errNoNativeDense = errors.New("decoder: NativeDense: the file has no dense projection in a native GGUF kind (Q2_0, MXFP4, NVFP4, IQ1_S/M, IQ2_XXS/XS/S, IQ3_XXS/S, IQ4_NL/XS); load it without NativeDense")
 
 // lowBitRows is tensor name's stored blocks when it is a dense projection in one of linalg's native GGUF kinds: rows of rb
 // bytes, as many as dims[1]. It only slices the mapping.

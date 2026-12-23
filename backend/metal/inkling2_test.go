@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/townsendmerino/aikit/v2/linalg"
@@ -645,5 +646,90 @@ func TestInkling2_metalNativeExperts(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+type stubNativeWeightsModel struct {
+	residentModel
+	w *darch.Weights
+}
+
+func (s stubNativeWeightsModel) Weights() *darch.Weights { return s.w }
+
+func wrapTestGGMLMat(t *testing.T, kind linalg.Kind, rows, cols int) linalg.WeightMat {
+	t.Helper()
+	rb, ok := linalg.GGMLRowBytes(kind, cols)
+	if !ok {
+		t.Fatalf("GGMLRowBytes(%s, %d): not ok", kind, cols)
+	}
+	wm, err := linalg.WrapGGML(kind, make([]byte, rows*rb), rows, cols, 1)
+	if err != nil {
+		t.Fatalf("WrapGGML(%s): %v", kind, err)
+	}
+	return wm
+}
+
+// TestNativeExperts_unsupportedKindsDeclineCleanly verifies that the CPU-only native GGUF kinds
+// (IQ1_M, IQ3_XXS, IQ3_S, IQ4_NL, IQ4_XS) are not reported as Metal GPU-supported by isNativeGGML
+// and cleanly return a descriptive error from collectNativeStack without panicking.
+func TestNativeExperts_unsupportedKindsDeclineCleanly(t *testing.T) {
+	unsupported := []linalg.Kind{
+		linalg.KindIQ1M, linalg.KindIQ3XXS, linalg.KindIQ3S, linalg.KindIQ4NL, linalg.KindIQ4XS,
+	}
+	for _, kind := range unsupported {
+		wm := wrapTestGGMLMat(t, kind, 4, 256)
+		if isNativeGGML(&wm) {
+			t.Errorf("isNativeGGML(%s) = true, want false", kind)
+		}
+		_, _, _, _, _, err := collectNativeStack([]*linalg.WeightMat{&wm}, 1)
+		if err == nil || !strings.Contains(err.Error(), "no native kernel") || !strings.Contains(err.Error(), string(kind)) {
+			t.Errorf("collectNativeStack(%s): err = %v, want descriptive no-native-kernel decline", kind, err)
+		}
+	}
+	gpuSupported := []linalg.Kind{
+		linalg.KindQ2_0, linalg.KindMXFP4, linalg.KindNVFP4, linalg.KindIQ1S,
+		linalg.KindIQ2XXS, linalg.KindIQ2XS, linalg.KindIQ2S,
+	}
+	for _, kind := range gpuSupported {
+		wm := wrapTestGGMLMat(t, kind, 4, 256)
+		if !isNativeGGML(&wm) {
+			t.Errorf("isNativeGGML(%s) = false, want true", kind)
+		}
+		gotKind, _, _, _, _, err := collectNativeStack([]*linalg.WeightMat{&wm}, 1)
+		if err != nil || gotKind != kind {
+			t.Errorf("collectNativeStack(%s) = (%s, %v), want (%s, nil)", kind, gotKind, err, kind)
+		}
+	}
+}
+
+// TestNativeDense_unsupportedKindsDeclineCleanly verifies that unsupportedNativeDenseProj flags every
+// native GGUF kind without a Metal dense kernel (including IQ1_M, IQ3_XXS, IQ3_S, IQ4_NL, IQ4_XS)
+// while passing NVFP4 and MXFP4.
+func TestNativeDense_unsupportedKindsDeclineCleanly(t *testing.T) {
+	unsupported := []linalg.Kind{
+		linalg.KindQ2_0, linalg.KindIQ1S, linalg.KindIQ1M,
+		linalg.KindIQ2XXS, linalg.KindIQ2XS, linalg.KindIQ2S,
+		linalg.KindIQ3XXS, linalg.KindIQ3S, linalg.KindIQ4NL, linalg.KindIQ4XS,
+	}
+	for _, kind := range unsupported {
+		m := stubNativeWeightsModel{
+			w: &darch.Weights{
+				Layers: []darch.LayerWeights{{QProj: wrapTestGGMLMat(t, kind, 4, 256)}},
+			},
+		}
+		why := unsupportedNativeDenseProj(m)
+		if !strings.Contains(why, string(kind)) {
+			t.Errorf("unsupportedNativeDenseProj(%s) = %q, want kind named", kind, why)
+		}
+	}
+	for _, kind := range []linalg.Kind{linalg.KindNVFP4, linalg.KindMXFP4} {
+		m := stubNativeWeightsModel{
+			w: &darch.Weights{
+				Layers: []darch.LayerWeights{{QProj: wrapTestGGMLMat(t, kind, 4, 256)}},
+			},
+		}
+		if why := unsupportedNativeDenseProj(m); why != "" {
+			t.Errorf("unsupportedNativeDenseProj(%s) = %q, want empty", kind, why)
+		}
 	}
 }

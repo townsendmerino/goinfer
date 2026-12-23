@@ -59,6 +59,34 @@ func hasNativeFP4Proj(m residentModel) bool {
 	return false
 }
 
+// unsupportedNativeDenseProj names the first dense body projection held in a native low-bit GGUF kind without a Metal
+// dense kernel (anything other than NVFP4 or MXFP4), or "" when none exists.
+func unsupportedNativeDenseProj(m residentModel) string {
+	w := m.Weights()
+	if w == nil {
+		return ""
+	}
+	for l := range w.Layers {
+		lw := &w.Layers[l]
+		for _, p := range []struct {
+			name string
+			wm   *linalg.WeightMat
+		}{
+			{"q_proj", &lw.QProj}, {"k_proj", &lw.KProj}, {"v_proj", &lw.VProj}, {"o_proj", &lw.OProj},
+			{"gate_proj", &lw.GateProj}, {"up_proj", &lw.UpProj}, {"down_proj", &lw.DownProj},
+		} {
+			if p.wm.Rows() == 0 {
+				continue
+			}
+			k := p.wm.Kind()
+			if linalg.IsGGMLKind(k) && k != linalg.KindNVFP4 && k != linalg.KindMXFP4 {
+				return fmt.Sprintf("layer %d %s (%s)", l, p.name, k)
+			}
+		}
+	}
+	return ""
+}
+
 // bindQ4KLanePipelines binds the q4k lane's decode and batched-step pipelines (Q4_K, Q5_K, Q6_K, Q8_0, and int8).
 func (b *residentBuild) bindQ4KLanePipelines() {
 	r, pipe := b.r, b.pipe

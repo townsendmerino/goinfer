@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 	"unsafe"
 
@@ -275,6 +276,45 @@ func TestExpertStackPack_giwLoadReadsTheFile(t *testing.T) {
 			if math.Float32bits(got[i][v]) != math.Float32bits(want[i][v]) {
 				t.Fatalf("pos %d vocab %d: .giw %g, direct %g", i, v, got[i][v], want[i][v])
 			}
+		}
+	}
+}
+
+// TestPlanNativeStack_unsupportedKindsDeclineCleanly verifies that CPU-only native GGUF kinds
+// (IQ1_M, IQ3_XXS, IQ3_S, IQ4_NL, IQ4_XS) cleanly return ok=true and a descriptive error from
+// planNativeStack so CUDA declines GPU residency to CPU without panicking.
+func TestPlanNativeStack_unsupportedKindsDeclineCleanly(t *testing.T) {
+	wrap := func(kind linalg.Kind) linalg.WeightMat {
+		t.Helper()
+		rb, ok := linalg.GGMLRowBytes(kind, 256)
+		if !ok {
+			t.Fatalf("GGMLRowBytes(%s, 256): not ok", kind)
+		}
+		wm, err := linalg.WrapGGML(kind, make([]byte, 4*rb), 4, 256, 1)
+		if err != nil {
+			t.Fatalf("WrapGGML(%s): %v", kind, err)
+		}
+		return wm
+	}
+	unsupported := []linalg.Kind{
+		linalg.KindIQ1M, linalg.KindIQ3XXS, linalg.KindIQ3S, linalg.KindIQ4NL, linalg.KindIQ4XS,
+	}
+	for _, kind := range unsupported {
+		wm := wrap(kind)
+		_, ok, err := planNativeStack([]*linalg.WeightMat{&wm}, 1)
+		if !ok || err == nil || !strings.Contains(err.Error(), "no native kernel") || !strings.Contains(err.Error(), string(kind)) {
+			t.Errorf("planNativeStack(%s) = (ok=%v, err=%v), want ok=true and descriptive no-native-kernel decline", kind, ok, err)
+		}
+	}
+	gpuSupported := []linalg.Kind{
+		linalg.KindQ2_0, linalg.KindMXFP4, linalg.KindNVFP4, linalg.KindIQ1S,
+		linalg.KindIQ2XXS, linalg.KindIQ2XS, linalg.KindIQ2S,
+	}
+	for _, kind := range gpuSupported {
+		wm := wrap(kind)
+		h, ok, err := planNativeStack([]*linalg.WeightMat{&wm}, 1)
+		if !ok || err != nil || h.kind != string(kind) {
+			t.Errorf("planNativeStack(%s) = (kind=%q, ok=%v, err=%v), want (%q, true, nil)", kind, h.kind, ok, err, kind)
 		}
 	}
 }

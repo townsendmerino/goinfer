@@ -48,9 +48,14 @@ var nativeKinds = []struct {
 	{linalg.KindMXFP4, ggmlType{"MXFP4", 0, 32, 17, nil, 0}},
 	{linalg.KindNVFP4, ggmlType{"NVFP4", 0, 64, 36, nil, -1}},
 	{linalg.KindIQ1S, ggmlType{"IQ1_S", 0, 256, 50, []int{0}, -1}},
+	{linalg.KindIQ1M, ggmlType{"IQ1_M", 0, 256, 56, nil, -1}},
 	{linalg.KindIQ2XXS, ggmlType{"IQ2_XXS", 0, 256, 66, []int{0}, -1}},
 	{linalg.KindIQ2XS, ggmlType{"IQ2_XS", 0, 256, 74, []int{0}, -1}},
 	{linalg.KindIQ2S, ggmlType{"IQ2_S", 0, 256, 82, []int{0}, -1}},
+	{linalg.KindIQ3XXS, ggmlType{"IQ3_XXS", 0, 256, 98, []int{0}, -1}},
+	{linalg.KindIQ3S, ggmlType{"IQ3_S", 0, 256, 110, []int{0}, -1}},
+	{linalg.KindIQ4NL, ggmlType{"IQ4_NL", 0, 32, 18, []int{0}, -1}},
+	{linalg.KindIQ4XS, ggmlType{"IQ4_XS", 0, 256, 136, []int{0}, -1}},
 }
 
 // blocks returns nBlocks random blocks of t with their scales set to binary16 values in [2^-10, 2^-3).
@@ -58,6 +63,13 @@ func (g *gen) blocks(t ggmlType, nBlocks int) []byte {
 	raw := g.bytes(nBlocks * t.size)
 	for b := range nBlocks {
 		base := b * t.size
+		if t.name == "IQ1_M" {
+			d := g.half16(1, 5, 11)[0] & 0x7fff
+			raw[base+49] = (raw[base+49] & 0x0F) | byte((d&0x000F)<<4)
+			raw[base+51] = (raw[base+51] & 0x0F) | byte(d&0x00F0)
+			raw[base+53] = (raw[base+53] & 0x0F) | byte((d>>4)&0x00F0)
+			raw[base+55] = (raw[base+55] & 0x0F) | byte((d>>8)&0x00F0)
+		}
 		for _, off := range t.f16At {
 			binary.LittleEndian.PutUint16(raw[base+off:], g.half16(1, 5, 11)[0]&0x7fff)
 		}

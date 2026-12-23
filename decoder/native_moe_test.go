@@ -29,9 +29,14 @@ var lowBitKinds = []struct {
 	{linalg.KindMXFP4, 39, 32, 17},
 	{linalg.KindNVFP4, 40, 64, 36},
 	{linalg.KindIQ1S, 19, 256, 50},
+	{linalg.KindIQ1M, 29, 256, 56},
 	{linalg.KindIQ2XXS, 16, 256, 66},
 	{linalg.KindIQ2XS, 17, 256, 74},
 	{linalg.KindIQ2S, 22, 256, 82},
+	{linalg.KindIQ3XXS, 18, 256, 98},
+	{linalg.KindIQ3S, 21, 256, 110},
+	{linalg.KindIQ4NL, 20, 32, 18},
+	{linalg.KindIQ4XS, 23, 256, 136},
 }
 
 // lowBitMoEGGUF writes a Qwen3-MoE .gguf with one layer per lowBitKinds entry, whose attention projections and expert stacks are
@@ -90,6 +95,12 @@ func lowBitMoEGGUF(t *testing.T) string {
 					for s := range 4 {
 						raw[b+s] = byte(0x28 + r.IntN(8))
 					}
+				case linalg.KindIQ1M:
+					d := []uint16{0x1800, 0x1C00, 0x2000}[r.IntN(3)]
+					raw[b+49] = (raw[b+49] & 0x0F) | byte((d&0x000F)<<4)
+					raw[b+51] = (raw[b+51] & 0x0F) | byte(d&0x00F0)
+					raw[b+53] = (raw[b+53] & 0x0F) | byte((d>>4)&0x00F0)
+					raw[b+55] = (raw[b+55] & 0x0F) | byte((d>>8)&0x00F0)
 				default:
 					binary.LittleEndian.PutUint16(raw[b:], []uint16{0x1800, 0x1C00, 0x2000}[r.IntN(3)])
 				}
