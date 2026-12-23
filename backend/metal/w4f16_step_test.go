@@ -18,7 +18,7 @@ func TestW4F16Step_rowsShareWeightReads(t *testing.T) {
 		t.Skipf("no metal device: %v", err)
 	}
 	t.Setenv("GOINFER_METAL_DECODE_LANE", "")
-	const depth = 3 // rows start at unequal positions depth..depth+B-1 on their own slots
+	const depth = 3 // row i starts at position depth+i of its own slot
 	for _, name := range []string{"llama-tiny", "gemma1-tiny", "smollm3-tiny", "ministral3-tiny", "phi3-tiny", "granite-dense-tiny"} {
 		t.Run(name, func(t *testing.T) {
 			m, err := decoder.Load(filepath.Join("..", "..", "testdata", name), decoder.Options{Quant: "int4", ResidentContext: 32, ResidentKVSlots: 2 * batchMaxSeqs})
