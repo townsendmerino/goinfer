@@ -40,3 +40,13 @@ backends changed too:
 | decode @128 | 0.50–0.70 | 0.55–0.75 | 0.70–0.90 | 0.28–0.40 | 0.35–0.48 |
 | decode @2048 | 0.35–0.60 | 0.45–0.75 | 0.60–0.85 | 0.25–0.45 | 0.30–0.48 |
 | first token | 0.15–0.35 | 0.20–0.38 | 0.25–0.50 | 0.12–0.28 | 0.15–0.30 |
+
+## Amendment, 2026-12-23 10:16 PST, before the 1.5B @2048 step is repeated on the M1 Pro
+
+- **What happened:** that step stopped after 3 of its 4 pairs. The harness waited its full 10 minutes for the machine to fall under 10%
+  busy, then refused to go on. Its first three pairs had been read (0.326, 0.325, 0.312). The whole step is repeated; the stopped
+  attempt is kept in `results-metal/attempt-1/` and is not pooled with it.
+- **Token rule:** WebGPU's completions in this cell end after 63 of 64 tokens, every time. The harness calls such a cell *short*, which it
+  defines as graded with the counts reported beside it, and voids a cell only when a completion falls under 32 tokens. November's
+  grader accepted only *ok*, a case that never arose then. A short cell is graded here, with its token count stated: the rate is per
+  token, so one token fewer does not favour either arm. [`grade_short.py`](grade_short.py) does this with November's grader unchanged.
