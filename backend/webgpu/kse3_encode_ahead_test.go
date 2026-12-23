@@ -583,7 +583,7 @@ func TestAttnSplitLane_startsAtItsFloor(t *testing.T) {
 	// bit on so few keys, so take the first floor at whose own position they do not.
 	exact := walk(kernels.AttnSplitOff)
 	floor, split := 0, [][]float32(nil)
-	for f := 8; f <= n-4 && floor == 0; f++ {
+	for f := 20; f <= n-4 && floor == 0; f++ { // from 20, so that some position below the floor tells the kernels apart too
 		out := walk(f)
 		if bits, _ := diff(exact[f-1], out[f-1]); bits != 0 {
 			floor, split = f, out
