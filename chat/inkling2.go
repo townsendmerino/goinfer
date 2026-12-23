@@ -46,8 +46,12 @@ func (t *Template) inklingEffort() string {
 	return "0.9"
 }
 
+func (t *Template) inklingOpensText(tools []Tool) bool {
+	return len(tools) == 0 && (t.inklingFinal || t.think == ThinkOff)
+}
+
 func (t *Template) inkling2Segments(system string, turns []Turn, tools []Tool) []Segment {
-	return inkling2.Segments(t.inklingEffort(), system, toCoreTurns(turns), toCoreTools(tools))
+	return inkling2.SegmentsWithOpenText(t.inklingEffort(), system, toCoreTurns(turns), toCoreTools(tools), t.inklingOpensText(tools))
 }
 
 func parseInklingTools(out string) ([]ToolCall, string) {

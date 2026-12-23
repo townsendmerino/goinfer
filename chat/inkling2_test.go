@@ -3,6 +3,7 @@ package chat
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -47,9 +48,7 @@ func TestInkling2_matchesApplyChatTemplate(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
 			tp := tmpl
-			if c.Effort == "none" {
-				tp = tp.WithThinking(ThinkOff)
-			} else if c.Effort != "" {
+			if c.Effort != "" {
 				tp = tp.WithReasoningEffort(c.Effort)
 			}
 			var turns []Turn
@@ -132,5 +131,44 @@ func (allTokens) TokenID(string) (int, bool) { return 1, true }
 func TestInkling2_noReasoningBudget(t *testing.T) {
 	if b := Inkling2().NewReasoningBudgetFor(allTokens{}, nil, 64); b != nil {
 		t.Fatal("a reasoning budget for Inkling 2")
+	}
+}
+
+// TestInkling2_thinkOffOpensText verifies that WithThinking(ThinkOff) opens <|message_model|><|content_text|> on
+// tool-free prompts (so open prompts cannot enter <|content_thinking|>), leaves tool-bearing prompts unprefilled so
+// tool invocation messages remain valid, keeps GenerationTail empty for multi-turn KV prefix reuse, and starts
+// NewReplySplitter inside the text message so leading whitespace is preserved and <|end_message|> closes cleanly.
+func TestInkling2_thinkOffOpensText(t *testing.T) {
+	turns := []Turn{{Role: "user", Content: "Count 1 to 10."}}
+	off := Inkling2().WithThinking(ThinkOff)
+	got := off.Render("", turns)
+	wantSuffix := "<|message_user|><|content_text|>Count 1 to 10.<|end_message|><|message_model|><|content_text|>"
+	if !strings.Contains(got, "Thinking effort level: 0") || !strings.HasSuffix(got, wantSuffix) {
+		t.Fatalf("ThinkOff render = %q, want Thinking effort level: 0 and suffix %q", got, wantSuffix)
+	}
+	segs := off.RenderSegments("", turns)
+	if n := len(segs); n < 2 || !segs[n-2].Special || segs[n-2].Text != ikModel || !segs[n-1].Special || segs[n-1].Text != ikText {
+		t.Fatalf("ThinkOff trailing segments = %+v, want Special(%q, %q)", segs[max(0, len(segs)-2):], ikModel, ikText)
+	}
+	if tail := off.GenerationTail("", turns); tail != "" {
+		t.Fatalf("ThinkOff GenerationTail = %q, want empty", tail)
+	}
+	tools := []Tool{{Name: "get_weather", Description: "weather", Parameters: json.RawMessage(`{"type":"object"}`)}}
+	withTools := off.RenderTools("", turns, tools)
+	if strings.HasSuffix(withTools, ikModel+ikText) {
+		t.Fatalf("ThinkOff with tools must not open text message: %q", withTools)
+	}
+	sp := off.NewReplySplitter(turns)
+	r1, c1 := sp.Push(" 1, 2, 3, 4<|end_message|><|content_model_end_sampling|>")
+	r2, c2, trunc := sp.Finish()
+	if r1+r2 != "" || c1+c2 != " 1, 2, 3, 4" || trunc {
+		t.Fatalf("ThinkOff splitter: reasoning=%q content=%q trunc=%v, want \"\" / \" 1, 2, 3, 4\" / false", r1+r2, c1+c2, trunc)
+	}
+	// When tools were declared, the prompt does not open text, and a tool-call message starting at token 0 must still parse.
+	spTool := off.NewReplySplitter(turns)
+	_, ct1 := spTool.Push("<|message_model|>get_weather<|content_invoke_tool_json|>{\"name\":\"get_weather\",\"args\":{\"city\":\"Paris\"}}<|end_message|><|content_model_end_sampling|>")
+	_, ct2, _ := spTool.Finish()
+	if calls := spTool.ToolCalls(); len(calls) != 1 || calls[0].Name != "get_weather" || ct1+ct2 != "" {
+		t.Fatalf("ThinkOff splitter on tool call: calls=%+v content=%q", calls, ct1+ct2)
 	}
 }

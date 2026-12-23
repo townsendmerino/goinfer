@@ -739,13 +739,13 @@ func (pa *prefillPass) logits() ([]float32, error) {
 	defer cmd.Release()
 	c.queue.Submit(cmd)
 
-	status := wgpu.MapAsyncStatus(0)
-	if err := stag.TryMapAsync(wgpu.MapModeRead, 0, uint64(vocab*4), func(s wgpu.MapAsyncStatus) { status = s }); err != nil {
+	mapped, err := requestMap(stag, uint64(vocab*4))
+	if err != nil {
 		return nil, err
 	}
 	c.device.Poll(true, nil)
-	if status != wgpu.MapAsyncStatusSuccess {
-		return nil, fmt.Errorf("gpu: PrefillLastW8A8 map failed: %v", status)
+	if err := mapped.wait(); err != nil {
+		return nil, fmt.Errorf("gpu: PrefillLastW8A8 map failed: %w", err)
 	}
 	out := make([]float32, vocab)
 	copy(out, wgpu.FromBytes[float32](stag.GetMappedRange(0, uint(vocab*4))))

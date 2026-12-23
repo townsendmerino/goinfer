@@ -185,6 +185,7 @@ func (s *server) serveVisionChatWith(w http.ResponseWriter, r *http.Request, req
 		return
 	}
 	req.Sampling.ConfidenceOK = true
+	req.Sampling.ExtraStopIDs = lm.extraStopIDs(tm)
 	gr, err := lm.prepare(req.Sampling, vi.IDs, false)
 	if err != nil {
 		writePrepareErr(w, err)
@@ -347,6 +348,7 @@ func (s *server) serveVisionMessages(w http.ResponseWriter, r *http.Request, req
 		writeAnthropicErr(w, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return
 	}
+	sm.ExtraStopIDs = lm.extraStopIDs(tm)
 	gr, err := lm.prepare(sm, vi.IDs, false)
 	if err != nil {
 		writeAnthropicPrepareErr(w, err)

@@ -74,6 +74,7 @@ type templateThinking struct {
 	think        ThinkMode
 	effort       string
 	harmonyFinal bool
+	inklingFinal bool
 }
 
 type templateTools struct {

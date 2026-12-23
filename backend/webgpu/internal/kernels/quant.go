@@ -271,13 +271,13 @@ func (c *Context) runQuant(aBuf, asBuf *wgpu.Buffer, rm *ResidentW8A8, M, N int)
 	defer cmd.Release()
 	c.queue.Submit(cmd)
 
-	mapStatus := wgpu.MapAsyncStatus(0)
-	if err := stage.TryMapAsync(wgpu.MapModeRead, 0, dstSize, func(s wgpu.MapAsyncStatus) { mapStatus = s }); err != nil {
+	mapped, err := requestMap(stage, dstSize)
+	if err != nil {
 		return nil, fmt.Errorf("gpu: W8A8 map async: %w", err)
 	}
 	c.device.Poll(true, nil)
-	if mapStatus != wgpu.MapAsyncStatusSuccess {
-		return nil, fmt.Errorf("gpu: W8A8 staging map failed: %v", mapStatus)
+	if err := mapped.wait(); err != nil {
+		return nil, fmt.Errorf("gpu: W8A8 staging map failed: %w", err)
 	}
 	raw := stage.GetMappedRange(0, uint(dstSize))
 	out := make([]float32, M*N)

@@ -9,6 +9,7 @@ package kernels
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"slices"
@@ -82,16 +83,17 @@ func (c *Context) RouteExpertsForTest(logits, bias []float32, k int, sigmoid, no
 	cmd, _ := enc.TryFinish(nil)
 	defer cmd.Release()
 	c.queue.Submit(cmd)
-	var si, sw wgpu.MapAsyncStatus
-	if err := idxStg.TryMapAsync(wgpu.MapModeRead, 0, uint64(k*4), func(s wgpu.MapAsyncStatus) { si = s }); err != nil {
+	idxMap, err := requestMap(idxStg, uint64(k*4))
+	if err != nil {
 		return nil, nil, err
 	}
-	if err := wgtStg.TryMapAsync(wgpu.MapModeRead, 0, uint64(k*4), func(s wgpu.MapAsyncStatus) { sw = s }); err != nil {
+	wgtMap, err := requestMap(wgtStg, uint64(k*4))
+	if err != nil {
 		return nil, nil, err
 	}
 	c.device.Poll(true, nil)
-	if si != wgpu.MapAsyncStatusSuccess || sw != wgpu.MapAsyncStatusSuccess {
-		return nil, nil, fmt.Errorf("gpu: moe route map failed: idx=%v wgt=%v", si, sw)
+	if err := errors.Join(idxMap.wait(), wgtMap.wait()); err != nil {
+		return nil, nil, fmt.Errorf("gpu: moe route map failed: %w", err)
 	}
 	idx := make([]int, k)
 	for i, v := range wgpu.FromBytes[uint32](idxStg.GetMappedRange(0, uint(k*4))) {
@@ -156,13 +158,13 @@ func (c *Context) IndexedGEMVForTest(s *ResidentStackedW8A8, aq []int8, aScale f
 	cmd, _ := enc.TryFinish(nil)
 	defer cmd.Release()
 	c.queue.Submit(cmd)
-	var st wgpu.MapAsyncStatus
-	if err := stg.TryMapAsync(wgpu.MapModeRead, 0, uint64(N*4), func(s wgpu.MapAsyncStatus) { st = s }); err != nil {
+	mapped, err := requestMap(stg, uint64(N*4))
+	if err != nil {
 		return nil, err
 	}
 	c.device.Poll(true, nil)
-	if st != wgpu.MapAsyncStatusSuccess {
-		return nil, fmt.Errorf("gpu: indexed gemv map failed: %v", st)
+	if err := mapped.wait(); err != nil {
+		return nil, fmt.Errorf("gpu: indexed gemv map failed: %w", err)
 	}
 	out := make([]float32, N)
 	copy(out, wgpu.FromBytes[float32](stg.GetMappedRange(0, uint(N*4))))
@@ -225,13 +227,13 @@ func (c *Context) IndexedGEMVForTestInt4(s *ResidentStackedW8A8, aq []int8, aSca
 	cmd, _ := enc.TryFinish(nil)
 	defer cmd.Release()
 	c.queue.Submit(cmd)
-	var st wgpu.MapAsyncStatus
-	if err := stg.TryMapAsync(wgpu.MapModeRead, 0, uint64(N*4), func(s wgpu.MapAsyncStatus) { st = s }); err != nil {
+	mapped, err := requestMap(stg, uint64(N*4))
+	if err != nil {
 		return nil, err
 	}
 	c.device.Poll(true, nil)
-	if st != wgpu.MapAsyncStatusSuccess {
-		return nil, fmt.Errorf("gpu: indexed w4 gemv map failed: %v", st)
+	if err := mapped.wait(); err != nil {
+		return nil, fmt.Errorf("gpu: indexed w4 gemv map failed: %w", err)
 	}
 	out := make([]float32, N)
 	copy(out, wgpu.FromBytes[float32](stg.GetMappedRange(0, uint(N*4))))
@@ -299,13 +301,13 @@ func (c *Context) GptOssDownForTest(s *ResidentStackedW8A8, aq []int8, aScale fl
 	cmd, _ := enc.TryFinish(nil)
 	defer cmd.Release()
 	c.queue.Submit(cmd)
-	var st wgpu.MapAsyncStatus
-	if err := stg.TryMapAsync(wgpu.MapModeRead, 0, uint64(N*4), func(s wgpu.MapAsyncStatus) { st = s }); err != nil {
+	mapped, err := requestMap(stg, uint64(N*4))
+	if err != nil {
 		return nil, err
 	}
 	c.device.Poll(true, nil)
-	if st != wgpu.MapAsyncStatusSuccess {
-		return nil, fmt.Errorf("gpu: gpt-oss down map failed: %v", st)
+	if err := mapped.wait(); err != nil {
+		return nil, fmt.Errorf("gpu: gpt-oss down map failed: %w", err)
 	}
 	out := make([]float32, N)
 	copy(out, wgpu.FromBytes[float32](stg.GetMappedRange(0, uint(N*4))))
