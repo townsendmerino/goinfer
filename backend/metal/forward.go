@@ -744,6 +744,9 @@ func (r *resident) useKVSlot(i int) error {
 		if M := r.layers[l].mamba; M != nil && i < len(M.slotWin) {
 			M.win, M.ssm = M.slotWin[i], M.slotSSM[i]
 		}
+		if I := r.layers[l].ink; I != nil && i < len(I.slotWin) {
+			I.win = I.slotWin[i]
+		}
 	}
 	r.kvSlot = i
 	return nil

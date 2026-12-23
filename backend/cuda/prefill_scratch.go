@@ -136,6 +136,9 @@ func (r *cudaResident) PrefillScratchBytes(rows int) int64 {
 	if M <= 0 {
 		return 0
 	}
+	if r.ink != nil {
+		return r.prefillInkling2ScratchBytes(M)
+	}
 	maxQDim, maxKvDim := r.prefillMaxGeom()
 	hidden, inter := r.hidden, r.inter
 	if r.eModel {
