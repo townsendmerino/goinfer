@@ -26,6 +26,18 @@ Measured: docs/measurements/concurrency-mc3-s0-2026-09-26.md (kernels), concurre
 B = 4 at 1.73–1.84x one stream's aggregate; B = 1 loses, so the decoder calls this at B >= batchMinSeqs only).
 ```
 
+## W4F16RowsMax
+
+The W4F16 lane's step runs its projections as decode's GEMV over 2, 3 or 4 rows at a time (`gemv_w4f16_qmv_bias_rows`,
+`gemv_w4f16_qmv_resid_rows`, `gemv_w4f16_qmv_swiglu_rows`), so the weights are read once for each run of rows, not once for each
+row. `kernels.W4F16RowRun` splits a step: 5 rows run as 3 and 2, 6 as 4 and 2, 7 as 4 and 3, 8 as 4 and 4.
+
+- **Why at most 4 rows a read:** on the M1 Pro an 8-row step was slower as one 8-row read than as two 4-row reads.
+- **Why the bits hold:** the kernels keep the one-row accumulation order per row (`TestW4F16QMV_rowsAreTheOneRowKernels`), so a step
+  stays single-token decode's bits at every batch size (`TestW4F16Step_rowsShareWeightReads`).
+- **No scratch of its own:** the rows' half activations go in the pack buffer `aT` and a run's gated outputs in `guB`, both idle on
+  this lane.
+
 ## batchMinSeqs
 
 Moved from `backend/metal/batch.go` (the comment above `batchMinSeqs`) on 2026-10-09.

@@ -29,6 +29,8 @@ import (
 // production's arithmetic, so do not reorder their accumulation: the W4A8 projections (mc3_bt, mc3_btd) sum each 32-k
 // group exactly in the f32 fragment, accumulate per lane residue in the decode GEMV's lane order and reduce by simd_sum's
 // own xor tree 1, 2, 4, 8, 16 (batchSimdSumTreeOK checks that tree at build); the int8 LM head (mc3_lm) sums in int32.
+// On the W4F16 lane (canUseF16Lane) nothing is quantized or packed: the projections are gemv_w4f16_qmv_*_rows, each reading the
+// weights once for up to kernels.W4F16RowsMax rows.
 // The decoder calls this at B >= batchMinSeqs only. Measurements: docs/code-notes/metal.md#batchMaxSeqs.
 
 // batchMaxSeqs is the fragment's token width: every batched matmul computes 8 token columns.

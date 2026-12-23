@@ -235,3 +235,119 @@ kernel void gemv_w4f16_qmv_swiglu(device const uint4* guW[[buffer(0)]], device c
     }
 }
 
+
+// The batched step's forms of gemv_w4f16_qmv_{bias,resid,swiglu}: M activation rows against one read of the weights. Bindings are
+// the one-row kernel's, with activation row m at ax + m*K and output row m at out + m*N (swiglu: m*I). Each row's accumulation is
+// w4f16_dot32_pair's, term for term and in its order, so a row's output is the one-row kernel's bits: change the two together.
+template<uint M> inline void w4f16_dot32_pair_rows(uint4 wv0, uint4 wv1, device const half4* xp, uint stride4,
+    float sc0, float sc1, thread float* acc0, thread float* acc1) {
+    const uint wa[4] = {wv0.x, wv0.y, wv0.z, wv0.w};
+    const uint wb[4] = {wv1.x, wv1.y, wv1.z, wv1.w};
+    float2 q0[M], q1[M];
+    #pragma unroll
+    for (uint m = 0; m < M; ++m) { q0[m] = float2(0.0f); q1[m] = float2(0.0f); }
+    #pragma unroll
+    for (int j = 0; j < 4; ++j) {
+        const uint u = wa[j], w = wb[j];
+        const float2 a04 = float2(as_type<half2>((u & 0x000F000Fu) | 0x64006400u) - half2(1032.0h));
+        const float2 a15 = float2(as_type<half2>(((u >> 4u)  & 0x000F000Fu) | 0x64006400u) - half2(1032.0h));
+        const float2 a26 = float2(as_type<half2>(((u >> 8u)  & 0x000F000Fu) | 0x64006400u) - half2(1032.0h));
+        const float2 a37 = float2(as_type<half2>(((u >> 12u) & 0x000F000Fu) | 0x64006400u) - half2(1032.0h));
+        const float2 b04 = float2(as_type<half2>((w & 0x000F000Fu) | 0x64006400u) - half2(1032.0h));
+        const float2 b15 = float2(as_type<half2>(((w >> 4u)  & 0x000F000Fu) | 0x64006400u) - half2(1032.0h));
+        const float2 b26 = float2(as_type<half2>(((w >> 8u)  & 0x000F000Fu) | 0x64006400u) - half2(1032.0h));
+        const float2 b37 = float2(as_type<half2>(((w >> 12u) & 0x000F000Fu) | 0x64006400u) - half2(1032.0h));
+        #pragma unroll
+        for (uint m = 0; m < M; ++m) {
+            const float4 v0 = float4(xp[m * stride4 + j * 2]);
+            const float4 v1 = float4(xp[m * stride4 + j * 2 + 1]);
+            const float2 x04 = float2(v0.x, v1.x), x15 = float2(v0.y, v1.y);
+            const float2 x26 = float2(v0.z, v1.z), x37 = float2(v0.w, v1.w);
+            q0[m] = fma(a04, x04, fma(a15, x15, fma(a26, x26, fma(a37, x37, q0[m]))));
+            q1[m] = fma(b04, x04, fma(b15, x15, fma(b26, x26, fma(b37, x37, q1[m]))));
+        }
+    }
+    #pragma unroll
+    for (uint m = 0; m < M; ++m) {
+        acc0[m] = fma(sc0, q0[m].x + q0[m].y, acc0[m]);
+        acc1[m] = fma(sc1, q1[m].x + q1[m].y, acc1[m]);
+    }
+}
+// The two weight rows ra and rb against all M activation rows, reduced: lane 0 of the quarter-simdgroup holds the sums.
+template<uint M> inline void w4f16_pair_rows(device const uint4* wq, device const half* sct, device const half* ax,
+    uint ra, uint rb, uint K, uint q_lane, thread float* acc0, thread float* acc1) {
+    const uint G = K >> 5u;
+    device const uint4* wa = wq + (ulong)ra * G;
+    device const uint4* wb = wq + (ulong)rb * G;
+    device const half*  sa = sct + (ulong)ra * G;
+    device const half*  sb = sct + (ulong)rb * G;
+    device const half4* ax4 = reinterpret_cast<device const half4*>(ax);
+    #pragma unroll
+    for (uint m = 0; m < M; ++m) { acc0[m] = 0.0f; acc1[m] = 0.0f; }
+    for (uint g = q_lane; g < G; g += 8u) {
+        w4f16_dot32_pair_rows<M>(wa[g], wb[g], ax4 + g * 8u, K >> 2u, float(sa[g]), float(sb[g]), acc0, acc1);
+    }
+    #pragma unroll
+    for (uint m = 0; m < M; ++m) {
+        acc0[m] += simd_shuffle_down(acc0[m], 4); acc0[m] += simd_shuffle_down(acc0[m], 2); acc0[m] += simd_shuffle_down(acc0[m], 1);
+        acc1[m] += simd_shuffle_down(acc1[m], 4); acc1[m] += simd_shuffle_down(acc1[m], 2); acc1[m] += simd_shuffle_down(acc1[m], 1);
+    }
+}
+
+template<uint M> kernel void gemv_w4f16_qmv_bias_rows(device const uint4* wq[[buffer(0)]], device const half* sct[[buffer(1)]],
+    device const half* ax[[buffer(2)]], device const float* bias[[buffer(3)]], device float* out[[buffer(4)]],
+    constant uint& K[[buffer(5)]], constant uint& N[[buffer(6)]],
+    uint tgid[[threadgroup_position_in_grid]], uint tgs[[threads_per_threadgroup]],
+    uint sgid[[simdgroup_index_in_threadgroup]], uint lane[[thread_index_in_simdgroup]]) {
+    const uint r0 = (tgid * (tgs >> 5u) + sgid) * 8u + (lane >> 3u) * 2u;
+    if (r0 >= N) return;
+    const bool ok1 = (r0 + 1u < N);
+    float acc0[M], acc1[M];
+    w4f16_pair_rows<M>(wq, sct, ax, r0, ok1 ? r0 + 1u : r0, K, lane & 7u, acc0, acc1);
+    if ((lane & 7u) != 0u) return;
+    #pragma unroll
+    for (uint m = 0; m < M; ++m) {
+        out[m * N + r0] = acc0[m] + bias[r0];
+        if (ok1) out[m * N + r0 + 1u] = acc1[m] + bias[r0 + 1u];
+    }
+}
+
+template<uint M> kernel void gemv_w4f16_qmv_resid_rows(device const uint4* wq[[buffer(0)]], device const half* sct[[buffer(1)]],
+    device const half* ax[[buffer(2)]], device float* out[[buffer(3)]],
+    constant uint& K[[buffer(4)]], constant uint& N[[buffer(5)]],
+    uint tgid[[threadgroup_position_in_grid]], uint tgs[[threads_per_threadgroup]],
+    uint sgid[[simdgroup_index_in_threadgroup]], uint lane[[thread_index_in_simdgroup]]) {
+    const uint r0 = (tgid * (tgs >> 5u) + sgid) * 8u + (lane >> 3u) * 2u;
+    if (r0 >= N) return;
+    const bool ok1 = (r0 + 1u < N);
+    float acc0[M], acc1[M];
+    w4f16_pair_rows<M>(wq, sct, ax, r0, ok1 ? r0 + 1u : r0, K, lane & 7u, acc0, acc1);
+    if ((lane & 7u) != 0u) return;
+    #pragma unroll
+    for (uint m = 0; m < M; ++m) {
+        out[m * N + r0] += acc0[m];
+        if (ok1) out[m * N + r0 + 1u] += acc1[m];
+    }
+}
+
+template<uint M> kernel void gemv_w4f16_qmv_swiglu_rows(device const uint4* guW[[buffer(0)]], device const half* guS[[buffer(1)]],
+    device const half* ax[[buffer(2)]], device half* out[[buffer(3)]],
+    constant uint& K[[buffer(4)]], constant uint& I[[buffer(5)]], constant uint& act[[buffer(6)]],
+    uint tgid[[threadgroup_position_in_grid]], uint tgs[[threads_per_threadgroup]],
+    uint sgid[[simdgroup_index_in_threadgroup]], uint lane[[thread_index_in_simdgroup]]) {
+    const uint out_r = (tgid * (tgs >> 5u) + sgid) * 4u + (lane >> 3u);
+    if (out_r >= I) return;
+    float acc_g[M], acc_u[M];
+    w4f16_pair_rows<M>(guW, guS, ax, out_r, I + out_r, K, lane & 7u, acc_g, acc_u);
+    if ((lane & 7u) != 0u) return;
+    #pragma unroll
+    for (uint m = 0; m < M; ++m) out[m * I + out_r] = half(clamp(w4f16_glu_act(acc_g[m], act) * acc_u[m], -65504.0f, 65504.0f));
+}
+
+#define W4F16_ROWS_INST(M) \
+template [[host_name("gemv_w4f16_qmv_bias_rows" #M)]] kernel decltype(gemv_w4f16_qmv_bias_rows<M>) gemv_w4f16_qmv_bias_rows<M>; \
+template [[host_name("gemv_w4f16_qmv_resid_rows" #M)]] kernel decltype(gemv_w4f16_qmv_resid_rows<M>) gemv_w4f16_qmv_resid_rows<M>; \
+template [[host_name("gemv_w4f16_qmv_swiglu_rows" #M)]] kernel decltype(gemv_w4f16_qmv_swiglu_rows<M>) gemv_w4f16_qmv_swiglu_rows<M>;
+W4F16_ROWS_INST(2)
+W4F16_ROWS_INST(3)
+W4F16_ROWS_INST(4)

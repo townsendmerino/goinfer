@@ -349,3 +349,97 @@ func TestW4F16QMV_correctnessAndEdges(t *testing.T) {
 		}
 	})
 }
+
+// TestW4F16QMV_rowsAreTheOneRowKernels: gemv_w4f16_qmv_{bias,resid,swiglu}_rows<M> give, for each of their M activation rows, the bits
+// of the one-row kernel run on that row alone, at odd and partial output widths too, and write nothing past a row's last output.
+func TestW4F16QMV_rowsAreTheOneRowKernels(t *testing.T) {
+	d, err := CreateSystemDefaultDevice()
+	if err != nil {
+		t.Skipf("no metal device: %v", err)
+	}
+	defer func() { d.ReleaseAll(); d.ReleaseObjects() }()
+	lib, err := d.CompileLibrary(allKernels, MSL3_1)
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	pipe := func(name string) Pipeline {
+		p, err := d.NewComputePipeline(lib, name)
+		if err != nil {
+			t.Fatalf("pipeline %s: %v", name, err)
+		}
+		return p
+	}
+	cq := d.NewCommandQueue()
+	const guard = 8 // values after the last row, which no kernel may write
+	for _, s := range []struct{ N, K int }{{1, 32}, {37, 96}, {65, 160}, {64, 1536}, {48, 8960}} {
+		for M := 2; M <= 4; M++ {
+			t.Run(fmt.Sprintf("N%d_K%d_M%d", s.N, s.K, M), func(t *testing.T) {
+				rng := rand.New(rand.NewPCG(uint64(s.N*1000+s.K), uint64(M)))
+				var words []uint32
+				var scales []uint16
+				for range 2 * s.N { // gate | up for the swiglu form; the others read the first N
+					row := make([]float32, s.K)
+					for k := range row {
+						row[k] = (rng.Float32()*2 - 1) * 0.2
+					}
+					w, sc := packW4A8Row(row)
+					words = append(words, w...)
+					for _, v := range sc {
+						scales = append(scales, f32ToF16(v))
+					}
+				}
+				acts := make([]uint16, M*s.K)
+				for k := range acts {
+					acts[k] = f32ToF16(rng.Float32()*4 - 2)
+				}
+				bias, init := make([]float32, s.N), make([]float32, M*s.N+guard)
+				for i := range bias {
+					bias[i] = rng.Float32()*2 - 1
+				}
+				for i := range init {
+					init[i] = rng.Float32()*2 - 1
+				}
+				initH := make([]uint16, M*s.N+guard)
+				for i := range initH {
+					initH[i] = f32ToF16(init[i])
+				}
+				dW, dS, dX, dB := NewBufferUint32s(d, words), NewBufferU16s(d, scales), NewBufferU16s(d, acts), NewBufferFloats(d, bias)
+				uK, uN, uAct := NewBufferU32(d, uint32(s.K)), NewBufferU32(d, uint32(s.N)), NewBufferU32(d, 1)
+				out := map[string][2]Buffer{"bias": {NewBufferFloats(d, init), NewBufferFloats(d, init)}, "resid": {NewBufferFloats(d, init), NewBufferFloats(d, init)}}
+				sw := [2]Buffer{NewBufferU16s(d, initH), NewBufferU16s(d, initH)}
+				g, gs := qmvGrid(s.N, 16, 64), qmvGrid(s.N, 16, 128)
+				e := cq.Begin()
+				for m := range M {
+					x := dX.At(2 * m * s.K)
+					e.Dispatch(pipe("gemv_w4f16_qmv_bias"), g, 64, dW, dS, x, dB, out["bias"][0].At(4*m*s.N), uK, uN)
+					e.Dispatch(pipe("gemv_w4f16_qmv_resid"), g, 64, dW, dS, x, out["resid"][0].At(4*m*s.N), uK, uN)
+					e.Dispatch(pipe("gemv_w4f16_qmv_swiglu"), gs, 128, dW, dS, x, sw[0].At(2*m*s.N), uK, uN, uAct)
+				}
+				e.Dispatch(pipe(fmt.Sprintf("gemv_w4f16_qmv_bias_rows%d", M)), g, 64, dW, dS, dX, dB, out["bias"][1], uK, uN)
+				e.Dispatch(pipe(fmt.Sprintf("gemv_w4f16_qmv_resid_rows%d", M)), g, 64, dW, dS, dX, out["resid"][1], uK, uN)
+				e.Dispatch(pipe(fmt.Sprintf("gemv_w4f16_qmv_swiglu_rows%d", M)), gs, 128, dW, dS, dX, sw[1], uK, uN, uAct)
+				e.End()
+				if err := e.Err(); err != nil {
+					t.Fatal(err)
+				}
+				for name, o := range out {
+					one, rows := o[0].Floats(), o[1].Floats()
+					for i := range init {
+						if math.Float32bits(one[i]) != math.Float32bits(rows[i]) {
+							t.Fatalf("%s: value %d (row %d) is %v on the rows kernel, %v on the one-row kernel", name, i, i/s.N, rows[i], one[i])
+						}
+					}
+					if one[0] == init[0] {
+						t.Fatalf("%s: the one-row kernel wrote nothing", name)
+					}
+				}
+				one, rows := sw[0].U16s(), sw[1].U16s()
+				for i := range initH {
+					if one[i] != rows[i] {
+						t.Fatalf("swiglu: value %d (row %d) is %#x on the rows kernel, %#x on the one-row kernel", i, i/s.N, rows[i], one[i])
+					}
+				}
+			})
+		}
+	}
+}
