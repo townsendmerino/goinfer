@@ -430,8 +430,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 `
 
-// Ink2KVStoreF16WGSL writes k and v into row pos of packed-f16 kCache/vCache (2 f16 per u32).
-const Ink2KVStoreF16WGSL = `
+// Ink2KVStoreF16WGSL writes k and v into row pos of packed-f16 kCache/vCache (2 f16 per u32), rounded to nearest (PackHalfWGSL).
+const Ink2KVStoreF16WGSL = PackHalfWGSL + `
 struct P { kvDim: u32, pos: u32, _a: u32, _b: u32 };
 @group(0) @binding(0) var<storage, read>       k:  array<f32>;
 @group(0) @binding(1) var<storage, read>       v:  array<f32>;
@@ -444,8 +444,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (2u * idx >= p.kvDim) { return; }
     let e0 = 2u * idx;
     let wOff = (p.pos * p.kvDim) / 2u + idx;
-    kc[wOff] = pack2x16float(vec2<f32>(k[e0], k[e0 + 1u]));
-    vc[wOff] = pack2x16float(vec2<f32>(v[e0], v[e0 + 1u]));
+    kc[wOff] = packHalf(vec2<f32>(k[e0], k[e0 + 1u]));
+    vc[wOff] = packHalf(vec2<f32>(v[e0], v[e0 + 1u]));
 }
 `
 
