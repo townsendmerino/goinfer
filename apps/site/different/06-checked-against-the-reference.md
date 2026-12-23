@@ -10,14 +10,14 @@ facts:
   - {label: "compared with", value: "HuggingFace transformers, same weights"}
   - {label: "two numbers per family", value: "how often the next token is the same, and the worst-position cosine of the scores"}
   - {label: "four labels", value: "against the released model, against a small test model, shares another family's check, not recorded"}
-  - {label: "families", value: "39, counted from the repo's capability matrix"}
+  - {label: "families", value: "72, counted from the repo's capability matrix (71 released, 1 shared)"}
 doesnt:
   - title: "It doesn't cover every quantization on every machine."
     text: "A run covers only what it ran. On 2026-08-31 the same set of tests at the same commit passed 29 on the 16 GB MacBook and 49 on the Linux PC, because the MacBook lacked the model files for the rest and skipped them. Qwen3-Next's row was measured with 4-bit weights (int4) and Gemma 4's with 8-bit weights and activations (int8int8), so neither says anything about the other quantizations. goinfer's CPU path is bit-identical within one CPU architecture, not across arm64 and amd64."
   - title: "It checks one checkpoint per family, not every size."
     text: "The Llama row was run on TinyLlama-1.1B-Chat. A family that passes there can still have a defect that appears only at another size or configuration. For the families that have nothing better, the \"Against a small test model\" label admits exactly this."
-  - title: "Some families are checked against a small test model only."
-    text: "That label means no released model was small enough to run on the hardware available. A small test model built from the same wiring cannot catch a defect in that wiring. Two families that later moved up to a check against released weights turned out to have real defects that their passing small test models had missed."
+  - title: "Thirteen large families are checked on a layer slice rather than all layers."
+    text: "Every non-alias family is now checked against released weights rather than a synthetic test model alone (two families that earlier moved up from passing small test models turned out to have real defects those test models had missed). For 13 checkpoints too large to run end to end on the test hardware, goinfer compares a committed 2-layer slice of the released weights (`layer-slice`) against the reference."
   - title: "It isn't always an exact match."
     text: "Qwen3.5-MoE's row reads 77.5% of next tokens the same, cosine 0.99069, and the Models page prints that instead of hiding it. The record of the 2026-09-06 release run calls it a deliberate trade for memory bandwidth, traced to one commit that stored more of the model's weights in fewer bits. It shows the check is honest about a gap, not that the gap is nothing."
   - title: "It isn't a quality benchmark."
@@ -64,13 +64,13 @@ For each family, goinfer's forward pass (one run of the model over its input) is
 | Shares another family's check | it runs another family's code, so that family's numbers stand in |
 | Not recorded | no check is on file |
 
-The repo's [capability matrix](https://github.com/townsendmerino/goinfer/blob/main/docs/capability-matrix.md) is its table of every family. Counted from it, 39 families are registered: 32 against the released model, 6 against a small test model only, 1 sharing another family's check (Kimi K2, which runs DeepSeek-V3's code), and none unrecorded.
+The repo's [capability matrix](https://github.com/townsendmerino/goinfer/blob/main/docs/capability-matrix.md) is its table of every family. Counted from it, 72 families are registered: 71 against the released model (58 over the full model and 13 on a committed layer slice of the released weights), 0 against a small test model only, 1 sharing another family's check (Kimi K2, which runs DeepSeek-V3's code), and none unrecorded or experimental.
 
 Three examples, as the Models page shows them:
 
 - **Qwen3-Next:** against the released model. The next token is the same at 100.0% of positions, and the worst cosine is 0.98931.
 - **Qwen3.5-MoE:** against the released model, 77.5% and 0.99069. Its page says it picks the reference's token at 77.5% of positions, not all of them.
-- **Mixtral:** against a small test model, 100.0% and 1.00000. It is registered as experimental, and the page labels it that way.
+- **Mixtral:** against the released model (a 2-layer slice of Mixtral-8x7B-v0.1), 100.0% and 1.00000.
 
 ## How it works
 
@@ -100,7 +100,7 @@ The full release run of these checks, `go run ./cmd/gate parity`, took 2h51m on 
 
 ## Use it
 
-- Open the [Models page](/models/) and use the "Checked" filter: Any way, Against released weights, Against a test model, Shares a check. Each family page shows the two numbers and the record's raw string, such as `real-oracle 100.0%/0.98931`. In that string, `real-oracle` and `full-oracle` mean against the released model, and `tiny-oracle` means against a small test model.
+- Open the [Models page](/models/) and use the "Checked" filter: Any way, Against released weights, Against a test model, Shares a check. Each family page shows the two numbers and the record's raw string, such as `real-oracle 100.0%/0.98931`. In that string, `real-oracle`, `full-oracle` and `layer-slice` mean against the released model, and `tiny-oracle` means against a small test model.
 - The [capability matrix](https://github.com/townsendmerino/goinfer/blob/main/docs/capability-matrix.md) lists every family's row, and the [parity records](https://github.com/townsendmerino/goinfer/tree/main/testdata/parity), one file per family, hold the data behind it.
 - `go test ./decoder -run TestParityManifest_fresh -v` runs the "parity stale" check. It needs no model files.
 - `go run ./cmd/gate parity` is the full release run over real checkpoints. It takes hours, and a check whose checkpoint is missing is skipped, not failed. `REALCKPT=0 go run ./cmd/gate parity` skips the real-checkpoint checks.

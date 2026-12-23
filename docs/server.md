@@ -51,6 +51,11 @@ the server as an unprivileged user. Releases after v0.27.0 publish it as `ghcr.i
 and arm64; use that name in place of `goinfer` below and skip the build. To build it from a checkout:
 
 ```bash
+# Zero extra flags starts the web UI (`CMD ["-web"]`), where you can search, pull and load models:
+docker run -d --name goinfer -p 127.0.0.1:8080:8080 -e GOINFER_API_KEY=change-me -v goinfer-models:/models \
+  ghcr.io/townsendmerino/goinfer
+
+# Or build from a checkout and pass serve flags directly (replacing CMD):
 docker build -t goinfer --build-arg VERSION="$(git describe --tags)" .
 docker run -d --name goinfer -p 127.0.0.1:8080:8080 -e GOINFER_API_KEY=change-me -v goinfer-models:/models \
   goinfer -model hf:Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF:q4_k_m
@@ -62,8 +67,10 @@ docker exec goinfer goinfer-serve check -api-key change-me
 - **`/models` is the volume to keep.** Pulled models and the `.giw` sidecars built from them land there. A model of your own is
   mounted: `-v ~/models:/data:ro`, then `-model /data/<file>.gguf -direct-load`, since a sidecar cannot be written to a read-only
   mount. A host directory mounted at `/models` must be writable by uid 10001.
-- **`docker ps` reports the health of `GET /health`.** The port opens once the model has loaded, so a first run shows `starting`
-  while it downloads.
+- **`docker ps` reports the health of `GET /health`, using `$GOINFER_API_KEY`.** `GET /health` is auth-gated when a key is set,
+  and the `Dockerfile`'s `HEALTHCHECK` sends `Authorization: Bearer $GOINFER_API_KEY` from the container environment, so pass
+  the key via `-e GOINFER_API_KEY=…` rather than `-api-key` alone. The port opens once any startup model has loaded, so a first
+  run shows `starting` while it downloads.
 - **`--memory` is respected:** the load check reads the container's cgroup v2 limit and refuses a model that does not fit under it.
 - **`goinfer-chat`** is in the image too: `docker run --rm -it -v goinfer-models:/models --entrypoint goinfer-chat goinfer --model demo:0.5b`.
 - **There is no GPU in this image.** For CUDA, use the release binary on the host.
@@ -76,7 +83,7 @@ form a family with no GGUF loader ships in. The plan is decided before any weigh
 `model_type` or a missing shard is refused, and a full-precision original is flagged as costing about four times its
 GGUF q4. The set is assembled beside the cache directory and published by one rename once every file has checked out.
 An interrupted fetch therefore never leaves a loadable-looking directory, the next run resumes it, and a complete one
-resolves offline. Anonymous only: a gated repo is refused before any file is read. With `-web`, the Models tab does the
+resolves offline. Gated and private HuggingFace repos authenticate via `HF_TOKEN` (or `HUGGING_FACE_HUB_TOKEN`, `pull --hf-token-file <file>` / `--hf-token`, or the token saved by `huggingface-cli login`), sent only over HTTPS to `huggingface.co` and never on redirects to the download CDN; without a token, a gated repo is detected and refused before any weight file is read. With `-web`, the Models tab does the
 same. A repo with no GGUF lists its checkpoint plan, Pull fetches the set, and Load loads the directory under the
 repo's name. The page loads only what the pull flow published: a `.gguf` file, or a checkpoint directory whose marker
 and files verify. A vision-language checkpoint started with `--model hf:…:safetensors`
