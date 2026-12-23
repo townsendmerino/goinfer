@@ -6,8 +6,6 @@ import (
 	"math"
 	"math/rand"
 	"testing"
-
-	"github.com/townsendmerino/goinfer/internal/runtime/adapter"
 )
 
 // TestLoRADelta_multiThreadgroupMatchesReference pins the widened lora_delta grid (one threadgroup per 256-row block of Out,
@@ -155,7 +153,7 @@ func TestLoRAPrefillKernels_matchReference(t *testing.T) {
 	for _, c := range []struct{ M, R, Out int }{{5, 1, 40}, {8, 4, 40}, {17, 6, 42}, {24, 16, 48}, {31, 33, 47}} {
 		M, R, Out := c.M, c.R, c.Out
 		x, a, b, out0 := halves(rows*K), floats(R*K), floats(Out*R), halves(rows*ldo)
-		aPad, bPad := loraPadded(&adapter.ResidentAdapterProj{A: a, B: b, In: K, Out: Out, R: R})
+		aPad, bPad := loraPadded(a, b, K, Out, R)
 		xB, aB, bB, outB := NewBufferU16s(d, x), NewBufferU16s(d, aPad), NewBufferU16s(d, bPad), NewBufferU16s(d, out0)
 		tB := NewBufferFloats(d, make([]float32, rows*((R+7)/8*8)))
 		u := func(v int) Buffer { return NewBufferU32(d, uint32(v)) }

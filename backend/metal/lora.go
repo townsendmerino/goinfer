@@ -61,14 +61,14 @@ type residLoRALayer struct {
 	q, k, v, o, gate, up, down *residLoRAProj
 }
 
-// loraPadded is p's A and B in f16 with the zero tails lora_down_f16 and lora_up_f16 read their last 8x8 blocks into: A gets rows
-// up to a multiple of 8, and B, whose rows stay R wide, gets what 8 rows of 8 columns from its last block start can reach. The
-// values themselves lie where lora_delta reads them.
-func loraPadded(p *adapter.ResidentAdapterProj) (a, b []uint16) {
-	r8, out8 := (p.R+7)/8*8, (p.Out+7)/8*8
-	a, b = make([]uint16, r8*p.In), make([]uint16, out8*p.R+8)
-	parallelF32ToF16(a[:len(p.A)], p.A)
-	parallelF32ToF16(b[:len(p.B)], p.B)
+// loraPadded is a projection's A [rank x in] and B [out x rank] in f16, with the zero tails lora_down_f16 and lora_up_f16 read
+// their last 8x8 blocks into: A gets rows up to a multiple of 8, and B, whose rows stay rank wide, gets what 8 rows of 8 columns
+// from its last block start can reach. The values themselves lie where lora_delta reads them.
+func loraPadded(A, B []float32, in, out, rank int) (a, b []uint16) {
+	r8, out8 := (rank+7)/8*8, (out+7)/8*8
+	a, b = make([]uint16, r8*in), make([]uint16, out8*rank+8)
+	parallelF32ToF16(a[:len(A)], A)
+	parallelF32ToF16(b[:len(B)], B)
 	return a, b
 }
 
@@ -158,7 +158,7 @@ func (r *resident) SetAdapter(layers []adapter.ResidentAdapterLayer) error {
 		if p.R <= 0 || p.R > loraRMax {
 			return nil, fmt.Errorf("metal: LoRA rank %d out of range (want 1..%d)", p.R, loraRMax)
 		}
-		aHalf, bHalf := loraPadded(p)
+		aHalf, bHalf := loraPadded(p.A, p.B, p.In, p.Out, p.R)
 		return &residLoRAProj{
 			a: NewBufferU16sOn(mem.LineCompanion, r.d, aHalf), b: NewBufferU16sOn(mem.LineCompanion, r.d, bHalf),
 			uK: NewBufferU32On(mem.LineCompanion, r.d, uint32(p.In)), uR: NewBufferU32On(mem.LineCompanion, r.d, uint32(p.R)),
@@ -258,7 +258,7 @@ func (r *resident) loraAt(l int) residLoRALayer {
 // every layer is attention with a plain q|k|v projection, its K and V its own, and a gated dense FFN: the sites prefillPass.lora
 // is called at. batchedPrefillSrc declines an adapter's prompt anywhere else.
 func (r *resident) prefillAppliesAdapter() bool {
-	if !r.prefillOK || r.q4kLane || r.moe != nil || r.pleP > 0 || r.recurrentModel() {
+	if r == nil || !r.prefillOK || r.q4kLane || r.moe != nil || r.pleP > 0 || r.recurrentModel() {
 		return false
 	}
 	for i := range r.layers {
