@@ -195,3 +195,28 @@ func TestTakesAttnRowBlock(t *testing.T) {
 		}
 	}
 }
+
+// The block kernel is on where it passed its fidelity gate, and a Context starts with its adapter's answer.
+func TestAttnRowBlockFor(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		backend wgpu.BackendType
+		vendor  uint32
+		want    bool
+	}{
+		{"Metal", wgpu.BackendTypeMetal, 0, false},
+		{"NVIDIA, Vulkan", wgpu.BackendTypeVulkan, vendorNVIDIA, true},
+		{"NVIDIA, D3D12", wgpu.BackendTypeD3D12, vendorNVIDIA, false},
+		{"Intel, Vulkan", wgpu.BackendTypeVulkan, vendorIntel, false},
+		{"AMD, Vulkan", wgpu.BackendTypeVulkan, 0x1002, false},
+	} {
+		if got := attnRowBlockFor(tc.backend, tc.vendor); got != tc.want {
+			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	c := newOrSkipHW(t)
+	t.Cleanup(func() { c.Close() })
+	if want := attnRowBlockFor(c.info.BackendType, c.info.VendorId); c.attnRowBlock.on != want {
+		t.Errorf("this adapter's context starts with the block kernel on: %v, want %v", c.attnRowBlock.on, want)
+	}
+}
