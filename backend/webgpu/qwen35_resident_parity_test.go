@@ -1116,3 +1116,239 @@ func TestQwen4_webgpuResidentParity(t *testing.T) {
 		}
 	}
 }
+
+func runInkling2WebGPUParity(t *testing.T, ckpt, quant, kvPrec, cpuKVQuant string, seq []int, cosMin float64, minArgmax int) ([]float32, *decoder.Model, *decoder.Model) {
+	t.Helper()
+	mCPU, err := decoder.Load(ckpt, decoder.Options{
+		Quant:      quant,
+		KVQuant:    cpuKVQuant,
+		DirectLoad: true,
+	})
+	if err != nil {
+		t.Fatalf("CPU Load(%s, kv=%s): %v", quant, cpuKVQuant, err)
+	}
+
+	mGPU, err := decoder.Load(ckpt, decoder.Options{
+		Quant:           quant,
+		KVPrecision:     kvPrec,
+		Backend:         "webgpu",
+		DirectLoad:      true,
+		ResidentContext: max(64, len(seq)+16),
+	})
+	if err != nil {
+		mCPU.Close()
+		t.Fatalf("WebGPU Load(%s, kv=%s): %v", quant, kvPrec, err)
+	}
+	if !mGPU.ResidentActive() {
+		mCPU.Close()
+		mGPU.Close()
+		t.Fatalf("WebGPU Inkling2(%s, kv=%s) did not go resident: %s", quant, kvPrec, mGPU.ResidentDecline())
+	}
+
+	rf := mGPU.ResidentForwardForTest()
+	cCPU := mCPU.NewCache(len(seq) + 8)
+	var lastGPU []float32
+	argmaxMatch := 0
+	worstCos := 1.0
+	for pos, tok := range seq {
+		cpuLogits, err := mCPU.ForwardForTest(tok, cCPU)
+		if err != nil {
+			mCPU.Close()
+			mGPU.Close()
+			t.Fatalf("CPU Forward pos=%d: %v", pos, err)
+		}
+		gpuLogits, err := rf.Forward(mGPU.EmbedResidentForTest(tok), pos)
+		if err != nil {
+			mCPU.Close()
+			mGPU.Close()
+			t.Fatalf("WebGPU Forward pos=%d: %v", pos, err)
+		}
+		cos, _ := cosSim(cpuLogits, gpuLogits)
+		if cos < worstCos {
+			worstCos = cos
+		}
+		if sampling.Argmax(cpuLogits) == sampling.Argmax(gpuLogits) {
+			argmaxMatch++
+		}
+		if cos < cosMin {
+			mCPU.Close()
+			mGPU.Close()
+			t.Fatalf("quant=%s kv=%s pos=%d: cosine=%.6f < %.6f (cpuArgmax=%d gpuArgmax=%d)",
+				quant, kvPrec, pos, cos, cosMin, sampling.Argmax(cpuLogits), sampling.Argmax(gpuLogits))
+		}
+		lastGPU = gpuLogits
+	}
+	t.Logf("Inkling2 WebGPU(%s, kv=%s): %d/%d argmax match, worstCos=%.6f", quant, kvPrec, argmaxMatch, len(seq), worstCos)
+	if argmaxMatch < minArgmax {
+		mCPU.Close()
+		mGPU.Close()
+		t.Fatalf("quant=%s kv=%s: argmaxMatch=%d/%d < %d", quant, kvPrec, argmaxMatch, len(seq), minArgmax)
+	}
+	return lastGPU, mGPU, mCPU
+}
+
+// TestInkling2_webgpuResidentParity verifies WebGPU GPU-resident Inkling 2 Loop against CPU parity on
+// inkling2-loop-tiny.gguf across int8int8 (f32, f16, and i8 KV) and int4, including exact greedy
+// continuation, clean Reset replay (cosine 1.000000, bit-identical), and planted-defect checks.
+func TestInkling2_webgpuResidentParity(t *testing.T) {
+	if c, err := New(); err != nil {
+		t.Skipf("no webgpu: %v", err)
+	} else {
+		c.Close()
+	}
+	const ckpt = "../../decoder/testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf"
+	if _, err := os.Stat(ckpt); err != nil {
+		t.Skipf("inkling2-loop-tiny fixture missing: %v", err)
+	}
+	rawGold, err := os.ReadFile("../../decoder/testdata/inkling2_loop_tiny_text_golden.json")
+	if err != nil {
+		t.Fatalf("read golden: %v", err)
+	}
+	var gold struct {
+		PromptIDs []int `json:"prompt_ids"`
+		NNew      int   `json:"n_new"`
+	}
+	if err := json.Unmarshal(rawGold, &gold); err != nil {
+		t.Fatalf("unmarshal golden: %v", err)
+	}
+
+	ctx := context.Background()
+	runGen := func(m *decoder.Model, prompt []int) []int {
+		ch, gen := m.Generate(ctx, prompt, gold.NNew, decoder.SamplingParams{Temperature: 0})
+		var out []int
+		for tok := range ch {
+			out = append(out, tok)
+		}
+		if err := gen.Err(); err != nil {
+			t.Fatalf("Generate err: %v", err)
+		}
+		return out
+	}
+
+	// 1. int8int8 (f32 KV) parity vs CPU int8int8 across all 12 prompt tokens + exact greedy continuation.
+	_, m8, mCPU8 := runInkling2WebGPUParity(t, ckpt, "int8int8", "f32", "", gold.PromptIDs, 0.99, len(gold.PromptIDs))
+	defer m8.Close()
+	defer mCPU8.Close()
+
+	wantCont8 := runGen(mCPU8, gold.PromptIDs)
+	gotCont8 := runGen(m8, gold.PromptIDs)
+	gotCont8Repeat := runGen(m8, gold.PromptIDs)
+	if !slices.Equal(gotCont8, wantCont8) {
+		t.Fatalf("int8int8 continuation = %v, want CPU %v", gotCont8, wantCont8)
+	}
+	if !slices.Equal(gotCont8, gotCont8Repeat) {
+		t.Fatalf("int8int8 Reset/repeat mismatch: %v vs %v", gotCont8, gotCont8Repeat)
+	}
+	t.Logf("Inkling2 WebGPU(int8int8) continuation=%v (matches CPU and repeat)", gotCont8)
+
+	// 2. int8int8 with f16 KV cache (compared against CPU f16 KV).
+	_, mF16, mCPUF16 := runInkling2WebGPUParity(t, ckpt, "int8int8", "f16", "f16", gold.PromptIDs, 0.99, len(gold.PromptIDs))
+	mF16.Close()
+	mCPUF16.Close()
+
+	// 3. int8int8 with i8 KV cache: CPU has no i8 KV for Inkling 2, so verify pos 0 parity against CPU
+	// and finite logits across the full 12-token prompt.
+	mI8, err := decoder.Load(ckpt, decoder.Options{
+		Quant:           "int8int8",
+		KVPrecision:     "i8",
+		Backend:         "webgpu",
+		DirectLoad:      true,
+		ResidentContext: 64,
+	})
+	if err != nil {
+		t.Fatalf("WebGPU Load(int8int8, kv=i8): %v", err)
+	}
+	defer mI8.Close()
+	if !mI8.ResidentActive() {
+		t.Fatalf("WebGPU Inkling2(int8int8, kv=i8) did not go resident: %s", mI8.ResidentDecline())
+	}
+	rfI8 := mI8.ResidentForwardForTest()
+	cCPUI8 := mCPU8.NewCache(4)
+	cpuPos0, err := mCPU8.ForwardForTest(gold.PromptIDs[0], cCPUI8)
+	if err != nil {
+		t.Fatalf("CPU pos 0: %v", err)
+	}
+	for pos, tok := range gold.PromptIDs {
+		lg, err := rfI8.Forward(mI8.EmbedResidentForTest(tok), pos)
+		if err != nil {
+			t.Fatalf("WebGPU kv=i8 Forward pos=%d: %v", pos, err)
+		}
+		for i, v := range lg {
+			if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+				t.Fatalf("WebGPU kv=i8 pos=%d logit[%d] = %v", pos, i, v)
+			}
+		}
+		if pos == 0 {
+			c0, _ := cosSim(cpuPos0, lg)
+			t.Logf("Inkling2 WebGPU(int8int8, kv=i8) pos=0 cos=%.6f", c0)
+			if c0 < 0.99 {
+				t.Fatalf("WebGPU kv=i8 pos=0 cos=%.6f < 0.99", c0)
+			}
+		}
+	}
+
+	// 4. int4 parity vs CPU int4 across all 12 prompt tokens + exact greedy continuation.
+	_, m4, mCPU4 := runInkling2WebGPUParity(t, ckpt, "int4", "f32", "", gold.PromptIDs, 0.99, len(gold.PromptIDs))
+	defer m4.Close()
+	defer mCPU4.Close()
+
+	wantCont4 := runGen(mCPU4, gold.PromptIDs)
+	gotCont4 := runGen(m4, gold.PromptIDs)
+	if !slices.Equal(gotCont4, wantCont4) {
+		t.Fatalf("int4 continuation = %v, want CPU %v", gotCont4, wantCont4)
+	}
+	t.Logf("Inkling2 WebGPU(int4) continuation=%v (matches CPU)", gotCont4)
+
+	// 5. Direct Reset replay must be bit-identical (cos == 1.000000).
+	ir, ok := m8.ResidentForwardForTest().(*inkling2Resident)
+	if !ok {
+		t.Fatalf("expected *inkling2Resident, got %T", m8.ResidentForwardForTest())
+	}
+	runSeq := func(defect uint32) []float32 {
+		ir.runner.PlantDefect = defect
+		defer func() { ir.runner.PlantDefect = 0 }()
+		var last []float32
+		for pos, tok := range gold.PromptIDs {
+			l, err := ir.Forward(m8.EmbedResidentForTest(tok), pos)
+			if err != nil {
+				t.Fatalf("defect=%d pos=%d: %v", defect, pos, err)
+			}
+			last = l
+		}
+		return last
+	}
+	clean1 := runSeq(0)
+	clean2 := runSeq(0)
+	replayCos, _ := cosSim(clean1, clean2)
+	t.Logf("Inkling2 WebGPU Reset replay cosine = %.6f", replayCos)
+	if replayCos < 0.9999999 {
+		t.Fatalf("Reset replay cosine %.9f < 0.9999999", replayCos)
+	}
+	for i := range clean1 {
+		if math.Float32bits(clean1[i]) != math.Float32bits(clean2[i]) {
+			t.Fatalf("Reset replay not bit-identical at %d: %g vs %g", i, clean1[i], clean2[i])
+		}
+	}
+
+	// 6. Planted defects must visibly diverge from clean logits.
+	for _, tc := range []struct {
+		name   string
+		defect uint32
+	}{
+		{"skipDepthMix", kernels.Inkling2PlantSkipDepthMix},
+		{"skipRelBias", kernels.Inkling2PlantSkipRelBias},
+		{"skipConv", kernels.Inkling2PlantSkipConv},
+	} {
+		bad := runSeq(tc.defect)
+		var maxD float64
+		for i := range clean1 {
+			if d := math.Abs(float64(clean1[i] - bad[i])); d > maxD {
+				maxD = d
+			}
+		}
+		if maxD < 1e-2 {
+			t.Errorf("planted defect %s did not change logits (maxAbs=%g)", tc.name, maxD)
+		}
+		t.Logf("planted defect %s: maxAbs=%.4f", tc.name, maxD)
+	}
+}
