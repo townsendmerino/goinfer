@@ -704,8 +704,8 @@ func mc3ScratchPricedAtTwoSlots(t *testing.T, dir string, moeStep bool) {
 // TestMC3Step_moePromptRouteChangesNoOutput: with the step's MoE block on, a MoE prompt takes the step only where it
 // replaces the sequential loop. A prompt ending below the batched pass's floor prefills on the step, and its last-row logits
 // equal the sequential loop's. One that reaches the floor takes the pass, even below metalStepPrefillCeiling (a dense
-// model's step range), and its logits equal those from the same prompt with the block off. So turning the block on
-// changes no prompt's output.
+// model's step range), and its logits equal those from the same prompt with the block off, also when only its last token is
+// new. So turning the block on changes no prompt's output.
 func TestMC3Step_moePromptRouteChangesNoOutput(t *testing.T) {
 	for _, dir := range moeStepFixtures {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
@@ -774,6 +774,18 @@ func TestMC3Step_moePromptRouteChangesNoOutput(t *testing.T) {
 				}
 				if d := bits(got, ref); d != 0 {
 					t.Errorf("%d tokens: %d of %d last-row logits differ between the block on and off", c.n, d, len(ref))
+				}
+				if c.step {
+					continue
+				}
+				// A repeat reuses every position but the last: that one token must take the pass too, not the sequential loop.
+				got = slices.Clone(got)
+				tail, err := aOn.PrefillLast(context.Background(), embs[c.n-1:], c.n-1)
+				if err != nil {
+					t.Fatalf("%d tokens: the last one alone, after the rest: %v", c.n, err)
+				}
+				if d := bits(tail, got); d != 0 {
+					t.Errorf("%d tokens: the last one alone gives %d of %d logits that differ from the whole prompt's", c.n, d, len(got))
 				}
 			}
 		})

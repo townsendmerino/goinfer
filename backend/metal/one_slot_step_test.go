@@ -116,7 +116,7 @@ func TestOneSlotStep_prefillBitIdentical(t *testing.T) {
 	}
 }
 
-// TestOneSlotStep_q4kLaneBitIdentical is the same check on the q4k lane: prompts under metalStepPrefillCeiling through
+// TestOneSlotStep_q4kLaneBitIdentical is the same check on the q4k lane: prompts under metalStepPrefillCeilingW8Q4K through
 // PrefillLast's step route, and longer ones, which take the f16 pass there, through the step itself. It needs the Qwen2.5-Coder-0.5B q4_k_m file and
 // skips without it.
 func TestOneSlotStep_q4kLaneBitIdentical(t *testing.T) {
@@ -124,9 +124,9 @@ func TestOneSlotStep_q4kLaneBitIdentical(t *testing.T) {
 	if len(a.r.kvSlotBufs) != 1 || a.VerifyCost() != nil {
 		t.Fatalf("q4k one slot: %d slot buffers, verify cost %v", len(a.r.kvSlotBufs), a.VerifyCost())
 	}
-	for _, n := range []int{2, 3, 8, 9, 17, metalStepPrefillCeiling - 1, 31, 32, 48, 64} {
+	for _, n := range []int{2, 3, 8, 9, 17, metalStepPrefillCeilingW8Q4K - 1, 32, 48, 64} {
 		embs, cont := oneSlotEmbs(a.r, uint32(2000+n), n)
-		lg, kv, cg := oneSlotStepDiff(t, a, embs, cont, n < metalStepPrefillCeiling)
+		lg, kv, cg := oneSlotStepDiff(t, a, embs, cont, n < metalStepPrefillCeilingW8Q4K)
 		if lg != 0 || kv != 0 || cg != 0 {
 			t.Errorf("q4k, %d tokens: %d last-row logits, %d K/V elements, %d continuation logits differ from sequential", n, lg, kv, cg)
 		}

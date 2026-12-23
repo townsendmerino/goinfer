@@ -1240,13 +1240,16 @@ func (a *metalResident) promptStepOK(n, startPos, floor int) bool {
 }
 
 // stepPrefillBound is the prompt length below which a resident with the step prefills on it, given the pass's floor. A dense
-// model keeps the step up to metalStepPrefillCeiling, where it beats the pass. A MoE or Gated-DeltaNet model keeps it
-// only below the floor, where it replaces the sequential loop bit for bit. Their blocks run each row separately, and the step's advantage
+// model keeps the step up to metalStepPrefillCeiling (metalStepPrefillCeilingW8Q4K on the q4k and int8 lanes). A MoE or
+// Gated-DeltaNet model keeps it only below the floor, where it replaces the sequential loop bit for bit. Their blocks run each row separately, and the step's advantage
 // was measured on dense models, so above the floor the pass stays and turning the blocks on changes no prompt's output
 // (TestMC3Step_moePromptRouteChangesNoOutput, TestMC3Step_recurrentPromptRouteChangesNoOutput).
 func (a *metalResident) stepPrefillBound(floor int) int {
 	if a.r.moe != nil || a.r.recurrentBlocks() || a.r.gemma4Blocks() {
 		return floor
+	}
+	if a.r.q4kLane || a.r.w8 || a.r.w8Attn {
+		return max(floor, metalStepPrefillCeilingW8Q4K)
 	}
 	return max(floor, metalStepPrefillCeiling)
 }

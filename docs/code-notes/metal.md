@@ -1984,6 +1984,18 @@ faster. At 24 tokens it won 10 of 10 pairs on the W4F16 lane, the default, and l
 The step pays for whole pieces of 8 rows and the pass for whole tiles of 16 or 32, so the ratio moves in stairs: the pass wins at exactly
 16 tokens and loses again from 17. One bound at 24 keeps the exact path for the lengths in between.
 
+The q4k, int8 and int4mix lanes keep 32 (`metalStepPrefillCeilingW8Q4K`). Their step costs more, so the pass is well ahead at every length
+from 17, but the pass's fidelity gate at 16 to 64 tokens ran on int4 only. Same machine, day and method, 10 of 10 pairs in every cell;
+int4mix was not timed.
+
+| tokens | 0.5B, q4k | 1.5B, q4k | 0.5B, int8 | 1.5B, int8 |
+|---|---|---|---|---|
+| 17 | 1.94 | 2.56 | 1.95 | 2.16 |
+| 20 | 2.12 | 2.96 | 2.18 | 2.48 |
+| 24 | 2.56 | 3.48 | 2.51 | 2.88 |
+| 28 | 2.97 | 4.11 | 2.99 | 3.41 |
+| 31 | 3.27 | 4.51 | 3.23 | 3.71 |
+
 ## metalFastPrefillEnabled
 
 Moved from `backend/metal/backend.go` (the comment above `metalFastPrefillEnabled`) on 2026-10-09.
