@@ -517,7 +517,7 @@ func TestAttnSplitLane_startsAtItsFloor(t *testing.T) {
 	if _, err := New(); err != nil {
 		t.Skipf("no WebGPU adapter: %v", err)
 	}
-	const n, floor = 40, 20 // floor in cached keys: the token at position floor-1 is the first in the lane
+	const n = 40
 	load := func(ctxCap int) (*decoder.Model, *residentDecoder, int64) {
 		testgate.SetForTest(t, &minCtxCapForTest, ctxCap)
 		m, err := decoder.Load("../../testdata/llama-tiny", decoder.Options{Backend: "webgpu", Quant: "int4"})
@@ -579,8 +579,19 @@ func TestAttnSplitLane_startsAtItsFloor(t *testing.T) {
 		return bits, worst
 	}
 
-	exact, split := walk(kernels.AttnSplitOff), walk(floor)
-	changed := 0
+	// The floor is in cached keys: the token at position floor-1 is the first in the lane. The two kernels often agree to the
+	// bit on so few keys, so take the first floor at whose own position they do not.
+	exact := walk(kernels.AttnSplitOff)
+	floor, split := 0, [][]float32(nil)
+	for f := 8; f <= n-4 && floor == 0; f++ {
+		out := walk(f)
+		if bits, _ := diff(exact[f-1], out[f-1]); bits != 0 {
+			floor, split = f, out
+		}
+	}
+	if floor == 0 {
+		t.Fatal("no floor changed the token at its own position: the lane never ran, or it starts late")
+	}
 	for i := range rows {
 		bits, worst := diff(exact[i], split[i])
 		switch {
@@ -589,19 +600,10 @@ func TestAttnSplitLane_startsAtItsFloor(t *testing.T) {
 		case i+1 >= floor && !(worst <= 1e-3):
 			t.Errorf("position %d, in the lane: max |diff| %.3g from the exact kernel, want at most 1e-3", i, worst)
 		}
-		if i+1 >= floor && bits != 0 {
-			changed++
-		}
-	}
-	if changed == 0 {
-		t.Fatal("no logit changed from the floor on: the lane never ran")
-	}
-	if bits, _ := diff(exact[floor-1], split[floor-1]); bits == 0 {
-		t.Errorf("position %d is the first in the lane and did not change", floor-1)
 	}
 
-	// A rewind out of the lane without a Reset, as a kept prefix does: the buffer recorded ahead is the deep one. The two
-	// kernels often agree to the bit on so few keys, so rewind to each position where they do not.
+	// A rewind out of the lane without a Reset, as a kept prefix does: the buffer recorded ahead is the deep one. Rewind
+	// to each position where the two kernels disagree.
 	deep, rewinds := walk(1), 0
 	for back := range floor - 1 {
 		if bits, _ := diff(exact[back], deep[back]); bits == 0 {
@@ -630,7 +632,7 @@ func TestAttnSplitLane_startsAtItsFloor(t *testing.T) {
 
 	*minKeys = floor
 	rd.Reset()
-	const from = floor - 4
+	from := floor - 4
 	for i := range from {
 		if _, err := rd.Forward(rows[i], i); err != nil {
 			t.Fatal(err)
