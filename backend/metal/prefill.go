@@ -392,7 +392,7 @@ func (r *resident) prefillScratchBytes(M int) int64 {
 		ffnRows = 1 // dqF only: gemm_w4f16_swiglu writes it with no guF
 	}
 	n := memprice.MetalPrefillDenseBytes(M, r.H, qkvDim, qDim, ffnRows*maxI)
-	n += 4 * m * int64(r.loraMaxRank()) // loraT
+	n += 4 * mp * int64(r.loraMaxRank()) // loraT
 	if e := r.moe; e != nil {
 		k := int64(e.k)
 		n += 4*m*int64(e.nE) + 8*m*k + 4*mp*H + 8*mp*k

@@ -34,7 +34,7 @@ type prefillPass struct {
 	idTab                     Buffer
 	qgF, kvF, gateF           Buffer
 	u2NHhd, u2KvDim, uGateN   Buffer
-	loraT                     Buffer // [M x the adapter's largest rank] f32: a delta between its two products
+	loraT                     Buffer // [Mpad x loraMaxRank] f32: a delta between its two products
 	imgB, imgN                Buffer
 	dn                        *prefillDelta
 	mb                        *prefillMamba
@@ -117,7 +117,7 @@ func (r *resident) newPrefillPass(src rowSource, startPos int, mrope [][3]int, d
 	ps.pleScratch()
 	ps.hybridScratch()
 	if R := r.loraMaxRank(); R > 0 {
-		ps.loraT = prefillScratch[float32](d, M*R)
+		ps.loraT = prefillScratch[float32](d, Mpad*R)
 	}
 	ps.imageBlocks(blocks)
 	ps.scratch = ps.releaseList(residInv, uniformsOnly)

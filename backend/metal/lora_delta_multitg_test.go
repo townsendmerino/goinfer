@@ -6,6 +6,8 @@ import (
 	"math"
 	"math/rand"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/adapter"
 )
 
 // TestLoRADelta_multiThreadgroupMatchesReference pins the widened lora_delta grid (one threadgroup per 256-row block of Out,
@@ -116,8 +118,8 @@ func TestLoRADelta_multiThreadgroupMatchesReference(t *testing.T) {
 }
 
 // TestLoRAPrefillKernels_matchReference: lora_down_f16 then lora_up_f16 over several rows equal a scalar reference of
-// out[m, off+o] += scale * sum_r B[o,r] * (sum_k A[r,k] * X[m,k]), at ranks that are and are not a multiple of the four the down
-// kernel takes at a time, writing only their own columns of a wider output and only the rows asked for.
+// out[m, off+o] += scale * sum_r B[o,r] * (sum_k A[r,k] * X[m,k]), at rows, ranks and widths that are and are not a multiple of the
+// 8 the kernels work in, writing only their own columns of a wider output and only the rows asked for.
 func TestLoRAPrefillKernels_matchReference(t *testing.T) {
 	d, err := CreateSystemDefaultDevice()
 	if err != nil {
@@ -136,25 +138,31 @@ func TestLoRAPrefillKernels_matchReference(t *testing.T) {
 	}
 	down, up := pipe("lora_down_f16"), pipe("lora_up_f16")
 	q := d.NewCommandQueue()
-	const M, rows, K, Out, ldo, off, scale = 5, 7, 96, 40, 72, 16, 0.5
+	const rows, K, ldo, off, scale = 32, 96, 72, 16, 0.5
 	rng := rand.New(rand.NewSource(7))
-	halves := func(n int) []uint16 {
+	floats := func(n int) []float32 {
 		f := make([]float32, n)
 		for i := range f {
 			f[i] = rng.Float32()*2 - 1
 		}
+		return f
+	}
+	halves := func(n int) []uint16 {
 		h := make([]uint16, n)
-		parallelF32ToF16(h, f)
+		parallelF32ToF16(h, floats(n))
 		return h
 	}
-	for _, R := range []int{1, 4, 6, 16, 33} {
-		x, a, b, out0 := halves(rows*K), halves(R*K), halves(Out*R), halves(rows*ldo)
-		xB, aB, bB, outB := NewBufferU16s(d, x), NewBufferU16s(d, a), NewBufferU16s(d, b), NewBufferU16s(d, out0)
-		tB := NewBufferFloats(d, make([]float32, rows*R))
+	for _, c := range []struct{ M, R, Out int }{{5, 1, 40}, {8, 4, 40}, {17, 6, 42}, {24, 16, 48}, {31, 33, 47}} {
+		M, R, Out := c.M, c.R, c.Out
+		x, a, b, out0 := halves(rows*K), floats(R*K), floats(Out*R), halves(rows*ldo)
+		aPad, bPad := loraPadded(&adapter.ResidentAdapterProj{A: a, B: b, In: K, Out: Out, R: R})
+		xB, aB, bB, outB := NewBufferU16s(d, x), NewBufferU16s(d, aPad), NewBufferU16s(d, bPad), NewBufferU16s(d, out0)
+		tB := NewBufferFloats(d, make([]float32, rows*((R+7)/8*8)))
 		u := func(v int) Buffer { return NewBufferU32(d, uint32(v)) }
 		e := q.Begin()
-		e.Dispatch(down, M*((R+3)/4)*32, 128, xB, aB, tB, u(K), u(R))
-		e.Dispatch(up, M*Out, 256, tB, bB, outB, u(R), u(Out), NewBufferFloats(d, []float32{scale}), u(ldo), u(off))
+		grid := func(cols int) int { return (M + 15) / 16 * ((cols + 15) / 16) * 32 }
+		e.Dispatch(down, grid(R), 32, xB, aB, tB, u(M), u(R), u(K), NewBufferFloats(d, []float32{scale}))
+		e.Dispatch(up, grid(Out), 32, tB, bB, outB, u(M), u(R), u(Out), u(ldo), u(off))
 		e.End()
 		if err := e.Err(); err != nil {
 			t.Fatal(err)
@@ -162,9 +170,9 @@ func TestLoRAPrefillKernels_matchReference(t *testing.T) {
 		got := outB.U16s()
 		worst, touched := 0.0, 0
 		for m := range rows {
-			for c := range ldo {
-				h, was := got[m*ldo+c], out0[m*ldo+c]
-				if m >= M || c < off || c >= off+Out {
+			for n := range ldo {
+				h, was := got[m*ldo+n], out0[m*ldo+n]
+				if m >= M || n < off || n >= off+Out {
 					if h != was {
 						touched++
 					}
@@ -174,20 +182,20 @@ func TestLoRAPrefillKernels_matchReference(t *testing.T) {
 				for r := range R {
 					var s float64
 					for k := range K {
-						s += float64(f16ToF32(a[r*K+k])) * float64(f16ToF32(x[m*K+k]))
+						s += float64(f16ToF32(aPad[r*K+k])) * float64(f16ToF32(x[m*K+k]))
 					}
-					acc += float64(f16ToF32(b[(c-off)*R+r])) * s
+					acc += float64(f16ToF32(bPad[(n-off)*R+r])) * s
 				}
 				want := float64(f16ToF32(was)) + scale*acc
 				worst = max(worst, math.Abs(float64(f16ToF32(h))-want)/max(1, math.Abs(want)))
 			}
 		}
-		t.Logf("rank %d: worst relative error %.2g", R, worst)
+		t.Logf("%+v: worst relative error %.2g", c, worst)
 		if worst > 6e-4 { // one f16 rounding is 4.9e-4
-			t.Errorf("rank %d: worst relative error %.3g against the reference", R, worst)
+			t.Errorf("%+v: worst relative error %.3g against the reference", c, worst)
 		}
 		if touched > 0 {
-			t.Errorf("rank %d: %d values outside the projection's columns or the pass's rows changed", R, touched)
+			t.Errorf("%+v: %d values outside the projection's columns or the pass's rows changed", c, touched)
 		}
 	}
 }

@@ -46,7 +46,7 @@ const loraRMax = 256
 // int, beside the uOut uniform the kernel reads for its bounds check: the multi-threadgroup grid (each threadgroup owns a
 // 256-row block) needs Out on the Go side to size it.
 type residLoRAProj struct {
-	a, b         Buffer // A[R,In], B[Out,R], both f16
+	a, b         Buffer // A[R,In], B[Out,R], both f16, each with a zero tail (loraPadded)
 	uK, uR, uOut Buffer // uint32 uniforms: K=In, R, Out
 	uScale       Buffer // float32 uniform: this projection's LoRA scale (alpha/rank)
 	outN, rank   int    // Out and R, for grid sizing (applyResidentLoRA, prefillPass.lora)
@@ -57,6 +57,17 @@ type residLoRAProj struct {
 // nil-means-untargeted convention exactly.
 type residLoRALayer struct {
 	q, k, v, o, gate, up, down *residLoRAProj
+}
+
+// loraPadded is p's A and B in f16 with the zero tails lora_down_f16 and lora_up_f16 read their last 8x8 blocks into: A gets rows
+// up to a multiple of 8, and B, whose rows stay R wide, gets what 8 rows of 8 columns from its last block start can reach. The
+// values themselves lie where lora_delta reads them.
+func loraPadded(p *adapter.ResidentAdapterProj) (a, b []uint16) {
+	r8, out8 := (p.R+7)/8*8, (p.Out+7)/8*8
+	a, b = make([]uint16, r8*p.In), make([]uint16, out8*p.R+8)
+	parallelF32ToF16(a[:len(p.A)], p.A)
+	parallelF32ToF16(b[:len(p.B)], p.B)
+	return a, b
 }
 
 // releaseLoRALayers frees every device buffer a previously-bound adapter allocated. Buffers created outside BuildResident
@@ -145,9 +156,7 @@ func (r *resident) SetAdapter(layers []adapter.ResidentAdapterLayer) error {
 		if p.R <= 0 || p.R > loraRMax {
 			return nil, fmt.Errorf("metal: LoRA rank %d out of range (want 1..%d)", p.R, loraRMax)
 		}
-		aHalf, bHalf := make([]uint16, len(p.A)), make([]uint16, len(p.B))
-		parallelF32ToF16(aHalf, p.A)
-		parallelF32ToF16(bHalf, p.B)
+		aHalf, bHalf := loraPadded(p)
 		return &residLoRAProj{
 			a: NewBufferU16sOn(mem.LineCompanion, r.d, aHalf), b: NewBufferU16sOn(mem.LineCompanion, r.d, bHalf),
 			uK: NewBufferU32On(mem.LineCompanion, r.d, uint32(p.In)), uR: NewBufferU32On(mem.LineCompanion, r.d, uint32(p.R)),
@@ -215,14 +224,14 @@ func (r *resident) applyResidentLoRA(e *Encoder, p *residLoRAProj, aq, aSc, out 
 }
 
 // loraMaxRank is the largest rank among the bound adapter's projections, 0 with none bound: the width of a prefill pass's
-// scratch between a delta's two products (prefillPass.loraT).
+// scratch between a delta's two products (prefillPass.loraT), rounded up to the 8 its kernels work in.
 func (r *resident) loraMaxRank() int {
 	n := 0
 	for i := range r.loraLayers {
 		l := &r.loraLayers[i]
 		for _, p := range []*residLoRAProj{l.q, l.k, l.v, l.o, l.gate, l.up, l.down} {
 			if p != nil {
-				n = max(n, p.rank)
+				n = max(n, (p.rank+7)/8*8)
 			}
 		}
 	}
@@ -265,6 +274,7 @@ func (ps *prefillPass) lora(p *residLoRAProj, in, out Buffer, ldo, off int) {
 	if p == nil {
 		return
 	}
-	ps.e.Dispatch(ps.pf.pLoraDown, ps.M*((p.rank+3)/4)*32, 128, in, p.a, ps.loraT, p.uK, p.uR)
-	ps.e.Dispatch(ps.pf.pLoraUp, ps.M*p.outN, 256, ps.loraT, p.b, out, p.uR, p.uOut, p.uScale, ps.u32(ldo), ps.u32(off))
+	uM, grid := ps.u32(ps.M), func(cols int) int { return (ps.M + 15) / 16 * ((cols + 15) / 16) * 32 }
+	ps.e.Dispatch(ps.pf.pLoraDown, grid(p.rank), 32, in, p.a, ps.loraT, uM, p.uR, p.uK, p.uScale)
+	ps.e.Dispatch(ps.pf.pLoraUp, grid(p.outN), 32, ps.loraT, p.b, out, uM, p.uR, p.uOut, ps.u32(ldo), ps.u32(off))
 }
