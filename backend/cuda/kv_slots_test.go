@@ -348,20 +348,19 @@ func TestCUDAKVSlots_pricedAgainstWhatIsLeft(t *testing.T) {
 	}
 }
 
-// TestResolveCtxCapFit_slotsShrinkTheContext pins the owner's decision: an unpinned load that asks for N resident KV slots gives up context until all N fit, instead of taking
-// the one-slot context and clamping the slots. The free-VRAM budget is forced (ExtraResidentBytes, from a real probe,
-// the way TestResolveCtxCapFit_agreesWithCheckKVFits does it) so that one slot fits the full candidate while 4 fit only
-// at about 5000 positions. It checks the planning-time choice against the build-time one: at the chosen context
-// checkKVFits must grant all 4 slots, and at the one-slot context it must not — the thrash the decision removes. A
-// budget where not even the floor holds 4 must return the floor, and an explicit -ctx must be untouched.
+// TestResolveCtxCapFit_slotsShrinkTheContext pins the owner's decision: an unpinned load that asks for N resident KV slots
+// gives up context until all N fit, instead of taking the one-slot context and clamping the slots. The free-VRAM budget is
+// forced (ExtraResidentBytes, the way TestResolveCtxCapFit_agreesWithCheckKVFits does it) so that one slot fits the full
+// candidate while 4 fit only at about 5000 positions. It checks the planning-time choice against the build-time one: at the
+// chosen context checkKVFits must grant all 4 slots and keep the context, and at the one-slot context it must not — the
+// thrash the decision removes. A budget where not even the floor holds 4 must return the floor, and an explicit -ctx must be
+// untouched by the plan and the build.
+//
+// The free figures are fixed, so the test needs no device and nothing else on a card moves the budget: the plan reads a card
+// with nothing on it, and checkKVFits the same card less the weights, as in a build. That leaves checkKVFits exactly the
+// charged KV the budget was made for, so a build that reserves any more than the plan did shows.
 func TestResolveCtxCapFit_slotsShrinkTheContext(t *testing.T) {
 	dir := filepath.Join("../../testdata/llama-tiny")
-	requireDeviceAndFixture(t, dir)
-	dev, err := CreateSystemDefaultDevice()
-	if err != nil {
-		t.Skipf("no cuda device: %v", err)
-	}
-	defer dev.ReleaseObjects()
 	probe, err := decoder.Load(dir, decoder.Options{Quant: "int4"})
 	if err != nil {
 		t.Fatalf("Load (probe): %v", err)
@@ -373,10 +372,10 @@ func TestResolveCtxCapFit_slotsShrinkTheContext(t *testing.T) {
 	}
 	dense := probe.ResidentDenseWeightBytesFor("cuda") + probe.PlanSlack("cuda") // what Plan prices for CUDA: the weights and the driver's charge over them
 	probe.Close()
-	free, ok := decoder.FreeBytesFor("cuda")
-	if !ok {
-		t.Skip("no cuda free-bytes probe available")
-	}
+	const free = int64(8 << 30) // what the plan reads
+	afterWeights := free - dense
+	readFree := func() (int64, bool) { return free, true }
+	testgate.SetForTest(t, &cudaFreeVRAM, func(*cudaResident) (uint64, error) { return uint64(afterWeights), nil })
 	const slots = 4
 	for _, c := range []struct {
 		name      string
@@ -393,7 +392,7 @@ func TestResolveCtxCapFit_slotsShrinkTheContext(t *testing.T) {
 			round := kvChargedBytes(c.target, slots, layers) - (int64(slots)*kvBytesForCap(c.target, layers) + kvPoolNullBytes(layers))
 			forced := free - testCtxMargin - dense - kvChargedBytes(c.target, slots, layers)
 			if forced <= 0 {
-				t.Skipf("free VRAM %d B too small to force this budget", free)
+				t.Fatalf("test bug: %d B free is too small to force this budget", free)
 			}
 			m, err := decoder.Load(dir, decoder.Options{Quant: "int4", ExtraResidentBytes: forced, ResidentKVSlots: slots})
 			if err != nil {
@@ -412,9 +411,9 @@ func TestResolveCtxCapFit_slotsShrinkTheContext(t *testing.T) {
 			defer mPinned.Close()
 			// Plan prices the KV linearly; it reserves the rounding at the target beside the margin, the exact figure where the build
 			// reserves its upper bound (kvRoundingBound), which on this fixture exceeds the whole KV.
-			one, _ := resolveCtxCapFitSlack(m, 0, 1<<20, 1, fixedMargin(testCtxMargin), round)
-			got, _ := resolveCtxCapFitSlack(m, 0, 1<<20, slots, fixedMargin(testCtxMargin), round)
-			pinned, _ := resolveCtxCapFitSlack(mPinned, mPinned.ResidentContextRequest(), 1<<20, slots, fixedMargin(testCtxMargin), round)
+			one, _ := resolveCtxCapFitFree(m, 0, 1<<20, 1, fixedMargin(testCtxMargin), round, readFree)
+			got, _ := resolveCtxCapFitFree(m, 0, 1<<20, slots, fixedMargin(testCtxMargin), round, readFree)
+			pinned, _ := resolveCtxCapFitFree(mPinned, mPinned.ResidentContextRequest(), 1<<20, slots, fixedMargin(testCtxMargin), round, readFree)
 			t.Logf("one slot: ctx %d; %d slots: ctx %d (target %d); explicit 8192 with %d slots: %d", one, slots, got, c.target, slots, pinned)
 			// One slot gets the smaller of the candidate and what the forced budget holds (slots*target positions of KV beside the weights).
 			// With the candidate at 8192 that was always the candidate; at 16384 the 2400-position case holds only ~9600, which is the
@@ -434,28 +433,23 @@ func TestResolveCtxCapFit_slotsShrinkTheContext(t *testing.T) {
 				t.Errorf("an explicit -ctx 8192 became %d with slots requested — a pinned context must never shrink", pinned)
 			}
 			grant := func(ctx int, pinned bool) (int, int) {
-				r := &cudaResident{dev: dev, ctxCap: ctx, ctxExplicit: pinned, layers: layers, kvSlotsReq: slots, extraBytes: m.ExtraResidentBytes(), ctxMarginBytes: testCtxMargin}
+				r := &cudaResident{ctxCap: ctx, ctxExplicit: pinned, layers: layers, kvSlotsReq: slots, extraBytes: m.ExtraResidentBytes(), ctxMarginBytes: testCtxMargin}
 				if err := r.checkKVFits(); err != nil {
 					t.Fatalf("checkKVFits at ctx %d: %v", ctx, err)
 				}
 				return r.kvSlotsN, r.ctxCap
 			}
-			if g, _ := grant(got, false); g != c.wantSlots {
-				t.Errorf("at the chosen ctx %d checkKVFits grants %d slots, want %d", got, g, c.wantSlots)
+			// checkKVFits trims an unpinned context that does not hold every slot, so the slot count alone hides a plan that overshot.
+			if g, ctx := grant(got, false); g != c.wantSlots || ctx != got {
+				t.Errorf("at the chosen ctx %d checkKVFits grants %d slots at ctx %d, want %d slots at the chosen ctx", got, g, ctx, c.wantSlots)
 			}
-			// The trade the rule removes: pinned at the one-slot context, fewer slots fit.
-			if g, _ := grant(one, true); g >= slots {
-				t.Errorf("pinned at the one-slot ctx %d checkKVFits still grants %d slots — the forced budget does not show the trade", one, g)
+			// The trade the rule removes: pinned at the one-slot context, fewer slots fit, and the build keeps the context.
+			if g, ctx := grant(one, true); g >= slots || ctx != one {
+				t.Errorf("pinned at the one-slot ctx %d checkKVFits grants %d slots at ctx %d, want fewer than %d at the pinned ctx", one, g, ctx, slots)
 			}
-			// Unpinned there, the build trims the context itself (TestCUDAKVSlots_buildTrimsTheContext) and fits them.
 			// Unpinned there, the build trims the context itself (TestCUDAKVSlots_buildTrimsTheContext) to the largest context whose
 			// charged pools for every requested slot fit what is free, never below cudaCtxCapDefault, where it clamps the slots instead.
-			// On this fixture the pools' rounding makes that context longer than the plan's linear figure for the same bytes.
-			f, _, e := dev.Context().MemInfo()
-			if e != nil {
-				t.Fatalf("MemInfo: %v", e)
-			}
-			budget := int64(f) - m.ExtraResidentBytes() - testCtxMargin
+			budget := afterWeights - m.ExtraResidentBytes() - testCtxMargin
 			exact, ok := kvChargedCapForBytes(budget, slots, cudaCtxCapDefault, one, layers)
 			if !ok {
 				exact = cudaCtxCapDefault
