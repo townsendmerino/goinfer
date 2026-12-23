@@ -2,6 +2,7 @@ package banner
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -406,16 +407,15 @@ func SamplingLine(rs *decoder.RecommendedSampling) string {
 	if rs == nil {
 		return "sampling: the model recommends none; a request that sends no sampling fields gets temperature 1.0 over the whole vocabulary"
 	}
-	set := rs.Applied()
+	set := slices.Clone(rs.Applied())
+	if rs.RepetitionPenalty != nil {
+		set = append(set, "repetition_penalty "+strconv.FormatFloat(*rs.RepetitionPenalty, 'g', -1, 64))
+	}
 	line := "sampling: " + rs.Source + " recommends "
 	if len(set) == 0 {
 		line += "nothing the sampler applies"
 	} else {
 		line += strings.Join(set, ", ") + ", applied to the fields a request leaves out"
-	}
-	if rs.RepetitionPenalty != nil {
-		line += "; not applied: repetition_penalty " + strconv.FormatFloat(*rs.RepetitionPenalty, 'g', -1, 64) +
-			" (it divides logits; the sampler's penalties are subtractive)"
 	}
 	return line
 }

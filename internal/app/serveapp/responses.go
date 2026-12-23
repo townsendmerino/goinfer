@@ -44,6 +44,10 @@ func (s *server) handleResponses(w http.ResponseWriter, r *http.Request) {
 
 // serveResponsesWith runs a /v1/responses generation. Reached ONLY through withModel (liveness RLock held).
 func (s *server) serveResponsesWith(w http.ResponseWriter, r *http.Request, req responseReq, lm *loadedModel) {
+	if err := lm.rerankerOnlyErr(); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	// The request's own instructions lead the prompt, continuation or not; a stored response never holds them
 	// (responseHistory), so a previous response's instructions are not carried over, as OpenAI documents.
 	var messages []chatMessage
@@ -265,8 +269,8 @@ func (s *server) serveVisionResponses(w http.ResponseWriter, r *http.Request, lm
 		tm = lm.constrainedTemplate(ts)
 	}
 	system, turns := messagesToTurnsFor(lm.tmpl, messages)
-	msgText, ordered := chatMediaText(messages)
-	vi, err := lm.visionPromptN(tm, system, turns, imgs, ordered, msgText)
+	msgText, ordered, mediaIdx := chatMediaTurn(lm.tmpl, messages)
+	vi, err := lm.visionPromptN(tm, system, turns, imgs, ordered, msgText, mediaIdx)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return

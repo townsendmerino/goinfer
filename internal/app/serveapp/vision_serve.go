@@ -31,7 +31,11 @@ func encodeVisionSegments(lm *loadedModel, tm *chat.Template, system string, tur
 }
 
 func (lm *loadedModel) visionPrompt(tm *chat.Template, system string, turns []chat.Turn, img imageRef) (visionInput, error) {
-	vi, err := lm.visionPromptUncached(tm, system, turns, img)
+	return lm.visionPromptAt(tm, system, turns, -1, img)
+}
+
+func (lm *loadedModel) visionPromptAt(tm *chat.Template, system string, turns []chat.Turn, mediaIdx int, img imageRef) (visionInput, error) {
+	vi, err := lm.visionPromptUncachedAt(tm, system, turns, mediaIdx, img)
 	if err != nil {
 		return vi, err
 	}
@@ -66,13 +70,22 @@ func (lm *loadedModel) featureCacheSize() int {
 }
 
 func (lm *loadedModel) visionPromptUncached(tm *chat.Template, system string, turns []chat.Turn, img imageRef) (visionInput, error) {
+	return lm.visionPromptUncachedAt(tm, system, turns, -1, img)
+}
+
+func (lm *loadedModel) visionPromptUncachedAt(tm *chat.Template, system string, turns []chat.Turn, mediaIdx int, img imageRef) (visionInput, error) {
 	if img.Audio && lm.audio != nil {
+		if pa, ok := lm.audio.(interface {
+			PromptAt(towers.AudioModel, *chat.Template, string, []chat.Turn, int, imageRef) (visionInput, error)
+		}); ok {
+			return pa.PromptAt(lm.audioModel(), tm, system, turns, mediaIdx, img)
+		}
 		return lm.audio.Prompt(lm.audioModel(), tm, system, turns, img)
 	}
 	if lm.tmpl == nil {
 		return visionInput{}, fmt.Errorf("this model has no chat template for vision")
 	}
-	idx := lastUserTurn(turns)
+	idx := resolveMediaTurn(turns, mediaIdx)
 	if idx < 0 {
 		return visionInput{}, fmt.Errorf("no user turn to attach the image to")
 	}
@@ -130,8 +143,7 @@ func (lm *loadedModel) glmOcrVisionPrompt(g *glmVision, tm *chat.Template, syste
 		turns[idx].Content = multimodal.GlmOcrDefaultPrompt
 	}
 	block := multimodal.GlmOcrImageBlock(n)
-	turns[idx].Content = block + turns[idx].Content
-	ids, err := encodeVisionSegments(lm, tm, system, turns, block)
+	ids, err := towers.EncodeVisionSegmentsAt(lm.tk, tm, system, turns, idx, block)
 	if err != nil {
 		return visionInput{}, fmt.Errorf("encode: %w", err)
 	}
@@ -147,6 +159,10 @@ func (s *server) serveVisionChat(w http.ResponseWriter, r *http.Request, req cha
 }
 
 func (s *server) serveVisionChatWith(w http.ResponseWriter, r *http.Request, req chatReq, imgs []imageRef, lm *loadedModel) {
+	if err := lm.rerankerOnlyErr(); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	if imgs[0].Audio {
 		if !lm.audioCapable() {
 			writeErr(w, http.StatusBadRequest, "this model has no audio tower (audio input needs a Gemma 4 checkpoint with an audio_config, e.g. E2B or E4B)")
@@ -178,8 +194,8 @@ func (s *server) serveVisionChatWith(w http.ResponseWriter, r *http.Request, req
 	if req.Sampling.ConstrainsOutput() {
 		tm = lm.constrainedTemplate(ts)
 	}
-	msgText, ordered := chatMediaText(req.Messages)
-	vi, err := lm.visionPromptN(tm, system, turns, imgs, ordered, msgText)
+	msgText, ordered, mediaIdx := chatMediaTurn(lm.tmpl, req.Messages)
+	vi, err := lm.visionPromptN(tm, system, turns, imgs, ordered, msgText, mediaIdx)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
@@ -342,8 +358,8 @@ func (s *server) serveVisionMessages(w http.ResponseWriter, r *http.Request, req
 	if sm.ConstrainsOutput() {
 		tm = lm.constrainedTemplate(ts)
 	}
-	msgText, ordered := anthropicMediaText(req)
-	vi, err := lm.visionPromptN(tm, system, turns, imgs, ordered, msgText)
+	msgText, ordered, mediaIdx := anthropicMediaTurn(req)
+	vi, err := lm.visionPromptN(tm, system, turns, imgs, ordered, msgText, mediaIdx)
 	if err != nil {
 		writeAnthropicErr(w, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return

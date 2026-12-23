@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"os"
 	"time"
+
+	"github.com/townsendmerino/goinfer/internal/app/serveapp/netguard"
 )
 
 // A global, no-restart halt. The model stays loaded; resume is instant. Distinct from
@@ -61,7 +63,22 @@ func (s *server) resume(trigger string) {
 func (s *server) haltGate(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if hi, _ := s.refusal(); hi != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "halted", "reason": hi.reason})
+			msg := "halted"
+			if hi.reason != "" {
+				msg = "halted: " + hi.reason
+			}
+			if netguard.IsAnthropicPath(r.URL.Path) {
+				writeJSON(w, http.StatusServiceUnavailable, map[string]any{
+					"type":   "error",
+					"error":  map[string]any{"type": "overloaded_error", "message": msg},
+					"reason": hi.reason,
+				})
+				return
+			}
+			writeJSON(w, http.StatusServiceUnavailable, map[string]any{
+				"error":  map[string]any{"message": msg, "type": "server_error", "code": "halted"},
+				"reason": hi.reason,
+			})
 			return
 		}
 		h(w, r)

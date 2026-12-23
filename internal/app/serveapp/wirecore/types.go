@@ -52,7 +52,8 @@ type Sampling struct {
 	Confidence          bool                `json:"goinfer_confidence"`
 	ConfidenceOK        bool                `json:"-"`
 	Goinfer             *jobs.VendorOptions `json:"goinfer"`
-	MinP                *float64            `json:"-"`
+	MinP                *float64            `json:"min_p,omitempty"`
+	RepeatPenalty       *float64            `json:"-"`
 	FixedTokens         func() int          `json:"-"`
 	ExtraStopIDs        []int               `json:"-"`
 	OutputByWindow      bool                `json:"-"`
@@ -85,6 +86,7 @@ func WithRecommended(sm Sampling, rs *config.RecommendedSampling) (Sampling, []s
 	}
 	fill("min_p", &sm.MinP, rs.MinP)
 	fill("presence_penalty", &sm.PresencePenalty, rs.PresencePenalty)
+	fill("repetition_penalty", &sm.RepeatPenalty, rs.RepetitionPenalty)
 	return sm, filled
 }
 

@@ -39,10 +39,18 @@ type Gemma4Audio struct {
 func (g *Gemma4Audio) Family() string { return "Gemma 4 audio" }
 
 func (g *Gemma4Audio) Prompt(m AudioModel, tm *chat.Template, system string, turns []chat.Turn, clip media.ImageRef) (VisionInput, error) {
+	return g.PromptAt(m, tm, system, turns, -1, clip)
+}
+
+// PromptAt builds a Gemma 4 audio prompt attaching clip to turns[mediaIdx] when valid, falling back to the last user turn.
+func (g *Gemma4Audio) PromptAt(m AudioModel, tm *chat.Template, system string, turns []chat.Turn, mediaIdx int, clip media.ImageRef) (VisionInput, error) {
 	if !m.HasTemplate {
 		return VisionInput{}, fmt.Errorf("this model has no chat template for vision")
 	}
-	idx := LastUserTurn(turns)
+	idx := mediaIdx
+	if idx < 0 || idx >= len(turns) || turns[idx].Role != "user" {
+		idx = LastUserTurn(turns)
+	}
 	if idx < 0 {
 		return VisionInput{}, fmt.Errorf("no user turn to attach the image to")
 	}
@@ -129,8 +137,7 @@ func (g *Gemma4Audio) ClipPrompt(m AudioModel, tm *chat.Template, system string,
 		return feats, nil
 	}
 	block := multimodal.Gemma4AudioBlock(n)
-	turns[idx].Content = block + turns[idx].Content
-	ids, err := EncodeVisionSegments(m.TK, tm, system, turns, block)
+	ids, err := EncodeVisionSegmentsAt(m.TK, tm, system, turns, idx, block)
 	if err != nil {
 		return VisionInput{}, fmt.Errorf("encode: %w", err)
 	}

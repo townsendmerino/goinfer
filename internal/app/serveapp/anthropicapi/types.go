@@ -23,6 +23,7 @@ type Req struct {
 	Temperature   *float64            `json:"temperature"`
 	TopP          *float64            `json:"top_p"`
 	TopK          *int                `json:"top_k"`
+	MinP          *float64            `json:"min_p,omitempty"`
 	StopSequences []string            `json:"stop_sequences"`
 	Stream        bool                `json:"stream"`
 	LogitBias     map[string]float64  `json:"logit_bias"`
@@ -91,6 +92,7 @@ func (r *Req) ToSampling() (wirecore.Sampling, *APIErr) {
 		Temperature:    r.Temperature,
 		TopP:           r.TopP,
 		TopK:           r.TopK,
+		MinP:           r.MinP,
 		MaxTokens:      r.MaxTokens,
 		LogitBias:      r.LogitBias,
 		Goinfer:        r.Goinfer,

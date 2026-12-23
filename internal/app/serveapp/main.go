@@ -21,6 +21,7 @@
 package serveapp
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -42,8 +43,10 @@ import (
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/app/cliutil"
 	"github.com/townsendmerino/goinfer/internal/app/connect"
+	"github.com/townsendmerino/goinfer/internal/app/fitcmd"
 	"github.com/townsendmerino/goinfer/internal/app/pullcmd"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/jobs"
+	"github.com/townsendmerino/goinfer/internal/app/serveapp/netguard"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/stores"
 	"github.com/townsendmerino/goinfer/internal/guard/servecheck"
 	"github.com/townsendmerino/goinfer/pull"
@@ -99,9 +102,9 @@ func (srv *server) checkpointSessions(cfg config) {
 
 // routes builds the server's route table: every endpoint behind its auth check, halt gate, inflight cap and body cap.
 // authKey "" disables the auth check. With cfg.logRequests set, each generation request writes its line to stderr. It returns
-// the mux and the text body cap, which the admin socket's routes share. The listener's own concerns (the Host guard, TLS,
+// the HTTP handler and the text body cap, which the admin socket's routes share. The listener's own concerns (the Host guard, TLS,
 // timeouts, signals) are the caller's.
-func (srv *server) routes(cfg config, authKey string, stderr io.Writer) (*http.ServeMux, int64) {
+func (srv *server) routes(cfg config, authKey string, stderr io.Writer) (http.Handler, int64) {
 	var reqLog io.Writer
 	if cfg.logRequests {
 		reqLog = stderr
@@ -227,7 +230,29 @@ func (srv *server) routes(cfg config, authKey string, stderr io.Writer) (*http.S
 		// cache, the ones the load route above would accept anyway.
 		mux.HandleFunc("GET /web/models/cache", sameOrigin(auth(srv.handleWebCache)))
 	}
+	if !cfg.web {
+		rootStatus := auth(srv.handleRootStatus)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodGet && r.URL.Path == "/" {
+				rootStatus(w, r)
+				return
+			}
+			mux.ServeHTTP(w, r)
+		}), textCap
+	}
 	return mux, textCap
+}
+
+// handleRootStatus answers GET / when -web is off with a concise JSON status summary pointing callers to the API
+// discovery and health routes and naming -web for the browser UI.
+func (srv *server) handleRootStatus(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status":    "ok",
+		"service":   "goinfer",
+		"models":    srv.servedNames(),
+		"endpoints": []string{"/v1/models", "/health", "/v1/chat/completions", "/v1/messages", "/v1/responses", "/v1/embeddings"},
+		"web_ui":    "disabled (restart with -web to serve the browser UI at /)",
+	})
 }
 
 func Main() {
@@ -254,7 +279,7 @@ func Main() {
 	defer srvCancel(errServerShutdown)
 	httpSrv := &http.Server{
 		Addr:              *addr,
-		Handler:           serveHandler(mux, *addr, authKey, cfg.allowedHosts),
+		Handler:           serveHandler(mux, *addr, authKey, cfg.allowedHosts, cfg.corsOrigins),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
 		IdleTimeout:       120 * time.Second,
@@ -300,6 +325,15 @@ func dispatchSubcommand() bool {
 	if len(os.Args) > 1 && os.Args[1] == "pull" {
 		os.Exit(pullcmd.Run(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "cache" {
+		os.Exit(pullcmd.RunCache(os.Args[2:], decoder.GIWFormatVersion))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "fit" {
+		os.Exit(fitcmd.Run(os.Args[2:]))
+	}
+	if len(os.Args) > 1 && (os.Args[1] == "models" || os.Args[1] == "list") {
+		os.Exit(runModelsSubcommand(os.Args[2:], filepath.Base(os.Args[0])))
+	}
 	// `check` drives a RUNNING server through a harness's conversation. A client rather than
 	// an embedded server, so it exercises whatever is actually serving with the flags its
 	// operator chose — which is what a harness meets.
@@ -314,21 +348,35 @@ func dispatchSubcommand() bool {
 	if len(os.Args) > 1 && isAdminCLICmd(os.Args[1]) {
 		os.Exit(runAdminCLI(os.Args[1], os.Args[2:], filepath.Base(os.Args[0])))
 	}
-	// A skimmable help header, printed before the flag dump. The per-flag text stays long on purpose: each paragraph is a
-	// disclosure a measurement earned, and deleting disclosures to shorten the page is how a trade-off stops being
-	// disclosed. This adds a map ABOVE it rather than trimming it. Do not shorten the flag help to fix a long --help.
 	flag.Usage = func() {
-		out := flag.CommandLine.Output()
-		// The examples use the name the binary was actually INVOKED as, not a hardcoded "goinfer-serve": `go install.
-		// ../cmd/serve@latest` installs a binary called `serve`.
-		self := filepath.Base(os.Args[0])
-		fmt.Fprintf(out, `%[1]s — OpenAI/Anthropic-compatible local inference server.
+		writeLongHelp(flag.CommandLine.Output(), flag.CommandLine, filepath.Base(os.Args[0]))
+	}
+
+	// --version answers "what is in this binary" WITHOUT a model, so it is handled here and works on a binary whose other
+	// required flags are absent; it is registered below as well so it appears in --help.
+	if len(os.Args) > 1 && isVersionArg(os.Args[1]) {
+		fmt.Print(versionReport(filepath.Base(os.Args[0])))
+		return true
+	}
+	return false
+}
+
+// writeLongHelp writes the skimmable --help header followed by fs's full flag defaults to out.
+func writeLongHelp(out io.Writer, fs *flag.FlagSet, self string) {
+	prev := fs.Output()
+	fs.SetOutput(out)
+	defer fs.SetOutput(prev)
+	fmt.Fprintf(out, `%[1]s — OpenAI/Anthropic-compatible local inference server.
 %[1]s -h prints the short help: the flags a first run needs.
 
   %[1]s --model <file.gguf|dir|hf:owner/repo:quant>     serve one model
   %[1]s --model m.gguf --web                            + browser UI at /
-  %[1]s check                                           drive a RUNNING server, per-feature verdicts
+  %[1]s models                                          what to download, and what each one costs
   %[1]s pull <ref>                                      fetch a model, sha256-verified
+  %[1]s cache                                           what pull has put on disk, and the path for each
+  %[1]s fit <file.gguf|dir>                             will this fit, and how — per backend, before loading
+  %[1]s connect <agent>                                 point a local coding agent at this server
+  %[1]s check                                           drive a RUNNING server, per-feature verdicts
   %[1]s --version                                       version + the backends COMPILED IN
 
 %[3]s
@@ -347,43 +395,85 @@ The flags people actually reach for:
 
 All %[2]d flags, with the trade-offs each one makes, follow.
 
-`, self, countFlags(), pull.CacheHelp())
-		flag.PrintDefaults()
-	}
+`, self, countFlagsIn(fs), pull.CacheHelp())
+	fs.PrintDefaults()
+}
 
-	// --version answers "what is in this binary" WITHOUT a model, so it is handled here and works on a binary whose other
-	// required flags are absent; it is registered below as well so it appears in --help.
-	if len(os.Args) > 1 && isVersionArg(os.Args[1]) {
-		fmt.Print(versionReport(filepath.Base(os.Args[0])))
-		return true
+// runModelsSubcommand prints the curated and demo checkpoints goinfer has verified, matching goinfer-chat models.
+func runModelsSubcommand(args []string, bin string) int {
+	if len(args) > 0 {
+		a := args[0]
+		if a == "-h" || a == "--help" || a == "-help" {
+			fmt.Fprintf(os.Stdout, "usage: %s models\n\nList checkpoints goinfer has run and their download references.\n", bin)
+			return 0
+		}
+		fmt.Fprintf(os.Stderr, "%s models: unexpected argument %q (takes no arguments)\n", bin, a)
+		return 2
 	}
-	return false
+	writeModels(os.Stdout, bin)
+	return 0
+}
+
+// writeModels prints the `models` listing: every registry checkpoint, smallest first, for the binary named bin.
+func writeModels(w io.Writer, bin string) {
+	fmt.Fprintf(w, "Checkpoints goinfer has run, smallest first. Fetch one with `%s pull <name>`.\n\n", bin)
+	for _, c := range pull.RecommendedAll() {
+		fmt.Fprintf(w, "  %s\n", c.Describe())
+		fmt.Fprintf(w, "  %-22s %s\n", "", c.Needs)
+		fmt.Fprintf(w, "  %-22s %s · %s · parity %s\n", "", c.Repo, c.Family, c.Parity)
+		fmt.Fprintf(w, "  %-22s tools: %s\n\n", "", c.DescribeTools())
+	}
+	fmt.Fprintf(w, "Demo tiers: the checkpoints the release binaries embed, also `-model demo:<tier>`.\n\n")
+	tiers := pull.Curated()
+	for _, name := range pull.CuratedNames() {
+		t := tiers[name]
+		fmt.Fprintf(w, "  %s\n", t.Describe(name))
+		if c, ok := t.RegistryTwin(); ok {
+			fmt.Fprintf(w, "  %-22s same file as %s above\n\n", "", c.Name)
+			continue
+		}
+		fmt.Fprintf(w, "  %-22s tools: %s\n\n", "", cmp.Or(t.Tools, "not yet measured"))
+	}
+	fmt.Fprint(w, "Downloads come from Hugging Face and are sha256-verified against a digest this\n"+
+		"build pins; goinfer hosts no weights. Any other GGUF works too — pass owner/repo:quant.\n")
 }
 
 // parseServeFlags parses and checks the server's command line, exiting 2 on a refusal. It returns the config, the
 // resolved API key and the listen flags; versionOnly reports that --version was printed and Main is done.
 func parseServeFlags() (config, string, *string, *string, *string, bool) {
-	sf := registerFlags(flag.CommandLine)
-	short := cliutil.RegisterShortHelp(flag.CommandLine)
-	flag.Parse()
+	self := filepath.Base(os.Args[0])
+	fs := flag.NewFlagSet(self, flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	fs.Usage = func() {}
+	sf := registerFlags(fs)
+	short := cliutil.RegisterShortHelp(fs)
+	if err := fs.Parse(os.Args[1:]); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			writeLongHelp(os.Stdout, fs, self)
+			os.Exit(0)
+		}
+		fmt.Fprintln(os.Stderr)
+		shortHelp.Write(os.Stderr, self)
+		os.Exit(2)
+	}
 	if *short {
-		shortHelp.Write(flag.CommandLine.Output(), filepath.Base(os.Args[0]))
+		shortHelp.Write(os.Stdout, self)
 		os.Exit(0)
 	}
-	markGivenFlags(flag.CommandLine, &sf.cfg)
+	markGivenFlags(fs, &sf.cfg)
 	cfg, addr, apiKey, tlsCert, tlsKey, showVersion, lf := sf.cfg, sf.addr, sf.apiKey, sf.tlsCert, sf.tlsKey, sf.showVersion, sf.lf
 	if *showVersion {
-		fmt.Print(versionReport(filepath.Base(os.Args[0])))
+		fmt.Print(versionReport(self))
 		return config{}, "", nil, nil, nil, true
 	}
 	if cfg.noSelfTest {
 		decoder.SkipSelfTests() // before the first Load, which is what runs the cpu self-test
 	}
-	// Every argument is a --flag, so anything flag.Parse left in flag.Args() is a typo: refuse it rather than fall through
+	// Every argument is a --flag, so anything fs.Parse left in fs.Args() is a typo: refuse it rather than fall through
 	// silently.
-	if args := flag.Args(); len(args) > 0 {
-		fmt.Fprintf(os.Stderr, "%s: unrecognized argument %q\n\nknown subcommands: pull <ref>, check, connect <agent>, --version. Or pass --model <file.gguf|dir|hf:owner/repo:quant>.\n",
-			filepath.Base(os.Args[0]), args[0])
+	if args := fs.Args(); len(args) > 0 {
+		fmt.Fprintf(os.Stderr, "%s: unrecognized argument %q\n\nknown subcommands: models, pull <ref>, cache, fit <path>, connect <agent>, check, --version. Or pass --model <file.gguf|dir|hf:owner/repo:quant>.\n",
+			self, args[0])
 		os.Exit(2)
 	}
 	cfg.load = *lf
@@ -403,7 +493,8 @@ func parseServeFlags() (config, string, *string, *string, *string, bool) {
 	// bootstrap the user cannot satisfy.
 	if len(cfg.models) == 0 && cfg.embedPath == "" && !cfg.allowAdmin && !cfg.web && cfg.adminSocket == "" {
 		fmt.Fprintln(os.Stderr, "error: need at least one of --model, --embed-model, --web, --allow-admin, or --admin-socket")
-		flag.Usage()
+		fmt.Fprintln(os.Stderr)
+		shortHelp.Write(os.Stderr, self)
 		os.Exit(2)
 	}
 	// Resolve the optional shared secret (flag wins over env). -allow-admin exposes an arbitrary-path model load + sidecar
@@ -425,6 +516,10 @@ func parseServeFlags() (config, string, *string, *string, *string, bool) {
 	}
 	if (*tlsCert == "") != (*tlsKey == "") {
 		fmt.Fprintln(os.Stderr, "error: -tls-cert and -tls-key must be set together")
+		os.Exit(2)
+	}
+	if _, err := netguard.ParseCORSOrigins(cfg.corsOrigins, authKey != ""); err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(2)
 	}
 	if err := cfg.validate(); err != nil {
@@ -450,7 +545,7 @@ func parseServeFlags() (config, string, *string, *string, *string, bool) {
 
 // startServer builds the server, restores its sessions, builds its routes and starts the admin socket if one is
 // set, exiting 1 on a failure. The returned close func is a no-op when -admin-socket is unset.
-func startServer(cfg config, authKey string) (*server, *http.ServeMux, int64, func()) {
+func startServer(cfg config, authKey string) (*server, http.Handler, int64, func()) {
 	srv, err := newStartupServer(context.Background(), resolveGemma3VisionQuant(cfg, os.Stderr)) // Gemma 3 on CUDA: float32 if the card holds it beside the decoder, else int8, before the plan prices the tower
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%v\n", err)
@@ -573,7 +668,7 @@ func printServing(srv *server, cfg config, addr *string, authKey string, useTLS 
 	// but it needs to be visible, not just documented, since most users never read
 	// -h before running the one-liner from the README.
 	if authKey == "" {
-		fmt.Fprintln(os.Stderr, "warning: no -api-key set — any web page open in your browser can silently send requests to this API while it's running. Set -api-key (or $GOINFER_API_KEY) to require authentication.")
+		fmt.Fprintln(os.Stderr, "warning: no -api-key set — cross-origin browser requests are blocked by default (unless listed in -cors-origins), while local processes on this machine can send unauthenticated requests. Set -api-key (or $GOINFER_API_KEY) to require authentication.")
 	}
 	// A non-loopback bind with no TLS sends -api-key (a bearer token, every request)
 	// and every prompt/completion in cleartext to anyone on the network path between
@@ -608,6 +703,7 @@ func newStartupServer(parent context.Context, cfg config) (*server, error) {
 
 // newServerCtx is newServer with its startup loads under ctx.
 func newServerCtx(ctx context.Context, cfg config) (*server, error) {
+	ctx = withDefaultHFToken(ctx)
 	if err := embedFlagsErr(cfg); err != nil { // before any model loads
 		return nil, err
 	}

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/app/serveapp/netguard"
 )
 
 // listenerFlags are the goinfer-serve flags that configure its listener, its process or its operator surfaces. They
@@ -64,12 +65,17 @@ func NewHandler(args []string) (http.Handler, io.Closer, error) {
 	if err := cfg.validate(); err != nil {
 		return nil, nil, err
 	}
+	cors, err := netguard.ParseCORSOrigins(cfg.corsOrigins, *sf.apiKey != "")
+	if err != nil {
+		return nil, nil, err
+	}
 	srv, err := newServer(resolveGemma3VisionQuant(cfg, os.Stderr))
 	if err != nil {
 		return nil, nil, err
 	}
 	srv.restoreSessions(cfg)
 	mux, _ := srv.routes(cfg, *sf.apiKey, os.Stderr)
+	handler := netguard.CORSHandler(mux, cors)
 	// Every request's context is a child of life, as the binary's are of its server context, so Close cancels the
 	// generations in flight instead of waiting for them.
 	life, stop := srv.initLifeContext()
@@ -77,7 +83,7 @@ func NewHandler(args []string) (http.Handler, io.Closer, error) {
 		ctx, cancel := context.WithCancelCause(r.Context())
 		defer cancel(nil)
 		defer context.AfterFunc(life, func() { cancel(context.Cause(life)) })()
-		mux.ServeHTTP(w, r.WithContext(ctx))
+		handler.ServeHTTP(w, r.WithContext(ctx))
 	})
 	return h, &handlerCloser{srv: srv, cfg: cfg, stop: stop}, nil
 }

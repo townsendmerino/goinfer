@@ -1,6 +1,8 @@
 package netguard
 
 import (
+	"errors"
+	"fmt"
 	"maps"
 	"net"
 	"net/http"
@@ -35,26 +37,149 @@ func HostGuard(next http.Handler, bindAddr string, extra []string) http.Handler 
 	maps.Copy(allowed, HostSet(extra))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != "" && !allowed[NormalizeHost(r.Host)] {
-			WriteErr(w, http.StatusMisdirectedRequest, "unrecognised Host header; this server is bound to the loopback and answers only localhost, 127.0.0.1 and [::1] (add a name with -allowed-hosts)")
+			WriteRouteErr(w, r, http.StatusMisdirectedRequest, "unrecognised Host header; this server is bound to the loopback and answers only localhost, 127.0.0.1 and [::1] (add a name with -allowed-hosts)")
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
-// ServeHandler wraps mux in HostGuard and (when authKey is empty) BrowserGuard
-// when addr binds to loopback, and returns mux unchanged otherwise.
-func ServeHandler(mux http.Handler, addr, authKey, allowedHosts string) http.Handler {
+// CORS header values applied to allowed cross-origin requests on /v1/* and /health.
+const (
+	CORSAllowMethods  = "GET, POST, DELETE, OPTIONS"
+	CORSAllowHeaders  = "Content-Type, Authorization, x-api-key, anthropic-version, X-Request-Id, X-Goinfer-KV-Read-Only, X-Goinfer-KV-No-Evict"
+	CORSExposeHeaders = "X-Request-Id, Retry-After, X-Goinfer-Images-Omitted, X-Goinfer-Tools-Dropped, X-Goinfer-Embedding-Task, X-Goinfer-KV-Declined"
+)
+
+// CORSOrigins holds the parsed -cors-origins allow-list. A nil *CORSOrigins disables cross-origin browser access.
+type CORSOrigins struct {
+	wildcard bool
+	origins  map[string]bool
+}
+
+// ParseCORSOrigins parses a comma-separated -cors-origins value. "*" requires hasAuthKey so an unauthenticated
+// loopback server never opens cross-origin access to arbitrary web pages.
+func ParseCORSOrigins(raw string, hasAuthKey bool) (*CORSOrigins, error) {
+	if strings.TrimSpace(raw) == "" {
+		return nil, nil
+	}
+	c := &CORSOrigins{origins: map[string]bool{}}
+	count := 0
+	for part := range strings.SplitSeq(raw, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		count++
+		if part == "*" {
+			if !hasAuthKey {
+				return nil, errors.New("-cors-origins \"*\" requires -api-key (or $GOINFER_API_KEY); list explicit origins such as http://localhost:5173 on an unauthenticated server")
+			}
+			c.wildcard = true
+			continue
+		}
+		canon, ok := canonicalOrigin(part, true)
+		if !ok {
+			return nil, fmt.Errorf("invalid -cors-origins entry %q: want http(s)://host[:port] (for example http://localhost:5173), or * with -api-key", part)
+		}
+		c.origins[canon] = true
+	}
+	if count == 0 {
+		return nil, nil
+	}
+	return c, nil
+}
+
+// Allows reports whether origin is a valid http(s) browser Origin permitted by c.
+func (c *CORSOrigins) Allows(origin string) bool {
+	if c == nil || origin == "" {
+		return false
+	}
+	canon, ok := canonicalOrigin(origin, false)
+	if !ok {
+		return false
+	}
+	return c.wildcard || c.origins[canon]
+}
+
+func canonicalOrigin(raw string, allowTrailingSlash bool) (string, bool) {
+	if raw == "" || strings.EqualFold(raw, "null") {
+		return "", false
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return "", false
+	}
+	if u.Path != "" && (!allowTrailingSlash || u.Path != "/") {
+		return "", false
+	}
+	scheme := strings.ToLower(u.Scheme)
+	var def string
+	switch scheme {
+	case "http":
+		def = "80"
+	case "https":
+		def = "443"
+	default:
+		return "", false
+	}
+	hostPort := CanonicalHostPort(u.Host, def)
+	if hostPort == "" {
+		return "", false
+	}
+	return scheme + "://" + hostPort, true
+}
+
+func isCORSPath(path string) bool {
+	return path == "/health" || path == "/v1" || strings.HasPrefix(path, "/v1/")
+}
+
+// CORSHandler handles OPTIONS preflights (204 No Content) and attaches CORS response headers for allowed origins on
+// /v1/* and /health. Non-API routes such as /web/* receive no CORS headers and remain same-origin only.
+func CORSHandler(next http.Handler, cors *CORSOrigins) http.Handler {
+	if cors == nil {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isCORSPath(r.URL.Path) {
+			w.Header().Add("Vary", "Origin")
+			if origin := r.Header.Get("Origin"); cors.Allows(origin) {
+				h := w.Header()
+				h.Set("Access-Control-Allow-Origin", origin)
+				h.Set("Access-Control-Allow-Methods", CORSAllowMethods)
+				h.Set("Access-Control-Allow-Headers", CORSAllowHeaders)
+				h.Set("Access-Control-Expose-Headers", CORSExposeHeaders)
+				if r.Method == http.MethodOptions {
+					w.WriteHeader(http.StatusNoContent)
+					return
+				}
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// ServeHandler wraps mux in HostGuard, optional CORSHandler, and (when authKey is empty) BrowserGuard when addr binds
+// to loopback, and wraps mux in optional CORSHandler otherwise.
+func ServeHandler(mux http.Handler, addr, authKey, allowedHosts string, corsOrigins ...string) http.Handler {
+	var cors *CORSOrigins
+	if len(corsOrigins) > 0 && corsOrigins[0] != "" {
+		cors, _ = ParseCORSOrigins(corsOrigins[0], authKey != "")
+	}
 	if !AddrIsLoopback(addr) {
-		return mux
+		return CORSHandler(mux, cors)
 	}
 	hosts := SplitHosts(allowedHosts)
-	return HostGuard(BrowserGuard(mux, authKey, hosts), addr, hosts)
+	return HostGuard(CORSHandler(browserGuardWithCORS(mux, authKey, hosts, cors), cors), addr, hosts)
 }
 
 // BrowserGuard refuses cross-origin mutating requests under /v1/ on a key-free
-// loopback server with 403 Forbidden.
+// loopback server with 403 Forbidden unless allowed by cors.
 func BrowserGuard(next http.Handler, authKey string, proxied []string) http.Handler {
+	return browserGuardWithCORS(next, authKey, proxied, nil)
+}
+
+func browserGuardWithCORS(next http.Handler, authKey string, proxied []string, cors *CORSOrigins) http.Handler {
 	if authKey != "" {
 		return next
 	}
@@ -63,7 +188,10 @@ func BrowserGuard(next http.Handler, authKey string, proxied []string) http.Hand
 		switch r.Method {
 		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
 			if strings.HasPrefix(r.URL.Path, "/v1/") && CrossOriginBrowser(r, names) {
-				WriteErr(w, http.StatusForbidden, "cross-origin browser request refused: this loopback server has no -api-key, so it acts only on same-origin requests")
+				if cors != nil && cors.Allows(r.Header.Get("Origin")) {
+					break
+				}
+				WriteRouteErr(w, r, http.StatusForbidden, "cross-origin browser request refused: allow this browser origin with -cors-origins <origin> (for example -cors-origins http://localhost:5173)")
 				return
 			}
 		}
