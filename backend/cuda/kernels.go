@@ -522,8 +522,9 @@ var qwen4PTX []byte
 //go:embed testdata/qwen4_kv16.ptx
 var qwen4KV16PTX []byte
 
-// nativeMoEPTX: the slot-indexed expert GEMVs over GGUF native low-bit blocks (Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_XXS/XS/S), with f32
-// activations and the per-expert output scale; their lookup tables are a blob internal/nativetab builds from aikit (native_experts.go).
+// nativeMoEPTX: the slot-indexed expert GEMVs and dense GEMVs over all twelve GGUF native low-bit formats (Q2_0, MXFP4,
+// NVFP4, IQ1_S/M, IQ2_XXS/XS/S, IQ3_XXS/S, IQ4_NL/XS), with f32 activations and per-expert or scalar output scales;
+// their lookup tables are a blob internal/runtime/nativetab builds from aikit (native_experts.go).
 //
 //go:embed testdata/native_moe.ptx
 var nativeMoEPTX []byte

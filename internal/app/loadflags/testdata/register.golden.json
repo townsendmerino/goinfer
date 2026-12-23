@@ -128,7 +128,7 @@
     },
     {
       "Name": "native-experts",
-      "Usage": "keep a GGUF's low-bit MoE expert tensors (Q2_0, MXFP4, NVFP4, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_NL, IQ4_XS) as the file's own blocks instead of re-quantizing them to --quant. Default: on, for an Inkling 2 GGUF that carries them, on CPU, CUDA and Metal (Metal supports all twelve kinds; CUDA supports Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_*; skipped quietly for other sources). Any other MoE family's GGUF needs an explicit --native-experts=true, and then runs on the CPU. Pass --native-experts=false to force re-quantization to --quant.",
+      "Usage": "keep a GGUF's low-bit MoE expert tensors (Q2_0, MXFP4, NVFP4, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_NL, IQ4_XS) as the file's own blocks instead of re-quantizing them to --quant. Default: on, for an Inkling 2 GGUF that carries them, on CPU, CUDA and Metal (all twelve kinds supported; skipped quietly for other sources). Any other MoE family's GGUF needs an explicit --native-experts=true, and then runs on the CPU. Pass --native-experts=false to force re-quantization to --quant.",
       "DefValue": "true",
       "Type": "loadflags.givenBool"
     },
@@ -292,7 +292,7 @@
     },
     {
       "Name": "native-experts",
-      "Usage": "keep a GGUF's low-bit MoE expert tensors (Q2_0, MXFP4, NVFP4, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_NL, IQ4_XS) as the file's own blocks instead of re-quantizing them to --quant. Default: on, for an Inkling 2 GGUF that carries them, on CPU, CUDA and Metal (Metal supports all twelve kinds; CUDA supports Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_*; skipped quietly for other sources). Any other MoE family's GGUF needs an explicit --native-experts=true, and then runs on the CPU. Pass --native-experts=false to force re-quantization to --quant.",
+      "Usage": "keep a GGUF's low-bit MoE expert tensors (Q2_0, MXFP4, NVFP4, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_NL, IQ4_XS) as the file's own blocks instead of re-quantizing them to --quant. Default: on, for an Inkling 2 GGUF that carries them, on CPU, CUDA and Metal (all twelve kinds supported; skipped quietly for other sources). Any other MoE family's GGUF needs an explicit --native-experts=true, and then runs on the CPU. Pass --native-experts=false to force re-quantization to --quant.",
       "DefValue": "true",
       "Type": "loadflags.givenBool"
     },

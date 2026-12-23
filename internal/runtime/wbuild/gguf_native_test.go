@@ -356,22 +356,19 @@ func TestNativeExpertsFor_cpuOnlyKindsOnGPU(t *testing.T) {
 		return func(string) (*gguf.GGUFFile, error) { return gguf.OpenGGUFBytes(raw) }
 	}
 	r := rand.New(rand.NewPCG(41, 7))
-	cpuOnlyKinds := []linalg.Kind{
+	gsqKinds := []linalg.Kind{
 		linalg.KindIQ1M, linalg.KindIQ3XXS, linalg.KindIQ3S, linalg.KindIQ4NL, linalg.KindIQ4XS,
 	}
-	for _, k := range cpuOnlyKinds {
+	for _, k := range gsqKinds {
 		t.Run(string(k), func(t *testing.T) {
 			s := specByKind[k]
 			raw := nativeTestGGUFWithArch("inkling2_loop", []nativeTestTensor{
 				{"blk.0.ffn_gate_up_exps.weight", []uint64{in, out, nExp}, s.typ, s.randomBlocks(nExp*out*(in/s.blockElems), r)},
 			})
 			open := openBytes(raw)
-			if !NativeExpertsFor("m.gguf", "cpu", "int4", true, true, open) {
-				t.Errorf("%s: default on cpu = false, want true", k)
-			}
-			for _, be := range []string{"", "cuda", "metal"} {
-				if NativeExpertsFor("m.gguf", be, "int4", true, true, open) {
-					t.Errorf("%s: default on backend %q = true, want false", k, be)
+			for _, be := range []string{"", "cpu", "cuda", "metal"} {
+				if !NativeExpertsFor("m.gguf", be, "int4", true, true, open) {
+					t.Errorf("%s: default on backend %q = false, want true", k, be)
 				}
 				if !NativeExpertsFor("m.gguf", be, "int4", true, false, open) {
 					t.Errorf("%s: explicit on backend %q = false, want true", k, be)
@@ -379,21 +376,18 @@ func TestNativeExpertsFor_cpuOnlyKindsOnGPU(t *testing.T) {
 			}
 		})
 	}
-	// Mixed GPU-supported (IQ2_S) + CPU-only (IQ4_XS) in one inkling2_loop GGUF: default on cpu, off on GPU/auto.
+	// Mixed IQ2_S + IQ4_XS in one inkling2_loop GGUF: default-on across cpu, cuda, metal, and auto.
 	sIQ2S, sIQ4XS := specByKind[linalg.KindIQ2S], specByKind[linalg.KindIQ4XS]
 	mixed := nativeTestGGUFWithArch("inkling2_loop", []nativeTestTensor{
 		{"blk.0.ffn_gate_up_exps.weight", []uint64{in, out, nExp}, sIQ2S.typ, sIQ2S.randomBlocks(nExp*out*(in/sIQ2S.blockElems), r)},
 		{"blk.1.ffn_down_exps.weight", []uint64{in, out, nExp}, sIQ4XS.typ, sIQ4XS.randomBlocks(nExp*out*(in/sIQ4XS.blockElems), r)},
 	})
-	if !NativeExpertsFor("m.gguf", "cpu", "int4", true, true, openBytes(mixed)) {
-		t.Errorf("mixed: default on cpu = false, want true")
-	}
-	for _, be := range []string{"", "cuda", "metal"} {
-		if NativeExpertsFor("m.gguf", be, "int4", true, true, openBytes(mixed)) {
-			t.Errorf("mixed: default on backend %q = true, want false", be)
+	for _, be := range []string{"", "cpu", "cuda", "metal"} {
+		if !NativeExpertsFor("m.gguf", be, "int4", true, true, openBytes(mixed)) {
+			t.Errorf("mixed: default on backend %q = false, want true", be)
 		}
 	}
-	// Pure GPU-supported kind (IQ2_S) stays default-on across cpu, cuda, metal, and auto.
+	// Pure IQ2_S stays default-on across cpu, cuda, metal, and auto.
 	gpuOnly := nativeTestGGUFWithArch("inkling2_loop", []nativeTestTensor{
 		{"blk.0.ffn_gate_up_exps.weight", []uint64{in, out, nExp}, sIQ2S.typ, sIQ2S.randomBlocks(nExp*out*(in/sIQ2S.blockElems), r)},
 	})

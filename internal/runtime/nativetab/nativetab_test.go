@@ -14,18 +14,18 @@ func TestMetalBlob_prefixAndLayout(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Blob: %v", err)
 	}
-	if len(base) != Bytes || Bytes != 32976 {
-		t.Fatalf("len(Blob) = %d (Bytes=%d), want 32976", len(base), Bytes)
+	if len(base) != Bytes || Bytes != 36112 {
+		t.Fatalf("len(Blob) = %d (Bytes=%d), want 36112", len(base), Bytes)
 	}
 	metal, err := MetalBlob()
 	if err != nil {
 		t.Fatalf("MetalBlob: %v", err)
 	}
-	if len(metal) != MetalBytes {
-		t.Fatalf("len(MetalBlob) = %d, want %d", len(metal), MetalBytes)
+	if len(metal) != MetalBytes || MetalBytes != Bytes {
+		t.Fatalf("len(MetalBlob) = %d (MetalBytes=%d), want %d", len(metal), MetalBytes, Bytes)
 	}
-	if !bytes.Equal(metal[:Bytes], base) {
-		t.Fatal("MetalBlob[:Bytes] differs from Blob()")
+	if !bytes.Equal(metal, base) {
+		t.Fatal("MetalBlob differs from Blob()")
 	}
 	for _, off := range []struct {
 		name string
@@ -34,14 +34,14 @@ func TestMetalBlob_prefixAndLayout(t *testing.T) {
 		{"IQ3XXS", IQ3XXS},
 		{"IQ3S", IQ3S},
 		{"IQ4NL", IQ4NL},
-		{"MetalBytes", MetalBytes},
+		{"Bytes", Bytes},
 	} {
 		if off.val%16 != 0 {
 			t.Errorf("%s = %d is not 16-byte aligned", off.name, off.val)
 		}
 	}
-	if len(Kernels) != 7 {
-		t.Fatalf("len(Kernels) = %d, want 7 (CUDA compatibility)", len(Kernels))
+	if len(Kernels) != 12 {
+		t.Fatalf("len(Kernels) = %d, want 12", len(Kernels))
 	}
 	if len(MetalKernels) != 12 {
 		t.Fatalf("len(MetalKernels) = %d, want 12", len(MetalKernels))

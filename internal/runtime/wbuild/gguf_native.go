@@ -44,13 +44,9 @@ func NativeExpertPricer(g *gguf.GGUFFile, sum *int64) func(name string, dims []i
 	}
 }
 
-// gpuNativeExpertKind reports whether kind has CUDA and Metal native MoE expert kernels (nativetab.Kernels).
+// gpuNativeExpertKind reports whether kind has CUDA and Metal native MoE expert kernels (all twelve nativetab.Kernels).
 func gpuNativeExpertKind(k linalg.Kind) bool {
-	switch k {
-	case linalg.KindQ2_0, linalg.KindMXFP4, linalg.KindNVFP4, linalg.KindIQ1S, linalg.KindIQ2XXS, linalg.KindIQ2XS, linalg.KindIQ2S:
-		return true
-	}
-	return false
+	return linalg.IsGGMLKind(k)
 }
 
 // NativeExpertsFor resolves whether NativeExperts stays enabled for src: an explicit choice (!isDefault) stays as given,

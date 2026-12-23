@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"slices"
@@ -153,7 +154,8 @@ func newNativeRig(t testing.TB) *nativeRig {
 		t.Fatal(err)
 	}
 	for _, k := range nativetab.Kernels {
-		for _, name := range []string{"gemv_" + k.Stem + "_moe", "gemv_" + k.Stem + "_moe_wacc"} {
+		for _, suffix := range []string{"_moe", "_moe_wacc", "_moe_batch", "_f32", "_f32_resid", "_f32_bias"} {
+			name := "gemv_" + k.Stem + suffix
 			if r.fn[name], err = mod.Function(name); err != nil {
 				t.Fatalf("Function(%s): %v", name, err)
 			}
@@ -480,4 +482,179 @@ func TestNativeMoE_stageKTiming(t *testing.T) {
 		verdict = "PARK"
 	}
 	t.Logf("STAGE K: Δ = 384 × (per-lookup difference) = %.2f ms per token -> %s (GO < 7.2, PARK 7.2–14.4, STOP ≥ 14.4)", ms, verdict)
+}
+
+// TestNativeMoE_andDense_allTwelveSynthetic verifies every native_moe.cu MoE entry (_moe, _moe_wacc, _moe_batch)
+// and dense entry (_f32, _f32_resid, _f32_bias) across all twelve nativetab.Kernels low-bit formats against aikit's
+// linalg.WrapGGML float64 reference without requiring a real checkpoint on disk.
+func TestNativeMoE_andDense_allTwelveSynthetic(t *testing.T) {
+	r := newNativeRig(t)
+	bg := context.Background()
+	const bar = 1e-5
+	rng := rand.New(rand.NewPCG(91, 211))
+
+	kinds := []linalg.Kind{
+		linalg.KindQ2_0, linalg.KindMXFP4, linalg.KindNVFP4, linalg.KindIQ1S, linalg.KindIQ1M,
+		linalg.KindIQ2XXS, linalg.KindIQ2XS, linalg.KindIQ2S,
+		linalg.KindIQ3XXS, linalg.KindIQ3S, linalg.KindIQ4NL, linalg.KindIQ4XS,
+	}
+
+	makeBlocks := func(kind linalg.Kind, nRows, K int) []byte {
+		kinfo := nativetab.Kernels[kind]
+		rb, ok := linalg.GGMLRowBytes(kind, K)
+		if !ok {
+			t.Fatalf("GGMLRowBytes(%s, %d) = false", kind, K)
+		}
+		raw := make([]byte, nRows*rb)
+		for i := range raw {
+			raw[i] = byte(rng.IntN(256))
+		}
+		nblk := K / kinfo.BlockElems
+		bbytes := rb / nblk
+		for row := range nRows {
+			rr := raw[row*rb : (row+1)*rb]
+			for b := range nblk {
+				off := b * bbytes
+				switch kind {
+				case linalg.KindNVFP4:
+					for s := range 4 {
+						rr[off+s] = byte(0x28 + rng.IntN(8))
+					}
+				case linalg.KindMXFP4:
+					rr[off] = byte(118 + rng.IntN(4))
+				case linalg.KindIQ1M:
+					rr[off+55] = (rr[off+55] & 0x8F) | 0x30
+				default:
+					rr[off+1] = (rr[off+1] & 0x1F) | 0x30
+				}
+			}
+		}
+		return raw
+	}
+
+	for _, kind := range kinds {
+		t.Run(string(kind), func(t *testing.T) {
+			kinfo := nativetab.Kernels[kind]
+			N, K := 35, 512
+			if kinfo.BlockElems == 32 {
+				K = 256
+			}
+			outScale := float32(1.375)
+			nExp := 3
+			rawAll := makeBlocks(kind, nExp*N, K)
+			rb, _ := linalg.GGMLRowBytes(kind, K)
+			expRaw := rawAll[2*N*rb : 3*N*rb] // expert at slot 2
+			wm, err := linalg.WrapGGML(kind, expRaw, N, K, outScale)
+			if err != nil {
+				t.Fatalf("WrapGGML: %v", err)
+			}
+			act := make([]float32, K)
+			for i := range act {
+				act[i] = float32(rng.NormFloat64()) * 0.5
+			}
+			ref := make([]float64, N)
+			mag := make([]float64, N)
+			rowBuf := make([]float32, K)
+			for row := range N {
+				wm.Row(row, rowBuf)
+				for c := range K {
+					p := float64(rowBuf[c]) * float64(act[c])
+					ref[row] += p
+					mag[row] += math.Abs(p)
+				}
+			}
+			initVal := make([]float32, N)
+			bias := make([]float32, N)
+			for row := range N {
+				initVal[row] = float32(rng.NormFloat64())
+				bias[row] = float32(rng.NormFloat64()) * 0.5
+			}
+
+			dW := mustAlloc[uint8](t, r.cx, len(rawAll))
+			dWExp := mustAlloc[uint8](t, r.cx, len(expRaw))
+			dA := mustAlloc[float32](t, r.cx, K)
+			dOut := mustAlloc[float32](t, r.cx, N)
+			dWacc := mustAlloc[float32](t, r.cx, N)
+			dBatch := mustAlloc[float32](t, r.cx, N)
+			dDense := mustAlloc[float32](t, r.cx, N)
+			dResid := mustAlloc[float32](t, r.cx, N)
+			dBiasOut := mustAlloc[float32](t, r.cx, N)
+			dBias := mustAlloc[float32](t, r.cx, N)
+			dScales := mustAlloc[float32](t, r.cx, nExp)
+			dIdx := mustAlloc[uint32](t, r.cx, 1)
+			dEid := mustAlloc[uint32](t, r.cx, 1)
+			dWgt := mustAlloc[float32](t, r.cx, 1)
+			wgtVal := float32(0.625)
+			for _, e := range []error{
+				copyHtoD(bg, dW, rawAll), copyHtoD(bg, dWExp, expRaw), copyHtoD(bg, dA, act),
+				copyHtoD(bg, dWacc, initVal), copyHtoD(bg, dResid, initVal), copyHtoD(bg, dBias, bias),
+				copyHtoD(bg, dScales, []float32{0.5, outScale, 2.0}),
+				copyHtoD(bg, dIdx, []uint32{2}), copyHtoD(bg, dEid, []uint32{1}),
+				copyHtoD(bg, dWgt, []float32{wgtVal}),
+			} {
+				if e != nil {
+					t.Fatal(e)
+				}
+			}
+
+			gridX := uint32((N + nativeRowsPerBlock - 1) / nativeRowsPerBlock)
+			moeCfg := gc.LaunchConfig{GridX: gridX, GridY: 1, GridZ: 1, BlockX: nativeThreads, BlockY: 1, BlockZ: 1,
+				SharedMemBytes: uint32(kinfo.SharedMem(K))}
+			denseCfg := gc.LaunchConfig{GridX: gridX, GridY: 1, GridZ: 1, BlockX: nativeThreads, BlockY: 1, BlockZ: 1,
+				SharedMemBytes: uint32((kinfo.SharedBytes + 15) &^ 15)}
+			kblocks := int32(K / kinfo.BlockElems)
+
+			for _, err := range []error{
+				r.fn["gemv_"+kinfo.Stem+"_moe"].LaunchOn(bg, r.stream, moeCfg,
+					gc.Arg(dW), gc.Arg(dA), gc.Arg(r.tabs), gc.Arg(dScales), gc.Arg(dIdx), gc.Arg(dEid), gc.Arg(dWgt),
+					gc.ArgValue(int32(0)), gc.ArgValue(int32(N)), gc.ArgValue(int32(N)), gc.ArgValue(kblocks), gc.Arg(dOut)),
+				r.fn["gemv_"+kinfo.Stem+"_moe_wacc"].LaunchOn(bg, r.stream, moeCfg,
+					gc.Arg(dW), gc.Arg(dA), gc.Arg(r.tabs), gc.Arg(dScales), gc.Arg(dIdx), gc.Arg(dEid), gc.Arg(dWgt),
+					gc.ArgValue(int32(0)), gc.ArgValue(int32(N)), gc.ArgValue(int32(N)), gc.ArgValue(kblocks), gc.Arg(dWacc)),
+				r.fn["gemv_"+kinfo.Stem+"_moe_batch"].LaunchOn(bg, r.stream, moeCfg,
+					gc.Arg(dW), gc.Arg(dA), gc.Arg(r.tabs), gc.Arg(dScales), gc.Arg(dIdx), gc.Arg(dEid), gc.Arg(dWgt),
+					gc.ArgValue(int32(N)), gc.ArgValue(int32(N)), gc.ArgValue(kblocks),
+					gc.ArgValue(int32(K)), gc.ArgValue(int32(N)), gc.ArgValue(int32(1)), gc.ArgValue(uint32(0)), gc.Arg(dBatch)),
+				r.fn["gemv_"+kinfo.Stem+"_f32"].LaunchOn(bg, r.stream, denseCfg,
+					gc.Arg(dWExp), gc.Arg(dA), gc.Arg(r.tabs), gc.Arg(dDense), gc.ArgValue(int32(K)), gc.ArgValue(int32(N)), gc.ArgValue(outScale)),
+				r.fn["gemv_"+kinfo.Stem+"_f32_resid"].LaunchOn(bg, r.stream, denseCfg,
+					gc.Arg(dWExp), gc.Arg(dA), gc.Arg(r.tabs), gc.Arg(dResid), gc.ArgValue(int32(K)), gc.ArgValue(int32(N)), gc.ArgValue(outScale)),
+				r.fn["gemv_"+kinfo.Stem+"_f32_bias"].LaunchOn(bg, r.stream, denseCfg,
+					gc.Arg(dWExp), gc.Arg(dA), gc.Arg(r.tabs), gc.Arg(dBiasOut), gc.Arg(dBias), gc.ArgValue(int32(K)), gc.ArgValue(int32(N)), gc.ArgValue(outScale)),
+			} {
+				if err != nil {
+					t.Fatalf("launch: %v", err)
+				}
+			}
+			if err := r.stream.Synchronize(bg); err != nil {
+				t.Fatalf("sync: %v", err)
+			}
+
+			gotMoE, gotWacc, gotBatch := make([]float32, N), make([]float32, N), make([]float32, N)
+			gotDense, gotResid, gotBias := make([]float32, N), make([]float32, N), make([]float32, N)
+			for _, e := range []error{
+				gc.CopyDtoH(bg, gotMoE, dOut), gc.CopyDtoH(bg, gotWacc, dWacc), gc.CopyDtoH(bg, gotBatch, dBatch),
+				gc.CopyDtoH(bg, gotDense, dDense), gc.CopyDtoH(bg, gotResid, dResid), gc.CopyDtoH(bg, gotBias, dBiasOut),
+			} {
+				if e != nil {
+					t.Fatal(e)
+				}
+			}
+
+			var worst float64
+			for row := range N {
+				m := math.Max(mag[row], 1e-30)
+				worst = max(worst, math.Abs(float64(gotMoE[row])-ref[row])/m)
+				worst = max(worst, math.Abs(float64(gotWacc[row])-(float64(initVal[row])+float64(wgtVal)*ref[row]))/(m+math.Abs(float64(initVal[row]))))
+				worst = max(worst, math.Abs(float64(gotBatch[row])-float64(wgtVal)*ref[row])/m)
+				worst = max(worst, math.Abs(float64(gotDense[row])-ref[row])/m)
+				worst = max(worst, math.Abs(float64(gotResid[row])-(float64(initVal[row])+ref[row]))/(m+math.Abs(float64(initVal[row]))))
+				worst = max(worst, math.Abs(float64(gotBias[row])-(ref[row]+float64(bias[row])))/(m+math.Abs(float64(bias[row]))))
+			}
+			t.Logf("%s: worstRel=%.2e (6 entries: _moe, _moe_wacc, _moe_batch, _f32, _f32_resid, _f32_bias)", kind, worst)
+			if worst > bar {
+				t.Errorf("%s: worst relative error = %.2e > %.0e", kind, worst, bar)
+			}
+		})
+	}
 }
