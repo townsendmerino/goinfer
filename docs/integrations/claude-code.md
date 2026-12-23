@@ -1,22 +1,22 @@
 # Claude Code → goinfer
 
-Claude Code speaks the Anthropic Messages API, so it points at `/v1/messages` with three env
-vars. Verified end to end **2026-09-02** on the numbers below.
+Claude Code speaks the Anthropic Messages API (`/v1/messages`). Its first turn with its built-in
+tools is roughly 20,000 tokens, so start `goinfer-serve` with `-ctx 32768` where memory allows,
+check the checkpoint with `goinfer-serve check`, and let `connect` write the configuration:
 
 ```bash
 goinfer-serve -model coder=~/models/qwen2.5-7b-instruct-q4_k_m.gguf \
-  -quant int4 -backend cuda -ctx 16384
-
-ANTHROPIC_BASE_URL=http://127.0.0.1:8080 \
-ANTHROPIC_AUTH_TOKEN=goinfer \
-ANTHROPIC_MODEL=coder claude
+  -quant int4 -backend cuda -ctx 32768
+goinfer-serve check
+goinfer-serve connect claude-code -write
+claude
 ```
 
-All three env vars are required. Non-loopback binds refuse to start without `-api-key`.
-
-**Or let the server write them:** with the server running, `goinfer-serve connect claude-code` prints the `env` block for
-`~/.claude/settings.json` with the window the server really serves, and says whether Claude Code's first request fits it.
-`-write` patches the file, keeping your other settings; `connect claude-code -undo` restores it byte for byte.
+`goinfer-serve connect claude-code` probes `/v1/models` for the window the server really serves, checks that
+Claude Code's first request fits it, and prints the `env` block. `-write` patches project-local
+`.claude/settings.local.json` by default (pass `-global` for `~/.claude/settings.json`, or `-file <path>`),
+keeping your other settings; `goinfer-serve connect claude-code -undo` (add `-global` if written there) restores
+the original file byte for byte. Non-loopback binds refuse to start without `-api-key`.
 
 **The small/fast model is the served model's fast alias.** The server also answers to `<model>-fast`: the same weights, thinking
 off and nothing else different. `connect` points `ANTHROPIC_DEFAULT_HAIKU_MODEL` and
@@ -38,9 +38,9 @@ older version ignores it, and such a subagent still asks for its own model and g
 **It also sets `CLAUDE_CODE_ATTRIBUTION_HEADER=0`, because Claude Code opens its system prompt with a per-conversation hash at
 token 22, which stops two conversations sharing their roughly 18,000-token preamble** (with it, two conversations share 22
 tokens; without it, 18,213 of about 20,154: [the measurement](../measurements/kv0-traffic-2026-10-13.md)). The server does not
-rewrite that line; whether to send it is the client's choice, and if you set the environment by hand, add the variable:
+rewrite that line; whether to send it is the client's choice, and if you set the environment by hand, add the variable as shown below.
 
-**Claude Code 2.1.268 and later need a goinfer built after 2026-10-12, and a larger context than the line above.**
+**Claude Code 2.1.268 and later need `-ctx 32768` (unless running `claude --bare`).**
 Traced that day ([the record](../measurements/integration-harness-2026-10/claude-code-census-2026-10-12.md)):
 
 - It sends a `system` message inside the conversation on every turn. An older goinfer answers 400 to it
@@ -60,7 +60,8 @@ Traced that day ([the record](../measurements/integration-harness-2026-10/claude
 goinfer-serve -model coder=~/models/qwen2.5-7b-instruct-q4_k_m.gguf -quant int4 -backend cuda -ctx 32768
 
 ANTHROPIC_BASE_URL=http://127.0.0.1:8080 ANTHROPIC_AUTH_TOKEN=goinfer ANTHROPIC_MODEL=coder \
-CLAUDE_CODE_MAX_CONTEXT_TOKENS=32768 CLAUDE_CODE_ATTRIBUTION_HEADER=0 claude
+ANTHROPIC_DEFAULT_HAIKU_MODEL=coder-fast CLAUDE_CODE_SUBAGENT_MODEL=coder CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1 \
+CLAUDE_CODE_MAX_CONTEXT_TOKENS=32768 CLAUDE_CODE_MAX_OUTPUT_TOKENS=8192 CLAUDE_CODE_ATTRIBUTION_HEADER=0 claude
 ```
 
 Whether an 8 GB card holds a 7B at `-ctx 32768` is not measured here; the numbers below are the 2026-09-02 run at 16384,
@@ -117,10 +118,12 @@ Note the shape as much as the ratio: without reuse the per-turn cost *grows* wit
 conversation; with it, the cost tracks what you actually added. `GOINFER_NO_RESIDENT_REUSE=1`
 turns it off.
 
-Reuse is skipped whenever the prompt diverges from what the cache holds — editing an earlier
-message, or a second conversation on the same server — and that turn cold-prefills. Prefix
-reuse is per-model and single-conversation: two interleaved conversations will each cold-prefill
-as they alternate.
+Reuse stops at the first token where the prompt diverges from what a cached slot holds (for example,
+editing an earlier message). Since 2026-09-27 the server keeps multiple KV slots per model (`--kv-sessions`,
+default 4 on CPU and CUDA, 2 on Metal) and shares common prefixes across slots (`--kv-share on`, plus CUDA
+host prefix snapshots), so interleaved conversations keep their own history warm — and with
+`CLAUDE_CODE_ATTRIBUTION_HEADER=0`, a new conversation reuses the ~18,213-token system and tool preamble
+already computed in another slot.
 
 **Tool calls on a ChatML-template model (Qwen2.5 above) cannot be malformed and cannot name a tool
 you did not send**, with any number of tools: `tool_choice: "any"` forces a call to one of them, and
@@ -128,8 +131,8 @@ you did not send**, with any number of tools: `tool_choice: "any"` forces a call
 (`docs/server.md`, "What `tool_choice` actually constrains"; `docs/tool-call-coverage.md` lists which
 families this holds for). Two items this page used to list as known-open are closed: N-18 (`any` with
 2+ tools did not force a call — closed 2026-09-24) and M-20 (Gemma-4's tool rendering — fixed
-2026-09-02, `0e7a5956`). Gemma 4's own call syntax is parsed, not constrained, so Qwen2.5 remains
-the better choice for tool work.
+2026-09-02, `0e7a5956`). Gemma 4's own call syntax is grammar-constrained too since 2026-12-18
+(`docs/tool-call-coverage.md`).
 
 `cache_control` and `metadata` are accepted and ignored. `thinking` is honoured for a model whose chat template has a
 thinking control (Qwen3, Qwen3.5, Gemma 4 — `docs/server.md`, "Reasoning models (thinking)"): with `enabled` or
@@ -140,16 +143,9 @@ model's own template would (kept for the loop in progress, dropped before the la
 not use tools reliably, so the loop itself was poor — a model-quality limit, not the protocol. If you would rather not have
 thinking, send `thinking: {"type": "disabled"}` or start serve with `-thinking off`.
 
-## Retiring this page
-
-Per a private task doc, a recipe is retired when `serve check` covers
-what it says. `goinfer-serve check <url>` already covers the model list, streamed chat with
-usage, structured output, stop sequences and `count_tokens`; the tool-loop and agent-turn-TTFT
-rows above are what it does not cover yet.
-
 ## Which listed model actually tool-calls under a real agent
 
-R11 (docs/measurements/cold-user-2026-09-06-nobara-pc.md): `serve check`'s "tools, OpenAI" row
+In an early [cold-user run](../measurements/cold-user-2026-09-06-nobara-pc.md) (R11), `serve check`'s "tools, OpenAI" row
 passed against a server running a 1.5B model — and a real agent (opencode) driving that exact
 server then printed a fake JSON tool call as prose, twice, instead of a real one. The gap is
 schema SIZE: a minimal one-tool schema is not what a real agent sends. `check` now has a second
@@ -157,7 +153,7 @@ row, "tools, harness-scale" (a dozen tools with nested parameters, the shape ope
 "build" agent sends), specifically to predict this before an operator hits it.
 
 **Measured, not guessed** — `goinfer-chat models`' `tools:` line records each registry
-checkpoint's result from that row (2026-09-07, nobara-pc):
+checkpoint's result from that row (2026-09-07, on an RTX 2070 SUPER, 8 GB):
 
 - `qwen2.5-coder-0.5b` — minimal schema: ok; harness-scale: **skip**, too small.
 - `phi3-mini-4k`, `granite-4.0-h-tiny`, `gpt-oss-20b` — not yet run against the harness-scale

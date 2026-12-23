@@ -30,5 +30,6 @@ EXPOSE 8080
 # The listener opens once the model has loaded, and a first run may download it: no check fails the container before that.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30m --start-interval=5s \
 	CMD wget -q -O /dev/null --header "Authorization: Bearer $GOINFER_API_KEY" http://127.0.0.1:8080/health
-# The server refuses this address without an API key: set GOINFER_API_KEY. Arguments to `docker run` are added after it.
+# The server refuses this address without an API key: set GOINFER_API_KEY. Arguments to `docker run` replace CMD.
 ENTRYPOINT ["goinfer-serve", "-addr", "0.0.0.0:8080"]
+CMD ["-web"]

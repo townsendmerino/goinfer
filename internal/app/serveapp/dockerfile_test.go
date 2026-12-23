@@ -109,10 +109,17 @@ func TestDockerfile_matchesTheServer(t *testing.T) {
 	if err := json.Unmarshal([]byte(strings.Join(instr(run, "ENTRYPOINT"), "")), &entry); err != nil || len(entry) < 1 || entry[0] != "goinfer-serve" {
 		t.Fatalf("ENTRYPOINT %v (%v), want an exec form running goinfer-serve", entry, err)
 	}
+	var cmd []string
+	if err := json.Unmarshal([]byte(strings.Join(instr(run, "CMD"), "")), &cmd); err != nil || len(cmd) == 0 {
+		t.Fatalf("CMD %v (%v), want exec-form default flags so a zero-argument container starts", cmd, err)
+	}
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	sf := registerFlags(fs)
-	if err := fs.Parse(entry[1:]); err != nil {
-		t.Fatalf("serve does not take the ENTRYPOINT's flags: %v", err)
+	if err := fs.Parse(slices.Concat(entry[1:], cmd)); err != nil {
+		t.Fatalf("serve does not take ENTRYPOINT and CMD's flags: %v", err)
+	}
+	if len(sf.cfg.models) == 0 && sf.cfg.embedPath == "" && !sf.cfg.allowAdmin && !sf.cfg.web && sf.cfg.adminSocket == "" {
+		t.Error("ENTRYPOINT with default CMD gives none of -model, -embed-model, -web, -allow-admin or -admin-socket")
 	}
 	host, port, err := net.SplitHostPort(*sf.addr)
 	if err != nil || host != "0.0.0.0" {

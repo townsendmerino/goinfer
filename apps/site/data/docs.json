@@ -1,14 +1,75 @@
 {
   "_comment": "The repo documents the site renders under /docs/ (docs/completed/task-site-2026-09.md S3): a navigation shell, not new writing. Each src is a repo path; a relative link between two of them becomes a link between their pages, and any other relative link becomes a link to the file on GitHub. Titles come from each file's first heading.",
   "docs": [
-    {"slug": "use-from-go", "src": "docs/use-from-go.md", "group": "Use it from Go"},
-    {"slug": "server", "src": "docs/server.md", "group": "Serving"},
-    {"slug": "flags", "src": "docs/flags.md", "group": "Serving"},
-    {"slug": "api-tiers", "src": "docs/api-tiers.md", "group": "Serving"},
-    {"slug": "claude-code", "src": "docs/integrations/claude-code.md", "group": "Connect a tool"},
-    {"slug": "opencode", "src": "docs/integrations/opencode.md", "group": "Connect a tool"},
-    {"slug": "typesafe-jevx", "src": "docs/integrations/typesafe-jevx.md", "group": "Connect a tool"},
-    {"slug": "quantization", "src": "docs/quantization.md", "group": "Models and memory"},
-    {"slug": "giw-bundles", "src": "docs/giw-bundles.md", "group": "Models and memory"}
+    {
+      "slug": "use-from-go",
+      "src": "docs/use-from-go.md",
+      "group": "Use it from Go"
+    },
+    {
+      "slug": "server",
+      "src": "docs/server.md",
+      "group": "Serving"
+    },
+    {
+      "slug": "flags",
+      "src": "docs/flags.md",
+      "group": "Serving"
+    },
+    {
+      "slug": "api-tiers",
+      "src": "docs/api-tiers.md",
+      "group": "Serving"
+    },
+    {
+      "slug": "tool-call-coverage",
+      "src": "docs/tool-call-coverage.md",
+      "group": "Serving"
+    },
+    {
+      "slug": "multimodal",
+      "src": "docs/multimodal.md",
+      "group": "Serving"
+    },
+    {
+      "slug": "claude-code",
+      "src": "docs/integrations/claude-code.md",
+      "group": "Connect a tool"
+    },
+    {
+      "slug": "opencode",
+      "src": "docs/integrations/opencode.md",
+      "group": "Connect a tool"
+    },
+    {
+      "slug": "codex",
+      "src": "docs/integrations/codex.md",
+      "group": "Connect a tool"
+    },
+    {
+      "slug": "typesafe-jevx",
+      "src": "docs/integrations/typesafe-jevx.md",
+      "group": "Connect a tool"
+    },
+    {
+      "slug": "quantization",
+      "src": "docs/quantization.md",
+      "group": "Models and memory"
+    },
+    {
+      "slug": "bigger-than-memory",
+      "src": "docs/bigger-than-memory.md",
+      "group": "Models and memory"
+    },
+    {
+      "slug": "giw-bundles",
+      "src": "docs/giw-bundles.md",
+      "group": "Models and memory"
+    },
+    {
+      "slug": "small-devices",
+      "src": "docs/small-devices.md",
+      "group": "Models and memory"
+    }
   ]
 }

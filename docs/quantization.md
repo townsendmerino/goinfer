@@ -71,12 +71,12 @@ Mamba/DeltaNet hybrids, Gemma-4 MoE, paged or gpt-oss MoE, and K=V layers) re-qu
 to W4A8 (int4) at resident build time, which `decoder.Model.DecodePath()` reports as
 `metal-resident (int8int8→int4, no Metal int8 GEMV kernel)`.
 
-> **On Apple Silicon it is also the SMALLER option, which contradicts the intuition and our own
-> older help text.** Measured 2026-09-06 in CI: int4 costs **1.2500 bytes/element** on arm64
-> against int8's **1.0156**, because the arm64 W4A8 row4 repack keeps a second buffer beside the
-> canonical nibbles. int4 is still the *faster* option there — that repack is what buys the speed
-> — so the trade on Apple Silicon is "int4 is faster and larger", not "int4 is smaller".
-> See [`task-first-hour.md`](completed/task-first-hour.md).
+> **On `--backend cpu`, arm64 now keeps a single `int4` copy (~0.56 bytes/element).** An earlier
+> arm64 layout kept canonical nibbles beside the W4A8 row4 repack (**1.2500 bytes/element** against
+> `int8int8`'s **1.0156**, [`task-first-hour.md`](completed/task-first-hour.md)). Today a `--backend cpu`
+> load holds only the kernel's own layout (~0.56 bytes/element, smaller and faster than `int8int8`),
+> while a non-CPU backend load on an arm64 host that retains canonical nibbles for CPU fallback holds
+> ~1.1 bytes/element; the fit guard prices whichever the load keeps (`decoder/fitguard.go:quantBytesPerElemFor`).
 
 ### `int4mix` — attention int8, FFN int4
 
