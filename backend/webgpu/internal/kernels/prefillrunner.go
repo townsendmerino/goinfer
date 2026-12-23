@@ -632,11 +632,7 @@ func (pa *prefillPass) layerAttention(l prefillLayer, q, aGate *wgpu.Buffer) *wg
 				prefillBindEntry{buf: ctxv, off: uint32(r * qRow), n: uint32(qRow)}, whole(pa.sinks0), whole(rp), whole(pa.hs0)), uint32(nH), 1)
 		}
 	} else {
-		// ONE dispatch, grid (nH, M), against attnBatchedKernel's chosen kernel (the same tiled-vs-plain preference as
-		// attnKernel, attention.go); q/ctxv are read and written at each row's own offset inside the shader.
-		attnPl, attnLy := c.attnBatchedKernel(lhd, lkvDim, m.KVF16)
-		ap := pa.uni([]uint32{uint32(nH), uint32(lnKV), uint32(lhd), uint32(positions[0]), uint32(nH / lnKV), F32bits(scale), uint32(M), 0})
-		pa.disp(attnPl, pa.bind(attnLy, q, kCache, vCache, ctxv, ap), uint32(nH), uint32(M))
+		pa.attnFull(l, q, ctxv, positions[0], scale)
 	}
 	if aGate != nil {
 		pa.dispFlat(c.deltaAttnGatePipeline, c.deltaAttnGateLayout, M*qRow, ctxv, aGate)

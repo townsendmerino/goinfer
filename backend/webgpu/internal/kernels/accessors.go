@@ -143,6 +143,9 @@ func ContextW4InOrder(x *Context) *bool { return &x.w4InOrder }
 // whether a runner holds the lane, and the runner for every token.
 func ContextAttnSplitMinKeys(x *Context) *int { return &x.attnSplit.minKeys }
 
+// ContextAttnRowBlock is whether an in-order int4 prompt pass attends a block of rows at a time; a pass reads it for every layer.
+func ContextAttnRowBlock(x *Context) *bool { return &x.attnRowBlock.on }
+
 func ContextW4MultiPin(x *Context) *int { return &x.w4MultiPin }
 
 func DecodeRunnerBaseSteps(x *DecodeRunner) *[]RunStep { return &x.baseSteps }
