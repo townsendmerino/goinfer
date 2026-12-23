@@ -20,8 +20,8 @@ kernel void attention_prefill_steel(device const half* qkv[[buffer(0)]], device 
     constant uint& M[[buffer(11)]], device const uint* kt[[buffer(12)]],
     uint tgid[[threadgroup_position_in_grid]], ushort sgid[[simdgroup_index_in_threadgroup]],
     ushort lane[[thread_index_in_simdgroup]], ushort tid[[thread_index_in_threadgroup]]) {
-    constexpr ushort LD = HD + 8;
-    threadgroup half Ks[R19_BK * LD];
+    constexpr ushort LD = HD + 8, LDK = R19_BK + 8;
+    threadgroup half Ks[HD * LDK]; // one row per dimension, one column per key: K transposed, as the score multiply reads it
     threadgroup half Vs[R19_BK * LD];
 
     const uint nRB = (M + R19_BQ - 1u) / R19_BQ;
@@ -63,17 +63,19 @@ kernel void attention_prefill_steel(device const half* qkv[[buffer(0)]], device 
     float mRow = -INFINITY, lRow = 0.0f;
 
     for (uint j0 = jStart; j0 < jEnd; j0 += R19_BK) {
-        // Stage K and V for keys j0 .. j0+15: 16 x HD halves each, in half4 words; keys past jEnd read as zero.
+        // Stage K transposed and V for keys j0 .. j0+15: 16 x HD halves each, read in half4 words; keys past jEnd read as zero. j0 is a
+        // multiple of 16, so the block is contiguous in the cache (kv_row maps pages of 64 keys).
+        const uint jr0 = kv_row(kt, j0);
         for (uint idx = uint(tid); idx < R19_BK * HD / 4u; idx += 128u) {
             uint key = idx / (HD / 4u), d4 = (idx % (HD / 4u)) * 4u;
             uint j = j0 + key;
             half4 kv4 = half4(0.0h), vv4 = half4(0.0h);
             if (j < jEnd) {
-                uint jr = kv_row(kt, j);
+                uint jr = jr0 + key;
                 kv4 = *(device const half4*)(kc + jr * kvDim + kvh * HD + d4);
                 vv4 = *(device const half4*)(vc + jr * kvDim + kvh * HD + d4);
             }
-            *(threadgroup half4*)(Ks + key * LD + d4) = kv4;
+            for (ushort z = 0; z < 4; z++) Ks[(d4 + z) * LDK + key] = kv4[z];
             *(threadgroup half4*)(Vs + key * LD + d4) = vv4;
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
@@ -85,7 +87,7 @@ kernel void attention_prefill_steel(device const half* qkv[[buffer(0)]], device 
                 S[sub] = make_filled_simdgroup_matrix<float, 8, 8>(0.0f);
                 for (ushort kk = 0; kk < HD / 8; kk++) {
                     simdgroup_half8x8 kTile;
-                    simdgroup_load(kTile, Ks + (sub * 8u) * LD + kk * 8u, LD, ulong2(0, 0), true);
+                    simdgroup_load(kTile, Ks + kk * 8u * LDK + sub * 8u, LDK);
                     simdgroup_multiply_accumulate(S[sub], qT[kk], kTile, S[sub]);
                 }
             }

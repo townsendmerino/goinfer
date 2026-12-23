@@ -144,6 +144,7 @@ type prefillState struct {
 	// attention_prefill_steel, the prefill attention at the head dims steelHeadDim admits (it replaces pAttnFused there);
 	// pAttnSteel64 and pAttnSteel96 are its instances at head dims 64 and 96. steelFor picks by head dim.
 	pAttnSteel, pAttnSteel64, pAttnSteel96 Pipeline
+	wholeLastLayer                         bool // a test's reference arm: the last layer computes every row (lastBlock)
 	// attention_prefill_steel_split at head dims 256 and 512 (splitSteelHeadDim), where the exact kernel ran.
 	pAttnSteel256, pAttnSteel512 Pipeline
 	// attention_prefill_tiled: pAttn for a pass past prefillExactAttnMaxKeys keys (exactAttnTile).
