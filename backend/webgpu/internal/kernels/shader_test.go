@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/goinfer/backend/webgpu/internal/shadermod"
+	"github.com/townsendmerino/goinfer/backend/webgpu/internal/wgsl"
 
 	"github.com/oliverbestmann/webgpu/wgpu"
 )
@@ -141,6 +142,12 @@ func TestShaderLoops_end(t *testing.T) {
 					t.Errorf("%s: %s", f, why)
 				}
 			}
+		}
+	}
+	// A generated kernel's loops can open in one literal and close in another, so its whole text is read too.
+	for _, f := range append(wgsl.W4TiledForms(), wgsl.W4InOrderForms()...) {
+		if why := loopEndless(wgsl.MatmulTiledW4A8(f)); why != "" {
+			t.Errorf("tiled int4 %s: %s", f, why)
 		}
 	}
 	if loops < 200 {

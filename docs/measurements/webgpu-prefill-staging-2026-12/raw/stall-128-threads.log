@@ -1,0 +1,64 @@
+=== RUN   TestScratchW4
+TR old end 11:56:54.791 556 ms
+TR new end 11:56:55.283 492 ms
+TR new end 11:56:55.776 493 ms
+TR old end 11:56:56.331 556 ms
+TR old end 11:56:56.887 555 ms
+TR new end 11:56:57.380 493 ms
+TR new end 11:56:57.878 498 ms
+TR old end 11:56:58.442 563 ms
+TR old end 11:56:59.000 558 ms
+TR new end 11:56:59.515 515 ms
+TR new end 11:57:00.010 495 ms
+TR old end 11:57:00.570 560 ms
+TR old end 11:57:01.128 558 ms
+TR new end 11:57:01.620 492 ms
+TR new end 11:57:02.312 692 ms
+TR old end 11:57:02.997 685 ms
+TR old end 11:57:03.558 561 ms
+TR new end 11:57:04.819 1261 ms
+TR new end 11:57:05.308 489 ms
+TR old end 11:57:05.872 564 ms
+TR old end 11:57:06.430 557 ms
+TR new end 11:57:06.919 489 ms
+TR new end 11:57:07.409 490 ms
+TR old end 11:57:07.978 569 ms
+TR old end 11:57:08.532 554 ms
+TR new end 11:57:09.025 493 ms
+TR new end 11:57:09.517 493 ms
+TR old end 11:57:10.072 555 ms
+SC  1052 rows old                          median   558.3 ms (553.9-685.5) 1.000x won 0/14 identical
+SC  1052 rows new                          median   493.1 ms (489.1-1260.5) 1.130x won 12/14 identical
+TR old end 11:57:16.940 1422 ms
+TR new end 11:57:20.416 3476 ms
+TR new end 11:57:26.151 5735 ms
+TR old end 11:57:27.572 1421 ms
+TR old end 11:57:28.993 1421 ms
+TR new end 11:57:30.297 1304 ms
+TR new end 11:57:31.601 1305 ms
+TR old end 11:57:33.022 1420 ms
+TR old end 11:57:34.440 1419 ms
+TR new end 11:57:37.919 3479 ms
+TR new end 11:57:43.651 5732 ms
+TR old end 11:57:45.073 1421 ms
+TR old end 11:57:46.495 1423 ms
+TR new end 11:57:47.797 1302 ms
+TR new end 11:57:49.100 1303 ms
+TR old end 11:57:50.520 1420 ms
+TR old end 11:57:51.947 1427 ms
+TR new end 11:57:57.681 5735 ms
+TR new end 11:57:58.985 1304 ms
+TR old end 11:58:00.417 1431 ms
+TR old end 11:58:01.848 1431 ms
+TR new end 11:58:03.157 1309 ms
+TR new end 11:58:04.467 1310 ms
+TR old end 11:58:05.895 1428 ms
+TR old end 11:58:07.323 1427 ms
+TR new end 11:58:08.631 1308 ms
+TR new end 11:58:09.941 1311 ms
+TR old end 11:58:11.370 1428 ms
+SC  2048 rows old                          median  1422.6 ms (1418.6-1431.5) 1.000x won 0/14 identical
+SC  2048 rows new                          median  1309.8 ms (1301.9-5734.6) 1.090x won 9/14 identical
+--- PASS: TestScratchW4 (83.14s)
+PASS
+ledger: 6 Context(s) closed in this run

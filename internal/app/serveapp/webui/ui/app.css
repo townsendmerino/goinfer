@@ -1664,9 +1664,15 @@ details.think .think-body{color:var(--gi-muted);font-size:13px;margin-top:.5em}
 .repo-suggest{list-style:none;margin:8px 0 0;padding:0;max-height:220px;overflow-y:auto}
 .repo-suggest li{display:flex}
 .repo-suggest button{flex:1;text-align:left;padding:7px 9px;border-radius:6px;font-size:13px;color:var(--gi-ink);display:flex;justify-content:space-between;gap:10px;white-space:nowrap;overflow:hidden}
-.repo-suggest button:hover,.repo-suggest button:focus-visible{background:color-mix(in srgb,var(--gi-accent) 9%,transparent)}
+.repo-suggest button:hover,.repo-suggest button:focus-visible,.repo-suggest button.active{background:color-mix(in srgb,var(--gi-accent) 9%,transparent)}
 .repo-suggest .repo-id{overflow:hidden;text-overflow:ellipsis}
 .repo-suggest .repo-downloads{flex:0 0 auto;font-family:var(--mono);font-size:11px;color:var(--gi-muted)}
+.repo-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
+.repo-chip{font-family:var(--mono);font-size:12px;color:var(--gi-ink);padding:4px 10px}
+.repo-chip:hover,.repo-chip:focus-visible{color:var(--gi-accent)}
+.empty-state{margin:4px 0}
+.empty-state .empty-title{margin:0 0 6px;font-weight:600;color:var(--gi-ink)}
+.empty-state .note{margin:0 0 12px}
 .chat-rename-box{flex:1;min-width:0;font:inherit;font-size:13px;padding:4px 8px}
 
 /* W32: resident models list (Models tab) */
@@ -1674,6 +1680,7 @@ details.think .think-body{color:var(--gi-muted);font-size:13px;margin-top:.5em}
 .resident-item{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--gi-ink) 8%,transparent)}
 .resident-item:last-child{border-bottom:none}
 .resident-name{font-weight:600;font-size:13px;color:var(--gi-ink)}
+.resident-dormant{font-family:var(--mono);font-size:11px;color:var(--gi-muted);background:color-mix(in srgb,var(--gi-ink) 7%,transparent);padding:2px 7px;border-radius:6px;white-space:nowrap}
 .resident-item .note{flex:1;min-width:120px}
 .resident-unload{font-size:12px;padding:5px 10px;white-space:nowrap}
 .resident-note{flex-basis:100%;order:3}
@@ -1744,7 +1751,7 @@ input.invalid,textarea.invalid{outline:2px solid var(--gi-err);outline-offset:1p
    buttons at 21 px, the System prompt / Sampling toggles at 20 px). Desktop with a mouse keeps its density. */
 @media (max-width: 600px), (pointer: coarse){
   .actions button,.md-copy,.md-preview,.chats-export button,.chat-rename,.chat-delete,.chat-cancel-job,.attach-preview button,
-  .err-actions button,.edit-row button,.theme-pick select,.resident-unload,.doc-chip button,.repo-suggest button{min-height:32px}
+  .err-actions button,.edit-row button,.theme-pick select,.resident-unload,.doc-chip button,.repo-suggest button,.repo-chip,.empty-action{min-height:32px}
   /* padding, not display:flex — a flex <summary> loses its disclosure triangle */
   details.system summary,details.think summary{padding-block:7px}
   .chat-open{min-height:36px}

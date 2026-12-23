@@ -1,0 +1,23 @@
+12:18:33 load average: 0.30, 0.69, 0.65 qwen2.5-coder-0.5b-instruct-q4_k_m 256,1052,2048
+SC   256 rows old                          median    38.1 ms (37.8-40.9) 1.000x won 0/10 identical
+SC   256 rows new                          median    34.9 ms (34.6-35.1) 1.093x won 10/10 identical
+SC  1052 rows old                          median   231.1 ms (225.5-292.2) 1.000x won 0/10 identical
+SC  1052 rows new                          median   218.2 ms (214.2-220.8) 1.057x won 10/10 identical
+SC  2048 rows old                          median   619.5 ms (615.3-622.3) 1.000x won 0/10 identical
+SC  2048 rows new                          median   599.8 ms (594.4-607.6) 1.033x won 10/10 identical
+--- PASS: TestScratchW4 (23.71s)
+PASS
+12:18:57 load average: 0.70, 0.76, 0.67 qwen2.5-coder-1.5b-instruct-q4_k_m 256,1052,2048
+SC   256 rows old                          median    97.4 ms (97.2-99.6) 1.000x won 0/10 identical
+SC   256 rows new                          median    88.1 ms (87.8-89.8) 1.107x won 10/10 identical
+SC  1052 rows old                          median   567.6 ms (555.9-685.3) 1.000x won 0/10 identical
+SC  1052 rows new                          median   523.7 ms (519.9-527.6) 1.078x won 10/10 identical
+SC  2048 rows old                          median  1443.0 ms (1441.1-1460.8) 1.000x won 0/10 identical
+SC  2048 rows new                          median  1382.2 ms (1378.6-1784.7) 1.045x won 9/10 identical
+--- PASS: TestScratchW4 (53.86s)
+PASS
+12:19:51 load average: 0.69, 0.75, 0.67 qwen2.5-coder-7b-instruct-q4_k_m 1052
+SC  1052 rows old                          median  2033.9 ms (2026.3-2040.4) 1.000x won 0/6 identical
+SC  1052 rows new                          median  1857.6 ms (1847.7-1859.5) 1.096x won 6/6 identical
+--- PASS: TestScratchW4 (39.85s)
+PASS

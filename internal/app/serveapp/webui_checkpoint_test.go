@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -294,5 +295,152 @@ func TestWebLoad_checkpointFitDecline(t *testing.T) {
 	msg, _ := evs[1].data["message"].(string)
 	if want, _ := filepath.EvalSymlinks(dir); got != want || !strings.Contains(msg, "9.1 GB resident") || evs[1].data["status"] != float64(http.StatusBadRequest) {
 		t.Fatalf("loader got %q (want %q); error %+v", got, want, evs[1].data)
+	}
+}
+
+// tinyVisionTokenizer adds GLM-OCR's <|image|> placeholder token to tinyChatTokenizer so a tiny multimodal
+// checkpoint staged into the pull cache can attach its vision tower end to end.
+func tinyVisionTokenizer(t *testing.T, imgToken string) []byte {
+	t.Helper()
+	var doc map[string]any
+	if err := json.Unmarshal(tinyChatTokenizer(t), &doc); err != nil {
+		t.Fatal(err)
+	}
+	model := doc["model"].(map[string]any)
+	vocab := model["vocab"].(map[string]any)
+	id := len(vocab)
+	vocab[imgToken] = id
+	added := doc["added_tokens"].([]any)
+	doc["added_tokens"] = append(added, map[string]any{"id": id, "content": imgToken, "special": true})
+	b, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// TestWebLoad_attachesVisionTowerForMultimodalCheckpoint verifies that loading a pulled multimodal checkpoint
+// directory through /web/models/load discovers and attaches its vision tower so /v1/models reports vision:true.
+func TestWebLoad_attachesVisionTowerForMultimodalCheckpoint(t *testing.T) {
+	_, root := fakeCache(t)
+	src := filepath.Join("../../../testdata/glm-ocr-tiny")
+	cfgBytes, err := os.ReadFile(filepath.Join(src, "config.json"))
+	if err != nil {
+		t.Skipf("no committed glm-ocr-tiny fixture: %v", err)
+	}
+	weightBytes, err := os.ReadFile(filepath.Join(src, "model.safetensors"))
+	if err != nil {
+		t.Skipf("no committed glm-ocr-tiny weights: %v", err)
+	}
+	tokBytes := tinyVisionTokenizer(t, "<|image|>")
+	content := map[string][]byte{
+		"config.json":              cfgBytes,
+		"model.safetensors":        weightBytes,
+		"preprocessor_config.json": []byte(glmPre),
+		"tokenizer.json":           tokBytes,
+	}
+	dir := filepath.Join(root, "zai-org", "GLM-OCR-tiny")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var files []pull.File
+	for _, name := range []string{"config.json", "model.safetensors", "preprocessor_config.json", "tokenizer.json"} {
+		b := content[name]
+		if err := os.WriteFile(filepath.Join(dir, name), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		f := pull.File{Path: name, Size: int64(len(b))}
+		if strings.HasSuffix(name, ".safetensors") {
+			sum := sha256.Sum256(b)
+			f.SHA256 = hex.EncodeToString(sum[:])
+		}
+		files = append(files, f)
+	}
+	mb, _ := json.Marshal(map[string]any{"repo": "zai-org/GLM-OCR-tiny", "files": files})
+	if err := os.WriteFile(filepath.Join(dir, ".goinfer-checkpoint.json"), mb, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := newServer(config{web: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := postLoad(s, context.Background(), dir)
+	evs := readLoadEvents(t, w.Body)
+	if len(evs) == 0 || evs[len(evs)-1].name != "done" {
+		t.Fatalf("web load of multimodal checkpoint: %d %+v", w.Code, evs)
+	}
+	s.regMu.RLock()
+	lm := s.models["GLM-OCR-tiny"]
+	s.regMu.RUnlock()
+	if lm == nil {
+		t.Fatal("GLM-OCR-tiny not found in registry")
+	}
+	t.Cleanup(func() {
+		lm.closeEntryNatives()
+		if lm.model != nil {
+			_ = lm.model.Close()
+		}
+	})
+	if !lm.visionCapable() {
+		t.Fatal("web-loaded multimodal checkpoint has visionCapable()=false, want true")
+	}
+	mw := httptest.NewRecorder()
+	s.handleModels(mw, httptest.NewRequest(http.MethodGet, "/v1/models", nil))
+	var modelsResp struct {
+		Data []struct {
+			ID     string `json:"id"`
+			Vision bool   `json:"vision"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(mw.Body.Bytes(), &modelsResp); err != nil {
+		t.Fatal(err)
+	}
+	if len(modelsResp.Data) != 1 || !modelsResp.Data[0].Vision {
+		t.Fatalf("/v1/models = %s, want GLM-OCR-tiny with vision:true", mw.Body.String())
+	}
+}
+
+// TestWebPullContext_attachesConfiguredHFToken verifies that -web list/pull contexts carry pull.HFToken("", "")
+// when configured in the server environment, and remain token-free when no token is configured.
+func TestWebPullContext_attachesConfiguredHFToken(t *testing.T) {
+	_, _ = fakeCache(t)
+	t.Setenv("HF_TOKEN", "")
+	t.Setenv("HUGGING_FACE_HUB_TOKEN", "")
+	t.Setenv("HF_TOKEN_PATH", filepath.Join(t.TempDir(), "missing-token"))
+
+	probeKey := context.Background()
+	if webPullContext(probeKey) != probeKey {
+		t.Fatalf("webPullContext attached a token when none was configured")
+	}
+
+	t.Setenv("HF_TOKEN", "hf_test_secret_token")
+	if !reflect.DeepEqual(webPullContext(probeKey), pull.WithHFToken(probeKey, "hf_test_secret_token")) {
+		t.Fatalf("webPullContext did not wrap context with configured HF_TOKEN")
+	}
+	if reflect.DeepEqual(webPullContext(probeKey), pull.WithHFToken(probeKey, "other_token")) {
+		t.Fatalf("webPullContext matched a different token value")
+	}
+
+	oa, ol, op := webCheckAccess, webListFiles, webPlanCheckpoint
+	t.Cleanup(func() { webCheckAccess, webListFiles, webPlanCheckpoint = oa, ol, op })
+	var seenCtxs []string
+	webCheckAccess = func(ctx context.Context, _ string) error {
+		seenCtxs = append(seenCtxs, fmt.Sprint(ctx))
+		return nil
+	}
+	webListFiles = func(context.Context, string) ([]pull.File, error) {
+		return []pull.File{{Path: "m-q4_k_m.gguf", Size: 10}}, nil
+	}
+	webPlanCheckpoint = func(context.Context, string) (pull.Plan, error) {
+		return pull.Plan{}, errors.New("stop after access check")
+	}
+	s := &server{cfg: config{web: true}}
+	if w := postWeb(t, s.handleWebList, "/web/models/list", webPullReq{Repo: "owner/gguf-repo"}); w.Code != http.StatusOK {
+		t.Fatalf("list: %d %s", w.Code, w.Body.String())
+	}
+	_ = postWeb(t, s.handleWebPull, "/web/models/pull", webPullReq{Repo: "owner/ckpt-repo", Checkpoint: true})
+	if len(seenCtxs) != 2 || !strings.Contains(seenCtxs[0], "hf_test_secret_token") || !strings.Contains(seenCtxs[1], "hf_test_secret_token") {
+		t.Fatalf("list/pull contexts did not carry HF_TOKEN: %v", seenCtxs)
 	}
 }

@@ -21,7 +21,7 @@ type W4MultiKind int
 
 const (
 	W4MultiRows  W4MultiKind = iota // gemmRowsW4A8ShaderWGSL, or its in-order twin
-	W4MultiTiled                    // matmulTiledW4A8KernelWGSL
+	W4MultiTiled                    // MatmulTiledW4A8
 )
 
 func (k W4MultiKind) String() string {
@@ -63,19 +63,25 @@ func w4InOrderFor(backend wgpu.BackendType, vendor uint32) bool {
 	return backend == wgpu.BackendTypeMetal || backend == wgpu.BackendTypeVulkan && vendor == vendorNVIDIA
 }
 
-// w4TiledFormFor is the tiled int4 kernel's form for an adapter that sums in the single-row kernel's order: the fastest one
-// measured there. An adapter nobody has timed gets the integer dot and the stack. The choice changes speed only: every form
-// gives the same bits (TestW4Multi_matchesSingleRow).
-func w4TiledFormFor(backend wgpu.BackendType, vendor uint32, packedDot bool) wgsl.W4TiledForm {
+// w4TiledFormFor is the tiled int4 kernel's form for an adapter: the fastest one measured there. An adapter nobody has timed
+// gets the integer dot and the stack. inOrder is the adapter's order of summation (w4InOrderFor); the rest of the choice
+// changes speed only (TestW4Multi_matchesSingleRow, TestW4InOrder).
+func w4TiledFormFor(backend wgpu.BackendType, vendor uint32, packedDot, inOrder bool) wgsl.W4TiledForm {
+	var f wgsl.W4TiledForm
 	switch {
 	case backend == wgpu.BackendTypeMetal:
-		return wgsl.W4TiledForm{Dot: wgsl.W4DotFloat}
+		f.Dot = wgsl.W4DotHalf
+	case vendor == vendorIntel && inOrder:
+		f.Dot = wgsl.W4DotHalf
 	case vendor == vendorIntel:
-		return wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tree: wgsl.W4TreeNamed}
+		f = wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tree: wgsl.W4TreeNamed}
 	case packedDot:
-		return wgsl.W4TiledForm{Dot: wgsl.W4DotPacked}
+		f.Dot = wgsl.W4DotPacked
 	}
-	return wgsl.W4TiledForm{}
+	if inOrder {
+		f.Tree = wgsl.W4InOrder
+	}
+	return f
 }
 
 // w4MultiSource is kind's shader for this context's adapter.
@@ -86,10 +92,7 @@ func (c *Context) w4MultiSource(kind W4MultiKind) (code, label string) {
 		}
 		return wgsl.GemmRowsW4A8ShaderWGSL, "gemmRowsW4A8"
 	}
-	f := w4TiledFormFor(c.info.BackendType, c.info.VendorId, c.hasDP4A)
-	if c.w4InOrder {
-		f.Tree = wgsl.W4InOrder
-	}
+	f := w4TiledFormFor(c.info.BackendType, c.info.VendorId, c.hasDP4A, c.w4InOrder)
 	return wgsl.MatmulTiledW4A8(f), "matmulTiledW4A8-" + f.String()
 }
 

@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -51,6 +52,9 @@ type harness struct {
 	after func(s settings) string
 	// smallModel names the agent's small-model setting that points at the server's fast alias, "" when the agent has none.
 	smallModel string
+	// format is "json" or "toml", and sharedContainers names top-level JSON objects whose sibling keys belong to the user.
+	format           string
+	sharedContainers map[string]bool
 }
 
 // claudeCodeModelSlots is every variable Claude Code reads a model name from, as its documentation lists them
@@ -64,10 +68,18 @@ var claudeCodeModelSlots = []string{
 	"CLAUDE_CODE_SUBAGENT_MODEL", "ANTHROPIC_SMALL_FAST_MODEL",
 }
 
+var codexTopKeys = []string{"model", "model_provider", "model_context_window", "model_auto_compact_token_limit"}
+
 var harnesses = map[string]harness{
 	"claude-code": {
 		Name: "Claude Code", FirstRequest: 20199, Version: "2.1.296", smallModel: "small/fast model",
-		path: func(home, _ string, _ bool) string { return filepath.Join(home, ".claude", "settings.json") },
+		format: "json", sharedContainers: map[string]bool{"env": true},
+		path: func(home, dir string, global bool) string {
+			if global {
+				return filepath.Join(home, ".claude", "settings.json")
+			}
+			return filepath.Join(dir, ".claude", "settings.local.json")
+		},
 		patch: func(old []byte, s settings) ([]byte, error) {
 			return patchJSON(old, func(o *object) error {
 				env, err := o.get("env")
@@ -103,10 +115,13 @@ var harnesses = map[string]harness{
 				return nil
 			})
 		},
-		after: func(settings) string { return "run: claude" },
+		after: func(s settings) string {
+			return "run: claude   (or for a small window: ANTHROPIC_BASE_URL=" + s.URL + " ANTHROPIC_API_KEY=" + s.Key + " ANTHROPIC_MODEL=" + s.Model + " claude --bare)"
+		},
 	},
 	"opencode": {
 		Name: "opencode", FirstRequest: 7165, Version: "1.19.0", smallModel: "small_model",
+		format: "json", sharedContainers: map[string]bool{"provider": true},
 		path: func(home, dir string, global bool) string {
 			if global {
 				return filepath.Join(home, ".config", "opencode", "opencode.json")
@@ -145,6 +160,7 @@ var harnesses = map[string]harness{
 		after: func(s settings) string { return "run: opencode -m goinfer/" + s.Model }},
 	"codex": {
 		Name: "Codex", FirstRequest: 5850, Version: "0.162.1",
+		format: "toml",
 		path: func(home, _ string, _ bool) string {
 			if ch := os.Getenv("CODEX_HOME"); ch != "" {
 				return filepath.Join(ch, "config.toml")
@@ -236,6 +252,9 @@ func probe(c *http.Client, url, key, model string) (settings, error) {
 		}
 	}
 	slices.Sort(ids)
+	if len(ids) == 0 {
+		return settings{}, errors.New("the server has no generative model loaded (load one in the web UI or start goinfer-serve with -model)")
+	}
 	if model == "" {
 		if len(ids) != 1 {
 			return settings{}, fmt.Errorf("the server serves %d generative models (%s); choose one with -model", len(ids), strings.Join(ids, ", "))
@@ -256,22 +275,66 @@ func probe(c *http.Client, url, key, model string) (settings, error) {
 	return settings{}, fmt.Errorf("the server does not serve a generative model named %q (it serves: %s)", model, strings.Join(ids, ", "))
 }
 
-// restoreRecord is what -write leaves beside a patched file so -undo can put it back: whether the file existed, and
-// the hash of what -write left, so an edit made since is noticed.
+// restoreRecord stores what -write touched under os.UserCacheDir()/goinfer/connect/ so -undo can restore an unchanged
+// file byte for byte or undo only connect's keys when unrelated settings were edited afterward.
 type restoreRecord struct {
-	Path    string `json:"path"`
-	Existed bool   `json:"existed"`
-	Written string `json:"written_sha256"`
-	When    string `json:"when"`
+	Path    string      `json:"path"`
+	Existed bool        `json:"existed"`
+	Written string      `json:"written_sha256"`
+	When    string      `json:"when"`
+	Format  string      `json:"format,omitempty"`
+	Changes []keyChange `json:"changes,omitempty"`
 }
 
-func backupPath(p string) string { return p + ".goinfer-backup" }
-func recordPath(p string) string { return p + ".goinfer-restore.json" }
+func legacyBackupPath(p string) string { return p + ".goinfer-backup" }
+func legacyRecordPath(p string) string { return p + ".goinfer-restore.json" }
+
+// canonicalTargetPath resolves symlinks on the deepest existing ancestor of p so the cache key matches before and after p is created.
+func canonicalTargetPath(p string) string {
+	abs, err := filepath.Abs(p)
+	if err != nil {
+		abs = filepath.Clean(p)
+	}
+	var tail []string
+	cur := abs
+	for {
+		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
+			for _, t := range slices.Backward(tail) {
+				resolved = filepath.Join(resolved, t)
+			}
+			return resolved
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return abs
+		}
+		tail = append(tail, filepath.Base(cur))
+		cur = parent
+	}
+}
+
+func cacheStorePaths(p string) (recFile, bakFile string, err error) {
+	base, err := os.UserCacheDir()
+	if err != nil {
+		return "", "", err
+	}
+	dir := filepath.Join(base, "goinfer", "connect")
+	key := sum([]byte(canonicalTargetPath(p)))
+	return filepath.Join(dir, key+".json"), filepath.Join(dir, key+".backup"), nil
+}
 
 func sum(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
 
-// write patches path with h's settings. The first write saves the original bytes; a later one keeps that first backup,
-// so -undo always returns to the file as it was before goinfer touched it.
+func computeChanges(h harness, old, next []byte) ([]keyChange, error) {
+	if h.format == "toml" {
+		return diffTOML(string(old), string(next), codexTopKeys, "model_providers.goinfer"), nil
+	}
+	return diffJSON(old, next, h.sharedContainers)
+}
+
+// write patches path with h's settings. Restore metadata and the first pre-connect backup live under
+// os.UserCacheDir()/goinfer/connect/ so project directories stay clean; a subsequent -write keeps the original
+// baseline for every key connect touched.
 func write(h harness, path string, s settings) error {
 	old, err := os.ReadFile(path)
 	existed := err == nil
@@ -282,42 +345,94 @@ func write(h harness, path string, s settings) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", path, err)
 	}
+	changes, err := computeChanges(h, old, next)
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	if _, err := os.Stat(recordPath(path)); os.IsNotExist(err) {
+	recFile, bakFile, err := cacheStorePaths(path)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(recFile), 0o700); err != nil {
+		return err
+	}
+	prev, prevBak, hasPrev, rerr := findRecord(path)
+	if rerr != nil && !os.IsNotExist(rerr) {
+		return rerr
+	}
+	if !hasPrev {
 		if existed {
-			if err := os.WriteFile(backupPath(path), old, 0o600); err != nil {
+			if err := os.WriteFile(bakFile, old, 0o600); err != nil {
 				return err
 			}
 		}
-	} else if err != nil {
-		return err
-	} else if prev, rerr := readRecord(path); rerr == nil {
+	} else {
 		existed = prev.Existed
+		changes = mergeKeyChanges(prev.Changes, changes)
+		if prevBak != bakFile && existed {
+			if orig, berr := os.ReadFile(prevBak); berr == nil {
+				if err := os.WriteFile(bakFile, orig, 0o600); err != nil {
+					return err
+				}
+			}
+		}
+		_ = os.Remove(legacyBackupPath(path))
+		_ = os.Remove(legacyRecordPath(path))
 	}
-	rec, _ := json.MarshalIndent(restoreRecord{Path: path, Existed: existed, Written: sum(next), When: time.Now().UTC().Format(time.RFC3339)}, "", "  ")
-	if err := os.WriteFile(recordPath(path), append(rec, '\n'), 0o600); err != nil {
+	rec, _ := json.MarshalIndent(restoreRecord{
+		Path:    canonicalTargetPath(path),
+		Existed: existed,
+		Written: sum(next),
+		When:    time.Now().UTC().Format(time.RFC3339),
+		Format:  h.format,
+		Changes: changes,
+	}, "", "  ")
+	if err := os.WriteFile(recFile, append(rec, '\n'), 0o600); err != nil {
 		return err
 	}
 	return os.WriteFile(path, next, 0o600)
 }
 
-func readRecord(path string) (restoreRecord, error) {
-	var rec restoreRecord
-	raw, err := os.ReadFile(recordPath(path))
-	if err != nil {
-		return rec, err
+func findRecord(path string) (rec restoreRecord, bakFile string, found bool, err error) {
+	if recFile, cBak, cerr := cacheStorePaths(path); cerr == nil {
+		if raw, rerr := os.ReadFile(recFile); rerr == nil {
+			return rec, cBak, true, json.Unmarshal(raw, &rec)
+		} else if !os.IsNotExist(rerr) {
+			return rec, "", false, rerr
+		}
 	}
-	return rec, json.Unmarshal(raw, &rec)
+	raw, lerr := os.ReadFile(legacyRecordPath(path))
+	if lerr != nil {
+		return rec, "", false, lerr
+	}
+	return rec, legacyBackupPath(path), true, json.Unmarshal(raw, &rec)
 }
 
-// undo restores path to what it was before the first -write: its original bytes, or no file. It refuses when the
-// file has changed since goinfer wrote it, unless force.
+func cleanupRecordFiles(path string) error {
+	_ = os.Remove(legacyBackupPath(path))
+	legacyErr := os.Remove(legacyRecordPath(path))
+	if recFile, bakFile, err := cacheStorePaths(path); err == nil {
+		_ = os.Remove(bakFile)
+		if rerr := os.Remove(recFile); rerr == nil || !os.IsNotExist(rerr) {
+			return rerr
+		}
+	}
+	if legacyErr != nil && !os.IsNotExist(legacyErr) {
+		return legacyErr
+	}
+	return nil
+}
+
+// undo restores path: byte for byte when the file is untouched since connect -write, or key by key when unrelated
+// settings were edited afterward. Hand-edits to connect's own keys still require -force, and -force preserves
+// unrelated settings whenever the file remains parseable.
 func undo(path string, force bool) error {
-	rec, err := readRecord(path)
-	if os.IsNotExist(err) {
-		return fmt.Errorf("%s was not written by `connect -write` (no %s)", path, filepath.Base(recordPath(path)))
+	rec, bakFile, found, err := findRecord(path)
+	if !found && os.IsNotExist(err) {
+		return fmt.Errorf("%s was not written by `connect -write`", path)
 	}
 	if err != nil {
 		return err
@@ -326,30 +441,72 @@ func undo(path string, force bool) error {
 	if err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	if !force && sum(cur) != rec.Written {
-		return fmt.Errorf("%s has changed since `connect -write`; -undo would discard that change (-force restores anyway)", path)
+	if sum(cur) == rec.Written {
+		if err := restoreRawBackup(path, bakFile, rec.Existed); err != nil {
+			return err
+		}
+		return cleanupRecordFiles(path)
 	}
-	if rec.Existed {
-		orig, err := os.ReadFile(backupPath(path))
+	if len(rec.Changes) == 0 {
+		if !force {
+			return changedSinceErr(path)
+		}
+		if err := restoreRawBackup(path, bakFile, rec.Existed); err != nil {
+			return err
+		}
+		return cleanupRecordFiles(path)
+	}
+	var (
+		restored   []byte
+		deleteFile bool
+		fallback   bool
+		uerr       error
+	)
+	if rec.Format == "toml" {
+		restored, deleteFile, fallback, uerr = undoTOML(string(cur), path, rec, force)
+	} else {
+		restored, deleteFile, fallback, uerr = undoJSON(cur, path, rec, force)
+	}
+	if uerr != nil {
+		return uerr
+	}
+	switch {
+	case fallback:
+		if err := restoreRawBackup(path, bakFile, rec.Existed); err != nil {
+			return err
+		}
+	case deleteFile:
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	default:
+		if err := os.WriteFile(path, restored, 0o600); err != nil {
+			return err
+		}
+	}
+	return cleanupRecordFiles(path)
+}
+
+func restoreRawBackup(path, bakFile string, existed bool) error {
+	if existed {
+		orig, err := os.ReadFile(bakFile)
 		if err != nil {
 			return fmt.Errorf("the backup is missing: %w", err)
 		}
-		if err := os.WriteFile(path, orig, 0o600); err != nil {
-			return err
-		}
-	} else if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return os.WriteFile(path, orig, 0o600)
+	}
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	_ = os.Remove(backupPath(path))
-	return os.Remove(recordPath(path))
+	return nil
 }
 
 const usage = `%[1]s connect — write a coding agent's configuration for a running goinfer server
 
-  %[1]s connect <agent> [url]      agent: %[2]s; url default http://127.0.0.1:8080
+  %[1]s connect [flags] <agent> [url]      agent: %[2]s; url default http://127.0.0.1:8080
 
 Prints the configuration, with the context window the server serves. -write patches the agent's own
-file in place, keeping its other settings, and leaves a backup; -undo restores that file byte for byte.
+file in place, keeping its other settings; -undo restores or removes only the settings connect wrote.
 It never starts the agent.
 
 `
@@ -361,27 +518,19 @@ func Run(args []string, self string, out io.Writer) int {
 	fs.SetOutput(out)
 	fs.Usage = func() { fmt.Fprintf(out, usage, self, strings.Join(names, ", ")); fs.PrintDefaults() }
 	model := fs.String("model", "", "served model id (default: the only generative model the server serves)")
-	apiKey := fs.String("api-key", "", "bearer token, if the server was started with -api-key")
+	apiKey := fs.String("api-key", os.Getenv("GOINFER_API_KEY"), "bearer token, if the server was started with -api-key (default: $GOINFER_API_KEY)")
 	doWrite := fs.Bool("write", false, "patch the agent's configuration file in place (default: print the configuration)")
 	doUndo := fs.Bool("undo", false, "restore the file -write patched to what it was before")
-	force := fs.Bool("force", false, "with -write: write although the agent's first request does not fit the window; with -undo: restore although the file changed since")
-	global := fs.Bool("global", false, "opencode: the per-user file (~/.config/opencode/opencode.json) instead of ./opencode.json")
+	force := fs.Bool("force", false, "with -write: write although the agent's first request does not fit the window; with -undo: restore although connect's settings changed since")
+	global := fs.Bool("global", false, "claude-code / opencode: patch the per-user file (~/.claude/settings.json, ~/.config/opencode/opencode.json) instead of the project-local one")
 	file := fs.String("file", "", "the configuration file to patch or restore, instead of the agent's usual one")
-	// The agent name comes first, flags after it, as in `connect codex -write`.
-	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
-		fs.Usage()
-		return 2
-	}
-	h, ok := harnesses[args[0]]
-	if !ok {
-		fmt.Fprintf(out, "connect: unknown agent %q (known: %s)\n", args[0], strings.Join(names, ", "))
-		return 2
-	}
-	// Flags may follow the URL (`connect codex http://… -write`): package flag stops at the first operand, and a
-	// -write or -undo left unparsed after it would silently print the configuration instead.
+	// Flags may appear before <agent>, between <agent> and [url], or after [url].
 	var operands []string
-	for rest := args[1:]; ; {
+	for rest := args; ; {
 		if err := fs.Parse(rest); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				return 0
+			}
 			return 2
 		}
 		if fs.NArg() == 0 {
@@ -390,13 +539,23 @@ func Run(args []string, self string, out io.Writer) int {
 		operands = append(operands, fs.Arg(0))
 		rest = fs.Args()[1:]
 	}
-	if len(operands) > 1 {
-		fmt.Fprintf(out, "connect: unexpected argument %q (one server URL at most)\n", operands[1])
+	if len(operands) == 0 {
+		fs.Usage()
+		return 2
+	}
+	agentName := operands[0]
+	h, ok := harnesses[agentName]
+	if !ok {
+		fmt.Fprintf(out, "connect: unknown agent %q (known: %s)\n", agentName, strings.Join(names, ", "))
+		return 2
+	}
+	if len(operands) > 2 {
+		fmt.Fprintf(out, "connect: unexpected argument %q (one server URL at most)\n", operands[2])
 		return 2
 	}
 	url := "http://127.0.0.1:8080"
-	if len(operands) > 0 {
-		url = operands[0]
+	if len(operands) == 2 {
+		url = operands[1]
 	}
 	if !strings.Contains(url, "://") {
 		url = "http://" + url
@@ -421,7 +580,7 @@ func Run(args []string, self string, out io.Writer) int {
 		fmt.Fprintf(out, "connect: %v\n", err)
 		return 1
 	}
-	return connect(out, args[0], h, path, s, *doWrite, *force)
+	return connect(out, agentName, h, path, s, *doWrite, *force)
 }
 
 // connect prints the configuration for s and, with doWrite, patches path. It refuses to write a configuration whose

@@ -138,6 +138,7 @@ func TestPatch_codexTOML(t *testing.T) {
 // -write then -undo leaves the file byte for byte as it was, for a file that existed and for one that did not; a second
 // -write keeps the first backup; -undo refuses a file changed since, unless forced.
 func TestWriteThenUndoIsByteIdentical(t *testing.T) {
+	isolateConnectCache(t)
 	for name, h := range harnesses {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -196,6 +197,7 @@ func TestWriteThenUndoIsByteIdentical(t *testing.T) {
 // Through Run against a server: the window is read from /v1/models, the configuration is printed without touching
 // the file, -write patches it, an agent whose first request does not fit is refused, and several models need -model.
 func TestRun(t *testing.T) {
+	isolateConnectCache(t)
 	models := `{"object":"list","data":[{"id":"coder","context_window":32768},{"id":"embed"}]}`
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/models" {
@@ -296,6 +298,7 @@ func TestFitAndOutputLimit(t *testing.T) {
 // model after -write, including over a stale value, so no alias, subagent or background request names a model the
 // server does not serve. The list is written out here rather than read from the code, so a slot dropped there fails here.
 func TestWrite_claudeCodeFillsEveryModelSlot(t *testing.T) {
+	isolateConnectCache(t)
 	path := filepath.Join(t.TempDir(), "settings.json")
 	if err := os.WriteFile(path, []byte(`{"env": {"ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5-5"}}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -333,6 +336,248 @@ func TestWrite_claudeCodeFillsEveryModelSlot(t *testing.T) {
 	t.Run("CLAUDE_CODE_SUBAGENT_MODEL_FORCE", func(t *testing.T) {
 		if v := got.Env["CLAUDE_CODE_SUBAGENT_MODEL_FORCE"]; v != "1" {
 			t.Errorf("env[CLAUDE_CODE_SUBAGENT_MODEL_FORCE] = %q, want \"1\"", v)
+		}
+	})
+}
+
+func isolateConnectCache(t *testing.T) string {
+	t.Helper()
+	tmp := t.TempDir()
+	cache := filepath.Join(tmp, "cache")
+	home := filepath.Join(tmp, "home")
+	t.Setenv("XDG_CACHE_HOME", cache)
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("LocalAppData", cache)
+	if got, err := os.UserHomeDir(); err != nil || got != home {
+		t.Fatalf("UserHomeDir() = %q (%v), want %q", got, err, home)
+	}
+	return home
+}
+
+// Default claude-code target is project-local ./.claude/settings.local.json; -global selects ~/.claude/settings.json.
+// Flags may precede <agent>, -h/--help exits 0, -api-key defaults to $GOINFER_API_KEY, and a 0-model server explains how to load one.
+func TestRun_claudeCodeLocalDefaultGlobalAndErgonomics(t *testing.T) {
+	home := isolateConnectCache(t)
+	proj := t.TempDir()
+	t.Chdir(proj)
+
+	models := `{"data":[{"id":"coder","context_window":32768}]}`
+	wantAuth := ""
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if wantAuth != "" && r.Header.Get("Authorization") != wantAuth {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(models))
+	}))
+	defer ts.Close()
+
+	run := func(args ...string) (int, string) {
+		var out bytes.Buffer
+		return Run(args, "goinfer-serve", &out), out.String()
+	}
+
+	for _, flagArg := range []string{"-h", "--help"} {
+		if rc, out := run(flagArg); rc != 0 || !strings.Contains(out, "goinfer-serve connect") {
+			t.Errorf("connect %s: rc=%d, want 0 with usage:\n%s", flagArg, rc, out)
+		}
+	}
+
+	// Flags before <agent>, defaulting to ./.claude/settings.local.json.
+	if rc, out := run("-write", "claude-code", ts.URL); rc != 0 {
+		t.Fatalf("connect -write claude-code: rc=%d\n%s", rc, out)
+	}
+	localFile := filepath.Join(proj, ".claude", "settings.local.json")
+	if _, err := os.Stat(localFile); err != nil {
+		t.Fatalf("expected project-local %s to be written: %v", localFile, err)
+	}
+	globalFile := filepath.Join(home, ".claude", "settings.json")
+	if _, err := os.Stat(globalFile); !os.IsNotExist(err) {
+		t.Errorf("global %s was written without -global", globalFile)
+	}
+	if rc, out := run("-undo", "claude-code"); rc != 0 {
+		t.Fatalf("connect -undo claude-code: rc=%d\n%s", rc, out)
+	}
+
+	// -global targets ~/.claude/settings.json.
+	if rc, out := run("claude-code", "-global", "-write", ts.URL); rc != 0 {
+		t.Fatalf("connect claude-code -global -write: rc=%d\n%s", rc, out)
+	}
+	if _, err := os.Stat(globalFile); err != nil {
+		t.Fatalf("expected global %s to be written with -global: %v", globalFile, err)
+	}
+	if rc, out := run("claude-code", "-global", "-undo"); rc != 0 {
+		t.Fatalf("connect claude-code -global -undo: rc=%d\n%s", rc, out)
+	}
+
+	// GOINFER_API_KEY defaults -api-key.
+	wantAuth = "Bearer env-secret"
+	t.Setenv("GOINFER_API_KEY", "env-secret")
+	if rc, out := run("opencode", ts.URL); rc != 0 || !strings.Contains(out, `"apiKey": "env-secret"`) {
+		t.Errorf("GOINFER_API_KEY default not used: rc=%d\n%s", rc, out)
+	}
+	wantAuth = ""
+
+	// Zero generative models loaded produces an actionable message without empty parens.
+	models = `{"data":[{"id":"embed-only"}]}`
+	rc, out := run("opencode", ts.URL)
+	const wantZeroMsg = "the server has no generative model loaded (load one in the web UI or start goinfer-serve with -model)"
+	if rc != 1 || !strings.Contains(out, wantZeroMsg) || strings.Contains(out, "()") {
+		t.Errorf("0-model error: rc=%d, got:\n%s\nwant substring %q", rc, out, wantZeroMsg)
+	}
+}
+
+// Restore records live under os.UserCacheDir()/goinfer/connect/ (leaving zero sibling .goinfer-* files in the target dir),
+// key-scoped -undo preserves unrelated edits made after connect -write, hand-editing connect's own keys still requires -force
+// (and -force still preserves unrelated keys), and legacy sibling .goinfer-restore.json records still undo cleanly.
+func TestWriteAndUndo_keyScopedAndCacheStored(t *testing.T) {
+	isolateConnectCache(t)
+
+	t.Run("claude-code preserves unrelated edits", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, ".claude", "settings.local.json")
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(`{"theme":"dark","env":{"EDITOR":"vi","ANTHROPIC_MODEL":"prev"}}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := write(harnesses["claude-code"], path, fastSettings); err != nil {
+			t.Fatal(err)
+		}
+		if left, _ := filepath.Glob(path + ".goinfer-*"); len(left) != 0 {
+			t.Fatalf("write left sibling backup/restore files in project dir: %v", left)
+		}
+		// User adds permissions and an extra env var after connect -write.
+		var edited map[string]any
+		raw, _ := os.ReadFile(path)
+		if err := json.Unmarshal(raw, &edited); err != nil {
+			t.Fatal(err)
+		}
+		edited["permissions"] = map[string]any{"allow": []string{"Read"}}
+		edited["env"].(map[string]any)["PAGER"] = "less"
+		b, _ := json.MarshalIndent(edited, "", "  ")
+		if err := os.WriteFile(path, append(b, '\n'), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := undo(path, false); err != nil {
+			t.Fatalf("undo after unrelated edit refused: %v", err)
+		}
+		afterRaw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var after struct {
+			Theme string            `json:"theme"`
+			Env   map[string]string `json:"env"`
+			Perm  struct {
+				Allow []string `json:"allow"`
+			} `json:"permissions"`
+		}
+		if err := json.Unmarshal(afterRaw, &after); err != nil {
+			t.Fatalf("after undo not valid JSON: %v\n%s", err, afterRaw)
+		}
+		if after.Theme != "dark" || len(after.Perm.Allow) != 1 || after.Perm.Allow[0] != "Read" {
+			t.Errorf("unrelated top-level edits lost:\n%s", afterRaw)
+		}
+		wantEnv := map[string]string{"EDITOR": "vi", "PAGER": "less", "ANTHROPIC_MODEL": "prev"}
+		if len(after.Env) != len(wantEnv) {
+			t.Errorf("env after undo = %v, want %v", after.Env, wantEnv)
+		}
+		for k, v := range wantEnv {
+			if after.Env[k] != v {
+				t.Errorf("env[%s] = %q, want %q", k, after.Env[k], v)
+			}
+		}
+	})
+
+	t.Run("opencode preserves unrelated providers and guards connect keys", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "opencode.json")
+		if err := write(harnesses["opencode"], path, fastSettings); err != nil {
+			t.Fatal(err)
+		}
+		if left, _ := filepath.Glob(path + ".goinfer-*"); len(left) != 0 {
+			t.Fatalf("write left sibling backup/restore files: %v", left)
+		}
+		// User adds their own setting and edits connect's own small_model.
+		var doc map[string]any
+		raw, _ := os.ReadFile(path)
+		_ = json.Unmarshal(raw, &doc)
+		doc["theme"] = "solarized"
+		doc["small_model"] = "other/custom"
+		b, _ := json.MarshalIndent(doc, "", "  ")
+		_ = os.WriteFile(path, append(b, '\n'), 0o600)
+
+		if err := undo(path, false); err == nil || !strings.Contains(err.Error(), "changed since") {
+			t.Fatalf("undo when connect's own small_model changed: got %v, want refusal", err)
+		}
+		if err := undo(path, true); err != nil {
+			t.Fatalf("undo -force failed: %v", err)
+		}
+		afterRaw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("file should remain because user added theme: %v", err)
+		}
+		var after map[string]any
+		if err := json.Unmarshal(afterRaw, &after); err != nil {
+			t.Fatal(err)
+		}
+		if after["theme"] != "solarized" || after["provider"] != nil || after["small_model"] != nil {
+			t.Errorf("after forced key-scoped undo = %v, want only theme=solarized", after)
+		}
+	})
+
+	t.Run("codex preserves unrelated TOML edits", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "config.toml")
+		orig := "# header\nmodel = \"gpt-5\"\napproval_policy = \"on-request\"\n"
+		if err := os.WriteFile(path, []byte(orig), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := write(harnesses["codex"], path, testSettings); err != nil {
+			t.Fatal(err)
+		}
+		cur, _ := os.ReadFile(path)
+		edited := string(cur) + "\n[mcp_servers.git]\ncommand = \"git-mcp\"\n"
+		if err := os.WriteFile(path, []byte(edited), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := undo(path, false); err != nil {
+			t.Fatalf("codex undo after adding mcp_servers table failed: %v", err)
+		}
+		afterRaw, _ := os.ReadFile(path)
+		after := string(afterRaw)
+		if !strings.Contains(after, `model = "gpt-5"`) || !strings.Contains(after, `[mcp_servers.git]`) || strings.Contains(after, `[model_providers.goinfer]`) || strings.Contains(after, `model_provider =`) {
+			t.Errorf("codex TOML after key-scoped undo:\n%s", after)
+		}
+	})
+
+	t.Run("legacy sibling restore record is still honored and cleaned up", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "opencode.json")
+		orig := []byte("{\"theme\":\"legacy\"}\n")
+		patched := []byte("{\"theme\":\"legacy\",\"small_model\":\"goinfer/coder-fast\"}\n")
+		if err := os.WriteFile(path, patched, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path+".goinfer-backup", orig, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		rec, _ := json.Marshal(restoreRecord{Path: path, Existed: true, Written: sum(patched), When: "2026-10-01T00:00:00Z"})
+		if err := os.WriteFile(path+".goinfer-restore.json", rec, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := undo(path, false); err != nil {
+			t.Fatalf("legacy undo failed: %v", err)
+		}
+		if got, _ := os.ReadFile(path); !bytes.Equal(got, orig) {
+			t.Errorf("legacy undo got %q, want %q", got, orig)
+		}
+		if left, _ := filepath.Glob(path + ".goinfer-*"); len(left) != 0 {
+			t.Errorf("legacy undo left %v", left)
 		}
 	})
 }

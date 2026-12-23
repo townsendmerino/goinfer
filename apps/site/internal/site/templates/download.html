@@ -25,24 +25,33 @@
 
 <section aria-labelledby="use-h">
   <div class="s-head"><div><h2 class="s" id="use-h">Run it, and check it</h2></div></div>
-  {{with $d.Sample}}<div class="dlcode"><pre>chmod +x {{.Shell}}
+  {{with $d.Sample}}<div class="dlcode"><pre>curl -fsSL -o {{.Shell}} {{.URL}}
+chmod +x {{.Shell}}
 ./{{.Shell}}</pre></div>{{end}}
-  <p class="prose">The same commands work for the server and the runtime. To bring your own model, give the runtime a GGUF with <code>--model</code>, or let it fetch one: <code>./goinfer-chat-&lt;os&gt;-&lt;arch&gt; pull qwen2.5-coder-0.5b</code>. To check a download against the release's own list:</p>
-  {{with $d.Sample}}<div class="dlcode"><pre>grep {{.Shell}} checksums.txt | shasum -a 256 -c</pre></div>{{end}}
-  <p class="s-sub">Every binary's sha256 is in <a href="{{range $d.Others}}{{if eq .Name "checksums.txt"}}{{.URL}}{{end}}{{end}}">checksums.txt</a>. Other files on the release: {{range $i, $o := $d.Others}}{{if ne $o.Name "checksums.txt"}}<a href="{{$o.URL}}">{{$o.Name}}</a> {{end}}{{end}}.</p>
+  <p class="prose">The same commands work for the server and the runtime. On macOS the binaries are unsigned: downloading with <code>curl</code> as above avoids browser quarantine, whereas a file downloaded in a browser needs <code>xattr -d com.apple.quarantine ./{{with $d.Sample}}{{.Shell}}{{else}}goinfer-serve-darwin-arm64{{end}}</code> after checking its sha256. To bring your own model, give the runtime a GGUF with <code>--model</code>, or let it fetch one: <code>./goinfer-chat-&lt;os&gt;-&lt;arch&gt; pull qwen2.5-coder-0.5b</code>. To check a download against the release&#39;s own list:</p>
+  {{with $d.Sample}}<div class="dlcode"><pre>grep {{.Shell}} checksums.txt | shasum -a 256 -c
+gh attestation verify {{.Shell}} --repo townsendmerino/goinfer</pre></div>{{end}}
+  <p class="s-sub">Every static binary&#39;s sha256 is in <a href="{{range $d.Others}}{{if eq .Name "checksums.txt"}}{{.URL}}{{end}}{{end}}">checksums.txt</a>{{range $d.Others}}{{if eq .Name "checksums-webgpu.txt"}}, and the WebGPU binaries&#39; in <a href="{{.URL}}">checksums-webgpu.txt</a>{{end}}{{end}}. Other files on the release: {{range $i, $o := $d.Others}}{{if and (ne $o.Name "checksums.txt") (ne $o.Name "checksums-webgpu.txt")}}<a href="{{$o.URL}}">{{$o.Name}}</a> {{end}}{{end}}.</p>
 </section>
 {{end}}
+
+<section aria-labelledby="oci-h">
+  <div class="s-head"><div><h2 class="s" id="oci-h">Or run the container image</h2></div></div>
+  <div class="dlcode"><pre>docker run -d --name goinfer -p 127.0.0.1:8080:8080 -e GOINFER_API_KEY=change-me -v goinfer-models:/models \
+  ghcr.io/townsendmerino/goinfer</pre></div>
+  <p class="prose">Published for Linux on amd64 and arm64 (CPU server and <code>goinfer-chat</code>). With no extra flags it starts the local web UI at <code>http://127.0.0.1:8080</code> so you can search, pull and load models in the browser; pass <code>-model hf:…</code> after the image name to serve a model straight away. Details in <a href="/docs/server/#running-in-a-container">the server reference</a>.</p>
+</section>
 
 <section aria-labelledby="hw-h">
   <div class="s-head"><div><h2 class="s" id="hw-h">What it has been run on</h2></div></div>
   <p class="prose">goinfer is built, measured and checked on {{range $i, $m := .M.Machines}}{{if $i}}{{if eq (len (slice $.M.Machines $i)) 1}}, and {{else}}, {{end}}{{end}}{{$m.Label}}{{end}}. Every speed on this site came from one of those, and does not carry over to other hardware. Other machines, other GPU generations and other operating systems have mostly not been run by us, and what is and is not listed as having run is in <a href="{{cfg.GitHubURL}}/blob/main/docs/hardware-matrix.md#verified-on-what-has-actually-run">the generated hardware matrix</a>.</p>
-  <p class="prose">What stands between you and a wrong answer on a machine we have not seen is a check goinfer runs on your machine at start: it runs the compute kernels it is about to use against a reference on a small fixed input, and if one disagrees it steps down to a slower path, or declines that backend, rather than giving wrong numbers. Today that covers the CPU kernels, CUDA, WebGPU on a real GPU (not on a software renderer), and Metal; each GPU backend's margins were measured on one device so far, so a healthy GPU of another kind could be declined to the slower path. <code>-no-selftest</code> turns it off, and <code>goinfer-serve check --hardware</code> (or <code>goinfer-chat check --hardware</code>) prints what it found on yours, with nothing sent anywhere.</p>
+  <p class="prose">What stands between you and a wrong answer on a machine we have not seen is a check goinfer runs on your machine at start: it runs the compute kernels it is about to use against a reference on a small fixed input, and if one disagrees it steps down to a slower path, or declines that backend, rather than giving wrong numbers. Today that covers the CPU kernels, CUDA, WebGPU on a real GPU (not on a software renderer), and Metal; each GPU backend&#39;s margins were measured on a few devices so far (WebGPU&#39;s on an RTX 2070 SUPER, an M1 Pro and an Intel Iris Plus 645; AMD and DX12 have not been run), so a healthy GPU of another kind could be declined to the slower path. <code>-no-selftest</code> turns it off, and <code>goinfer-serve check --hardware</code> (or <code>goinfer-chat check --hardware</code>) prints what it found on yours, with nothing sent anywhere.</p>
   <p class="prose">If something is wrong on your hardware, <a href="{{cfg.GitHubURL}}/issues/new?template=bug.yml">a bug report</a> with that output is the most useful thing you can send.</p>
 </section>
 
 <section aria-labelledby="lib-h">
   <div class="s-head"><div><h2 class="s" id="lib-h">As a Go library</h2></div></div>
-  <div class="dlcode"><pre>go get github.com/townsendmerino/goinfer/decoder@latest github.com/townsendmerino/goinfer/tokenizer@latest</pre></div>
-  <p class="prose">Run it from inside your own module, and name a package you import: the root <code>goinfer</code> package holds documentation only, so naming an imported package fetches the module and its <code>go.sum</code> entries in one step (covering <code>infer</code>, <code>chat</code>, <code>constrain</code> and <code>server</code> too). Package <code>infer</code> opens a model with <code>decoder.DefaultOptions()</code>, its tokenizer and its chat template in one call and fills in a Go struct with <code>infer.GenerateStruct</code>. The engine has no cgo on the default build and needs Go 1.27 or newer; <a href="/docs/use-from-go/">Use it from Go</a> walks through complete tested programs at both levels.</p>
+  <div class="dlcode"><pre>go get github.com/townsendmerino/goinfer/infer@latest</pre></div>
+  <p class="prose">Run it from inside your own module, and name a package you import: the root <code>goinfer</code> package holds documentation only, so naming <code>infer</code> fetches the module and its <code>go.sum</code> entries in one step (covering <code>decoder</code>, <code>tokenizer</code>, <code>chat</code>, <code>constrain</code> and <code>server</code> too). Package <code>infer</code> opens a model with <code>decoder.DefaultOptions()</code>, its tokenizer and its chat template in one call and fills in a Go struct with <code>infer.GenerateStruct</code>. The engine has no cgo on the default build and needs Go 1.27 or newer; <a href="/docs/use-from-go/">Use it from Go</a> walks through complete tested programs at both levels.</p>
 </section>
 {{template "foot" .}}

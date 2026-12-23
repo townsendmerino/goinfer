@@ -26,7 +26,7 @@ python3 -m http.server -d _site 8765                  # look at it
 | `site/different/*.md` | the "What's different" writeups (below) |
 | `site/data/docs.json` | which repo documents are rendered under `/docs/`; their relative links are rewritten to docs pages or to GitHub |
 | `docs/book/` | the book's chapter titles, for Home (the book itself is built by Jekyll into `/book/` by the workflow) |
-| the release data (a generated file next to the other data, not committed) | `scripts/site_release_data.py` writes the release's tag, assets, sizes and checksums for the Download page. A build without it says so on that page |
+| the release data (a generated file next to the other data, not committed) | `go run ./cmd/repotool site-release-data` writes the release's tag, assets, sizes and checksums (`checksums.txt` and `checksums-webgpu.txt`) for the Download page. A build without it says so on that page |
 
 ## The gates
 

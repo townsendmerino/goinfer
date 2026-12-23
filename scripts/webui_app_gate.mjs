@@ -125,6 +125,7 @@ const prelude = String.raw`
   if (!window.__titleWrapped) {
     window.__titleWrapped = true;
     window.__titleBodies = [];
+    window.__titleHeaders = [];
     window.__titleReply = { content: "Gate title" };
     let inner = window.fetch;
     // W27: text replies go through the jobs API. This emulates it over whatever stub a phase installed: the
@@ -155,6 +156,7 @@ const prelude = String.raw`
       let b = null; try { b = opts && opts.body ? JSON.parse(opts.body) : null; } catch {}
       if (url === "/v1/chat/completions" && b && b.stream !== true) {
         window.__titleBodies.push(b);
+        window.__titleHeaders.push((opts && opts.headers) || {});
         const t = window.__titleReply;
         if (t.hang) await new Promise((_, no) => opts?.signal?.addEventListener("abort", () => { window.__titleAborts = (window.__titleAborts || 0) + 1; no(new DOMException("aborted", "AbortError")); }));
         if (t.delay) await wait(t.delay);
@@ -1129,24 +1131,25 @@ const W10_PRELUDE = String.raw`
 const phase18 = phase(W10_PRELUDE + String.raw`
   $("sampling-reset").click();
   $("newchat").click();
-  check("W10 defaults: temperature 0.7, max 512, the rest blank, nothing marked changed", $("temp").value === "0.7" && $("max").value === "512" && ["top-p", "top-k", "seed", "freq-pen", "pres-pen", "stop"].every(id => $(id).value === "") && $("sampling-state").textContent === "", $("sampling-state").textContent);
+  check("W10 defaults: temperature blank (model default), max 2048, the rest blank, nothing marked changed", $("temp").value === "" && $("temp").placeholder === "model default" && $("max").value === "2048" && ["top-p", "top-k", "seed", "freq-pen", "pres-pen", "stop"].every(id => $(id).value === "") && $("sampling-state").textContent === "", $("sampling-state").textContent);
   await turn("defaults", "ok");
-  check("W10 with defaults, only temperature and max_tokens are sent", sentSampling() === JSON.stringify({ temperature: 0.7, max_tokens: 512 }), sentSampling());
+  check("W10 with defaults, blank temperature is omitted and max_tokens 2048 is sent", sentSampling() === JSON.stringify({ max_tokens: 2048 }), sentSampling());
 
+  setField("temp", "0.7");
   setField("top-p", "0.9"); setField("top-k", "40"); setField("seed", "42");
   setField("freq-pen", "0.5"); setField("pres-pen", "-0.5");
   setField("stop", "###\n\\n\n\nEND");
-  check("W10 the summary counts what changed", $("sampling-state").textContent === "· 6 changed", $("sampling-state").textContent);
+  check("W10 the summary counts what changed", $("sampling-state").textContent === "· 7 changed", $("sampling-state").textContent);
   await turn("all set", "ok");
-  check("W10 every set field is sent, as numbers, stop as a list with \\n unescaped and blank lines dropped", sentSampling() === JSON.stringify({ temperature: 0.7, max_tokens: 512, top_p: 0.9, top_k: 40, seed: 42, frequency_penalty: 0.5, presence_penalty: -0.5, stop: ["###", "\n", "END"] }), sentSampling());
+  check("W10 every set field is sent, as numbers, stop as a list with \\n unescaped and blank lines dropped", sentSampling() === JSON.stringify({ temperature: 0.7, max_tokens: 2048, top_p: 0.9, top_k: 40, seed: 42, frequency_penalty: 0.5, presence_penalty: -0.5, stop: ["###", "\n", "END"] }), sentSampling());
   await until(() => window.__titleBodies.length > 0);
   const tb = window.__titleBodies.at(-1);
   check("W10 the background title request keeps its own settings", tb && tb.temperature === 0 && tb.max_tokens === 24 && !KEYS.some(k => k in tb), JSON.stringify(tb)?.slice(0, 160));
 
-  setField("top-k", ""); setField("stop", "");
-  await turn("two cleared", "ok");
+  setField("temp", ""); setField("top-k", ""); setField("stop", "");
+  await turn("three cleared", "ok");
   const sb = JSON.parse(sentSampling());
-  check("W10 a cleared field is not sent at all", !("top_k" in sb) && !("stop" in sb) && sb.seed === 42, sentSampling());
+  check("W10 a cleared optional field (including temperature) is not sent at all", !("temperature" in sb) && !("top_k" in sb) && !("stop" in sb) && sb.seed === 42, sentSampling());
 
   // ---- invalid values: refused before anything changes ----
   for (const [id, v, msg] of [
@@ -1157,7 +1160,7 @@ const phase18 = phase(W10_PRELUDE + String.raw`
     ["seed", "99999999999999999999", "Seed must be a whole number"],
     ["freq-pen", "3", "Frequency penalty must be a number from -2 to 2"],
     ["pres-pen", "-2.01", "Presence penalty must be a number from -2 to 2"],
-    ["temp", "", "Temperature must be a number from 0 to 2"],
+    ["temp", "-0.1", "Temperature must be a number from 0 to 2"],
     ["temp", "2.5", "Temperature must be a number from 0 to 2"],
     ["max", "0", "Max tokens must be a whole number from 1 to 131072"],
   ]) {
@@ -1211,7 +1214,7 @@ const phase18 = phase(W10_PRELUDE + String.raw`
   $("seed").blur();
   setField("seed", "42");
   $("sampling-reset").click();
-  check("W10 Reset restores the defaults and forgets the saved settings", $("temp").value === "0.7" && $("top-p").value === "" && $("seed").value === "" && localStorage.getItem("goinfer.sampling.v1") === null && $("sampling-state").textContent === "", localStorage.getItem("goinfer.sampling.v1"));
+  check("W10 Reset restores the defaults and forgets the saved settings", $("temp").value === "" && $("max").value === "2048" && $("top-p").value === "" && $("seed").value === "" && localStorage.getItem("goinfer.sampling.v1") === null && $("sampling-state").textContent === "", localStorage.getItem("goinfer.sampling.v1"));
 
   // leave custom settings for the reload phase, plus one hostile stored value
   setField("temp", "0"); setField("top-k", "5"); setField("stop", "STOP");
@@ -1226,7 +1229,7 @@ const phase19 = phase(W10_PRELUDE + String.raw`
   check("W10 stored values that are not short strings fall back to defaults", $("seed").value === "" && $("freq-pen").value === "", JSON.stringify([$("seed").value, $("freq-pen").value.length]));
   $("newchat").click();
   await turn("after reload", "ok");
-  check("W10 the restored settings are what is sent", sentSampling() === JSON.stringify({ temperature: 0, max_tokens: 512, top_k: 5, stop: ["STOP"] }), sentSampling());
+  check("W10 the restored settings are what is sent", sentSampling() === JSON.stringify({ temperature: 0, max_tokens: 2048, top_k: 5, stop: ["STOP"] }), sentSampling());
   $("sampling-reset").click();
 `);
 
@@ -1285,7 +1288,7 @@ const phase19a = phase(SCHEMA_PRELUDE + String.raw`
   check("schema: a JSON Schema is sent as response_format json_schema, named, with the schema untouched",
     JSON.stringify(rf()) === JSON.stringify({ type: "json_schema", json_schema: { name: "response", schema: SCHEMA } }), JSON.stringify(rf()));
   const only = JSON.parse(sentSampling());
-  check("schema: the sampling fields are unchanged beside it", only.temperature === 0.7 && only.max_tokens === 512 && !("top_p" in only), sentSampling());
+  check("schema: the sampling fields are unchanged beside it", !("temperature" in only) && only.max_tokens === 2048 && !("top_p" in only), sentSampling());
   const blk = lastBot().querySelector(".md-code");
   check("schema: the reply is shown as a JSON code block", !!blk && blk.querySelector("pre code") && blk.querySelector(".md-lang")?.textContent === "json", lastBot().innerHTML.slice(0, 160));
   check("schema: the block keeps the reply's indentation", blk && blk.querySelector("pre code").textContent === "{\n    \"total\": 12.5\n}", blk && blk.querySelector("pre code").textContent);
@@ -2895,6 +2898,125 @@ const beaconVerdict = async () => {
   beacon.close();
 };
 
+const phase45 = phase(W27_PRELUDE + String.raw`
+  // ---- ARIA tablist / tab / tabpanel + ArrowRight / ArrowLeft ----
+  const nav = document.querySelector("header nav");
+  check("ARIA: header nav is a tablist and buttons/panes carry tab/tabpanel roles", nav.getAttribute("role") === "tablist" && ["chat", "models", "batch"].every(n => $("tab-" + n).getAttribute("role") === "tab" && $("tab-" + n).getAttribute("aria-controls") === "pane-" + n && $("pane-" + n).getAttribute("role") === "tabpanel" && $("pane-" + n).getAttribute("aria-labelledby") === "tab-" + n), nav.getAttribute("role"));
+  tab("chat");
+  $("tab-chat").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+  check("ARIA: ArrowRight on Chat tab activates Models tab with roving tabindex", !$("pane-models").hidden && $("tab-models").getAttribute("aria-selected") === "true" && $("tab-models").tabIndex === 0 && $("tab-chat").tabIndex === -1, $("tab-models").getAttribute("aria-selected"));
+  $("tab-models").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+  check("ARIA: ArrowLeft on Models tab returns to Chat tab", !$("pane-chat").hidden && $("tab-chat").getAttribute("aria-selected") === "true", $("tab-chat").getAttribute("aria-selected"));
+
+  // ---- Zero-model empty state + starter repo chips ----
+  window.fetch = async (url, opts) => {
+    if (url === "/v1/models") return new Response(JSON.stringify({ object: "list", data: [] }), { status: 200 });
+    if (url === "/web/models/list") { window.__chipListBody = JSON.parse(opts.body); return new Response(JSON.stringify({ repo: window.__chipListBody.repo, files: [] }), { status: 200 }); }
+    return new Response("{}", { status: 200 });
+  };
+  $("newchat").click();
+  await loadModels();
+  const emptyBtn = $("log").querySelector(".empty-state .empty-action");
+  check("empty state: 0 models renders an empty-state card in #log with 'Get or load a model →'", !!emptyBtn && /Get or load a model/.test(emptyBtn.textContent), $("log").textContent);
+  emptyBtn.click();
+  check("empty state: clicking 'Get or load a model →' switches to the Models tab", !$("pane-models").hidden && $("tab-models").getAttribute("aria-selected") === "true", $("pane-models").hidden);
+  const chips = [...document.querySelectorAll("#repo-chips button.repo-chip")];
+  check("starter chips: Models tab offers 2-3 one-click starter repo chips", chips.length >= 2 && chips.length <= 3, chips.length);
+  window.__chipListBody = null;
+  const vlChip = chips.find(c => c.dataset.kind === "safetensors") || chips[0];
+  vlChip.click();
+  await wait(30);
+  check("starter chips: clicking a chip populates #repo, sets #repo-kind, and lists immediately", $("repo").value === vlChip.dataset.repo && $("repo-kind").value === vlChip.dataset.kind && window.__chipListBody && window.__chipListBody.repo === vlChip.dataset.repo && window.__chipListBody.checkpoint === (vlChip.dataset.kind === "safetensors"), JSON.stringify(window.__chipListBody));
+
+  // ---- #repo / #repo-suggest keyboard (ArrowDown, ArrowUp, Enter) & focusout ----
+  let listedRepo = "";
+  window.fetch = async (url, opts) => {
+    if (url === "/web/models/search") return new Response(JSON.stringify({ repos: [{ repo: "first/repo-gguf", downloads: 10 }, { repo: "second/repo-gguf", downloads: 5 }] }), { status: 200 });
+    if (url === "/web/models/list") { listedRepo = JSON.parse(opts.body).repo; return new Response(JSON.stringify({ repo: listedRepo, files: [] }), { status: 200 }); }
+    return new Response("{}", { status: 200 });
+  };
+  $("repo-kind").value = "gguf";
+  $("repo").focus();
+  $("repo").value = "qwen2";
+  $("repo").dispatchEvent(new Event("input"));
+  await until(() => $("repo-suggest").children.length === 2);
+  $("repo").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+  $("repo").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+  check("repo keyboard: ArrowDown cycles active suggestion and sets aria-activedescendant", $("repo").getAttribute("aria-activedescendant") === "repo-opt-1" && $("repo-opt-1").getAttribute("aria-selected") === "true", $("repo").getAttribute("aria-activedescendant"));
+  $("repo").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
+  check("repo keyboard: ArrowUp moves active suggestion back", $("repo").getAttribute("aria-activedescendant") === "repo-opt-0", $("repo").getAttribute("aria-activedescendant"));
+  $("repo").dispatchEvent(new FocusEvent("focusout", { relatedTarget: $("repo-opt-0"), bubbles: true }));
+  await wait(20);
+  check("repo focusout: moving focus inside #repo-suggest does not close suggestions", !$("repo-suggest").hidden, $("repo-suggest").hidden);
+  listedRepo = "";
+  $("repo").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  await wait(30);
+  check("repo keyboard: Enter picks the highlighted suggestion and triggers list", $("repo").value === "first/repo-gguf" && listedRepo === "first/repo-gguf" && $("repo-suggest").hidden, listedRepo);
+  listedRepo = "";
+  $("repo").value = "manual/typed-repo";
+  $("repo").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  await wait(30);
+  check("repo keyboard: Enter with no open suggestion submits the typed repo", listedRepo === "manual/typed-repo", listedRepo);
+
+  // ---- Dormant badge in renderResidentModels + autoTitle fast_model / read-only / thinking off ----
+  window.fetch = async (url) => {
+    if (url === "/v1/models") return new Response(JSON.stringify({ object: "list", data: [{ id: "qwen", decode_path: "cuda-resident (int4)", quant: "int4", context_window: 32768, fast_model: "qwen-fast", dormant: true, resident_bytes: 0 }] }), { status: 200 });
+    return new Response("{}", { status: 200 });
+  };
+  await loadModels("qwen");
+  check("dormant badge: renderResidentModels renders 'dormant' when m.dormant === true", $("resident-list").querySelector(".resident-dormant")?.textContent === "dormant", $("resident-list").textContent);
+  check("empty state: loading a model clears the empty-state card from #log", !$("log").querySelector(".empty-state"), $("log").textContent);
+
+  tab("chat");
+  $("newchat").click();
+  window.__titleBodies.length = 0;
+  window.__titleHeaders.length = 0;
+  jobs[JOB] = { status: "running", events: realEvents };
+  await ask("hello fast title");
+  await until(() => window.__titleBodies.length === 1);
+  const fastTB = window.__titleBodies[0], fastTH = window.__titleHeaders[0];
+  check("autoTitle: targets cur.fast_model, disables thinking, and sends X-Goinfer-KV-Read-Only: 1", fastTB.model === "qwen-fast" && fastTB.chat_template_kwargs && fastTB.chat_template_kwargs.enable_thinking === false && fastTH["X-Goinfer-KV-Read-Only"] === "1", JSON.stringify({ body: fastTB, headers: fastTH }));
+
+  // ---- resumeJob preserves split reasoning_content ----
+  const THINK_JOB = "job_" + "c".repeat(32);
+  jobs[THINK_JOB] = { status: "done", result: { content: "42", reasoning_content: "6 times 7 is 42.", finish_reason: "stop" }, usage: { prompt_tokens: 10, completion_tokens: 12, total_tokens: 22 }, events: [] };
+  const thinkChatId = "thinkres1";
+  localStorage.setItem("goinfer.chat.v2." + thinkChatId, JSON.stringify({ v: 2, id: thinkChatId, title: "think", titled: "user", updated: Date.now(), running: true, messages: [{ role: "user", content: "6*7?" }, { role: "assistant", model: "qwen", content: "", state: "generating", job: THINK_JOB }] }));
+  openChat(thinkChatId);
+  await until(() => lastBotEl()?.querySelector("details.think"));
+  check("resumeJob: stitches result.reasoning_content into a folded <think> block above the answer", lastBotEl().querySelector("details.think .think-body")?.textContent.trim() === "6 times 7 is 42." && lastBotEl().querySelector(".think-answer")?.textContent.trim() === "42", lastBotEl()?.textContent);
+
+  // ---- Scroll-hijack prevention during streaming ----
+  $("newchat").click();
+  let releaseTail;
+  const tailGate = new Promise(r => { releaseTail = r; });
+  window.__jobsEmulator = async (url, opts) => {
+    const method = (opts && opts.method) || "GET";
+    if (url === "/v1/jobs" && method === "POST") return new Response(JSON.stringify({ id: JOB, status: "pending" }), { status: 202, headers: { "Content-Type": "application/json" } });
+    if (url === "/v1/jobs/" + JOB + "/events") {
+      return new Response(new ReadableStream({ async start(c) {
+        for (let i = 0; i < 450; i++) c.enqueue(enc.encode("data: " + JSON.stringify({ choices: [{ delta: { content: "line " + i + "\n" } }] }) + "\n\n"));
+        await wait(80);
+        await tailGate;
+        for (let i = 450; i < 550; i++) { c.enqueue(enc.encode("data: " + JSON.stringify({ choices: [{ delta: { content: "tail " + i + "\n" } }] }) + "\n\n")); await wait(2); }
+        c.enqueue(enc.encode("data: [DONE]\n\n"));
+        c.close();
+      } }), { status: 200, headers: { "Content-Type": "text/event-stream" } });
+    }
+    if (url === "/v1/jobs/" + JOB) return new Response(JSON.stringify({ id: JOB, model: "qwen", status: "running" }), { status: 200 });
+    return null;
+  };
+  $("prompt").value = "long stream";
+  const sRun = send();
+  await until(() => $("log").scrollHeight > $("log").clientHeight + 200);
+  await wait(40);   // let initial paint settle at bottom
+  $("log").scrollTop = 10;
+  await until(() => $("log").scrollTop < 60, 1500);
+  releaseTail();
+  await settle(sRun); await idle();
+  check("scroll hijack: scrolling up mid-stream is preserved while remaining tokens arrive and finish", $("log").scrollTop < 60 && $("log").scrollHeight - $("log").scrollTop - $("log").clientHeight > 150, $("log").scrollTop + " of " + $("log").scrollHeight);
+`);
+
 const all = [];
 const PHASES = [phase1, phase2, phase3, phase4, phase5, phase6, phase7, phase8, phase9, phase10, phase11, phase12, phase13, phase14, phase15, phase16, phase17, phase18, phase19, phase19a, phase19b, phase20, phase21, phase22, phase23, phase24,
   // headless Chrome's own default is a DARK preference — so the light phase must set light explicitly
@@ -2907,7 +3029,7 @@ const PHASES = [phase1, phase2, phase3, phase4, phase5, phase6, phase7, phase8, 
   async () => { await page.cdp("Emulation.setDeviceMetricsOverride", { width: 360, height: 740, deviceScaleFactor: 2, mobile: true }); },
   phase29,
   async () => { await page.cdp("Emulation.setDeviceMetricsOverride", { width: 1100, height: 900, deviceScaleFactor: 1, mobile: false }); },
-  phase30, phase31, phase32, phase33, phase34, phase35, phase36, phase37, phase38, phase39, phase40, phase41, phase42, phase43, phase44, beaconVerdict];
+  phase30, phase31, phase32, phase33, phase34, phase35, phase36, phase37, phase38, phase39, phase40, phase41, phase42, phase43, phase44, beaconVerdict, phase45];
 let n = 0;
 for (const prog of PHASES) {
   if (typeof prog === "function") { await prog(); continue; }   // a Node-side step between phases, not a phase

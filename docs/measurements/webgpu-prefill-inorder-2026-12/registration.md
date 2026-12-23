@@ -43,3 +43,14 @@ gate (`TestS12MRoPEFidelity`, October 2026) read the exact order. It is repeated
 that gate's rule as it stands in the test: agreement at most 2 points lower, KL at most 10% higher, one-sided alpha 0.05, hard flips under
 the pooled bound. The arms are the CPU's int4 image prefill uploaded, and the device's. If it fails, in-order sums do not become the
 default on NVIDIA until an image turn can keep the exact ones.
+
+## Addendum, 2026-12-23: Intel, before any reading there
+
+Intel adapters still sum in the decode kernel's order. The faster staged form of the tiled product
+(`backend/webgpu/internal/wgsl/gemm_w4_form.go:W4DotHalf`) is slower than the shipped one in that order and faster in index order, so
+Intel gains from it only with in-order sums. The gate is repeated for `in-order` on one Intel adapter (Iris Plus 645, Vulkan) with
+the same prompts, reference, bar, pilot and stopping rule. The candidate uses the staged form; every in-order form gives the same bits
+(`TestW4InOrder`).
+
+A pass goes to the maintainer as a possible default for Intel. A failure on hard flips or past a margin: Intel keeps its order. A
+failure on an interval bound only: ambiguous, parked.
