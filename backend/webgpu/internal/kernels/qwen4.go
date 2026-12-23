@@ -542,13 +542,13 @@ func (r *Qwen4Runner) readbackF32(src, rb *wgpu.Buffer, n int, p *q4Pass) ([]flo
 	if err := p.flush(); err != nil {
 		return nil, err
 	}
-	st := wgpu.MapAsyncStatus(0)
-	if err := rb.TryMapAsync(wgpu.MapModeRead, 0, nBytes, func(s wgpu.MapAsyncStatus) { st = s }); err != nil {
+	mapped, err := requestMap(rb, nBytes)
+	if err != nil {
 		return nil, fmt.Errorf("gpu(qwen4): readback MapAsync: %w", err)
 	}
 	r.c.device.Poll(true, nil)
-	if st != wgpu.MapAsyncStatusSuccess {
-		return nil, fmt.Errorf("gpu(qwen4): readback MapAsync status %v", st)
+	if err := mapped.wait(); err != nil {
+		return nil, fmt.Errorf("gpu(qwen4): readback MapAsync: %w", err)
 	}
 	raw := rb.GetMappedRange(0, uint(nBytes))
 	out := make([]float32, n)

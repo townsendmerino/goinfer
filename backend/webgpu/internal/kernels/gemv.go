@@ -199,10 +199,9 @@ func (c *Context) BatchGEMV(aq []int8, aScale float32, rms []DecodeWeight) ([][]
 	defer cmd.Release()
 	c.queue.Submit(cmd)
 
-	statuses := make([]wgpu.MapAsyncStatus, len(pops))
+	maps := make([]mapRead, len(pops))
 	for i := range pops {
-		idx := i
-		if err := pops[i].stag.TryMapAsync(wgpu.MapModeRead, 0, uint64(pops[i].n*4), func(s wgpu.MapAsyncStatus) { statuses[idx] = s }); err != nil {
+		if maps[i], err = requestMap(pops[i].stag, uint64(pops[i].n*4)); err != nil {
 			release()
 			return nil, fmt.Errorf("gpu: BatchGEMV map: %w", err)
 		}
@@ -210,9 +209,9 @@ func (c *Context) BatchGEMV(aq []int8, aScale float32, rms []DecodeWeight) ([][]
 	c.device.Poll(true, nil) // ONE sync for the whole batch
 	outs := make([][]float32, len(pops))
 	for i := range pops {
-		if statuses[i] != wgpu.MapAsyncStatusSuccess {
+		if err := maps[i].wait(); err != nil {
 			release()
-			return nil, fmt.Errorf("gpu: BatchGEMV map[%d] failed: %v", i, statuses[i])
+			return nil, fmt.Errorf("gpu: BatchGEMV map[%d] failed: %w", i, err)
 		}
 		out := make([]float32, pops[i].n)
 		copy(out, wgpu.FromBytes[float32](pops[i].stag.GetMappedRange(0, uint(pops[i].n*4))))
@@ -351,13 +350,13 @@ func (r *GEMVRunner) Run(aq []int8, aScale float32) ([]float32, error) {
 	}
 	defer cmd.Release()
 	c.queue.Submit(cmd)
-	status := wgpu.MapAsyncStatus(0)
-	if err := r.stag.TryMapAsync(wgpu.MapModeRead, 0, uint64(r.n*4), func(s wgpu.MapAsyncStatus) { status = s }); err != nil {
+	mapped, err := requestMap(r.stag, uint64(r.n*4))
+	if err != nil {
 		return nil, fmt.Errorf("gpu: GEMVRunner map: %w", err)
 	}
 	c.device.Poll(true, nil)
-	if status != wgpu.MapAsyncStatusSuccess {
-		return nil, fmt.Errorf("gpu: GEMVRunner map failed: %v", status)
+	if err := mapped.wait(); err != nil {
+		return nil, fmt.Errorf("gpu: GEMVRunner map failed: %w", err)
 	}
 	out := make([]float32, r.n)
 	copy(out, wgpu.FromBytes[float32](r.stag.GetMappedRange(0, uint(r.n*4))))
@@ -479,13 +478,13 @@ func (c *Context) MatmulW8A8GEMV(aq []int8, aScale float32, rm *ResidentW8A8) ([
 	}
 	defer cmd.Release()
 	c.queue.Submit(cmd)
-	status := wgpu.MapAsyncStatus(0)
-	if err := stage.TryMapAsync(wgpu.MapModeRead, 0, uint64(N*4), func(s wgpu.MapAsyncStatus) { status = s }); err != nil {
+	mapped, err := requestMap(stage, uint64(N*4))
+	if err != nil {
 		return nil, fmt.Errorf("gpu: GEMV map: %w", err)
 	}
 	c.device.Poll(true, nil)
-	if status != wgpu.MapAsyncStatusSuccess {
-		return nil, fmt.Errorf("gpu: GEMV map failed: %v", status)
+	if err := mapped.wait(); err != nil {
+		return nil, fmt.Errorf("gpu: GEMV map failed: %w", err)
 	}
 	out := make([]float32, N)
 	copy(out, wgpu.FromBytes[float32](stage.GetMappedRange(0, uint(N*4))))
