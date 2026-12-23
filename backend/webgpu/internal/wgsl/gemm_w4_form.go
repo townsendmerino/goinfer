@@ -11,11 +11,12 @@ type W4Dot int
 const (
 	W4DotUnpacked W4Dot = iota // four sign-extended lanes in integer ALU ops
 	W4DotPacked                // the dot4I8Packed builtin
-	// W4DotFloat stages both operands as pairs of f16 and uses dot() on f32, so a value is converted once a tile, not once a
-	// use. It is exact, not approximate: f16 holds every int8, and a group is 32 products of an int8 and a value in [-8, 7],
-	// so every partial sum is an integer of magnitude at most 32768, far below f32's 2^24. pack2x16float is core WGSL: the
-	// form needs no shader-f16.
+	// W4DotFloat unpacks to f32 and uses dot(). It is exact, not approximate: a group is 32 products of an int8 and a
+	// value in [-8, 7], so every partial sum is an integer of magnitude at most 32768, far below f32's 2^24.
 	W4DotFloat
+	// W4DotHalf is W4DotFloat with both operands staged as pairs of f16, so a value is converted once a tile, not once a use.
+	// f16 holds every int8. pack2x16float is core WGSL: the form needs no shader-f16.
+	W4DotHalf
 )
 
 // W4Tree is where the tiled int4 kernel keeps finished subtrees of a row's sum until their siblings are done.
@@ -35,59 +36,42 @@ const (
 type W4TiledForm struct {
 	Dot  W4Dot
 	Tree W4Tree
-	Tall bool // a thread computes an 8×4 block and a workgroup has 128 threads, not 4×4 and 256
-	Pair bool // two weight groups are staged between barriers, not one; for W4InOrder, whose groups follow each other
 }
 
 func (f W4TiledForm) String() string {
-	s := [...]string{"unpacked", "packed", "float"}[f.Dot] + "-" + [...]string{"stack", "named", "inorder"}[f.Tree]
-	if f.Tall {
-		s += "-tall"
+	return [...]string{"unpacked", "packed", "float", "half"}[f.Dot] + "-" + [...]string{"stack", "named", "inorder"}[f.Tree]
+}
+
+func w4Forms(trees ...W4Tree) []W4TiledForm {
+	var fs []W4TiledForm
+	for _, d := range []W4Dot{W4DotUnpacked, W4DotPacked, W4DotFloat, W4DotHalf} {
+		for _, t := range trees {
+			fs = append(fs, W4TiledForm{Dot: d, Tree: t})
+		}
 	}
-	if f.Pair {
-		s += "-pair"
-	}
-	return s
+	return fs
 }
 
 // W4TiledForms is every form that gives the single-row kernel's bits.
-func W4TiledForms() []W4TiledForm {
-	var fs []W4TiledForm
-	for _, d := range []W4Dot{W4DotUnpacked, W4DotPacked, W4DotFloat} {
-		for _, t := range []W4Tree{W4TreeStack, W4TreeNamed} {
-			fs = append(fs, W4TiledForm{Dot: d, Tree: t}, W4TiledForm{Dot: d, Tree: t, Tall: true})
-		}
-	}
-	return fs
-}
+func W4TiledForms() []W4TiledForm { return w4Forms(W4TreeStack, W4TreeNamed) }
 
 // W4InOrderForms is every form that gives the row-shaped in-order kernel's bits (GemmRowsW4A8InOrderShaderWGSL).
-func W4InOrderForms() []W4TiledForm {
-	var fs []W4TiledForm
-	for _, d := range []W4Dot{W4DotUnpacked, W4DotPacked, W4DotFloat} {
-		for _, pair := range []bool{false, true} {
-			if pair && d == W4DotFloat { // two groups of f16 pairs exceed WebGPU's default 16 KiB of workgroup memory
-				continue
-			}
-			for _, tall := range []bool{false, true} {
-				fs = append(fs, W4TiledForm{Dot: d, Tree: W4InOrder, Tall: tall, Pair: pair})
-			}
-		}
-	}
-	return fs
-}
+func W4InOrderForms() []W4TiledForm { return w4Forms(W4InOrder) }
 
 // The tiled kernel's Word is a staged operand's four values, Vals what a thread reads them back as, and Sum4 four columns of
 // a group's sum.
 const (
-	w4IntWords = `
+	w4PackedWords = `
 alias Word = u32;
 alias Vals = u32;
-alias Sum4 = vec4<i32>;
 fn staged(x: u32) -> Word { return x; }
 fn vals(x: Word) -> Vals { return x; }
 `
-	w4FloatWords = `
+	w4IntWords   = w4PackedWords + "alias Sum4 = vec4<i32>;\n"
+	w4FloatWords = w4PackedWords + `alias Sum4 = vec4<f32>;
+fn dot4(a: Vals, b: Vals) -> f32 { return dot(vec4<f32>(unpack4xI8(a)), vec4<f32>(unpack4xI8(b))); }
+`
+	w4HalfWords = `
 alias Word = vec2<u32>;
 alias Vals = vec4<f32>;
 alias Sum4 = vec4<f32>;
@@ -177,6 +161,12 @@ func w4NamedTree(blocks int) w4Tree {
 // computes a 64×64 output tile, each thread a strided block of it, with both operands staged into workgroup memory once per
 // 32-wide weight group. A group's integer sum is exact and is scaled by that group's f16 scale as the group ends.
 //
+// A thread's block is 4×4. In index order, where a thread holds one partial sum an output and not a tree of them, there is
+// room for more: W4DotHalf takes an 8×4 block and half the threads, and the integer dots stage two groups between barriers.
+// Two groups of f16 pairs would exceed the 16 KiB of workgroup memory every WebGPU adapter has. The integer dots keep 256
+// threads because an RTX 2070 SUPER falls to a quarter of its speed for seconds at a time when it runs the 128-thread shape
+// without a pause (docs/measurements/webgpu-prefill-staging-2026-12).
+//
 // Outside W4InOrder the groups are visited in the order that reproduces GemvW4A8ShaderWGSL's float sum. That kernel gives
 // lane t the groups t, t+64, …, summed in turn, then adds the 64 lanes pairwise: lanes 32 apart first, then 16, down to 1.
 // Here the lanes are taken in bit-reversed order, which is that tree's leaves from left to right, and each finished subtree
@@ -184,11 +174,13 @@ func w4NamedTree(blocks int) w4Tree {
 // equals GemvW4A8ShaderWGSL's bit for bit.
 func MatmulTiledW4A8(f W4TiledForm) string {
 	blocks, threads, groups, stride := 4, 256, 1, 64
-	if f.Tall {
-		blocks, threads = 8, 128
-	}
-	if f.Pair {
-		groups = 2
+	if f.Tree == W4InOrder {
+		stride = 1
+		if f.Dot == W4DotHalf {
+			blocks, threads = 8, 128
+		} else {
+			groups = 2
+		}
 	}
 	words := Dot4UnpackedWGSL + w4IntWords
 	switch f.Dot {
@@ -196,6 +188,8 @@ func MatmulTiledW4A8(f W4TiledForm) string {
 		words = Dot4PackedWGSL + w4IntWords
 	case W4DotFloat:
 		words = w4FloatWords
+	case W4DotHalf:
+		words = w4HalfWords
 	}
 	var tree w4Tree
 	switch f.Tree {
@@ -204,7 +198,7 @@ func MatmulTiledW4A8(f W4TiledForm) string {
 	case W4TreeNamed:
 		tree = w4NamedTree(blocks)
 	case W4InOrder:
-		tree, stride = w4InOrderTree(blocks), 1
+		tree = w4InOrderTree(blocks)
 	}
 
 	var sums, read, dots, scale, store strings.Builder
@@ -222,18 +216,21 @@ func MatmulTiledW4A8(f W4TiledForm) string {
 const THREADS: u32 = %du;
 const GROUPS: u32 = %du;   // weight groups staged between barriers
 const STRIDE: u32 = %du;   // from one of a lane's groups to its next
-const AW: u32 = BK * GROUPS;   // staged words of an activation row
-const NW: u32 = 4u * GROUPS;   // staged nibble words of a weight row
-var<workgroup> As: array<Word, LD * AW>;       // As[w*LD + r]
-var<workgroup> Bs: array<Word, LD * AW>;       // Bs[w*LD + c], the nibbles unpacked
-var<workgroup> Ss: array<f32, BN * GROUPS>;    // Ss[v*BN + c]: group v's scale for each of the tile's columns
+const AV: u32 = 2u * GROUPS;   // staged vec4s of an activation row; a weight row has one a group
+var<workgroup> As: array<Word, LD * BK * GROUPS>;   // As[w*LD + r]
+var<workgroup> Bs: array<Word, LD * BK * GROUPS>;   // Bs[w*LD + c], the nibbles unpacked
+var<workgroup> Ss: array<f32, BN * GROUPS>;          // Ss[v*BN + c]: group v's scale for each of the tile's columns
 `, threads, groups, stride)
 	b.WriteString(w4TiledFuncs)
 	fmt.Fprintf(&b, "@compute @workgroup_size(16, %d)\n", threads/16)
 	b.WriteString(w4TiledStart)
 	b.WriteString(tree.decl + sums.String() + w4TiledStage)
-	b.WriteString("            for (var v: u32 = 0u; v < GROUPS; v = v + 1u) {\n" + read.String() + w4TiledCols + dots.String())
-	b.WriteString("                }\n" + w4TiledScale + scale.String() + "            }\n            workgroupBarrier();\n        }\n")
+	open := "            {\n                const v = 0u;\n" // not a loop of one: Metal's compiler keeps it
+	if groups > 1 {
+		open = "            for (var v: u32 = 0u; v < GROUPS; v = v + 1u) {\n"
+	}
+	b.WriteString(open + read.String() + w4TiledCols + dots.String() + "                }\n" + w4TiledScale + scale.String() + "            }\n")
+	b.WriteString("            workgroupBarrier();\n        }\n")
 	b.WriteString(tree.step + tree.root + store.String() + "}\n")
 	return b.String()
 }
@@ -242,11 +239,11 @@ const (
 	w4TiledHead = `
 struct Dims { m: u32, kp: u32, n: u32, _pad: u32 };
 
-@group(0) @binding(0) var<storage, read>       aq:      array<u32>;  // [M, kp/4] packed int8
-@group(0) @binding(1) var<storage, read>       bq:      array<u32>;  // [N, kp/8] packed nibbles
-@group(0) @binding(2) var<storage, read>       aScales: array<f32>;  // [M]
-@group(0) @binding(3) var<storage, read>       bScales: array<u32>;  // [N, kp/32] f16 group scales, 2/u32
-@group(0) @binding(4) var<storage, read_write> dst:     array<f32>;  // [M, N]
+@group(0) @binding(0) var<storage, read>       aq:      array<vec4<u32>>;  // [M, kp/16] packed int8
+@group(0) @binding(1) var<storage, read>       bq:      array<vec4<u32>>;  // [N, kp/32] packed nibbles, a vec4 a group
+@group(0) @binding(2) var<storage, read>       aScales: array<f32>;        // [M]
+@group(0) @binding(3) var<storage, read>       bScales: array<u32>;        // [N, kp/32] f16 group scales, 2/u32
+@group(0) @binding(4) var<storage, read_write> dst:     array<f32>;        // [M, N]
 @group(0) @binding(5) var<uniform>             dims:    Dims;
 
 const BM: u32 = 64u;
@@ -255,12 +252,12 @@ const BK: u32 = 8u;    // packed int8 words per weight group
 const LD: u32 = 65u;   // padded row stride of the word-major shared tiles
 `
 	w4TiledFuncs = `
-// nib4 turns four nibbles (value + 8, in the low 16 bits) into four little-endian int8 bytes.
-fn nib4(x16: u32) -> u32 {
-    var x = (x16 | (x16 << 8u)) & 0x00FF00FFu;
-    x = (x | (x << 4u)) & 0x0F0F0F0Fu;
-    let y = x ^ 0x08080808u;
-    return y | (((y >> 3u) & 0x01010101u) * 0xF0u);
+// nib4 turns four nibbles (value + 8, in the low 16 bits of an element) into four little-endian int8 bytes.
+fn nib4(x16: vec4<u32>) -> vec4<u32> {
+    var x = (x16 | (x16 << vec4<u32>(8u))) & vec4<u32>(0x00FF00FFu);
+    x = (x | (x << vec4<u32>(4u))) & vec4<u32>(0x0F0F0F0Fu);
+    let y = x ^ vec4<u32>(0x08080808u);
+    return y | (((y >> vec4<u32>(3u)) & vec4<u32>(0x01010101u)) * 0xF0u);
 }
 
 fn store4(acc: vec4<f32>, row: u32, col0: u32) {
@@ -275,8 +272,6 @@ fn store4(acc: vec4<f32>, row: u32, col0: u32) {
 
 `
 	w4TiledStart = `fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_id) lid: vec3<u32>) {
-    let kw = dims.kp / 4u;    // packed int8 words in an activation row
-    let nwr = dims.kp / 8u;   // nibble words in a weight row
     let ng = dims.kp / 32u;   // groups in a weight row
     let rowBase = wid.y * BM;
     let colBase = wid.x * BN;
@@ -284,37 +279,44 @@ fn store4(acc: vec4<f32>, row: u32, col0: u32) {
 `
 	// A group past the row's last is staged as zeros with a zero scale, so it adds nothing.
 	w4TiledStage = `        for (var g: u32 = lane; g < ng; g = g + STRIDE * GROUPS) {
-            for (var q: u32 = t; q < BM * AW; q = q + THREADS) {
-                let r = q / AW;
-                let w = q % AW;
-                var aw: u32 = 0u;
-                let ar = rowBase + r;
-                if (ar < dims.m && g * BK + w < kw) { aw = aq[ar * kw + g * BK + w]; }
-                As[w * LD + r] = staged(aw);
-            }
-            for (var q: u32 = t; q < BN * NW; q = q + THREADS) {
-                let c = q / NW;
-                let nw = q % NW;
-                var lo: u32 = 0u;
-                var hi: u32 = 0u;
-                let bc = colBase + c;
-                if (bc < dims.n && g * 4u + nw < nwr) {
-                    let ww = bq[bc * nwr + g * 4u + nw];
-                    lo = nib4(ww & 0xFFFFu);
-                    hi = nib4(ww >> 16u);
+            for (var k: u32 = 0u; k < (BM * AV + THREADS - 1u) / THREADS; k = k + 1u) {
+                let q = t + k * THREADS;
+                if (q < BM * AV) {
+                    let r = q / AV;
+                    let v = q % AV;
+                    let ar = rowBase + r;
+                    var aw = vec4<u32>(0u);
+                    if (ar < dims.m && g + v / 2u < ng) { aw = aq[(ar * ng + g) * 2u + v]; }
+                    As[(v * 4u) * LD + r] = staged(aw.x);
+                    As[(v * 4u + 1u) * LD + r] = staged(aw.y);
+                    As[(v * 4u + 2u) * LD + r] = staged(aw.z);
+                    As[(v * 4u + 3u) * LD + r] = staged(aw.w);
                 }
-                Bs[(2u * nw) * LD + c] = staged(lo);
-                Bs[(2u * nw + 1u) * LD + c] = staged(hi);
             }
             if (t < BN * GROUPS) {
-                let bc = colBase + t % BN;
-                let gs = g + t / BN;
+                let c = t % BN;
+                let v = t / BN;
+                let bc = colBase + c;
+                let gs = g + v;
+                var ww = vec4<u32>(0x88888888u);   // nibbles of value 0
                 var sc: f32 = 0.0;
                 if (bc < dims.n && gs < ng) {
                     let si = bc * ng + gs;
+                    ww = bq[si];
                     let pair = unpack2x16float(bScales[si >> 1u]);
                     sc = select(pair.x, pair.y, (si & 1u) == 1u);
                 }
+                let lo = nib4(ww & vec4<u32>(0xFFFFu));
+                let hi = nib4(ww >> vec4<u32>(16u));
+                let w0 = v * BK;
+                Bs[w0 * LD + c] = staged(lo.x);
+                Bs[(w0 + 1u) * LD + c] = staged(hi.x);
+                Bs[(w0 + 2u) * LD + c] = staged(lo.y);
+                Bs[(w0 + 3u) * LD + c] = staged(hi.y);
+                Bs[(w0 + 4u) * LD + c] = staged(lo.z);
+                Bs[(w0 + 5u) * LD + c] = staged(hi.z);
+                Bs[(w0 + 6u) * LD + c] = staged(lo.w);
+                Bs[(w0 + 7u) * LD + c] = staged(hi.w);
                 Ss[t] = sc;
             }
             workgroupBarrier();

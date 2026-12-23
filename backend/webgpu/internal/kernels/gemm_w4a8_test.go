@@ -349,8 +349,8 @@ func TestW4InOrder(t *testing.T) {
 	}
 	tiled := func(f wgsl.W4TiledForm) source { return source{f.String(), wgsl.MatmulTiledW4A8(f), W4MultiTiled} }
 	rows := source{"rows", rowsSrc, W4MultiRows}
-	tall := tiled(wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tree: wgsl.W4InOrder, Tall: true})
-	pair := tiled(wgsl.W4TiledForm{Dot: wgsl.W4DotUnpacked, Tree: wgsl.W4InOrder, Pair: true})
+	half := tiled(wgsl.W4TiledForm{Dot: wgsl.W4DotHalf, Tree: wgsl.W4InOrder})
+	pair := tiled(wgsl.W4TiledForm{Dot: wgsl.W4DotUnpacked, Tree: wgsl.W4InOrder})
 	even := newW4Case(t, c, rand.New(rand.NewSource(5)), 70, 6144, 64)
 	odd := newW4Case(t, c, rand.New(rand.NewSource(6)), 64, 96, 64) // the last pair of groups has one group
 	for _, d := range []struct {
@@ -358,9 +358,9 @@ func TestW4InOrder(t *testing.T) {
 		w              *w4Case
 		name, old, new string
 	}{
-		{tall, even, "every other group skipped", "const STRIDE: u32 = 1u;", "const STRIDE: u32 = 2u;"},
-		{tall, even, "a group's scale from its neighbor", "let si = bc * ng + gs;", "let si = bc * ng + (gs ^ 1u);"},
-		{tall, even, "the last row block's sum from the block above", "a7 = vals(As[ab + 56u])", "a7 = vals(As[ab + 48u])"},
+		{half, even, "every other group skipped", "const STRIDE: u32 = 1u;", "const STRIDE: u32 = 2u;"},
+		{half, even, "a group's scale from its neighbor", "let si = bc * ng + gs;", "let si = bc * ng + (gs ^ 1u);"},
+		{half, even, "the last row block's sum from the block above", "a7 = vals(As[ab + 56u])", "a7 = vals(As[ab + 48u])"},
 		{pair, even, "the second group of a pair dropped", "v < GROUPS;", "v < 1u;"},
 		{pair, even, "both groups of a pair scaled by the first", "let sb = v * BN + lid.x;", "let sb = lid.x;"},
 		{src: pair, w: odd, name: "a group past the row's last staged from the next row"},
@@ -369,7 +369,7 @@ func TestW4InOrder(t *testing.T) {
 	} {
 		code := d.src.code
 		if d.w == odd {
-			for _, guard := range []string{" && g * BK + w < kw", " && g * 4u + nw < nwr", " && gs < ng"} {
+			for _, guard := range []string{" && g + v / 2u < ng", " && gs < ng"} {
 				if strings.Count(code, guard) != 1 {
 					t.Fatalf("%s: the guard %q appears %d times", d.src.name, guard, strings.Count(code, guard))
 				}
@@ -428,11 +428,12 @@ func TestW4TiledFormFor(t *testing.T) {
 		packed, inOrder bool
 		want            wgsl.W4TiledForm
 	}{
-		{"Metal, no vendor id", wgpu.BackendTypeMetal, 0, true, true, wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tree: wgsl.W4InOrder, Tall: true}},
-		{"NVIDIA, Vulkan", wgpu.BackendTypeVulkan, vendorNVIDIA, true, true, wgsl.W4TiledForm{Dot: wgsl.W4DotPacked, Tree: wgsl.W4InOrder, Pair: true}},
-		{"NVIDIA, Vulkan, no packed dot", wgpu.BackendTypeVulkan, vendorNVIDIA, false, true, wgsl.W4TiledForm{Dot: wgsl.W4DotUnpacked, Tree: wgsl.W4InOrder, Pair: true}},
+		{"Metal, no vendor id", wgpu.BackendTypeMetal, 0, true, true, wgsl.W4TiledForm{Dot: wgsl.W4DotHalf, Tree: wgsl.W4InOrder}},
+		{"NVIDIA, Vulkan", wgpu.BackendTypeVulkan, vendorNVIDIA, true, true, wgsl.W4TiledForm{Dot: wgsl.W4DotPacked, Tree: wgsl.W4InOrder}},
+		{"NVIDIA, Vulkan, no packed dot", wgpu.BackendTypeVulkan, vendorNVIDIA, false, true, wgsl.W4TiledForm{Dot: wgsl.W4DotUnpacked, Tree: wgsl.W4InOrder}},
 		{"NVIDIA, D3D12", wgpu.BackendTypeD3D12, vendorNVIDIA, true, false, wgsl.W4TiledForm{Dot: wgsl.W4DotPacked}},
 		{"Intel, Vulkan", wgpu.BackendTypeVulkan, 0x8086, true, false, wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tree: wgsl.W4TreeNamed}},
+		{"Intel, Vulkan, in index order", wgpu.BackendTypeVulkan, 0x8086, true, true, wgsl.W4TiledForm{Dot: wgsl.W4DotHalf, Tree: wgsl.W4InOrder}},
 		{"AMD, Vulkan, untimed", wgpu.BackendTypeVulkan, 0x1002, true, false, wgsl.W4TiledForm{Dot: wgsl.W4DotPacked}},
 		{"unknown, no packed dot", wgpu.BackendTypeVulkan, 0xffff, false, false, wgsl.W4TiledForm{Dot: wgsl.W4DotUnpacked}},
 	} {
@@ -459,8 +460,8 @@ var w4Defects = []struct {
 	{
 		name:  "the nibbles of a byte swapped",
 		kinds: []W4MultiKind{W4MultiRows, W4MultiTiled},
-		old:   [2]string{"(ww >>  0u) & 0xFu) - 8) * al.x;\n    s = s + (i32((ww >>  4u)", "lo = nib4(ww & 0xFFFFu);"},
-		new:   [2]string{"(ww >>  4u) & 0xFu) - 8) * al.x;\n    s = s + (i32((ww >>  0u)", "lo = nib4(((ww & 0xF0F0u) >> 4u) | ((ww & 0x0F0Fu) << 4u));"},
+		old:   [2]string{"(ww >>  0u) & 0xFu) - 8) * al.x;\n    s = s + (i32((ww >>  4u)", "let lo = nib4(ww & vec4<u32>(0xFFFFu));"},
+		new:   [2]string{"(ww >>  4u) & 0xFu) - 8) * al.x;\n    s = s + (i32((ww >>  0u)", "let lo = nib4(((ww & vec4<u32>(0xF0F0u)) >> vec4<u32>(4u)) | ((ww & vec4<u32>(0x0F0Fu)) << vec4<u32>(4u)));"},
 		count: [2]int{1, 1},
 	},
 	{
@@ -533,16 +534,14 @@ func TestW4Tiled_treeDefects(t *testing.T) {
 	ref := w.single(t, c)
 	for _, d := range []struct {
 		tree     wgsl.W4Tree
-		tall     bool
 		old, new string
 	}{
-		{wgsl.W4TreeStack, false, "let lane = reverseBits(leaf) >> 26u;", "let lane = leaf;"},
-		{wgsl.W4TreeNamed, false, "let lane = reverseBits(leaf) >> 26u;", "let lane = leaf;"},
-		{wgsl.W4TreeNamed, false, "f0 = l3r0 + f0;", "f0 = l2r0 + f0;"},
-		{wgsl.W4TreeStack, true, "f7 = st[lvl * 8u + 7u] + f7;", "f7 = st[lvl * 8u + 6u] + f7;"},
-		{wgsl.W4TreeNamed, true, "f7 = l3r7 + f7;", "f7 = l2r7 + f7;"},
+		{wgsl.W4TreeStack, "let lane = reverseBits(leaf) >> 26u;", "let lane = leaf;"},
+		{wgsl.W4TreeNamed, "let lane = reverseBits(leaf) >> 26u;", "let lane = leaf;"},
+		{wgsl.W4TreeNamed, "f0 = l3r0 + f0;", "f0 = l2r0 + f0;"},
+		{wgsl.W4TreeStack, "f3 = st[lvl * 4u + 3u] + f3;", "f3 = st[lvl * 4u + 2u] + f3;"},
 	} {
-		f := wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tree: d.tree, Tall: d.tall}
+		f := wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tree: d.tree}
 		code := wgsl.MatmulTiledW4A8(f)
 		if strings.Count(code, d.old) != 1 {
 			t.Fatalf("%s: %q appears %d times, want 1", f, d.old, strings.Count(code, d.old))

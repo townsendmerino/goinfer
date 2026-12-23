@@ -70,7 +70,9 @@ func w4TiledFormFor(backend wgpu.BackendType, vendor uint32, packedDot, inOrder 
 	var f wgsl.W4TiledForm
 	switch {
 	case backend == wgpu.BackendTypeMetal:
-		f = wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tall: true}
+		f.Dot = wgsl.W4DotHalf
+	case vendor == vendorIntel && inOrder:
+		f.Dot = wgsl.W4DotHalf
 	case vendor == vendorIntel:
 		f = wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tree: wgsl.W4TreeNamed}
 	case packedDot:
@@ -78,7 +80,6 @@ func w4TiledFormFor(backend wgpu.BackendType, vendor uint32, packedDot, inOrder 
 	}
 	if inOrder {
 		f.Tree = wgsl.W4InOrder
-		f.Pair = f.Dot != wgsl.W4DotFloat
 	}
 	return f
 }
