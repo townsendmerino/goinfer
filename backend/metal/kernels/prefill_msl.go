@@ -11,7 +11,7 @@ import _ "embed"
 // TestMSLSource_librariesArePinned holds the joined bytes.
 var PrefillKernels = mslPrelude + AttnScoreMSL + KVRowMSL + "\n" +
 	prefillGEMM + prefillGEMMKQ + prefillNormAct + prefillRopeQKNorm + prefillAttention + prefillAttentionSteel +
-	prefillKVStore + prefillMoE + prefillGates
+	prefillKVStore + prefillMoE + prefillGates + prefillLoRA
 
 // PrefillKernels' own sources, one kernel family each.
 var (
@@ -33,4 +33,6 @@ var (
 	prefillMoE string
 	//go:embed prefill_gates.metal
 	prefillGates string
+	//go:embed prefill_lora.metal
+	prefillLoRA string
 )

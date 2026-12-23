@@ -148,4 +148,8 @@ type Caps struct {
 	// BatchGreedyDraw reports that StepBatch returns a Greedy draw row's argmax id (BatchDraw.Greedy) instead of its
 	// logits, so a greedy generation's batched token costs no logits readback.
 	BatchGreedyDraw bool
+	// PrefillAppliesAdapter reports that the batched prefill adds the deltas SetAdapter bound to every row it computes, so an
+	// adapter's prompt may take it. False keeps such a prompt on the per-token forward: a pass that skipped the deltas would fill
+	// the cache from the base weights.
+	PrefillAppliesAdapter bool
 }

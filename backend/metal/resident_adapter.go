@@ -88,6 +88,8 @@ func (a *metalResident) ResidentCaps() dresident.Caps {
 		Quant:           a.ResidentQuant(),
 		ContextNote:     a.ContextNote(),
 		BatchGreedyDraw: a.BatchGreedyDraw(),
+
+		PrefillAppliesAdapter: a.r.prefillAppliesAdapter(),
 	}
 }
 
