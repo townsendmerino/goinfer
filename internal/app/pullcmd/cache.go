@@ -14,18 +14,28 @@ import (
 	"github.com/townsendmerino/goinfer/pull"
 )
 
-// RunCache is `goinfer-chat cache`: what the pull cache holds on disk (task-checkpoint-fetch-2026-09.md), one line per
-// model with its size, its sidecars and whether its pull finished, then the path to pass to --model. On-disk and loaded
-// are different questions; this answers the first. It reads sizes only, so it is fast on a large cache.
+const cacheUsage = `usage: %[1]s cache   (lists the pull cache; takes no arguments)
+       %[1]s cache rm <name|repo|path>...   (remove cached models, shards, .sha256 and sidecars)
+       %[1]s cache prune-sidecars [-apply] [-dir <models dir>]   (stale .giw sidecar versions and the files beside them)
+`
+
+// RunCache is `goinfer-chat cache`: what the pull cache holds on disk, one line per model with its size, its sidecars
+// and whether its pull finished, then the path to pass to --model. It reads sizes only, so it is fast on a large cache.
 // giwVersion is the .giw format the caller's build reads (decoder.GIWFormatVersion); prune-sidecars keeps it and anything newer.
 func RunCache(args []string, giwVersion int) int {
-	if len(args) > 0 && args[0] == "prune-sidecars" {
-		return runPruneSidecars(args[1:], giwVersion, pull.RemoveStaleSidecar)
-	}
 	if len(args) > 0 {
-		fmt.Fprintf(os.Stderr, "usage: %[1]s cache   (lists the pull cache; takes no arguments)\n"+
-			"       %[1]s cache prune-sidecars [-apply] [-dir <models dir>]   (stale .giw sidecar versions and the files beside them)\n", self())
-		return 2
+		switch args[0] {
+		case "-h", "--help", "help":
+			fmt.Printf(cacheUsage, self())
+			return 0
+		case "rm":
+			return runCacheRm(args[1:])
+		case "prune-sidecars":
+			return runPruneSidecars(args[1:], giwVersion, pull.RemoveStaleSidecar)
+		default:
+			fmt.Fprintf(os.Stderr, cacheUsage, self())
+			return 2
+		}
 	}
 	root, err := pull.CacheRoot()
 	if err != nil {
@@ -82,17 +92,60 @@ the temporary file of a build whose process has exited (an interrupted load), wi
 pull cache; -dir looks under another directory instead (sidecars sit beside their source model).
 `
 
+const cacheRmUsage = `%[1]s cache rm <name|repo|path>... — remove cached models from the pull cache
+
+Deletes each named model's weights, shards, .part files, .sha256 digest cache, and .giw sidecars
+(with their companion files), strictly inside the pull cache. Paths outside the pull cache are
+refused.
+`
+
+func runCacheRm(args []string) int {
+	fs := flag.NewFlagSet("cache rm", flag.ContinueOnError)
+	fs.Usage = func() { fmt.Fprintf(fs.Output(), cacheRmUsage, self()) }
+	operands, help, err := parseInterspersed(fs, args)
+	if help {
+		return 0
+	}
+	if err != nil {
+		return 2
+	}
+	if len(operands) == 0 {
+		fs.SetOutput(os.Stderr)
+		fs.Usage()
+		return 2
+	}
+	code := 0
+	for _, target := range operands {
+		removed, freed, err := pull.RemoveCache(target)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "%s cache rm: %v\n", self(), err)
+			code = 1
+			continue
+		}
+		for _, e := range removed {
+			fmt.Printf("removed %s (%s)\n", e.Path, e.Repo)
+		}
+		fmt.Printf("freed %s\n", pull.HumanBytes(freed))
+	}
+	return code
+}
+
 // runPruneSidecars is `cache prune-sidecars`: a dry run by default, -apply to delete each listed entry with remove
 // (pull.RemoveStaleSidecar outside tests).
 func runPruneSidecars(args []string, giwVersion int, remove func(string, pull.StaleSidecar, int) ([]string, error)) int {
 	fs := flag.NewFlagSet("prune-sidecars", flag.ContinueOnError)
-	fs.Usage = func() { fmt.Fprintf(os.Stderr, pruneUsage, self(), giwVersion); fs.PrintDefaults() }
+	fs.Usage = func() { fmt.Fprintf(fs.Output(), pruneUsage, self(), giwVersion); fs.PrintDefaults() }
 	apply := fs.Bool("apply", false, "delete the stale sidecars listed (default: list them only)")
 	dir := fs.String("dir", "", "look under this directory instead of the pull cache")
-	if err := fs.Parse(args); err != nil {
+	operands, help, err := parseInterspersed(fs, args)
+	if help {
+		return 0
+	}
+	if err != nil {
 		return 2
 	}
-	if fs.NArg() > 0 {
+	if len(operands) > 0 {
+		fs.SetOutput(os.Stderr)
 		fs.Usage()
 		return 2
 	}

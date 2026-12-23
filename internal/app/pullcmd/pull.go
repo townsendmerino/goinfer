@@ -52,8 +52,10 @@ the result; a plain .gguf is transcoded to a sidecar .giw cache automatically on
 so there is no separate conversion step to run. Before the transfer, pull reads the file's header
 and says how large that sidecar will be, and warns when the disk will not hold it beside the download.
 
-Anonymous only. A gated repo is detected up front and named, rather than failing after a
-multi-gigabyte transfer — a community GGUF re-upload of the same model is usually ungated.
+Public repos need no login. A gated or private repo is detected up front (before any weight
+transfer) and uses --hf-token, --hf-token-file, $HF_TOKEN, or huggingface-cli login's token
+file (sent only to huggingface.co, never to the download CDN); a community GGUF re-upload of
+the same model is usually ungated.
 `
 
 // resolveRunRef turns the CLI's positional ref argument into a pull.Ref, exactly as far as
@@ -98,36 +100,28 @@ func Run(args []string) int { return runWithContext(context.Background(), args) 
 
 func runWithContext(baseCtx context.Context, args []string) int {
 	fs := flag.NewFlagSet("pull", flag.ContinueOnError)
-	fs.Usage = func() { fmt.Fprintf(os.Stderr, pullUsage, self(), pull.CacheHelp()); fs.PrintDefaults() }
+	fs.Usage = func() { fmt.Fprintf(fs.Output(), pullUsage, self(), pull.CacheHelp()); fs.PrintDefaults() }
 	outDir := fs.String("o", "", "directory to download into (default: <user cache>/goinfer/models/<owner>/<repo>)")
 	embed := fs.Bool("embed", false, "after fetching, bake the model into a single static binary per target (default: the host). Requires a goinfer source checkout and a Go toolchain — it drives demo/chat/build-embed.sh, the same pipeline the released goinfer-chat-0.5b/1.5b binaries are built with")
 	embedGGUF := fs.Bool("embed-gguf", false, "with -embed: bake the raw GGUF and quantize at launch (smaller binary, slower start, full-size weight heap) instead of the default prequant bundle (~5x faster cold start, ~10x less heap)")
 	hfTokenFlag := fs.String("hf-token", "", "HuggingFace access token for a gated or private repo, sent only to https://huggingface.co (never to the download CDN). Default: $HF_TOKEN, $HUGGING_FACE_HUB_TOKEN, then the token file huggingface-cli login writes (~/.cache/huggingface/token)")
 	hfTokenFile := fs.String("hf-token-file", "", "read the HuggingFace access token from this file instead of --hf-token (keeps it out of the shell history and the process list)")
 	embedName := fs.String("name", "", "with -embed: output basename, producing <name>-<os>-<arch> (default: derived from the repo name)")
-	// Go's flag package stops parsing at the first non-flag argument, so a bare
-	// fs.Parse(args) silently treats `pull <ref> -embed` — the form the usage text above
-	// documents, and the one anyone would type — as a ref plus a positional "-embed",
-	// then prints usage. Lift a leading ref out first so BOTH orders work.
-	var refArg string
-	rest := args
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		refArg, rest = args[0], args[1:]
+	operands, help, err := parseInterspersed(fs, args)
+	if help {
+		return 0
 	}
-	if err := fs.Parse(rest); err != nil {
+	if err != nil {
 		return 2
 	}
-	targets := fs.Args()
-	if refArg == "" {
-		if fs.NArg() < 1 {
-			fs.Usage()
-			return 2
-		}
-		refArg, targets = fs.Arg(0), fs.Args()[1:]
+	if len(operands) == 0 {
+		fs.Usage()
+		return 2
 	}
+	refArg, targets := operands[0], operands[1:]
 	// Trailing args are os/arch targets, and only -embed consumes them.
 	if len(targets) > 0 && !*embed {
-		fmt.Fprintf(os.Stderr, "goinfer-chat pull: unexpected argument %q (os/arch targets are only meaningful with -embed)\n", targets[0])
+		fmt.Fprintf(os.Stderr, "%s pull: unexpected argument %q (os/arch targets are only meaningful with -embed)\n", self(), targets[0])
 		return 2
 	}
 
@@ -138,10 +132,10 @@ func runWithContext(baseCtx context.Context, args []string) int {
 	if err != nil {
 		// A name that is nearly a registry entry is far likelier to be a typo than a repo path, so
 		// say what is on offer rather than only what was wrong.
-		fmt.Fprintf(os.Stderr, "goinfer-chat pull: %v\n", err)
+		fmt.Fprintf(os.Stderr, "%s pull: %v\n", self(), err)
 		if !strings.Contains(refArg, "/") {
-			fmt.Fprintf(os.Stderr, "\nknown model names (goinfer-chat models for details):\n  %s\n",
-				strings.Join(pull.RecommendedNames(), "\n  "))
+			fmt.Fprintf(os.Stderr, "\nknown model names (%s models for details):\n  %s\n",
+				self(), strings.Join(pull.RecommendedNames(), "\n  "))
 		}
 		return 2
 	}
@@ -154,25 +148,25 @@ func runWithContext(baseCtx context.Context, args []string) int {
 	defer stop()
 	token, err := pull.HFToken(*hfTokenFlag, *hfTokenFile)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goinfer-chat pull: %v\n", err)
+		fmt.Fprintf(os.Stderr, "%s pull: %v\n", self(), err)
 		return 2
 	}
 	ctx = pull.WithHFToken(ctx, token)
 
 	if err := pull.CheckAccess(ctx, ref.Repo); err != nil {
-		fmt.Fprintf(os.Stderr, "goinfer-chat pull: %v\n", err)
+		fmt.Fprintf(os.Stderr, "%s pull: %v\n", self(), err)
 		return 1
 	}
 	if ref.Checkpoint {
 		if *embed {
-			fmt.Fprintln(os.Stderr, "goinfer-chat pull: -embed bakes one GGUF file; a safetensors checkpoint is a directory (pull a :<quant> of a GGUF repo to embed)")
+			fmt.Fprintf(os.Stderr, "%s pull: -embed bakes one GGUF file; a safetensors checkpoint is a directory (pull a :<quant> of a GGUF repo to embed)\n", self())
 			return 2
 		}
 		return pullCheckpoint(ctx, ref, *outDir)
 	}
 	files, err := pull.List(ctx, ref.Repo)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goinfer-chat pull: %v\n", err)
+		fmt.Fprintf(os.Stderr, "%s pull: %v\n", self(), err)
 		return 1
 	}
 
@@ -201,19 +195,25 @@ func runWithContext(baseCtx context.Context, args []string) int {
 
 	set, err := pull.SelectSet(files, ref)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goinfer-chat pull: %v\n", err)
+		fmt.Fprintf(os.Stderr, "%s pull: %v\n", self(), err)
 		return 1
 	}
 	if len(set) > 1 && *embed {
-		fmt.Fprintln(os.Stderr, "goinfer-chat pull: -embed takes a single-file GGUF; this quant is a split set")
+		fmt.Fprintf(os.Stderr, "%s pull: -embed takes a single-file GGUF; this quant is a split set\n", self())
 		return 1
+	}
+	if *embed {
+		if _, err := preflightEmbed(); err != nil {
+			fmt.Fprintf(os.Stderr, "%s pull -embed: %v\n", self(), err)
+			return 1
+		}
 	}
 	f := set[0]
 
 	dir := *outDir
 	if dir == "" {
 		if dir, err = pull.CacheDir(ref.Repo); err != nil {
-			fmt.Fprintf(os.Stderr, "goinfer-chat pull: locating cache dir: %v\n", err)
+			fmt.Fprintf(os.Stderr, "%s pull: locating cache dir: %v\n", self(), err)
 			return 1
 		}
 	}
@@ -268,10 +268,10 @@ func runWithContext(baseCtx context.Context, args []string) int {
 	}
 	if err != nil {
 		if ctx.Err() != nil {
-			fmt.Fprintln(os.Stderr, "goinfer-chat pull: cancelled (the files already verified are kept; re-run to resume)")
+			fmt.Fprintf(os.Stderr, "%s pull: cancelled (the files already verified are kept; re-run to resume)\n", self())
 			return 130
 		}
-		fmt.Fprintf(os.Stderr, "goinfer-chat pull: %v\n", err)
+		fmt.Fprintf(os.Stderr, "%s pull: %v\n", self(), err)
 		return 1
 	}
 
@@ -311,17 +311,17 @@ func pullCheckpoint(ctx context.Context, ref pull.Ref, outDir string) int {
 	// AnyLoads, not PlanCheckpoint's generative check: the CLI fetches an embedding encoder too (serve --embed-model).
 	p, err := pull.PlanCheckpointFor(ctx, ref.Repo, pull.AnyLoads)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goinfer-chat pull: %v\n", err)
+		fmt.Fprintf(os.Stderr, "%s pull: %v\n", self(), err)
 		return 1
 	}
 	if err := p.VerifyPin(ref.Pin); err != nil {
-		fmt.Fprintf(os.Stderr, "goinfer-chat pull: %v\n", err)
+		fmt.Fprintf(os.Stderr, "%s pull: %v\n", self(), err)
 		return 1
 	}
 	dir := outDir
 	if dir == "" {
 		if dir, err = pull.CacheDir(ref.Repo); err != nil {
-			fmt.Fprintf(os.Stderr, "goinfer-chat pull: locating cache dir: %v\n", err)
+			fmt.Fprintf(os.Stderr, "%s pull: locating cache dir: %v\n", self(), err)
 			return 1
 		}
 	}
@@ -352,10 +352,10 @@ func pullCheckpoint(ctx context.Context, ref pull.Ref, outDir string) int {
 	}
 	if err != nil {
 		if ctx.Err() != nil {
-			fmt.Fprintln(os.Stderr, "goinfer-chat pull: cancelled (the files already verified are kept; re-run to resume)")
+			fmt.Fprintf(os.Stderr, "%s pull: cancelled (the files already verified are kept; re-run to resume)\n", self())
 			return 130
 		}
-		fmt.Fprintf(os.Stderr, "goinfer-chat pull: %v\n", err)
+		fmt.Fprintf(os.Stderr, "%s pull: %v\n", self(), err)
 		return 1
 	}
 	fmt.Printf("done in %s — every weight file sha256 verified; nothing was published until the whole set was\n%s\n", time.Since(start).Round(time.Second), path)
@@ -376,17 +376,24 @@ func pullCheckpoint(ctx context.Context, ref pull.Ref, outDir string) int {
 // -embed therefore needs a source checkout and a Go toolchain, which is the right constraint:
 // the person BUILDING a distributable is a developer, and the person RECEIVING it needs
 // nothing at all. That asymmetry is the whole point of the feature.
-func runEmbed(model string, ref pull.Ref, name string, raw bool, targets []string) int {
+func preflightEmbed() (string, error) {
 	root, err := repoRoot()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "\ngoinfer-chat pull -embed: %v\n", err)
+		return "", err
+	}
+	if _, err := exec.LookPath("go"); err != nil {
+		return "", fmt.Errorf("no `go` toolchain on PATH — -embed cross-compiles, so it needs one")
+	}
+	return root, nil
+}
+
+func runEmbed(model string, ref pull.Ref, name string, raw bool, targets []string) int {
+	root, err := preflightEmbed()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "\n%s pull -embed: %v\n", self(), err)
 		return 1
 	}
 	script := filepath.Join(root, "demo", "chat", "build-embed.sh")
-	if _, err := exec.LookPath("go"); err != nil {
-		fmt.Fprintln(os.Stderr, "\ngoinfer-chat pull -embed: no `go` toolchain on PATH — -embed cross-compiles, so it needs one")
-		return 1
-	}
 	if name == "" {
 		name = embedName(ref)
 	}
@@ -427,8 +434,7 @@ func repoRoot() (string, error) {
 		parent := filepath.Dir(dir)
 		if parent == dir {
 			return "", fmt.Errorf("-embed needs a goinfer source checkout (it drives demo/chat/build-embed.sh) and none was found above %q.\n"+
-				"  Run it from a clone: go run ./demo/chat pull <ref> -embed\n"+
-				"  The model itself downloaded fine — only the bake step needs the tree", mustGetwd())
+				"  Run it from a clone: go run ./demo/chat pull <ref> -embed", mustGetwd())
 		}
 		dir = parent
 	}
@@ -505,15 +511,16 @@ func listingLine(f pull.Listed) string {
 }
 
 // runHint is what pull prints after fetching a checkpoint: how to open it. An embedding encoder opens as serve's
-// embedding model, not as a --model. A vision family opens in goinfer-serve, which takes images as image_url parts:
-// goinfer-chat's --image is GLM-OCR's alone, so GLM-OCR keeps the --model hint.
+// embedding model, not as a --model. A vision family opens in goinfer-chat with --image or in goinfer-serve, which
+// takes images as image_url content parts; GLM-OCR keeps its dedicated --model hint.
 func runHint(p pull.Plan, path string) string {
-	if p.Family == pull.EncoderFamily {
+	if p.Family == pull.EncoderFamily || p.Family == pull.EmbeddingGemma2Family {
 		return fmt.Sprintf("\nserve it as the embedding model:\n  serve --embed-model %s\n", path)
 	}
 	if p.Family != "glm_ocr" && pull.FamilyReadsImages(p.Family) {
-		return fmt.Sprintf("\nserve it (it reads images):\n  goinfer-serve -model %s\n"+
-			"  then send an image as an image_url content part (a data: URI) to /v1/chat/completions; docs/multimodal.md\n", path)
+		return fmt.Sprintf("\nrun it on an image, or serve it:\n"+
+			"  goinfer-chat --model %s --image <file>\n"+
+			"  goinfer-serve -model %s   (send image_url content parts to /v1/chat/completions; docs/multimodal.md)\n", path, path)
 	}
 	return modelHint(path)
 }

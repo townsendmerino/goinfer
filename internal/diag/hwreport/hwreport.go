@@ -68,13 +68,21 @@ func Write(w io.Writer, o Options) {
 // Run implements `<program> check --hardware [--fit MODEL]` for a binary with no server to drive (goinfer-chat). It returns the exit code.
 func Run(args []string, program string) int {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
+	fs.Usage = func() {
+		fmt.Fprintf(fs.Output(), "usage: %s check --hardware [--fit MODEL] [--no-selftest]\n\n", program)
+		fs.PrintDefaults()
+	}
 	hardware := fs.Bool("hardware", false, "print the hardware report (nothing is sent anywhere)")
 	fit := fs.String("fit", "", "with --hardware: add the fit decisions for this model (a path or reference)")
 	noSelfTest := fs.Bool("no-selftest", false, "skip the startup self-tests")
-	if err := fs.Parse(args); err != nil {
+	operands, help, err := fitcmd.ParseInterspersed(fs, args)
+	if help {
+		return 0
+	}
+	if err != nil {
 		return 2
 	}
-	if !*hardware {
+	if len(operands) > 0 || !*hardware {
 		fmt.Fprintf(os.Stderr, "usage: %s check --hardware [--fit MODEL] [--no-selftest]\n", program)
 		return 2
 	}

@@ -53,8 +53,29 @@ func WithOptions(o decoder.Options) Option { return func(c *config) { c.opts = o
 func WithQuant(quant string) Option { return func(c *config) { c.opts.Quant = quant } }
 
 // WithBackend names the backend: "cpu", "cuda", "metal", "webgpu", or "auto", the default, which takes a GPU backend the
-// program links and a device answers for. A GPU backend is linked in by a blank import of its module.
+// program links and a device answers for. Link a GPU backend with a blank import of its submodule:
+// `_ "github.com/townsendmerino/goinfer/backend/metal"` (registers on darwin, no-op elsewhere),
+// `_ "github.com/townsendmerino/goinfer/backend/cuda"` built with `-tags cuda`, or
+// `_ "github.com/townsendmerino/goinfer/backend/webgpu"` built with `CGO_ENABLED=1 -tags gpu`.
 func WithBackend(name string) Option { return func(c *config) { c.opts.Backend = name } }
+
+// WithDirectLoad controls whether Open loads .gguf or safetensors weights directly into memory instead of caching and
+// mapping a sidecar .giw bundle beside the source.
+func WithDirectLoad(direct bool) Option { return func(c *config) { c.opts.DirectLoad = direct } }
+
+// WithContext sets the requested GPU-resident KV capacity in positions (decoder.Options.ResidentContext; 0 uses the
+// backend default).
+func WithContext(tokens int) Option { return func(c *config) { c.opts.ResidentContext = tokens } }
+
+// WithModifyOptions mutates the decoder.Options (initialized from decoder.DefaultOptions) in place before Open resolves
+// backend defaults.
+func WithModifyOptions(fn func(*decoder.Options)) Option {
+	return func(c *config) {
+		if fn != nil {
+			fn(&c.opts)
+		}
+	}
+}
 
 // WithTemplate sets the chat template mode: "auto" (the default), "native", "jinja", "raw", a family name or "@<path>",
 // as chat.ResolveTemplate takes them.
@@ -148,6 +169,15 @@ func (m *Model) Tokenizer() *tokenizer.Tokenizer { return m.tok }
 
 // Template is the checkpoint's chat template, nil when prompts are sent as plain text.
 func (m *Model) Template() *chat.Template { return m.tmpl }
+
+// RecommendedSampling returns the checkpoint's own recommended sampling settings as decoder.SamplingParams, or the
+// greedy zero value when the checkpoint declares none (or holds an embedding encoder).
+func (m *Model) RecommendedSampling() decoder.SamplingParams {
+	if m.dec == nil {
+		return decoder.SamplingParams{}
+	}
+	return decoder.SamplingParamsFor(m.dec.Config().Sampling)
+}
 
 // prompt encodes the conversation through tmpl, whose own markers include any BOS; without a template it is the text of
 // the messages, and the tokenizer adds the BOS.

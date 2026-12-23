@@ -4,6 +4,7 @@ import (
 	"encoding"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -26,19 +27,21 @@ import (
 //	_ = json.Unmarshal(out, &p) // the SHAPE is guaranteed; see below
 //
 // WHAT IS GUARANTEED is the shape: the object's keys, which are required, and each
-// value's JSON type. Embedded structs are promoted as encoding/json promotes them, an
-// unsigned field cannot be handed a negative number, and an int8/16/32 or uint8/16/32 field
-// is bounded to its range.
+// value's JSON type. Pointer fields (`*T`) and pointer slice elements are optional/nullable
+// (accepting JSON `null` alongside `T`). Embedded structs are promoted as encoding/json promotes
+// them, an unsigned field cannot be handed a negative number, and an int8/16/32 or uint8/16/32
+// field is bounded to its range.
 //
 // WHAT IS NOT is the magnitude of an int, int64, uint or uint64 field: a 20-digit number
 // makes json.Unmarshal return an error for it. Nor is the CONTENT of a number field tagged
 // `,string`, which is any string. Cases that would make the schema silently wrong
-// are compile errors instead: a type of any kind with its own UnmarshalJSON is refused (its kind
-// and fields do not describe the JSON it accepts), except time.Time and json.RawMessage, which
-// map to "string"; a string field tagged `,string`; and a struct with no exported fields,
-// instead of compiling to "{} only". A type that decodes via UnmarshalText maps to "string",
-// and an embedded pointer to an unexported struct type is skipped, as json.Unmarshal cannot
-// allocate it.
+// are compile errors instead: `map` fields (open key sets cannot be expressed as a closed-object
+// grammar), recursive types, channels/functions/interfaces, a type of any kind with its own
+// UnmarshalJSON (its kind and fields do not describe the JSON it accepts), except time.Time and
+// json.RawMessage, which map to "string"; a string field tagged `,string`; and a struct with no
+// exported fields, instead of compiling to "{} only". A type that decodes via UnmarshalText maps
+// to "string", and an embedded pointer to an unexported struct type is skipped, as json.Unmarshal
+// cannot allocate it.
 func GrammarFromStruct(v any) (Grammar, error) {
 	schema, err := SchemaFromStruct(v)
 	if err != nil {
@@ -104,7 +107,8 @@ func structSchema(t reflect.Type, visited map[reflect.Type]bool) (map[string]any
 			continue
 		}
 		ft := f.Type
-		if ft.Kind() == reflect.Pointer { // *T is the optional/nullable form
+		isPtr := ft.Kind() == reflect.Pointer
+		if isPtr { // *T is the optional/nullable form
 			optional = true
 			ft = ft.Elem()
 		}
@@ -134,8 +138,11 @@ func structSchema(t reflect.Type, visited map[reflect.Type]bool) (map[string]any
 			continue
 		}
 		ps, quoted, err := quotedSchema(f, ft)
+		if quoted && err == nil && isPtr {
+			ps = nullableSchema(ps)
+		}
 		if !quoted && err == nil {
-			ps, err = typeSchema(ft, visited)
+			ps, err = typeSchema(f.Type, visited)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("field %s: %w", f.Name, err)
@@ -213,12 +220,32 @@ func quotedSchema(f reflect.StructField, ft reflect.Type) (schema map[string]any
 	return nil, false, nil
 }
 
+// nullableSchema allows JSON null alongside ps for Go pointer types (*T).
+func nullableSchema(ps map[string]any) map[string]any {
+	if typ, ok := ps["type"].(string); ok {
+		out := maps.Clone(ps)
+		out["type"] = []any{typ, "null"}
+		return out
+	}
+	return map[string]any{"anyOf": []any{ps, map[string]any{"type": "null"}}}
+}
+
 // typeSchema maps a Go type to its JSON Schema node. visited threads through to structSchema
 // to break recursive-type cycles.
 func typeSchema(t reflect.Type, visited map[reflect.Type]bool) (map[string]any, error) {
+	isPtr := false
 	for t.Kind() == reflect.Pointer {
+		isPtr = true
 		t = t.Elem()
 	}
+	s, err := nonPointerTypeSchema(t, visited)
+	if err != nil || !isPtr {
+		return s, err
+	}
+	return nullableSchema(s), nil
+}
+
+func nonPointerTypeSchema(t reflect.Type, visited map[reflect.Type]bool) (map[string]any, error) {
 	// encoding/json prefers a type's own UnmarshalJSON, then its UnmarshalText, over its kind, whatever the kind.
 	if t.Implements(jsonUnmarshaler) || reflect.PointerTo(t).Implements(jsonUnmarshaler) {
 		switch t {

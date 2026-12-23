@@ -296,3 +296,121 @@ func TestTemplateDefaultThinking(t *testing.T) {
 		}
 	}
 }
+
+func TestRecommendedSampling_andOptionsHelpers(t *testing.T) {
+	dir := tinyDir(t, chatMLTemplate)
+	writeJSON(t, filepath.Join(dir, "generation_config.json"), map[string]any{
+		"do_sample":          true,
+		"temperature":        0.7,
+		"top_p":              0.8,
+		"top_k":              20,
+		"min_p":              0.05,
+		"presence_penalty":   0.5,
+		"repetition_penalty": 1.1,
+	})
+	m, err := Open(t.Context(), dir,
+		WithBackend("cpu"),
+		WithDirectLoad(true),
+		WithContext(128),
+		WithModifyOptions(func(o *decoder.Options) { o.Quant = "int8int8" }),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+
+	if m.Decoder().Quant() != "int8int8" {
+		t.Errorf("WithModifyOptions Quant = %q, want int8int8", m.Decoder().Quant())
+	}
+	if m.Decoder().ResidentContextRequest() != 128 {
+		t.Errorf("WithContext = %d, want 128", m.Decoder().ResidentContextRequest())
+	}
+	if m.Decoder().GiwPath() != "" {
+		t.Errorf("WithDirectLoad(true) opened sidecar %q, want direct load", m.Decoder().GiwPath())
+	}
+	sp := m.RecommendedSampling()
+	if sp.Temperature != 0.7 || sp.TopP != 0.8 || sp.TopK != 20 || sp.MinP != 0.05 || sp.PresencePenalty != 0.5 || sp.RepeatPenalty != 1.1 {
+		t.Errorf("RecommendedSampling() = %+v", sp)
+	}
+	if got := Assistant("done"); got.Role != "assistant" || got.Content != "done" {
+		t.Errorf("Assistant = %+v", got)
+	}
+	var mode ThinkMode = ThinkOff
+	if mode != chat.ThinkOff || ThinkOn != chat.ThinkOn || ThinkTemplate != chat.ThinkTemplate {
+		t.Errorf("ThinkMode aliases drifted")
+	}
+}
+
+func TestGenerateStruct_alwaysThinkingTemplateClosesOpenThink(t *testing.T) {
+	m := openTiny(t, alwaysThinkTemplate, WithTemplate("jinja"))
+	co := m.template(Options{}).ForConstrainedOutput()
+	if !co.PromptOpensThink() {
+		t.Fatal("setup: expected alwaysThinkTemplate to keep PromptOpensThink true after ForConstrainedOutput")
+	}
+	ids, err := m.constrainedPrompt(co, "", User("go"))
+	if err != nil {
+		t.Fatalf("constrainedPrompt: %v", err)
+	}
+	decoded, err := m.Tokenizer().Decode(ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(decoded, "<think>\n\n</think>\n\n") {
+		t.Errorf("constrainedPrompt decoded to %q, want closed <think> scaffold at end", decoded)
+	}
+	type flagBox struct {
+		OK bool `json:"ok"`
+	}
+	if _, err := GenerateStruct[flagBox](t.Context(), m, "", User("go"), Options{MaxTokens: 40}); err != nil {
+		t.Fatalf("GenerateStruct on always-thinking template: %v", err)
+	}
+}
+
+func TestReasoningBudget_forcesCloseAndLeavesAnswerRoom(t *testing.T) {
+	dir := tinyDir(t, alwaysThinkTemplate)
+	p := filepath.Join(dir, "tokenizer.json")
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tj map[string]any
+	if err := json.Unmarshal(raw, &tj); err != nil {
+		t.Fatal(err)
+	}
+	vocab := tj["model"].(map[string]any)["vocab"].(map[string]any)
+	for k, v := range vocab {
+		switch int(v.(float64)) {
+		case 254, 255:
+			delete(vocab, k)
+		}
+	}
+	vocab["<think>"] = 254
+	vocab["</think>"] = 255
+	added := tj["added_tokens"].([]any)
+	added = append(added,
+		map[string]any{"id": 254, "content": "<think>", "special": true},
+		map[string]any{"id": 255, "content": "</think>", "special": true},
+	)
+	tj["added_tokens"] = added
+	writeJSON(t, p, tj)
+
+	m, err := Open(t.Context(), dir, WithBackend("cpu"), WithDirectLoad(true), WithTemplate("jinja"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+
+	// Default ReasoningBudget (0 = auto via BudgetRoom) and explicit ReasoningBudget > 0 both force </think> and emit answer text.
+	for _, o := range []Options{
+		{MaxTokens: 8, Sampling: printable(8).Sampling},
+		{MaxTokens: 10, ReasoningBudget: 2, Sampling: printable(10).Sampling},
+	} {
+		r, err := m.Chat(t.Context(), "", User("hi"), o)
+		if err != nil {
+			t.Fatalf("Chat(%+v): %v", o, err)
+		}
+		if r.Reasoning == "" || r.Text == "" {
+			t.Errorf("Chat(%+v) = %+v; want non-empty Reasoning and Text after forced </think>", o, r)
+		}
+	}
+}

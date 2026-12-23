@@ -2,12 +2,6 @@
 
 package metal
 
-// Metal decoder backend — plugs the cgo-free native-Metal resident decoder into the goinfer
-// decode loop via decoder.RegisterBackend, mirroring the cuda backend. Blank-import this
-// package from a main (darwin only; no build tag) to enable `--backend metal`. Dense and MoE
-// residency, per docs/hardware-matrix.md; a model it does not admit runs entirely on the CPU
-// (Metal has no partial staged path).
-
 import (
 	"errors"
 	"fmt"

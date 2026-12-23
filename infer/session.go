@@ -42,11 +42,17 @@ func (s *Session) Chat(ctx context.Context, text string, o Options) (Reply, erro
 }
 
 // StreamChat is Chat yielding the answer as Model.StreamChat does. The message and the reply join the conversation when
-// the loop runs to its end; after an error, or a break out of the loop, the conversation is as it was.
+// the loop runs to its end with an answer; after an error, a break out of the loop, or a turn that hit its token limit
+// inside reasoning before producing any answer text, the conversation is as it was.
 func (s *Session) StreamChat(ctx context.Context, text string, o Options) iter.Seq2[string, error] {
 	return func(yield func(string, error) bool) {
 		turns := s.next(text)
-		s.m.stream(ctx, s.generator(), s.system, turns, o, func(r Reply) { s.keep(turns, r) })(yield)
+		s.m.stream(ctx, s.generator(), s.system, turns, o, func(r Reply) {
+			if r.Truncated && r.Text == "" && r.Reasoning != "" {
+				return
+			}
+			s.keep(turns, r)
+		})(yield)
 	}
 }
 

@@ -22,10 +22,12 @@ func main() {
 
 	embedder, err := infer.Open(ctx, os.Args[1]) // an embedding GGUF, or an encoder's safetensors directory
 	check(err)
-	vecs, err := embedder.Embed(ctx, append([]string{query}, docs...)...)
+	qvec, err := embedder.EmbedQuery(ctx, query)
 	check(err)
-	for i, v := range vecs[1:] {
-		fmt.Printf("%.3f  %s\n", dot(vecs[0], v), docs[i]) // unit vectors: the dot product is the cosine similarity
+	vecs, err := embedder.Embed(ctx, docs...)
+	check(err)
+	for i, v := range vecs {
+		fmt.Printf("%.3f  %s\n", dot(qvec, v), docs[i]) // unit vectors: the dot product is the cosine similarity
 	}
 	check(embedder.Close())
 

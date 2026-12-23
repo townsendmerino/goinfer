@@ -1,6 +1,7 @@
 package decoder
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -653,13 +654,13 @@ func (m *Model) withResidencyOrAbort() (*Model, error) {
 // the load asked for a backend other than the CPU and built no resident runner on it, else nil.
 func (m *Model) backendDeclinedErr() error {
 	be := m.opts.Backend
-	if !m.opts.RequireBackend || be == "" || be == "cpu" || m.ResidentActive() {
+	if !m.opts.RequireBackend || be == "" || (be == "cpu" && !m.opts.BackendAuto) || m.ResidentActive() {
 		return nil
 	}
-	reason := m.ResidentDecline()
-	if reason == "" {
-		reason = "no reason recorded"
+	if be == "cpu" {
+		return autoRequireBackendErr()
 	}
+	reason := cmp.Or(m.ResidentDecline(), "no reason recorded")
 	return errorOfKind(ErrBackendDeclined, "decoder: backend %q built no resident runner and RequireBackend refuses the CPU fallback: %s", be, reason)
 }
 

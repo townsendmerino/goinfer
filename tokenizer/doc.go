@@ -1,29 +1,20 @@
-// Package tokenizer implements the BPE tokenizers the decoder LLMs ship,
-// loaded from the HF tokenizer.json. One ordered-merge core serves two
-// families behind a mode flag (see tokMode):
+// Package tokenizer implements the tokenizers open-weight decoder LLMs ship.
 //
-//   - modeGemma: Gemma 3's byte-fallback SentencePiece-style BPE —
-//     normalize ASCII space → ▁, per-rune symbols, <0xNN> fallback for
-//     out-of-vocab runes.
-//   - modeByteLevel: the GPT-2 / Llama-3 / Qwen byte-level BPE — NFC
-//     normalize, a GPT-2 split-regex pretokenizer, and a byte→printable-rune
-//     map (space → Ġ) so every symbol is in-vocab (no byte-fallback).
+// Load is the single entry point for every supported checkpoint container:
+//   - a Hugging Face `tokenizer.json` file, or a checkpoint directory containing `tokenizer.json`,
+//     `vocab.json` + `merges.txt`, `tekken.json`, or `tiktoken.model` + `tokenizer_config.json`;
+//   - a `.gguf` file, reading the embedded tokenizer metadata from its header alone (LoadGGUF);
+//   - a `.giw` prequantized bundle, reading only its trailing tokenizer section via ReadAt without touching the weights.
 //
-// Load auto-detects the family from tokenizer.json (the decoder type) and
-// resolves special tokens (Gemma's are required; the byte-level families read
-// bos/eos/pad from tokenizer_config.json, defaulting to "none"). It is
-// separate from embed.Tokenizer (WordPiece, for the Model2Vec/CodeRankEmbed
-// encoders) — the algorithms and vocab format don't transfer.
+// One ordered-merge BPE core serves both main pipelines behind a mode flag:
+//   - SentencePiece byte-fallback BPE (Gemma, Llama-2, Mistral, Phi-3): ASCII space → ▁, per-rune symbols, `<0xNN>`
+//     byte fallback, and unigram score-rank merging when a GGUF ships scores without a merge list;
+//   - Byte-level BPE (GPT-2, Llama-3, Qwen, DeepSeek): split-regex pretokenization and a byte-to-rune map so every
+//     byte sequence is in-vocabulary.
 //
-// LoadGGUF (see gguf.go) is the sidecar-free sibling of Load: it builds the
-// same Tokenizer from a bare .gguf file's embedded metadata (vocab + merges +
-// special ids), so a quantized checkpoint tokenizes with no tokenizer.json. It
-// covers both GGUF tokenizer families, dispatched on tokenizer.ggml.model:
-// "llama" (SentencePiece byte-fallback — reuses modeGemma + the ▁ dummy-prefix
-// knob) and "gpt2" (byte-level — reuses modeByteLevel, with the pretokenizer
-// knobs read from tokenizer.ggml.pre instead of tokenizer.json).
+// EncodeSegments encodes rendered chat-template segments with special-token parsing restricted to template markers so
+// untrusted user text cannot forge turn boundaries. NewStream decodes generated token IDs incrementally (`Stream.Write`
+// followed by `Stream.Flush`), preserving SentencePiece leading spaces and multi-token UTF-8 sequences.
 //
-// Golden parity against HF `tokenizers` is the gate for every family: a
-// single-token drift silently degrades generation, so the bar is exact id
-// equality, not a tolerance.
+// Golden parity against Hugging Face `tokenizers` and `llama.cpp` is exact ID equality, not a tolerance.
 package tokenizer

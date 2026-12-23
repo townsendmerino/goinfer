@@ -155,11 +155,10 @@ func TestResolveRunRef_directoryEntryPinsTheTreeDigest(t *testing.T) {
 	}
 }
 
-// A vision family's run hint is the server, which takes images as image_url parts; goinfer-chat's --image is GLM-OCR's, so
-// GLM-OCR keeps the --model hint.
+// A vision family's run hint names both goinfer-chat --image and goinfer-serve; GLM-OCR keeps its dedicated --model hint.
 func TestRunHint_visionFamilyPointsAtServe(t *testing.T) {
 	h := runHint(pull.Plan{Family: "qwen3_vl"}, "/c/vl")
-	if !strings.Contains(h, "goinfer-serve -model /c/vl") || !strings.Contains(h, "image_url") || strings.Contains(h, "--model /c/vl") {
+	if !strings.Contains(h, "goinfer-chat --model /c/vl --image <file>") || !strings.Contains(h, "goinfer-serve -model /c/vl") || !strings.Contains(h, "image_url") {
 		t.Errorf("vision hint: %q", h)
 	}
 	if h := runHint(pull.Plan{Family: "glm_ocr"}, "/c/ocr"); !strings.Contains(h, "--model /c/ocr") || strings.Contains(h, "goinfer-serve") {

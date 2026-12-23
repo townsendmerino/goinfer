@@ -65,3 +65,32 @@ func TestRecommendedSampling_sources(t *testing.T) {
 		t.Errorf("bundle round trip: got %+v, want %+v (top_p 1.5 dropped on read)", rsVal(w2.Cfg.Sampling), *want)
 	}
 }
+
+func TestSamplingParamsFor(t *testing.T) {
+	if got := SamplingParamsFor(nil); !reflect.DeepEqual(got, SamplingParams{}) {
+		t.Errorf("SamplingParamsFor(nil) = %+v, want zero value", got)
+	}
+	r := &RecommendedSampling{
+		Temperature:       new(0.7),
+		TopP:              new(0.8),
+		TopK:              new(20),
+		MinP:              new(0.05),
+		PresencePenalty:   new(1.5),
+		RepetitionPenalty: new(1.05),
+	}
+	want := SamplingParams{
+		Temperature:     0.7,
+		TopP:            0.8,
+		TopK:            20,
+		MinP:            0.05,
+		PresencePenalty: 1.5,
+		RepeatPenalty:   1.05,
+	}
+	if got := SamplingParamsFor(r); !reflect.DeepEqual(got, want) {
+		t.Errorf("SamplingParamsFor = %+v, want %+v", got, want)
+	}
+	noop := &RecommendedSampling{TopP: new(1.5), RepetitionPenalty: new(1.0)}
+	if got := SamplingParamsFor(noop); !reflect.DeepEqual(got, SamplingParams{}) {
+		t.Errorf("SamplingParamsFor(no-op) = %+v, want zero value", got)
+	}
+}

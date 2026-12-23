@@ -100,3 +100,25 @@ func TestSession_failedTurnLeavesTheConversation(t *testing.T) {
 		t.Errorf("the next turn wrote %q, %v; want %q", got.Text, err, want.Text)
 	}
 }
+
+const alwaysThinkTemplate = "{% for m in messages %}{{'<|im_start|>' + m['role'] + '\n'}}" +
+	"{% if m['reasoning_content'] %}{{'<think>\n' + m['reasoning_content'] + '\n</think>\n'}}{% endif %}" +
+	"{{m['content'] + '<|im_end|>\n'}}{% endfor %}" +
+	"{% if add_generation_prompt %}{{'<|im_start|>assistant\n<think>\n'}}{% endif %}"
+
+// TestSession_streamChatTruncatedInReasoningDoesNotCommitEmptyTurn checks that when a thinking turn hits its token
+// limit while still inside <think> and produces no answer text, StreamChat does not commit an empty-answer turn to
+// the session history.
+func TestSession_streamChatTruncatedInReasoningDoesNotCommitEmptyTurn(t *testing.T) {
+	m := openTiny(t, alwaysThinkTemplate, WithTemplate("jinja"))
+	s := m.NewSession("")
+	for piece, err := range s.StreamChat(t.Context(), "think forever", printable(3)) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Fatalf("unexpected answer piece %q within 3 printable tokens inside <think>", piece)
+	}
+	if len(s.Turns()) != 0 {
+		t.Fatalf("StreamChat committed an empty-answer truncated reasoning turn to history: %+v", s.Turns())
+	}
+}

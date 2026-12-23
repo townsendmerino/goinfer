@@ -2,6 +2,7 @@ package tokenizer
 
 import (
 	"cmp"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -307,18 +308,23 @@ func parseMerges(raw json.RawMessage) ([][2]string, error) {
 	return out, nil
 }
 
-// Load reads a SentencePiece/BPE model. path may point directly at a
-// tokenizer.json or at a directory containing one (e.g. the HF checkpoint
-// dir). A file that starts with the GGUF magic is loaded with LoadGGUF, from
-// its header alone. The legacy tokenizer.model (SP protobuf) is not supported — the HF
-// tokenizer.json carries the same vocab plus the explicit merge table and
-// pipeline, which is what we match for parity.
+// Load reads a tokenizer from a tokenizer.json file, a checkpoint directory (tokenizer.json, vocab.json + merges.txt,
+// tekken.json, or tiktoken.model + tokenizer_config.json), a .gguf file (from its header metadata alone), or a .giw
+// prequantized bundle (extracting only its trailing tokenizer section without reading the weights). The legacy
+// tokenizer.model SentencePiece protobuf is not supported.
 func Load(path string) (*Tokenizer, error) {
 	jsonPath := path
 	if fi, err := os.Stat(path); err == nil && fi.IsDir() {
 		jsonPath = filepath.Join(path, "tokenizer.json")
-	} else if err == nil && hasGGUFMagic(path) {
-		return LoadGGUF(path)
+	} else if err == nil {
+		switch magic := sniffFileMagic(path); {
+		case string(magic[:4]) == "GGUF":
+			return LoadGGUF(path)
+		case string(magic[:5]) == "GINFB":
+			return loadGIWBundle(path)
+		case string(magic[:5]) == "GINFW":
+			return nil, fmt.Errorf("tokenizer.Load: %s is a weights-only .giw blob without a bundled tokenizer", path)
+		}
 	}
 	raw, err := os.ReadFile(jsonPath)
 	if err != nil {
@@ -345,16 +351,76 @@ func Load(path string) (*Tokenizer, error) {
 	return parseTokenizerJSON(raw, jsonPath, filepath.Dir(jsonPath))
 }
 
-// hasGGUFMagic reports whether the file at path starts with "GGUF", reading only those four bytes.
-func hasGGUFMagic(path string) bool {
+// sniffFileMagic reads up to the first five bytes of path so Load can dispatch binary GGUF and .giw containers before
+// calling os.ReadFile.
+func sniffFileMagic(path string) [5]byte {
+	var magic [5]byte
 	f, err := os.Open(path)
 	if err != nil {
-		return false
+		return magic
 	}
 	defer f.Close()
-	var magic [4]byte
-	_, err = io.ReadFull(f, magic[:])
-	return err == nil && string(magic[:]) == "GGUF"
+	_, _ = io.ReadFull(f, magic[:])
+	return magic
+}
+
+// loadGIWBundle extracts only the trailing tokenizer section of a v3 GINFB .giw bundle via ReadAt, skipping the weights
+// blob so multi-GB bundles never read their weights into memory.
+func loadGIWBundle(path string) (*Tokenizer, error) {
+	const (
+		giwBundleMagic   = "GINFB"
+		giwBundleVersion = 3
+		giwBlobOffset    = 64
+	)
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("tokenizer.Load: %w", err)
+	}
+	defer f.Close()
+	var hdr [17]byte
+	if _, err := f.ReadAt(hdr[:], 0); err != nil {
+		return nil, fmt.Errorf("tokenizer.Load: read .giw header %s: %w", path, err)
+	}
+	if string(hdr[:5]) != giwBundleMagic {
+		return nil, fmt.Errorf("tokenizer.Load: %s: bad .giw magic %q", path, hdr[:5])
+	}
+	if ver := binary.LittleEndian.Uint32(hdr[5:9]); ver != giwBundleVersion {
+		return nil, fmt.Errorf("tokenizer.Load: %s: .giw bundle frame v%d, want v%d", path, ver, giwBundleVersion)
+	}
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("tokenizer.Load: %w", err)
+	}
+	if fi.Size() < giwBlobOffset+4 {
+		return nil, fmt.Errorf("tokenizer.Load: %s: .giw file size %d too short for header", path, fi.Size())
+	}
+	wLen := binary.LittleEndian.Uint64(hdr[9:17])
+	if wLen > uint64(fi.Size()-giwBlobOffset-4) {
+		return nil, fmt.Errorf("tokenizer.Load: %s: .giw weights length %d exceeds file size %d", path, wLen, fi.Size())
+	}
+	tokOff := int64(giwBlobOffset) + int64(wLen)
+	var tl [4]byte
+	if _, err := f.ReadAt(tl[:], tokOff); err != nil {
+		return nil, fmt.Errorf("tokenizer.Load: %s: read .giw tokenizer length: %w", path, err)
+	}
+	tokLen := int64(binary.LittleEndian.Uint32(tl[:]))
+	if avail := fi.Size() - (tokOff + 4); tokLen > avail {
+		return nil, fmt.Errorf("tokenizer.Load: %s: .giw tokenizer length %d exceeds %d remaining bytes", path, tokLen, avail)
+	}
+	if tokLen == 0 {
+		return nil, fmt.Errorf("tokenizer.Load: %s carries no bundled tokenizer", path)
+	}
+	tok := make([]byte, tokLen)
+	if _, err := f.ReadAt(tok, tokOff+4); err != nil {
+		return nil, fmt.Errorf("tokenizer.Load: %s: read .giw tokenizer: %w", path, err)
+	}
+	if tk, gerr := LoadGGUFBytes(tok); gerr == nil {
+		return tk, nil
+	} else if tk, jerr := LoadJSONBytes(tok); jerr == nil {
+		return tk, nil
+	} else {
+		return nil, fmt.Errorf("tokenizer.Load: %s: bundled tokenizer is neither GGUF (%w) nor tokenizer.json (%w)", path, gerr, jerr)
+	}
 }
 
 // LoadJSONBytes parses a tokenizer from raw tokenizer.json bytes: the dir-less twin of Load. Used

@@ -25,7 +25,6 @@
 package chatapp
 
 import (
-	"bufio"
 	"cmp"
 	"context"
 	"errors"
@@ -35,7 +34,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strconv"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -200,15 +199,49 @@ func Main() {
 		}
 		os.Exit(s.runBatch(plan, bd, modelNameOf(*cf.model)))
 	}
-	// Plain one-shot mode: one prompt, plain output, exit — or the REPL, plain when it is being scripted (stdin or stdout is not a terminal).
-	s.plain = *cf.prompt != "" || img != nil || med != nil || !isTerminal(os.Stdin) || !isTerminal(os.Stdout)
-	if *cf.prompt != "" || img != nil || med != nil { // --image and --audio are one file, one answer: they never open the REPL
-		if img != nil && *cf.prompt != "" && *cf.schema != "" {
+	// Plain one-shot mode: one prompt, plain output, exit — or the interactive TTY REPL.
+	piped := !isTerminal(os.Stdin)
+	s.plain = *cf.prompt != "" || img != nil || med != nil || piped || !isTerminal(os.Stdout)
+	if *cf.prompt != "" || img != nil || med != nil || piped {
+		prompt := *cf.prompt
+		if piped {
+			raw, err := io.ReadAll(os.Stdin)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "read stdin: %v\n", err)
+				os.Exit(1)
+			}
+			var hasPrompt bool
+			prompt, hasPrompt = combineOneShotPrompt(prompt, raw, img != nil || med != nil)
+			if !hasPrompt {
+				return
+			}
+		}
+		if img != nil && prompt != "" && *cf.schema != "" {
 			fmt.Fprintln(os.Stderr, "note: -p text with --schema is kept as your own prompt unless it is empty or a bare task prompt (Text Recognition: and the like); include the JSON template yourself, or omit -p to send the schema's")
 		}
-		os.Exit(s.oneShot(*cf.prompt))
+		os.Exit(s.oneShot(prompt))
 	}
 	s.repl(os.Stdin)
+}
+
+// combineOneShotPrompt builds the user prompt for one-shot mode from -p and piped stdin. When both -p and non-empty
+// piped stdin are provided, they are joined with a blank line; when neither is provided and no media is attached, ok is
+// false so an empty pipe exits cleanly without running a generation.
+func combineOneShotPrompt(flagPrompt string, stdin []byte, hasMedia bool) (prompt string, ok bool) {
+	in := strings.TrimRight(string(stdin), "\r\n")
+	hasIn := strings.TrimSpace(in) != ""
+	switch {
+	case flagPrompt != "" && hasIn:
+		return flagPrompt + "\n\n" + in, true
+	case flagPrompt != "":
+		return flagPrompt, true
+	case hasIn:
+		return in, true
+	case hasMedia:
+		return "", true
+	default:
+		return "", false
+	}
 }
 
 // dispatchSubcommand runs a subcommand named by the first argument and exits, or prints the version. It reports
@@ -221,6 +254,13 @@ func dispatchSubcommand() bool {
 	// whole pitch is "point it at your own GGUF" — and has no other goinfer binary. A
 	// standalone fetcher they would have to go and download first would reintroduce exactly
 	// the friction it exists to remove.
+	if len(os.Args) > 1 && os.Args[1] == "help" {
+		if len(os.Args) == 2 {
+			shortHelp.Write(os.Stdout, filepath.Base(os.Args[0]))
+			os.Exit(0)
+		}
+		os.Args = append([]string{os.Args[0], os.Args[2], "-h"}, os.Args[3:]...)
+	}
 	if len(os.Args) > 1 && os.Args[1] == "pull" {
 		os.Exit(pullcmd.Run(os.Args[2:]))
 	}
@@ -250,7 +290,16 @@ func dispatchSubcommand() bool {
 	// has an answer that is not "go read Hugging Face". Every row derives from a
 	// docs/capability-matrix.json family with a parity status (pull/registry.go).
 	if len(os.Args) > 1 && (os.Args[1] == "models" || os.Args[1] == "list") {
-		writeModels(os.Stdout, filepath.Base(os.Args[0]))
+		self := filepath.Base(os.Args[0])
+		if len(os.Args) > 2 {
+			if os.Args[2] == "-h" || os.Args[2] == "--help" {
+				fmt.Fprintf(os.Stdout, "usage: %s models\n\nLists vetted checkpoints goinfer has run, smallest first, and how to fetch each with `%s pull <name>`.\n", self, self)
+				os.Exit(0)
+			}
+			fmt.Fprintf(os.Stderr, "%s models: unexpected argument %q (takes no arguments)\n", self, os.Args[2])
+			os.Exit(2)
+		}
+		writeModels(os.Stdout, self)
 		os.Exit(0)
 	}
 	// POINT AT THE OTHER BINARY INSTEAD OF SWALLOWING THE ARGUMENT.
@@ -276,14 +325,23 @@ func dispatchSubcommand() bool {
 	return false
 }
 
+var boxClassPrefix = regexp.MustCompile(`\bbox class [A-Z0-9]+:\s*`)
+
+func cleanModelsText(s string) string {
+	s = boxClassPrefix.ReplaceAllString(s, "")
+	s = strings.ReplaceAll(s, " — see this family's description above", "")
+	s = strings.ReplaceAll(s, ", see this family's description above", "")
+	return s
+}
+
 // writeModels prints the `models` listing: every registry checkpoint, smallest first, for the binary named bin.
 func writeModels(w io.Writer, bin string) {
 	fmt.Fprintf(w, "Checkpoints goinfer has run, smallest first. Fetch one with `%s pull <name>`.\n\n", bin)
 	for _, c := range pull.RecommendedAll() {
-		fmt.Fprintf(w, "  %s\n", c.Describe())
-		fmt.Fprintf(w, "  %-22s %s\n", "", c.Needs)
+		fmt.Fprintf(w, "  %s\n", cleanModelsText(c.Describe()))
+		fmt.Fprintf(w, "  %-22s %s\n", "", cleanModelsText(c.Needs))
 		fmt.Fprintf(w, "  %-22s %s · %s · parity %s\n", "", c.Repo, c.Family, c.Parity)
-		fmt.Fprintf(w, "  %-22s tools: %s\n\n", "", c.DescribeTools())
+		fmt.Fprintf(w, "  %-22s tools: %s\n\n", "", cleanModelsText(c.DescribeTools()))
 	}
 	fmt.Fprintf(w, "Demo tiers: the checkpoints the release binaries embed, also `-model demo:<tier>`.\n\n")
 	tiers := pull.Curated()
@@ -303,6 +361,9 @@ func writeModels(w io.Writer, bin string) {
 // parseFlags parses chat's command line onto flag.CommandLine, exiting 2 on an argument it cannot take. It returns
 // nil when --version was printed and Main is done.
 func parseFlags() *chatFlags {
+	self := filepath.Base(os.Args[0])
+	flag.CommandLine = flag.NewFlagSet(self, flag.ContinueOnError)
+	flag.CommandLine.SetOutput(os.Stderr)
 	cf := registerFlags(flag.CommandLine)
 	short := cliutil.RegisterShortHelp(flag.CommandLine)
 	if serveOnly := serveOnlyInvocation(os.Args[1:], flag.CommandLine); serveOnly != "" {
@@ -316,35 +377,39 @@ zoo, streaming) is a separate binary:
     CGO_ENABLED=0 go install -tags cuda github.com/townsendmerino/goinfer/backend/cuda/cmd/serve@latest
 
 or download goinfer-serve-<os>-<arch> from the latest release. It installs as `+"`serve`"+`.
-`, filepath.Base(os.Args[0]), serveOnly)
+`, self, serveOnly)
 		os.Exit(2)
 	}
-	// A header naming the subcommands, for the same reason serve has one: the cold-user run found
-	// a 39-flag dump nobody could skim, and a feature a user cannot find does not exist. `models`
-	// in particular is the answer to "what should I download", which is worthless if the only way
-	// to discover it is to already know.
-	flag.Usage = func() {
-		fmt.Fprint(flag.CommandLine.Output(), longHelpHeader(filepath.Base(os.Args[0])))
+	fullUsage := func(w io.Writer) {
+		prev := flag.CommandLine.Output()
+		flag.CommandLine.SetOutput(w)
+		defer flag.CommandLine.SetOutput(prev)
+		fmt.Fprint(w, longHelpHeader(self))
 		flag.PrintDefaults()
 	}
-
-	flag.Parse()
+	flag.CommandLine.Usage = func() {}
+	err := flag.CommandLine.Parse(os.Args[1:])
+	flag.Usage = func() { fullUsage(os.Stderr) }
+	if errors.Is(err, flag.ErrHelp) {
+		fullUsage(os.Stdout)
+		os.Exit(0)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr)
+		shortHelp.Write(os.Stderr, self)
+		os.Exit(2)
+	}
 	if *short {
-		shortHelp.Write(flag.CommandLine.Output(), filepath.Base(os.Args[0]))
+		shortHelp.Write(os.Stdout, self)
 		os.Exit(0)
 	}
 	if *cf.showVersion {
-		fmt.Print(versionReport(filepath.Base(os.Args[0])))
+		fmt.Print(versionReport(self))
 		return nil
 	}
-	// An unrecognized subcommand/positional would otherwise fall through silently: flag.Parse
-	// stops at the first non-flag argument and leaves it in flag.Args(), so `goinfer-chat version`
-	// (a typo reaching for --version) would fall into the `case hasEmbeddedModel:` branch below and
-	// start an interactive chat session with no error. Nothing in normal usage leaves a bare
-	// positional (every argument here is a --flag), so anything left is a mistake.
 	if args := flag.Args(); len(args) > 0 {
 		fmt.Fprintf(os.Stderr, "%s: unrecognized argument %q\n\nknown subcommands: pull <name>, cache, fit <path>, decide, decisions-calibrate, models, --version. Or pass --model <file.gguf|dir>.\n",
-			filepath.Base(os.Args[0]), args[0])
+			self, args[0])
 		os.Exit(2)
 	}
 	return cf
@@ -359,6 +424,7 @@ func longHelpHeader(self string) string {
   %[1]s models                          what to download, and what each one costs
   %[1]s pull <name>                     fetch one, sha256-verified
   %[1]s cache                           what pull has put on disk, and the --model path for each
+  %[1]s cache rm <name|repo|path>       remove a cached model and its sidecars
   %[1]s cache prune-sidecars [-apply]   list (or delete) old-format .giw sidecars and the files beside them
   %[1]s fit <file.gguf|dir>             will this fit, and how — per backend, before you load it
   %[1]s decide --model <f> in.jsonl     decisions: a distribution over each line's options, one prefill each
@@ -386,10 +452,19 @@ func preflight(cf *chatFlags) (*imageInput, *mediaInput, *batchPlan, bool) {
 	if *cf.noSelfTest {
 		decoder.SkipSelfTests()
 	}
-	kind, err := planMedia(*cf.model, *cf.image, *cf.audio, *cf.batch)
+	ctx, stop, cerr := chatLoadContext(context.Background(), *cf.model)
+	if cerr != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", cerr)
+		os.Exit(2)
+	}
+	kind, resolvedModel, err := planMediaCtx(ctx, *cf.model, *cf.image, *cf.audio, *cf.batch)
+	stop()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(2)
+	}
+	if kind != mediaNone {
+		*cf.model = resolvedModel
 	}
 	var img *imageInput
 	var med *mediaInput
@@ -475,8 +550,9 @@ func loadSession(cf *chatFlags) (*session, decoder.Options) {
 		// lower-peak-RAM disk path.
 		s, err = loadEmbedded(useTmp, opts)
 	default:
-		fmt.Fprintln(os.Stderr, "error: --model is required (path to a .gguf file or HF checkpoint dir)")
-		flag.Usage()
+		fmt.Fprintln(os.Stderr, "error: --model is required (path to a .gguf file, HF checkpoint dir, short name from `models`, or hf:<owner>/<repo>:<quant>)")
+		fmt.Fprintln(os.Stderr)
+		shortHelp.Write(os.Stderr, filepath.Base(os.Args[0]))
 		os.Exit(2)
 	}
 	if err != nil {
@@ -500,7 +576,13 @@ func loadSession(cf *chatFlags) (*session, decoder.Options) {
 
 // configureSession applies the system prompt, thinking, sampling, image and schema flags to s.
 func configureSession(s *session, cf *chatFlags, img *imageInput, opts decoder.Options) {
+	explicit := map[string]bool{}
+	flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
+	oneShotMode := *cf.batch == "" && (*cf.prompt != "" || img != nil || *cf.image != "" || *cf.audio != "" || !isTerminal(os.Stdin))
 	s.system = *cf.system
+	if oneShotMode && !explicit["system"] {
+		s.system = ""
+	}
 	mode, ok := chat.ParseThinkMode(*cf.thinking)
 	if !ok {
 		fmt.Fprintf(os.Stderr, "error: --thinking %q: want template, asis, on or off\n", *cf.thinking)
@@ -635,12 +717,27 @@ func (s *session) oneShot(prompt string) int {
 // specific: -tags prequant maps a serialized weight bundle (zero-copy); -tags
 // embed loads the embedded GGUF; the default build has no embedded model.
 
+// chatLoadContext prepares a cancellable load context and attaches the ambient HuggingFace token (HF_TOKEN,
+// HUGGING_FACE_HUB_TOKEN, or huggingface-cli login's token file) when spec resolves through pull.
+func chatLoadContext(parent context.Context, spec string) (context.Context, func(), error) {
+	ctx, stop := cliutil.LoadContext(parent, os.Stderr)
+	ctx, err := modelload.WithAmbientHFToken(ctx, spec)
+	if err != nil {
+		stop()
+		return nil, nil, err
+	}
+	return ctx, stop, nil
+}
+
 // loadFromPath loads the tokenizer + model through internal/modelload, the path serve and fit share, under parent cancelled
 // by SIGINT or SIGTERM (cliutil.LoadContext), so an interrupted sidecar build removes its temporary file.
 // directLoad skips the .gguf sidecar default (the embedded build's --model-tmp passes true: its .gguf
 // is a temp file, and caching a sidecar from it would be wasted work).
 func loadFromPath(parent context.Context, spec string, opts decoder.Options, directLoad bool, explicitQuant string) (*session, error) {
-	ctx, stop := cliutil.LoadContext(parent, os.Stderr)
+	ctx, stop, err := chatLoadContext(parent, spec)
+	if err != nil {
+		return nil, err
+	}
 	defer stop()
 	advice := "use a smaller -quant"
 	if prequant.DefaultToSidecar(false) {
@@ -736,47 +833,6 @@ func (s *session) useTemplate(mode string) error {
 // progress prints a one-line status to stderr (stdout stays clean for piping).
 func progress(msg string) { fmt.Fprintln(os.Stderr, msg) }
 
-// repl is the read–eval–print loop. Lines starting with '/' are commands; every
-// other line is a user turn that gets a streamed reply.
-func (s *session) repl(r io.Reader) {
-	if !s.plain {
-		fmt.Fprintf(s.stdout(), "\ngoinfer chat — %d msgs of history, system prompt steers it. /help for commands, /quit to exit.\n", 0)
-		fmt.Fprintf(s.stdout(), "system: %s\n\n", short(s.system))
-	}
-	in := bufio.NewScanner(r)
-	in.Buffer(make([]byte, 0, 1<<20), 1<<20) // allow long pasted prompts
-	for {
-		if !s.plain {
-			fmt.Fprint(s.stdout(), "\033[1myou>\033[0m ")
-		}
-		if !in.Scan() {
-			if !s.plain {
-				fmt.Fprintln(s.stdout(), "\nbye")
-			}
-			return
-		}
-		line := strings.TrimSpace(in.Text())
-		if line == "" {
-			continue
-		}
-		if strings.HasPrefix(line, "/") {
-			if s.command(line) {
-				return // /quit
-			}
-			continue
-		}
-		s.history = append(s.history, msg{"user", line})
-		gen := s.generate
-		if s.genFn != nil {
-			gen = s.genFn
-		}
-		reply := gen()
-		if reply != "" {
-			s.history = append(s.history, msg{"assistant", reply})
-		}
-	}
-}
-
 // encodePrompt renders and encodes the session's prompt. When a chat template is active, encoding goes through
 // codec.EncodePrompt so user text spelling a control marker stays literal instead of forging a turn boundary.
 func (s *session) encodePrompt() ([]int, []chat.Turn, *chat.Template, error) {
@@ -853,8 +909,9 @@ func (s *session) generate() string {
 		fmt.Fprintln(os.Stderr, s.sgr("\033[2m")+"(no answer: the reply ended while the model was still thinking — raise /max)"+s.sgr("\033[0m"))
 	}
 
-	if err := gen.Err(); err != nil && ctx.Err() == nil {
-		fmt.Fprintf(os.Stderr, "(generation error: %v)\n", err)
+	genErr := gen.Err()
+	if genErr != nil && ctx.Err() == nil {
+		fmt.Fprintf(os.Stderr, "(generation error: %v)\n", genErr)
 	}
 	if nTok > 0 {
 		fmt.Fprintf(os.Stderr, "%s%s%s", s.sgr("\033[2m"), turnStats(nTok, first.Sub(start), time.Since(first)), s.sgr("\033[0m"))
@@ -862,6 +919,9 @@ func (s *session) generate() string {
 			fmt.Fprintf(os.Stderr, "%s [spec: %.0f%% accepted, %.1f tok/pass]%s", s.sgr("\033[2m"), gen.Spec.AcceptanceRate()*100, gen.Spec.TokensPerRound(), s.sgr("\033[0m"))
 		}
 		fmt.Fprintln(os.Stderr)
+	}
+	if genErr != nil || ctx.Err() != nil {
+		return ""
 	}
 	return strings.TrimSpace(text)
 }
@@ -1020,128 +1080,6 @@ func (s *session) streamReply(tokens <-chan int, rs *chat.ReplySplitter, onReaso
 	return sb.String(), rb.String(), nTok, truncated
 }
 
-// command handles a /slash line; returns true to quit.
-func (s *session) command(line string) bool {
-	cmd, arg, _ := strings.Cut(line, " ")
-	arg = strings.TrimSpace(arg)
-	switch cmd {
-	case "/quit", "/exit":
-		if !s.plain {
-			fmt.Fprintln(s.stdout(), "bye")
-		}
-		return true
-	case "/help":
-		fmt.Print(helpText)
-	case "/reset":
-		s.history = nil
-		fmt.Println("(history cleared)")
-	case "/system":
-		s.system = arg
-		s.history = nil
-		fmt.Printf("(system set; history cleared)\nsystem: %s\n", short(s.system))
-	case "/temp":
-		s.sp.Temperature = parseF(arg, s.sp.Temperature)
-	case "/topk":
-		s.sp.TopK = parseI(arg, s.sp.TopK)
-	case "/topp":
-		s.sp.TopP = parseF(arg, s.sp.TopP)
-	case "/seed":
-		s.sp.Seed = int64(parseI(arg, int(s.sp.Seed)))
-	case "/max":
-		s.maxTok = parseI(arg, s.maxTok)
-	case "/think":
-		if arg == "" {
-			fmt.Printf("(thinking: %s, reasoning shown: %v — /think template|asis|on|off)\n", s.think, s.showThinking)
-			break
-		}
-		m, ok := chat.ParseThinkMode(arg)
-		if !ok {
-			fmt.Printf("(bad mode %q — want template, asis, on or off)\n", arg)
-			break
-		}
-		s.think = m
-		fmt.Printf("(thinking: %s)\n", s.think)
-	case "/effort":
-		if arg == "" {
-			fmt.Printf("(reasoning effort: %s — /effort low|medium|high|xhigh|off; gpt-oss, Inkling 2 and Qwen 4)\n", effortLabel(s.effort))
-			break
-		}
-		e, err := sessionEffort(s.tmpl, arg)
-		if err != nil {
-			fmt.Printf("(bad effort %q — %v)\n", arg, err)
-			break
-		}
-		s.effort = e
-		fmt.Printf("(reasoning effort: %s)\n", e)
-	case "/json":
-		s.jsonOut = !s.jsonOut
-		fmt.Printf("(json-constrained output: %v)\n", s.jsonOut)
-	case "/params":
-		s.printParams()
-	case "/demos", "/examples":
-		fmt.Println("canned demo prompts — run with /demo <n|name>:")
-		for i, d := range demos {
-			tag := ""
-			if d.tier == "big" {
-				tag += "  \033[2m[1.5B]\033[0m"
-			}
-			if d.json {
-				tag += "  \033[2m[json]\033[0m"
-			}
-			fmt.Printf("  %d  %-8s %s%s\n", i+1, d.name, firstLine(d.prompt), tag)
-		}
-	case "/demo", "/ex":
-		d, ok := pickDemo(arg)
-		if !ok {
-			fmt.Printf("(no such demo %q — /demos to list)\n", arg)
-			break
-		}
-		if d.system != "" {
-			s.system = d.system
-			s.history = nil
-			fmt.Printf("\033[2m(system: %s)\033[0m\n", short(s.system))
-		}
-		prevJSON := s.jsonOut
-		s.jsonOut = d.json
-		fmt.Printf("\033[1myou>\033[0m %s\n", d.prompt) // echo so viewers see the prompt
-		s.history = append(s.history, msg{"user", d.prompt})
-		if reply := s.generate(); reply != "" {
-			s.history = append(s.history, msg{"assistant", reply})
-		}
-		s.jsonOut = prevJSON // restore; the demo's json setting was one-shot
-	default:
-		fmt.Printf("unknown command %q — /help for the list\n", cmd)
-	}
-	return false
-}
-
-// effortLabel names an effort for display: "" is the template's own default.
-func effortLabel(e string) string {
-	if e == "" {
-		return "template default"
-	}
-	return e
-}
-
-// sessionEffort is the effort --reasoning-effort, /effort or a batch line names, accepted as serve
-// accepts reasoning_effort (chat.RequestEffort) and refused when tm's family declares it does not
-// take it (chat.Template.CheckReasoningEffort: Qwen 4 has no medium).
-func sessionEffort(tm *chat.Template, raw string) (string, error) {
-	e, ok := chat.RequestEffort(raw)
-	if !ok {
-		return "", fmt.Errorf("want low, medium, high, xhigh or off")
-	}
-	if err := tm.CheckReasoningEffort(e); err != nil {
-		return "", err
-	}
-	return e, nil
-}
-
-func (s *session) printParams() {
-	fmt.Printf("temp=%.2f topK=%d topP=%.2f seed=%d max=%d json=%v thinking=%s effort=%s history=%d turns\nsystem: %s\n",
-		s.sp.Temperature, s.sp.TopK, s.sp.TopP, s.sp.Seed, s.maxTok, s.jsonOut, s.think, effortLabel(s.effort), len(s.history), short(s.system))
-}
-
 // buildPrompt renders system + history into the model's chat template via the
 // chat package (the family was resolved at load). With no recognized template it
 // falls back to a plain raw completion.
@@ -1229,127 +1167,6 @@ func completeUTF8Len(b []byte) int {
 	}
 	return i
 }
-
-func parseF(s string, def float64) float64 {
-	if v, err := strconv.ParseFloat(s, 64); err == nil {
-		return v
-	}
-	fmt.Printf("(bad number %q, keeping %v)\n", s, def)
-	return def
-}
-
-func parseI(s string, def int) int {
-	if v, err := strconv.Atoi(s); err == nil {
-		return v
-	}
-	fmt.Printf("(bad integer %q, keeping %v)\n", s, def)
-	return def
-}
-
-func short(s string) string {
-	s = strings.TrimSpace(s)
-	if s == "" {
-		return "(none)"
-	}
-	if len(s) > 100 {
-		return s[:97] + "..."
-	}
-	return s
-}
-
-// demo is a canned prompt so a live or recorded session can trigger a
-// known-good result with a couple of keystrokes instead of typing a long
-// prompt (and risking typos on camera). Run with /demo <n|name>.
-type demo struct {
-	name, system, prompt string
-	json                 bool   // one-shot JSON-constrained output for this prompt
-	tier                 string // "" / "fast" run great on the 0.5B; "big" flatter the 1.5B
-}
-
-var demos = []demo{
-	{
-		name:   "bug",
-		prompt: "What's the bug, and what's the fix?\n\nfunc Sum(xs []int) int {\n\ttotal := 0\n\tfor i := 1; i <= len(xs); i++ {\n\t\ttotal += xs[i]\n\t}\n\treturn total\n}",
-	},
-	{
-		name:   "dedup",
-		prompt: "Complete this function:\n\n// Dedup returns xs with duplicates removed, preserving first-seen order.\nfunc Dedup[T comparable](xs []T) []T {",
-	},
-	{
-		name:   "mutex",
-		prompt: "Write a thread-safe counter in Go using sync.Mutex. Code only, then one sentence.",
-	},
-	{
-		name:   "reverse",
-		prompt: "Write a Go function that reverses a slice of ints in place.",
-	},
-	{
-		name:   "fim",
-		prompt: "Fill in the body. Return only the completed function.\n\n// Clamp returns v limited to the range [lo, hi].\nfunc Clamp(v, lo, hi int) int {\n\t// <fill in>\n}",
-	},
-	{
-		name:   "range",
-		prompt: "Rewrite this loop to use range, keeping behavior identical:\n\nfor i := 0; i < len(items); i++ {\n\tfmt.Println(i, items[i])\n}",
-	},
-	{
-		name:   "json",
-		json:   true,
-		prompt: "Extract the name, version, and language as a JSON object from:\nken v0.4.0 — a fast Go code-search tool for agents",
-	},
-	// Bigger-model tier: multi-step bugs, small algorithms, concurrency, a
-	// conceptual answer, richer extraction — these flatter the 1.5B (and still run
-	// on the 0.5B). Kept brief: at ~20 tok/s a 400-token answer is ~20 s on screen.
-	{name: "race", tier: "big", prompt: "What's the bug and the fix?\n\nfunc main() {\n\tfor i := 0; i < 3; i++ {\n\t\tgo func() { fmt.Println(i) }()\n\t}\n\ttime.Sleep(time.Second)\n}"},
-	{name: "lru", tier: "big", prompt: "Implement an LRU cache in Go with O(1) Get and Put. Code only, brief."},
-	{name: "pool", tier: "big", prompt: "Write a worker pool in Go: N goroutines consume a jobs channel and send results on another channel, coordinated with sync.WaitGroup. Concise."},
-	{name: "test", tier: "big", prompt: "Write IsBalanced(s string) bool that checks balanced (), [], and {}, plus a table-driven test for it. Concise."},
-	{name: "niltl", tier: "big", prompt: "Explain the difference between a nil slice and an empty slice in Go, with a one-line example of each. Two sentences."},
-	{name: "wrap", tier: "big", prompt: "Write a Go function that opens a file and returns a wrapped error with %w, then show a caller using errors.Is. Concise."},
-	{name: "extract", json: true, prompt: "Extract repo, version, language, and license as a JSON object from:\nken v0.4.0 is an MIT-licensed Go code-search tool."},
-}
-
-// pickDemo resolves a /demo argument by 1-based index or by name.
-func pickDemo(arg string) (demo, bool) {
-	arg = strings.TrimSpace(arg)
-	if arg == "" {
-		return demo{}, false
-	}
-	if n, err := strconv.Atoi(arg); err == nil {
-		if n >= 1 && n <= len(demos) {
-			return demos[n-1], true
-		}
-		return demo{}, false
-	}
-	for _, d := range demos {
-		if strings.EqualFold(d.name, arg) {
-			return d, true
-		}
-	}
-	return demo{}, false
-}
-
-// firstLine renders a one-line preview of a (possibly multi-line) prompt.
-func firstLine(s string) string {
-	if before, _, ok := strings.Cut(s, "\n"); ok {
-		s = before + " …"
-	}
-	if len(s) > 60 {
-		s = s[:57] + "..."
-	}
-	return s
-}
-
-const helpText = `commands:
-  /system <text>  set system prompt (steers the model) and reset history
-  /temp <f>       temperature (0 = greedy)      /topk <n>  top-k (0=off)
-  /topp <f>       nucleus (0=off)               /seed <n>  RNG seed
-  /max <n>        max tokens per reply          /json      toggle JSON-only output
-  /think <mode>   thinking: template | asis | on | off (no arg: show)
-  /effort <level> reasoning effort: low | medium | high | xhigh | off (gpt-oss, Inkling 2, Qwen 4; no arg: show)
-  /reset          clear conversation history    /params    show settings
-  /demos          list canned demo prompts      /demo <n>  run demo n (or by name)
-  /help           this list                     /quit      exit
-`
 
 // replyPrinter writes a reply as it streams: the reasoning dimmed and the answer in cyan on a terminal; in plain mode the answer alone on
 // stdout, uncoloured, with the reasoning (or its marker) on stderr — so `goinfer-chat -p ... > file` holds the answer and nothing else.

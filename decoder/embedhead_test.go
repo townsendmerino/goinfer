@@ -73,6 +73,19 @@ func TestEmbedInt4For_defaultBySize(t *testing.T) {
 	}
 }
 
+// TestEmbedInt4For_metalDefaultIsOff: Metal's resident runner requires an int8 embedding/LM-head table, so when
+// EmbedInt4 is the caller's default (DefaultOptions) and Backend resolves to "metal", EmbedInt4For turns it off even
+// below 1B parameters while preserving an explicit EmbedInt4 choice.
+func TestEmbedInt4For_metalDefaultIsOff(t *testing.T) {
+	small := qwen05bGGUF(t)
+	if EmbedInt4For(small, Options{Backend: "metal", EmbedInt4: true, EmbedInt4Default: true}) {
+		t.Error("0.5B on metal with EmbedInt4Default: EmbedInt4For = true, want false")
+	}
+	if !EmbedInt4For(small, Options{Backend: "metal", EmbedInt4: true, EmbedInt4Default: false}) {
+		t.Error("0.5B on metal with explicit EmbedInt4: EmbedInt4For = false, want true")
+	}
+}
+
 // TestEmbedInt4For_speechOnCUDA: on CUDA Qwen3-ASR's default is the int8 head at any size; every other backend keeps the size rule, and
 // an explicit choice wins.
 func TestEmbedInt4For_speechOnCUDA(t *testing.T) {

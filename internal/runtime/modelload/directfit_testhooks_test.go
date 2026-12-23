@@ -83,7 +83,7 @@ func TestLoad_refusedDirectQ4KTakesTheSidecarThatFits(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				want := decoder.SidecarPath(src, c.quant, backend, true)
+				want := decoder.SidecarPath(src, c.quant, backend, backend != "metal")
 				if p.Build != want || p.Opts.Quant != c.quant {
 					t.Errorf("Plan builds %q at %s, want the sidecar %q at %s", p.Build, p.Opts.Quant, want, c.quant)
 				}
@@ -143,7 +143,7 @@ func TestPlan_defaultQ4KGGUFPerBackend(t *testing.T) {
 			}
 			want := ""
 			if c.sidecar {
-				want = decoder.SidecarPath(src, c.quant, c.backend, true)
+				want = decoder.SidecarPath(src, c.quant, c.backend, c.backend != "metal")
 			}
 			if p.Opts.Quant != c.quant || p.Build != want {
 				t.Errorf("Plan loads at %s and builds %q, want %s and %q", p.Opts.Quant, p.Build, c.quant, want)

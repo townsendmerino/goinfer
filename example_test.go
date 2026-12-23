@@ -19,7 +19,7 @@ func Example() {
 		log.Fatal(err)
 	}
 	defer m.Close()
-	tok, err := tokenizer.LoadGGUF(path)
+	tok, err := tokenizer.Load(path)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func Example() {
 		log.Fatal(err)
 	}
 	stream := tok.NewStream()
-	out, gen := m.Generate(context.Background(), ids, 64, decoder.SamplingParams{})
+	out, gen := m.Generate(context.Background(), ids, 64, decoder.SamplingParams{StopIDs: tmpl.StopIDs(tok)})
 	for id := range out {
 		s, err := stream.Write(id)
 		if err != nil {
@@ -40,6 +40,7 @@ func Example() {
 		}
 		fmt.Print(s)
 	}
+	fmt.Print(stream.Flush())
 	if err := gen.Err(); err != nil {
 		log.Fatal(err)
 	}

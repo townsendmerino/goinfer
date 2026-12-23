@@ -20,16 +20,35 @@ const DefaultMaxTokens = 1024
 // ErrTruncated reports a GenerateStruct whose output reached the token limit before the document was complete.
 var ErrTruncated = errors.New("infer: the reply reached its token limit before the document was complete")
 
+// Turn is one message in a conversation (chat.Turn), re-exported so callers of infer need not import chat for multi-turn
+// histories.
+type Turn = chat.Turn
+
+// ThinkMode controls per-turn thinking scaffold rendering (chat.ThinkMode).
+type ThinkMode = chat.ThinkMode
+
+// Thinking modes for Options.Think.
+const (
+	ThinkTemplate = chat.ThinkTemplate
+	ThinkOn       = chat.ThinkOn
+	ThinkOff      = chat.ThinkOff
+)
+
 // Options is how one reply is generated. The zero value is greedy, at most DefaultMaxTokens tokens, in the template's
-// default thinking mode.
+// default thinking mode with an automatic reasoning budget.
 type Options struct {
 	// MaxTokens limits the reply, reasoning included; 0 is DefaultMaxTokens.
 	MaxTokens int
 	// Sampling is passed to decoder.Model.Generate. Its StopIDs add to the template's.
 	Sampling decoder.SamplingParams
-	// Think is the thinking mode, for a template that has one. The zero value is chat.ThinkTemplate, what the checkpoint's
-	// own template does when a request does not say, as goinfer-serve defaults to.
-	Think chat.ThinkMode
+	// Think is the thinking mode, for a template that has one. The zero value is ThinkTemplate, what the checkpoint's own
+	// template does when a request does not say, as goinfer-serve defaults to.
+	Think ThinkMode
+	// ReasoningBudget caps how many tokens a thinking model may spend inside its reasoning block before the closing
+	// delimiter or channel transition is forced, leaving room inside MaxTokens for the answer. 0 (the default) uses
+	// chat.BudgetRoom(MaxTokens), as goinfer-serve and goinfer-chat do; a positive value caps reasoning at
+	// min(ReasoningBudget, BudgetRoom); a negative value leaves reasoning uncapped.
+	ReasoningBudget int
 }
 
 // Reply is a finished turn.
@@ -42,7 +61,10 @@ type Reply struct {
 }
 
 // User is a conversation of one user message.
-func User(text string) []chat.Turn { return []chat.Turn{{Role: "user", Content: text}} }
+func User(text string) []Turn { return []Turn{{Role: "user", Content: text}} }
+
+// Assistant returns an assistant Turn with Content set to text, for appending to a conversation history.
+func Assistant(text string) Turn { return Turn{Role: "assistant", Content: text} }
 
 // Chat answers the conversation and returns the whole reply. system may be "". An error can come with the part of the
 // reply generated before it.
@@ -120,8 +142,13 @@ func GenerateStruct[T any](ctx context.Context, m *Model, system string, turns [
 
 // constrained is the reply held to g, as one complete document.
 func (m *Model) constrained(ctx context.Context, g constrain.Grammar, system string, turns []chat.Turn, o Options) (string, error) {
-	// The grammar governs the first token, so render thinking-off (or open Harmony's/Inkling 2's final text channel).
+	// The grammar governs the first token, so render thinking-off (or open Harmony's/Inkling 2's final text channel);
+	// if an always-thinking template still leaves an open reasoning block, close it in the prompt first.
 	tmpl := m.template(o).ForConstrainedOutput()
+	ids, err := m.constrainedPrompt(tmpl, system, turns)
+	if err != nil {
+		return "", fmt.Errorf("infer: prompt: %w", err)
+	}
 	stop := m.stopIDs()
 	if tmpl != nil {
 		for _, id := range tmpl.StopIDs(m.tok) {
@@ -134,15 +161,16 @@ func (m *Model) constrained(ctx context.Context, g constrain.Grammar, system str
 	mask := constrain.NewMasker(g, m.tokenBytes(), stop).StopWhenComplete()
 	o.Sampling.LogitProcessor, o.Sampling.LogitProcessorGate = mask.Process, nil
 	o.Sampling.StopIDs = stop
-	var ids []int
-	r, err := m.tokens(ctx, m.generator(), tmpl, system, turns, o, func(id int) (bool, error) {
-		ids = append(ids, id)
+	o.ReasoningBudget = -1
+	var outIDs []int
+	r, err := m.tokensIDs(ctx, m.generator(), tmpl, turns, ids, o, func(id int) (bool, error) {
+		outIDs = append(outIDs, id)
 		return true, nil
 	})
 	if err != nil {
 		return "", err
 	}
-	raw, err := m.tok.Decode(ids)
+	raw, err := m.tok.Decode(outIDs)
 	if err != nil {
 		return "", fmt.Errorf("infer: %w", err)
 	}
@@ -150,6 +178,28 @@ func (m *Model) constrained(ctx context.Context, g constrain.Grammar, system str
 		return "", fmt.Errorf("%w (%d tokens)", ErrTruncated, r.Tokens)
 	}
 	return raw, nil
+}
+
+// constrainedPrompt encodes the prompt for token-0 constrained output. If tmpl still ends inside an open reasoning
+// block (an always-thinking template that does not read enable_thinking), it appends the template's closing delimiter so
+// the JSON grammar governs the answer outside the reasoning block.
+func (m *Model) constrainedPrompt(tmpl *chat.Template, system string, turns []chat.Turn) ([]int, error) {
+	if tmpl == nil || !tmpl.PromptOpensThinkFor(turns) {
+		return m.prompt(tmpl, system, turns)
+	}
+	r := tmpl.Reasoning()
+	if r == nil || r.Close() == "" {
+		return nil, errors.New("template opens a reasoning block with no closing delimiter for constrained output")
+	}
+	if err := tmpl.CheckTurns(turns); err != nil {
+		return nil, err
+	}
+	segs := slices.Clone(tmpl.RenderSegments(system, turns))
+	if len(segs) == 0 || !strings.HasSuffix(segs[len(segs)-1].Text, "\n") {
+		segs = append(segs, chat.Segment{Text: "\n"})
+	}
+	segs = append(segs, chat.Segment{Text: "\n"}, chat.Segment{Text: r.Close(), Special: true}, chat.Segment{Text: "\n\n"})
+	return m.tok.EncodeSegments(segs, false)
 }
 
 // template is the model's template in o's thinking mode, nil when it has none.
@@ -214,12 +264,17 @@ func (m *Model) tokens(ctx context.Context, run generateFunc, tmpl *chat.Templat
 	if err != nil {
 		return Reply{}, fmt.Errorf("infer: prompt: %w", err)
 	}
+	return m.tokensIDs(ctx, run, tmpl, turns, ids, o, each)
+}
+
+func (m *Model) tokensIDs(ctx context.Context, run generateFunc, tmpl *chat.Template, turns []chat.Turn, ids []int, o Options, each func(id int) (bool, error)) (Reply, error) {
 	limit := o.MaxTokens
 	if limit <= 0 {
 		limit = DefaultMaxTokens
 	}
 	sp := o.Sampling
 	sp.StopIDs = slices.Concat(m.stopIDs(), sp.StopIDs)
+	m.applyReasoningBudget(&sp, tmpl, turns, limit, o.ReasoningBudget)
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -244,4 +299,31 @@ func (m *Model) tokens(ctx context.Context, run generateFunc, tmpl *chat.Templat
 		return r, fmt.Errorf("infer: %w", err)
 	}
 	return r, nil
+}
+
+func (m *Model) applyReasoningBudget(sp *decoder.SamplingParams, tmpl *chat.Template, turns []chat.Turn, maxTokens, budget int) {
+	if budget < 0 || tmpl == nil || !tmpl.ThinkingPossible() || m.tok == nil {
+		return
+	}
+	room, ok := chat.BudgetRoom(maxTokens)
+	if !ok {
+		return
+	}
+	if budget > 0 {
+		room = min(budget, room)
+	}
+	b := tmpl.NewReasoningBudgetFor(m.tok, turns, room)
+	if b == nil {
+		return
+	}
+	prev, prevGate := sp.LogitProcessor, sp.LogitProcessorGate
+	switch {
+	case prev == nil:
+		sp.LogitProcessor, sp.LogitProcessorGate = b.Process, b.Gate
+	case prevGate != nil:
+		sp.LogitProcessor = func(g []int, l []float32) { prev(g, l); b.Process(g, l) }
+		sp.LogitProcessorGate = func(g []int) bool { return prevGate(g) || b.Gate(g) }
+	default:
+		sp.LogitProcessor = func(g []int, l []float32) { prev(g, l); b.Process(g, l) }
+	}
 }
