@@ -1371,6 +1371,7 @@
       "internal/app/serveapp"
     ],
     "backend/webgpu/internal/kernels": [
+      "backend/webgpu/internal/shadermod",
       "backend/webgpu/internal/wgsl",
       "internal/cost",
       "internal/runtime/adapter",
@@ -2206,6 +2207,7 @@
       "tokenizer"
     ],
     "backend/webgpu/internal/kernels": [
+      "backend/webgpu/internal/shadermod",
       "backend/webgpu/internal/wgsl",
       "internal/runtime/adapter",
       "internal/runtime/hybridattn",
