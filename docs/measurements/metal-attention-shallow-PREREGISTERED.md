@@ -43,7 +43,7 @@ Apple M1 Pro, 16 GB, macOS; checkpoints on the internal SSD; tests built from th
 |---|---|---|---|---|---|
 | Qwen2.5-Coder 1.5B (hd 128, G 6) | 3.523e-07 | 1.616e-07 | 3.772e-06 | 2.218e-06 | PASS |
 | Qwen2.5-Coder 0.5B (hd 64, G 7) | 3.076e-07 | 1.605e-07 | 6.431e-06 | 3.436e-06 | PASS |
-| Qwen2.5 7B (hd 128, G 7) | | | | | **missing**: the checkpoint is not on this machine |
+| Qwen2.5 7B (hd 128, G 7) | | | | | **not run**: the checkpoint is not on this machine; waived, see the decision below |
 
 **P2, end to end** (640 positions a cell)
 
@@ -51,7 +51,8 @@ Apple M1 Pro, 16 GB, macOS; checkpoints on the internal SSD; tests built from th
 |---|---|---|---|---|---|---|
 | 0.5B, K = 900 | 0.1357 | 0.1357 | 1.0000 | 0.9997 | hold | PASSES |
 | 0.5B, K = 256 | 0.2989 | 0.2986 | 0.9991 | 0.9990 | hold | **VOID**: prompt 4's seed-row KL is 3.46 |
-| 1.5B, K = 256 and K = 900 | | | | | | **missing**: no references |
+| 1.5B, K = 900 | 0.0347 | 0.0347 | 1.0001 | 1.0019 | hold | PASSES |
+| 1.5B, K = 256 | 0.0306 | 0.0307 | 1.0022 | 1.0037 | hold | PASSES |
 
 - **The void cell.** The seed-row check stands in for a prompt identity check. Every reference's sidecar records its prompt's hash,
   and all 20 match the prompts scored, so the 0.5B is far from its reference on that row rather than scored against another text.
@@ -59,4 +60,15 @@ Apple M1 Pro, 16 GB, macOS; checkpoints on the internal SSD; tests built from th
 - **The additional set A cells did not run.** The set A files on this machine hold the prompt-final row only, with no continuation
   to score.
 
-**Verdict: incomplete.** Everything that could be graded passes; the 1.5B's end-to-end cells and the 7B's kernel error are missing.
+- **The 1.5B's references** were generated on a second machine (Intel, linux/amd64, 16 GB), because the fit guard refuses that f32 load here.
+  They use the same checkpoint (sha256 `cc324af070c2`) and the same prompts, by the hashes in their sidecars, with f32 weights and exact
+  attention, from the source at 6e6bad287. The 0.5B's were generated on this machine (arm64). Both arms of a cell read the same reference.
+
+- **Start load.** Every cell was graded from a run that started at a 1-minute load of 4 or less. A first pass, some of it started above
+  that or with no load recorded, was discarded; its figures are identical.
+
+**Verdict: passes, with one cell void and one waived.** Every cell that could be graded passes. The 0.5B at K = 256 stays void, and the
+7B's kernel error was not measured.
+
+**Decision, 2026-12-23 (maintainer):** the kernel ships on by default without the 7B reading. The kernel runs one threadgroup per query head,
+so it depends on the head dim and the group size separately; the 1.5B covers the 7B's head dim (128) and the 0.5B its group size (7).
