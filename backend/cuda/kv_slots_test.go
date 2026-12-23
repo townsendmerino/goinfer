@@ -16,6 +16,7 @@ import (
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/internal/cost"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
+	"github.com/townsendmerino/goinfer/internal/testgate"
 
 	"cmp"
 	"compress/gzip"
@@ -520,8 +521,6 @@ func TestResidentDenseBytes_matchesCUDADevice(t *testing.T) {
 		}
 		return n
 	}
-	orig := cudaFreeVRAM
-	t.Cleanup(func() { cudaFreeVRAM = orig })
 	if w, err := decoder.Load(models[0], decoder.Options{Backend: "cuda", Quant: "int4"}); err == nil {
 		_ = w.Close() // the warm-up: the self-test's pool, before any reading is taken
 	}
@@ -536,14 +535,14 @@ func TestResidentDenseBytes_matchesCUDADevice(t *testing.T) {
 			var reads []reading
 			var first *cudaResident
 			base := reading{procNow(), realFree()}
-			cudaFreeVRAM = func(r *cudaResident) (uint64, error) {
+			testgate.SetForTest(t, &cudaFreeVRAM, func(r *cudaResident) (uint64, error) {
 				f, _, err := r.dev.Context().MemInfo()
 				if first == nil {
 					first = r
 				}
 				reads = append(reads, reading{procNow(), int64(f)})
 				return f, err
-			}
+			})
 			m, err := decoder.Load(p, decoder.Options{Backend: "cuda", Quant: "int4"})
 			if err != nil {
 				t.Fatalf("load: %v", err)

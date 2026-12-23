@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/testgate"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -163,9 +164,7 @@ func TestResolveCtxCapFit_shortcuts(t *testing.T) {
 // ~ 335 MB" for an 8192-position target.
 func TestResolveCtxCapFit_agreesWithCheckKVFits(t *testing.T) {
 	const free = int64(8 << 30) // the figure both sides read: an 8 GiB card with nothing on it
-	orig := cudaFreeVRAM
-	t.Cleanup(func() { cudaFreeVRAM = orig })
-	cudaFreeVRAM = func(*cudaResident) (uint64, error) { return uint64(free), nil }
+	testgate.SetForTest(t, &cudaFreeVRAM, func(*cudaResident) (uint64, error) { return uint64(free), nil })
 
 	// First load: no extra, just to read this fixture's own DenseBytes/geometry — needed to compute
 	// an ExtraResidentBytes value that lands the interior branch, which can only be set at Load.
