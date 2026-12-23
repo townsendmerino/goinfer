@@ -76,19 +76,19 @@ fn main() {
 var (
 	wgslFor  = regexp.MustCompile(`for \(([^;{}]*); *([^;{}]*); *([^{}]*?)\) *\{`)
 	wgslLoop = regexp.MustCompile(`(^|\W)(loop|while)\W`)
-	wgslStep = regexp.MustCompile(`^(\w+) = (\w+) (\+|>>) \S.*$`)
+	wgslStep = regexp.MustCompile(`^(\w+) = (\w+) (?:(\+|>>) \S.*|(/) [2-9]u)$`)
 	wgslExit = regexp.MustCompile(`if \(\(?(\w+) [^{}]*\) \{ break; \}`)
 )
 
 // loopEndless returns why the loops of a WGSL text may not end, or "" when each one steps the value its exit tests: a for
-// loop that adds toward an upper bound or shifts down to zero, or a loop whose body breaks on a value it then reassigns.
+// loop that adds toward an upper bound or shifts or divides down to zero, or a loop whose body breaks on a value it then reassigns.
 func loopEndless(src string) string {
 	for _, m := range wgslFor.FindAllStringSubmatch(src, -1) {
 		cond, step := strings.TrimSpace(m[2]), wgslStep.FindStringSubmatch(strings.TrimSpace(m[3]))
 		switch {
 		case step == nil || step[1] != step[2] || !strings.HasPrefix(cond, step[1]+" "):
 			return m[0] + ": the step does not move the value the condition tests"
-		case step[3] == "+" && !strings.Contains(cond, "<"), step[3] == ">>" && !strings.HasSuffix(cond, "> 0u"):
+		case step[3] == "+" && !strings.Contains(cond, "<"), step[3] != "+" && !strings.HasSuffix(cond, "> 0u"):
 			return m[0] + ": the step moves away from the bound"
 		}
 	}
@@ -146,9 +146,14 @@ func TestShaderLoops_end(t *testing.T) {
 	if loops < 200 {
 		t.Errorf("found %d loops: the scan is not reading the shaders", loops)
 	}
+	if why := loopEndless("for (var i = 64u; i > 0u; i = i / 2u) { }"); why != "" {
+		t.Error(why)
+	}
 	for name, src := range map[string]string{
 		"a step on another value":   "for (var i = 0u; i < n; j = j + 1u) { }",
 		"a step away from zero":     "for (var i = 8u; i > 0u; i = i + 1u) { }",
+		"a step that divides by 1":  "for (var i = 8u; i > 0u; i = i / 1u) { }",
+		"a division toward a top":   "for (var i = 8u; i < 9u; i = i / 2u) { }",
 		"a loop with no exit":       "loop { x = x + 1u; }",
 		"an exit value never moved": "loop { if (s == 0u) { break; } x = x + 1u; }",
 	} {
