@@ -51,14 +51,17 @@ type Job struct {
 	Result  *Result       `json:"-"`
 }
 
-// Result is a job's assembled output. FinishReason mirrors the OpenAI chat completion field ("stop" | "length" |
-// "cancelled"). StopSeq is drive's own stop-string match, when FinishReason came from one, so a caller in Anthropic's
-// vocabulary can call anthropicStopReason(finish, stopSeq) and keep which stop sequence matched; "" for every non-stop-string
-// Finish, and never read by the OpenAI surface.
+// Result is a job's assembled output. ReasoningContent carries split reasoning text when the server extracted one
+// out of the completion stream so detached callers polling GET /v1/jobs/{id} can reconstruct the reasoning block.
+// FinishReason mirrors the OpenAI chat completion field ("stop" | "length" | "cancelled"). StopSeq is drive's own
+// stop-string match, when FinishReason came from one, so a caller in Anthropic's vocabulary can call
+// anthropicStopReason(finish, stopSeq) and keep which stop sequence matched; "" for every non-stop-string Finish,
+// and never read by the OpenAI surface.
 type Result struct {
-	Content      string `json:"content"`
-	FinishReason string `json:"finish_reason"`
-	StopSeq      string `json:"-"`
+	Content          string `json:"content"`
+	ReasoningContent string `json:"reasoning_content,omitempty"`
+	FinishReason     string `json:"finish_reason"`
+	StopSeq          string `json:"-"`
 }
 
 // Store is a process-wide, in-memory registry: every generation gets a job, whether or not anything durable is on. journal

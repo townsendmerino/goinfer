@@ -142,6 +142,75 @@ func TestJobTerminalEvents(t *testing.T) {
 	}
 }
 
+// TestJobResult_preservesSplitReasoningContent verifies that a finished job records split reasoning_content
+// on GET /v1/jobs/{id} so the web UI's resumeJob path can rebuild the folded <think> block when a job finishes while detached.
+func TestJobResult_preservesSplitReasoningContent(t *testing.T) {
+	tk := scriptTokenizer(t)
+	ids, err := tk.Encode("<think>\nstep one\n</think>\n\nFinal answer.", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, err := jobs.NewStore("", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &server{serverStores: serverStores{jobs: js}}
+	lm := &loadedModel{
+		modelIdentity:     modelIdentity{tk: tk, name: "m"},
+		modelScriptedSeam: modelScriptedSeam{scripted: append([]int{}, ids...)},
+	}
+	lm.fakeEngine = scriptedEngine{lm}
+	lm.tmpl = srv.cfg.tuneTemplate(mellum21Template(t))
+	srv.models = map[string]*loadedModel{"m": lm}
+	mux := jobsTestMux(srv)
+	ts := httptest.NewServer(mux)
+	defer ts.Close()
+
+	r, err := http.Post(ts.URL+"/v1/jobs", "application/json", strings.NewReader(`{"model":"m","max_tokens":32,"messages":[{"role":"user","content":"solve"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var created struct {
+		ID string `json:"id"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&created)
+	r.Body.Close()
+	if created.ID == "" {
+		t.Fatal("missing job id")
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+	var snap struct {
+		Status string `json:"status"`
+		Result struct {
+			Content          string `json:"content"`
+			ReasoningContent string `json:"reasoning_content"`
+			FinishReason     string `json:"finish_reason"`
+		} `json:"result"`
+	}
+	for time.Now().Before(deadline) {
+		gr, err := http.Get(ts.URL + "/v1/jobs/" + created.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = json.NewDecoder(gr.Body).Decode(&snap)
+		gr.Body.Close()
+		if snap.Status == string(jobs.Done) {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if snap.Status != string(jobs.Done) {
+		t.Fatalf("job status = %q, want done", snap.Status)
+	}
+	if strings.TrimSpace(snap.Result.Content) != "Final answer." {
+		t.Errorf("result.content = %q, want %q", snap.Result.Content, "Final answer.")
+	}
+	if strings.TrimSpace(snap.Result.ReasoningContent) != "step one" {
+		t.Errorf("result.reasoning_content = %q, want %q", snap.Result.ReasoningContent, "step one")
+	}
+}
+
 // TestJobs_realModelEventsQueueAndRefusal drives the real handlers on a real model (GOINFER_SERVE_MODEL): a
 // finished job's re-attached stream ends with finish_reason and usage; a waiting job reports its place in
 // line; a submit to a full queue is a 429 up front.

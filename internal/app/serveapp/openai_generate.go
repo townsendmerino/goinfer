@@ -684,7 +684,12 @@ func (lm *loadedModel) drive(parent context.Context, gr genRequest, gens *stores
 				state, errMsg = jobs.Failed, err.Error()
 			}
 			u := newUsage(len(gr.promptIDs), res.nComp, res.reused)
-			js.FinishTurn(j, state, &u, gr.clock, errMsg, &jobs.Result{Content: resultText.String(), FinishReason: res.finish, StopSeq: res.stopHit})
+			js.FinishTurn(j, state, &u, gr.clock, errMsg, &jobs.Result{
+				Content:          resultText.String(),
+				ReasoningContent: gr.think.ReasoningText(),
+				FinishReason:     res.finish,
+				StopSeq:          res.stopHit,
+			})
 		}()
 	}
 	ctx, cancel := context.WithCancel(parent)
@@ -757,7 +762,12 @@ func (lm *loadedModel) driveVL(parent context.Context, gr genRequest, vi visionI
 				state, errMsg = jobs.Failed, err.Error()
 			}
 			u := newUsage(len(gr.promptIDs), res.nComp, res.reused)
-			js.FinishTurn(j, state, &u, gr.clock, errMsg, &jobs.Result{Content: resultText.String(), FinishReason: res.finish, StopSeq: res.stopHit})
+			js.FinishTurn(j, state, &u, gr.clock, errMsg, &jobs.Result{
+				Content:          resultText.String(),
+				ReasoningContent: gr.think.ReasoningText(),
+				FinishReason:     res.finish,
+				StopSeq:          res.stopHit,
+			})
 		}()
 	}
 	ctx, cancel := context.WithCancel(parent)

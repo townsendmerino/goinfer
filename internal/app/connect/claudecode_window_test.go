@@ -15,6 +15,7 @@ import (
 // The cap the server enforces, as /v1/models publishes it, is what -write gives Claude Code as its window, and the
 // output cap it writes is claudeCodeCap of that window.
 func TestRun_claudeCodeWindowFromServedCap(t *testing.T) {
+	isolateConnectCache(t)
 	for window, cap := range map[int]int{28672: 6425, 40960: 8192, 131072: 8192} {
 		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Write([]byte(`{"data":[{"id":"coder","context_window":` + strconv.Itoa(window) + `}]}`))

@@ -10,15 +10,15 @@
   <a class="book-link" href="https://goinfer.dev/book/" target="_blank" rel="noopener">Book</a>
   <label class="theme-pick" for="theme">Theme
     <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-  <nav>
-    <button class="ambient amb-surface amb-rounded" id="tab-chat" aria-selected="true">Chat</button>
-    <button class="ambient amb-surface amb-rounded" id="tab-models" aria-selected="false">Models</button>
-    <button class="ambient amb-surface amb-rounded" id="tab-batch" aria-selected="false">Batch</button>
+  <nav role="tablist" aria-label="Sections">
+    <button class="ambient amb-surface amb-rounded" role="tab" id="tab-chat" aria-selected="true" aria-controls="pane-chat">Chat</button>
+    <button class="ambient amb-surface amb-rounded" role="tab" id="tab-models" aria-selected="false" aria-controls="pane-models" tabindex="-1">Models</button>
+    <button class="ambient amb-surface amb-rounded" role="tab" id="tab-batch" aria-selected="false" aria-controls="pane-batch" tabindex="-1">Batch</button>
   </nav>
 </header>
 
 <main>
-<section id="pane-chat">
+<section id="pane-chat" role="tabpanel" aria-labelledby="tab-chat">
   <nav id="chats" class="card chats ambient amb-surface amb-chamfer amb-elevation-1 amb-rounded" aria-label="Conversations">
     <div class="chats-head"><span>Chats</span>
       <span class="chats-export">Export this chat:
@@ -30,9 +30,9 @@
     <div class="row">
       <div><label for="model">Model</label><select id="model"></select></div>
       <div class="fit" style="flex:0 0 110px"><label for="temp">Temperature</label>
-        <input id="temp" type="number" value="0.7" min="0" max="2" step="0.1"></div>
+        <input id="temp" type="number" placeholder="model default" min="0" max="2" step="0.1"></div>
       <div class="fit" style="flex:0 0 110px"><label for="max">Max tokens</label>
-        <input id="max" type="number" value="512" min="1" step="1"></div>
+        <input id="max" type="number" value="2048" min="1" step="1"></div>
       <div class="fit" style="flex:0 0 auto;align-self:flex-end"><button class="ambient amb-surface amb-rounded" id="newchat" type="button">New chat</button></div>
     </div>
     <details id="system-box" class="system">
@@ -53,7 +53,7 @@
       <textarea id="stop" class="ambient amb-surface-concave amb-rounded" placeholder="none" aria-describedby="sampling-error"></textarea>
       <label for="schema">Response schema — a JSON Schema; every reply is constrained to match it</label>
       <textarea id="schema" class="ambient amb-surface-concave amb-rounded" rows="6" spellcheck="false" maxlength="65536" placeholder='none — e.g. {"type":"object","properties":{"total":{"type":"number"}},"required":["total"]}' aria-describedby="sampling-error schema-help"></textarea>
-      <p class="note" id="schema-help">Blank leaves replies unconstrained. With a schema on, every reply is JSON that matches it, so a long one can hit Max tokens (512 by default): raise it if a reply is cut off. A document-reading model such as GLM-OCR reads an attached image into this shape; leave the message empty to use its extraction prompt.</p>
+      <p class="note" id="schema-help">Blank leaves replies unconstrained. With a schema on, every reply is JSON that matches it, so a long one can hit Max tokens (2048 by default): raise it if a reply is cut off. A document-reading model such as GLM-OCR reads an attached image into this shape; leave the message empty to use its extraction prompt.</p>
       <p class="note err" id="sampling-error" hidden></p>
       <div class="sampling-foot">
         <p class="note">Blank uses the server's default. The same seed, prompt and settings give the same reply. Kept across reloads.</p>
@@ -90,7 +90,7 @@
   </div>
 </section>
 
-<section id="pane-models" hidden>
+<section id="pane-models" role="tabpanel" aria-labelledby="tab-models" hidden>
   <div class="card ambient amb-surface amb-chamfer amb-elevation-1 amb-rounded" id="resident-card" hidden>
     <label>Resident models</label>
     <ul id="resident-list"></ul>
@@ -109,7 +109,13 @@
     </div>
     <ul id="repo-suggest" class="repo-suggest" role="listbox" aria-label="Matching repos" hidden></ul>
     <p class="note" id="repo-suggest-note" hidden></p>
-    <p class="note" style="margin:10px 0 0">Anonymous only. Gated repos are detected before
+    <div class="repo-chips" id="repo-chips" aria-label="Starter models">
+      <span class="note">Starter repos:</span>
+      <button type="button" class="ambient amb-surface amb-rounded repo-chip" data-repo="Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF" data-kind="gguf">Qwen2.5-Coder 1.5B (~1 GB)</button>
+      <button type="button" class="ambient amb-surface amb-rounded repo-chip" data-repo="Qwen/Qwen2.5-Coder-7B-Instruct-GGUF" data-kind="gguf">Qwen2.5-Coder 7B</button>
+      <button type="button" class="ambient amb-surface amb-rounded repo-chip" data-repo="Qwen/Qwen2.5-VL-3B-Instruct" data-kind="safetensors">Qwen2.5-VL 3B (vision)</button>
+    </div>
+    <p class="note" style="margin:10px 0 0">Uses the server's HuggingFace token (<code>HF_TOKEN</code> or <code>~/.cache/huggingface/token</code>) when present; anonymous otherwise. Gated repos without a token are detected before
     the download starts — a community GGUF re-upload is usually ungated. A repo with no GGUF is
     offered as its safetensors checkpoint: the whole set, published only once every file has checked out.</p>
   </div>
@@ -128,7 +134,7 @@
   </div>
 </section>
 
-<section id="pane-batch" hidden>
+<section id="pane-batch" role="tabpanel" aria-labelledby="tab-batch" hidden>
   <div class="card ambient amb-surface amb-chamfer amb-elevation-1 amb-rounded">
     <label for="batch-file">Batch input — a JSONL file, one <code>/v1/chat/completions</code> request per line</label>
     <div class="row">
