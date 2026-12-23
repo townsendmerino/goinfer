@@ -117,8 +117,9 @@ type inkling2PhysLayer struct {
 
 // inkling2VisitLayer holds one visit's reference to its physical layer and its own rolling short-convolution windows.
 type inkling2VisitLayer struct {
-	phys *inkling2PhysLayer
-	win  Buffer // [(convK-1)*(2*kvDim + 2*H)] f32 on mem.LineState
+	phys    *inkling2PhysLayer
+	win     Buffer // [(convK-1)*(2*kvDim + 2*H)] f32 on mem.LineState
+	slotWin []Buffer
 }
 
 type inkVisitSched struct {
@@ -720,6 +721,27 @@ func (r *resident) resetInkling2() {
 			clear(iv.win.Floats())
 		}
 	}
+}
+
+func (r *resident) allocInkling2Slots(m residentModel, n int) error {
+	if r.ink == nil || n < 2 {
+		return nil
+	}
+	for i := range r.layers {
+		I := r.layers[i].ink
+		if I == nil {
+			continue
+		}
+		I.slotWin = []Buffer{I.win}
+		for range n - 1 {
+			win, err := stateWindowOn(r.d, m, i)
+			if err != nil {
+				return err
+			}
+			I.slotWin = append(I.slotWin, win)
+		}
+	}
+	return nil
 }
 
 func (r *resident) inkProj(e *Encoder, rows, K int, wB, sB, aq, aSc, out, uK Buffer) {

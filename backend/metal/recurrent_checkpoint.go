@@ -68,7 +68,7 @@ func (c ckptRoom) holds(bytes, live int64) bool {
 func (r *resident) allocRecurrentCheckpoint(m residentModel, plan metalCtxPlan, before int64) {
 	// A model with a short-conv layer keeps none: memprice.RecurrentCheckpointBuffers prices no short-conv window, and a copy of the
 	// other layers' state alone would not restore the sequence.
-	if r.dnet == nil && r.mamba == nil || r.sconv != nil {
+	if (r.dnet == nil && r.mamba == nil && r.ink == nil) || r.sconv != nil {
 		return
 	}
 	bytes := metalRecurrentSlotBytes(m)
@@ -85,6 +85,19 @@ func (r *resident) allocRecurrentCheckpoint(m residentModel, plan metalCtxPlan, 
 		return
 	}
 	for l := range r.layers { // in recurrentLive's order, which bindCheckpoint pairs them by
+		if r.layers[l].ink != nil {
+			win, err := stateWindowOn(r.d, m, l)
+			if err != nil {
+				for _, b := range r.ckptBufs {
+					r.d.ReleaseBuf(b)
+				}
+				r.ckptBufs, r.ckptDeclined = nil, err.Error()
+				logs.Warnf("metal: recurrent checkpoint: none kept (%v); a reply rendered back differently re-prefills the whole prompt", err)
+				return
+			}
+			r.ckptBufs = append(r.ckptBufs, win)
+			continue
+		}
 		if r.layers[l].delta == nil && r.layers[l].mamba == nil {
 			continue
 		}
@@ -119,6 +132,8 @@ func (r *resident) recurrentLive() []Buffer {
 			live = append(live, L.delta.win, L.delta.state)
 		case L.mamba != nil:
 			live = append(live, L.mamba.win, L.mamba.ssm)
+		case L.ink != nil:
+			live = append(live, L.ink.win)
 		}
 	}
 	return live

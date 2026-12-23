@@ -156,10 +156,10 @@ func stateSpecsByFamily(a *darch.Architecture, l int) []StateSpec {
 	return nil
 }
 
-// checkpointByFamily is the family-keyed checkpoint list: every state buffer, except on a KDA, short-conv, Inkling 2 or Qwen4 model,
+// checkpointByFamily is the family-keyed checkpoint list: every state buffer, except on a KDA, short-conv or Qwen4 model,
 // which keeps none (CUDA's ckptCovers declines Qwen4 via r.q4 == nil and CPU keeps no recurrent checkpoint).
 func checkpointByFamily(a *darch.Architecture) []int64 {
-	if a.KDA != nil || a.LFM2 != nil || a.Inkling2 != nil || a.Qwen4 != nil {
+	if a.KDA != nil || a.LFM2 != nil || a.Qwen4 != nil {
 		return nil
 	}
 	var out []int64

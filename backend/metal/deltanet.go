@@ -105,6 +105,9 @@ func (r *resident) allocRecurrentSlots(m residentModel, n int) error {
 	if err := r.allocShortConvSlots(m, n); err != nil {
 		return err
 	}
+	if err := r.allocInkling2Slots(m, n); err != nil {
+		return err
+	}
 	return r.allocMambaSlots(m, n)
 }
 

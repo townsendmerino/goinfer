@@ -281,6 +281,7 @@ const (
 	pstepAttn                            // q/k/v, rope and attention by lane (the step's rows through decode's gap), the output projection
 	pstepMoE                             // the MoE FFN, Gemma 4's block included: per row off the batched residual, or expert-major
 	pstepDenseFFN                        // the dense FFN, with the PLE branch and the layer scale
+	pstepInkling2                        // Inkling 2 visit (depth mix, controllers, causal convs, relative-bias attn, expert-major SITU MoE)
 )
 
 func (s prefillStep) String() string {
@@ -293,6 +294,8 @@ func (s prefillStep) String() string {
 		return "MoE FFN"
 	case pstepDenseFFN:
 		return "dense FFN"
+	case pstepInkling2:
+		return "Inkling 2 visit"
 	}
 	return fmt.Sprintf("prefillStep(%d)", uint8(s))
 }
@@ -302,7 +305,13 @@ func (s prefillStep) String() string {
 // prefillStaticDecline sends its model to the sequential path.
 func cudaPrefillStepsOf(ops []program.Op) []prefillStep {
 	pattern, _, err := cudaSublayersOf(ops)
-	if err != nil || len(pattern) < 2 {
+	if err != nil {
+		return nil
+	}
+	if len(pattern) == 1 && pattern[0] == program.SublayerInkling2 {
+		return []prefillStep{pstepInkling2}
+	}
+	if len(pattern) < 2 {
 		return nil
 	}
 	// Past the mixer and the FFN, a layer may carry only what the dense FFN block runs after a dense FFN, in its order: the PLE
@@ -348,6 +357,9 @@ func cudaPrefillStepsOf(ops []program.Op) []prefillStep {
 // prefillStepsFromFlags is the steps the batched prefill's former branches chose for a built layer: the DeltaNet rows or the
 // attention half, then the MoE or the dense FFN. The build checks the program's steps against it.
 func prefillStepsFromFlags(L *cudaLayer) []prefillStep {
+	if L.ink != nil {
+		return []prefillStep{pstepInkling2}
+	}
 	steps := []prefillStep{pstepAttn, pstepDenseFFN}
 	if L.isDeltaNet() {
 		steps[0] = pstepDeltaNet
@@ -368,11 +380,13 @@ const (
 	prefillPlantSwap                          // the walk runs the FFN step before the mixer's
 	prefillPlantDropMoE                       // the walk skips the MoE step
 	prefillPlantDropDeltaNet                  // the walk skips the DeltaNet step
+	prefillPlantDropInkling2                  // the walk skips the Inkling 2 visit step
 )
 
 // prefillPlantDrops is the step each drop plant removes.
 var prefillPlantDrops = map[prefillPlantKind]prefillStep{
 	prefillPlantDropDense: pstepDenseFFN, prefillPlantDropMoE: pstepMoE, prefillPlantDropDeltaNet: pstepDeltaNet,
+	prefillPlantDropInkling2: pstepInkling2,
 }
 
 // prefillLayerSteps is the steps prefillCore runs for layer L.

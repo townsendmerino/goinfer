@@ -117,7 +117,7 @@ func Buffers(op Op, s LayerShape) []Buf {
 		win := (op.Ink.ConvK - 1) * (2*kvw + 2*s.Hidden)
 		mo := op.FFN.MoE
 		ik := s.Inkling2
-		out := rows(append(kv(0), state("window", win, false)),
+		out := rows(append(kv(0), state("window", win, true)),
 			"gate", mo.IntermediateDim, "up", mo.IntermediateDim,
 			"ink-states", ik.MaxStates*s.Hidden, "ink-in", 3*s.Hidden,
 			"ink-q", q, "ink-k", kvw, "ink-v", kvw, "ink-rel", s.Heads*ik.DRel, "ink-sinks", s.Heads,

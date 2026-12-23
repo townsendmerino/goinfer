@@ -42,6 +42,14 @@ func cacheStateBytes(c *KVCache) int64 {
 			floats += len(s.S)
 		}
 	}
+	for _, s := range c.c.Ink {
+		if s != nil {
+			win(s.K)
+			win(s.V)
+			win(s.Attn)
+			win(s.FFN)
+		}
+	}
 	return int64(floats) * 4
 }
 
@@ -52,6 +60,7 @@ func TestPlan_pricesRecurrentState(t *testing.T) {
 		{"qwen35-tiny", "Gated DeltaNet"}, {"qwen3next-tiny", "Gated DeltaNet"}, {"olmo_hybrid-tiny", "Gated DeltaNet"},
 		{"nemotron-tiny", "Mamba-2"}, {"nemotron3nano-tiny", "Mamba-2"},
 		{"lfm2-tiny", "ShortConv"}, {"bailing_hybrid-tiny", "KDA"},
+		{"../decoder/testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf", "Inkling 2"},
 	} {
 		t.Run(fx.dir, func(t *testing.T) {
 			m, err := Load("../testdata/"+fx.dir, Options{Backend: "cpu", DirectLoad: true})
@@ -93,7 +102,7 @@ func TestPlan_pricesRecurrentCheckpoint(t *testing.T) {
 	for _, fx := range []struct {
 		dir  string
 		kept bool
-	}{{"qwen35-tiny", true}, {"olmo_hybrid-tiny", true}, {"nemotron-tiny", true}, {"lfm2-tiny", false}, {"bailing_hybrid-tiny", false}, {"llama-tiny", false}} {
+	}{{"qwen35-tiny", true}, {"olmo_hybrid-tiny", true}, {"nemotron-tiny", true}, {"../decoder/testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf", true}, {"lfm2-tiny", false}, {"bailing_hybrid-tiny", false}, {"llama-tiny", false}} {
 		t.Run(fx.dir, func(t *testing.T) {
 			m, err := Load("../testdata/"+fx.dir, Options{Backend: "cpu", Quant: "int4", DirectLoad: true}) // CUDA's Mamba-2 takes int4, not f32
 			if err != nil {

@@ -17,6 +17,7 @@
 
 #define NATIVE_ROWS_PER_BLOCK 32
 #define NATIVE_THREADS (NATIVE_ROWS_PER_BLOCK * 8)
+#define NATIVE_MR 4
 
 // The table blob: byte offsets.
 #define NTAB_IQ2S 0       // 1024 rows of 8 int8 magnitudes
@@ -617,6 +618,100 @@ __device__ __forceinline__ void native_dense_gemv(const unsigned char* __restric
     }
 }
 
+// native_gemv_rows: multi-pair expert-major native GEMV for one expert at slotIdx[0] (outScale[eid]) over nPairs
+// rows tiled by NATIVE_MR along grid.y. Stages only the format's lookup tables in shared memory (<= 16 KiB) and
+// matches native_gemv<F> bit-for-bit per pair.
+template <class F>
+__device__ __forceinline__ void native_gemv_rows(const unsigned char* __restrict__ W, const float* __restrict__ a,
+                                                 const unsigned char* __restrict__ tabs, const float* __restrict__ outScale,
+                                                 const unsigned int* __restrict__ slotIdx, int eid,
+                                                 const float* __restrict__ wgt, int rowsPerExpert, int N, int Kblocks,
+                                                 int aStride, int dstStride, int useWgt,
+                                                 const unsigned int* __restrict__ aIdx, const unsigned int* __restrict__ dIdx,
+                                                 const unsigned int* __restrict__ wIdx, int nPairs, float* __restrict__ dst) {
+    extern __shared__ __align__(16) unsigned char smem[];
+    F f;
+    f.load(smem, tabs);
+    __syncthreads();
+    int row0 = blockIdx.x * NATIVE_ROWS_PER_BLOCK + 2 * (threadIdx.x >> 4);
+    if (row0 >= N) return;
+    bool two = row0 + 1 < N;
+    int h = threadIdx.x & 15;
+    int p0 = blockIdx.y * NATIVE_MR;
+    int np = nPairs - p0;
+    if (np > NATIVE_MR) np = NATIVE_MR;
+    if (np <= 0) return;
+    long rowBytes = (long)Kblocks * F::BYTES;
+    const unsigned char* wr0 = W + ((long)slotIdx[0] * rowsPerExpert + row0) * rowBytes;
+    const unsigned char* wr1 = two ? wr0 + rowBytes : wr0;
+    const float* ap[NATIVE_MR];
+    #pragma unroll
+    for (int j = 0; j < NATIVE_MR; j++) {
+        ap[j] = (j < np) ? (a + (long)(aIdx ? aIdx[p0 + j] : (unsigned int)(p0 + j)) * aStride) : a;
+    }
+    float acc[2][NATIVE_MR][2];
+    #pragma unroll
+    for (int r = 0; r < 2; r++) {
+        #pragma unroll
+        for (int j = 0; j < NATIVE_MR; j++) {
+            acc[r][j][0] = 0.f;
+            acc[r][j][1] = 0.f;
+        }
+    }
+    int nUnits = Kblocks * F::UNITS;
+    for (int u = h; u < nUnits; u += 16) {
+        int b = u / F::UNITS, sub = u % F::UNITS;
+        const unsigned char* b0 = wr0 + (long)b * F::BYTES;
+        const unsigned char* b1 = wr1 + (long)b * F::BYTES;
+        int xbase = b * F::ELEMS + F::xoff(sub);
+        #pragma unroll
+        for (int j = 0; j < NATIVE_MR; j++) {
+            if (j < np) {
+                const float4* x4 = reinterpret_cast<const float4*>(ap[j] + xbase);
+                float xv[16];
+                #pragma unroll
+                for (int i = 0; i < F::LO / 4; i++) {
+                    float4 v = x4[i];
+                    xv[4 * i] = v.x, xv[4 * i + 1] = v.y, xv[4 * i + 2] = v.z, xv[4 * i + 3] = v.w;
+                }
+                if (F::HI) {
+                    const float4* h4 = x4 + F::HI / 4;
+                    #pragma unroll
+                    for (int i = 0; i < F::LO / 4; i++) {
+                        float4 v = h4[i];
+                        xv[8 + 4 * i] = v.x, xv[8 + 4 * i + 1] = v.y, xv[8 + 4 * i + 2] = v.z, xv[8 + 4 * i + 3] = v.w;
+                    }
+                }
+                #pragma unroll
+                for (int r = 0; r < 2; r++) {
+                    float2 v = f.dot((r ? b1 : b0), sub, xv);
+                    acc[r][j][0] = __fadd_rn(acc[r][j][0], v.x);
+                    acc[r][j][1] = __fadd_rn(acc[r][j][1], v.y);
+                }
+            }
+        }
+    }
+    float baseScale = outScale[eid];
+    #pragma unroll
+    for (int j = 0; j < NATIVE_MR; j++) {
+        if (j < np) {
+            float s = baseScale;
+            if (useWgt) {
+                long wi = wIdx ? (long)wIdx[p0 + j] : (long)(p0 + j);
+                s = __fmul_rn(wgt[wi], s);
+            }
+            float acc0 = sum16(__fadd_rn(acc[0][j][0], acc[0][j][1]));
+            float acc1 = sum16(__fadd_rn(acc[1][j][0], acc[1][j][1]));
+            if (h == 0) {
+                long drow = dIdx ? (long)dIdx[p0 + j] : (long)(p0 + j);
+                float* ds = dst + drow * dstStride;
+                ds[row0] = __fmul_rn(s, acc0);
+                if (two) ds[row0 + 1] = __fmul_rn(s, acc1);
+            }
+        }
+    }
+}
+
 // Explicit __global__ declarations (no macro expansion) so TestPTX_matchesSourcesAndBindings parses every entry.
 extern "C" {
 
@@ -1038,6 +1133,103 @@ __global__ void __launch_bounds__(NATIVE_THREADS)
 gemv_q2_0_f32_bias(const unsigned char* __restrict__ W, const float* __restrict__ a, const unsigned char* __restrict__ tabs,
         float* __restrict__ dst, const float* __restrict__ bias, int K, int N, float outScale) {
     native_dense_gemv<FmtQ20, 2>(W, a, tabs, dst, bias, K, N, outScale);
+}
+
+__global__ void __launch_bounds__(NATIVE_THREADS)
+gemv_iq2s_moe_rows(const unsigned char* __restrict__ W, const float* __restrict__ a, const unsigned char* __restrict__ tabs,
+        const float* __restrict__ outScale, const unsigned int* __restrict__ slotIdx, int eid,
+        const float* __restrict__ wgt, int rowsPerExpert, int N, int Kblocks, int aStride, int dstStride, int useWgt,
+        const unsigned int* __restrict__ aIdx, const unsigned int* __restrict__ dIdx,
+        const unsigned int* __restrict__ wIdx, int nPairs, float* __restrict__ dst) {
+    native_gemv_rows<FmtIQ2S>(W, a, tabs, outScale, slotIdx, eid, wgt, rowsPerExpert, N, Kblocks, aStride, dstStride, useWgt, aIdx, dIdx, wIdx, nPairs, dst);
+}
+__global__ void __launch_bounds__(NATIVE_THREADS)
+gemv_iq2xxs_moe_rows(const unsigned char* __restrict__ W, const float* __restrict__ a, const unsigned char* __restrict__ tabs,
+        const float* __restrict__ outScale, const unsigned int* __restrict__ slotIdx, int eid,
+        const float* __restrict__ wgt, int rowsPerExpert, int N, int Kblocks, int aStride, int dstStride, int useWgt,
+        const unsigned int* __restrict__ aIdx, const unsigned int* __restrict__ dIdx,
+        const unsigned int* __restrict__ wIdx, int nPairs, float* __restrict__ dst) {
+    native_gemv_rows<FmtIQ2XXS>(W, a, tabs, outScale, slotIdx, eid, wgt, rowsPerExpert, N, Kblocks, aStride, dstStride, useWgt, aIdx, dIdx, wIdx, nPairs, dst);
+}
+__global__ void __launch_bounds__(NATIVE_THREADS)
+gemv_iq2xs_moe_rows(const unsigned char* __restrict__ W, const float* __restrict__ a, const unsigned char* __restrict__ tabs,
+        const float* __restrict__ outScale, const unsigned int* __restrict__ slotIdx, int eid,
+        const float* __restrict__ wgt, int rowsPerExpert, int N, int Kblocks, int aStride, int dstStride, int useWgt,
+        const unsigned int* __restrict__ aIdx, const unsigned int* __restrict__ dIdx,
+        const unsigned int* __restrict__ wIdx, int nPairs, float* __restrict__ dst) {
+    native_gemv_rows<FmtIQ2XS>(W, a, tabs, outScale, slotIdx, eid, wgt, rowsPerExpert, N, Kblocks, aStride, dstStride, useWgt, aIdx, dIdx, wIdx, nPairs, dst);
+}
+__global__ void __launch_bounds__(NATIVE_THREADS)
+gemv_iq1s_moe_rows(const unsigned char* __restrict__ W, const float* __restrict__ a, const unsigned char* __restrict__ tabs,
+        const float* __restrict__ outScale, const unsigned int* __restrict__ slotIdx, int eid,
+        const float* __restrict__ wgt, int rowsPerExpert, int N, int Kblocks, int aStride, int dstStride, int useWgt,
+        const unsigned int* __restrict__ aIdx, const unsigned int* __restrict__ dIdx,
+        const unsigned int* __restrict__ wIdx, int nPairs, float* __restrict__ dst) {
+    native_gemv_rows<FmtIQ1S>(W, a, tabs, outScale, slotIdx, eid, wgt, rowsPerExpert, N, Kblocks, aStride, dstStride, useWgt, aIdx, dIdx, wIdx, nPairs, dst);
+}
+__global__ void __launch_bounds__(NATIVE_THREADS)
+gemv_iq1m_moe_rows(const unsigned char* __restrict__ W, const float* __restrict__ a, const unsigned char* __restrict__ tabs,
+        const float* __restrict__ outScale, const unsigned int* __restrict__ slotIdx, int eid,
+        const float* __restrict__ wgt, int rowsPerExpert, int N, int Kblocks, int aStride, int dstStride, int useWgt,
+        const unsigned int* __restrict__ aIdx, const unsigned int* __restrict__ dIdx,
+        const unsigned int* __restrict__ wIdx, int nPairs, float* __restrict__ dst) {
+    native_gemv_rows<FmtIQ1M>(W, a, tabs, outScale, slotIdx, eid, wgt, rowsPerExpert, N, Kblocks, aStride, dstStride, useWgt, aIdx, dIdx, wIdx, nPairs, dst);
+}
+__global__ void __launch_bounds__(NATIVE_THREADS)
+gemv_iq3xxs_moe_rows(const unsigned char* __restrict__ W, const float* __restrict__ a, const unsigned char* __restrict__ tabs,
+        const float* __restrict__ outScale, const unsigned int* __restrict__ slotIdx, int eid,
+        const float* __restrict__ wgt, int rowsPerExpert, int N, int Kblocks, int aStride, int dstStride, int useWgt,
+        const unsigned int* __restrict__ aIdx, const unsigned int* __restrict__ dIdx,
+        const unsigned int* __restrict__ wIdx, int nPairs, float* __restrict__ dst) {
+    native_gemv_rows<FmtIQ3XXS>(W, a, tabs, outScale, slotIdx, eid, wgt, rowsPerExpert, N, Kblocks, aStride, dstStride, useWgt, aIdx, dIdx, wIdx, nPairs, dst);
+}
+__global__ void __launch_bounds__(NATIVE_THREADS)
+gemv_iq3s_moe_rows(const unsigned char* __restrict__ W, const float* __restrict__ a, const unsigned char* __restrict__ tabs,
+        const float* __restrict__ outScale, const unsigned int* __restrict__ slotIdx, int eid,
+        const float* __restrict__ wgt, int rowsPerExpert, int N, int Kblocks, int aStride, int dstStride, int useWgt,
+        const unsigned int* __restrict__ aIdx, const unsigned int* __restrict__ dIdx,
+        const unsigned int* __restrict__ wIdx, int nPairs, float* __restrict__ dst) {
+    native_gemv_rows<FmtIQ3S>(W, a, tabs, outScale, slotIdx, eid, wgt, rowsPerExpert, N, Kblocks, aStride, dstStride, useWgt, aIdx, dIdx, wIdx, nPairs, dst);
+}
+__global__ void __launch_bounds__(NATIVE_THREADS)
+gemv_iq4nl_moe_rows(const unsigned char* __restrict__ W, const float* __restrict__ a, const unsigned char* __restrict__ tabs,
+        const float* __restrict__ outScale, const unsigned int* __restrict__ slotIdx, int eid,
+        const float* __restrict__ wgt, int rowsPerExpert, int N, int Kblocks, int aStride, int dstStride, int useWgt,
+        const unsigned int* __restrict__ aIdx, const unsigned int* __restrict__ dIdx,
+        const unsigned int* __restrict__ wIdx, int nPairs, float* __restrict__ dst) {
+    native_gemv_rows<FmtIQ4NL>(W, a, tabs, outScale, slotIdx, eid, wgt, rowsPerExpert, N, Kblocks, aStride, dstStride, useWgt, aIdx, dIdx, wIdx, nPairs, dst);
+}
+__global__ void __launch_bounds__(NATIVE_THREADS)
+gemv_iq4xs_moe_rows(const unsigned char* __restrict__ W, const float* __restrict__ a, const unsigned char* __restrict__ tabs,
+        const float* __restrict__ outScale, const unsigned int* __restrict__ slotIdx, int eid,
+        const float* __restrict__ wgt, int rowsPerExpert, int N, int Kblocks, int aStride, int dstStride, int useWgt,
+        const unsigned int* __restrict__ aIdx, const unsigned int* __restrict__ dIdx,
+        const unsigned int* __restrict__ wIdx, int nPairs, float* __restrict__ dst) {
+    native_gemv_rows<FmtIQ4XS>(W, a, tabs, outScale, slotIdx, eid, wgt, rowsPerExpert, N, Kblocks, aStride, dstStride, useWgt, aIdx, dIdx, wIdx, nPairs, dst);
+}
+__global__ void __launch_bounds__(NATIVE_THREADS)
+gemv_nvfp4_moe_rows(const unsigned char* __restrict__ W, const float* __restrict__ a, const unsigned char* __restrict__ tabs,
+        const float* __restrict__ outScale, const unsigned int* __restrict__ slotIdx, int eid,
+        const float* __restrict__ wgt, int rowsPerExpert, int N, int Kblocks, int aStride, int dstStride, int useWgt,
+        const unsigned int* __restrict__ aIdx, const unsigned int* __restrict__ dIdx,
+        const unsigned int* __restrict__ wIdx, int nPairs, float* __restrict__ dst) {
+    native_gemv_rows<FmtNVFP4>(W, a, tabs, outScale, slotIdx, eid, wgt, rowsPerExpert, N, Kblocks, aStride, dstStride, useWgt, aIdx, dIdx, wIdx, nPairs, dst);
+}
+__global__ void __launch_bounds__(NATIVE_THREADS)
+gemv_mxfp4_moe_rows(const unsigned char* __restrict__ W, const float* __restrict__ a, const unsigned char* __restrict__ tabs,
+        const float* __restrict__ outScale, const unsigned int* __restrict__ slotIdx, int eid,
+        const float* __restrict__ wgt, int rowsPerExpert, int N, int Kblocks, int aStride, int dstStride, int useWgt,
+        const unsigned int* __restrict__ aIdx, const unsigned int* __restrict__ dIdx,
+        const unsigned int* __restrict__ wIdx, int nPairs, float* __restrict__ dst) {
+    native_gemv_rows<FmtMXFP4>(W, a, tabs, outScale, slotIdx, eid, wgt, rowsPerExpert, N, Kblocks, aStride, dstStride, useWgt, aIdx, dIdx, wIdx, nPairs, dst);
+}
+__global__ void __launch_bounds__(NATIVE_THREADS)
+gemv_q2_0_moe_rows(const unsigned char* __restrict__ W, const float* __restrict__ a, const unsigned char* __restrict__ tabs,
+        const float* __restrict__ outScale, const unsigned int* __restrict__ slotIdx, int eid,
+        const float* __restrict__ wgt, int rowsPerExpert, int N, int Kblocks, int aStride, int dstStride, int useWgt,
+        const unsigned int* __restrict__ aIdx, const unsigned int* __restrict__ dIdx,
+        const unsigned int* __restrict__ wIdx, int nPairs, float* __restrict__ dst) {
+    native_gemv_rows<FmtQ20>(W, a, tabs, outScale, slotIdx, eid, wgt, rowsPerExpert, N, Kblocks, aStride, dstStride, useWgt, aIdx, dIdx, wIdx, nPairs, dst);
 }
 
 } // extern "C"

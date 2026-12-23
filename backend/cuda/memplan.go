@@ -215,7 +215,7 @@ func (r *cudaResident) postAllocPlan(hls []hlayer, mp *memPlanRun) {
 		if why != "" {
 			out.CkptDeclined, out.Logs = why, append(out.Logs, ckptDeclinedLine(why))
 		} else {
-			out.CkptBytes, out.Logs = int64(n)*charged, append(out.Logs, ckptKeptLine(int64(n)*charged, n*2*r.recurrentLayers()))
+			out.CkptBytes, out.Logs = int64(n)*charged, append(out.Logs, ckptKeptLine(int64(n)*charged, n*r.recurrentBuffers()))
 			left -= int64(n) * charged
 		}
 	}
