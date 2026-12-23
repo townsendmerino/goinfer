@@ -347,7 +347,11 @@ func isolateConnectCache(t *testing.T) string {
 	home := filepath.Join(tmp, "home")
 	t.Setenv("XDG_CACHE_HOME", cache)
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("LocalAppData", cache)
+	if got, err := os.UserHomeDir(); err != nil || got != home {
+		t.Fatalf("UserHomeDir() = %q (%v), want %q", got, err, home)
+	}
 	return home
 }
 
@@ -356,14 +360,7 @@ func isolateConnectCache(t *testing.T) string {
 func TestRun_claudeCodeLocalDefaultGlobalAndErgonomics(t *testing.T) {
 	home := isolateConnectCache(t)
 	proj := t.TempDir()
-	origWD, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chdir(proj); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chdir(origWD) })
+	t.Chdir(proj)
 
 	models := `{"data":[{"id":"coder","context_window":32768}]}`
 	wantAuth := ""
