@@ -54,6 +54,21 @@ func TestSlotCache_LRUAndRollback(t *testing.T) {
 	}
 }
 
+func TestTouchSlot_movesToTheFrontWithoutAllocating(t *testing.T) {
+	lru := make([]int, 0, 4)
+	for _, c := range []struct {
+		slot int
+		want []int
+	}{{2, []int{2}}, {0, []int{0, 2}}, {3, []int{3, 0, 2}}, {3, []int{3, 0, 2}}, {0, []int{0, 3, 2}}, {2, []int{2, 0, 3}}} {
+		if lru = TouchSlot(lru, c.slot); !slices.Equal(lru, c.want) {
+			t.Fatalf("after slot %d: %v, want %v", c.slot, lru, c.want)
+		}
+	}
+	if n := testing.AllocsPerRun(100, func() { lru = TouchSlot(lru, lru[len(lru)-1]) }); n != 0 {
+		t.Errorf("touching a held slot allocates %v times", n)
+	}
+}
+
 func TestClaimBatch_MatchesSequentialAndPanicsOverCapacity(t *testing.T) {
 	requests := [][]int{
 		{0, 1, 2, 3},
