@@ -262,8 +262,8 @@ var admissionGolden = map[string][]string{
 	"nanbeige":           {"metal"},
 	"sensenova_loop":     {}, // FeatSenseNovaMHC undeclared everywhere -- CPU-only looped 2/4-stream mHC
 	"lfm2":               {"cuda", "metal", "webgpu"},
-	"inkling2_loop":      {"cuda", "metal"},           // CUDA and Metal implement OpInkling2; WebGPU declines it
-	"inkling2_loop_text": {"cuda", "metal"},           // standalone text_config form of inkling2_loop
+	"inkling2_loop":      {"cuda", "metal", "webgpu"}, // CUDA, Metal, and WebGPU implement OpInkling2 / FeatInkling2
+	"inkling2_loop_text": {"cuda", "metal", "webgpu"}, // standalone text_config form of inkling2_loop
 	"lfm2_vl":            {"cuda", "metal", "webgpu"}, // the same lfm2 decoder
 	"lfm3":               {"cuda", "metal", "webgpu"},
 	"lfm3_vl":            {"cuda", "metal", "webgpu"}, // the same lfm3 decoder
@@ -504,6 +504,7 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 			darch.FeatGatedGELUErf,          // exact-erf gated GELU MLP: kernels.TestGegluErfUp_matchesErf tells erf from tanh; gpu.TestSpark25ResidentParityWebGPU sees SiLU
 			darch.FeatPostNormEps,           // separate epsilon on post-attention / post-MLP sandwich norms (gpu.TestMuseGlimmerResidentParityWebGPU, kernels.TestPostNormEps_decodeAndPrefill)
 			darch.FeatQwen4,                 // Qwen4-MoE: 4-stream HC, GDN + QSA sparse attention, PLE, MoE (webgpu.TestQwen4_webgpuResidentParity)
+			darch.FeatInkling2,              // Inkling 2 / Inkling 2 Loop: AttnRes depth mix, cross-pass controllers, convs, rel-bias+sink attention, SITU MoE (webgpu.TestInkling2_webgpuResidentParity)
 		},
 	}
 	// CUDA's admission reads its operation table; the evidence each
