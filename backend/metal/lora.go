@@ -16,7 +16,9 @@ import (
 // A LoRA delta is additive: y[o] += scale·Σ_r B[o,r]·(A·x)[r], applied AFTER the base projection's matmul on the SAME input
 // x the base matmul consumed (decoder/lora.go's applyLoRA, the CPU reference this mirrors). On Metal that input is the
 // already-quantized int8 activation buffer feeding the base GEMV (r.aq/r.aSc for q/k/v, r.cq/r.cSc for o, r.mq/r.mSc for
-// gate/up, r.dq/r.dSc for down): no extra requantize pass, and the delta sees what the base weight sees.
+// gate/up, r.dq/r.dSc for down): no extra requantize pass, and the delta sees what the base weight sees. The batched prefill adds
+// the same deltas over all of a pass's rows from the f16 activations its GEMMs read (prefillPass.lora), where the model's layers
+// allow it (prefillAppliesAdapter); any other adapter's prompt runs token by token.
 //
 // Scope: Model.LoadAdapter builds a runtime only for the generic dense forward (it rejects MoE, own-forward archs and the
 // non-gated MLP layout), so encodeAttention/encodeLayer's plain q/k/v/o/gate/up/down sites are the whole surface; the MoE,
@@ -274,7 +276,7 @@ func (ps *prefillPass) lora(p *residLoRAProj, in, out Buffer, ldo, off int) {
 	if p == nil {
 		return
 	}
-	uM, grid := ps.u32(ps.M), func(cols int) int { return (ps.M + 15) / 16 * ((cols + 15) / 16) * 32 }
-	ps.e.Dispatch(ps.pf.pLoraDown, grid(p.rank), 32, in, p.a, ps.loraT, uM, p.uR, p.uK, p.uScale)
-	ps.e.Dispatch(ps.pf.pLoraUp, grid(p.outN), 32, ps.loraT, p.b, out, uM, p.uR, p.uOut, ps.u32(ldo), ps.u32(off))
+	uM, tiles := ps.u32(ps.M), func(cols int) int { return (ps.M + 15) / 16 * ((cols + 15) / 16) }
+	ps.e.Dispatch(ps.pf.pLoraDown, tiles(p.rank)*256, 256, in, p.a, ps.loraT, uM, p.uR, p.uK, p.uScale)
+	ps.e.Dispatch(ps.pf.pLoraUp, tiles(p.outN)*32, 32, ps.loraT, p.b, out, uM, p.uR, p.uOut, ps.u32(ldo), ps.u32(off))
 }

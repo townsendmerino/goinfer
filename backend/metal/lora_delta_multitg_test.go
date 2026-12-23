@@ -160,9 +160,9 @@ func TestLoRAPrefillKernels_matchReference(t *testing.T) {
 		tB := NewBufferFloats(d, make([]float32, rows*((R+7)/8*8)))
 		u := func(v int) Buffer { return NewBufferU32(d, uint32(v)) }
 		e := q.Begin()
-		grid := func(cols int) int { return (M + 15) / 16 * ((cols + 15) / 16) * 32 }
-		e.Dispatch(down, grid(R), 32, xB, aB, tB, u(M), u(R), u(K), NewBufferFloats(d, []float32{scale}))
-		e.Dispatch(up, grid(Out), 32, tB, bB, outB, u(M), u(R), u(Out), u(ldo), u(off))
+		tiles := func(cols int) int { return (M + 15) / 16 * ((cols + 15) / 16) }
+		e.Dispatch(down, tiles(R)*256, 256, xB, aB, tB, u(M), u(R), u(K), NewBufferFloats(d, []float32{scale}))
+		e.Dispatch(up, tiles(Out)*32, 32, tB, bB, outB, u(M), u(R), u(Out), u(ldo), u(off))
 		e.End()
 		if err := e.Err(); err != nil {
 			t.Fatal(err)
