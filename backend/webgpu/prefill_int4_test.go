@@ -46,7 +46,8 @@ func TestPrefillInOrder_nearWalk(t *testing.T) {
 				opts := f.opts
 				opts.ResidentContext = 96
 				want, got := prefillRowsRun(t, filepath.Join("../../testdata", f.dir), opts, n, w4MultiAuto, func(m *decoder.Model, rng *rand.Rand, n int) [][]float32 {
-					*kernels.ContextW4InOrder(m.ResidentForwardForTest().(*residentDecoder).c) = true
+					c := m.ResidentForwardForTest().(*residentDecoder).c
+					*kernels.ContextW4InOrder(c), *kernels.ContextPrefillRowsAttn(c) = true, true
 					_, _, _, _, _, _, vocab := m.Dims()
 					rows := make([][]float32, n)
 					for i := range rows {
@@ -118,7 +119,7 @@ func prefillRowsRun(t *testing.T, dir string, opts decoder.Options, n int, kind 
 	if !ok {
 		t.Fatalf("%s: the resident is a %T", dir, rf)
 	}
-	*kernels.ContextW4InOrder(rd.c) = false // the order that keeps the walk's bits, whatever the adapter's default; mkRows can set it
+	*kernels.ContextW4InOrder(rd.c), *kernels.ContextPrefillRowsAttn(rd.c) = false, false // the walk's bits, whatever the adapter's default; mkRows can set them
 	(*kernels.ContextW4MultiPin(rd.c)) = int(kind) + 1
 	if b := rd.c.Backend(); !kernels.W4MultiVerified[b] {
 		// This run is the backend's check: open the pass to it for the test's duration.

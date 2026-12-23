@@ -36,8 +36,12 @@ type DecodeRunner struct {
 	// pending is the next token's command buffer, recorded by Run after it submits (KS-E3): steps, then the logits copy.
 	// It is valid while steps and their bind groups are; dropPending releases it wherever they change (SetAdapter) or a call
 	// records a different shape (RunNoLogits), and in release.
-	pending              *wgpu.CommandBuffer
-	pendingN             int // the dispatches recorded into pending, counted when it is submitted
+	pending     *wgpu.CommandBuffer
+	pendingN    int  // the dispatches recorded into pending, counted when it is submitted
+	pendingDeep bool // the lane pending was recorded in; a token in the other one is recorded afresh
+	// hasSplit: steps holds both decode-attention lanes. deep is the one live returns, set from a token's position.
+	hasSplit, deep       bool
+	liveSteps            []RunStep
 	steps                []RunStep
 	posUnis              []posUni
 	xd, stag, lastLogits *wgpu.Buffer
@@ -122,6 +126,7 @@ type RunStep struct {
 	Pl     *wgpu.ComputePipeline
 	Bg     *wgpu.BindGroup
 	Gx, Gy uint32
+	lane   stepLane
 }
 
 // Nemotron-H per-layer single-op kinds. nemoNone (0) ⇒ the layer runs the standard
@@ -498,6 +503,7 @@ func (r *DecodeRunner) writeInputs(x []float32, pos, ropePos int) error {
 	if want := r.hidden + len(r.pleIn)*r.pleDim; len(x) != want {
 		return fmt.Errorf("gpu: the resident row is %d floats, want %d (hidden %d + %d layers × %d per-layer inputs)", len(x), want, r.hidden, len(r.pleIn), r.pleDim)
 	}
+	r.setDepth(pos)
 	if err := r.c.queue.TryWriteBuffer(r.xd, 0, wgpu.ToBytes(x[:len(x)-len(r.pleIn)*r.pleDim])); err != nil {
 		return err
 	}
@@ -640,14 +646,15 @@ func (r *DecodeRunner) ReadCapture() (ctx, attn, mlp [][]float32, err error) {
 // WebGPU inserts the storage barriers between data-dependent dispatches; across batched runners sharing
 // one KV cache, a row's kv-store thus correctly precedes a later row's attention read.
 func (r *DecodeRunner) record(pass *wgpu.ComputePassEncoder) int {
-	for _, s := range r.steps {
+	steps := r.live()
+	for _, s := range steps {
 		pass.SetPipeline(s.Pl)
 		pass.SetBindGroup(0, s.Bg, nil)
 		pass.DispatchWorkgroups(s.Gx, s.Gy, 1)
 	}
-	n := len(r.steps)
+	n := len(steps)
 	if CostPlantForTest == 1 && n > 0 { // the cost plant: the first step recorded twice
-		s := r.steps[0]
+		s := steps[0]
 		pass.SetPipeline(s.Pl)
 		pass.SetBindGroup(0, s.Bg, nil)
 		pass.DispatchWorkgroups(s.Gx, s.Gy, 1)
@@ -658,7 +665,7 @@ func (r *DecodeRunner) record(pass *wgpu.ComputePassEncoder) int {
 
 // recordTrunk records all dispatches up to the final norm, omitting the last step (the LM head GEMV).
 func (r *DecodeRunner) recordTrunk(pass *wgpu.ComputePassEncoder) int {
-	steps := r.steps
+	steps := r.live()
 	if len(steps) > 0 {
 		steps = steps[:len(steps)-1]
 	}
@@ -701,7 +708,7 @@ func (r *DecodeRunner) RunNoLogits(x []float32, pos, ropePos int) error {
 	r.TEncode = time.Since(te)
 	c.submit(cmd, n)
 	if r.Cost != nil {
-		r.countSteps(r.Cost, r.CostPhase, r.steps[:n])
+		r.countSteps(r.Cost, r.CostPhase, r.live()[:n])
 	}
 	c.device.Poll(false, nil)
 	return nil
@@ -720,7 +727,7 @@ func (r *DecodeRunner) Run(x []float32, pos, ropePos int) ([]float32, error) {
 	te := time.Now()
 	cmd, n := r.pending, r.pendingN
 	r.pending = nil
-	if cmd == nil || EncodeAheadOffForTest {
+	if cmd == nil || EncodeAheadOffForTest || r.pendingDeep != r.deep {
 		if cmd != nil {
 			cmd.Release()
 		}
@@ -734,7 +741,7 @@ func (r *DecodeRunner) Run(x []float32, pos, ropePos int) ([]float32, error) {
 	ts := time.Now()
 	c.submit(cmd, n)
 	if r.Cost != nil {
-		r.countSteps(r.Cost, r.CostPhase, r.steps)
+		r.countSteps(r.Cost, r.CostPhase, r.live())
 	}
 	st := wgpu.MapAsyncStatus(0)
 	if err := r.stag.TryMapAsync(wgpu.MapModeRead, 0, uint64(r.vocab*4), func(s wgpu.MapAsyncStatus) { st = s }); err != nil {
@@ -745,8 +752,9 @@ func (r *DecodeRunner) Run(x []float32, pos, ropePos int) ([]float32, error) {
 	r.TEncodeAhead = 0
 	if !EncodeAheadOffForTest {
 		ta := time.Now()
+		r.setDepth(pos + 1)
 		if next, nn, err := r.recordToken(); err == nil {
-			r.pending, r.pendingN = next, nn
+			r.pending, r.pendingN, r.pendingDeep = next, nn, r.deep
 		}
 		r.TEncodeAhead = time.Since(ta)
 	}
@@ -804,7 +812,7 @@ func RunBatch(c *Context, runners []*DecodeRunner, xs [][]float32, startPos int)
 	c.submit(cmd, recorded)
 	if k := runners[0].Cost; k != nil { // the batch is counted on its first runner's counter, which the resident attaches
 		for i := range n {
-			runners[i].countSteps(k, runners[0].CostPhase, runners[i].steps)
+			runners[i].countSteps(k, runners[0].CostPhase, runners[i].live())
 		}
 	}
 	sts := make([]wgpu.MapAsyncStatus, n)
