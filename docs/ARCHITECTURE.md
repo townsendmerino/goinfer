@@ -266,8 +266,9 @@ To get the exact path back, use `--cpu-exact-prefill` (CPU only) or `--exact-pre
 backend). Speculative verify always uses the exact path.
 
 **On a resident backend.** `residentPrefillSeed` hands a suffix of 8 or more tokens to the backend's
-batched prefill (`ResidentPrefillSubsystem.PrefillLast`) when no adapter is bound. A shorter suffix runs token by
-token. Each backend's floor for its fast prefill kernels is in §3.
+batched prefill (`ResidentPrefillSubsystem.PrefillLast`) when no adapter is bound, or when the backend's pass applies the bound
+one (`Caps.PrefillAppliesAdapter`: Metal, on dense models). A shorter suffix runs token by token. Each backend's floor for its fast
+prefill kernels is in §3.
 
 `Model.PrefillPath()` states at load which path this model will take, and why. serve prints it in
 its banner, so a slow path is visible before the first request rather than discovered under load.

@@ -341,6 +341,9 @@ func (a *metalResident) batchedPrefillSrc(src rowSource, startPos, floor int, mr
 	if !a.r.prefillOK && !a.emodelBatched() {
 		return nil, fmt.Errorf("metal: prefill not implemented for this arch's FFN shape (use the sequential path)")
 	}
+	if a.r.loraLayers != nil && !a.r.prefillAppliesAdapter() {
+		return nil, fmt.Errorf("metal: the batched prefill applies no LoRA delta on this arch; using sequential path")
+	}
 	if a.r.layerNorm && (a.r.layerNormBias || a.r.qkNorm) {
 		return nil, fmt.Errorf("metal: the prefill's LayerNorm is bias-free with no QK-norm, and this model has a LayerNorm bias or QK-norm; using sequential path")
 	}
