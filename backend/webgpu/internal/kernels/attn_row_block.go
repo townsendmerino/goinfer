@@ -57,7 +57,7 @@ func (pa *prefillPass) attnFull(l prefillLayer, q, ctxv *wgpu.Buffer, basePos in
 	c, M := pa.c, pa.M
 	pl, ly := c.attnBatchedKernel(l.lhd, l.lkvDim, pa.m.KVF16)
 	groups := M
-	if c.takesAttnRowBlock(pa.pp.Int4(), l.lhd, pa.m.KVF16) {
+	if !pa.pp.RowAttn && c.takesAttnRowBlock(pa.pp.Int4(), l.lhd, pa.m.KVF16) {
 		p, rows, err := c.attnRowBlockPipe(l.lhd, M)
 		if err != nil {
 			pa.buildErr = err

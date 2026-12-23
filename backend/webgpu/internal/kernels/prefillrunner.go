@@ -130,6 +130,8 @@ type prefillProjs struct {
 	// mropeAxis is an m-RoPE model's axis table for a head half (decoder.Model.MRopeAxisResident): which of a row's
 	// three positions each rotary pair reads. nil for any other model, and for a caller that has no such table.
 	MropeAxis func(half int) []int
+	// RowAttn keeps the per-row attention kernel for every pass of this model, whatever the adapter's default.
+	RowAttn bool
 }
 
 // gemma reports whether the model has anything of the Gemma shape, which a ModelW cannot carry.

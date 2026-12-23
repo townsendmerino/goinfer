@@ -51,7 +51,7 @@ func TestPrefillInOrder_nearWalk(t *testing.T) {
 					var takes bool
 					want, got := prefillRowsRun(t, filepath.Join("../../testdata", f.dir), opts, n, w4MultiAuto, func(m *decoder.Model, rng *rand.Rand, n int) [][]float32 {
 						rd := m.ResidentForwardForTest().(*residentDecoder)
-						c, takes = rd.c, block && !rd.rm.KvF16 && rd.hd%16 == 0
+						c, takes = rd.c, block && !rd.rm.KvF16 && rd.hd%16 == 0 && !takesMediaRows(m.BackendView().Weights().Arch)
 						*kernels.ContextW4InOrder(c), *kernels.ContextAttnRowBlock(c) = true, block
 						_, _, _, _, _, _, vocab := m.Dims()
 						rows := make([][]float32, n)
