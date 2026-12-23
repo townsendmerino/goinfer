@@ -150,6 +150,14 @@ func TestShaderLoops_end(t *testing.T) {
 			t.Errorf("tiled int4 %s: %s", f, why)
 		}
 	}
+	for hd := range 129 {
+		if !wgsl.AttnRowBlockTakes(hd) {
+			continue
+		}
+		if why := loopEndless(wgsl.AttnRowBlockShaderWGSL(hd)); why != "" {
+			t.Errorf("block attention, %d floats a head: %s", hd, why)
+		}
+	}
 	if loops < 200 {
 		t.Errorf("found %d loops: the scan is not reading the shaders", loops)
 	}
