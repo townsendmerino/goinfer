@@ -38,21 +38,35 @@ function headers(extra) {
 }
 
 // --- tabs -------------------------------------------------------------------
+const TABS = ["chat", "models", "batch"];
 function tab(name) {
-  for (const n of ["chat", "models", "batch"]) {
-    $("tab-" + n).setAttribute("aria-selected", String(n === name));
-    $("pane-" + n).hidden = n !== name;
+  for (const n of TABS) {
+    const active = n === name;
+    const btn = $("tab-" + n);
+    btn.setAttribute("aria-selected", String(active));
+    btn.tabIndex = active ? 0 : -1;
+    $("pane-" + n).hidden = !active;
   }
 }
 $("tab-chat").onclick = () => tab("chat");
 $("tab-models").onclick = () => { tab("models"); loadDisk(); };
 $("tab-batch").onclick = () => tab("batch");
+for (let i = 0; i < TABS.length; i++) {
+  $("tab-" + TABS[i]).addEventListener("keydown", e => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const next = TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
+    $("tab-" + next).click();
+    $("tab-" + next).focus();
+  });
+}
 
 // --- models -----------------------------------------------------------------
 // Runtime stats as first-class chrome (decision 4): model, and whatever the
 // server's own decode_path names, in the header — not buried in a status line.
 // models is the last /v1/models list; the header stats follow whichever one is selected.
 let models = [];
+let modelsFetched = false;
 function showStats() {
   const stats = $("stats");
   stats.textContent = "";
@@ -185,6 +199,7 @@ async function loadModels(pick) {
     if (!r.ok) throw new Error(problemFor(r.status, await r.text()).title);
     const j = await r.json();
     models = Array.isArray(j.data) ? j.data : [];
+    modelsFetched = true;
     const sel = $("model");
     const keep = pick || sel.value;
     sel.textContent = "";
@@ -196,6 +211,7 @@ async function loadModels(pick) {
     if (models.some(m => m.id === keep)) sel.value = keep;
     showStats();
     renderResidentModels();   // W32
+    syncEmptyState();
     loadDisk();               // P8: which on-disk entries are loaded changes with every load and unload
   } catch (e) {
     $("stats").textContent = e.message;
@@ -223,6 +239,13 @@ function renderResidentModels() {
     const name = document.createElement("span");
     name.className = "resident-name";
     name.textContent = m.id + (m.id === current ? " — in Chat" : "");
+    li.appendChild(name);
+    if (m.dormant === true) {
+      const badge = document.createElement("span");
+      badge.className = "resident-dormant";
+      badge.textContent = "dormant";
+      li.appendChild(badge);
+    }
     const meta = document.createElement("span");
     meta.className = "note";
     const size = humanGB(m.resident_bytes);
@@ -231,7 +254,7 @@ function renderResidentModels() {
     btn.type = "button"; btn.className = "ambient amb-surface amb-rounded resident-unload";
     btn.textContent = size ? "Unload (" + size + ")" : "Unload";
     btn.onclick = () => unloadModel(m.id, li, btn);
-    li.append(name, meta, btn);
+    li.append(meta, btn);
     ul.appendChild(li);
   }
 }
@@ -953,8 +976,8 @@ function schemaField(t) {
   return {value: {type: "json_schema", json_schema: {name: "response", schema: v}}};
 }
 const SAMPLING = [
-  {id: "temp", key: "temperature", def: "0.7", required: true, parse: rangeField(0, 2, false, "Temperature")},
-  {id: "max", key: "max_tokens", def: "512", required: true, parse: rangeField(1, 131072, true, "Max tokens")},
+  {id: "temp", key: "temperature", def: "", required: false, parse: rangeField(0, 2, false, "Temperature")},
+  {id: "max", key: "max_tokens", def: "2048", required: true, parse: rangeField(1, 131072, true, "Max tokens")},
   {id: "top-p", key: "top_p", def: "", parse: rangeField(0, 1, false, "top_p")},
   {id: "top-k", key: "top_k", def: "", parse: rangeField(0, 1000000, true, "top_k")},
   {id: "seed", key: "seed", def: "", parse: rangeField(-Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, true, "Seed")},
@@ -971,7 +994,8 @@ function readSampling() {
   let first = null;
   for (const f of SAMPLING) {
     const el = $(f.id), t = el.value;
-    const r = (t.trim() === "" && !f.required) ? {} : f.parse(t);
+    const badInput = !!(el.validity && el.validity.badInput);
+    const r = (!badInput && t.trim() === "" && !f.required) ? {} : f.parse(badInput ? "NaN" : t);
     el.setAttribute("aria-invalid", String(!!r.error));
     el.classList.toggle("invalid", !!r.error);
     if (r.error && !first) first = {error: r.error, field: el};
@@ -1090,6 +1114,28 @@ function showTranscript(list) {
   scrollLogToEnd();
   showContext();
   showAttach();
+  syncEmptyState();
+}
+
+function syncEmptyState() {
+  const log = $("log");
+  log.querySelector(".empty-state")?.remove();
+  if (!modelsFetched || models.length !== 0 || $("model").value || ac) return;
+  const card = document.createElement("div");
+  card.className = "empty-state card ambient amb-surface amb-chamfer amb-elevation-1 amb-rounded";
+  const title = document.createElement("p");
+  title.className = "empty-title";
+  title.textContent = "No model loaded yet.";
+  const note = document.createElement("p");
+  note.className = "note";
+  note.textContent = "Pull a model from HuggingFace or load one already in this server's cache on the Models tab.";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "ambient amb-surface-convex amb-elevation-1 amb-rounded go empty-action";
+  btn.textContent = "Get or load a model →";
+  btn.onclick = () => { tab("models"); loadDisk(); $("repo").focus(); };
+  card.append(title, note, btn);
+  log.appendChild(card);
 }
 
 // addActions records a finished message's source and adds its action row: Copy (W2), and W7's Edit on
@@ -1260,7 +1306,13 @@ function scrollLogToEnd() {
   log.style.scrollBehavior = prevBehavior;
 }
 
+function isLogNearEnd(px = 48) {
+  const log = $("log");
+  return log.scrollHeight - log.scrollTop - log.clientHeight <= px;
+}
+
 function bubble(who, cls) {
+  $("log").querySelector(".empty-state")?.remove();
   const d = document.createElement("div");
   d.className = "msg ambient amb-rounded " + cls;
   const h = document.createElement("div");
@@ -1407,16 +1459,33 @@ async function runReply(out, entry, divider, open) {
   // Render model output as Markdown (W1). Throttled to one parse per animation frame: a fast token
   // stream would otherwise re-parse the whole answer once per token. The final render after the
   // stream (or after Stop) guarantees the last chunk is shown even if no frame ran after it.
+  const logEl = $("log");
   let paintQueued = false;
-  let live = true, thinkFrom = 0;
+  let live = true, thinkFrom = 0, userScrolledUp = false, maxScrollTop = logEl.scrollTop;
+  const syncScrollIntent = () => {
+    if (logEl.scrollTop < maxScrollTop - 2) {
+      userScrolledUp = true;
+    } else if (userScrolledUp && isLogNearEnd(24)) {
+      userScrolledUp = false;
+      maxScrollTop = logEl.scrollTop;
+    } else if (!userScrolledUp && logEl.scrollTop > maxScrollTop) {
+      maxScrollTop = logEl.scrollTop;
+    }
+  };
+  logEl.addEventListener("scroll", syncScrollIntent, {passive: true});
   const paint = () => {
     paintQueued = false;
+    syncScrollIntent();
+    const follow = !userScrolledUp && isLogNearEnd();
     // W6: time the thinking from its first token to the first frame that sees it closed
     const p = splitThinking(acc, live);
     if (p && p.thinking && !thinkFrom) thinkFrom = performance.now();
     if (p && thinkFrom && !p.open && entry.thought === undefined) entry.thought = (performance.now() - thinkFrom) / 1000;
     renderReply(out, acc, live, entry);
-    scrollLogToEnd();
+    if (follow) {
+      scrollLogToEnd();
+      maxScrollTop = logEl.scrollTop;
+    }
   };
   // W28: until the first token, a job that is waiting for its turn says where it stands.
   let polling = null;
@@ -1546,10 +1615,12 @@ async function runReply(out, entry, divider, open) {
     const wasDetach = detaching;
     detaching = false;
     generating = null;
-    if (!wasDetach) { save(); scrollLogToEnd(); }   // addMeta/addActions above grow out AFTER paint()'s last
-                                                      // scroll call — this corrects the shortfall they leave.
-                                                      // Skipped on detach: #log already shows a DIFFERENT
-                                                      // conversation's content by the time this runs (W29).
+    logEl.removeEventListener("scroll", syncScrollIntent);
+    if (!wasDetach) { save(); if (!userScrolledUp) scrollLogToEnd(); }   // addMeta/addActions above grow out AFTER paint()'s last
+                                                                         // scroll call — this corrects the shortfall they leave
+                                                                         // when following the bottom, without hijacking a manual scroll up.
+                                                                         // Skipped on detach: #log already shows a DIFFERENT
+                                                                         // conversation's content by the time this runs (W29).
     ac = null; $("send").disabled = false; $("stop-btn").hidden = true;
     syncActions();
     renderChatList();   // W9: this conversation moves to the top, and the list is usable again
@@ -1610,7 +1681,12 @@ async function resumeJob(entry) {
   }
   // finished while nobody was watching: take the job's own record
   const res = j.result && typeof j.result === "object" ? j.result : {};
-  if (typeof res.content === "string") entry.content = res.content;
+  const rc = typeof res.reasoning_content === "string" ? res.reasoning_content : "";
+  if (typeof res.content === "string") {
+    entry.content = rc ? THINK_OPEN + "\n" + rc + "\n" + THINK_CLOSE + "\n\n" + res.content : res.content;
+  } else if (rc) {
+    entry.content = THINK_OPEN + "\n" + rc + "\n" + THINK_CLOSE + "\n\n";
+  }
   const u = j.usage;
   if (u && Number.isSafeInteger(u.prompt_tokens) && Number.isSafeInteger(u.completion_tokens)) entry.usage = {prompt_tokens: u.prompt_tokens, completion_tokens: u.completion_tokens};
   delete entry.note;
@@ -1891,10 +1967,13 @@ async function autoTitle(id, first, model) {
   const mine = new AbortController();
   titleAC = mine;
   let settled = false;
+  const cur = models.find(m => m.id === model);
+  const target = (cur && typeof cur.fast_model === "string" && cur.fast_model) ? cur.fast_model : model;
   try {
     const r = await fetch("/v1/chat/completions", {
-      method: "POST", headers: headers(), signal: mine.signal,
-      body: JSON.stringify({model, stream: false, temperature: 0, max_tokens: 24,
+      method: "POST", headers: headers({"X-Goinfer-KV-Read-Only": "1"}), signal: mine.signal,
+      body: JSON.stringify({model: target, stream: false, temperature: 0, max_tokens: 24,
+        chat_template_kwargs: {enable_thinking: false},
         messages: [{role: "user", content: TITLE_PROMPT + first.slice(0, 1000)}]}),
     });
     const j = r.ok ? await r.json() : null;
@@ -2033,8 +2112,11 @@ let searchSeq = 0;   // a second guard against a stale response winning a race t
                       // already prevent — belt and suspenders, not redundant: the abort signal and
                       // the fetch's own resolution are two independent async events, and nothing
                       // guarantees which one the event loop delivers first.
+let suggestIdx = -1;
 
 function hideSuggestions() {
+  suggestIdx = -1;
+  $("repo").removeAttribute("aria-activedescendant");
   $("repo-suggest").replaceChildren();
   $("repo-suggest").hidden = true;
   $("repo").setAttribute("aria-expanded", "false");
@@ -2042,8 +2124,33 @@ function hideSuggestions() {
   $("repo-suggest-note").textContent = "";
 }
 
+function suggestOptions() {
+  return [...$("repo-suggest").querySelectorAll('button[role="option"]')];
+}
+
+function setActiveSuggestion(idx) {
+  const opts = suggestOptions();
+  if (!opts.length) {
+    suggestIdx = -1;
+    $("repo").removeAttribute("aria-activedescendant");
+    return;
+  }
+  suggestIdx = ((idx % opts.length) + opts.length) % opts.length;
+  opts.forEach((btn, i) => {
+    const active = i === suggestIdx;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", String(active));
+    if (active) {
+      $("repo").setAttribute("aria-activedescendant", btn.id);
+      btn.scrollIntoView({block: "nearest"});
+    }
+  });
+}
+
 function renderSuggestions(repos) {
   const ul = $("repo-suggest");
+  suggestIdx = -1;
+  $("repo").removeAttribute("aria-activedescendant");
   ul.replaceChildren();
   if (!repos.length) {
     ul.hidden = true;
@@ -2053,11 +2160,13 @@ function renderSuggestions(repos) {
     return;
   }
   $("repo-suggest-note").hidden = true;
-  for (const r of repos) {
+  repos.forEach((r, idx) => {
     const li = document.createElement("li");
     const btn = document.createElement("button");
     btn.type = "button";
+    btn.id = "repo-opt-" + idx;
     btn.setAttribute("role", "option");
+    btn.setAttribute("aria-selected", "false");
     const id = document.createElement("span"); id.className = "repo-id"; id.textContent = r.repo;
     const dl = document.createElement("span"); dl.className = "repo-downloads";
     if (r.downloads) dl.textContent = r.downloads.toLocaleString() + " ↓";
@@ -2067,7 +2176,7 @@ function renderSuggestions(repos) {
     btn.onclick = () => { $("repo").value = r.repo; hideSuggestions(); $("list").click(); };
     li.appendChild(btn);
     ul.appendChild(li);
-  }
+  });
   ul.hidden = false;
   $("repo").setAttribute("aria-expanded", "true");
 }
@@ -2106,12 +2215,64 @@ $("repo").addEventListener("input", () => {
   }
   searchTimer = setTimeout(() => searchRepos(q), SEARCH_DEBOUNCE_MS);
 });
-$("repo").addEventListener("keydown", e => { if (e.key === "Escape") hideSuggestions(); });
+$("repo").addEventListener("keydown", e => {
+  if (e.isComposing || e.keyCode === 229) return;
+  if (e.key === "Escape") { hideSuggestions(); return; }
+  if (e.key === "ArrowDown" && !$("repo-suggest").hidden) {
+    e.preventDefault();
+    setActiveSuggestion(suggestIdx + 1);
+    return;
+  }
+  if (e.key === "ArrowUp" && !$("repo-suggest").hidden) {
+    e.preventDefault();
+    const opts = suggestOptions();
+    setActiveSuggestion(suggestIdx <= 0 ? opts.length - 1 : suggestIdx - 1);
+    return;
+  }
+  if (e.key === "Enter") {
+    e.preventDefault();
+    clearTimeout(searchTimer);
+    if (searchAC) searchAC.abort();
+    const opts = suggestOptions();
+    if (!$("repo-suggest").hidden && suggestIdx >= 0 && opts[suggestIdx]) {
+      opts[suggestIdx].click();
+    } else {
+      hideSuggestions();
+      $("list").click();
+    }
+  }
+});
+$("repo-suggest").addEventListener("mousedown", e => {
+  if (e.target.closest("button")) e.preventDefault();
+});
+$("repo-suggest").addEventListener("keydown", e => {
+  if (e.key === "Escape") { e.preventDefault(); hideSuggestions(); $("repo").focus(); return; }
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const opts = suggestOptions();
+  if (!opts.length) return;
+  e.preventDefault();
+  const cur = opts.indexOf(document.activeElement);
+  const next = e.key === "ArrowDown" ? (cur + 1) % opts.length : (cur <= 0 ? opts.length - 1 : cur - 1);
+  setActiveSuggestion(next);
+  opts[next].focus();
+});
 // A new kind re-runs the search for what is already typed, rather than leaving the other kind's suggestions up.
 $("repo-kind").addEventListener("change", () => $("repo").dispatchEvent(new Event("input")));
-// Delayed so a click on a suggestion (which blurs the input first) still registers before the
-// list disappears out from under it.
-$("repo").addEventListener("blur", () => setTimeout(hideSuggestions, 150));
+const inRepoCombo = el => !!(el && (el === $("repo") || $("repo-suggest").contains(el)));
+const onRepoFocusOut = e => {
+  if (inRepoCombo(e.relatedTarget)) return;
+  queueMicrotask(() => { if (!inRepoCombo(document.activeElement)) hideSuggestions(); });
+};
+$("repo").addEventListener("focusout", onRepoFocusOut);
+$("repo-suggest").addEventListener("focusout", onRepoFocusOut);
+$("repo-chips")?.addEventListener("click", e => {
+  const chip = e.target.closest("button.repo-chip");
+  if (!chip || $("list").disabled) return;
+  if (chip.dataset.kind) $("repo-kind").value = chip.dataset.kind;
+  $("repo").value = chip.dataset.repo || "";
+  hideSuggestions();
+  $("list").click();
+});
 
 // --- pull -------------------------------------------------------------------
 $("list").onclick = async () => {

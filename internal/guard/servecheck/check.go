@@ -2,7 +2,7 @@
 // would, over the real routes, and prints a per-feature verdict with a number.
 //
 // It exists because of a gap: ten of the
-// serveapp test files skip without a model, so the routes Claude Code, dsh, Open-WebUI and
+// serveapp test files skip without a model, so the routes Claude Code, opencode, Open WebUI and
 // Continue actually drive are exercised by nothing. A route a harness uses that no test
 // touches is the "gate that cannot fail" one level up — the same defect class this project
 // keeps finding in its own instruments.
@@ -85,8 +85,8 @@ func errBody(resp *http.Response) string {
 	return resp.Status + ": " + s
 }
 
-// Models checks /v1/models and records the served ids. Every later row needs one, so a
-// failure here short-circuits the rest rather than producing a column of identical errors.
+// Models checks /v1/models and returns the candidate generative model ids (entries with context_window > 0
+// or a non-empty decode_path) so encoder-only entries are never picked as default chat targets.
 func (c *Client) Models(ctx context.Context) (Result, []string) {
 	resp, err := c.do(ctx, http.MethodGet, "/v1/models", nil)
 	if err != nil {
@@ -98,28 +98,40 @@ func (c *Client) Models(ctx context.Context) (Result, []string) {
 	}
 	var out struct {
 		Data []struct {
-			ID         string `json:"id"`
-			DecodePath string `json:"decode_path"`
+			ID            string `json:"id"`
+			ContextWindow int    `json:"context_window"`
+			DecodePath    string `json:"decode_path"`
 		} `json:"data"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return Result{Name: "models list", Detail: "unparseable: " + err.Error()}, nil
 	}
-	var ids []string
-	for _, m := range out.Data {
-		ids = append(ids, m.ID)
-	}
-	if len(ids) == 0 {
+	total := len(out.Data)
+	if total == 0 {
 		return Result{Name: "models list", OK: true, Detail: "0 models (no generative model loaded)"}, nil
 	}
-	d := fmt.Sprintf("%d model", len(ids))
-	if len(ids) > 1 {
+	var genIDs []string
+	var firstDecodePath string
+	for _, m := range out.Data {
+		if m.ContextWindow > 0 || m.DecodePath != "" {
+			genIDs = append(genIDs, m.ID)
+			if firstDecodePath == "" && m.DecodePath != "" {
+				firstDecodePath = m.DecodePath
+			}
+		}
+	}
+	d := fmt.Sprintf("%d model", total)
+	if total > 1 {
 		d += "s"
 	}
-	if out.Data[0].DecodePath != "" {
-		d += " · " + out.Data[0].DecodePath
+	if len(genIDs) == 0 {
+		d += " (no generative model loaded)"
+		return Result{Name: "models list", OK: true, Detail: d}, nil
 	}
-	return Result{Name: "models list", OK: true, Detail: d}, ids
+	if firstDecodePath != "" {
+		d += " · " + firstDecodePath
+	}
+	return Result{Name: "models list", OK: true, Detail: d}, genIDs
 }
 
 // sse yields the data payload of each SSE frame.
@@ -378,7 +390,7 @@ func (c *Client) Structured(ctx context.Context, model string) Result {
 	// row would report OK against the very regression it exists to catch. Compare the VALUE.
 	if n.String() != "366" {
 		res.Detail = fmt.Sprintf(`{"type":"integer"} → %s, want 366 (truncated at the first `+
-			`complete digit? M-27)`, n)
+			`complete digit?)`, n)
 		return res
 	}
 	res.OK, res.Detail = true, fmt.Sprintf(`{"type":"integer"} → %s`, n)
@@ -647,7 +659,7 @@ func (c *Client) Tools(ctx context.Context, model string) Result {
 	// A 200 is not a use of the result: asking for the tool again is the agent-livelock shape,
 	// and an empty answer is a conversation that dies on turn two.
 	if msg := out.Choices[0].Message; len(msg.ToolCalls) > 0 {
-		res.Detail = "turn two asked for the tool again instead of answering — the agent-livelock shape (M-18)"
+		res.Detail = "turn two asked for the tool again instead of answering — the agent-livelock shape"
 		return res
 	} else if strings.TrimSpace(msg.Content) == "" {
 		res.Detail = "empty answer to the tool result — the conversation dies on turn two"

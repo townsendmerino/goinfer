@@ -99,6 +99,7 @@ func TestPatch_codexIgnoresTheFastAlias(t *testing.T) {
 
 // -undo removes the alias with the rest, byte for byte, for both agents that carry it.
 func TestWriteThenUndoWithFastAlias(t *testing.T) {
+	isolateConnectCache(t)
 	for _, name := range []string{"claude-code", "opencode"} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "cfg")
@@ -146,6 +147,7 @@ func TestProbe_fastAlias(t *testing.T) {
 // Through Run: the printed summary names the alias for an agent that has a small-model setting, and the written
 // file holds it; for Codex nothing is said.
 func TestRun_fastAlias(t *testing.T) {
+	isolateConnectCache(t)
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"data":[{"id":"coder","context_window":32768,"fast_model":"coder-fast"}]}`))
 	}))

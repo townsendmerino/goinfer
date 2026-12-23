@@ -220,3 +220,20 @@ func TestJobStore_promptIDsRetainFourBytesEach(t *testing.T) {
 		t.Errorf("the job's JSON changed shape: %s (%v)", b, err)
 	}
 }
+
+func TestJobResult_reasoningContentJSON(t *testing.T) {
+	withReasoning, err := json.Marshal(&Result{Content: "42", ReasoningContent: "let me think", FinishReason: "stop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(withReasoning), `"reasoning_content":"let me think"`) {
+		t.Errorf("Result with ReasoningContent omitted field: %s", withReasoning)
+	}
+	withoutReasoning, err := json.Marshal(&Result{Content: "42", FinishReason: "stop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(withoutReasoning), "reasoning_content") {
+		t.Errorf("Result with empty ReasoningContent serialized field: %s", withoutReasoning)
+	}
+}
