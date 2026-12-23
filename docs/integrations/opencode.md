@@ -7,9 +7,10 @@ releases even though the README named opencode alongside Claude Code as "a real 
 the config below from outside knowledge of opencode itself. This page exists so the next person
 does not have to reconstruct it, and it now carries a real, measured success, not only failures.
 
-With the server running, `goinfer-serve connect opencode` prints this file with the window the server really serves
-(`limit.context`, without which opencode never compacts); `-write` creates or patches `./opencode.json`, and
-`connect opencode -undo` restores what was there.
+With the server running, `goinfer-serve connect opencode` prints this file with the window and output cap the server
+really serves (`limit.context` and `limit.output`; without `limit.context` opencode never compacts). `-write` creates or
+patches `./opencode.json` (pass `-global` for `~/.config/opencode/opencode.json`, or `-file <path>`), and
+`goinfer-serve connect opencode -undo` restores what was there.
 
 `connect` also sets `small_model`, the model opencode names its sessions with, to the server's fast alias (`<model>-fast`: the same
 weights, thinking off, nothing else different) and lists the alias under the provider with the main model's limits. opencode uses
@@ -19,18 +20,33 @@ without the alias leaves `small_model` alone.
 
 ```json
 {
+  "$schema": "https://opencode.ai/config.json",
   "provider": {
     "goinfer": {
       "npm": "@ai-sdk/openai-compatible",
-      "options": { "baseURL": "http://127.0.0.1:8080/v1" },
-      "models": { "<served-model-name>": {} }
+      "name": "goinfer",
+      "options": {
+        "baseURL": "http://127.0.0.1:8080/v1",
+        "apiKey": "goinfer"
+      },
+      "models": {
+        "<served-model-name>": {
+          "name": "<served-model-name>",
+          "limit": { "context": 16384, "output": 4096 }
+        },
+        "<served-model-name>-fast": {
+          "name": "<served-model-name>-fast",
+          "limit": { "context": 16384, "output": 4096 }
+        }
+      }
     }
-  }
+  },
+  "small_model": "goinfer/<served-model-name>-fast"
 }
 ```
 
 `<served-model-name>` is whatever `goinfer-serve -model <name>=<path>` names it (default: the
-file/dir basename). Point opencode at `goinfer/<served-model-name>`.
+file/dir basename). Run `opencode -m goinfer/<served-model-name>`.
 
 **Run `serve check` before opencode, not after.** `goinfer-serve check <url>`'s "tools,
 harness-scale" row sends a dozen-tool schema shaped like opencode's own "build" agent, in a short
@@ -53,7 +69,7 @@ take more than a minute to read it is skipped with the estimate; `-agent-budget 
 ## The working configuration, measured
 
 **Qwen2.5-7B-Instruct, `q4_k_m` → `--quant int4 --backend cuda --ctx 16384`, on a CUDA GPU with ≥8
-GB VRAM** (measured on nobara-pc, Ryzen 3700X + RTX 2070 SUPER 8 GB, 2026-09-08, v0.17.2):
+GB VRAM** (measured on a Linux desktop with a Ryzen 7 3700X and an RTX 2070 SUPER, 8 GB, 2026-09-08, v0.17.2):
 
 ```
 goinfer-serve -model coder=<path>/qwen2.5-7b-instruct-q4_k_m.gguf -quant int4 -backend cuda -ctx 16384
@@ -90,12 +106,12 @@ No run in this project completed a full opencode tool-call turn end to end until
 Three earlier attempts failed for three DIFFERENT reasons, and conflating them would have hidden
 which one the eventual fix needed to target:
 
-1. **nobara-pc (RTX 2070 SUPER, CUDA), Qwen2.5-Coder-1.5B-Instruct** (R11,
-   docs/measurements/cold-user-2026-09-06-nobara-pc.md): opencode's real "build" agent printed a
+1. **An RTX 2070 SUPER, 8 GB (CUDA), Qwen2.5-Coder-1.5B-Instruct** (R11,
+   [cold-user run](../measurements/cold-user-2026-09-06-nobara-pc.md)): opencode's real "build" agent printed a
    fake JSON tool call **as prose**, twice, instead of issuing a real one. Not a memory or
    networking problem — the model itself did not hold up under a harness-scale schema.
 2. **MacBook, M1 Pro, 16 GB RAM, Qwen2.5-7B-Instruct q3_k_m** (R13/R14,
-   docs/measurements/cold-user-2026-09-07-macbook-arm64.md): the load-time check reported a
+   [cold-user run](../measurements/cold-user-2026-09-07-macbook-arm64.md)): the load-time check reported a
    comfortable-sounding `"79% of budget"`, then the real opencode turn pushed RSS to 14 GB and
    drove **heavy sustained swapping** (Swapouts +621,588 pages, ~9.7 GB, in under two minutes) —
    killed for machine safety before tool-calling could even be observed. Root cause: the guard
@@ -112,9 +128,9 @@ which one the eventual fix needed to target:
    tool-call under a real schema. A capability gap, not a memory one.
 
 **The pattern across all four: memory-fit and tool-calling capability are independent axes, and
-this project had never had a data point that was true on both until nobara-pc's CUDA-resident 7B
-above.** The Mac's real available memory tops out well under what a 7B model needs; nobara-pc's
-GPU has real headroom to spare for exactly that size. Different hardware, different bottleneck.
+this project had never had a data point that was true on both until the CUDA-resident 7B on an
+RTX 2070 SUPER, 8 GB, above.** The 16 GB Mac's available memory tops out under what a 7B model
+needs; the 8 GB discrete GPU has headroom for that size. Different hardware, different bottleneck.
 
 ## Picking a model
 
@@ -124,12 +140,12 @@ hardware profile, the measured picture is narrower:
 
 | checkpoint | hardware tried | tools (harness-scale, 12 tools) |
 |---|---|---|
-| `qwen2.5-coder-0.5b` | nobara-pc (CUDA) | **skip — too small** |
-| Qwen2.5-Coder-1.5B-Instruct | nobara-pc (CUDA) | **skip — too small** (prose, not a real call) |
-| Qwen2.5-Coder-3B-Instruct | Mac (CPU, fits comfortably) | **skip — too small** |
-| Qwen2.5-7B-Instruct q3_k_m | Mac (CPU) | never reached — does not fit this Mac's real available memory |
-| Qwen2.5-Coder-7B-Instruct q4_k_m | nobara-pc (CUDA, 8 GB VRAM) | **fails** — `serve check` failed 2 of 9 rows on v0.20.0 (`tools, OpenAI`, which was a goinfer bug for any single-tool request and is fixed after v0.22.0, and `stop sequences`, which is this model's own); opencode wrote its edit call as fenced JSON prose, 0 edits in 2 runs (v0.20.0, 2026-10-05, [cold-user run](../measurements/cold-user-2026-10-05-nobara-pc.md)). Same size and hardware as the working row below; a "Coder" name is not a tool-calling guarantee. With `serve -lenient-tool-calls` it read-then-edited the file in 3 of 8 runs (0 of 8 without), exploratory: [record](../measurements/lenient-tool-calls-opencode-2026-10-06/README.md) |
-| **Qwen2.5-7B-Instruct q4_k_m** | **nobara-pc (CUDA, 8 GB VRAM)** | **ok — real tool calls, real completion** |
+| `qwen2.5-coder-0.5b` | RTX 2070 SUPER, 8 GB (CUDA) | **skip — too small** |
+| Qwen2.5-Coder-1.5B-Instruct | RTX 2070 SUPER, 8 GB (CUDA) | **skip — too small** (prose, not a real call) |
+| Qwen2.5-Coder-3B-Instruct | Mac M1 Pro, 16 GB (CPU, fits comfortably) | **skip — too small** |
+| Qwen2.5-7B-Instruct q3_k_m | Mac M1 Pro, 16 GB (CPU) | never reached — does not fit this Mac's real available memory |
+| Qwen2.5-Coder-7B-Instruct q4_k_m | RTX 2070 SUPER, 8 GB (CUDA) | **fails** — `serve check` failed 2 of 9 rows on v0.20.0 (`tools, OpenAI`, which was a goinfer bug for any single-tool request and is fixed after v0.22.0, and `stop sequences`, which is this model's own); opencode wrote its edit call as fenced JSON prose, 0 edits in 2 runs (v0.20.0, 2026-10-05, [cold-user run](../measurements/cold-user-2026-10-05-nobara-pc.md)). Same size and hardware as the working row below; a "Coder" name is not a tool-calling guarantee. With `serve -lenient-tool-calls` it read-then-edited the file in 3 of 8 runs (0 of 8 without), exploratory: [record](../measurements/lenient-tool-calls-opencode-2026-10-06/README.md) |
+| **Qwen2.5-7B-Instruct q4_k_m** | **RTX 2070 SUPER, 8 GB (CUDA)** | **ok — real tool calls, real completion** |
 | `phi3-mini-4k`, `granite-4.0-h-tiny`, `gpt-oss-20b`, `gemma-4-26b-a4b` | — | not yet measured |
 
 Run `serve check` against whichever checkpoint and hardware you actually have before pointing
@@ -138,12 +154,3 @@ hardware is CPU-only or a smaller GPU, what is measured: nothing between 3B and 
 tested, and 7B has only been shown to fit on a discrete GPU with real VRAM headroom, not on a
 16 GB Mac's host RAM.
 
-## Retiring this page
-
-Per a private task doc, a recipe is retired when `serve check` covers what
-it says. It now covers the tools-schema prediction *and* that prediction has been confirmed
-against a real, completed opencode-driven multi-turn loop with real token/VRAM numbers — the two
-things this page previously said were still missing. What is not yet covered: a registry
-checkpoint (rather than an ad hoc pull) with a measured harness-scale `ok`, and any result on
-CPU-only or smaller-GPU hardware. This page stays until those exist, but its central claim — that
-opencode can work against goinfer at all — is no longer open.
