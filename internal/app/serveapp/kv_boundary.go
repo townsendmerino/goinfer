@@ -66,6 +66,7 @@ func (lm *loadedModel) prefixBoundaryOf(tm *chat.Template, system string, turns 
 
 func (lm *loadedModel) prepareTurn(sm sampling, tm *chat.Template, system string, turns []chat.Turn, tools []chat.Tool, enc *carriedids.PromptEncoding, ck *idsCheck, ns string) (genRequest, error) {
 	sm.FixedTokens = func() int { return lm.fixedPromptTokens(tm, system, tools) }
+	sm.ExtraStopIDs = lm.extraStopIDs(tm)
 	gr, err := lm.prepare(sm, enc.IDs, lm.residentPath())
 	if err != nil {
 		return gr, err

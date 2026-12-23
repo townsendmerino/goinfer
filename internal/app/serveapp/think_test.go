@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -374,6 +375,27 @@ func TestConstrainedTemplate(t *testing.T) {
 	hTool := hm.constrainedToolTemplate(thinkSettings{})
 	if !strings.HasSuffix(hTool.Render("", user), "<|start|>assistant") {
 		t.Fatalf("harmony tool render altered <|start|>assistant prefix: %q", hTool.Render("", user))
+	}
+
+	// Inkling 2: structured output opens <|message_model|><|content_text|> (so token-0 grammars do not collide with
+	// the model's message opener) and adds <|end_message|> as a stop, while forced tool calls keep the bare end so
+	// <|message_model|>name<|content_invoke_tool_json|> remains valid.
+	ik := &loadedModel{modelIdentity: modelIdentity{tmpl: chat.Inkling2()}}
+	ikStruct := ik.constrainedTemplate(thinkSettings{})
+	if ikStruct.ThinkingPossible() || !strings.HasSuffix(ikStruct.Render("", user), "<|message_model|><|content_text|>") {
+		t.Fatalf("inkling2 structured render did not open text message: %q", ikStruct.Render("", user))
+	}
+	if !slices.Contains(ikStruct.Stops().Strings, "<|end_message|>") {
+		t.Fatalf("inkling2 structured stops = %v, want <|end_message|>", ikStruct.Stops().Strings)
+	}
+	ikTool := ik.constrainedToolTemplate(thinkSettings{})
+	if strings.HasSuffix(ikTool.Render("", user), "<|message_model|><|content_text|>") {
+		t.Fatalf("inkling2 tool render must not open text message: %q", ikTool.Render("", user))
+	}
+	// Inkling 2 with server default -thinking off must still get <|end_message|> in Stops for constrained output.
+	ikOff := &loadedModel{modelIdentity: modelIdentity{tmpl: chat.Inkling2().WithThinking(chat.ThinkOff)}}
+	if !slices.Contains(ikOff.constrainedTemplate(thinkSettings{}).Stops().Strings, "<|end_message|>") {
+		t.Fatal("inkling2 -thinking off constrainedTemplate dropped <|end_message|> stop")
 	}
 
 	// A non-thinking template passes through unchanged.

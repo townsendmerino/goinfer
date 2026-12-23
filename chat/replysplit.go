@@ -22,6 +22,9 @@ func (t *Template) NewReplySplitter(turns []Turn) *ReplySplitter {
 		return &ReplySplitter{ReplySplitter: reasoning.NewReplySplitter(harmony.NewSplitter())}
 	}
 	if t != nil && t.name == "inkling2" {
+		if t.inklingOpensText(nil) {
+			return &ReplySplitter{ReplySplitter: reasoning.NewReplySplitter(inkling2.NewSplitterInText())}
+		}
 		return &ReplySplitter{ReplySplitter: reasoning.NewReplySplitter(inkling2.NewSplitter())}
 	}
 	sp := t.NewReasoningSplitter(turns)

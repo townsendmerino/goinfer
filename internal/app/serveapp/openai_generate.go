@@ -400,13 +400,30 @@ func (lm *loadedModel) residentPath() bool {
 // GPU-resident decode path, so the resident context cap binds (see residentPath): text-completion callers pass
 // lm.residentPath(), and vision requests pass false (GenerateVL is CPU-prefilled; the resident image-reuse path
 // checks its own cap in decoder/generate_vl.go).
+func (lm *loadedModel) extraStopIDs(tm *chat.Template) []int {
+	if tm == nil || lm.tk == nil {
+		return nil
+	}
+	var extra []int
+	for _, str := range tm.Stops().Strings {
+		if id, ok := lm.tk.TokenID(str); ok && !slices.Contains(lm.stopIDs, id) && !slices.Contains(extra, id) {
+			extra = append(extra, id)
+		}
+	}
+	return extra
+}
+
 func (lm *loadedModel) prepare(sm sampling, promptIDs []int, residentPath bool) (genRequest, error) {
 	sm, fromModel := withRecommended(sm, lm.sampling)
+	stopIDs := lm.stopIDs
+	if len(sm.ExtraStopIDs) > 0 {
+		stopIDs = slices.Concat(lm.stopIDs, sm.ExtraStopIDs)
+	}
 	sp := samplingp.SamplingParams{
 		Temperature: deref(sm.Temperature, 1.0),
 		MinP:        deref(sm.MinP, 0),
 		Seed:        seedOrRandom(sm.Seed), // omitted seed: fresh random, not seed 0
-		StopIDs:     lm.stopIDs,
+		StopIDs:     stopIDs,
 		Logprobs:    sm.Logprobs,
 		TopLogprobs: deref(sm.TopLogprobs, 0),
 	}
@@ -504,7 +521,7 @@ func (lm *loadedModel) prepare(sm sampling, promptIDs []int, residentPath bool) 
 		}
 	}
 	if g != nil {
-		eos := slices.Concat(lm.eosIDs, lm.stopIDs)
+		eos := slices.Concat(lm.eosIDs, stopIDs)
 		m := constrain.NewMasker(g, lm.cachedTokenBytes(), eos).StopWhenComplete()
 		if sm.Confidence {
 			m.CaptureConfidence(constrain.ConfidenceOptions{})

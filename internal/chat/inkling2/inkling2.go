@@ -40,6 +40,12 @@ var Efforts = map[string]float64{
 
 // Segments renders tool declarations, system prompt, thinking effort, and conversation turns in Inkling 2 format.
 func Segments(effort, system string, turns []chatcore.Turn, tools []chatcore.Tool) []chatcore.Segment {
+	return SegmentsWithOpenText(effort, system, turns, tools, false)
+}
+
+// SegmentsWithOpenText renders an Inkling 2 prompt like Segments and, when openText is true and no tools are declared,
+// appends <|message_model|><|content_text|> so generation begins directly inside a text message.
+func SegmentsWithOpenText(effort, system string, turns []chatcore.Turn, tools []chatcore.Tool, openText bool) []chatcore.Segment {
 	var b chatcore.SegBuf
 	if len(tools) > 0 {
 		b.Sp(System)
@@ -88,6 +94,10 @@ func Segments(effort, system string, turns []chatcore.Turn, tools []chatcore.Too
 			b.Ct(tr.Content)
 			b.Sp(End)
 		}
+	}
+	if openText && len(tools) == 0 {
+		b.Sp(Model)
+		b.Sp(Text)
 	}
 	return b.Segs
 }
@@ -271,6 +281,9 @@ type Splitter struct {
 
 // NewSplitter returns a fresh Inkling 2 reply stream splitter.
 func NewSplitter() *Splitter { return &Splitter{} }
+
+// NewSplitterInText returns a splitter positioned inside an already-opened <|message_model|><|content_text|> message.
+func NewSplitterInText() *Splitter { return &Splitter{state: 2, route: toContent} }
 
 // Calls returns the raw tool invocation messages collected by the splitter.
 func (s *Splitter) Calls() []Call { return s.calls }

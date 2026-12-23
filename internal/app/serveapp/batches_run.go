@@ -59,6 +59,7 @@ func runBatchChatLine(s *server, batch *stores.BatchRecord, i int, req chatReq) 
 		batch.SetResult(i, encodeLineError(customID, err))
 		return
 	}
+	req.Sampling.ExtraStopIDs = lm.extraStopIDs(tm)
 	gr, err := lm.prepare(req.Sampling, ids, lm.residentPath())
 	if err != nil {
 		batch.SetResult(i, stores.LineError(customID, prepareErrStatus(err), "invalid_request_error", err.Error()))
@@ -153,6 +154,7 @@ func runBatchMessageLine(s *server, batch *stores.BatchRecord, i int, req anthro
 		batch.SetResult(i, encodeLineError(customID, err))
 		return
 	}
+	sm.ExtraStopIDs = lm.extraStopIDs(tm)
 	gr, err := lm.prepare(sm, ids, lm.residentPath())
 	if err != nil {
 		batch.SetResult(i, stores.LineError(customID, prepareErrStatus(err), "invalid_request_error", err.Error()))
