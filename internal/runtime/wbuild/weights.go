@@ -156,6 +156,12 @@ func BuildWeightsFromSafetensorsTo(cfg *config.Config, arch *darch.Architecture,
 	if arch.Qwen4 != nil {
 		return buildQwen4Weights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, sink, &h)
 	}
+	if arch.Inkling2 != nil {
+		if lora != nil {
+			return nil, fmt.Errorf("decoder: LoRA merge unsupported for the %s layout", arch.Name)
+		}
+		return buildInkling2Weights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, sink, id, abort, &h)
+	}
 	// LoRA merge-at-load validation is deferred until tn is defined (below) so it validates the same prefixed names merge
 	// looks up.
 	hd := cfg.HiddenDim

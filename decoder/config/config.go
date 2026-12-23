@@ -380,8 +380,8 @@ type Config struct {
 	FinalLogitSoftcap float64 `json:"final_logit_softcapping"`
 	AttnLogitSoftcap  float64 `json:"attn_logit_softcapping"`
 
-	// Inkling2 carries the Inkling 2 geometry (model_type inkling2 / inkling2_loop) that has no flat config.json field here;
-	// the GGUF reader fills it. Serialized under its own key so a .giw keeps it.
+	// Inkling2 carries the Inkling 2 geometry (model_type inkling2 / inkling2_loop / inkling2_loop_text) parsed from GGUF
+	// metadata or config.json/text_config; serialized under its own key so a .giw keeps it.
 	Inkling2 *Inkling2Config `json:"goinfer_inkling2,omitempty"`
 	// Qwen4 carries Qwen4-MoE geometry (model_type qwen4_moe / qwen4_moe_text) parsed from config.json/text_config;
 	// serialized under its own key so a .giw keeps it.
@@ -707,24 +707,32 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 			c.SenseNovaLoop = sn
 		}
 	}
-	if c.ModelType == "qwen4_moe" || c.ModelType == "qwen4_moe_text" {
-		src := b
-		if len(nest.TextConfig) > 0 {
-			src = nest.TextConfig
+	if err := applyFamilyConfigExtras(b, nest.TextConfig, &c, name); err != nil {
+		return nil, err
+	}
+	c.Sampling = samplingFromGenerationConfig(fsys, path.Join(path.Dir(name), "generation_config.json"))
+	return &c, nil
+}
+
+// applyFamilyConfigExtras decodes family-specific config.json fields that do not map directly onto Config's flat tags.
+func applyFamilyConfigExtras(b, textCfg []byte, c *Config, name string) error {
+	src := b
+	if len(textCfg) > 0 {
+		src = textCfg
+	}
+	switch c.ModelType {
+	case "inkling2_loop", "inkling2_loop_text", "inkling2", "inkling2_text":
+		if err := parseInkling2Config(src, c); err != nil {
+			return fmt.Errorf("decoder: parse %s: %w", name, err)
 		}
+	case "qwen4_moe", "qwen4_moe_text":
 		q4 := &Qwen4Config{}
 		if err := json.Unmarshal(src, q4); err != nil {
-			return nil, fmt.Errorf("decoder: parse %s qwen4 fields: %w", name, err)
+			return fmt.Errorf("decoder: parse %s qwen4 fields: %w", name, err)
 		}
 		q4.applyDefaults(c.HiddenDim)
 		c.Qwen4 = q4
-	}
-	switch c.ModelType {
 	case "muse_glimmer", "muse_glimmer_text":
-		src := b
-		if len(nest.TextConfig) > 0 {
-			src = nest.TextConfig
-		}
 		var extra struct {
 			PostNormEps      float64   `json:"post_norm_eps"`
 			QKScaleFactor    float64   `json:"qk_scale_factor"`
@@ -816,11 +824,11 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 		_ = json.Unmarshal(b, &extra)
 		topK, err := perLayerInt("moe_topk", extra.MoeTopK, c.NumLayers)
 		if err != nil {
-			return nil, fmt.Errorf("decoder: parse %s: %w", name, err)
+			return fmt.Errorf("decoder: parse %s: %w", name, err)
 		}
 		shared, err := perLayerInt("num_shared_expert", extra.NumSharedExpert, c.NumLayers)
 		if err != nil {
-			return nil, fmt.Errorf("decoder: parse %s: %w", name, err)
+			return fmt.Errorf("decoder: parse %s: %w", name, err)
 		}
 		if c.NumExpertsPerTok == 0 {
 			c.NumExpertsPerTok = topK
@@ -829,8 +837,7 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 			c.NSharedExperts = shared
 		}
 	}
-	c.Sampling = samplingFromGenerationConfig(fsys, path.Join(path.Dir(name), "generation_config.json"))
-	return &c, nil
+	return nil
 }
 
 // LoopConfig is a looped decoder's stack (Nanbeige4.3: the physical layers run Loops() times, each visit with its own
