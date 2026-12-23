@@ -136,6 +136,9 @@ func ContextTiledPipeline(x *Context) **wgpu.ComputePipeline { return &x.tiledPi
 // ContextBareLoops is whether newShader leaves out wgpu's loop counters; it binds the shaders compiled after it is set.
 func ContextBareLoops(x *Context) *bool { return &x.bareLoops }
 
+// ContextW4InOrder is whether the tiled int4 kernel sums in index order; set it before the first prompt pass.
+func ContextW4InOrder(x *Context) *bool { return &x.w4InOrder }
+
 func ContextW4MultiPin(x *Context) *int { return &x.w4MultiPin }
 
 func DecodeRunnerBaseSteps(x *DecodeRunner) *[]RunStep { return &x.baseSteps }

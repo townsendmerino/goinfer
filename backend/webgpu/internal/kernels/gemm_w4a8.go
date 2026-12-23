@@ -74,6 +74,9 @@ func (c *Context) w4MultiSource(kind W4MultiKind) (code, label string) {
 		return wgsl.GemmRowsW4A8ShaderWGSL, "gemmRowsW4A8"
 	}
 	f := w4TiledFormFor(c.info.BackendType, c.info.VendorId, c.hasDP4A)
+	if c.w4InOrder {
+		f.Tree = wgsl.W4InOrder
+	}
 	return wgsl.MatmulTiledW4A8(f), "matmulTiledW4A8-" + f.String()
 }
 

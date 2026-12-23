@@ -22,20 +22,23 @@ type W4Tree int
 const (
 	W4TreeStack W4Tree = iota // an array indexed by level
 	W4TreeNamed               // one variable a level and row block, behind an if chain
+	// W4InOrder has no tree: it adds the groups in index order into one running sum. Its bits differ from the trees', so it is
+	// not one of W4TiledForms.
+	W4InOrder
 )
 
-// W4TiledForm picks one of the tiled int4 kernel's forms. The form changes speed only: every form adds the same floats
-// in the same order, so all give the same bits.
+// W4TiledForm picks one of the tiled int4 kernel's forms. With either tree the form changes speed only: they add the same
+// floats in the same order, so all give the same bits. W4InOrder adds the same floats in another order.
 type W4TiledForm struct {
 	Dot  W4Dot
 	Tree W4Tree
 }
 
 func (f W4TiledForm) String() string {
-	return [...]string{"unpacked", "packed", "float"}[f.Dot] + "-" + [...]string{"stack", "named"}[f.Tree]
+	return [...]string{"unpacked", "packed", "float"}[f.Dot] + "-" + [...]string{"stack", "named", "inorder"}[f.Tree]
 }
 
-// W4TiledForms is every form.
+// W4TiledForms is every form that gives the single-row kernel's bits.
 func W4TiledForms() []W4TiledForm {
 	var fs []W4TiledForm
 	for _, d := range []W4Dot{W4DotUnpacked, W4DotPacked, W4DotFloat} {
@@ -53,6 +56,21 @@ fn dot4(a: u32, b: u32) -> f32 {
 `
 
 const (
+	w4LeafLoop = `    for (var leaf: u32 = 0u; leaf < 64u; leaf = leaf + 1u) {
+        let lane = reverseBits(leaf) >> 26u;
+`
+	w4InOrderDecl = `    var root0: vec4<f32>;
+    var root1: vec4<f32>;
+    var root2: vec4<f32>;
+    var root3: vec4<f32>;
+    {
+        let lane = 0u;
+`
+	w4InOrderStep = `        root0 = f0;
+        root1 = f1;
+        root2 = f2;
+        root3 = f3;
+`
 	w4StackDecl = `    var st: array<vec4<f32>, 28>;   // [7 levels][4 row blocks]: finished subtrees waiting for their siblings
 `
 	w4StackStep = `        // This lane is a finished leaf: add it to every finished sibling subtree of its own size, smallest first.
@@ -120,10 +138,15 @@ func MatmulTiledW4A8(f W4TiledForm) string {
 	case W4DotFloat:
 		dot = w4DotFloatWGSL + "alias Sum4 = vec4<f32>;\n"
 	}
-	decl, step, root := w4StackDecl, w4StackStep, w4StackRoot
-	if f.Tree == W4TreeNamed {
+	stride := 64 // a leaf is every 64th group
+	decl, step, root := w4StackDecl+w4LeafLoop, w4StackStep, w4StackRoot
+	switch f.Tree {
+	case W4TreeNamed:
 		decl, step = w4NamedTree()
-		root = ""
+		decl, root = decl+w4LeafLoop, ""
+	case W4InOrder:
+		stride, decl, step, root = 1, w4InOrderDecl, w4InOrderStep, ""
 	}
+	dot += fmt.Sprintf("const STRIDE: u32 = %du;\n", stride)
 	return fmt.Sprintf(matmulTiledW4A8KernelWGSL, dot, decl, step, root)
 }

@@ -540,13 +540,11 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_id) lid
     let rowBase = wid.y * BM;
     let colBase = wid.x * BN;
     let t = lid.y * 16u + lid.x;
-%[2]s    for (var leaf: u32 = 0u; leaf < 64u; leaf = leaf + 1u) {
-        let lane = reverseBits(leaf) >> 26u;
-        var f0 = vec4<f32>(0.0);
+%[2]s        var f0 = vec4<f32>(0.0);
         var f1 = vec4<f32>(0.0);
         var f2 = vec4<f32>(0.0);
         var f3 = vec4<f32>(0.0);
-        for (var g: u32 = lane; g < ng; g = g + 64u) {
+        for (var g: u32 = lane; g < ng; g = g + STRIDE) {
             let w0 = g * BK;
             for (var q: u32 = 0u; q < 2u; q = q + 1u) {
                 let idx = t + q * 256u;
