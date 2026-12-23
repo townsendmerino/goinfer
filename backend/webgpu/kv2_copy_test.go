@@ -149,9 +149,8 @@ func TestKV2_copyKVExact(t *testing.T) {
 
 // TestKV2_copyThenSuffixEqualsWhole is G0's split arms and G3's device check on WebGPU: 64 rows copied from a slot that
 // prefilled a longer prompt sharing them, then the rest, gives the whole prefill's KV and last logits bit for bit. The
-// rest runs as production would: a batched pass for 36 rows, and decode token by token for 5 (residentPrefillSeed sends
-// a suffix under 8 down the sequential path on a resident without PrefillTailExact). A control with a different source
-// row must differ from that row on.
+// rest runs as production would: a batched pass for 36 rows, and for 5 the same on a resident with PrefillTailExact, or
+// decode token by token without it (residentPrefillSeed). A control with a different source row must differ from that row on.
 func TestKV2_copyThenSuffixEqualsWhole(t *testing.T) {
 	for _, fx := range kv2Fixtures {
 		t.Run(fx.name, func(t *testing.T) {
@@ -191,7 +190,7 @@ func TestKV2_copyThenSuffixEqualsWhole(t *testing.T) {
 			for _, tc := range []struct {
 				n          int
 				sequential bool
-			}{{100, false}, {69, true}} {
+			}{{100, false}, {69, !rd.prefillInOrder()}} {
 				prompt := append(slices.Clone(shared[:64]), kv2Embs(hidden, tc.n-64, 3)...)
 				if err := rd.UseKVSlot(1); err != nil {
 					t.Fatal(err)

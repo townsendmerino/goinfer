@@ -17,6 +17,7 @@ import (
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/runtime/adapter"
+	"github.com/townsendmerino/goinfer/internal/runtime/residency"
 )
 
 // GPU full-residency bridge: builds a resident DecodeRunner from a loaded decoder.Model so decoder.Generate's per-token
@@ -120,6 +121,8 @@ type residentDecoder struct {
 	// locals like newRunner. It reads rd.rm lazily, at call time (not a snapshot), and converts it with runModelToPrefill to the
 	// plain dense shape the batched pass takes, declining models outside that scope.
 	prefillLast func(xs [][]float32, startPos int, mrope [][3]int) ([]float32, error)
+	// prefillInt4 is whether the batched pass takes this model and runs an int4 projection (prefillInOrder).
+	prefillInt4 bool
 	// mropeAxis is the model's m-RoPE axis table for a head half; it returns nil for a model without m-RoPE.
 	mropeAxis func(half int) []int
 
@@ -307,6 +310,14 @@ func (b *webgpuBackend) BuildResident(m *decoder.Model) (resident.Forward, bool,
 		}
 		return qr, true, nil
 	}
+	if bs.w.Arch.Inkling2 != nil {
+		ir, err := buildInkling2Resident(bs)
+		if err != nil {
+			bs.rd.release()
+			return nil, false, err
+		}
+		return ir, true, nil
+	}
 	rd := bs.rd
 	fail := func(err error) (resident.Forward, bool, error) { rd.release(); return nil, false, err }
 
@@ -329,9 +340,21 @@ func (b *webgpuBackend) BuildResident(m *decoder.Model) (resident.Forward, bool,
 // hitting the mid-generation cap error.
 func (rd *residentDecoder) ContextCap() int { return rd.ctxCap }
 
-// ResidentCaps is decoder.ResidentRuntimeSubsystem's: the context cap, and nothing else.
+// ResidentCaps is decoder.ResidentRuntimeSubsystem's: the context cap, and where prefillInOrder holds, that a prompt long
+// enough for the batched pass is written in another kernel class than decode's rows.
 func (rd *residentDecoder) ResidentCaps() resident.Caps {
-	return resident.Caps{ContextCap: rd.ContextCap()}
+	caps := resident.Caps{ContextCap: rd.ContextCap()}
+	if rd.prefillInOrder() {
+		caps.HasKernelFloor, caps.KernelFloor = true, residency.PrefillTailMin
+	}
+	return caps
+}
+
+// prefillInOrder reports whether this model's batched pass sums int4 groups in index order, so that its rows are not decode's
+// bits. The pass gives the same bits however a prompt is cut and however short a cut is, which PrefillTailExact reports; the
+// decoder then sends it every suffix of a prompt of residency.PrefillTailMin tokens or more, and never mixes the two classes.
+func (rd *residentDecoder) prefillInOrder() bool {
+	return rd.prefillInt4 && *kernels.ContextW4InOrder(rd.c)
 }
 
 // checkCap refuses a write that would land at/past the resident cap. Every KV buffer is

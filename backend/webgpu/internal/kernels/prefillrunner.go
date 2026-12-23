@@ -320,8 +320,9 @@ func (c *Context) PrefillLastW8A8(xs [][]float32, m ModelW, hidden, nH, nKV, hd,
 
 // prefillLastRows is PrefillLastW8A8 with each projection int8 or int4 (pp; m's own projection fields are not read).
 // An int4 projection runs a multi-row int4 kernel (Context.w4MultiFor) and adds its q/k/v bias in a separate step, as
-// decode does. Both kernels reproduce the single-row kernel's sum, so an int4 model's pass is bit-equivalent to the
-// sequential DecodeRunner calls as the int8 pass is; gated by TestPrefillInt4_matchesWalk.
+// decode does. Where those kernels keep the single-row kernel's order of summation, an int4 model's pass is bit-equivalent to
+// the sequential DecodeRunner calls as the int8 pass is (TestPrefillInt4_matchesWalk). Where they sum in index order
+// (w4InOrderFor) it is close to them and not equal (TestPrefillInOrder_nearWalk).
 //
 // mrope, when not nil, is each row's three rotary positions (time, height, width) for an m-RoPE model: a pair rotates
 // by the one pp.mropeAxis names for it, and positions still gives each row's cache slot.

@@ -56,6 +56,7 @@ func (s webgpuPrefillSub) PrefillAvailable() bool { return true }
 func (s webgpuPrefillSub) PrefillLast(ctx context.Context, embeddings [][]float32, startPos int) ([]float32, error) {
 	return s.d.PrefillLast(ctx, embeddings, startPos)
 }
+func (s webgpuPrefillSub) PrefillTailExact() bool             { return s.d.prefillInOrder() }
 func (s webgpuPrefillSub) PrefillChunksAvailable() bool       { return true }
 func (s webgpuPrefillSub) PrefillChunkRows() int              { return s.d.PrefillChunkRows() }
 func (s webgpuPrefillSub) PrefillScratchBytes(rows int) int64 { return s.d.PrefillScratchBytes(rows) }

@@ -1161,3 +1161,260 @@ func museGlimmerParityWebGPU(t *testing.T, ckpt string, o decoder.Options, plant
 	p.prefillRan = err == nil
 	return p
 }
+
+// prefillOrderPrompt is one prompt of TestPrefillFastFidelity: passages of attnFidelityTexts taken from a start at a
+// stride, then an instruction.
+type prefillOrderPrompt struct {
+	cell                              string
+	start, stride, texts, instruction int
+}
+
+func (p prefillOrderPrompt) id() string {
+	return fmt.Sprintf("%s|s%d|d%d|n%d|i%d", p.cell, p.start, p.stride, p.texts, p.instruction)
+}
+
+func (p prefillOrderPrompt) text() string {
+	n := len(attnFidelityTexts)
+	parts := make([]string, p.texts)
+	for k := range parts {
+		parts[k] = attnFidelityTexts[(p.start+k*p.stride+k/n)%n] // each pass over the set starts one further on
+	}
+	return "<|im_start|>user\n" + attnFidelityInstructions[p.instruction] + "\n\n" + strings.Join(parts, "\n\n") + "<|im_end|>\n<|im_start|>assistant\n"
+}
+
+// prefillOrderSet is the gate's prompts: 32 of about 380 rows and 32 of about 1,030.
+func prefillOrderSet() []prefillOrderPrompt {
+	var ps []prefillOrderPrompt
+	for _, c := range []struct {
+		cell  string
+		texts int
+	}{{"short", 4}, {"long", 11}} {
+		for _, stride := range []int{1, 3, 5, 7} {
+			for start := range len(attnFidelityTexts) {
+				ps = append(ps, prefillOrderPrompt{c.cell, start, stride, c.texts, (start + stride) % len(attnFidelityInstructions)})
+			}
+		}
+	}
+	return ps
+}
+
+// prefillFastArms are the gate's candidates in the order they are graded: a later one only counts if those before it pass.
+var prefillFastArms = []struct {
+	name    string
+	inOrder bool
+}{{"in-order", true}}
+
+type prefillFastLine struct {
+	ID         string                `json:"id"`
+	Cell       string                `json:"cell"`
+	Rows       int                   `json:"rows"`
+	Tokens     []int                 `json:"reference_tokens"`
+	Differ     []int                 `json:"positions_where_the_arms_differ"`
+	Candidates [][]fidelity.Position `json:"candidates"`
+	Exact      []fidelity.Position   `json:"exact"`
+}
+
+// TestPrefillFastFidelity grades a faster int4 prompt pass, sums in index order, against the one that matches the row-by-row
+// walk. Each arm prefills the prompt, then decodes the float32
+// CPU model's own greedy tokens from the cache its prefill left, and every position from the prompt's last on is scored
+// against that model's logits. It runs when GOINFER_PREFILL_FAST_FIDELITY_OUT names the directory its records go in, on
+// the checkpoint GOINFER_PREFILL_FAST_FIDELITY_DIR (default ~/models/qwen2.5-0.5b-instruct), and resumes from the live
+// log there. GOINFER_PREFILL_FAST_FIDELITY_MODE is gate (the default), plan (print the prompts' hash and lengths, load no
+// model) or defect (eight prompts, the candidate's last rows out of order, which must turn it red).
+func TestPrefillFastFidelity(t *testing.T) {
+	out := os.Getenv("GOINFER_PREFILL_FAST_FIDELITY_OUT")
+	if out == "" {
+		t.Skip("set GOINFER_PREFILL_FAST_FIDELITY_OUT to the directory the records go in")
+	}
+	home, _ := os.UserHomeDir()
+	dir := os.Getenv("GOINFER_PREFILL_FAST_FIDELITY_DIR")
+	if dir == "" {
+		dir = filepath.Join(home, "models", "qwen2.5-0.5b-instruct")
+	}
+	for _, root := range []string{"/Volumes/", "/srv/models"} {
+		if strings.HasPrefix(dir, root) {
+			t.Fatalf("%s is the archive, not a place to measure from", dir)
+		}
+	}
+	mode := os.Getenv("GOINFER_PREFILL_FAST_FIDELITY_MODE")
+	const steps = 31 // and the prompt's last row
+	began := time.Now()
+	say := func(format string, a ...any) {
+		fmt.Fprintf(os.Stderr, "%s [%5.0fs] %s\n", time.Now().Format("15:04:05"), time.Since(began).Seconds(), fmt.Sprintf(format, a...))
+	}
+	tk, err := tokenizer.Load(filepath.Join(dir, "tokenizer.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := prefillOrderSet()
+	all := make([][]int, len(set))
+	rows := map[string][]int{}
+	for i, p := range set {
+		if all[i], err = tk.Encode(p.text(), false); err != nil {
+			t.Fatal(err)
+		}
+		rows[p.cell] = append(rows[p.cell], len(all[i]))
+	}
+	say("%d prompts, prompt-set hash %s, rows by cell %v", len(set), fidelity.PromptSetHash(all), rows)
+	if mode == "plan" {
+		return
+	}
+	defect := mode == "defect"
+	if defect {
+		set = set[:8]
+	}
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	done := map[string]prefillFastLine{}
+	livePath := filepath.Join(out, "positions-live.jsonl")
+	if b, err := os.ReadFile(livePath); err == nil {
+		for line := range strings.SplitSeq(string(b), "\n") {
+			var l prefillFastLine
+			if json.Unmarshal([]byte(line), &l) == nil && l.ID != "" {
+				done[l.ID] = l
+			}
+		}
+	}
+	live, err := os.OpenFile(livePath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer live.Close()
+	mR, err := decoder.Load(dir, decoder.Options{Backend: "cpu", Quant: "f32"})
+	if err != nil {
+		t.Fatalf("the float32 reference: %v", err)
+	}
+	defer mR.Close()
+	m, err := decoder.Load(dir, decoder.Options{Quant: "int4", ResidentContext: 2048})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	arm := func(inOrder bool) *residentDecoder {
+		b, err := newWebGPUBackend("prefill-fast")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { b.Close() })
+		*kernels.ContextW4InOrder(b.ctx) = inOrder
+		rf, ok, err := b.BuildResident(m)
+		if err != nil || !ok {
+			t.Fatalf("BuildResident: ok %v, %v", ok, err)
+		}
+		t.Cleanup(func() { rf.Close() })
+		return rf.(*residentDecoder)
+	}
+	exact := arm(false)
+	var cands []*residentDecoder
+	for _, a := range prefillFastArms {
+		cands = append(cands, arm(a.inOrder))
+	}
+	say("backend %s, %d prompts to grade, planted defect %v, %d already in %s", exact.c.Backend(), len(set), defect, len(done), livePath)
+	ctx := context.Background()
+	for i, p := range set {
+		if _, ok := done[p.id()]; ok {
+			continue
+		}
+		ids := all[i]
+		cR := mR.NewCache(len(ids) + steps + 1)
+		l, err := mR.PrefillLogitsForTest(ctx, ids, cR)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ref := [][]float32{slices.Clone(l)}
+		toks := []int{argmax(l)}
+		for k := range steps {
+			if l, err = mR.ForwardForTest(toks[k], cR); err != nil {
+				t.Fatal(err)
+			}
+			ref = append(ref, slices.Clone(l))
+			toks = append(toks, argmax(l))
+		}
+		embs := make([][]float32, len(ids))
+		for r, id := range ids {
+			embs[r] = slices.Clone(m.EmbedResidentForTest(id))
+		}
+		run := func(rd *residentDecoder, embs [][]float32) (pos []fidelity.Position, raw [][]float32) {
+			rd.Reset()
+			l, err := rd.PrefillLast(ctx, embs, 0)
+			if err != nil {
+				t.Fatalf("%s: prefill: %v", p.id(), err)
+			}
+			raw = append(raw, slices.Clone(l))
+			for k := range steps {
+				if l, err = rd.Forward(m.EmbedResidentForTest(toks[k]), len(ids)+k); err != nil {
+					t.Fatal(err)
+				}
+				raw = append(raw, slices.Clone(l))
+			}
+			for k := range raw {
+				pos = append(pos, mropeScore(ref[k], raw[k]))
+			}
+			return pos, raw
+		}
+		line := prefillFastLine{ID: p.id(), Cell: p.cell, Rows: len(ids), Tokens: toks}
+		var a [][]float32
+		line.Exact, a = run(exact, embs)
+		if defect {
+			embs = slices.Clone(embs)
+			slices.Reverse(embs[len(embs)-8:])
+		}
+		for _, cand := range cands {
+			pos, b := run(cand, embs)
+			differ := 0
+			for k := range a {
+				if !slices.EqualFunc(a[k], b[k], func(x, y float32) bool { return math.Float32bits(x) == math.Float32bits(y) }) {
+					differ++
+				}
+			}
+			line.Candidates, line.Differ = append(line.Candidates, pos), append(line.Differ, differ)
+		}
+		j, _ := json.Marshal(line)
+		if _, err := live.Write(append(j, '\n')); err != nil {
+			t.Fatal(err)
+		}
+		done[p.id()] = line
+		say("prompt %d of %d %s: %d rows; the candidates' logits differ from the exact arm's at %v of %d positions", i+1, len(set), p.id(), len(ids), line.Differ, len(a))
+	}
+	for a, arm := range prefillFastArms {
+		var cells []fidelity.Cell
+		differ := 0
+		for _, p := range set {
+			l := done[p.id()]
+			if len(cells) == 0 || cells[len(cells)-1].Name != p.cell {
+				cells = append(cells, fidelity.Cell{Name: p.cell})
+			}
+			c := &cells[len(cells)-1]
+			c.Prompts = append(c.Prompts, fidelity.Prompt{ID: l.ID, Candidate: l.Candidates[a], Exact: l.Exact})
+			differ += l.Differ[a]
+		}
+		if differ == 0 {
+			t.Fatalf("%s wrote the exact arm's logits everywhere: it never ran", arm.name)
+		}
+		pf, err := os.Create(filepath.Join(out, "positions-"+arm.name+".jsonl"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer pf.Close()
+		if err := fidelity.WritePositions(pf, cells); err != nil {
+			t.Fatal(err)
+		}
+		v, err := fidelity.NonInferior(cells, fidelity.Criteria{AgreeMarginPts: 2, KLMargin: 0.10, Alpha: 0.05})
+		if err != nil {
+			t.Fatal(err)
+		}
+		show := func(name string, s fidelity.Summary) {
+			say("%s, %s: %d prompts, %d positions; agreement %.2f%% exact %.2f%% (difference %+.2f pts, lower bound %+.2f); mean KL %.4f exact %.4f (ratio %.3f, upper bound %.3f); hard flips %d exact %d",
+				arm.name, name, s.Prompts, s.Positions, s.AgreeCandPct, s.AgreeExactPct, s.AgreeDiffPts, s.AgreeDiffLCB, s.MeanKLCand, s.MeanKLExact, s.KLRatio, s.KLRatioUCB, s.FlipsCand, s.FlipsExact)
+		}
+		for _, c := range cells {
+			show(c.Name, v.PerCell[c.Name])
+		}
+		show("pooled", v.Pooled)
+		say("%s: hard flips pass %v, agreement pass %v, KL pass %v %s", arm.name, v.FlipsPass, v.AgreePass, v.KLPass, strings.Join(v.Reasons, "; "))
+		if v.Pass == defect {
+			t.Errorf("%s: non-inferior: %v, with the planted defect: %v", arm.name, v.Pass, defect)
+		}
+	}
+}
