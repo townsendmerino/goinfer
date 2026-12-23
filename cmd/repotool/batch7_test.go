@@ -195,6 +195,26 @@ func TestTouched_planAndScriptTests(t *testing.T) {
 	if !regexp.MustCompile(`^VERDICT: `).MatchString(touchedVerdict("PASS", "ok")) {
 		t.Fatal("verdict prefix mismatch")
 	}
+
+	// backend/webgpu/internal/kernels holds multi-GB GPU fit tests (e.g.
+	// TestDecodeRunnerW4A8_7B_fit) gated on !testing.Short(); touched must treat it as a
+	// slow package so edits narrow to sibling/scan tests and pass -short.
+	kTests, _ := c.plan(map[string]bool{"backend/webgpu/internal/kernels/gemv.go": true}, nil, nil)
+	kKey := touchedPkgKey{mod: "backend/webgpu", dir: "backend/webgpu/internal/kernels"}
+	kSel, ok := kTests[kKey]
+	if !ok {
+		t.Fatalf("expected backend/webgpu/internal/kernels tests for gemv.go, got %v", kTests)
+	}
+	if kSel == "" {
+		t.Fatalf("backend/webgpu/internal/kernels selected whole package; must be in touchedSlow so -short applies and tests narrow")
+	}
+	if !touchedSlow["backend/webgpu/internal/kernels"] {
+		t.Fatalf("backend/webgpu/internal/kernels missing from touchedSlow")
+	}
+	kRe := regexp.MustCompile(kSel)
+	if !kRe.MatchString("TestGEMV_parity") || kRe.MatchString("TestDecodeRunnerW4A8_7B_fit") {
+		t.Fatalf("unexpected kernels selection %q", kSel)
+	}
 }
 
 func TestTouched_runJobsPriorityAndConcurrency(t *testing.T) {

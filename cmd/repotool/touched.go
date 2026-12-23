@@ -25,10 +25,11 @@ const (
 
 var (
 	touchedSlow = map[string]bool{
-		"decoder":                   true,
-		"internal/runtime/sampling": true,
-		"backend/cuda":              true,
-		"internal/app/serveapp":     true,
+		"decoder":                         true,
+		"internal/runtime/sampling":       true,
+		"backend/cuda":                    true,
+		"backend/webgpu/internal/kernels": true,
+		"internal/app/serveapp":           true,
 	}
 	touchedTags = map[string]string{
 		"backend/cuda":   "cuda goinfer_testhooks",
