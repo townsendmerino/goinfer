@@ -35,7 +35,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Helium 1 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Hunyuan-V1 Dense | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Hunyuan-V1 MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| Inkling 2 Mini | ✅ | CPU | ✅ resident | ✅ resident |
+| Inkling 2 Mini | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | InternLM2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Kimi K2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | LFM2.5 | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -130,7 +130,6 @@ admission runs.
 |---|---|---|
 | Gemma 2 | WebGPU | missing: `attn-logit-softcap` |
 | Granite-4.0-H | WebGPU, CUDA, Metal | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset) |
-| Inkling 2 Mini | WebGPU | missing: `inkling2` |
 | Laguna | WebGPU | missing: `attn-output-gate-softplus`, `per-layer-query-heads` |
 | Laguna | CUDA | layer 0: operation 5 (out-gate): cuda does not implement this attention output gate; missing: `per-layer-query-heads` |
 | Ling 3.0 | WebGPU | missing: `kda` |
