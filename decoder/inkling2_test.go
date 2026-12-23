@@ -40,8 +40,7 @@ func cosine32(a, b []float32) float64 {
 	return ab / math.Sqrt(aa*bb)
 }
 
-// TestInkling2_residentAdmission verifies that CUDA and Metal admit inkling2_loop via OpInkling2 while backends without OpInkling2
-// or FeatInkling2 decline it rather than reading it as a plain attention and MoE model.
+// TestInkling2_residentAdmission verifies that CUDA, Metal, and WebGPU admit inkling2_loop via OpInkling2 / FeatInkling2.
 func TestInkling2_residentAdmission(t *testing.T) {
 	m, err := Load(inkling2TinyDir+"/inkling2-loop-tiny.gguf", Options{Quant: "f32"})
 	if err != nil {
@@ -50,7 +49,7 @@ func TestInkling2_residentAdmission(t *testing.T) {
 	defer m.Close()
 	for _, be := range residentBackends {
 		got := ResidentEligible(m.w.Arch, be)
-		want := be == "cuda" || be == "metal"
+		want := be == "cuda" || be == "metal" || be == "webgpu"
 		if got != want {
 			t.Errorf("%s ResidentEligible(inkling2_loop) = %v, want %v (reason: %s)", be, got, want, residentGateReason(m.w.Arch, be))
 		}
