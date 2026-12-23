@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
-	"strings"
 	"time"
 )
 
@@ -140,7 +138,7 @@ func (s *server) handleAdminLoad(w http.ResponseWriter, r *http.Request) {
 	}
 	name := req.Name
 	if name == "" {
-		name = strings.TrimSuffix(filepath.Base(req.Path), ".gguf")
+		name = servedNameFor(req.Path)
 	}
 	s.regMu.RLock()
 	dup := s.servedLocked(name)

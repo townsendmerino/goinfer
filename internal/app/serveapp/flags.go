@@ -256,6 +256,7 @@ type config struct {
 	drafterWidth      int           // -drafter-width: the verify width a greedy request's block-spec rounds run at; 0 = decoder's default
 	allowAdmin        bool          // -allow-admin: enable POST /admin/models/{load,unload}
 	allowedHosts      string        // -allowed-hosts: extra Host names a loopback-bound listener answers (hostGuard)
+	corsOrigins       string        // -cors-origins: browser Origins allowed to make cross-origin /v1/* and /health requests
 	logRequests       bool          // -log-requests: one stderr line per generation request
 	logTokenIDs       string        // -log-token-ids: append one JSON line per generation (prompt hash, generated ids) to this file; "" = off
 	idsKeyFile        string        // -ids-key-file: the key that signs carried token ids; "" = a random key per start
@@ -338,6 +339,7 @@ func registerFlags(fs *flag.FlagSet) *serveFlags {
 	fs.BoolVar(&cfg.web, "web", false, "serve a local browser UI at / — chat with the loaded model, and pull and load GGUF files or whole safetensors checkpoints from HuggingFace, on the same server and the same /v1 routes any other client uses (one embedded HTML file; no external assets, so it works offline). Off by default: the page is static, but its pull route starts a caller-named multi-gigabyte download and writes it to disk. On a non-loopback bind the existing -api-key requirement applies as usual")
 	fs.BoolVar(&cfg.allowAdmin, "allow-admin", false, "enable /admin/* on THIS (TCP) listener — model load/unload (loads attacker-named paths), GET /admin/generations, POST /admin/generations/{id}/cancel, POST /admin/halt, POST /admin/resume (deliberate opt-in; requires -api-key). A /v1 client holding the same key can reach every one of these routes too, including halt/resume. Ignored when -admin-socket is set: /admin/* is then not registered on TCP at all (a request 404s, not 403s — this listener does not admit the surface exists), and is served on the socket instead with no key check")
 	fs.StringVar(&cfg.allowedHosts, "allowed-hosts", "", "comma-separated Host names, beyond localhost, 127.0.0.1, [::1] and the -addr host, that a listener bound to the loopback answers (default none). A request whose Host is any other name gets 421: that is what stops a web page from reaching a loopback server by DNS rebinding. Set it when a reverse proxy on this machine forwards a public name to the loopback port. Has no effect on a listener bound beyond the loopback, which answers any Host and is protected by -api-key")
+	fs.StringVar(&cfg.corsOrigins, "cors-origins", "", "comma-separated browser Origins allowed to make cross-origin requests to /v1/* and /health (for example http://localhost:5173,http://localhost:3000), or * when -api-key is set. Default empty: cross-origin browser requests are blocked on loopback; /web/* remains same-origin only regardless of this flag")
 	fs.BoolVar(&cfg.logRequests, "log-requests", false, "write one line to stderr per generation request (/v1/chat/completions, /v1/completions, /v1/responses, /v1/messages) when it finishes: route, model, status, prompt and completion tokens, time to first token and total time, then the first generation's KV reuse (reused, the slot's length before the request, and div, where the prompt left it), canon (1 when the generated ids are the tokenizer's own split of their text), and on /v1/responses and /v1/messages the carried token ids (ids=<used>/<carried>, ids_fallback, the reason for each turn that re-tokenized, and ids_fmt when used turns replaced template-owned formatting), spec=<drafted>/<accepted> on a request that speculated, and lazy=armed when a speculating server's auto tool turn took the constrained path at its call opener. Off by default; a request that failed before generating shows `-` for the model and token counts")
 	fs.StringVar(&cfg.logTokenIDs, "log-token-ids", "", "for measurement runs: append one JSON line per generation to this file — time, route, response id, the prompt's length and SHA-256 (of its ids as little-endian uint32s), reused and slot positions, the generated token ids, and whether they are the tokenizer's own encoding of their text. The file holds the model's output as token ids; it is created 0600. Off by default")
 	fs.Var(invertedBool{&cfg.noCarryIDs}, "carry-ids", "carry a /v1/responses reply's generated token ids back to the server in its reasoning item's encrypted_content (signed), and use them when the reply is echoed, so it re-tokenizes to the ids the model generated. false writes the text-only blob and re-tokenizes every echoed turn, as before this existed")
@@ -486,6 +488,9 @@ func (cfg *config) validate() error {
 		if err != nil {
 			return fmt.Errorf("-decisions-calibration %s: %w", cfg.decisionsCal, err)
 		}
+	}
+	if _, err := netguard.ParseCORSOrigins(cfg.corsOrigins, true); err != nil {
+		return err
 	}
 	return nil
 }

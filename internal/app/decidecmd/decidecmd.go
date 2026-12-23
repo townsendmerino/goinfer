@@ -84,6 +84,7 @@ type common struct {
 	template *string
 	head     *string
 	out      *string
+	operands []string
 }
 
 func newCommon(name, usage string) *common {
@@ -132,6 +133,11 @@ func (c *common) open(ctx context.Context, cal *decide.Calibration) (*decide.Dec
 			opts.LoRA = a
 		}
 	}
+	var err error
+	ctx, err = modelload.WithAmbientHFToken(ctx, *c.model)
+	if err != nil {
+		return nil, nil, err
+	}
 	res, err := modelload.Load(ctx, modelload.Request{Spec: *c.model, Opts: opts, DirectLoad: c.load.DirectLoad,
 		ExplicitQuant: c.load.ExplicitQuant()})
 	if err != nil {
@@ -168,7 +174,7 @@ func headTemps(cal *decide.Calibration, h *decide.Head) map[string]float64 {
 }
 
 func (c *common) input() (io.ReadCloser, error) {
-	args := c.fs.Args()
+	args := c.operands
 	if len(args) != 1 {
 		return nil, fmt.Errorf("want exactly one input file (or - for stdin), got %d", len(args))
 	}
@@ -194,9 +200,14 @@ func Run(args []string) int {
 	c := newCommon("decide", decideUsage)
 	calPath := c.fs.String("calibration", "", "calibration.json with per-kind temperatures (none: T = 1, and every line says calibrated: false)")
 	permute := c.fs.Int("permute", 0, "choice only: average over this many option orders (cyclic rotations), one prefill each, to cancel label-position bias")
-	if err := c.fs.Parse(args); err != nil {
+	ops, help, err := parseInterspersed(c.fs, args)
+	if help {
+		return 0
+	}
+	if err != nil {
 		return 2
 	}
+	c.operands = ops
 	var cal *decide.Calibration
 	if *calPath != "" {
 		var err error
@@ -261,9 +272,14 @@ func Run(args []string) int {
 // RunCalibrate is `decisions-calibrate`. It returns the process exit code.
 func RunCalibrate(args []string) int {
 	c := newCommon("decisions-calibrate", calibrateUsage)
-	if err := c.fs.Parse(args); err != nil {
+	ops, help, err := parseInterspersed(c.fs, args)
+	if help {
+		return 0
+	}
+	if err != nil {
 		return 2
 	}
+	c.operands = ops
 	if *c.out == "" {
 		fmt.Fprintln(os.Stderr, "decisions-calibrate: -o calibration.json is required")
 		return 2

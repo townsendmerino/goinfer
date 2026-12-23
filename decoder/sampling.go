@@ -80,6 +80,30 @@ type SampleInfo struct {
 // speculative path threads them per position instead (see needsHistory, which mirrors this check).
 func (p SamplingParams) HistoryDependent() bool { return sampling.SamplingParams(p).HistoryDependent() }
 
+// SamplingParamsFor converts a checkpoint's recommended sampling settings (Model.Config().Sampling) into SamplingParams,
+// mapping RepetitionPenalty onto RepeatPenalty alongside Temperature, TopP, TopK, MinP and PresencePenalty.
+func SamplingParamsFor(r *RecommendedSampling) (sp SamplingParams) {
+	if r == nil {
+		return sp
+	}
+	cp := *r
+	if r = cp.Normalized(); r == nil {
+		return sp
+	}
+	f64 := func(p *float64) float64 {
+		if p != nil {
+			return *p
+		}
+		return 0
+	}
+	sp.Temperature, sp.TopP, sp.MinP = f64(r.Temperature), f64(r.TopP), f64(r.MinP)
+	sp.PresencePenalty, sp.RepeatPenalty = f64(r.PresencePenalty), f64(r.RepetitionPenalty)
+	if r.TopK != nil {
+		sp.TopK = *r.TopK
+	}
+	return sp
+}
+
 // Sampler turns a logit vector into a token id. It owns its RNG so a run is
 // reproducible from Seed, and tracks the token history the penalties read.
 type Sampler struct {

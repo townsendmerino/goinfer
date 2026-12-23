@@ -9,5 +9,10 @@
 //   - constrain restricts generation to a grammar: JSON Schema, a Go struct's shape, or a tool call.
 //   - server serves the OpenAI- and Anthropic-compatible HTTP API from inside a Go program.
 //
+// The core module is pure Go and runs on the CPU out of the box. Link an optional GPU backend by blank-importing its
+// submodule: `_ "github.com/townsendmerino/goinfer/backend/metal"` (registers on darwin, no-op elsewhere),
+// `_ "github.com/townsendmerino/goinfer/backend/cuda"` built with `-tags cuda` (cgo-free), or
+// `_ "github.com/townsendmerino/goinfer/backend/webgpu"` built with `CGO_ENABLED=1 -tags gpu`.
+//
 // docs/use-from-go.md walks through a whole program; docs/api-tiers.md lists the names v1.0 holds stable.
 package goinfer

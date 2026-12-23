@@ -19,22 +19,18 @@ func (c *KVCache) RestoreRecurrent(cp any) error {
 	return c.c.RestoreRecurrent(r)
 }
 
-// Session couples a KVCache with the token sequence currently materialized in
-// it, so successive generations that share a leading token prefix reuse the
-// prefix's KV instead of re-prefilling it. The win is largest for chat servers
-// (each turn extends the prior prompt) and agent loops (a long, fixed system
-// prompt + tool specs precede every call): only the divergent suffix is prefilled,
-// turning an O(history) prefill into O(new tokens).
+// Session couples a host-CPU KVCache with the token sequence materialized in it, so successive CPU generations that
+// share a leading token prefix reuse that prefix's KV instead of re-prefilling it.
 //
-// Reuse is exact, not approximate. The KV at a position is a causal function of
-// the tokens up to it, so an identical token prefix has identical KV — Session
-// finds the longest common prefix with its stored tokens, rewinds the cache to it
-// with TruncateTo, and prefills only the rest. There is no quality cost and the
-// output is bit-identical to a full prefill.
+// Session always runs on the CPU path (except a cold turn under Session.UseAdapter on an adapter-capable GPU resident).
+// A GPU-resident Model keeps its own device KV slots and reuses matching token prefixes automatically across stateless
+// Model.Generate calls (infer.Session routes between the two automatically).
 //
-// Not goroutine-safe: like the KVCache it owns, a Session backs one in-flight
-// sequence at a time. Callers running one model across requests (e.g. cmd/serve)
-// already serialize generations; a SessionLRU layers prefix-keyed reuse on top.
+// Reuse is exact, not approximate: Session finds the longest common prefix with its stored tokens, rewinds the cache to
+// it with TruncateTo, and prefills only the divergent suffix, bit-identical to a full prefill.
+//
+// Not goroutine-safe: like the KVCache it owns, a Session backs one in-flight sequence at a time. Callers running one
+// model across requests serialize generations per Session or layer a prefix-keyed pool on top.
 type Session struct {
 	m      *Model
 	cache  *KVCache

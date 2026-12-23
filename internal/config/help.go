@@ -22,7 +22,7 @@ const ctxServeHelp = " — unless -require-backend is set, which refuses to star
 
 const backendHelp = "compute backend: auto | cpu | webgpu | cuda | metal (cgo-free native). " +
 	"auto (the default) uses the first GPU backend in this binary that finds its device, cuda then metal, else the CPU, " +
-	"and prints one line saying which; it never picks webgpu. metal is picked on Apple silicon only, and for int4 and q4k models: " +
+	"and prints one line saying which; it never picks webgpu. metal is picked on Apple silicon only, for int4, q4k and eligible int8int8 models: " +
 	"it re-quantizes other precisions to int4, so auto keeps those on the CPU (-backend metal runs them re-quantized). " +
 	"cuda/metal support both dense and MoE architectures resident. cuda needs `-tags cuda`; metal's own submodule " +
 	"entrypoints (goinfer/backend/metal/cmd/chat, goinfer/backend/metal/cmd/serve) are darwin-gated and need no build tag of their own. " +
@@ -34,17 +34,16 @@ const quantHelp = "  int4      W4A8 (int4 weights, int8 activations): fastest on
 	"            above int8int8's decode rate -- an earlier reading had int8int8 ~60%\n" +
 	"            faster on Apple Silicon CPU, which was correct at the time but diagnosed a since-fixed LM\n" +
 	"            head, not the W4A8 kernel). Lossier than int8\n" +
-	"            (4-bit weights). NOT the smallest on Apple Silicon or non-VNNI amd64: the loader keeps a\n" +
-	"            repacked second copy of the nibbles beside the canonical ones there, so it measures ~1.25\n" +
-	"            bytes/element against int8int8's ~1.02 -- more resident RAM, not less. THE DEFAULT anyway,\n" +
-	"            for speed, not for RAM.\n" +
+	"            (4-bit weights). Smallest on Apple Silicon (~0.56 bytes/element, single repacked copy on arm64),\n" +
+	"            and THE DEFAULT on every backend; on non-VNNI amd64 the loader keeps a repacked second\n" +
+	"            copy beside the canonical nibbles (~1.25 bytes/element against int8int8's ~1.02).\n" +
 	"  int4mix   attn int8 + FFN int4 (GGUF only): near-int8 quality at below-int8 RAM.\n" +
 	"  q4k       GGUF only (CPU, CUDA and Metal): the file's Q4_K tensors kept exactly as stored, every other\n" +
 	"            tensor int8; per-32 int8 activations on the CPU and CUDA, none quantized on Metal. int4's size with\n" +
 	"            int8-class quality on Q4_K_M files. THE DEFAULT for a Phi-3 or Phi-4 .gguf on those backends,\n" +
 	"            whose activations per-vector int8 scales break.\n" +
-	"  int8int8  W8A8 (int8 weights + int8 activations, native SDOT): higher accuracy; on Apple Silicon and\n" +
-	"            non-VNNI amd64 it is actually the SMALLER option (see int4's note above), not larger.\n" +
+	"  int8int8  W8A8 (int8 weights + int8 activations, native SDOT): higher accuracy than int4 (~1.02\n" +
+	"            bytes/element; smaller than int4 only on non-VNNI amd64, see int4's note above).\n" +
 	"            Metal itself consumes int4 directly (no re-pack to int8int8 needed to run resident there).\n" +
 	"  int8      int8 weights with wider activations: between int8int8 and native.\n" +
 	"  bf16      CPU ONLY (safetensors directories only): weights held as 16-bit bfloat16 and widened a tile at a time, so\n" +
@@ -58,7 +57,7 @@ const kvHelp = "KV cache precision: auto (the default: the backend picks; on CUD
 
 const streamWeightsHelp = "page model weights on demand out of an mmap'd .giw, capping resident RAM to -weight-cache instead of holding all weights: MoE expert demand-paging (run a 35B-A3B on ~16-20 GB) or dense per-layer streaming (run a model bigger than RAM). Bit-exact; trades RAM for fault latency. A plain .gguf is transparently transcoded to a sidecar .giw cache on first use (one-time). Also triggered automatically, without this flag, for a dense .gguf that does not fit resident RAM (--fit, default on) -- MoE is deliberately excluded from the automatic path (see --fit's help)"
 
-const moeCacheExpertsHelp = "run a MoE model whose experts EXCEED VRAM/RAM: routed experts stream host→device per token instead of being held resident, so every expert still executes on the GPU (no CPU offload). Costs a per-token transfer; bit-identical to fully-resident. On Metal this is the default for a routed MoE whose experts do not fit resident, with the slot count auto-sized from free RAM up to 64 a layer when --moe-cache-slots is not given (a MoE that fits stays resident); --moe-cache-experts=false declines such a model to the CPU path instead. On CUDA it is off by default: a model that doesn't fit declines to the CPU path and says why"
+const moeCacheExpertsHelp = "run a MoE model whose experts EXCEED VRAM/RAM: routed experts stream host→device per token instead of being held resident, so every expert still executes on the GPU (no CPU offload). Costs a per-token transfer; bit-identical to fully-resident. On CUDA and Metal this turns on automatically for a routed MoE whose experts do not fit resident VRAM/RAM, with the slot count auto-sized from free memory (up to 64 a layer on Metal) when --moe-cache-slots is not given (a MoE that fits stays resident); --moe-cache-experts=false declines such a model to the CPU path instead"
 
 const moeCacheSlotsHelp = "per-layer expert slots to keep resident for a paged MoE model (CUDA: --moe-cache-experts; Metal: the GOINFER_METAL_MOE_SLOTS env var's replacement). On CUDA this is an UPPER BOUND: the runtime measures free VRAM and lowers it if the request does not fit, logging what it chose (\"C′ cache: … capping to N\"). On Metal an EXPLICIT value here is NOT auto-lowered — the request is used as given, and a model that does not fit at that count declines to the CPU path instead (the load-time memory guard, metal/backend.go). 0 keeps the built-in default: CUDA asks for all and auto-caps; Metal auto-sizes from free RAM, up to 64 a layer, when it pages (--moe-cache-experts, or by default when the experts do not fit resident), else every expert stays resident, unpaged. More slots ⇒ higher LRU hit rate ⇒ fewer per-token transfers, at more memory cost"
 

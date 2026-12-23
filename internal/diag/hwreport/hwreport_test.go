@@ -61,3 +61,9 @@ func TestRun_requiresHardware(t *testing.T) {
 		t.Errorf("check with no --hardware exited %d, want 2", code)
 	}
 }
+
+func TestRun_helpExitsZero(t *testing.T) {
+	if code := Run([]string{"-h"}, "goinfer-chat"); code != 0 {
+		t.Errorf("check -h exited %d, want 0", code)
+	}
+}

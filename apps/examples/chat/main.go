@@ -43,7 +43,7 @@ func main() {
 	turns = append(turns,
 		chat.Turn{Role: "assistant", Content: answer},
 		chat.Turn{Role: "user", Content: "List those algorithms as JSON: items, each with name and cost."})
-	list, err := infer.GenerateStruct[Algorithms](ctx, m, "", turns, infer.Options{MaxTokens: 200})
+	list, err := infer.GenerateStruct[Algorithms](ctx, m, "Answer briefly.", turns, infer.Options{MaxTokens: 200})
 	check(err)
 	for _, a := range list.Items {
 		fmt.Printf("%s: %s\n", a.Name, a.Cost)

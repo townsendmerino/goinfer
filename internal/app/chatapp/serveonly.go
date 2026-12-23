@@ -14,8 +14,8 @@ import (
 // gets redirected. fs is chat's registered flag set: it says which chat flags take a value.
 func serveOnlyInvocation(args []string, fs *flag.FlagSet) string {
 	serveOnly := map[string]bool{
-		// The subcommand the cold-user tester actually typed.
-		"serve": true,
+		// Subcommands that belong to goinfer-serve rather than goinfer-chat.
+		"serve": true, "connect": true, "status": true, "ls": true, "cancel": true, "halt": true, "resume": true,
 		// serve-only flags, in both spellings Go's flag package accepts.
 		"-web": true, "--web": true,
 		"-addr": true, "--addr": true,

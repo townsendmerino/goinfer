@@ -37,14 +37,17 @@ func TestLoad_saysWhatOldSidecarsInThePullCacheTake(t *testing.T) {
 	old := func(v int) string { return fmt.Sprintf("other.int4.cpu.v%d.giw", v) }
 	const note = "cache prune-sidecars -apply"
 	for _, tc := range []struct {
-		name    string
-		inCache bool
-		size    int64
-		want    bool
+		name         string
+		inCache      bool
+		staleBeside  bool
+		size         int64
+		want         bool
+		wantContains string
 	}{
-		{"over the floor", true, staleNoticeFloor + 1, true},
-		{"small", true, 4096, false},
-		{"a model outside the cache", false, staleNoticeFloor + 1, false},
+		{"over the floor", true, false, staleNoticeFloor + 1, true, "cache prune-sidecars -apply"},
+		{"small", true, false, 4096, false, ""},
+		{"a model outside the cache with stale only in cache", false, false, staleNoticeFloor + 1, false, ""},
+		{"a model outside the cache with stale beside it", false, true, staleNoticeFloor + 1, true, "cache prune-sidecars -dir "},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src, rec := moeSource(t)
@@ -60,6 +63,11 @@ func TestLoad_saysWhatOldSidecarsInThePullCacheTake(t *testing.T) {
 			newer := filepath.Join(root, "owner", "other", old(decoder.GIWFormatVersion+1))
 			sparse(t, stale, tc.size)
 			sparse(t, newer, 64<<30)
+			var besideStale string
+			if tc.staleBeside {
+				besideStale = filepath.Join(filepath.Dir(src), old(decoder.GIWFormatVersion-1))
+				sparse(t, besideStale, tc.size)
+			}
 			if tc.inCache {
 				in := filepath.Join(root, "owner", "moe", "moe.gguf")
 				if err := os.MkdirAll(filepath.Dir(in), 0o755); err != nil {
@@ -79,7 +87,11 @@ func TestLoad_saysWhatOldSidecarsInThePullCacheTake(t *testing.T) {
 				res.Model.Close()
 			}
 			load()
-			said, ready := rec.index(note), rec.index("sidecar: cache ready")
+			needle := note
+			if tc.wantContains != "" {
+				needle = tc.wantContains
+			}
+			said, ready := rec.index(needle), rec.index("sidecar: cache ready")
 			if ready < 0 {
 				t.Fatalf("the load built no sidecar; log:\n%s", rec)
 			}
@@ -96,12 +108,17 @@ func TestLoad_saysWhatOldSidecarsInThePullCacheTake(t *testing.T) {
 			}
 			rec.reset()
 			load()
-			if i := rec.index(note); i >= 0 {
+			if i := rec.index(needle); i >= 0 {
 				t.Errorf("a load that built nothing gave the notice: %q", rec.evs[i].msg)
 			}
 			for _, p := range []string{stale, newer} {
 				if _, err := os.Stat(p); err != nil {
 					t.Errorf("the load removed another build's sidecar: %v", err)
+				}
+			}
+			if besideStale != "" {
+				if _, err := os.Stat(besideStale); err != nil {
+					t.Errorf("the load removed beside stale sidecar: %v", err)
 				}
 			}
 		})

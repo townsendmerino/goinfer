@@ -83,13 +83,13 @@ func TestRun_noPathIsUsageError(t *testing.T) {
 	}
 }
 
-// fit -h prints the flags under the usage text, and -ctx's says what fit plans when it is not given and what giving it
-// changes.
+// fit -h prints the flags under the usage text on stdout and exits 0, and -ctx's says what fit plans when it is not
+// given and what giving it changes.
 func TestRun_helpSaysWhatAnUnsetCtxPlans(t *testing.T) {
 	var code int
-	out := captureStderr(t, func() { code = Run([]string{"-h"}) })
-	if code != 2 {
-		t.Errorf("fit -h = %d, want 2", code)
+	out := captureStdout(t, func() { code = Run([]string{"-h"}) })
+	if code != 0 {
+		t.Errorf("fit -h = %d, want 0", code)
 	}
 	_, ctxHelp, ok := strings.Cut(out, "\n  -ctx ")
 	if !ok {

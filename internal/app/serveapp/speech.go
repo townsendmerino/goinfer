@@ -199,6 +199,40 @@ func (s *server) speechByName(name string) *speechModel {
 	return s.speech[name]
 }
 
+// speechNames lists the loaded speech model IDs, sorted.
+func (s *server) speechNames() []string {
+	s.regMu.RLock()
+	names := make([]string, 0, len(s.speech))
+	for n := range s.speech {
+		names = append(names, n)
+	}
+	s.regMu.RUnlock()
+	slices.Sort(names)
+	return names
+}
+
+// speechModelNotFoundMsg formats a 404 message for /v1/audio/* when name is not a loaded speech model,
+// directing cross-modality model names to the endpoint that serves them.
+func (s *server) speechModelNotFoundMsg(name string) string {
+	sp := s.speechNames()
+	tail := "(no speech models loaded)"
+	if len(sp) > 0 {
+		tail = fmt.Sprintf("(served: %s)", strings.Join(sp, ", "))
+	}
+	if name != "" {
+		if s.embed != nil && name == s.embedID {
+			return fmt.Sprintf("model %q not found on this endpoint: it is an embedding model served on POST /v1/embeddings %s", name, tail)
+		}
+		if lm := s.modelByName(name); lm.isCrossEncoderReranker() {
+			return fmt.Sprintf("model %q not found on this endpoint: it is a cross-encoder reranker served on POST /v1/rerank %s", name, tail)
+		}
+		if s.hasGenerativeModel(name) {
+			return fmt.Sprintf("model %q not found on this endpoint: it is a generative model served on POST /v1/chat/completions %s", name, tail)
+		}
+	}
+	return fmt.Sprintf("model %q not found %s", name, tail)
+}
+
 // speechFor picks the speech model a request names: the named one, or the only one when the field is absent.
 func (s *server) speechFor(name string) (*speechModel, bool) {
 	s.regMu.RLock()
@@ -333,6 +367,30 @@ func (s *server) handleTranslations(w http.ResponseWriter, r *http.Request) {
 	s.handleSpeech(w, r, "translate")
 }
 
+// resolveSpeechModel looks up the speech model named by the request (or the sole loaded one when name is empty)
+// and verifies it supports task, writing the HTTP error response and returning false on failure.
+func (s *server) resolveSpeechModel(w http.ResponseWriter, name, task string) (*speechModel, bool) {
+	sm, ok := s.speechFor(name)
+	if !ok {
+		if name == "" {
+			sp := s.speechNames()
+			if len(sp) == 0 {
+				writeErr(w, http.StatusBadRequest, "model is required: no speech models loaded")
+			} else {
+				writeErr(w, http.StatusBadRequest, "model is required: more than one speech model is served (served: "+strings.Join(sp, ", ")+")")
+			}
+		} else {
+			writeErr(w, http.StatusNotFound, s.speechModelNotFoundMsg(name))
+		}
+		return nil, false
+	}
+	if task == "translate" && !sm.eng.HasTask(task) {
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf("speech model %q cannot translate: its checkpoint has no translate task (an English-only Whisper)", sm.name))
+		return nil, false
+	}
+	return sm, true
+}
+
 // handleSpeech answers both speech routes; task is Whisper's task token, "transcribe" or "translate".
 func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task string) {
 	form, ok := parseUpload(w, r, "the request must be multipart/form-data with a file part")
@@ -361,17 +419,8 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	sm, ok := s.speechFor(val("model"))
+	sm, ok := s.resolveSpeechModel(w, val("model"), task)
 	if !ok {
-		if val("model") == "" {
-			writeErr(w, http.StatusBadRequest, "model is required: more than one speech model is served, or none (served: "+strings.Join(s.servedNames(), ", ")+")")
-		} else {
-			s.modelNotFound(w, val("model"))
-		}
-		return
-	}
-	if task == "translate" && !sm.eng.HasTask(task) {
-		writeErr(w, http.StatusBadRequest, fmt.Sprintf("speech model %q cannot translate: its checkpoint has no translate task (an English-only Whisper)", sm.name))
 		return
 	}
 	language := ""

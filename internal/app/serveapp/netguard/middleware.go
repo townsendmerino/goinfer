@@ -45,6 +45,33 @@ func WriteJSON(w http.ResponseWriter, code int, v any) {
 	_, _ = w.Write(buf.Bytes())
 }
 
+// IsAnthropicPath reports whether path belongs to the Anthropic Messages API surface (/v1/messages*).
+func IsAnthropicPath(path string) bool {
+	return path == "/v1/messages" || strings.HasPrefix(path, "/v1/messages/")
+}
+
+// AnthropicErrType maps an HTTP status code to the Anthropic error.type string.
+func AnthropicErrType(code int) string {
+	switch {
+	case code == http.StatusUnauthorized:
+		return "authentication_error"
+	case code == http.StatusForbidden:
+		return "permission_error"
+	case code == http.StatusNotFound:
+		return "not_found_error"
+	case code == http.StatusRequestEntityTooLarge:
+		return "request_too_large"
+	case code == http.StatusTooManyRequests:
+		return "rate_limit_error"
+	case code == http.StatusServiceUnavailable || code == 529:
+		return "overloaded_error"
+	case code >= 500:
+		return "api_error"
+	default:
+		return "invalid_request_error"
+	}
+}
+
 // WriteErr writes an OpenAI-shaped JSON error with type derived from code.
 func WriteErr(w http.ResponseWriter, code int, msg string) {
 	typ := "invalid_request_error"
@@ -55,6 +82,18 @@ func WriteErr(w http.ResponseWriter, code int, msg string) {
 		typ = "api_error"
 	}
 	WriteJSON(w, code, map[string]any{"error": map[string]any{"message": msg, "type": typ}})
+}
+
+// WriteRouteErr writes an Anthropic error envelope on /v1/messages* routes and an OpenAI error envelope elsewhere.
+func WriteRouteErr(w http.ResponseWriter, r *http.Request, code int, msg string) {
+	if r != nil && IsAnthropicPath(r.URL.Path) {
+		WriteJSON(w, code, map[string]any{
+			"type":  "error",
+			"error": map[string]any{"type": AnthropicErrType(code), "message": msg},
+		})
+		return
+	}
+	WriteErr(w, code, msg)
 }
 
 // WriteServerErr writes a 500 api_error JSON response.
@@ -70,7 +109,7 @@ func MaxBytes(n int64, h http.HandlerFunc, note ...string) http.HandlerFunc {
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		if n > 0 && r.ContentLength > n {
-			WriteErr(w, http.StatusRequestEntityTooLarge,
+			WriteRouteErr(w, r, http.StatusRequestEntityTooLarge,
 				fmt.Sprintf("request body is %d bytes, which exceeds the %d-byte limit (raise it with -max-body-bytes)%s", r.ContentLength, n, extra))
 			return
 		}
@@ -93,7 +132,7 @@ func LimitInflight(sem chan struct{}, h http.HandlerFunc) http.HandlerFunc {
 			h(w, r)
 		default:
 			w.Header().Set("Retry-After", "1")
-			WriteErr(w, http.StatusServiceUnavailable, "server at capacity (max in-flight requests reached); retry")
+			WriteRouteErr(w, r, http.StatusServiceUnavailable, "server at capacity (max in-flight requests reached); retry")
 		}
 	}
 }
@@ -111,7 +150,7 @@ func RequireAuth(key string, h http.HandlerFunc) http.HandlerFunc {
 			got = strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		}
 		if sum := sha256.Sum256([]byte(got)); subtle.ConstantTimeCompare(sum[:], want[:]) != 1 {
-			WriteErr(w, http.StatusUnauthorized, "missing or invalid API key")
+			WriteRouteErr(w, r, http.StatusUnauthorized, "missing or invalid API key")
 			return
 		}
 		h(w, r)

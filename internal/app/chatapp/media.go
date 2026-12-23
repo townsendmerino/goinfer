@@ -2,6 +2,7 @@ package chatapp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -15,6 +16,8 @@ import (
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/towerfit"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/towerload"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/towers"
+	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
+	"github.com/townsendmerino/goinfer/pull"
 	"github.com/townsendmerino/goinfer/tokenizer"
 )
 
@@ -41,41 +44,58 @@ const (
 	mediaDefaultAudioPrompt = "Transcribe this audio."
 )
 
-// planMedia is the flag-level check of --image and --audio, made before the model loads: it reads the checkpoint's
-// config files only. It returns the path the run takes, or an error naming the flag and what it needs.
+// planMedia is the flag-level check of --image and --audio, made before the model loads: it resolves any hf:/demo:
+// reference or curated short name and inspects the checkpoint's config files only.
 func planMedia(model, image, audio, batch string) (mediaKind, error) {
+	kind, _, err := planMediaCtx(context.Background(), model, image, audio, batch)
+	return kind, err
+}
+
+// planMediaCtx is planMedia under ctx, also returning the resolved local checkpoint directory path so the caller does
+// not need to resolve --model a second time.
+func planMediaCtx(ctx context.Context, model, image, audio, batch string) (mediaKind, string, error) {
 	if image == "" && audio == "" {
-		return mediaNone, nil
+		return mediaNone, model, nil
 	}
 	if image != "" && audio != "" {
-		return mediaNone, fmt.Errorf("--image and --audio cannot be combined: a run takes one image or one audio clip")
+		return mediaNone, "", fmt.Errorf("--image and --audio cannot be combined: a run takes one image or one audio clip")
 	}
 	name := "--image"
 	if audio != "" {
 		name = "--audio"
 	}
 	if batch != "" {
-		return mediaNone, fmt.Errorf("%s attaches one file to one answer; it cannot be combined with --batch (put media parts in a batch line's own messages through goinfer-serve)", name)
+		return mediaNone, "", fmt.Errorf("%s attaches one file to one answer; it cannot be combined with --batch (put media parts in a batch line's own messages through goinfer-serve)", name)
 	}
 	if model == "" {
-		return mediaNone, fmt.Errorf("%s needs --model <a checkpoint directory with the tower>", name)
+		return mediaNone, "", fmt.Errorf("%s needs --model <a checkpoint directory with the tower>", name)
 	}
-	if fi, err := os.Stat(model); err != nil || !fi.IsDir() {
-		return mediaNone, fmt.Errorf("%s needs --model to be a checkpoint directory (the tower is read from it); %q is not one", name, model)
+	origSpec := model
+	resolved, rerr := modelload.Resolve(ctx, model)
+	if rerr != nil {
+		return mediaNone, "", fmt.Errorf("%s: %w", name, rerr)
+	}
+	model = resolved
+	fi, err := os.Stat(model)
+	if errors.Is(err, os.ErrNotExist) && pull.LooksLikeBareRef(origSpec) {
+		return mediaNone, "", fmt.Errorf("%s: %q does not exist on disk (did you mean hf:%s?)", name, origSpec, origSpec)
+	}
+	if err != nil || !fi.IsDir() {
+		return mediaNone, "", fmt.Errorf("%s needs --model to be a checkpoint directory (the tower is read from it); %q is not one", name, origSpec)
 	}
 	if image != "" && isGlmOcrDir(model) {
-		return mediaGlmOcr, nil
+		return mediaGlmOcr, model, nil
 	}
 	hasImage, hasAudio := towerload.Modalities(model)
 	switch {
 	case image != "" && hasImage:
-		return mediaImage, nil
+		return mediaImage, model, nil
 	case audio != "" && hasAudio:
-		return mediaAudio, nil
+		return mediaAudio, model, nil
 	case image != "":
-		return mediaNone, fmt.Errorf("--image: %q has no vision tower goinfer can load; --image takes a %s checkpoint directory", model, imageFamilies)
+		return mediaNone, "", fmt.Errorf("--image: %q has no vision tower goinfer can load; --image takes a %s checkpoint directory", model, imageFamilies)
 	}
-	return mediaNone, fmt.Errorf("--audio: %q has no audio tower; --audio takes a %s checkpoint directory", model, audioFamilies)
+	return mediaNone, "", fmt.Errorf("--audio: %q has no audio tower; --audio takes a %s checkpoint directory", model, audioFamilies)
 }
 
 // mediaInput is the image or clip a --image or --audio run attaches, read at startup so a missing file fails before the

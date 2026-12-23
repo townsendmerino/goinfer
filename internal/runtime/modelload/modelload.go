@@ -30,12 +30,40 @@ import (
 	"github.com/townsendmerino/goinfer/tokenizer"
 )
 
-// Resolve turns a --model value into a local path: an hf:/demo: reference is fetched (or found in the
-// cache) with progress on stderr; anything else is returned untouched, so no existing path changes
-// meaning.
+// WithAmbientHFToken returns ctx carrying pull.HFToken("", "") when spec resolves through pull (an hf:/demo:
+// reference or curated short name not present as a local path on disk), leaving local-path loads untouched.
+func WithAmbientHFToken(ctx context.Context, spec string) (context.Context, error) {
+	if spec == "" {
+		return ctx, nil
+	}
+	if !pull.IsRef(spec) {
+		if _, err := os.Stat(spec); err == nil {
+			return ctx, nil
+		}
+		if _, isRec := pull.Recommended(spec); !isRec {
+			return ctx, nil
+		}
+	}
+	tok, err := pull.HFToken("", "")
+	if err != nil {
+		return nil, err
+	}
+	return pull.WithHFToken(ctx, tok), nil
+}
+
+// Resolve turns a --model value into a local path: an existing local file or directory is returned untouched first;
+// otherwise an hf:/demo: reference or curated registry short name is fetched (or found in the cache) with progress on
+// stderr, and anything else is returned untouched.
 func Resolve(ctx context.Context, spec string) (string, error) {
 	if !pull.IsRef(spec) {
-		return spec, nil
+		if spec != "" {
+			if _, err := os.Stat(spec); err == nil {
+				return spec, nil
+			}
+		}
+		if _, isRec := pull.Recommended(spec); !isRec {
+			return spec, nil
+		}
 	}
 	path, err := pull.ResolveVerbose(ctx, spec)
 	if err != nil {
@@ -127,6 +155,9 @@ func Load(ctx context.Context, req Request) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	if _, statErr := os.Stat(src); errors.Is(statErr, os.ErrNotExist) && pull.LooksLikeBareRef(req.Spec) {
+		return nil, fmt.Errorf("load model (%s): %w (did you mean hf:%s?)", req.Spec, statErr, req.Spec)
+	}
 	opts := req.Opts
 	// A merged LoRA needs a safetensors base (PEFT targets HF module names). A .gguf used to reach
 	// decoder.Load's own refusal, but with the sidecar default it becomes a .giw first, and a .giw has
@@ -208,10 +239,7 @@ func Load(ctx context.Context, req Request) (*Result, error) {
 		}
 	default:
 		if opts.StreamWeights && isDir(src) {
-			// -stream-weights is a no-op for a safetensors directory; say so rather than leave a
-			// later fit refusal reading as "should have worked".
-			logs.Warnf("note: -stream-weights only applies to a .gguf source; %q is a "+
-				"safetensors directory — see cmd/prequant to build a streamable .giw from it", src)
+			logs.Warnf("note: -stream-weights requires a .giw sidecar; loading %q directly without weight paging", src)
 		}
 	}
 
@@ -300,11 +328,14 @@ func routeFor(src string, opts decoder.Options, directLoad bool) (sourceRoute, e
 	switch {
 	case opts.NativeDense: // Load refuses a source or an option it cannot go with, weight streaming included
 		return routeDirect, nil
-	case gguf && opts.StreamWeights && !mem.QuantPages(cmp.Or(opts.Quant, "f32")):
+	case (gguf || isDir(src)) && opts.StreamWeights && !mem.QuantPages(cmp.Or(opts.Quant, "f32")):
 		return routeDirect, fmt.Errorf("--quant %s cannot stream weights (weight paging reads only int8 and int4 weights); drop -stream-weights", cmp.Or(opts.Quant, "f32"))
 	case opts.StreamWeights:
 		if gguf {
 			return routeStreamSidecar, nil
+		}
+		if dirCanSidecar(src, opts) {
+			return routeDirSidecar, nil
 		}
 		return routeDirect, nil
 	case opts.NativeExperts:
@@ -419,7 +450,21 @@ func Plan(req Request) (Planned, error) {
 		p.Unknown = "the model is a reference (hf:/demo:), which the load resolves over the network: ask with its local path"
 		return p, nil
 	}
-	src, opts := req.Spec, req.Opts
+	if req.Spec != "" {
+		if _, err := os.Stat(req.Spec); errors.Is(err, os.ErrNotExist) {
+			if _, ok := pull.Recommended(req.Spec); ok {
+				if local, lerr := pull.Local(context.Background(), req.Spec); lerr == nil {
+					p.Source, p.LoadPath = local, local
+				} else {
+					p.Unknown = "the model is a registry short name not yet in the cache, which the load resolves over the network: ask with its local path"
+					return p, nil
+				}
+			} else if pull.LooksLikeBareRef(req.Spec) {
+				return p, fmt.Errorf("--model %q does not exist on disk (did you mean hf:%s?)", req.Spec, req.Spec)
+			}
+		}
+	}
+	src, opts := p.Source, req.Opts
 	if opts.LoRA != "" && (strings.HasSuffix(src, ".gguf") || strings.HasSuffix(src, ".giw")) {
 		return p, fmt.Errorf("--lora %s: a LoRA adapter is merged into a safetensors base at load, and %q is not one", opts.LoRA, src)
 	}
@@ -458,6 +503,14 @@ func Plan(req Request) (Planned, error) {
 func isDir(p string) bool {
 	fi, err := os.Stat(p)
 	return err == nil && fi.IsDir()
+}
+
+// dirCanSidecar reports whether src is a safetensors directory whose weights can be written to a .giw sidecar under
+// opts, ignoring opts.StreamWeights so Load can build or open the directory's .giw sidecar and page weights from it.
+func dirCanSidecar(src string, opts decoder.Options) bool {
+	noStream := opts
+	noStream.StreamWeights = false
+	return decoder.DirSidecarApplies(src, noStream)
 }
 
 // activationSafeQuant is the precision and activation group a load should use for src. For a family
