@@ -24,6 +24,11 @@ a re-run needs a stated mechanism.
 - **A cell that cannot run** (a model or reference this machine does not have) is listed as missing, not as passed; the
   maintainer decides whether the rest is enough.
 
+**Added 2026-12-23, before any end-to-end reading on the 1.5B.** The 1.5B's set B references at K = 256 and 900 do not exist, and the
+fit guard refuses to generate them on this machine (f32 weights need 7.8 GiB). Its set A references at K = 256 and 512, made on
+2026-09-26, do exist. Those two cells run under the same criteria and are reported as an additional reading; they do not stand in
+for the registered cells, which stay missing until their references exist.
+
 **Seen before this registration.** A prototype of the same algorithm read closer to float64 than the exact kernel on the 1.5B, and
 it was faster per token in interleaved pairs. The shipped source has been compared with float64 on synthetic inputs only. No
 end-to-end KL of either has been computed.
