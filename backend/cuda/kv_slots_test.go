@@ -16,6 +16,7 @@ import (
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/internal/cost"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
+	"github.com/townsendmerino/goinfer/internal/testgate"
 
 	"cmp"
 	"compress/gzip"
@@ -467,7 +468,7 @@ func TestResolveCtxCapFit_slotsShrinkTheContext(t *testing.T) {
 }
 
 // planOverPriceToleranceBytes is how far Plan's dense figure plus the allocation slack may exceed what the build put on the
-// device before its KV. It was one allocation quantum, and the 1.5B then passed only when it ran alone: the fall in free VRAM
+// device before its KV. It was one allocation quantum, and the 1.5B then passed only when it ran alone: the device reading
 // includes the kernel modules and context state a FIRST load of this process pays (1054 MB for the 1.5B alone, 1040 MB after
 // the suite's earlier tests had loaded them, 14 MB apart), and that cold-start memory hid an over-pricing of about 8 MB (0.8%)
 // that the rest of the suite exposes. Over-pricing is the safe direction (it shrinks the planned context; the 384 MiB margin
@@ -478,12 +479,14 @@ const planOverPriceToleranceBytes = 16 << 20
 
 // TestResidentDenseBytes_matchesCUDADevice pins Plan's dense-weight figure for CUDA
 // (decoder.Model.ResidentDenseWeightBytesFor("cuda")) against what a real build puts on the device before its KV: the
-// fall in free VRAM from before the load to checkKVFits' probe. That fall is the weights plus the build's scratch and
-// kernel modules, so the estimate must not exceed it by more than an allocation quantum per matrix-ish slack, and it
-// must fall short of it by less than the build's context margin (ctxMarginFor), which Plan and checkKVFits both reserve. The
-// test holds the primary context for its readings, so the startup self-test's pool, which serve releases with the fixtures'
-// context, survives here: a warm-up load pays it before the first drop is read. The untied 7B's host-side embedding table must not be priced as device weights
-// (docs/measurements/concurrency-mc1-cuda-2026-09-27.md). GOINFER_HEAVY_TESTS adds the 7B, the one untied model here.
+// growth of this process's device memory (processVRAM) from before the load to checkKVFits' probe. Free VRAM cannot grade
+// it: it is device-wide, and other processes move it inside the window; its fall is logged beside. The growth is the weights
+// plus the build's scratch and kernel modules, so the estimate must not exceed it by more than an allocation quantum per
+// matrix-ish slack, and it must fall short of it by less than the build's context margin (ctxMarginFor), which Plan and
+// checkKVFits both reserve. The test holds the primary context for its readings, so the startup self-test's pool, which serve
+// releases with the fixtures' context, survives here: a warm-up load pays it before the first reading. An untied model's
+// host-side embedding table must not be priced as device weights (docs/measurements/concurrency-mc1-cuda-2026-09-27.md).
+// GOINFER_HEAVY_TESTS adds the 7B.
 func TestResidentDenseBytes_matchesCUDADevice(t *testing.T) {
 	requireCUDADevice(t)
 	home, _ := os.UserHomeDir()
@@ -510,10 +513,19 @@ func TestResidentDenseBytes_matchesCUDADevice(t *testing.T) {
 		}
 		return int64(f)
 	}
-	orig := cudaFreeVRAM
-	t.Cleanup(func() { cudaFreeVRAM = orig })
+	if _, listed, ok := processVRAM(); !ok || !listed {
+		t.Skipf("this process's device memory cannot be read (nvidia-smi ran: %v, listed this process: %v); free VRAM is "+
+			"device-wide and moves with other processes, so it cannot grade Plan's figure", ok, listed)
+	}
+	procNow := func() int64 {
+		n, listed, ok := processVRAM()
+		if !ok || !listed {
+			t.Errorf("this process's device memory could be read at the start and now cannot (nvidia-smi ran: %v, listed this process: %v)", ok, listed)
+		}
+		return n
+	}
 	if w, err := decoder.Load(models[0], decoder.Options{Backend: "cuda", Quant: "int4"}); err == nil {
-		_ = w.Close() // the warm-up: the self-test's pool, before any drop is read
+		_ = w.Close() // the warm-up: the self-test's pool, before any reading is taken
 	}
 	ran := 0
 	for _, p := range models {
@@ -521,13 +533,19 @@ func TestResidentDenseBytes_matchesCUDADevice(t *testing.T) {
 			if _, err := os.Stat(p); err != nil {
 				t.Skipf("no model at %s", p)
 			}
-			var reads []int64 // every probe read in the build: checkKVFits' first, before the KV
-			free0 := realFree()
-			cudaFreeVRAM = func(r *cudaResident) (uint64, error) {
+			// This process's device memory and the card's free VRAM at every probe read in the build: checkKVFits' first, before the KV.
+			type reading struct{ proc, free int64 }
+			var reads []reading
+			var first *cudaResident
+			base := reading{procNow(), realFree()}
+			testgate.SetForTest(t, &cudaFreeVRAM, func(r *cudaResident) (uint64, error) {
 				f, _, err := r.dev.Context().MemInfo()
-				reads = append(reads, int64(f))
+				if first == nil {
+					first = r
+				}
+				reads = append(reads, reading{procNow(), int64(f)})
 				return f, err
-			}
+			})
 			m, err := decoder.Load(p, decoder.Options{Backend: "cuda", Quant: "int4"})
 			if err != nil {
 				t.Fatalf("load: %v", err)
@@ -537,25 +555,29 @@ func TestResidentDenseBytes_matchesCUDADevice(t *testing.T) {
 			if !ok || len(reads) == 0 {
 				t.Skipf("not CUDA-resident: %s", m.ResidentDecline())
 			}
+			if first != res {
+				t.Fatal("the probe was first read by another build than this model's, so the reading is not this model's")
+			}
 			ran++
-			drop := free0 - reads[0]
-			for i, f := range reads[1:] {
+			onDevice := reads[0].proc - base.proc
+			for i, r := range reads[1:] {
 				t.Logf("probe read %d: %.0f MB more on the device than at checkKVFits; the KV pools charge %.0f MB (%d slots at context %d)",
-					i+2, mb(reads[0]-f), mb(kvChargedBytes(res.ctxCap, res.KVSlots(), res.layers)), res.KVSlots(), res.ctxCap)
+					i+2, mb(r.proc-reads[0].proc), mb(kvChargedBytes(res.ctxCap, res.KVSlots(), res.layers)), res.KVSlots(), res.ctxCap)
 			}
 			est, all := m.ResidentDenseWeightBytesFor("cuda"), m.ResidentDenseWeightBytes()
 			// Plan prices the requested bytes; the driver rounds each buffer of a quantum or more up (allocRoundSlack), which the build prices into the plan on its own
 			// (res.allocSlackBytes). The margin is for what neither knows, so the bound below is on Plan + that slack, not on Plan alone: the rounding alone can exceed the whole margin on the 7B.
-			t.Logf("device before KV %.0f MB; Plan's CUDA dense %.0f MB (all dense, host tables included, %.0f MB) + allocation slack %.0f MB; "+
-				"under by %.0f MB (margin %.0f MB)", mb(drop), mb(est), mb(all), mb(res.allocSlackBytes), mb(drop-est-res.allocSlackBytes), mb(res.ctxMargin()))
+			t.Logf("device before KV %.0f MB in this process (free VRAM fell %.0f MB); Plan's CUDA dense %.0f MB (all dense, host tables included, %.0f MB) + allocation slack %.0f MB; "+
+				"under by %.0f MB (margin %.0f MB)", mb(onDevice), mb(base.free-reads[0].free), mb(est), mb(all), mb(res.allocSlackBytes),
+				mb(onDevice-est-res.allocSlackBytes), mb(res.ctxMargin()))
 			est += res.allocSlackBytes
-			if est > drop+planOverPriceToleranceBytes {
+			if est > onDevice+planOverPriceToleranceBytes {
 				t.Errorf("Plan prices %.0f MB of dense weights for CUDA, but the build put only %.0f MB on the device "+
-					"before its KV (tolerance %.0f MB): it counts something CUDA keeps on the host", mb(est), mb(drop), mb(planOverPriceToleranceBytes))
+					"before its KV (tolerance %.0f MB): it counts something CUDA keeps on the host", mb(est), mb(onDevice), mb(planOverPriceToleranceBytes))
 			}
-			if drop-est >= res.ctxMargin() {
+			if onDevice-est >= res.ctxMargin() {
 				t.Errorf("the build put %.0f MB on the device before its KV, %.0f MB more than Plan's %.0f MB: more than "+
-					"the %.0f MB margin reserved for scratch", mb(drop), mb(drop-est), mb(est), mb(res.ctxMargin()))
+					"the %.0f MB margin reserved for scratch", mb(onDevice), mb(onDevice-est), mb(est), mb(res.ctxMargin()))
 			}
 		})
 	}
