@@ -310,6 +310,14 @@ func (b *webgpuBackend) BuildResident(m *decoder.Model) (resident.Forward, bool,
 		}
 		return qr, true, nil
 	}
+	if bs.w.Arch.Inkling2 != nil {
+		ir, err := buildInkling2Resident(bs)
+		if err != nil {
+			bs.rd.release()
+			return nil, false, err
+		}
+		return ir, true, nil
+	}
 	rd := bs.rd
 	fail := func(err error) (resident.Forward, bool, error) { rd.release(); return nil, false, err }
 

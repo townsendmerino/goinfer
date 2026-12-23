@@ -154,8 +154,8 @@ func TestResolveCtxCapFit_shortcuts(t *testing.T) {
 // the CEILING branch (fits outright), which cannot show it either. ExtraResidentBytes forces the INTERIOR branch.
 //
 // Both sides are handed one fixed free figure, so the test needs no device and nothing else on a card can move the budget
-// between the two. What it does not see is the two live probes themselves (liveCtxFree, cudaFreeVRAM), which
-// TestResolveCtxCapFit_slotsShrinkTheContext reads on a device.
+// between the two. What it does not see is the two live probes themselves (liveCtxFree, cudaFreeVRAM): a device load that
+// plans its context reads both, and only ksh6cMarginPriced's opt-in tests hold the planned context to the built one there.
 //
 // Run with and without an ADDITIONAL simulated companion K/V rate (M-22) on that forced interior scenario:
 // resolveCtxCapFit prices the rate against its own candidate (never smaller than what it eventually picks), and the real
