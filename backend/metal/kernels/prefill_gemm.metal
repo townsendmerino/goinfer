@@ -56,28 +56,34 @@ inline void gemm_stage_w(threadgroup half* sa, uint2 wv, float sc, bool wok, ush
     }
 }
 
-// gemm_epilogue_ld stores one 8x8 accumulator into columns [coff, coff+N) of C, whose rows are ldc halves apart; the bias is
-// indexed by the column in C. gemm_epilogue is the whole-width case (ldc = N, coff = 0).
-inline void gemm_epilogue_ld(threadgroup float* myc, simdgroup_float8x8 acc, uint mb, uint nb, uint M, uint N, uint ldc,
-    uint coff, device half* C, device const float* bias, uint mode, ushort lane) {
-    simdgroup_store(acc, myc, 8);
-    simdgroup_barrier(mem_flags::mem_threadgroup);
-    for (ushort e = lane; e < 64; e += 32) {
-        const uint m = mb + e/8, n = nb + e%8;
-        if (m < M && n < N) {
+// frag_at is where this lane's two elements of an 8x8 accumulator lie: row x, columns y and y + 1 (the fragment lane map mc3_frag
+// describes).
+inline ushort2 frag_at(ushort lane) {
+    const ushort qid = lane >> 2;
+    return ushort2((qid & 4) + ((lane >> 1) & 3), (qid & 2)*2 + (lane & 1)*2);
+}
+
+// gemm_epilogue_ld writes one 8x8 accumulator, each lane its own two elements, into columns [coff, coff+N) of C, whose rows are ldc
+// halves apart; the bias is indexed by the column in C. gemm_epilogue is the whole-width case (ldc = N, coff = 0).
+inline void gemm_epilogue_ld(simdgroup_float8x8 acc, uint mb, uint nb, uint M, uint N, uint ldc, uint coff, device half* C,
+    device const float* bias, uint mode, ushort2 fr) {
+    const uint m = mb + fr.x;
+    if (m >= M) return;
+    for (ushort c = 0; c < 2; c++) {
+        const uint n = nb + fr.y + c;
+        if (n < N) {
             const uint o = m*ldc + coff + n;
-            float v = myc[e];
+            float v = acc.thread_elements()[c];
             if (mode == 1u) v += bias[coff + n];          // fused bias (QKV)
             if (mode == 2u) v += float(C[o]);             // residual (o / down)
             C[o] = half(v);
         }
     }
-    simdgroup_barrier(mem_flags::mem_threadgroup);
 }
 
-inline void gemm_epilogue(threadgroup float* myc, simdgroup_float8x8 acc, uint mb, uint nb, uint M, uint N,
-    device half* C, device const float* bias, uint mode, ushort lane) {
-    gemm_epilogue_ld(myc, acc, mb, nb, M, N, N, 0u, C, bias, mode, lane);
+inline void gemm_epilogue(simdgroup_float8x8 acc, uint mb, uint nb, uint M, uint N, device half* C, device const float* bias,
+    uint mode, ushort2 fr) {
+    gemm_epilogue_ld(acc, mb, nb, M, N, N, 0u, C, bias, mode, fr);
 }
 
 kernel void gemm_w4f16_store(device const half* A[[buffer(0)]], device const uint* W[[buffer(1)]],
@@ -88,7 +94,6 @@ kernel void gemm_w4f16_store(device const half* A[[buffer(0)]], device const uin
     ushort sg[[simdgroup_index_in_threadgroup]], ushort lane[[thread_index_in_simdgroup]]) {
     threadgroup half sa[32*72];   // weights:     [feature block 0..7][k block 0..3] of 8x8 [k][feature], padded
     threadgroup half sb[64*32];   // activations: [token block 0..7][k block 0..3] of 8x8 [token][k]
-    threadgroup float cs[4*64];   // per-simdgroup epilogue scratch
 
     const uint n0 = tgp.x*64u, m0 = tgp.y*64u;
     const uint wpr = K/8u, gpr = K/32u;
@@ -138,10 +143,10 @@ kernel void gemm_w4f16_store(device const half* A[[buffer(0)]], device const uin
         }
     }
 
-    threadgroup float* myc = cs + sg*64;
+    const ushort2 at = frag_at(lane);
     for (ushort t = 0; t < 4; t++)
         for (ushort f = 0; f < 4; f++)
-            gemm_epilogue(myc, acc[t*4 + f], m0 + (th*4 + t)*8u, n0 + (fh*4 + f)*8u, M, N, C, bias, mode, lane);
+            gemm_epilogue(acc[t*4 + f], m0 + (th*4 + t)*8u, n0 + (fh*4 + f)*8u, M, N, C, bias, mode, at);
 }
 
 inline float glu_act_f16(float x, uint act); // defined with swiglu_f16, below
@@ -173,7 +178,6 @@ kernel void gemm_swiglu(device const half* A[[buffer(0)]], device const uint* W[
     threadgroup half sab[32*72 + 64*32];
     threadgroup half* sa = sab;          // weights:     [feature block 0..7][k block 0..3] of 8x8 [k][feature], padded
     threadgroup half* sb = sab + 32*72;  // activations: [token block 0..7][k block 0..3] of 8x8 [token][k]
-    threadgroup float cs[4*64];          // per-simdgroup epilogue scratch
     threadgroup half* gu = sab;          // after the K loop: the tile rounded to half, as guF held it: [token][gate 0..31 | up 0..31]
 
     const uint i0 = tgp.x*32u, m0 = tgp.y*64u;
@@ -240,15 +244,11 @@ kernel void gemm_swiglu(device const half* A[[buffer(0)]], device const uint* W[
     }
 
     threadgroup_barrier(mem_flags::mem_threadgroup); // every simdgroup's last MMA has read sa and sb before the tile overwrites them
-    threadgroup float* myc = cs + sg*64;
+    const ushort2 at = frag_at(lane);
     for (ushort t = 0; t < 4; t++)
-        for (ushort f = 0; f < 4; f++) {
-            simdgroup_store(acc[t*4 + f], myc, 8);
-            simdgroup_barrier(mem_flags::mem_threadgroup);
-            for (ushort e = lane; e < 64; e += 32)
-                gu[((th*4 + t)*8 + e/8)*64 + (fh*4 + f)*8 + e%8] = half(myc[e]);
-            simdgroup_barrier(mem_flags::mem_threadgroup);
-        }
+        for (ushort f = 0; f < 4; f++)
+            for (ushort c = 0; c < 2; c++)
+                gu[((th*4 + t)*8 + at.x)*64 + (fh*4 + f)*8 + at.y + c] = half(acc[t*4 + f].thread_elements()[c]);
     threadgroup_barrier(mem_flags::mem_threadgroup);
     for (ushort e = tid; e < 64*32; e += 128) {
         const ushort r = e / 32, j = e % 32;
@@ -283,7 +283,6 @@ kernel void gemm_w4f16_tile(device const half* A[[buffer(0)]], device const uint
     constexpr ushort AT = TM >= 32 ? 128/TM : 4, BPT = 4/AT; // threads per activation row, 8-k blocks each (TM = 16, D-B02: 4 a row, threads 64-127 stage none)
     threadgroup half sa[(TN/8)*4*72];            // weights:     [feature block][k block] of 8x8 [k][feature], padded
     threadgroup half sb[(TM/8)*4*64];            // activations: [token block][k block] of 8x8 [token][k]
-    threadgroup float cs[4*64];                  // per-simdgroup epilogue scratch
 
     const uint n0 = tgp.x*uint(TN), m0 = tgp.y*uint(TM);
     const uint wpr = K/8u, gpr = K/32u;
@@ -360,10 +359,10 @@ kernel void gemm_w4f16_tile(device const half* A[[buffer(0)]], device const uint
         }
     }
 
-    threadgroup float* myc = cs + sg*64;
+    const ushort2 at = frag_at(lane);
     for (ushort t = 0; t < TT; t++)
         for (ushort f = 0; f < TF; f++)
-            gemm_epilogue(myc, acc[t*TF + f], m0 + (th*TT + t)*8u, n0 + (fh*TF + f)*8u, M, N, C, bias, mode, lane);
+            gemm_epilogue(acc[t*TF + f], m0 + (th*TT + t)*8u, n0 + (fh*TF + f)*8u, M, N, C, bias, mode, at);
 }
 template [[host_name("gemm_w4f16_m64n64")]] kernel decltype(gemm_w4f16_tile<64, 64>) gemm_w4f16_tile<64, 64>;
 template [[host_name("gemm_w4f16_m32n64")]] kernel decltype(gemm_w4f16_tile<32, 64>) gemm_w4f16_tile<32, 64>;
@@ -385,22 +384,6 @@ template [[host_name("gemm_w8f16_m16n32")]] kernel decltype(gemm_w4f16_tile<16, 
 // simdgroup_float8x8 from the same f16 operands and the same dequant expression, so the logits are bit-identical
 // (TestPF9_GemmRowMajorBitIdentical). Grids and arguments are the old kernels' own.
 #define GEMM_RM_LD 36
-inline void gemm_epilogue_reg(simdgroup_float8x8 acc, uint mb, uint nb, uint M, uint N,
-    device half* C, device const float* bias, uint mode, ushort fm, ushort fn) {
-    const uint m = mb + fm;
-    if (m >= M) return;
-    for (ushort c = 0; c < 2; c++) {
-        const uint n = nb + fn + c;
-        if (n < N) {
-            const uint o = m*N + n;
-            float v = acc.thread_elements()[c];
-            if (mode == 1u) v += bias[n];
-            if (mode == 2u) v += float(C[o]);
-            C[o] = half(v);
-        }
-    }
-}
-
 kernel void gemm_w4f16_store_rm(device const half* A[[buffer(0)]], device const uint* W[[buffer(1)]],
     device const half* WS[[buffer(2)]], device half* C[[buffer(3)]],
     constant uint& M[[buffer(4)]], constant uint& N[[buffer(5)]], constant uint& K[[buffer(6)]],
@@ -501,12 +484,10 @@ kernel void gemm_w4f16_store_rm(device const half* A[[buffer(0)]], device const 
         }
     }
 
-    const ushort qid = lane >> 2;
-    const ushort fm = (qid & 4) + ((lane >> 1) & 3);
-    const ushort fn = (qid & 2) * 2 + (lane & 1) * 2;
+    const ushort2 at = frag_at(lane);
     for (ushort t = 0; t < 4; t++)
         for (ushort f = 0; f < 4; f++)
-            gemm_epilogue_reg(acc[t*4 + f], m0 + (th*4 + t)*8u, n0 + (fh*4 + f)*8u, M, N, C, bias, mode, fm, fn);
+            gemm_epilogue(acc[t*4 + f], m0 + (th*4 + t)*8u, n0 + (fh*4 + f)*8u, M, N, C, bias, mode, at);
 }
 
 kernel void gemm_w4f16_swiglu_rm(device const half* A[[buffer(0)]], device const uint* W[[buffer(1)]],

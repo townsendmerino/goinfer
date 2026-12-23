@@ -1,0 +1,263 @@
+[
+ {
+  "cell": "decode 0.5B @128",
+  "valid": true,
+  "problems": [],
+  "voids_rerun": [],
+  "native_tok_s_median": 539.8,
+  "webgpu_tok_s_median": 380.4,
+  "fraction": {
+   "median": 0.7044,
+   "min": 0.7028,
+   "max": 0.7059,
+   "n": 4
+  },
+  "decode_paths": [
+   "cuda-resident (int4)",
+   "webgpu:vulkan-resident (int4)"
+  ]
+ },
+ {
+  "cell": "decode 0.5B @2048",
+  "valid": true,
+  "problems": [],
+  "voids_rerun": [],
+  "native_tok_s_median": 461.5,
+  "webgpu_tok_s_median": 324.3,
+  "fraction": {
+   "median": 0.7027,
+   "min": 0.701,
+   "max": 0.7048,
+   "n": 4
+  },
+  "decode_paths": [
+   "cuda-resident (int4)",
+   "webgpu:vulkan-resident (int4)"
+  ]
+ },
+ {
+  "cell": "decode 1.5B @128",
+  "valid": true,
+  "problems": [],
+  "voids_rerun": [],
+  "native_tok_s_median": 266.4,
+  "webgpu_tok_s_median": 206.2,
+  "fraction": {
+   "median": 0.7741,
+   "min": 0.7737,
+   "max": 0.7751,
+   "n": 4
+  },
+  "decode_paths": [
+   "cuda-resident (int4)",
+   "webgpu:vulkan-resident (int4)"
+  ]
+ },
+ {
+  "cell": "decode 1.5B @2048",
+  "valid": true,
+  "problems": [],
+  "voids_rerun": [],
+  "native_tok_s_median": 241.1,
+  "webgpu_tok_s_median": 174.6,
+  "fraction": {
+   "median": 0.7238,
+   "min": 0.7196,
+   "max": 0.7242,
+   "n": 4
+  },
+  "decode_paths": [
+   "cuda-resident (int4)",
+   "webgpu:vulkan-resident (int4)"
+  ]
+ },
+ {
+  "cell": "decode 7B @128",
+  "valid": true,
+  "problems": [],
+  "voids_rerun": [],
+  "native_tok_s_median": 83.1,
+  "webgpu_tok_s_median": 77.8,
+  "fraction": {
+   "median": 0.9374,
+   "min": 0.9362,
+   "max": 0.9386,
+   "n": 4
+  },
+  "decode_paths": [
+   "cuda-resident (int4)",
+   "webgpu:vulkan-resident (int4)"
+  ]
+ },
+ {
+  "cell": "decode 7B @2048",
+  "valid": true,
+  "problems": [],
+  "voids_rerun": [],
+  "native_tok_s_median": 76.8,
+  "webgpu_tok_s_median": 67.3,
+  "fraction": {
+   "median": 0.877,
+   "min": 0.875,
+   "max": 0.8802,
+   "n": 4
+  },
+  "decode_paths": [
+   "cuda-resident (int4)",
+   "webgpu:vulkan-resident (int4)"
+  ]
+ },
+ {
+  "cell": "TTFT 0.5B @1024",
+  "valid": true,
+  "problems": [],
+  "voids_rerun": [],
+  "native_ttft_ms_median": 43.1,
+  "webgpu_ttft_ms_median": 220.1,
+  "fraction": {
+   "median": 0.1965,
+   "min": 0.1944,
+   "max": 0.1982,
+   "n": 4
+  },
+  "prompt_tokens": [
+   1052
+  ],
+  "repeat_over_fresh": [
+   [
+    "native",
+    0.301
+   ],
+   [
+    "webgpu",
+    0.056
+   ],
+   [
+    "webgpu",
+    0.055
+   ],
+   [
+    "native",
+    0.309
+   ],
+   [
+    "native",
+    0.293
+   ],
+   [
+    "webgpu",
+    0.056
+   ],
+   [
+    "webgpu",
+    0.061
+   ],
+   [
+    "native",
+    0.312
+   ]
+  ]
+ },
+ {
+  "cell": "TTFT 1.5B @1024",
+  "valid": true,
+  "problems": [],
+  "voids_rerun": [],
+  "native_ttft_ms_median": 102.9,
+  "webgpu_ttft_ms_median": 535.0,
+  "fraction": {
+   "median": 0.1923,
+   "min": 0.1918,
+   "max": 0.1939,
+   "n": 4
+  },
+  "prompt_tokens": [
+   1052
+  ],
+  "repeat_over_fresh": [
+   [
+    "native",
+    0.156
+   ],
+   [
+    "webgpu",
+    0.03
+   ],
+   [
+    "webgpu",
+    0.031
+   ],
+   [
+    "native",
+    0.166
+   ],
+   [
+    "native",
+    0.143
+   ],
+   [
+    "webgpu",
+    0.03
+   ],
+   [
+    "webgpu",
+    0.029
+   ],
+   [
+    "native",
+    0.153
+   ]
+  ]
+ },
+ {
+  "cell": "TTFT 7B @1024",
+  "valid": true,
+  "problems": [],
+  "voids_rerun": [],
+  "native_ttft_ms_median": 460.9,
+  "webgpu_ttft_ms_median": 1917.8,
+  "fraction": {
+   "median": 0.2403,
+   "min": 0.2398,
+   "max": 0.2411,
+   "n": 4
+  },
+  "prompt_tokens": [
+   1052
+  ],
+  "repeat_over_fresh": [
+   [
+    "native",
+    0.082
+   ],
+   [
+    "webgpu",
+    0.017
+   ],
+   [
+    "webgpu",
+    0.017
+   ],
+   [
+    "native",
+    0.082
+   ],
+   [
+    "native",
+    0.081
+   ],
+   [
+    "webgpu",
+    0.018
+   ],
+   [
+    "webgpu",
+    0.017
+   ],
+   [
+    "native",
+    0.082
+   ]
+  ]
+ }
+]

@@ -1,0 +1,48 @@
+# 09:32:45 0.5B block 0 cuda: load 0.6728515625 avail 59506 MB (settled 0s) fadvise DONTNEED over 0.5 GB of files
+{"model": "0.5B", "block": 0, "arm": "cuda", "ttft_ms_median": 43.77, "repeat_over_fresh": 0.301, "decode_path": "cuda-resident (int4)", "error": null}
+# 09:32:51 0.5B block 0 webgpu: load 0.859375 avail 59433 MB (settled 0s) fadvise DONTNEED over 0.5 GB of files
+{"model": "0.5B", "block": 0, "arm": "webgpu", "ttft_ms_median": 220.79, "repeat_over_fresh": 0.056, "decode_path": "webgpu:vulkan-resident (int4)", "error": null}
+# 09:32:58 0.5B block 1 webgpu: load 0.80126953125 avail 59445 MB (settled 0s) fadvise DONTNEED over 0.5 GB of files
+{"model": "0.5B", "block": 1, "arm": "webgpu", "ttft_ms_median": 221.57, "repeat_over_fresh": 0.055, "decode_path": "webgpu:vulkan-resident (int4)", "error": null}
+# 09:33:05 0.5B block 1 cuda: load 0.8173828125 avail 59386 MB (settled 0s) fadvise DONTNEED over 0.5 GB of files
+{"model": "0.5B", "block": 1, "arm": "cuda", "ttft_ms_median": 43.08, "repeat_over_fresh": 0.309, "decode_path": "cuda-resident (int4)", "error": null}
+# 09:33:11 0.5B block 2 cuda: load 0.83203125 avail 59464 MB (settled 0s) fadvise DONTNEED over 0.5 GB of files
+{"model": "0.5B", "block": 2, "arm": "cuda", "ttft_ms_median": 43.12, "repeat_over_fresh": 0.293, "decode_path": "cuda-resident (int4)", "error": null}
+# 09:33:17 0.5B block 2 webgpu: load 0.99853515625 avail 59430 MB (settled 0s) fadvise DONTNEED over 0.5 GB of files
+{"model": "0.5B", "block": 2, "arm": "webgpu", "ttft_ms_median": 219.42, "repeat_over_fresh": 0.056, "decode_path": "webgpu:vulkan-resident (int4)", "error": null}
+# 09:33:24 0.5B block 3 webgpu: load 0.91845703125 avail 59460 MB (settled 0s) fadvise DONTNEED over 0.5 GB of files
+{"model": "0.5B", "block": 3, "arm": "webgpu", "ttft_ms_median": 219.35, "repeat_over_fresh": 0.061, "decode_path": "webgpu:vulkan-resident (int4)", "error": null}
+# 09:33:31 0.5B block 3 cuda: load 0.8447265625 avail 59411 MB (settled 0s) fadvise DONTNEED over 0.5 GB of files
+{"model": "0.5B", "block": 3, "arm": "cuda", "ttft_ms_median": 43.09, "repeat_over_fresh": 0.312, "decode_path": "cuda-resident (int4)", "error": null}
+# 09:33:37 1.5B block 0 cuda: load 0.78857421875 avail 59424 MB (settled 0s) fadvise DONTNEED over 1.1 GB of files
+{"model": "1.5B", "block": 0, "arm": "cuda", "ttft_ms_median": 102.9, "repeat_over_fresh": 0.156, "decode_path": "cuda-resident (int4)", "error": null}
+# 09:33:44 1.5B block 0 webgpu: load 0.8056640625 avail 59442 MB (settled 0s) fadvise DONTNEED over 1.1 GB of files
+{"model": "1.5B", "block": 0, "arm": "webgpu", "ttft_ms_median": 534.43, "repeat_over_fresh": 0.03, "decode_path": "webgpu:vulkan-resident (int4)", "error": null}
+# 09:33:56 1.5B block 1 webgpu: load 0.75537109375 avail 59450 MB (settled 0s) fadvise DONTNEED over 1.1 GB of files
+{"model": "1.5B", "block": 1, "arm": "webgpu", "ttft_ms_median": 532.91, "repeat_over_fresh": 0.031, "decode_path": "webgpu:vulkan-resident (int4)", "error": null}
+# 09:34:07 1.5B block 1 cuda: load 0.587890625 avail 59469 MB (settled 0s) fadvise DONTNEED over 1.1 GB of files
+{"model": "1.5B", "block": 1, "arm": "cuda", "ttft_ms_median": 103.31, "repeat_over_fresh": 0.166, "decode_path": "cuda-resident (int4)", "error": null}
+# 09:34:15 1.5B block 2 cuda: load 0.701171875 avail 59461 MB (settled 0s) fadvise DONTNEED over 1.1 GB of files
+{"model": "1.5B", "block": 2, "arm": "cuda", "ttft_ms_median": 102.81, "repeat_over_fresh": 0.143, "decode_path": "cuda-resident (int4)", "error": null}
+# 09:34:22 1.5B block 2 webgpu: load 0.66748046875 avail 59416 MB (settled 0s) fadvise DONTNEED over 1.1 GB of files
+{"model": "1.5B", "block": 2, "arm": "webgpu", "ttft_ms_median": 535.48, "repeat_over_fresh": 0.03, "decode_path": "webgpu:vulkan-resident (int4)", "error": null}
+# 09:34:34 1.5B block 3 webgpu: load 0.64501953125 avail 59470 MB (settled 0s) fadvise DONTNEED over 1.1 GB of files
+{"model": "1.5B", "block": 3, "arm": "webgpu", "ttft_ms_median": 535.87, "repeat_over_fresh": 0.029, "decode_path": "webgpu:vulkan-resident (int4)", "error": null}
+# 09:34:45 1.5B block 3 cuda: load 0.54541015625 avail 59480 MB (settled 0s) fadvise DONTNEED over 1.1 GB of files
+{"model": "1.5B", "block": 3, "arm": "cuda", "ttft_ms_median": 102.78, "repeat_over_fresh": 0.153, "decode_path": "cuda-resident (int4)", "error": null}
+# 09:34:53 7B block 0 cuda: load 0.53515625 avail 59430 MB (settled 0s) fadvise DONTNEED over 4.7 GB of files
+{"model": "7B", "block": 0, "arm": "cuda", "ttft_ms_median": 460.77, "repeat_over_fresh": 0.082, "decode_path": "cuda-resident (int4)", "error": null}
+# 09:35:06 7B block 0 webgpu: load 0.828125 avail 59458 MB (settled 0s) fadvise DONTNEED over 4.7 GB of files
+{"model": "7B", "block": 0, "arm": "webgpu", "ttft_ms_median": 1910.78, "repeat_over_fresh": 0.017, "decode_path": "webgpu:vulkan-resident (int4)", "error": null}
+# 09:35:35 7B block 1 webgpu: load 0.701171875 avail 59517 MB (settled 0s) fadvise DONTNEED over 4.7 GB of files
+{"model": "7B", "block": 1, "arm": "webgpu", "ttft_ms_median": 1915.04, "repeat_over_fresh": 0.017, "decode_path": "webgpu:vulkan-resident (int4)", "error": null}
+# 09:36:05 7B block 1 cuda: load 0.68994140625 avail 59509 MB (settled 0s) fadvise DONTNEED over 4.7 GB of files
+{"model": "7B", "block": 1, "arm": "cuda", "ttft_ms_median": 460.95, "repeat_over_fresh": 0.082, "decode_path": "cuda-resident (int4)", "error": null}
+# 09:36:18 7B block 2 cuda: load 0.81396484375 avail 59485 MB (settled 0s) fadvise DONTNEED over 4.7 GB of files
+{"model": "7B", "block": 2, "arm": "cuda", "ttft_ms_median": 460.62, "repeat_over_fresh": 0.081, "decode_path": "cuda-resident (int4)", "error": null}
+# 09:36:31 7B block 2 webgpu: load 0.84326171875 avail 59478 MB (settled 0s) fadvise DONTNEED over 4.7 GB of files
+{"model": "7B", "block": 2, "arm": "webgpu", "ttft_ms_median": 1920.57, "repeat_over_fresh": 0.018, "decode_path": "webgpu:vulkan-resident (int4)", "error": null}
+# 09:37:00 7B block 3 webgpu: load 0.77294921875 avail 59468 MB (settled 0s) fadvise DONTNEED over 4.7 GB of files
+{"model": "7B", "block": 3, "arm": "webgpu", "ttft_ms_median": 1922.7, "repeat_over_fresh": 0.017, "decode_path": "webgpu:vulkan-resident (int4)", "error": null}
+# 09:37:30 7B block 3 cuda: load 0.65380859375 avail 59469 MB (settled 0s) fadvise DONTNEED over 4.7 GB of files
+{"model": "7B", "block": 3, "arm": "cuda", "ttft_ms_median": 461.06, "repeat_over_fresh": 0.082, "decode_path": "cuda-resident (int4)", "error": null}

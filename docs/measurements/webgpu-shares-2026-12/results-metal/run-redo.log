@@ -1,0 +1,31 @@
+started   2026-12-23 10:24:09 PST
+servers   goinfer 0ee39f022
+sha256    ddc4fdf0655bfeb13452376820d677d34d8224b81d1c9ab252db07793ffd6a71  serve-metal-0ee39f022
+sha256    7e774210ac0a5cb45766e949defbd4bb274261119d65b8f42474c28ea950cae2  serve-webgpu-0ee39f022
+harness   goinfer 018cbe74c, clean
+machine   Darwin 25.6.0 arm64, macOS 26.7.3
+gpu       Apple M1 Pro; 14; 
+thermal   Note: No thermal warning level has been recorded;Note: No performance warning level has been recorded;Note: No CPU power status has been recorded;
+steps     decode-1.5B-2048
+state     load 5.82 14.70 13.82 free 85% swap 1276.38 MB power AC Power
+== fit checks 2026-12-23 10:24:09 PST load 5.82 14.70 13.82 free 85% swap 1276.38 MB power AC Power
+fit metal-0.5B: metal-resident (int4) | metal: 2 resident KV slots (Metal's default; 4 asked by default, -kv-sessions N keeps N if memory allows) | KV plan: 2 conversations x 4096 positions (4 asked for; --ctx 4096)
+fit webgpu-0.5B: webgpu:metal-resident (int4) | fit: 4096-token cap needs 0.09 GiB KV (weights 0.33 GiB, budget 6.73 GiB, 6.64 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+fit metal-1.5B: metal-resident (int4) | metal: 2 resident KV slots (Metal's default; 4 asked by default, -kv-sessions N keeps N if memory allows) | KV plan: 2 conversations x 4096 positions (4 asked for; --ctx 4096)
+fit webgpu-1.5B: webgpu:metal-resident (int4) | fit: 4096-token cap needs 0.22 GiB KV (weights 1.12 GiB, budget 5.91 GiB, 5.69 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+== fit checks and probes done 2026-12-23 10:24:36 PST
+=== skip decode-0.5B-128
+=== skip decode-0.5B-2048
+=== skip decode-1.5B-128
+=== settle: load 1.90 (target 2.0) after 181s
+=== 2026-12-23 10:27:37 PST START decode-1.5B-2048 load 1.90 8.30 11.24 free 86% swap 1196.38 MB power AC Power
+=== 2026-12-23 10:35:49 PST END decode-1.5B-2048 rc=0 (492s) load 1.35 3.43 7.43 free 86% swap 1140.38 MB power AC Power
+=== skip ttft
+decode 0.5B @128     VALID  native 281.8  webgpu 68.1  fraction 0.243 (0.204-0.289, 4 pairs)
+decode 0.5B @2048    VALID  native 193.9  webgpu 54.8  fraction 0.283 (0.277-0.287, 4 pairs)
+decode 1.5B @128     VALID  native 129.9  webgpu 36.7  fraction 0.283 (0.282-0.283, 4 pairs)
+decode 1.5B @2048    INVALID  native None  webgpu None  fraction -  problems: ['block 0 webgpu: token gate short', 'block 1 webgpu: token gate short', 'block 2 webgpu: token gate short', 'block 3 webgpu: token gate short']
+TTFT 0.5B @1024      VALID  native 255.5  webgpu 1299.6  fraction 0.197 (0.191-0.204, 4 pairs)
+TTFT 1.5B @1024      VALID  native 875.5  webgpu 3911.9  fraction 0.224 (0.223-0.226, 4 pairs)
+G-WG0: NOT every cell valid
+finished  2026-12-23 10:35:49 PST rc=0 load 1.35 3.43 7.43 free 86% swap 1140.38 MB power AC Power

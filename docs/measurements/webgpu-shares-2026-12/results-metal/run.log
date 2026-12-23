@@ -1,0 +1,55 @@
+started   2026-12-23 09:18:28 PST
+servers   goinfer 0ee39f022
+sha256    ddc4fdf0655bfeb13452376820d677d34d8224b81d1c9ab252db07793ffd6a71  serve-metal-0ee39f022
+sha256    7e774210ac0a5cb45766e949defbd4bb274261119d65b8f42474c28ea950cae2  serve-webgpu-0ee39f022
+harness   goinfer 018cbe74c, clean
+machine   Darwin 25.6.0 arm64, macOS 26.7.3
+gpu       Apple M1 Pro; 14; 
+thermal   Note: No thermal warning level has been recorded;Note: No performance warning level has been recorded;Note: No CPU power status has been recorded;
+steps     all
+state     load 10.08 14.80 11.42 free 84% swap 1383.88 MB power AC Power
+== fit checks 2026-12-23 09:18:29 PST load 10.08 14.80 11.42 free 84% swap 1383.88 MB power AC Power
+fit metal-0.5B: metal-resident (int4) | metal: 2 resident KV slots (Metal's default; 4 asked by default, -kv-sessions N keeps N if memory allows) | KV plan: 2 conversations x 4096 positions (4 asked for; --ctx 4096)
+fit webgpu-0.5B: webgpu:metal-resident (int4) | fit: 4096-token cap needs 0.09 GiB KV (weights 0.33 GiB, budget 6.60 GiB, 6.50 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+fit metal-1.5B: metal-resident (int4) | metal: 2 resident KV slots (Metal's default; 4 asked by default, -kv-sessions N keeps N if memory allows) | KV plan: 2 conversations x 4096 positions (4 asked for; --ctx 4096)
+fit webgpu-1.5B: webgpu:metal-resident (int4) | fit: 4096-token cap needs 0.22 GiB KV (weights 1.12 GiB, budget 6.00 GiB, 5.78 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+== longest-context probes 2026-12-23 09:19:00 PST
+ctxfit metal-0.5B-default: ok | metal-resident (int4) | KV plan: a 32768-position pool for 2 conversations; each is guaranteed 16384, and one can use up to 32768 (4 asked for)
+ctxfit webgpu-0.5B-default: ok | webgpu:metal-resident (int4) | KV plan: 4 conversations x 16384 positions
+ctxfit metal-0.5B-one-32768: ok | metal-resident (int4) | KV plan: 1 conversation x 32768 positions (--ctx 32768)
+ctxfit webgpu-0.5B-one-32768: ok | webgpu:metal-resident (int4) | KV plan: 1 conversation x 16384 positions (--ctx 32768)
+ctxfit metal-1.5B-default: ok | metal-resident (int4) | KV plan: a 32768-position pool for 2 conversations; each is guaranteed 16384, and one can use up to 32768 (4 asked for)
+ctxfit webgpu-1.5B-default: ok | webgpu:metal-resident (int4) | KV plan: 4 conversations x 16384 positions
+ctxfit metal-1.5B-one-32768: ok | metal-resident (int4) | KV plan: 1 conversation x 32768 positions (--ctx 32768)
+ctxfit webgpu-1.5B-one-32768: ok | webgpu:metal-resident (int4) | KV plan: 1 conversation x 16384 positions (--ctx 32768)
+== fit checks and probes done 2026-12-23 09:29:04 PST
+=== settle: load 1.90 (target 2.0) after 211s
+=== 2026-12-23 09:32:35 PST START decode-0.5B-128 load 1.90 8.71 9.80 free 85% swap 944.12 MB power Battery Power
+=== 2026-12-23 09:35:44 PST END decode-0.5B-128 rc=0 (189s) load 1.93 5.61 8.27 free 85% swap 928.12 MB power Battery Power
+=== settle: load 1.93 (target 2.0) after 0s
+=== 2026-12-23 09:35:44 PST START decode-0.5B-2048 load 1.93 5.61 8.27 free 85% swap 928.12 MB power Battery Power
+=== 2026-12-23 09:39:59 PST END decode-0.5B-2048 rc=0 (255s) load 1.44 3.40 6.59 free 85% swap 912.12 MB power Battery Power
+=== settle: load 1.44 (target 2.0) after 0s
+=== 2026-12-23 09:39:59 PST START decode-1.5B-128 load 1.44 3.40 6.59 free 85% swap 912.12 MB power Battery Power
+=== 2026-12-23 09:44:34 PST END decode-1.5B-128 rc=0 (275s) load 0.94 2.20 5.17 free 86% swap 896.12 MB power Battery Power
+=== settle: load 0.94 (target 2.0) after 0s
+=== 2026-12-23 09:44:34 PST START decode-1.5B-2048 load 0.94 2.20 5.17 free 86% swap 896.12 MB power Battery Power
+=== 2026-12-23 09:58:36 PST END decode-1.5B-2048 rc=1 (842s) load 1.92 2.64 3.73 free 86% swap 784.06 MB power AC Power
+FAILED step decode-1.5B-2048 rc=1
+# cell gate (instant): busy 12.4% (cap 10%), waiting (578/600s)
+# cell gate (instant): busy 11.6% (cap 10%), waiting (584/600s)
+# cell gate (instant): busy 10.8% (cap 10%), waiting (589/600s)
+# cell gate (instant): busy 11.1% (cap 10%), waiting (595/600s)
+REFUSED mid-sweep: 10.5% of all CPUs busy (cap 10%) after waiting 601s. Another job is on the box. NOT measuring anyway.
+=== settle: load 1.92 (target 2.0) after 1s
+=== 2026-12-23 09:58:37 PST START ttft load 1.92 2.64 3.73 free 86% swap 784.06 MB power AC Power
+=== 2026-12-23 10:12:12 PST END ttft rc=0 (815s) load 1.97 2.07 2.69 free 85% swap 784.06 MB power AC Power
+decode 0.5B @128     VALID  native 281.8  webgpu 68.1  fraction 0.243 (0.204-0.289, 4 pairs)
+decode 0.5B @2048    VALID  native 193.9  webgpu 54.8  fraction 0.283 (0.277-0.287, 4 pairs)
+decode 1.5B @128     VALID  native 129.9  webgpu 36.7  fraction 0.283 (0.282-0.283, 4 pairs)
+decode 1.5B @2048    INVALID  native None  webgpu None  fraction -  problems: ['block 0 webgpu: token gate short', 'block 1 webgpu: token gate short', 'block 2 webgpu: token gate short']
+TTFT 0.5B @1024      VALID  native 255.5  webgpu 1299.6  fraction 0.197 (0.191-0.204, 4 pairs)
+TTFT 1.5B @1024      VALID  native 875.5  webgpu 3911.9  fraction 0.224 (0.223-0.226, 4 pairs)
+G-WG0: NOT every cell valid
+finished  2026-12-23 10:12:12 PST rc=1 load 1.97 2.07 2.69 free 86% swap 784.06 MB power AC Power
+exit status 1
