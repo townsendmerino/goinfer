@@ -38,18 +38,17 @@ type q4kSeg struct {
 // build.
 var q4kNativeOffForTest bool
 
-// q4kPartKind is the kind a q4k-lane part uploads as: its own kind for Q4_K, Q8_0, NVFP4, or MXFP4, the file's Q5_K or Q6_K
-// when kq serves it (the part is then an int8 copy of it), else int8.
+// q4kPartKind is the kind a q4k-lane part uploads as: its own kind for Q4_K, Q8_0, or any Metal native low-bit GGML
+// kind, the file's Q5_K or Q6_K when kq serves it (the part is then an int8 copy of it), else int8.
 func q4kPartKind(kq *decoder.KQuantReader, w *linalg.WeightMat) string {
 	switch w.Kind() {
 	case linalg.KindQ4K:
 		return "q4k"
 	case linalg.KindQ8_0:
 		return "q8_0"
-	case linalg.KindNVFP4:
-		return "nvfp4"
-	case linalg.KindMXFP4:
-		return "mxfp4"
+	}
+	if hasMetalNativeKernel(w.Kind()) {
+		return string(w.Kind())
 	}
 	if k := kq.Kind(w); k != "" && !q4kNativeOffForTest {
 		return k
@@ -156,7 +155,7 @@ func q4kLaneProjOn(line string, d *Device, a *weightAlias, kq *decoder.KQuantRea
 				continue
 			}
 		}
-		if (kind == "nvfp4" || kind == "mxfp4") && a != nil {
+		if isNativeDenseSegKind(kind) && a != nil {
 			if buf, ok := a.concatGGMLRawOn(line, d, group); ok {
 				rows := 0
 				for _, w := range group {
@@ -277,24 +276,6 @@ func q4kLaneBufOn(line string, d *Device, a *weightAlias, kq *decoder.KQuantRead
 			off += len(raw)
 		}
 		return buf, Buffer{}
-	case "nvfp4", "mxfp4":
-		n := 0
-		for _, w := range wms {
-			k, raw, _, ok := w.GGML()
-			if !ok || string(k) != kind {
-				panic(fmt.Sprintf("metal: q4k lane: a fused group mixes %s with %q", kind, w.Kind()))
-			}
-			n += len(raw)
-		}
-		a.addCopy(int64(n))
-		buf := gpu.NewBufferLenOfOn[int8](d, line, n)
-		off := 0
-		for _, w := range wms {
-			_, raw, _, _ := w.GGML()
-			mustUpload(buf.At(off), raw)
-			off += len(raw)
-		}
-		return buf, Buffer{}
 	case "q5k", "q6k":
 		bb := map[string]int{"q5k": 176, "q6k": 210}[kind]
 		n := 0
@@ -320,6 +301,25 @@ func q4kLaneBufOn(line string, d *Device, a *weightAlias, kq *decoder.KQuantRead
 				panic(err)
 			}
 			row0 += w.Rows()
+		}
+		return buf, Buffer{}
+	}
+	if isNativeDenseSegKind(kind) {
+		n := 0
+		for _, w := range wms {
+			k, raw, _, ok := w.GGML()
+			if !ok || string(k) != kind {
+				panic(fmt.Sprintf("metal: q4k lane: a fused group mixes %s with %q", kind, w.Kind()))
+			}
+			n += len(raw)
+		}
+		a.addCopy(int64(n))
+		buf := gpu.NewBufferLenOfOn[int8](d, line, n)
+		off := 0
+		for _, w := range wms {
+			_, raw, _, _ := w.GGML()
+			mustUpload(buf.At(off), raw)
+			off += len(raw)
 		}
 		return buf, Buffer{}
 	}

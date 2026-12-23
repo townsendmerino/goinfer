@@ -447,11 +447,11 @@ func setupQ4KLaneResident(t *testing.T, d *Device, bindFP4 bool) *resident {
 	return r
 }
 
-// initSegUniforms populates uN (and uScale for nvfp4/mxfp4) on each segment in segs.
+// initSegUniforms populates uN (and uScale for native low-bit kinds) on each segment in segs.
 func initSegUniforms(d *Device, segs []q4kSeg) {
 	for i := range segs {
 		segs[i].uN = NewBufferU32On(gpu.UnlinedLine, d, uint32(segs[i].rows))
-		if segs[i].kind == "nvfp4" || segs[i].kind == "mxfp4" {
+		if isNativeDenseSegKind(segs[i].kind) {
 			segs[i].uScale = NewBufferFloatsOn(gpu.UnlinedLine, d, []float32{segs[i].outScale})
 		}
 	}
@@ -768,8 +768,8 @@ func TestQ4KLane_NVFP4_MXFP4_aliasAndDispatch(t *testing.T) {
 	if a.copyB != int64(len(heapMXRaw)) {
 		t.Fatalf("heap MXFP4 copyB=%d, want %d", a.copyB, len(heapMXRaw))
 	}
-	if sum := a.summary(); !strings.Contains(sum, "native-fp4 (") {
-		t.Errorf("alias summary missing native-fp4 section: %q", sum)
+	if sum := a.summary(); !strings.Contains(sum, "native-dense (") {
+		t.Errorf("alias summary missing native-dense section: %q", sum)
 	}
 
 	// Dispatch all 4 segments through r.q4kGemv (plain, residual, bias) and check against CPU linalg.WrapGGML.
@@ -1003,16 +1003,45 @@ func writeNativeDenseTestGGUF(t *testing.T, arch string, layerKinds []string, wi
 				raw[b] = byte(118 + rng.IntN(4))
 			}
 			ts = append(ts, rawT{base + ".weight", []uint64{uint64(in), uint64(out)}, 39, raw})
-		case "iq2_s":
-			rb, _ := linalg.GGMLRowBytes(linalg.KindIQ2S, in)
+		case "iq2_s", "iq1_m", "iq3_xxs", "iq3_s", "iq4_nl", "iq4_xs", "q2_0", "iq1_s", "iq2_xxs", "iq2_xs":
+			ggufType := map[string]struct {
+				kind   linalg.Kind
+				typ    uint32
+				bbytes int
+			}{
+				"q2_0":    {linalg.KindQ2_0, 42, 18},
+				"iq1_s":   {linalg.KindIQ1S, 19, 50},
+				"iq1_m":   {linalg.KindIQ1M, 29, 56},
+				"iq2_xxs": {linalg.KindIQ2XXS, 16, 66},
+				"iq2_xs":  {linalg.KindIQ2XS, 17, 74},
+				"iq2_s":   {linalg.KindIQ2S, 22, 82},
+				"iq3_xxs": {linalg.KindIQ3XXS, 18, 98},
+				"iq3_s":   {linalg.KindIQ3S, 21, 110},
+				"iq4_nl":  {linalg.KindIQ4NL, 20, 18},
+				"iq4_xs":  {linalg.KindIQ4XS, 23, 136},
+			}[kind]
+			rb, _ := linalg.GGMLRowBytes(ggufType.kind, in)
 			raw := make([]byte, out*rb)
 			for i := range raw {
 				raw[i] = byte(rng.Uint32())
 			}
-			for b := 0; b < len(raw); b += 82 {
-				binary.LittleEndian.PutUint16(raw[b:], []uint16{0x1800, 0x1C00, 0x2000}[rng.IntN(3)])
+			for b := 0; b < len(raw); b += ggufType.bbytes {
+				switch kind {
+				case "iq1_m":
+					d := []uint16{0x1800, 0x1C00, 0x2000}[rng.IntN(3)]
+					raw[b+49] = (raw[b+49] & 0x0F) | byte((d&0x000F)<<4)
+					raw[b+51] = (raw[b+51] & 0x0F) | byte(d&0x00F0)
+					raw[b+53] = (raw[b+53] & 0x0F) | byte((d>>4)&0x00F0)
+					raw[b+55] = (raw[b+55] & 0x0F) | byte((d>>8)&0x00F0)
+				case "iq4_nl":
+					binary.LittleEndian.PutUint16(raw[b:], []uint16{0x1000, 0x1400, 0x1800}[rng.IntN(3)])
+				case "iq3_xxs":
+					binary.LittleEndian.PutUint16(raw[b:], []uint16{0x0C00, 0x1000, 0x1400}[rng.IntN(3)])
+				default:
+					binary.LittleEndian.PutUint16(raw[b:], []uint16{0x1800, 0x1C00, 0x2000}[rng.IntN(3)])
+				}
 			}
-			ts = append(ts, rawT{base + ".weight", []uint64{uint64(in), uint64(out)}, 22, raw})
+			ts = append(ts, rawT{base + ".weight", []uint64{uint64(in), uint64(out)}, ggufType.typ, raw})
 		case "f32":
 			ts = append(ts, f32T(base+".weight", small, uint64(in), uint64(out)))
 		default:
@@ -1068,9 +1097,10 @@ func writeNativeDenseTestGGUF(t *testing.T, arch string, layerKinds []string, wi
 }
 
 // TestNativeDense_metalEndToEnd verifies Options.NativeDense end-to-end on Apple Silicon Metal:
-// NVFP4 (with non-unit scalar .scale) and MXFP4 dense GGUFs admit as metal-resident, alias blocks zero-copy,
-// match CPU NativeDense logits (cos >= 0.99999, exact argmax) and multi-token greedy generation; unsupported
-// native kinds (IQ2_S) cleanly decline to CPU with matching output and no panic.
+// all native low-bit dense GGUFs (NVFP4 with scalar .scale, MXFP4, IQ2_S, and GSQ-RCO IQ1_M/IQ3_*/IQ4_* including
+// mixed-precision layers) admit as metal-resident, alias blocks zero-copy, match CPU NativeDense logits
+// (cos >= 0.99999, exact argmax) and multi-token greedy generation; mixed native+f32 under -quant int4 declines
+// cleanly to CPU with matching output and no panic.
 func TestNativeDense_metalEndToEnd(t *testing.T) {
 	if _, err := CreateSystemDefaultDevice(); err != nil {
 		t.Skipf("no metal device: %v", err)
@@ -1122,6 +1152,13 @@ func TestNativeDense_metalEndToEnd(t *testing.T) {
 		{"llama_mxfp4_int8int8", "llama", []string{"mxfp4"}, false, "int8int8", "metal"},
 		{"qwen3_mxfp4_auto_int8int8", "qwen3", []string{"mxfp4"}, false, "int8int8", "auto"},
 		{"llama_nvfp4_scaled_int4", "llama", []string{"nvfp4"}, true, "int4", "metal"},
+		{"qwen3_iq2_s_int8int8", "qwen3", []string{"iq2_s"}, false, "int8int8", "metal"},
+		{"llama_iq4_xs_int8int8", "llama", []string{"iq4_xs"}, false, "int8int8", "metal"},
+		{"llama_iq4_nl_int8int8", "llama", []string{"iq4_nl"}, false, "int8int8", "metal"},
+		{"qwen3_iq3_s_int8int8", "qwen3", []string{"iq3_s"}, false, "int8int8", "metal"},
+		{"llama_iq3_xxs_int8int8", "llama", []string{"iq3_xxs"}, false, "int8int8", "metal"},
+		{"llama_iq1_m_int8int8", "llama", []string{"iq1_m"}, false, "int8int8", "metal"},
+		{"llama_mixed_gsq_rco_nvfp4", "llama", []string{"nvfp4", "iq4_xs", "iq3_s", "q2_0"}, true, "int8int8", "metal"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := writeNativeDenseTestGGUF(t, tc.arch, tc.kinds, tc.withScales)
@@ -1227,8 +1264,8 @@ func TestNativeDense_metalEndToEnd(t *testing.T) {
 		})
 	}
 
-	// Unsupported native dense kind (IQ2_S, alone or mixed with NVFP4) must cleanly decline Metal resident to CPU
-	// without panicking and produce matching CPU output.
+	// Mixed native+f32 under -quant int4 (where non-native projections quantize to int4 rather than int8) must
+	// cleanly decline Metal resident to CPU without panicking and produce matching CPU output.
 	for _, tc := range []struct {
 		name  string
 		arch  string
@@ -1236,8 +1273,6 @@ func TestNativeDense_metalEndToEnd(t *testing.T) {
 		quant string
 		want  string
 	}{
-		{"all_iq2_s", "qwen3", []string{"iq2_s"}, "int8int8", "iq2_s"},
-		{"mixed_nvfp4_iq2_s", "llama", []string{"nvfp4", "iq2_s"}, "int8int8", "iq2_s"},
 		{"mixed_nvfp4_f32_under_int4", "llama", []string{"nvfp4", "f32"}, "int4", "int8int8"},
 	} {
 		t.Run("decline_"+tc.name, func(t *testing.T) {
