@@ -588,15 +588,13 @@ func (c *Context) run(aBuf, bBuf *wgpu.Buffer, M, K, N int) ([]float32, error) {
 	c.queue.Submit(cmd)
 
 	// Map the staging buffer and block until the GPU work + map complete.
-	mapStatus := wgpu.MapAsyncStatus(0)
-	if err := stage.TryMapAsync(wgpu.MapModeRead, 0, dstSize, func(s wgpu.MapAsyncStatus) {
-		mapStatus = s
-	}); err != nil {
+	mapped, err := requestMap(stage, dstSize)
+	if err != nil {
 		return nil, fmt.Errorf("gpu: map async: %w", err)
 	}
 	c.device.Poll(true, nil) // wait=true: flush queue + fire map callback
-	if mapStatus != wgpu.MapAsyncStatusSuccess {
-		return nil, fmt.Errorf("gpu: staging map failed: %v", mapStatus)
+	if err := mapped.wait(); err != nil {
+		return nil, fmt.Errorf("gpu: staging map failed: %w", err)
 	}
 
 	raw := stage.GetMappedRange(0, uint(dstSize))

@@ -320,13 +320,13 @@ func (c *Context) Readback(db *DeviceBuffer) ([]float32, error) {
 	}
 	defer cmd.Release()
 	c.queue.Submit(cmd)
-	status := wgpu.MapAsyncStatus(0)
-	if err := stage.TryMapAsync(wgpu.MapModeRead, 0, size, func(s wgpu.MapAsyncStatus) { status = s }); err != nil {
+	mapped, err := requestMap(stage, size)
+	if err != nil {
 		return nil, fmt.Errorf("gpu: Readback map: %w", err)
 	}
 	c.device.Poll(true, nil) // the one sync
-	if status != wgpu.MapAsyncStatusSuccess {
-		return nil, fmt.Errorf("gpu: Readback map failed: %v", status)
+	if err := mapped.wait(); err != nil {
+		return nil, fmt.Errorf("gpu: Readback map failed: %w", err)
 	}
 	out := make([]float32, db.n)
 	copy(out, wgpu.FromBytes[float32](stage.GetMappedRange(0, uint(size))))

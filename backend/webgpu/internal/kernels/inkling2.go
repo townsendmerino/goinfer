@@ -758,13 +758,13 @@ func (r *Inkling2Runner) encodeFinalAndReadback(p *ink2Pass) ([]float32, error) 
 	if err := p.flush(); err != nil {
 		return nil, err
 	}
-	st := wgpu.MapAsyncStatus(0)
-	if err := r.logitsRB.TryMapAsync(wgpu.MapModeRead, 0, nBytes, func(s wgpu.MapAsyncStatus) { st = s }); err != nil {
+	mapped, err := requestMap(r.logitsRB, nBytes)
+	if err != nil {
 		return nil, fmt.Errorf("gpu(inkling2): readback MapAsync: %w", err)
 	}
 	r.c.device.Poll(true, nil)
-	if st != wgpu.MapAsyncStatusSuccess {
-		return nil, fmt.Errorf("gpu(inkling2): readback MapAsync status %v", st)
+	if err := mapped.wait(); err != nil {
+		return nil, fmt.Errorf("gpu(inkling2): readback MapAsync: %w", err)
 	}
 	raw := r.logitsRB.GetMappedRange(0, uint(nBytes))
 	out := make([]float32, m.Vocab)

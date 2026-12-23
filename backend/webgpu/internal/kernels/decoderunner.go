@@ -547,11 +547,13 @@ func (r *DecodeRunner) ReadMambaCap(projN, convN, dInner int) (proj, conv, y, ga
 		}
 		r.c.queue.Submit(cmd)
 		cmd.Release()
-		st := wgpu.MapAsyncStatus(0)
-		stag.TryMapAsync(wgpu.MapModeRead, 0, uint64(n*4), func(s wgpu.MapAsyncStatus) { st = s })
+		mapped, err := requestMap(stag, uint64(n*4))
+		if err != nil {
+			return nil, fmt.Errorf("gpu: ReadMambaCap: buffer map: %w", err)
+		}
 		r.c.device.Poll(true, nil)
-		if st != wgpu.MapAsyncStatusSuccess {
-			return nil, fmt.Errorf("gpu: ReadMambaCap: buffer map failed (status %v)", st)
+		if err := mapped.wait(); err != nil {
+			return nil, fmt.Errorf("gpu: ReadMambaCap: buffer map failed: %w", err)
 		}
 		out := make([]float32, n)
 		copy(out, wgpu.FromBytes[float32](stag.GetMappedRange(0, uint(n*4))))
@@ -604,13 +606,13 @@ func (r *DecodeRunner) ReadCapture() (ctx, attn, mlp [][]float32, err error) {
 		}
 		defer cmd.Release()
 		r.c.queue.Submit(cmd)
-		st := wgpu.MapAsyncStatus(0)
-		if e := stag.TryMapAsync(wgpu.MapModeRead, 0, uint64(n*4), func(s wgpu.MapAsyncStatus) { st = s }); e != nil {
+		mapped, e := requestMap(stag, uint64(n*4))
+		if e != nil {
 			return nil, e
 		}
 		r.c.device.Poll(true, nil)
-		if st != wgpu.MapAsyncStatusSuccess {
-			return nil, fmt.Errorf("gpu: ReadCapture: buffer map failed (status %v)", st)
+		if err := mapped.wait(); err != nil {
+			return nil, fmt.Errorf("gpu: ReadCapture: buffer map failed: %w", err)
 		}
 		out := make([]float32, n)
 		copy(out, wgpu.FromBytes[float32](stag.GetMappedRange(0, uint(n*4))))
@@ -743,8 +745,8 @@ func (r *DecodeRunner) Run(x []float32, pos, ropePos int) ([]float32, error) {
 	if r.Cost != nil {
 		r.countSteps(r.Cost, r.CostPhase, r.live())
 	}
-	st := wgpu.MapAsyncStatus(0)
-	if err := r.stag.TryMapAsync(wgpu.MapModeRead, 0, uint64(r.vocab*4), func(s wgpu.MapAsyncStatus) { st = s }); err != nil {
+	mapped, err := requestMap(r.stag, uint64(r.vocab*4))
+	if err != nil {
 		return nil, err
 	}
 	// KS-E3: the next token's buffer is recorded while the GPU runs this one, after the staging map is requested; the next
@@ -760,8 +762,8 @@ func (r *DecodeRunner) Run(x []float32, pos, ropePos int) ([]float32, error) {
 	}
 	c.wait()
 	r.TSync = time.Since(ts) - r.TEncodeAhead
-	if st != wgpu.MapAsyncStatusSuccess {
-		return nil, fmt.Errorf("gpu: DecodeRunner map failed: %v", st)
+	if err := mapped.wait(); err != nil {
+		return nil, fmt.Errorf("gpu: DecodeRunner map failed: %w", err)
 	}
 	copy(r.logitsHost, wgpu.FromBytes[float32](r.stag.GetMappedRange(0, uint(r.vocab*4))))
 	r.stag.TryUnmap()
@@ -815,23 +817,28 @@ func RunBatch(c *Context, runners []*DecodeRunner, xs [][]float32, startPos int)
 			runners[i].countSteps(k, runners[0].CostPhase, runners[i].live())
 		}
 	}
-	sts := make([]wgpu.MapAsyncStatus, n)
+	maps := make([]mapRead, 0, n)
 	var mapErr error
 	for i := range n {
-		sts[i] = wgpu.MapAsyncStatus(0)
-		if err := runners[i].stag.TryMapAsync(wgpu.MapModeRead, 0, uint64(runners[i].vocab*4), func(s wgpu.MapAsyncStatus) { sts[i] = s }); err != nil {
+		m, err := requestMap(runners[i].stag, uint64(runners[i].vocab*4))
+		if err != nil {
 			mapErr = fmt.Errorf("gpu: runBatch row %d MapAsync: %w", i, err)
-			break // later rows are not requested; the ones already requested settle on the Poll below
+			break // later rows are not requested; the ones already requested settle below
 		}
+		maps = append(maps, m)
 	}
-	c.wait() // one sync settles every requested map (success or not)
+	c.wait() // one sync for every requested map (success or not)
+	settled := make([]error, len(maps))
+	for i, m := range maps {
+		settled[i] = m.wait()
+	}
 	// runners[i].stag is a PERSISTENT per-runner buffer. Returning while any stag is still mapped leaves it mapped forever, and
 	// every future MapAsync on it fails, poisoning the runner for the process lifetime. consumed[i] marks rows the readback
 	// already Unmapped; this deferred sweep Unmaps any that mapped but were not consumed, on ALL return paths.
 	consumed := make([]bool, n)
 	defer func() {
-		for i := range n {
-			if sts[i] == wgpu.MapAsyncStatusSuccess && !consumed[i] {
+		for i := range maps {
+			if settled[i] == nil && !consumed[i] {
 				runners[i].stag.TryUnmap()
 			}
 		}
@@ -841,8 +848,8 @@ func RunBatch(c *Context, runners []*DecodeRunner, xs [][]float32, startPos int)
 	}
 	out := make([][]float32, n)
 	for i := range n {
-		if sts[i] != wgpu.MapAsyncStatusSuccess {
-			return nil, fmt.Errorf("gpu: runBatch row %d map failed: %v", i, sts[i])
+		if settled[i] != nil {
+			return nil, fmt.Errorf("gpu: runBatch row %d map failed: %w", i, settled[i])
 		}
 		row := make([]float32, runners[i].vocab)
 		copy(row, wgpu.FromBytes[float32](runners[i].stag.GetMappedRange(0, uint(runners[i].vocab*4))))

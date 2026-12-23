@@ -162,18 +162,17 @@ func (fe *fusedEnc) readRows(logits []*wgpu.Buffer, vocab int) ([][]float32, err
 	defer cmd.Release()
 	c.queue.Submit(cmd) // the FINAL submit — everything since the last flushPasses, plus the readback copies
 
-	statuses := make([]wgpu.MapAsyncStatus, M)
+	maps := make([]mapRead, M)
 	for r := range stag {
-		idx := r
-		if err := stag[r].TryMapAsync(wgpu.MapModeRead, 0, uint64(vocab*4), func(s wgpu.MapAsyncStatus) { statuses[idx] = s }); err != nil {
+		if maps[r], err = requestMap(stag[r], uint64(vocab*4)); err != nil {
 			return nil, err
 		}
 	}
 	c.device.Poll(true, nil) // the ONE fence for all M rows
 	out := make([][]float32, M)
 	for r := range stag {
-		if statuses[r] != wgpu.MapAsyncStatusSuccess {
-			return nil, fmt.Errorf("gpu: DecodeTokenFusedBatched map[%d] failed: %v", r, statuses[r])
+		if err := maps[r].wait(); err != nil {
+			return nil, fmt.Errorf("gpu: DecodeTokenFusedBatched map[%d] failed: %w", r, err)
 		}
 		row := make([]float32, vocab)
 		copy(row, wgpu.FromBytes[float32](stag[r].GetMappedRange(0, uint(vocab*4))))

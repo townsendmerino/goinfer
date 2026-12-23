@@ -128,13 +128,13 @@ func (s *gumbelState) Sample(c *Context, pre func(*wgpu.ComputePassEncoder) int,
 	}
 	defer cmd.Release()
 	c.submit(cmd, n)
-	st := wgpu.MapAsyncStatus(0)
-	if err := s.outStag.TryMapAsync(wgpu.MapModeRead, 0, 4, func(m wgpu.MapAsyncStatus) { st = m }); err != nil {
+	mapped, err := requestMap(s.outStag, 4)
+	if err != nil {
 		return 0, err
 	}
 	c.wait()
-	if st != wgpu.MapAsyncStatusSuccess {
-		return 0, fmt.Errorf("gpu: gumbel sample map failed: %v", st)
+	if err := mapped.wait(); err != nil {
+		return 0, fmt.Errorf("gpu: gumbel sample map failed: %w", err)
 	}
 	id := int(wgpu.FromBytes[int32](s.outStag.GetMappedRange(0, 4))[0])
 	s.outStag.TryUnmap()
@@ -195,13 +195,13 @@ func (r *DecodeRunner) argmaxOfLastLogits() (int, error) {
 	}
 	defer cmd.Release()
 	c.submit(cmd, 0)
-	st := wgpu.MapAsyncStatus(0)
-	if err := r.stag.TryMapAsync(wgpu.MapModeRead, 0, uint64(r.vocab*4), func(m wgpu.MapAsyncStatus) { st = m }); err != nil {
+	mapped, err := requestMap(r.stag, uint64(r.vocab*4))
+	if err != nil {
 		return 0, err
 	}
 	c.wait()
-	if st != wgpu.MapAsyncStatusSuccess {
-		return 0, fmt.Errorf("gpu: argmax fallback map failed: %v", st)
+	if err := mapped.wait(); err != nil {
+		return 0, fmt.Errorf("gpu: argmax fallback map failed: %w", err)
 	}
 	row := wgpu.FromBytes[float32](r.stag.GetMappedRange(0, uint(r.vocab*4)))
 	best, bi := float32(math.Inf(-1)), 0
