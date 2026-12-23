@@ -75,11 +75,11 @@ By prompt length, not graded: −0.49 points on the short prompts and −0.98 on
 pilots failed again on both: −6.25 points on Vulkan and −6.64 on Metal. Per-position data:
 `raw/positions-shipped-vulkan.jsonl.gz`, `raw/positions-shipped-metal.jsonl.gz`.
 
-**Image turns.** On Vulkan an image turn's prefill runs on the device and takes the same sums, so its own gate was repeated:
+**Image turns.** On Vulkan a Qwen-VL image turn's prefill runs on the device and takes the same sums, so its own gate was repeated:
 Qwen2.5-VL 3B at int4, 49 prompts, 1,568 positions, prompt-set hash
 `7dc0e317583ac499c35715f812e00f28cfd076ed5b7dfc85a47c28a027a96bcd`. It passed. Agreement was 92.92% against 92.35% for the CPU's image
 prefill, +0.57 points (bound −0.23); the mean KL ratio was 0.993 (bound 1.089) and hard flips 55 against 58. Per-position data:
-`raw/positions-image-vulkan.jsonl.gz`. On Metal an image turn's prefill runs on the CPU, so it is unchanged.
+`raw/positions-image-vulkan.jsonl.gz`. On Metal that prefill runs on the CPU, so it is unchanged.
 
 **A prefilled row is no longer a decoded row's bits.** The resident reports the batched pass as its own kernel class, as Metal's and
 CUDA's residents do, so a cached prefix is shared only with a prompt that would have written the same rows. Batched prefill against the
