@@ -34,3 +34,9 @@ default there. Any bar missed: it stays off there, and the kernel is not gated a
 The kernel now cuts a pass of fewer than 128 rows into blocks of 4 or 8 rows, so that a short pass keeps more of the GPU busy. Every
 block size gives the same bits as 16 rows (`TestAttnRowBlock_cutInvariant`, on both adapters), so the graded output is unchanged and
 the runs go on.
+
+**Image turns, registered before any reading.** On Vulkan an image turn's prefill runs on the device and takes the same attention, so its
+own gate (`TestS12MRoPEFidelity`) is repeated on the RTX 2070 SUPER in its `gate` mode, 49 prompts, with that test's rule as it
+stands: agreement at most 2 points lower, KL at most 10% higher, one-sided alpha 0.05, hard flips under the pooled bound. The arms are
+the CPU's int4 image prefill uploaded, and the device's. If it fails, block attention is not the default on NVIDIA until an image turn can
+keep the per-row kernel.
