@@ -3,6 +3,7 @@
 package metal
 
 import (
+	"cmp"
 	"context"
 	"encoding/binary"
 	"encoding/json"
@@ -376,12 +377,13 @@ func TestLoRAPrefillMetal_eachProjectionMatchesCPU(t *testing.T) {
 
 // TestLoRAPrefillMetal_cutsAndTailsMatchCold: with an adapter bound the pass gives the same bits however the prompt is cut, so
 // PrefillTailExact and the block split hold for it as they do without one. The fixture's head width takes the steel attention, so
-// the last layer runs only its last block of rows (lastBlock).
+// the last layer runs only its last block of rows (lastBlock). The deltas are small enough that no cut nears the f16 residual's
+// range, where the pass declines.
 func TestLoRAPrefillMetal_cutsAndTailsMatchCold(t *testing.T) {
 	m, a := loadMetalForLoRA(t, mc3ChainFixture)
 	r := a.r
 	g := r.prefillGeom()
-	dir := buildTinyLoRAFixture(t, tinyLoRA{hidden: r.H, qDim: r.nH * g.hd, kvDim: g.kvDim, inter: r.I, layers: r.nL, rank: 6})
+	dir := buildTinyLoRAFixture(t, tinyLoRA{hidden: r.H, qDim: r.nH * g.hd, kvDim: g.kvDim, inter: r.I, layers: r.nL, rank: 6, gain: 0.05})
 	if err := m.LoadAdapter("a", dir); err != nil {
 		t.Fatal(err)
 	}
@@ -431,8 +433,8 @@ func TestLoRAPrefillMetal_sessionPromptTakesThePass(t *testing.T) {
 	if err := a.SetAdapter(nil); err != nil {
 		t.Fatal(err)
 	}
-	if floor <= 0 || floor > unbound {
-		t.Fatalf("the prefill's kernel floor is %d with an adapter bound and %d without, want a positive floor no higher", floor, unbound)
+	if own := metalFastPrefillFloorFor(""); floor != own || unbound <= own {
+		t.Fatalf("the prefill's kernel floor is %d with an adapter bound and %d without, want the pass's own %d and a step's above it", floor, unbound, own)
 	}
 	ran := map[string]int{}
 	prefillAttnRanForTest = ran
@@ -527,11 +529,12 @@ func buildLlamaTinyLoRAFixture(t *testing.T) string {
 	return buildTinyLoRAFixture(t, tinyLoRA{hidden: 64, qDim: 64, kvDim: 32, inter: 128, layers: 4, rank: 4})
 }
 
-// tinyLoRA is the shape of an adapter buildTinyLoRAFixture writes: the base's widths, the rank, and the projections it targets
-// (all seven when only is empty).
+// tinyLoRA is the shape of an adapter buildTinyLoRAFixture writes: the base's widths, the rank, the projections it targets (all
+// seven when only is empty), and a factor on every delta (1 when gain is 0).
 type tinyLoRA struct {
 	hidden, qDim, kvDim, inter, layers, rank int
 	only                                     []string
+	gain                                     float32
 }
 
 // buildTinyLoRAFixture writes a PEFT adapter directory of shape f, at scale 2.
@@ -559,7 +562,11 @@ func buildTinyLoRAFixture(t *testing.T, f tinyLoRA) string {
 				return
 			}
 			pfx := fmt.Sprintf("base_model.model.model.layers.%d%s", l, mod)
-			at[pfx+".lora_A.weight"] = loraStTensor{[]int{f.rank, inDim}, fill(f.rank*inDim, seed)}
+			a := fill(f.rank*inDim, seed)
+			for i := range a {
+				a[i] *= cmp.Or(f.gain, 1)
+			}
+			at[pfx+".lora_A.weight"] = loraStTensor{[]int{f.rank, inDim}, a}
 			at[pfx+".lora_B.weight"] = loraStTensor{[]int{outDim, f.rank}, fill(outDim*f.rank, seed+1)}
 		}
 		add(".self_attn.q_proj", f.hidden, f.qDim, 100+l*10)
