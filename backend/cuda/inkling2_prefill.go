@@ -218,7 +218,7 @@ func (r *cudaResident) prefillInkling2(ctx context.Context, embeddings [][]float
 			return r.launchErr
 		}
 
-		// tailLastLogits: final depth-mix + LM head on row M-1 only.
+		// tailLastLogits: final depth-mix and LM head on the last row only.
 		outs = make([][]float32, M)
 		lastOff := (M - 1) * H * 4
 		if e := r.launch(ik.pCopy, g1cfg(H, 256), Arg(b.xB.At(lastOff)), Arg(r.x), gpu.ArgValue(int32(H))); e != nil {
