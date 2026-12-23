@@ -57,7 +57,7 @@ func (c *Context) tiledSource(tile int, bias bool) (code, label string) {
 // compileTiled builds one variant and registers its releases.
 func (c *Context) compileTiled(tile int, bias bool) (tiledPipes, error) {
 	code, label := c.tiledSource(tile, bias)
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label:      label,
 		WGSLSource: &wgpu.ShaderSourceWGSL{Code: code},
 	})

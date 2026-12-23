@@ -15,7 +15,7 @@ func (c *Context) ensureGEMVBias() error {
 	if c.gemvBiasPipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label:      "gemvW8A8Bias",
 		WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.GemvW8A8BiasShaderWGSL},
 	})
@@ -41,7 +41,7 @@ func (c *Context) ensureGEMV() error {
 	if c.gemvPipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label:      "gemvW8A8",
 		WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.GemvW8A8ShaderWGSL},
 	})

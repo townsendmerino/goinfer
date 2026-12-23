@@ -16,7 +16,7 @@ func (c *Context) ensureMoEExpertGptOssDownW4() error {
 	if c.moeExpertGptOssDownW4Pipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "moeExpertGptOssDownGEMVW4", WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.MoeExpertGptOssDownGEMVW4WGSL},
 	})
 	if err != nil {
@@ -38,7 +38,7 @@ func (c *Context) ensureMoEExpertW4() error {
 	if c.moeExpertW4Pipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "moeExpertGEMVW4", WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.MoeExpertGEMVW4WGSL},
 	})
 	if err != nil {

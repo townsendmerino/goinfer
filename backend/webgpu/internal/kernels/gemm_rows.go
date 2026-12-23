@@ -25,7 +25,7 @@ func (c *Context) ensureGemmRow() error {
 	if c.gemmRowPipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label:      "gemmRowW8A8",
 		WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.GemmRowW8A8ShaderWGSL},
 	})

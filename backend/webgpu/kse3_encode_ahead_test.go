@@ -436,3 +436,71 @@ func TestKSE3_decodeSpeed(t *testing.T) {
 		t.Errorf("E3-G2 below its bar: %d of 10 pairs faster, want at least 9 (median %.4f)", below, med)
 	}
 }
+
+// Leaving out wgpu's loop counters changes no bit of a logit on the adapters that do it: the same prompt pass and decode
+// steps on residents built both ways, over fixtures that between them reach the attention, dense, routed, latent, delta-net
+// and state-space shaders.
+func TestBareLoops_sameBits(t *testing.T) {
+	for _, c := range []struct {
+		fx, quant string
+		batched   bool
+	}{
+		{"llama-tiny", "int4", true}, {"llama-tiny", "int8int8", true}, {"gemma4-moe-kv-tiny", "int8int8", false},
+		{"qwen3vlmoe-tiny", "int8int8", false}, {"qwen35-tiny", "int8int8", false}, {"deepseek-tiny", "int8int8", false},
+		{"nemotron-tiny", "int8int8", false},
+	} {
+		t.Run(c.fx+"/"+c.quant, func(t *testing.T) {
+			m, err := decoder.Load("../../testdata/"+c.fx, decoder.Options{Quant: c.quant})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer m.Close()
+			_, _, _, _, _, _, V := m.Dims()
+			run := func(bare bool) [][]float32 {
+				b, err := newWebGPUBackend("bare-loops")
+				if err != nil {
+					t.Skipf("no webgpu: %v", err)
+				}
+				defer b.Close()
+				on := kernels.ContextBareLoops(b.ctx)
+				if !*on {
+					t.Skipf("%s keeps the loop counters", b.ctx.AdapterAnchor())
+				}
+				*on = bare
+				rf, ok, err := b.BuildResident(m)
+				if err != nil || !ok {
+					t.Fatalf("BuildResident: ok %v, %v", ok, err)
+				}
+				defer rf.Close()
+				rd := rf.(*residentDecoder)
+				rows := make([][]float32, 24)
+				for i := range rows {
+					rows[i] = slices.Clone(m.EmbedResidentForTest((i*7919 + 13) % (V - 1)))
+				}
+				var out [][]float32
+				from := 0 // a family the batched pass declines walks its prompt
+				if last, err := rd.PrefillLast(t.Context(), rows[:20], 0); err == nil {
+					out, from = append(out, slices.Clone(last)), 20
+				} else if c.batched {
+					t.Fatal(err)
+				}
+				for i := from; i < len(rows); i++ {
+					l, err := rd.Forward(rows[i], i)
+					if err != nil {
+						t.Fatal(err)
+					}
+					out = append(out, slices.Clone(l))
+				}
+				return out
+			}
+			guarded, bare := run(false), run(true)
+			for i := range guarded {
+				for v := range guarded[i] {
+					if math.Float32bits(guarded[i][v]) != math.Float32bits(bare[i][v]) {
+						t.Fatalf("output %d, logit %d: %v with loop counters, %v without", i, v, guarded[i][v], bare[i][v])
+					}
+				}
+			}
+		})
+	}
+}

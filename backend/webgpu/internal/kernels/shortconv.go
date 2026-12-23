@@ -20,7 +20,7 @@ func (c *Context) ensureShortConv() error {
 	if c.shortConvPipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "shortConvStep", WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.ShortConvStepShaderWGSL},
 	})
 	if err != nil {

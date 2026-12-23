@@ -327,6 +327,7 @@ func tsBuildExtraScans() []tsScan {
 		tsScan{"backend/webgpu/internal/kernels", "TestKernels_noDroppedTryError", tsNT("backend/webgpu/internal/kernels")},
 		tsScan{"backend/webgpu/internal/kernels", "TestLedger_everyBufferIsLeased", tsNT("backend/webgpu", "backend/webgpu/internal/kernels")},
 		tsScan{"backend/webgpu/internal/kernels", "TestRopeKernels_noBuiltinSinCos", tsNT("backend/webgpu/internal/kernels", "backend/webgpu/internal/wgsl")},
+		tsScan{"backend/webgpu/internal/kernels", "TestShaderLoops_end", tsNT("backend/webgpu/internal/kernels", "backend/webgpu/internal/towers", "backend/webgpu/internal/wgsl")},
 		tsScan{"backend/webgpu/internal/wgsl", "TestNoBuiltinSinCos", tsNT("backend/webgpu/internal/wgsl")},
 		tsScan{"backend/webgpu", "TestEnsureAttnWide_guardsOnTheLastPipeline", tsF("backend/webgpu/internal/kernels/attention.go")},
 		tsScan{"backend/webgpu", "TestGPU_deviceBoundaryErrorsAreNotDropped", tsF("backend/webgpu/internal/kernels/decoderunner.go", "backend/webgpu/residency.go")},
