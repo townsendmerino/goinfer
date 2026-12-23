@@ -163,9 +163,8 @@ func w4NamedTree(blocks int) w4Tree {
 //
 // A thread's block is 4×4. In index order, where a thread holds one partial sum an output and not a tree of them, there is
 // room for more: W4DotHalf takes an 8×4 block and half the threads, and the integer dots stage two groups between barriers.
-// Two groups of f16 pairs would exceed the 16 KiB of workgroup memory every WebGPU adapter has. The integer dots keep 256
-// threads because an RTX 2070 SUPER falls to a quarter of its speed for seconds at a time when it runs the 128-thread shape
-// without a pause (docs/measurements/webgpu-prefill-staging-2026-12).
+// Two groups of f16 pairs would exceed the 16 KiB of workgroup memory every WebGPU adapter has. Keep the integer dots at 256
+// threads: the 128-thread shape stalls an NVIDIA card under sustained load (docs/measurements/webgpu-prefill-staging-2026-12).
 //
 // Outside W4InOrder the groups are visited in the order that reproduces GemvW4A8ShaderWGSL's float sum. That kernel gives
 // lane t the groups t, t+64, …, summed in turn, then adds the 64 lanes pairwise: lanes 32 apart first, then 16, down to 1.
@@ -213,14 +212,13 @@ func MatmulTiledW4A8(f W4TiledForm) string {
 	b.WriteString(w4TiledHead)
 	b.WriteString(words)
 	fmt.Fprintf(&b, `
-const THREADS: u32 = %du;
 const GROUPS: u32 = %du;   // weight groups staged between barriers
 const STRIDE: u32 = %du;   // from one of a lane's groups to its next
-const AV: u32 = 2u * GROUPS;   // staged vec4s of an activation row; a weight row has one a group
+const AV: u32 = 2u * GROUPS;   // staged vec4s of an activation row; BM * AV is at most the threads of a workgroup
 var<workgroup> As: array<Word, LD * BK * GROUPS>;   // As[w*LD + r]
 var<workgroup> Bs: array<Word, LD * BK * GROUPS>;   // Bs[w*LD + c], the nibbles unpacked
 var<workgroup> Ss: array<f32, BN * GROUPS>;          // Ss[v*BN + c]: group v's scale for each of the tile's columns
-`, threads, groups, stride)
+`, groups, stride)
 	b.WriteString(w4TiledFuncs)
 	fmt.Fprintf(&b, "@compute @workgroup_size(16, %d)\n", threads/16)
 	b.WriteString(w4TiledStart)
@@ -279,19 +277,16 @@ fn store4(acc: vec4<f32>, row: u32, col0: u32) {
 `
 	// A group past the row's last is staged as zeros with a zero scale, so it adds nothing.
 	w4TiledStage = `        for (var g: u32 = lane; g < ng; g = g + STRIDE * GROUPS) {
-            for (var k: u32 = 0u; k < (BM * AV + THREADS - 1u) / THREADS; k = k + 1u) {
-                let q = t + k * THREADS;
-                if (q < BM * AV) {
-                    let r = q / AV;
-                    let v = q % AV;
-                    let ar = rowBase + r;
-                    var aw = vec4<u32>(0u);
-                    if (ar < dims.m && g + v / 2u < ng) { aw = aq[(ar * ng + g) * 2u + v]; }
-                    As[(v * 4u) * LD + r] = staged(aw.x);
-                    As[(v * 4u + 1u) * LD + r] = staged(aw.y);
-                    As[(v * 4u + 2u) * LD + r] = staged(aw.z);
-                    As[(v * 4u + 3u) * LD + r] = staged(aw.w);
-                }
+            if (t < BM * AV) {
+                let r = t / AV;
+                let v = t % AV;
+                let ar = rowBase + r;
+                var aw = vec4<u32>(0u);
+                if (ar < dims.m && g + v / 2u < ng) { aw = aq[(ar * ng + g) * 2u + v]; }
+                As[(v * 4u) * LD + r] = staged(aw.x);
+                As[(v * 4u + 1u) * LD + r] = staged(aw.y);
+                As[(v * 4u + 2u) * LD + r] = staged(aw.z);
+                As[(v * 4u + 3u) * LD + r] = staged(aw.w);
             }
             if (t < BN * GROUPS) {
                 let c = t % BN;
