@@ -35,6 +35,17 @@ func w4f16RowRun(left int) int {
 	return min(left, w4f16RowsMax)
 }
 
+// bindW4F16RowsPipelines binds the batched step's W4F16 kernels, decode's own at one row.
+func (b *residentBuild) bindW4F16RowsPipelines() {
+	r, pipe := b.r, b.pipe
+	r.pRmsF16Rows = pipe("mc3_rmsnorm_f16_act_rows")
+	r.pQmvF16BiasRows[1], r.pQmvF16ResidRows[1], r.pQmvF16SwigluRows[1] = r.pQmvF16BiasExact, r.pQmvF16Resid, r.pQmvF16Swiglu
+	for n := 2; n <= w4f16RowsMax; n++ {
+		r.pQmvF16BiasRows[n], r.pQmvF16ResidRows[n] = pipe(fmt.Sprintf("gemv_w4f16_qmv_bias_rows%d", n)), pipe(fmt.Sprintf("gemv_w4f16_qmv_resid_rows%d", n))
+		r.pQmvF16SwigluRows[n] = pipe(fmt.Sprintf("gemv_w4f16_qmv_swiglu_rows%d", n))
+	}
+}
+
 // mc3RowsKernels is the derived source, appended to allKernels when the resident's library is compiled.
 var mc3RowsKernels = deriveRowsKernels()
 

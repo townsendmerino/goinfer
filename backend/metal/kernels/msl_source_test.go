@@ -10,7 +10,7 @@ import (
 // reordered, dropped or joined twice is red. A deliberate edit to any of a library's sources records its new hash here.
 func TestMSLSource_librariesArePinned(t *testing.T) {
 	for _, c := range []struct{ name, src, want string }{
-		{"AllKernels", AllKernels, "74888840d9fb575767192cc6131ae833e42f53483a041f055fa1f16713298ba5"},
+		{"AllKernels", AllKernels, "2d89eab5eaf5f6cf2ff492935b218d39e3590b9e2a2d3043b92c553236f230b4"},
 		{"PrefillKernels", PrefillKernels, "014ae87209001950226cfc64e1495ad15b70e7bd824cb9c2a6f46dd84a1d68f1"},
 	} {
 		sum := sha256.Sum256([]byte(c.src))
