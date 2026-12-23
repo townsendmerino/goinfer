@@ -43,7 +43,7 @@ func (target *Model) genNgram(ctx context.Context, prompt []int, maxTokens int, 
 	out := make(chan int)
 	stats := &SpecStats{}
 	g := &Generation{Spec: stats}
-	leaveExact := target.enterNgramVerify(sp, tr)
+	leaveExact := specdecode.EnterVerify(target.resRuntime(), sp.Temperature <= 0 && tr == nil)
 	target.runGen(ctx, out, g, leaveExact, func(ctx context.Context) {
 		defer leaveExact()
 		target.genNgramInto(ctx, out, g, stats, drafter, prompt, 0, maxTokens, K, sp, tr, ad, nil, nil)
