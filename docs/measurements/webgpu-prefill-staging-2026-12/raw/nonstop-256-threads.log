@@ -1,0 +1,38 @@
+=== RUN   TestScratchW4
+TR new end 12:17:05.830 1367 ms
+TR new end 12:17:07.203 1373 ms
+TR new end 12:17:08.575 1372 ms
+TR new end 12:17:10.318 1743 ms
+TR new end 12:17:11.730 1411 ms
+TR new end 12:17:13.113 1383 ms
+TR new end 12:17:14.506 1393 ms
+TR new end 12:17:15.885 1379 ms
+TR new end 12:17:17.238 1354 ms
+TR new end 12:17:18.592 1353 ms
+TR new end 12:17:19.947 1355 ms
+TR new end 12:17:21.304 1357 ms
+TR new end 12:17:22.660 1356 ms
+TR new end 12:17:24.017 1357 ms
+TR new end 12:17:25.375 1357 ms
+TR new end 12:17:26.729 1354 ms
+TR new end 12:17:28.081 1352 ms
+TR new end 12:17:29.435 1354 ms
+TR new end 12:17:30.788 1353 ms
+TR new end 12:17:32.144 1356 ms
+TR new end 12:17:33.500 1356 ms
+TR new end 12:17:34.861 1361 ms
+TR new end 12:17:36.222 1361 ms
+TR new end 12:17:37.587 1365 ms
+TR new end 12:17:38.949 1361 ms
+TR new end 12:17:40.311 1363 ms
+TR new end 12:17:41.672 1361 ms
+TR new end 12:17:43.032 1360 ms
+TR new end 12:17:44.393 1361 ms
+TR new end 12:17:45.755 1361 ms
+TR new end 12:17:47.116 1361 ms
+TR new end 12:17:48.478 1362 ms
+SC  2048 rows new                          median  1360.9 ms (1352.4-1743.3) 1.000x won 0/16 identical
+SC  2048 rows new                          median  1361.1 ms (1352.7-1392.6) 1.000x won 7/16 identical
+--- PASS: TestScratchW4 (53.16s)
+PASS
+ledger: 6 Context(s) closed in this run

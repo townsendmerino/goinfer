@@ -1,0 +1,6 @@
+12:40:33 load average: 0.33, 0.81, 0.77 qwen2.5-coder-7b-instruct-q4_k_m 2048
+SC seq 2048 rows, 0 ms idle before each, old: 5052 5062 5062 5065 5066 5061 5063 5066 5069 5071
+SC seq 2048 rows, 0 ms idle before each, new: 4744 4742 4740 4741 4739 4745 4742 4742 4740 4748
+SC seq 2048 rows, 0 ms idle before each, new+16.128.256.4.2: 3071 3069 8240 5709 3067 10799 3164 3066 10842 3067
+--- PASS: TestScratchW4 (186.35s)
+PASS

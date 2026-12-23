@@ -1,0 +1,22 @@
+queued 12:24:09
+12:27:40 load 3.84 qwen2.5-coder-0.5b-instruct-q4_k_m 256,1052 'AC Power'
+--- PASS: TestScratchList_plantsGoRed (8.84s)
+--- PASS: TestScratchPlan_plantsGoRed (0.01s)
+SC   256 rows old                          median   335.2 ms (330.9-342.9) 1.000x won 0/10 identical
+SC   256 rows new                          median   233.0 ms (227.0-236.8) 1.448x won 10/10 identical
+SC   256 rows protohalf                    median   225.3 ms (220.3-229.9) 1.504x won 10/10 identical
+SC  1052 rows old                          median  1436.3 ms (1426.4-1445.1) 1.000x won 0/10 identical
+SC  1052 rows new                          median  1034.3 ms (1027.2-1043.8) 1.390x won 10/10 identical
+SC  1052 rows protohalf                    median   984.7 ms (978.1-994.5) 1.460x won 10/10 identical
+--- PASS: TestScratchW4 (51.54s)
+PASS
+12:28:42 load 2.55 qwen2.5-coder-1.5b-instruct-q4_k_m 256,1052 'AC Power'
+--- PASS: TestScratchList_plantsGoRed (8.45s)
+--- PASS: TestScratchPlan_plantsGoRed (0.02s)
+SC   256 rows old                          median   913.2 ms (908.6-919.0) 1.000x won 0/10 identical
+SC   256 rows new                          median   568.3 ms (565.7-574.6) 1.609x won 10/10 identical
+SC  1052 rows old                          median  4057.5 ms (4047.4-4067.3) 1.000x won 0/10 identical
+SC  1052 rows new                          median  2539.3 ms (2529.6-2554.2) 1.598x won 10/10 identical
+--- PASS: TestScratchW4 (98.94s)
+PASS
+finished 12:30:29

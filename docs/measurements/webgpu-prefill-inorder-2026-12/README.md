@@ -110,3 +110,19 @@ arms built in the other order; the Mac's follow-up rows were read in one build o
 order. The 1-minute load at the start was 3.2 and 0.8 on the NVIDIA machine, and 3.9 and 2.0 on the Mac.
 
 **Not checked.** The text gate read one small model. No Intel or AMD card ran it, so neither takes the in-order sums.
+
+## Intel (2026-12-23)
+
+**In-order sums passed the same gate on an Intel Iris Plus 645 (Vulkan). They are not yet the default there.** The candidate used the
+staged form of the tiled product, whose bits every in-order form shares.
+
+| Pooled, graded, 64 prompts | Intel, `in-order` | Limit |
+|---|---|---|
+| Top-1 agreement, candidate / exact | 79.05% / 78.96% | |
+| Difference (lower bound) | +0.10 (−0.68) | bound at least −2.00 |
+| Mean KL ratio (upper bound) | 1.008 (1.028) | bound at most 1.100 |
+| Hard flips, candidate / exact | 171 / 184 | exact plus twice its square root |
+| Verdict | pass | |
+
+By prompt length, not graded: +0.29 points on the short prompts and −0.10 on the long ones. The pilot failed, as registered: −6.25
+points, a KL ratio of 3.003 and 44 hard flips against 31. Per-position data: `raw/positions-intel.jsonl.gz`.
