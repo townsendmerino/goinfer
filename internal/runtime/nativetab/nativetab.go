@@ -14,24 +14,22 @@ import (
 	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
-// The CUDA blob's offsets and size, equal to native_moe.cu's NTAB_* (TestNativeMoE_stageKCorrectness reads every table through them).
+// Lookup-table blob offsets and size, equal to native_moe.cu's and NativeMoEMSL's NTAB_* (each 16-byte aligned for uint4 staging).
 const (
 	IQ2S, IQ2XXS, IQ2XS, IQ1S = 0, 8192, 10240, 14336
 	KSigns, E2M1, UE4M3, E8M0 = 30720, 30848, 30912, 31936
-	Q20, Bytes                = 32960, 32976
+	Q20                       = 32960
+	IQ3XXS                    = 32976         // 256 four-element int8 grid rows
+	IQ3S                      = IQ3XXS + 1024 // 512 four-element int8 grid rows
+	IQ4NL                     = IQ3S + 2048   // 16 float32 levels shared by IQ4_NL and IQ4_XS
+	Bytes                     = IQ4NL + 64
+	MetalBytes                = Bytes
 )
 
-// Metal-only table offsets appended after Bytes (each 16-byte aligned for uint4 threadgroup staging).
-const (
-	IQ3XXS     = Bytes         // 256 four-element int8 grid rows
-	IQ3S       = IQ3XXS + 1024 // 512 four-element int8 grid rows
-	IQ4NL      = IQ3S + 2048   // 16 float32 levels shared by IQ4_NL and IQ4_XS
-	MetalBytes = IQ4NL + 64
-)
-
-// Kernel is one native kind's kernels: Stem names gemv_<Stem>_moe and gemv_<Stem>_moe_wacc; SharedBytes is its tables' share of
-// the dynamic shared memory, and SharedAct says it also stages the activation there (4·K bytes more); BlockElems is the ggml block.
-// Table is the region the kind reads most (offset, bytes, one entry's bytes), which a test shifts to prove the gate sees it.
+// Kernel is one native kind's kernels: Stem names gemv_<Stem>_moe, gemv_<Stem>_moe_wacc, and gemv_<Stem>_f32{,_resid,_bias};
+// SharedBytes is its tables' share of dynamic shared memory, and SharedAct says the MoE entry also stages the activation
+// there (4·K bytes more); BlockElems is the ggml block. Table is the region the kind reads most (offset, bytes, one entry's
+// bytes), which a test shifts to prove the gate sees it.
 type Kernel struct {
 	Stem        string
 	SharedBytes int
@@ -40,7 +38,8 @@ type Kernel struct {
 	Table       [3]int
 }
 
-// Kernels is every native kind CUDA's compiled native_moe kernels take.
+// Kernels is every native low-bit kind that CUDA's native_moe and Metal's NativeMoEMSL kernels implement (all twelve
+// GGML low-bit formats).
 var Kernels = map[linalg.Kind]Kernel{
 	linalg.KindIQ2S:   {"iq2s", 8192, true, 256, [3]int{IQ2S, 8192, 8}},
 	linalg.KindIQ2XXS: {"iq2xxs", 2176, true, 256, [3]int{IQ2XXS, 2048, 8}},
@@ -49,24 +48,15 @@ var Kernels = map[linalg.Kind]Kernel{
 	linalg.KindNVFP4:  {"nvfp4", 1088, false, 64, [3]int{E2M1, 64, 4}},
 	linalg.KindMXFP4:  {"mxfp4", 1088, false, 32, [3]int{E8M0, 1024, 4}},
 	linalg.KindQ2_0:   {"q2_0", 16, false, 64, [3]int{Q20, 16, 4}},
-}
-
-// MetalKernels is every native kind Metal's NativeMoEMSL kernels take: the seven in Kernels plus the five GSQ-RCO
-// low-bit kinds (IQ1_M, IQ3_XXS, IQ3_S, IQ4_NL, IQ4_XS).
-var MetalKernels = map[linalg.Kind]Kernel{
-	linalg.KindIQ2S:   Kernels[linalg.KindIQ2S],
-	linalg.KindIQ2XXS: Kernels[linalg.KindIQ2XXS],
-	linalg.KindIQ2XS:  Kernels[linalg.KindIQ2XS],
-	linalg.KindIQ1S:   Kernels[linalg.KindIQ1S],
-	linalg.KindNVFP4:  Kernels[linalg.KindNVFP4],
-	linalg.KindMXFP4:  Kernels[linalg.KindMXFP4],
-	linalg.KindQ2_0:   Kernels[linalg.KindQ2_0],
 	linalg.KindIQ1M:   {"iq1m", 16384, true, 256, [3]int{IQ1S, 16384, 8}},
 	linalg.KindIQ3XXS: {"iq3xxs", 1152, true, 256, [3]int{IQ3XXS, 1024, 4}},
 	linalg.KindIQ3S:   {"iq3s", 2048, true, 256, [3]int{IQ3S, 2048, 4}},
 	linalg.KindIQ4NL:  {"iq4nl", 64, false, 32, [3]int{IQ4NL, 64, 4}},
 	linalg.KindIQ4XS:  {"iq4xs", 64, false, 256, [3]int{IQ4NL, 64, 4}},
 }
+
+// MetalKernels aliases Kernels (CUDA and Metal implement the same twelve native low-bit formats).
+var MetalKernels = Kernels
 
 // SharedMem is the dynamic shared memory a launch of k over K columns needs.
 func (k Kernel) SharedMem(K int) int {
@@ -76,19 +66,9 @@ func (k Kernel) SharedMem(K int) int {
 	return k.SharedBytes
 }
 
-// Blob is the CUDA lookup-table blob, Bytes long.
+// Blob is the shared CUDA and Metal lookup-table blob, Bytes long.
 func Blob() ([]byte, error) {
 	blob := make([]byte, Bytes)
-	if err := fillBaseBlob(blob); err != nil {
-		return nil, err
-	}
-	return blob, nil
-}
-
-// MetalBlob is the Metal lookup-table blob, MetalBytes long. Its first Bytes bytes equal Blob; the tail holds the
-// IQ3_XXS, IQ3_S, and IQ4_NL/IQ4_XS tables.
-func MetalBlob() ([]byte, error) {
-	blob := make([]byte, MetalBytes)
 	if err := fillBaseBlob(blob); err != nil {
 		return nil, err
 	}
@@ -97,6 +77,9 @@ func MetalBlob() ([]byte, error) {
 	}
 	return blob, nil
 }
+
+// MetalBlob returns the same shared lookup-table blob as Blob.
+func MetalBlob() ([]byte, error) { return Blob() }
 
 func fillBaseBlob(blob []byte) error {
 	var err error
