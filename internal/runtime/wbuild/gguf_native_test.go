@@ -26,6 +26,15 @@ func f16Scale(blk []byte, r *rand.Rand) {
 	binary.LittleEndian.PutUint16(blk, []uint16{0x1C00, 0x2000, 0x2266, 0x2400, 0x2800}[r.IntN(5)])
 }
 
+// iq1mScale packs an f16 super-scale across the high nibbles of blk[49, 51, 53, 55].
+func iq1mScale(blk []byte, r *rand.Rand) {
+	d := []uint16{0x1C00, 0x2000, 0x2266, 0x2400, 0x2800}[r.IntN(5)]
+	blk[49] = (blk[49] & 0x0F) | byte((d&0x000F)<<4)
+	blk[51] = (blk[51] & 0x0F) | byte(d&0x00F0)
+	blk[53] = (blk[53] & 0x0F) | byte((d>>4)&0x00F0)
+	blk[55] = (blk[55] & 0x0F) | byte((d>>8)&0x00F0)
+}
+
 var nativeKindSpecs = []nativeKindSpec{
 	{linalg.KindQ2_0, 42, 64, 18, f16Scale},
 	{linalg.KindMXFP4, 39, 32, 17, func(blk []byte, r *rand.Rand) { blk[0] = byte(118 + r.IntN(12)) }},
@@ -35,9 +44,14 @@ var nativeKindSpecs = []nativeKindSpec{
 		}
 	}},
 	{linalg.KindIQ1S, 19, 256, 50, f16Scale},
+	{linalg.KindIQ1M, 29, 256, 56, iq1mScale},
 	{linalg.KindIQ2XXS, 16, 256, 66, f16Scale},
 	{linalg.KindIQ2XS, 17, 256, 74, f16Scale},
 	{linalg.KindIQ2S, 22, 256, 82, f16Scale},
+	{linalg.KindIQ3XXS, 18, 256, 98, f16Scale},
+	{linalg.KindIQ3S, 21, 256, 110, f16Scale},
+	{linalg.KindIQ4NL, 20, 32, 18, f16Scale},
+	{linalg.KindIQ4XS, 23, 256, 136, f16Scale},
 }
 
 // randomBlocks is n random blocks of spec's kind.
@@ -295,5 +309,97 @@ func TestNativeDense_scalarScale(t *testing.T) {
 	pricer := NativeDensePricer(g, nil)
 	if b, pok := pricer("blk.0.attn_q.weight", []int{in, out}); !pok || int(b) != len(fileRaw) {
 		t.Errorf("NativeDensePricer(scaled NVFP4) = (%v, %v), want (%d, true)", b, pok, len(fileRaw))
+	}
+}
+
+// nativeTestGGUFWithArch writes a GGUF v3 file with general.architecture=arch and the given tensors.
+func nativeTestGGUFWithArch(arch string, ts []nativeTestTensor) []byte {
+	var hdr, data bytes.Buffer
+	w := func(b *bytes.Buffer, v any) { _ = binary.Write(b, binary.LittleEndian, v) }
+	str := func(s string) { w(&hdr, uint64(len(s))); hdr.WriteString(s) }
+	w(&hdr, uint32(0x46554747))
+	w(&hdr, uint32(3))
+	w(&hdr, uint64(len(ts)))
+	w(&hdr, uint64(1)) // 1 KV: general.architecture
+	str("general.architecture")
+	w(&hdr, uint32(8)) // GGUF string
+	str(arch)
+	for _, t := range ts {
+		for data.Len()%32 != 0 {
+			data.WriteByte(0)
+		}
+		str(t.name)
+		w(&hdr, uint32(len(t.dims)))
+		for _, d := range t.dims {
+			w(&hdr, d)
+		}
+		w(&hdr, t.typ)
+		w(&hdr, uint64(data.Len()))
+		data.Write(t.data)
+	}
+	for hdr.Len()%32 != 0 {
+		hdr.WriteByte(0)
+	}
+	return append(hdr.Bytes(), data.Bytes()...)
+}
+
+// TestNativeExpertsFor_cpuOnlyKindsOnGPU verifies default-on NativeExperts resolution for inkling2_loop:
+// CPU-only native kinds (IQ1_M, IQ3_XXS, IQ3_S, IQ4_NL, IQ4_XS) stay enabled by default on cpu only and turn
+// off by default on cuda, metal, and auto ("") so GPU residency is preserved; explicit opt-in stays enabled.
+func TestNativeExpertsFor_cpuOnlyKindsOnGPU(t *testing.T) {
+	const in, out, nExp = 256, 4, 2
+	specByKind := map[linalg.Kind]nativeKindSpec{}
+	for _, s := range nativeKindSpecs {
+		specByKind[s.kind] = s
+	}
+	openBytes := func(raw []byte) func(string) (*gguf.GGUFFile, error) {
+		return func(string) (*gguf.GGUFFile, error) { return gguf.OpenGGUFBytes(raw) }
+	}
+	r := rand.New(rand.NewPCG(41, 7))
+	cpuOnlyKinds := []linalg.Kind{
+		linalg.KindIQ1M, linalg.KindIQ3XXS, linalg.KindIQ3S, linalg.KindIQ4NL, linalg.KindIQ4XS,
+	}
+	for _, k := range cpuOnlyKinds {
+		t.Run(string(k), func(t *testing.T) {
+			s := specByKind[k]
+			raw := nativeTestGGUFWithArch("inkling2_loop", []nativeTestTensor{
+				{"blk.0.ffn_gate_up_exps.weight", []uint64{in, out, nExp}, s.typ, s.randomBlocks(nExp*out*(in/s.blockElems), r)},
+			})
+			open := openBytes(raw)
+			if !NativeExpertsFor("m.gguf", "cpu", "int4", true, true, open) {
+				t.Errorf("%s: default on cpu = false, want true", k)
+			}
+			for _, be := range []string{"", "cuda", "metal"} {
+				if NativeExpertsFor("m.gguf", be, "int4", true, true, open) {
+					t.Errorf("%s: default on backend %q = true, want false", k, be)
+				}
+				if !NativeExpertsFor("m.gguf", be, "int4", true, false, open) {
+					t.Errorf("%s: explicit on backend %q = false, want true", k, be)
+				}
+			}
+		})
+	}
+	// Mixed GPU-supported (IQ2_S) + CPU-only (IQ4_XS) in one inkling2_loop GGUF: default on cpu, off on GPU/auto.
+	sIQ2S, sIQ4XS := specByKind[linalg.KindIQ2S], specByKind[linalg.KindIQ4XS]
+	mixed := nativeTestGGUFWithArch("inkling2_loop", []nativeTestTensor{
+		{"blk.0.ffn_gate_up_exps.weight", []uint64{in, out, nExp}, sIQ2S.typ, sIQ2S.randomBlocks(nExp*out*(in/sIQ2S.blockElems), r)},
+		{"blk.1.ffn_down_exps.weight", []uint64{in, out, nExp}, sIQ4XS.typ, sIQ4XS.randomBlocks(nExp*out*(in/sIQ4XS.blockElems), r)},
+	})
+	if !NativeExpertsFor("m.gguf", "cpu", "int4", true, true, openBytes(mixed)) {
+		t.Errorf("mixed: default on cpu = false, want true")
+	}
+	for _, be := range []string{"", "cuda", "metal"} {
+		if NativeExpertsFor("m.gguf", be, "int4", true, true, openBytes(mixed)) {
+			t.Errorf("mixed: default on backend %q = true, want false", be)
+		}
+	}
+	// Pure GPU-supported kind (IQ2_S) stays default-on across cpu, cuda, metal, and auto.
+	gpuOnly := nativeTestGGUFWithArch("inkling2_loop", []nativeTestTensor{
+		{"blk.0.ffn_gate_up_exps.weight", []uint64{in, out, nExp}, sIQ2S.typ, sIQ2S.randomBlocks(nExp*out*(in/sIQ2S.blockElems), r)},
+	})
+	for _, be := range []string{"", "cpu", "cuda", "metal"} {
+		if !NativeExpertsFor("m.gguf", be, "int4", true, true, openBytes(gpuOnly)) {
+			t.Errorf("iq2_s: default on backend %q = false, want true", be)
+		}
 	}
 }

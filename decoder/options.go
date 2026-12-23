@@ -105,8 +105,8 @@ type Options struct {
 	// embedInt4DefaultMaxParams parameters or more, and on Qwen3-ASR on CUDA (EmbedInt4For). A planner that picks the sidecar before Load applies the
 	// same rule.
 	EmbedInt4Default bool
-	// NativeExperts keeps a GGUF's MoE expert tensors that are stored as Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_XXS, IQ2_XS or
-	// IQ2_S as the file's own blocks (aikit's native GGUF kinds), with any weight scale applied to the expert's output as
+	// NativeExperts keeps a GGUF's MoE expert tensors stored as Q2_0, MXFP4, NVFP4, IQ1_S/M, IQ2_XXS/XS/S, IQ3_XXS/S, or
+	// IQ4_NL/XS as the file's own blocks (aikit's native GGUF kinds), with any weight scale applied to the expert's output as
 	// llama.cpp applies it, instead of re-quantizing them to Quant. Every other tensor loads at Quant. The weights alias
 	// the file's mapping, which the model holds until Close. The CPU runs them for every MoE family; CUDA and Metal for
 	// Inkling 2, and another family's load declines to the CPU there. The weights are read from the .gguf itself (never its
@@ -117,8 +117,8 @@ type Options struct {
 	// on only for an Inkling 2 .gguf on a supported backend (not Quant q4k) that holds such tensors, and quietly turn it off
 	// otherwise (NativeExpertsFor).
 	NativeExpertsDefault bool
-	// NativeDense keeps a GGUF's dense layer projections (attention and MLP) that are stored as Q2_0, MXFP4, NVFP4, IQ1_S,
-	// IQ2_XXS, IQ2_XS or IQ2_S as the file's own blocks, aliasing its mapping, instead of re-quantizing them to Quant. Every
+	// NativeDense keeps a GGUF's dense layer projections (attention and MLP) stored as Q2_0, MXFP4, NVFP4, IQ1_S/M,
+	// IQ2_XXS/XS/S, IQ3_XXS/S, or IQ4_NL/XS as the file's own blocks, aliasing its mapping, instead of re-quantizing to Quant. Every
 	// other tensor loads at Quant, the embedding and head included. The weights are then the ones the file holds and take its
 	// 1.6 to 4.5 bits each, but their CPU kernels multiply f32 activations and are slower than int8's and int4's. CPU only; the
 	// weights are read from the .gguf itself (never its sidecar), and Load refuses a file in which this keeps no tensor.
