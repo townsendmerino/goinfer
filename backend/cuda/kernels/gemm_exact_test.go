@@ -250,3 +250,57 @@ func TestGemmW8G32Exact_matchesRows(t *testing.T) {
 		})
 	}
 }
+
+// TestGemmW4Exact_matchesRows: gemm_w4a8_exact gives gemv_w4a8_rn's bits for every output, at M and N inside, at and past the 16 x 32
+// tile, at widths that end at each quarter of a 256-element step (a scale row that is no multiple of 4 groups among them), at the FFN
+// widths, and with every product of a word at its largest and of one sign, with and without a bias, writing and accumulating.
+func TestGemmW4Exact_matchesRows(t *testing.T) {
+	g := newExactGemmRig(t)
+	ref, gemm := g.pipeline(gemvRNPTX, "gemv_w4a8_rn"), g.pipeline(gemmW4ExactPTX, "gemm_w4a8_exact")
+	for i, sh := range []struct {
+		N, K, M  int
+		extremes bool
+	}{
+		{32, 256, 16, false}, {130, 896, 65, false}, {15, 32, 17, false}, {200, 1536, 100, false}, {1, 192, 1, false}, {31, 8960, 15, false},
+		{33, 160, 33, false}, {70, 1536, 40, true}, {97, 2112, 31, false}, {64, 3584, 8, false}, {40, 320, 9, true}, {34, 512, 48, false},
+	} {
+		withBias, accum := i%2 == 1, int32(i/2%2)
+		t.Run(fmt.Sprintf("N%d_K%d_M%d_b%v_a%d_x%v", sh.N, sh.K, sh.M, withBias, accum, sh.extremes), func(t *testing.T) {
+			rng := rand.New(rand.NewPCG(14, uint64(i)))
+			codes, words := signedCodes(rng, sh.M*sh.K/4), make([]int32, sh.N*sh.K/8)
+			for j := range words {
+				words[j] = int32(rng.Uint32())
+			}
+			if sh.extremes { // nibble 0 is -8 and 15 is 7, so a word's sum reaches 8 * 8 * 127
+				for j := range codes {
+					codes[j] = int32([]uint32{0x7f7f7f7f, 0x81818181}[rng.IntN(2)])
+				}
+				for j := range words {
+					words[j] = int32([]uint32{0, 0xffffffff}[rng.IntN(2)])
+				}
+			}
+			halves := make([]byte, sh.N*sh.K/32*2)
+			for j := 0; j < len(halves); j += 2 {
+				h := uint16(0x1c00 + rng.IntN(0x0c00)) // 0.004 to 0.03
+				halves[j], halves[j+1] = byte(h), byte(h>>8)
+			}
+			w, a := upload32(t, g.dev, words, 4), upload32(t, g.dev, codes, 4)
+			gs, as := upload32(t, g.dev, halves, 1), upload32(t, g.dev, randFloats(rng, sh.M, 0.05), 4)
+			bias := gpu.ArgNull()
+			if withBias {
+				bias = gpu.Arg(upload32(t, g.dev, randFloats(rng, sh.N, 0.5), 4))
+			}
+			launch := func(pl gpu.Pipeline, cfg gpu.LaunchConfig) func(gpu.Buffer) error {
+				return func(dst gpu.Buffer) error {
+					return g.stream.Launch(pl, cfg, gpu.Arg(w), gpu.Arg(a), gpu.Arg(gs), gpu.Arg(as), bias, gpu.ArgValue(int32(sh.N)),
+						gpu.ArgValue(int32(sh.K/8)), gpu.ArgValue(int32(sh.K/32)), gpu.ArgValue(int32(sh.M)), gpu.Arg(dst), gpu.ArgValue(accum))
+				}
+			}
+			gx, gy := launchgeom.GemmW4ExactGrid(sh.N, sh.M)
+			g.sameOutputs(t, randFloats(rng, sh.M*sh.N, 2), sh.N,
+				launch(ref, gpu.LaunchConfig{GridX: uint32(launchgeom.GemvRNGridX(sh.N)), GridY: 1, GridZ: 1, BlockX: launchgeom.GemvRNThreads, BlockY: 1, BlockZ: 1}),
+				launch(gemm, gpu.LaunchConfig{GridX: gx, GridY: gy, GridZ: 1, BlockX: launchgeom.GemmW4ExactThreads, BlockY: 1, BlockZ: 1,
+					SharedMemBytes: launchgeom.GemmW4ExactShmem()}))
+		})
+	}
+}

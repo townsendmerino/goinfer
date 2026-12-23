@@ -21,7 +21,7 @@ import (
 // never launched. A kernel BOUND into a production pipeline field at every model load (paying NVRTC
 // JIT time) and launched by nothing, anywhere, is in none of them — and a parity test or bandwidth
 // benchmark on it makes it look like the shipping kernel (gemv_w4a8_batched was this: bGemvB
-// dispatches int4 to `gemv_w4a8_rn` unconditionally, prefill.go).
+// launches other kernels for int4, prefill_kernels.go).
 //
 // A runtime launch trace CANNOT find this class — it sees no launch for a bound-and-dead field
 // and no launch for a field that was never bound, and those are the same observation with

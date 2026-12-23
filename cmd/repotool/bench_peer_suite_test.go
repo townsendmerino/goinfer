@@ -237,6 +237,68 @@ func TestBenchPeerSuite_PreflightOnly(t *testing.T) {
 	}
 }
 
+// TestBenchPeerSuite_gpuAppsProbe runs the suite's preflight while the nvidia-smi on PATH reports two compute processes.
+// The fake configuration answers for the card itself, so that run passes. A run is refused before any server starts when
+// two processes hold the card, whether the probe reports them or, with no probe as in a real run, nvidia-smi does. The
+// provenance record lists the processes the preflight counted.
+func TestBenchPeerSuite_gpuAppsProbe(t *testing.T) {
+	t.Setenv("BENCH_MAX_LOADAVG", "999")
+	bin := t.TempDir()
+	smi := "#!/bin/sh\ncase \"$*\" in *--query-compute-apps*) echo '2109, 22 MiB'; echo '1779, 6900 MiB' ;; esac\n"
+	if err := os.WriteFile(filepath.Join(bin, "nvidia-smi"), []byte(smi), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	probed := []string{"11, 22 MiB", "12, 6900 MiB"}
+
+	for _, tc := range []struct {
+		name  string
+		probe func(*bpProbes)
+		apps  []string
+	}{
+		{"fakeConfig", func(*bpProbes) {}, nil},
+		{"probeReportsTwo", func(p *bpProbes) { p.GPUApps = func() []string { return probed } }, probed},
+		{"noProbeReadsNvidiaSmi", func(p *bpProbes) { p.GPUApps = nil }, []string{"2109, 22 MiB", "1779, 6900 MiB"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			logPath := filepath.Join(dir, "fake.jsonl")
+			cfg := bpFakeConfig(t, logPath, "BP_FAKE_PROMPT_TOKENS=128")
+			cfg.IdleGate = "load"
+			cfg.AllowNoIdentity = true
+			tc.probe(&cfg.Probes)
+			cfg.PromptsPath = filepath.Join(dir, "prompts.json")
+			pb, _ := json.Marshal(map[string]bpPromptEntry{
+				"m:128": {Text: strings.Repeat("word ", 128), Tokens: 128, Format: "essay-v2"},
+			})
+			if err := os.WriteFile(cfg.PromptsPath, pb, 0o644); err != nil {
+				t.Fatal(err)
+			}
+
+			if got, _ := bpProvenance(cfg, dir)["gpu_compute_apps_at_start"].([]string); !slices.Equal(got, tc.apps) {
+				t.Errorf("gpu_compute_apps_at_start = %q, want %q", got, tc.apps)
+			}
+			rc, err := bpsRun(cfg, &bpActiveProc{}, bpsOpts{
+				Backend: "metal", Models: []string{"m"}, Engines: []string{"goinfer"}, DecodeDepths: []int{128},
+				Ctx: 4096, Runs: 1, NComp: 1, NGen: 4, PreflightOnly: true,
+			}, filepath.Join(dir, "out"))
+			if len(tc.apps) == 0 {
+				if rc != 0 || err != nil {
+					t.Fatalf("bpsRun rc=%d err=%v, want the preflight to pass", rc, err)
+				}
+				return
+			}
+			want := "REFUSED: 2 compute processes already hold the GPU (1 = the compositor, expected):\n  " + strings.Join(tc.apps, "\n  ")
+			if rc != 1 || err == nil || err.Error() != want {
+				t.Fatalf("bpsRun rc=%d err=%v, want rc 1 and %q", rc, err, want)
+			}
+			if _, err := os.Stat(logPath); !os.IsNotExist(err) {
+				t.Errorf("the refused run started a server (stat %s: %v)", logPath, err)
+			}
+		})
+	}
+}
+
 // TestBenchPeerSuite_voidedSessionGradesVoid runs the suite at its defaults (no BENCH_SWAP_VOID_STOP, so a void is
 // recorded rather than re-run) against fake engines, voids each session through an injected probe, and grades what the
 // suite wrote: every decode and first-token record must carry the void, and every graded row must read VOID. The clean

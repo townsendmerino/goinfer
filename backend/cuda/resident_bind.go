@@ -179,7 +179,7 @@ func (s *buildState) bindSideKernels(r *cudaResident) error {
 // span and m-RoPE prefill kernels the model can take. A load failure here declines a prefill path, never the build.
 func (s *buildState) bindPrefillKernels(r *cudaResident, bv decoder.BackendModelView) {
 	// Batched prefill kernels (weight-stationary M=len path): own module, prefill_batched.ptx, with the audited PTX
-	// untouched. bGemvB dispatches int4 to bRN (gemv_w4a8_rn) unconditionally; there is no gemv_w4a8_batched module.
+	// untouched. bRN (gemv_w4a8_rn) is the int4 kernel every other int4 one falls back to; there is no gemv_w4a8_batched module.
 	{
 		if pbmod, e3 := r.compileKV(r.attnPTX(prefillBatchedPTX, prefillBatchedKV16PTX, prefillBatchedKV8PTX, prefillBatchedCapPTX, prefillBatchedKV16CapPTX)); e3 == nil {
 			ok := true
@@ -209,6 +209,15 @@ func (s *buildState) bindPrefillKernels(r *cudaResident, bv decoder.BackendModel
 					}
 				}
 				loadG(&r.bW8Gemm, "gemm_w8a8_mma")
+			}
+			// gemm_w4a8_exact equals gemv_w4a8_rn bit for bit; a device that cannot load it keeps bRN.
+			if xmod, e := r.dev.CompileLibrary(gemmW4ExactPTX); e == nil {
+				loadX := func(dst *Pipeline, name string) {
+					if pl, pe := r.dev.NewComputePipeline(xmod, name); pe == nil {
+						*dst = pl
+					}
+				}
+				loadX(&r.bW4Exact, "gemm_w4a8_exact")
 			}
 			load(&r.bRms, pbmod, "rmsnorm_quant_batched")
 			load(&r.bQKN, pbmod, "qk_norm_batched")

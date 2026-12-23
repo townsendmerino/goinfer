@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"slices"
 
+	"github.com/townsendmerino/goinfer/backend/metal/kernels"
 	"github.com/townsendmerino/goinfer/internal/runtime/batchplan"
 )
 
@@ -185,13 +186,16 @@ func (s *stepEnc) attnRows(l int, L *residLayer) {
 		e.Dispatch(r.pRmsF32OutRows, B*tgReduceNorm, tgReduceNorm, b.xB, L.preNorm, b.axB, r.uH, r.uEps, r.uAddOne)
 		r.q4kStepGemv(e, B, L.qkvSegs, L.qkvBias, b.axB, H, b.qkvB, b.qkvRows, r.uH)
 	} else if f16Lane {
-		// Reuse r.axF16 serially across rows in one encoder so StepBatch stays bit-identical to M=1 W4F16 decode.
-		for m := range B {
-			e.Dispatch(r.pRmsF16, tgReduceNorm, tgReduceNorm, bufRow(b.xB, m, H), L.preNorm, r.axF16, r.uH, r.uEps, r.uAddOne)
-			if b.qkvRows%16 == 0 {
-				e.Dispatch(r.pQmvF16BiasExact, b.qkvRows*4, 64, L.qkvW, L.qkvS, r.axF16, L.qkvBias, bufRow(b.qkvB, m, b.qkvRows), r.uH)
-			} else {
-				e.DispatchTG(r.pSAf16Bias, b.qkvRows*32, 256, H*2, L.qkvW, L.qkvS, r.axF16, L.qkvBias, bufRow(b.qkvB, m, b.qkvRows), r.uH)
+		ax := b.aT // the lane packs nothing, so the pack buffer holds the rows' half activations: batchMaxSeqs rows of the widest input
+		e.Dispatch(r.pRmsF16Rows, B*tgReduceNorm, tgReduceNorm, b.xB, L.preNorm, ax, r.uH, r.uEps, r.uAddOne)
+		if b.qkvRows%16 == 0 {
+			for m, n := 0, 0; m < B; m += n {
+				n = kernels.W4F16RowRun(B - m)
+				e.Dispatch(r.pQmvF16BiasRows[n], b.qkvRows*4, 64, L.qkvW, L.qkvS, ax.At(2*m*H), L.qkvBias, bufRow(b.qkvB, m, b.qkvRows), r.uH, b.uQKV)
+			}
+		} else { // decode's kernel at this width, which has no rows form
+			for m := range B {
+				e.DispatchTG(r.pSAf16Bias, b.qkvRows*32, 256, H*2, L.qkvW, L.qkvS, ax.At(2*m*H), L.qkvBias, bufRow(b.qkvB, m, b.qkvRows), r.uH)
 			}
 		}
 	} else {
@@ -255,9 +259,10 @@ func (s *stepEnc) attnRows(l int, L *residLayer) {
 	if r.q4kLane { // o-proj + residual reads the f32 ctx rows directly
 		r.q4kStepGemv(e, B, L.oSegs, Buffer{}, b.ctxB, nHhd, b.xB, H, g.uNHhd, true)
 	} else if f16Lane {
-		for m := range B {
-			e.Dispatch(r.pF32ToF16, nHhd, 256, bufRow(b.ctxB, m, nHhd), r.cxF16)
-			e.Dispatch(r.pQmvF16Resid, qmvGrid(H, 16, 64), 64, L.oW, L.oS, r.cxF16, bufRow(b.xB, m, H), g.uNHhd, r.uH)
+		e.Dispatch(r.pF32ToF16, B*nHhd, 256, b.ctxB, b.aT)
+		for m, n := 0, 0; m < B; m += n {
+			n = kernels.W4F16RowRun(B - m)
+			e.Dispatch(r.pQmvF16ResidRows[n], qmvGrid(H, 16, 64), 64, L.oW, L.oS, b.aT.At(2*m*nHhd), bufRow(b.xB, m, H), g.uNHhd, r.uH)
 		}
 	} else {
 		e.Dispatch(r.pQvRows, B*256, 256, b.ctxB, b.cqB, b.cScB, g.uNHhd)
@@ -287,10 +292,12 @@ func (s *stepEnc) ffnRows(l int, L *residLayer) {
 		return
 	}
 	if r.canUseF16Lane(l) {
-		for m := range B {
-			e.Dispatch(r.pRmsF16, tgReduceNorm, tgReduceNorm, bufRow(b.xB, m, H), L.postNorm, r.mxF16, r.uH, r.uEps, r.uAddOne)
-			e.Dispatch(r.pQmvF16Swiglu, qmvGrid(L.ffnI, 16, 128), 128, L.guW, L.guS, r.mxF16, r.gu, r.uH, L.uFFNI, r.uAct)
-			e.Dispatch(r.pQmvF16Resid, qmvGrid(H, 16, 64), 64, L.dW, L.dS, r.gu, bufRow(b.xB, m, H), L.uFFNI, r.uH)
+		// b.guB holds one run's gated rows as halves: its down projection reads them before the next run writes.
+		e.Dispatch(r.pRmsF16Rows, B*tgReduceNorm, tgReduceNorm, b.xB, L.postNorm, b.aT, r.uH, r.uEps, r.uAddOne)
+		for m, n := 0, 0; m < B; m += n {
+			n = kernels.W4F16RowRun(B - m)
+			e.Dispatch(r.pQmvF16SwigluRows[n], qmvGrid(L.ffnI, 16, 128), 128, L.guW, L.guS, b.aT.At(2*m*H), b.guB, r.uH, L.uFFNI, r.uAct)
+			e.Dispatch(r.pQmvF16ResidRows[n], qmvGrid(H, 16, 64), 64, L.dW, L.dS, b.guB, bufRow(b.xB, m, H), L.uFFNI, r.uH)
 		}
 		return
 	}

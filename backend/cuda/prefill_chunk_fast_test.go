@@ -155,11 +155,21 @@ func TestGemmTC80_dispatchThroughPrefill(t *testing.T) {
 	}
 }
 
-// TestGemmW8_passMatchesSequential: an int8 model's prefill pass of gemmMMAMinRows rows or more runs gemm_w8a8_mma, below the prompt
-// floor and above it, a shorter one does not, and the pass's last logits and the decode steps after it (which read the KV it wrote)
-// equal the per-token path's bit for bit.
-func TestGemmW8_passMatchesSequential(t *testing.T) {
-	m, err := decoder.Load("../../testdata/llama-tiny", decoder.Options{Backend: "cuda", Quant: "int8int8"})
+// TestExactGemm_passMatchesSequential: an int8 model's prefill pass of gemmMMAMinRows rows or more runs gemm_w8a8_mma and an int4
+// model's of gemmW4ExactMinRows or more gemm_w4a8_exact, below the prompt floor, a shorter one does not, and the pass's last logits and
+// the decode steps after it (which read the KV it wrote) equal the per-token path's bit for bit.
+func TestExactGemm_passMatchesSequential(t *testing.T) {
+	for _, tc := range []struct {
+		quant   string
+		minRows int
+	}{{"int8int8", gemmMMAMinRows}, {"int4", gemmW4ExactMinRows}} {
+		t.Run(tc.quant, func(t *testing.T) { checkExactGemmPass(t, tc.quant, tc.minRows) })
+	}
+}
+
+func checkExactGemmPass(t *testing.T, quant string, minRows int) {
+	t.Helper()
+	m, err := decoder.Load("../../testdata/llama-tiny", decoder.Options{Backend: "cuda", Quant: quant})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +180,7 @@ func TestGemmW8_passMatchesSequential(t *testing.T) {
 	}
 	_, _, _, _, _, _, vocab := m.Dims()
 	emb := func(i int) []float32 { return slices.Clone(m.EmbedResidentForTest((i*37 + 11) % vocab)) }
-	for _, n := range []int{15, 16, 65, 100} {
+	for _, n := range []int{minRows - 1, minRows, 65, 100} {
 		var arms [2][][]float32
 		for arm := range arms {
 			rf.Reset()
@@ -191,8 +201,8 @@ func TestGemmW8_passMatchesSequential(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if ran := rf.exactGemmLaunches > before; ran != (arm == 1 && n >= gemmMMAMinRows) {
-				t.Errorf("n=%d arm %d: gemm_w8a8_mma ran = %v", n, arm, ran)
+			if ran := rf.exactGemmLaunches > before; ran != (arm == 1 && n >= minRows) {
+				t.Errorf("n=%d arm %d: the exact GEMM ran = %v", n, arm, ran)
 			}
 			arms[arm] = append(arms[arm], slices.Clone(logits))
 			for s := range 4 {

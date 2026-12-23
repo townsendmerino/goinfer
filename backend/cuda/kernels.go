@@ -291,6 +291,11 @@ var gemmG32ExactPTX []byte
 //go:embed testdata/gemm_w8a8_mma.ptx
 var gemmW8PTX []byte
 
+// gemmW4ExactPTX: gemm_w4a8_exact, the tensor-core int4xint8 GEMM that equals gemv_w4a8_rn bit for bit.
+//
+//go:embed testdata/gemm_w4a8_exact.ptx
+var gemmW4ExactPTX []byte
+
 // gemmTC80PTX: gemm_w4a8_tc80, gemm_w4a8_mma's sm_80 successor (m16n8k32, staged weights, ldmatrix), in token tiles of 16, 32,
 // 48 and 64 rows. compute_80 PTX, unlike the rest of this directory: an older device fails to load it and keeps gemm_w4a8_mma.
 //

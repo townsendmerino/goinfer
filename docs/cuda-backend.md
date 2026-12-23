@@ -175,17 +175,17 @@ depth with a passing cell — a K=512 reference was generated specifically to av
 interpolation between the gate's standing 256 and 1024 cells.
 
 `GOINFER_CUDA_FAST_PREFILL=0` is a complete undo; `=attn` / `=gemm` select one lever. The exact
-path (`attn_batched` + `gemv_w4a8_rn`) remains bit-identical to the M=1 decode kernels, remains what
+path (`attn_batched` + `gemm_w4a8_exact` or `gemv_w4a8_rn`) remains bit-identical to the M=1 decode kernels, remains what
 spec-decode verify and the parity gates run whatever this knob says, and still serves every shape
 the fast kernels decline: head dims outside {64, 128}, M below the mma row floors, int8 bundles,
 K not a multiple of 32, and every prompt below the floor.
 
-**The exact path has tensor-core GEMMs too, for K-quant and int8 weights.** `gemm_g32_exact.cu` (`Q4_K`, `Q5_K`, `Q6_K` under
-per-32 activations, and the int8 rows of a `q4k` load, whose width is no multiple of 256) and `gemm_w8a8_mma.cu` (int8) give
-every output of the rows GEMVs they stand in for bit for bit: the integer sums are exact, and the first replays the rows GEMV's
-float fold in its order. So neither has a prompt floor or a fidelity gate, and `forceExactKernels` does not turn them off; they
-need 16 rows, or 4 for int8 under per-32 activations. `int4` below the floor still runs `gemv_w4a8_rn`. Speeds:
-`code-notes/cuda.md` § "gemmG32ExactMinRows".
+**The exact path has tensor-core GEMMs too, for every weight kind.** `gemm_w4a8_exact.cu` (`int4`), `gemm_g32_exact.cu` (`Q4_K`,
+`Q5_K`, `Q6_K` under per-32 activations, and the int8 rows of a `q4k` load, whose width is no multiple of 256) and
+`gemm_w8a8_mma.cu` (int8) give every output of the rows GEMVs they stand in for bit for bit: the integer sums are exact, and the
+first two replay the rows GEMV's float fold in its order. So none has a prompt floor or a fidelity gate, and `forceExactKernels`
+does not turn them off; they need 16 rows, or 6 for `int4` and 4 for int8 under per-32 activations. Speeds:
+`code-notes/cuda.md` § "gemmG32ExactMinRows", "gemmW8G32MinRows" and "gemmW4ExactMinRows".
 
 **The lesson outlived the specific bug, and then repeated itself in a form nothing on this page
 would have caught.** The batched pass allocates M-sized scratch, so it can pass every LOAD-time

@@ -5,6 +5,8 @@ package metal
 import (
 	"fmt"
 	"strings"
+
+	"github.com/townsendmerino/goinfer/backend/metal/kernels"
 )
 
 // Multi-row forms of the per-row kernels a batched step runs once per
@@ -22,6 +24,17 @@ import (
 // stepRowsNR is the output rows a simdgroup computes in the step's Q4_K and Q5_K GEMVs (grid ceil(rows/stepRowsNR) simdgroups,
 // batch.go:q4kStepGemv). 2 to 4 measure alike; 6 and 8 spill.
 const stepRowsNR = 2
+
+// bindW4F16RowsPipelines binds the batched step's W4F16 kernels, decode's own at one row.
+func (b *residentBuild) bindW4F16RowsPipelines() {
+	r, pipe := b.r, b.pipe
+	r.pRmsF16Rows = pipe("mc3_rmsnorm_f16_act_rows")
+	r.pQmvF16BiasRows[1], r.pQmvF16ResidRows[1], r.pQmvF16SwigluRows[1] = r.pQmvF16BiasExact, r.pQmvF16Resid, r.pQmvF16Swiglu
+	for n := 2; n <= kernels.W4F16RowsMax; n++ {
+		r.pQmvF16BiasRows[n], r.pQmvF16ResidRows[n] = pipe(fmt.Sprintf("gemv_w4f16_qmv_bias_rows%d", n)), pipe(fmt.Sprintf("gemv_w4f16_qmv_resid_rows%d", n))
+		r.pQmvF16SwigluRows[n] = pipe(fmt.Sprintf("gemv_w4f16_qmv_swiglu_rows%d", n))
+	}
+}
 
 // mc3RowsKernels is the derived source, appended to allKernels when the resident's library is compiled.
 var mc3RowsKernels = deriveRowsKernels()
@@ -111,7 +124,7 @@ func deriveRowsKernels() string {
 	return b.String()
 }
 
-// writeRowsNormKernels writes the multi-row forms of rmsnorm_quant, quant_vec and swiglu_quant.
+// writeRowsNormKernels writes the multi-row forms of rmsnorm_quant, rmsnorm_f16_act, quant_vec and swiglu_quant.
 func writeRowsNormKernels(b *strings.Builder) {
 	// rmsnorm_quant: one threadgroup per row; x and aq advance H, asc one.
 	b.WriteString(edit(extractKernel(allKernels, "rmsnorm_quant"),
@@ -122,6 +135,16 @@ func writeRowsNormKernels(b *strings.Builder) {
 		rowsTail,
 		"uint tid[[thread_position_in_threadgroup]], uint tgs[[threads_per_threadgroup]],\n    uint mc3_row[[threadgroup_position_in_grid]]) {\n"+
 			"    device const float* x = x_rows + mc3_row*H; device char* aq = aq_rows + mc3_row*H; device float* asc = asc_rows + mc3_row;"))
+	b.WriteString("\n")
+
+	// rmsnorm_f16_act: one threadgroup per row; x and out advance H.
+	b.WriteString(edit(extractKernel(allKernels, "rmsnorm_f16_act"),
+		"kernel void rmsnorm_f16_act(device const float* x[[buffer(0)]]",
+		"kernel void mc3_rmsnorm_f16_act_rows(device const float* x_rows[[buffer(0)]]",
+		"device half* out[[buffer(2)]]", "device half* out_rows[[buffer(2)]]",
+		rowsTail,
+		"uint tid[[thread_position_in_threadgroup]], uint tgs[[threads_per_threadgroup]],\n    uint mc3_row[[threadgroup_position_in_grid]]) {\n"+
+			"    device const float* x = x_rows + mc3_row*H; device half* out = out_rows + mc3_row*H;"))
 	b.WriteString("\n")
 
 	// quant_vec: one threadgroup per row; x and aq advance H (the vector length), asc one.

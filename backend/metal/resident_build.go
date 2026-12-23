@@ -123,6 +123,9 @@ func (b *residentBuild) bindPipelines() {
 	if r.q4kLane = usesQ4KLane(m); r.q4kLane {
 		b.bindQ4KLanePipelines()
 	}
+	if r.decodeLaneW4F16 {
+		b.bindW4F16RowsPipelines()
+	}
 	r.pAttnFA, r.pAttnFACombine = pipe("attention_fa"), pipe("attention_fa_combine")
 	r.pAttnFARows, r.pAttnFACombineRows = pipe("mc3_attention_fa_rows"), pipe("mc3_attention_fa_combine_rows")
 	r.decodeAttnFA = metalAttnFAEnabled(modelKnob(m, "GOINFER_METAL_ATTN_FA"))
