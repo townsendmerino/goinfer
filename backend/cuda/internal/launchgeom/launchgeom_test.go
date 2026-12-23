@@ -120,11 +120,12 @@ func cuDefines(t *testing.T, file string, want map[string]struct{ value, unit in
 	}
 }
 
-// TestGemmG32Exact_matchesCuDefines holds GemmG32Exact* to gemm_g32_exact.cu's defines.
+// TestGemmG32Exact_matchesCuDefines holds GemmG32Exact* and GemmW8G32* to gemm_g32_exact.cu's defines.
 func TestGemmG32Exact_matchesCuDefines(t *testing.T) {
 	cuDefines(t, "gemm_g32_exact.cu", map[string]struct{ value, unit int }{
 		"GXM": {GemmG32ExactBM, 1}, "GXN": {GemmG32ExactBN, 1}, "GXWARPS": {GemmG32ExactThreads, 32},
 		"GXASTR": {GemmG32ExactAStride, 1}, "GXWSTR": {GemmG32ExactWStride, 1},
+		"GYM": {GemmW8G32BM, 1}, "GYN": {GemmW8G32BN, 1}, "GYWARPS": {GemmW8G32Threads, 32}, "GYSTR": {GemmW8G32Stride, 1},
 	})
 }
 
