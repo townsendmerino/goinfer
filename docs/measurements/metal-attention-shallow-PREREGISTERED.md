@@ -1,0 +1,29 @@
+# Metal `attention_shallow`: fidelity gate, registered 2026-12-23
+
+**Not edited after any graded result.** Results go in a section of their own at the end.
+
+**Question.** May `attention_shallow` replace the per-head `attention` kernel for decode below 1,024 keys (head dims 64 and 128)?
+Its output is not bit-identical: it sums the same terms in another order (32 interleaved key subsets, a running softmax). That is
+the class the decode-attention bar covers (`metal-decode-attn-fidelity-setb-PREREGISTERED.md`, "The owner amendment"), and that
+bar is used here unchanged.
+
+**Machine and inputs.** Apple M1 Pro, 16 GB, W4F16 lane, prompt set B, 10 prompts. Every reading is deterministic and runs once;
+a re-run needs a stated mechanism.
+
+| part | test | cells | passes when |
+|---|---|---|---|
+| P1, kernel error vs float64 | `TestR17KernelAccuracy`, arms `shallow` | Qwen2.5-Coder 1.5B (hd 128, G 6), Qwen2.5 7B (hd 128, G 7), Qwen2.5-Coder 0.5B (hd 64, G 7); depths 128, 512, 900 | per model, pooled over depths: median and p99 per-head relative L2 each ≤ the exact kernel's; capture sanity 100% bit-identical |
+| P2, end to end vs the CPU reference | `TestR17_decodeFidelityGate`, candidate `attention_shallow`, 64 teacher-forced positions | the 1.5B and the 0.5B, each at K = 256 and K = 900 | per cell: critA, critB, the 1.1x ceiling, and pooled KL ratio ≤ 1.05 |
+
+`exact-null` runs beside each P2 cell and is reported only. A seed-row KL above 1.0 voids its cell.
+
+**Outcomes.**
+- **Every P1 model and P2 cell passes:** the kernel ships on by default, with `GOINFER_METAL_ATTN_FA=0` as the way back.
+- **Any P2 ratio in 1.05 to 1.10, all else passing:** parked; the maintainer decides.
+- **Anything else:** it does not ship.
+- **A cell that cannot run** (a model or reference this machine does not have) is listed as missing, not as passed; the
+  maintainer decides whether the rest is enough.
+
+**Seen before this registration.** A prototype of the same algorithm read closer to float64 than the exact kernel on the 1.5B, and
+it was faster per token in interleaved pairs. The shipped source has been compared with float64 on synthetic inputs only. No
+end-to-end KL of either has been computed.

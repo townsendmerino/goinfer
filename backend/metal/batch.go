@@ -978,7 +978,7 @@ func batchSimdSumTreeOK(d *Device, p Pipeline) bool {
 // canUseAttnFAAt is canUseAttnFA for a given key count rather than the one planNKeys reports: the batched step plans
 // each sequence's attention for its own depth, exactly as that sequence's single-token step would.
 func (r *resident) canUseAttnFAAt(l, nKeys int) bool {
-	if r.exactAttnDepth.Load() != 0 || r.attnFAPartial == (Buffer{}) || !r.attnOnlineSoftmaxLayer(l) {
+	if r.exactAttnDepth.Load() != 0 || !r.decodeAttnFA || r.attnFAPartial == (Buffer{}) || !r.attnOnlineSoftmaxLayer(l) {
 		return false
 	}
 	g := r.layers[l].geom

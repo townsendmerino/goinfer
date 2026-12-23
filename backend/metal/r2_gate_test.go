@@ -268,11 +268,12 @@ func runR2GateCell(t *testing.T, rf *metalResident, m *decoder.Model, ids []int,
 		// kernel (metal-decode-attn-r17-2026-09-25.md). ensureExec restarts it.
 		r.stopExec()
 		if fa {
-			// every continuation position is past the floor; confirm the toggle engages
+			// every continuation position is on one side of the floor; confirm the toggle engages that side's kernel
 			r.setPosAheadForTest(K)
+			last := K + len(refLogitsRef)
 			for l := 0; l < r.nL; l++ {
-				if !r.canUseAttnFA(l) {
-					t.Fatalf("layer %d: canUseAttnFA false at curNKeys=%d with the toggle on", l, r.curNKeys)
+				if !r.canUseAttnFA(l) && (!r.canUseAttnShallowAt(l, K+1) || !r.canUseAttnShallowAt(l, last)) {
+					t.Fatalf("layer %d: neither attention_fa nor attention_shallow serves %d to %d keys with the toggle on", l, K+1, last)
 				}
 			}
 		}

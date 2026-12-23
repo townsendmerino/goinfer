@@ -20,6 +20,7 @@ import (
 	"unsafe"
 
 	gpu "github.com/townsendmerino/goinfer/backend/metal/internal/gpudev"
+	"github.com/townsendmerino/goinfer/backend/metal/kernels"
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/tokenizer"
 )
@@ -124,6 +125,7 @@ func TestR17_decodeFidelityGate(t *testing.T) {
 			r.attnFASplitOverride = split
 		case "attention_fa": // the PRODUCTION attention_fa path: since 2026-09-25 the block kernel on G = 6/7
 			r.attnFASplitOverride = split
+		case "attention_shallow": // production below the attention_fa floor; runR2GateCell checks that every layer takes it
 		case "attention_fa-legacy": // the R2 kernel, whatever production dispatches
 			legacy, legacySplit := r17Legacy(t, r)
 			r.pAttnFA = legacy
@@ -172,10 +174,18 @@ func TestR17_decodeFidelityGate(t *testing.T) {
 			}
 			t.Cleanup(func() { r2GateArmHook = nil })
 		default:
-			t.Fatalf("GOINFER_METAL_R17_CAND=%q: want proto, attention_fa, attention_fa-legacy, exact-null, exact-nudge, exact-vchunk or exact-vrev8", cand)
+			t.Fatalf("GOINFER_METAL_R17_CAND=%q: want proto, attention_fa, attention_shallow, attention_fa-legacy, exact-null, exact-nudge, exact-vchunk or exact-vrev8", cand)
 		}
 		fmt.Fprintf(os.Stderr, "[r17-gate] candidate %s installed (G=%d)\n", name, r.nH/r.attnFANKV)
 	})
+}
+
+// kvRowForTest is the physical row of a position of the bound slot in layer l's cache, read through its block table.
+func kvRowForTest(r *resident, l int) func(pos int) int {
+	kt := r.kvKTRead(l).U32s()
+	return func(pos int) int {
+		return int(kt[pos/decoder.KVBlockRows])*decoder.KVBlockRows + pos%decoder.KVBlockRows
+	}
 }
 
 // r17ExactNudge builds "attention_nudge": the production `attention` kernel with its softmax scale multiplied by
@@ -1124,7 +1134,11 @@ func TestR17KernelAccuracy(t *testing.T) {
 		t.Fatalf("metal resident not built")
 	}
 	r := rf.r
-	proto, _ := r17Install(t, r, 32)
+	accArms := os.Getenv("GOINFER_METAL_R17_ACC_ARMS")
+	var proto Pipeline
+	if accArms != "shallow" {
+		proto, _ = r17Install(t, r, 32)
+	}
 	current := r.pAttnFA
 	tkPath := path
 	if strings.HasSuffix(path, ".giw") {
@@ -1144,42 +1158,59 @@ func TestR17KernelAccuracy(t *testing.T) {
 		p     Pipeline // first pass (fa) or the per-query-head kernel (!fa; zero = r.pAttn)
 		comb  Pipeline // fa only; zero = r.pAttnFACombine
 		split int
+
+		shallow bool // attention_shallow's bindings and group shape
 	}
-	exactPx := r17PatchKernel(t, r, "attention", "attention_px", r17PreciseExp)
-	faPx := r17PatchKernel(t, r, "attention_fa", "attention_fa_px", r17PreciseExp)
-	combPx := r17PatchKernel(t, r, "attention_fa_combine", "attention_fa_combine_px", r17PreciseExp)
-	protoPx := r17ProtoPrecise(t, r)
-	// "attention_fa" arms are the LEGACY kernel at its own split rule (r17Legacy); "production" is whatever
-	// r.pAttnFA is at the production split (the block kernel on G = 6/7 — identical to
-	// "prototype S=16" there).
-	legacy, legacySplit := r17Legacy(t, r)
-	arms := []arm{
-		{name: "exact (shipped attention)"},
-		{name: "attention_fa S=prod", fa: true, p: legacy, split: legacySplit},
-		{name: "attention_fa S=16", fa: true, p: legacy, split: 16},
-		{name: "attention_fa S=32", fa: true, p: legacy, split: 32},
-		{name: "production (r.pAttnFA)", fa: true, p: current},
-		{name: "prototype S=prod", fa: true, p: proto},
-		{name: "prototype S=16", fa: true, p: proto, split: 16},
-		{name: "prototype S=32", fa: true, p: proto, split: 32},
-		{name: "exact, precise exp", p: exactPx},
-		{name: "attention_fa S=prod, precise", fa: true, p: faPx, comb: combPx, split: legacySplit},
-		{name: "prototype S=16, precise exp", fa: true, p: protoPx, comb: combPx, split: 16},
-		{name: "exact-null (reversed q·k)", p: r17ExactNull(t, r)},
-		{name: "exact-nudge k=+1", p: r17ExactNudge(t, r, 1)},
-		{name: "exact-nudge k=-3", p: r17ExactNudge(t, r, -3)},
-		{name: "exact-nudge k=+16", p: r17ExactNudge(t, r, 16)},
-		{name: "exact-nudge k=+64", p: r17ExactNudge(t, r, 64)},
-		{name: "exact-vrev8 (same class)", p: r17PatchKernel(t, r, "attention", "attention_vrev8", r17VSumEdit(t, 0))},
-		{name: "exact-vchunk C=8", p: r17PatchKernel(t, r, "attention", "attention_vc8", r17VSumEdit(t, 8))},
-		{name: "exact-vchunk C=32", p: r17PatchKernel(t, r, "attention", "attention_vc32", r17VSumEdit(t, 32))},
-		{name: "exact-vchunk C=64", p: r17PatchKernel(t, r, "attention", "attention_vc64", r17VSumEdit(t, 64))},
-		{name: "exact-vchunk C=256", p: r17PatchKernel(t, r, "attention", "attention_vc256", r17VSumEdit(t, 256))},
-	} // GOINFER_METAL_R17_ACC_ARMS=decision keeps only the arms the pre-registered decision grades
+	allArms := func() []arm {
+		exactPx := r17PatchKernel(t, r, "attention", "attention_px", r17PreciseExp)
+		faPx := r17PatchKernel(t, r, "attention_fa", "attention_fa_px", r17PreciseExp)
+		combPx := r17PatchKernel(t, r, "attention_fa_combine", "attention_fa_combine_px", r17PreciseExp)
+		protoPx := r17ProtoPrecise(t, r)
+		// "attention_fa" arms are the LEGACY kernel at its own split rule (r17Legacy); "production" is whatever
+		// r.pAttnFA is at the production split (the block kernel on G = 6/7 — identical to
+		// "prototype S=16" there).
+		legacy, legacySplit := r17Legacy(t, r)
+		return []arm{
+			{name: "exact (shipped attention)"},
+			{name: "attention_fa S=prod", fa: true, p: legacy, split: legacySplit},
+			{name: "attention_fa S=16", fa: true, p: legacy, split: 16},
+			{name: "attention_fa S=32", fa: true, p: legacy, split: 32},
+			{name: "production (r.pAttnFA)", fa: true, p: current},
+			{name: "prototype S=prod", fa: true, p: proto},
+			{name: "prototype S=16", fa: true, p: proto, split: 16},
+			{name: "prototype S=32", fa: true, p: proto, split: 32},
+			{name: "exact, precise exp", p: exactPx},
+			{name: "attention_fa S=prod, precise", fa: true, p: faPx, comb: combPx, split: legacySplit},
+			{name: "prototype S=16, precise exp", fa: true, p: protoPx, comb: combPx, split: 16},
+			{name: "exact-null (reversed q·k)", p: r17ExactNull(t, r)},
+			{name: "exact-nudge k=+1", p: r17ExactNudge(t, r, 1)},
+			{name: "exact-nudge k=-3", p: r17ExactNudge(t, r, -3)},
+			{name: "exact-nudge k=+16", p: r17ExactNudge(t, r, 16)},
+			{name: "exact-nudge k=+64", p: r17ExactNudge(t, r, 64)},
+			{name: "exact-vrev8 (same class)", p: r17PatchKernel(t, r, "attention", "attention_vrev8", r17VSumEdit(t, 0))},
+			{name: "exact-vchunk C=8", p: r17PatchKernel(t, r, "attention", "attention_vc8", r17VSumEdit(t, 8))},
+			{name: "exact-vchunk C=32", p: r17PatchKernel(t, r, "attention", "attention_vc32", r17VSumEdit(t, 32))},
+			{name: "exact-vchunk C=64", p: r17PatchKernel(t, r, "attention", "attention_vc64", r17VSumEdit(t, 64))},
+			{name: "exact-vchunk C=256", p: r17PatchKernel(t, r, "attention", "attention_vc256", r17VSumEdit(t, 256))},
+		}
+	}
+	// GOINFER_METAL_R17_ACC_ARMS=shallow grades attention_shallow, at depths below the attention_fa floor, and needs none of the
+	// other arms' prototypes (they are hd = 128, G = 6 and 7 only).
+	var arms []arm
+	if accArms == "shallow" {
+		i := attnShallowIndex(r.layers[0].geom.hd)
+		if maxD+1 >= attnFADepthFloor || i < 0 || r.pAttnShallow[i] == (Pipeline{}) {
+			t.Fatalf("arms=shallow: depth %d or head dim %d is not attention_shallow's", maxD, r.layers[0].geom.hd)
+		}
+		arms = []arm{{name: "exact (shipped attention)"}, {name: "attention_shallow", p: r.pAttnShallow[i], shallow: true}}
+	} else {
+		arms = allArms()
+	}
+	// GOINFER_METAL_R17_ACC_ARMS=decision keeps only the arms the pre-registered decision grades
 	// (docs/measurements/metal-decode-attn-fidelity-setb-PREREGISTERED.md): the exact kernel and the two candidates.
 	// GOINFER_METAL_R17_ACC_ARMS=bp03 keeps the exact kernel and production's attention_fa (the block kernel since
 	// R17): B-P03's P1, at the depths below the floor as it then stood, 1536; it moved to 1024 on that grade.
-	switch os.Getenv("GOINFER_METAL_R17_ACC_ARMS") {
+	switch accArms {
 	case "bp03":
 		keep := map[string]bool{"exact (shipped attention)": true, "production (r.pAttnFA)": true}
 		var kept []arm
@@ -1190,7 +1221,7 @@ func TestR17KernelAccuracy(t *testing.T) {
 		}
 		arms = kept
 	}
-	if os.Getenv("GOINFER_METAL_R17_ACC_ARMS") == "decision" {
+	if accArms == "decision" {
 		keep := map[string]bool{"exact (shipped attention)": true, "attention_fa S=prod": true, "prototype S=16": true}
 		var kept []arm
 		for _, a := range arms {
@@ -1206,9 +1237,11 @@ func TestR17KernelAccuracy(t *testing.T) {
 
 	nHhdMax := r.nH * 256
 	outBuf := r.d.NewBufferLen(nHhdMax)
-	rel := make([][]float64, len(arms))    // per (prompt, layer, head): ||out-ref|| / ||ref||
-	relL := make([][][]float64, len(arms)) // the same, by layer
+	rel := make([][]float64, len(arms))          // per (prompt, layer, head): ||out-ref|| / ||ref||
+	relL := make([][][]float64, len(arms))       // the same, by layer
+	relK := make([]map[int][]float64, len(arms)) // the same, by depth
 	for ai := range relL {
+		relK[ai] = map[int][]float64{}
 		relL[ai] = make([][]float64, r.nL)
 	}
 	// Shared-bias check: the gate's CPU reference computes attention as decoder/attention.go attendQuery does (f64
@@ -1275,6 +1308,7 @@ func TestR17KernelAccuracy(t *testing.T) {
 				inLayer := slices.Clone(r.ctx.Floats()[:nHhd])
 				kh := r.kc[l].U16s()[:r.kc[l].Len()/2]
 				vh := r.vc[l].U16s()[:r.vc[l].Len()/2]
+				row := kvRowForTest(r, l)
 				// float64 reference
 				ref := make([]float64, nHhd)
 				sc := make([]float64, nKeys)
@@ -1283,7 +1317,7 @@ func TestR17KernelAccuracy(t *testing.T) {
 					mx := math.Inf(-1)
 					for j := range nKeys {
 						var a float64
-						base := j*g.kvDim + kvh*g.hd
+						base := row(j)*g.kvDim + kvh*g.hd
 						for d := 0; d < g.hd; d++ {
 							a += float64(q[h*g.hd+d]) * float64(f16ToF32(kh[base+d]))
 						}
@@ -1298,7 +1332,7 @@ func TestR17KernelAccuracy(t *testing.T) {
 					for d := 0; d < g.hd; d++ {
 						var a float64
 						for j := range nKeys {
-							a += sc[j] * float64(f16ToF32(vh[j*g.kvDim+kvh*g.hd+d]))
+							a += sc[j] * float64(f16ToF32(vh[row(j)*g.kvDim+kvh*g.hd+d]))
 						}
 						ref[h*g.hd+d] = a / sum
 					}
@@ -1312,7 +1346,7 @@ func TestR17KernelAccuracy(t *testing.T) {
 						maxS := math.Inf(-1)
 						for j := range nKeys {
 							var dot float64
-							base := j*g.kvDim + kvh*g.hd
+							base := row(j)*g.kvDim + kvh*g.hd
 							for d := 0; d < g.hd; d++ {
 								dot += float64(q[h*g.hd+d]) * float64(f16ToF32(kh[base+d]))
 							}
@@ -1331,7 +1365,7 @@ func TestR17KernelAccuracy(t *testing.T) {
 						accU := make([]float32, g.hd)
 						for j := range nKeys {
 							w := float32(float64(sc32[j]) * inv)
-							base := j*g.kvDim + kvh*g.hd
+							base := row(j)*g.kvDim + kvh*g.hd
 							for d := 0; d < g.hd; d++ {
 								v := f16ToF32(vh[base+d])
 								accF[d] = float32(math.FMA(float64(w), float64(v), float64(accF[d])))
@@ -1361,12 +1395,15 @@ func TestR17KernelAccuracy(t *testing.T) {
 				var exactErr []float64
 				for ai, a := range arms {
 					e := r.q.Begin()
-					if !a.fa {
+					if a.shallow {
+						e.Dispatch(a.p, r.nH*kernels.ShallowAttnThreads, kernels.ShallowAttnThreads, r.qkv, r.kc[l].At(0), r.vc[l].At(0), outBuf,
+							r.uNH, g.uNKV, r.uNKeys, r.uScale, r.kvKTRead(l))
+					} else if !a.fa {
 						pa := r.pAttn
 						if a.p != (Pipeline{}) {
 							pa = a.p
 						}
-						e.Dispatch(pa, r.nH*tgReduceAttn, tgReduceAttn, r.qkv, r.kc[l], r.vc[l], outBuf, r.uNH, g.uNKV, g.uHd, r.uNKeys, r.uScale, L.uWindow, L.attnSinks, L.uHasSink)
+						e.Dispatch(pa, r.nH*tgReduceAttn, tgReduceAttn, r.qkv, r.kc[l].At(0), r.vc[l].At(0), outBuf, r.uNH, g.uNKV, g.uHd, r.uNKeys, r.uScale, L.uWindow, L.attnSinks, L.uHasSink, r.kvKTRead(l))
 					} else {
 						r.attnFASplitOverride = a.split
 						nSplit := r.attnFASplitFor(nKeys, g.nKV)
@@ -1374,7 +1411,7 @@ func TestR17KernelAccuracy(t *testing.T) {
 						r.uAttnFAG.SetU32(uint32(G))
 						r.uAttnFANSplit.SetU32(uint32(nSplit))
 						e.DispatchTG(a.p, g.nKV*nSplit*128, 128, 128*6*G*4, r.qkv, r.kc[l].At(0), r.vc[l].At(0), r.attnFAPartial,
-							g.uNKV, r.uAttnFAG, r.uNKeys, r.uScale, L.uWindow, r.uAttnFANSplit, r.kt)
+							g.uNKV, r.uAttnFAG, r.uNKeys, r.uScale, L.uWindow, r.uAttnFANSplit, r.kvKTRead(l))
 						pc := r.pAttnFACombine
 						if a.comb != (Pipeline{}) {
 							pc = a.comb
@@ -1434,6 +1471,7 @@ func TestR17KernelAccuracy(t *testing.T) {
 						}
 						e := math.Sqrt(num / den)
 						rel[ai] = append(rel[ai], e)
+						relK[ai][K] = append(relK[ai][K], e)
 						relL[ai][l] = append(relL[ai][l], e)
 						if e > worstV[ai] {
 							worstV[ai] = e
@@ -1526,8 +1564,12 @@ func TestR17KernelAccuracy(t *testing.T) {
 	// AND its p99 per-head relative L2 error vs float64 are each <= the exact kernel's. The max is reported, not gated.
 	exMed, exP99, exMax := pct(rel[0], 0.5), pct(rel[0], 0.99), pct(rel[0], 1)
 	for ai, a := range arms {
-		if a.name != "attention_fa S=prod" && a.name != "prototype S=16" {
+		if a.name != "attention_fa S=prod" && a.name != "prototype S=16" && !a.shallow {
 			continue
+		}
+		for _, K := range depths {
+			fmt.Fprintf(os.Stderr, "  depth %4d: %s median %.3e vs exact %.3e, p99 %.3e vs exact %.3e (reported)\n",
+				K, a.name, pct(relK[ai][K], 0.5), pct(relK[0][K], 0.5), pct(relK[ai][K], 0.99), pct(relK[0][K], 0.99))
 		}
 		med, p99 := pct(rel[ai], 0.5), pct(rel[ai], 0.99)
 		v := map[bool]string{true: "PASS", false: "FAIL"}[med <= exMed && p99 <= exP99 && sanityOK == sanityN]

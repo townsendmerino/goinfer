@@ -28,7 +28,8 @@ func attnShallowIndex(hd int) int {
 	return -1
 }
 
-// bindAttnShallow binds attention_shallow for the head dims of the layers that can take it. It runs once the layers are built.
+// bindAttnShallow binds attention_shallow for the head dims of the layers that can take it, whether or not decodeAttnFA is on (as
+// attention_fa's pipelines are). It runs once the layers are built.
 func (b *residentBuild) bindAttnShallow() {
 	r := b.r
 	for l := range r.layers {
@@ -55,7 +56,7 @@ func attnShallowFits(p Pipeline) bool {
 // attnOnlineSoftmaxLayer reports whether layer l is in the family decode's running-softmax kernels (attention_fa and
 // attention_shallow) serve: dense attention over f16 K/V with no window, sink, score cap, gate, adapter or second norm.
 func (r *resident) attnOnlineSoftmaxLayer(l int) bool {
-	if !r.decodeAttnFA || r.sandwich || r.postOnly || r.parallelBlock || r.attnSink || r.kvI8 || r.kvF32 || r.attnSoftcap != 0 || r.loraLayers != nil {
+	if r.sandwich || r.postOnly || r.parallelBlock || r.attnSink || r.kvI8 || r.kvF32 || r.attnSoftcap != 0 || r.loraLayers != nil {
 		return false
 	}
 	L := &r.layers[l]
@@ -75,7 +76,7 @@ func (r *resident) canUseAttnShallowAt(l, nKeys int) bool {
 
 // attnShallowLayer is canUseAttnShallowAt's answer at every depth below the floor.
 func (r *resident) attnShallowLayer(l int) bool {
-	if !r.attnOnlineSoftmaxLayer(l) {
+	if !r.decodeAttnFA || !r.attnOnlineSoftmaxLayer(l) {
 		return false
 	}
 	i := attnShallowIndex(r.layers[l].geom.hd)
