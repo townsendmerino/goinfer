@@ -1,5 +1,8 @@
 # Faster int4 prefill sums on WebGPU (2026-12-22)
 
+*Later: eight-row attention passed a [larger gate](../webgpu-larger-gates-2026-12/README.md) on NVIDIA. This page is the first gate's
+record.*
+
 **Answer: the in-order sums pass and are the default on NVIDIA and Metal; the eight-row attention is parked.** `in-order` passed its
 fidelity gate on both adapters and is faster on both. The maintainer chose it for both on 2026-12-22, because the gate found no loss on
 either and it costs no memory. `in-order+rows` passed on Metal and missed on

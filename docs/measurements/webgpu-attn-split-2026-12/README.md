@@ -1,5 +1,8 @@
 # Split-KV decode attention on WebGPU (2026-12-22)
 
+*Later: a [larger gate](../webgpu-larger-gates-2026-12/README.md) on new prompts passed on both adapters, and the lane is the default on
+Metal and on NVIDIA through Vulkan since 2026-12-23. This page is the first gate's record.*
+
 **Answer: parked.** Splitting a head's keys over 32 workgroups makes deep decode faster on all three adapters tried. Its fidelity
 gate passed on Vulkan and missed on Metal by one interval bound: top-1 agreement's lower bound read −2.13 points against a limit
 of −2.00. The [registration](registration.md) calls a miss on an interval bound alone ambiguous, and an ambiguous result parks the
