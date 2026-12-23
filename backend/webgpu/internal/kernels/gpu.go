@@ -202,6 +202,7 @@ func New() (*Context, error) {
 	}
 	c.bareLoops = bareLoopsFor(c.info.BackendType, c.info.VendorId)
 	c.w4InOrder = w4InOrderFor(c.info.BackendType, c.info.VendorId)
+	c.attnSplit.minKeys = attnSplitFloorFor(c.info.BackendType, c.info.VendorId)
 	return c, nil
 }
 

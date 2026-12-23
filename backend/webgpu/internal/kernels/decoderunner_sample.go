@@ -168,7 +168,7 @@ func (r *DecodeRunner) RunSample(x []float32, pos, ropePos int, invT float32, se
 		return 0, err
 	}
 	if r.Cost != nil {
-		r.countSteps(r.Cost, r.CostPhase, r.steps)
+		r.countSteps(r.Cost, r.CostPhase, r.live())
 		r.Cost.Add(r.CostPhase, "gumbel_sample", cost.Counts{Calls: gumbelDispatches, Launches: gumbelDispatches, Unmeasured: DispatchUnmeasured})
 	}
 	if id >= 0 {
