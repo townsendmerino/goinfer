@@ -50,6 +50,7 @@ var (
 	gemmG32ExactPTX          = readPTX("gemm_g32_exact")
 	gemmMMAPTX               = readPTX("gemm_w4a8_mma")
 	gemmW8PTX                = readPTX("gemm_w8a8_mma")
+	gemmW4ExactPTX           = readPTX("gemm_w4a8_exact")
 	gemmTC80PTX              = readPTX("gemm_w4a8_tc80")
 	gemvFwdPTX               = readPTX("gemv_fwd")
 	gemvRNPTX                = readPTX("gemv_w4a8_rn")
