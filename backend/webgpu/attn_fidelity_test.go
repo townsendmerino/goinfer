@@ -1198,11 +1198,11 @@ func prefillOrderSet() []prefillOrderPrompt {
 	return ps
 }
 
-// prefillFastArms are the gate's candidates in the order they are graded: the second only counts if the first passes.
+// prefillFastArms are the gate's candidates in the order they are graded: a later one only counts if those before it pass.
 var prefillFastArms = []struct {
-	name        string
-	order, rows bool
-}{{"in-order", true, false}, {"in-order+rows", true, true}}
+	name    string
+	inOrder bool
+}{{"in-order", true}}
 
 type prefillFastLine struct {
 	ID         string                `json:"id"`
@@ -1214,13 +1214,13 @@ type prefillFastLine struct {
 	Exact      []fidelity.Position   `json:"exact"`
 }
 
-// TestPrefillFastFidelity grades two faster int4 prompt passes against the one that matches the row-by-row walk: sums in
-// index order, and that with attention several rows a workgroup. Each arm prefills the prompt, then decodes the float32
+// TestPrefillFastFidelity grades a faster int4 prompt pass, sums in index order, against the one that matches the row-by-row
+// walk. Each arm prefills the prompt, then decodes the float32
 // CPU model's own greedy tokens from the cache its prefill left, and every position from the prompt's last on is scored
 // against that model's logits. It runs when GOINFER_PREFILL_FAST_FIDELITY_OUT names the directory its records go in, on
 // the checkpoint GOINFER_PREFILL_FAST_FIDELITY_DIR (default ~/models/qwen2.5-0.5b-instruct), and resumes from the live
 // log there. GOINFER_PREFILL_FAST_FIDELITY_MODE is gate (the default), plan (print the prompts' hash and lengths, load no
-// model) or defect (eight prompts, the candidates' last rows out of order, which must turn both red).
+// model) or defect (eight prompts, the candidate's last rows out of order, which must turn it red).
 func TestPrefillFastFidelity(t *testing.T) {
 	out := os.Getenv("GOINFER_PREFILL_FAST_FIDELITY_OUT")
 	if out == "" {
@@ -1291,13 +1291,13 @@ func TestPrefillFastFidelity(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer m.Close()
-	arm := func(order, rows bool) *residentDecoder {
+	arm := func(inOrder bool) *residentDecoder {
 		b, err := newWebGPUBackend("prefill-fast")
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { b.Close() })
-		*kernels.ContextW4InOrder(b.ctx), *kernels.ContextPrefillRowsAttn(b.ctx) = order, rows
+		*kernels.ContextW4InOrder(b.ctx) = inOrder
 		rf, ok, err := b.BuildResident(m)
 		if err != nil || !ok {
 			t.Fatalf("BuildResident: ok %v, %v", ok, err)
@@ -1305,10 +1305,10 @@ func TestPrefillFastFidelity(t *testing.T) {
 		t.Cleanup(func() { rf.Close() })
 		return rf.(*residentDecoder)
 	}
-	exact := arm(false, false)
+	exact := arm(false)
 	var cands []*residentDecoder
 	for _, a := range prefillFastArms {
-		cands = append(cands, arm(a.order, a.rows))
+		cands = append(cands, arm(a.inOrder))
 	}
 	say("backend %s, %d prompts to grade, planted defect %v, %d already in %s", exact.c.Backend(), len(set), defect, len(done), livePath)
 	ctx := context.Background()

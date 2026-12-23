@@ -401,11 +401,8 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_id) lid
 }
 `
 
-// GemmRowsW4A8ShaderWGSL is GemvW4A8ShaderWGSL with one accumulator per row: a workgroup owns output column n, each of
-// its 64 lanes loads a weight group once and multiplies it into up to w4MultiMaxRows activation rows. Every row's sum is
-// the single-row kernel's own expression in the same order (per lane over its groups, then the lane tree, then the row's
-// activation scale), so a row's output equals GemvW4A8ShaderWGSL's bit for bit.
-const GemmRowsW4A8ShaderWGSL = `
+// gemmRowsW4A8HeadWGSL is the bindings and the group dot product of the two row-shaped int4 kernels.
+const gemmRowsW4A8HeadWGSL = `
 struct Dims { m: u32, kp: u32, n: u32, row0: u32 };  // m rows this dispatch, starting at row0
 
 @group(0) @binding(0) var<storage, read>       aq:      array<vec4<u32>>;  // [rows, kp/16] int8 act, 16/vec4
@@ -432,7 +429,13 @@ fn dot8(ww: u32, alo: u32, ahi: u32) -> i32 {
     s = s + (i32((ww >> 28u) & 0xFu) - 8) * ah.w;
     return s;
 }
+`
 
+// GemmRowsW4A8ShaderWGSL is GemvW4A8ShaderWGSL with one accumulator per row: a workgroup owns output column n, each of
+// its 64 lanes loads a weight group once and multiplies it into up to w4MultiMaxRows activation rows. Every row's sum is
+// the single-row kernel's own expression in the same order (per lane over its groups, then the lane tree, then the row's
+// activation scale), so a row's output equals GemvW4A8ShaderWGSL's bit for bit.
+const GemmRowsW4A8ShaderWGSL = gemmRowsW4A8HeadWGSL + `
 var<workgroup> partial: array<f32, 64>;
 
 @compute @workgroup_size(64)
@@ -477,6 +480,57 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_id) lid
             dst[row * dims.n + n] = partial[0] * aScales[row];
         }
         workgroupBarrier();
+    }
+}
+`
+
+// GemmRowsW4A8InOrderShaderWGSL is GemmRowsW4A8ShaderWGSL with each row's groups added in index order, so its output is
+// bit for bit that of the tiled kernel's W4InOrder form. The lanes take the groups 64 at a time: each computes one group's
+// integer sums for every row, then lane m adds row m's.
+const GemmRowsW4A8InOrderShaderWGSL = gemmRowsW4A8HeadWGSL + `
+var<workgroup> sums: array<f32, 1024>;  // [16 rows][64 groups]: exact integers
+var<workgroup> gs: array<f32, 64>;      // the groups' scales
+
+@compute @workgroup_size(64)
+fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_id) lid: vec3<u32>) {
+    let n = wid.x + wid.y * 32768u;
+    if (n >= dims.n) { return; }   // workgroup-uniform, so the barriers below stay in uniform control flow
+    let t = lid.x;
+    let ng = dims.kp / 32u;
+    let wBase = n * ng;
+    let M = dims.m;
+    var acc: f32 = 0.0;
+    for (var g0: u32 = 0u; g0 < ng; g0 = g0 + 64u) {
+        let v = g0 + t;
+        if (v < ng) {
+            let w4 = bq[wBase + v];
+            let s = wBase + v;
+            let pair = unpack2x16float(bScales[s >> 1u]);
+            gs[t] = select(pair.x, pair.y, (s & 1u) == 1u);
+            for (var m: u32 = 0u; m < M; m = m + 1u) {
+                let ab = (dims.row0 + m) * ng * 2u + v * 2u;
+                let a0 = aq[ab];
+                let a1 = aq[ab + 1u];
+                var idot: i32 = 0;
+                idot = idot + dot8(w4.x, a0.x, a0.y);
+                idot = idot + dot8(w4.y, a0.z, a0.w);
+                idot = idot + dot8(w4.z, a1.x, a1.y);
+                idot = idot + dot8(w4.w, a1.z, a1.w);
+                sums[m * 64u + t] = f32(idot);
+            }
+        }
+        workgroupBarrier();
+        if (t < M) {
+            let count = min(ng - g0, 64u);
+            for (var i: u32 = 0u; i < count; i = i + 1u) {
+                acc = acc + sums[t * 64u + i] * gs[i];
+            }
+        }
+        workgroupBarrier();
+    }
+    if (t < M) {
+        let row = dims.row0 + t;
+        dst[row * dims.n + n] = acc * aScales[row];
     }
 }
 `

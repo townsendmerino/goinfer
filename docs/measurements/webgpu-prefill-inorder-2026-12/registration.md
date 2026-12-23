@@ -28,3 +28,12 @@ dropped after a reading. A run that stops part way resumes from its log.
 
 **Outcomes, for each candidate.** Both adapters pass: it goes to the maintainer as a possible default, with its speed. Either fails on
 hard flips, or on a point estimate past a margin: it does not ship. Either fails only on an interval bound: ambiguous, parked.
+
+## Addendum, 2026-12-22: the form to ship, before any reading of it
+
+The maintainer decided that `in-order` becomes the default on NVIDIA and Metal. The form to ship differs from the one graded above in
+one way. A pass of 16 rows or fewer, and the output head, also sum in index order (`GemmRowsW4A8InOrderShaderWGSL`), so that a
+prompt's rows do not depend on how it was cut into passes. Twelve of the 64 prompts end in such a pass, of 5 to 15 rows.
+
+The gate is repeated with the same prompts, reference, bar, pilot and stopping rule, for `in-order` only, once on each adapter. An
+adapter where it fails keeps the exact sums.

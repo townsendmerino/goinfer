@@ -41,7 +41,7 @@ type gemmPipes struct {
 	gemvW4Layout      *wgpu.BindGroupLayout
 	w4Multi           [2]tiledPipes
 	w4MultiPin        int
-	w4InOrder         bool // the tiled int4 kernel sums groups in index order: faster, and not the walk's bits
+	w4InOrder         bool // w4InOrderFor's answer: the multi-row int4 kernels add groups in index order
 	biasRowsPipeline  *wgpu.ComputePipeline
 	biasRowsLayout    *wgpu.BindGroupLayout
 }

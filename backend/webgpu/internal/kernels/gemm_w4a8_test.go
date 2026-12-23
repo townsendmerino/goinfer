@@ -193,6 +193,7 @@ func w4Grade(ref, got []float32, M, N int) string {
 func TestW4Multi_matchesSingleRow(t *testing.T) {
 	c := newOrSkipHW(t)
 	t.Cleanup(func() { c.Close() }) // after the cases' own cleanups, which release their weights
+	c.w4InOrder = false             // the order this test is about, whatever the adapter's default
 	if err := c.ensureGEMVW4(); err != nil {
 		t.Fatal(err)
 	}
@@ -279,26 +280,21 @@ func TestW4Tiled_extremeGroups(t *testing.T) {
 	}
 }
 
-// The in-order form is the same sum in another order: it stays within a few units in the last place of the single-row
-// kernel's, over the group counts where a tree is empty, partly full and several groups a lane. Its planted defects do not.
-func TestW4InOrder_nearSingleRow(t *testing.T) {
+// The in-order kernels are the same sum in another order. The row-shaped and the tiled one give each other's bits at every
+// row count, so a prefill does not depend on how it was cut, and both stay within a few units in the last place of the
+// single-row kernel. A defect planted in either fails both checks.
+func TestW4InOrder(t *testing.T) {
 	c := newOrSkipHW(t)
 	t.Cleanup(func() { c.Close() })
+	c.w4InOrder = true
 	if err := c.ensureGEMVW4(); err != nil {
 		t.Fatal(err)
 	}
-	f := w4TiledFormFor(c.info.BackendType, c.info.VendorId, c.hasDP4A)
-	f.Tree = wgsl.W4InOrder
-	src := wgsl.MatmulTiledW4A8(f)
-	build := func(code string) tiledPipes {
-		sh, pl, layout, err := c.mkPipeline("w4-inorder", code)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return tiledPipes{sh: sh, Pl: pl, Layout: layout}
+	if err := c.ensureW4Multi(); err != nil {
+		t.Fatal(err)
 	}
-	grade := func(w *w4Case, p tiledPipes) (rel float64, differ int) {
-		ref, got := w.single(t, c), w.multi(t, c, W4MultiTiled, p)
+	const bar = 2e-6
+	far := func(ref, got []float32) (rel float64, differ int) {
 		var most, worst float64
 		for i := range ref {
 			most = math.Max(most, math.Abs(float64(ref[i])))
@@ -311,33 +307,69 @@ func TestW4InOrder_nearSingleRow(t *testing.T) {
 		}
 		return worst / most, differ
 	}
-	const bar = 2e-6
-	c.w4InOrder = true
-	if err := c.ensureW4Multi(); err != nil {
-		t.Fatal(err)
-	}
-	good, moved := c.w4Multi[W4MultiTiled], 0 // the one the batched pass would run
-	for _, sh := range []struct{ N, K, M int }{{131, 100, 5}, {64, 96, 17}, {200, 4160, 70}, {70, 6144, 64}} {
-		w := newW4Case(t, c, rand.New(rand.NewSource(int64(sh.N+sh.K))), sh.N, sh.K, sh.M)
-		rel, differ := grade(w, good)
-		moved += differ
-		if !(rel <= bar) {
-			t.Errorf("%+v: max |diff| is %.3g of the largest output, want at most %.0e", sh, rel, bar)
+	moved := 0
+	for _, sh := range []struct{ N, K int }{{131, 100}, {64, 96}, {200, 4160}, {70, 6144}} {
+		for _, M := range []int{1, 5, 16, 17, 70} {
+			w := newW4Case(t, c, rand.New(rand.NewSource(int64(sh.N+sh.K+M))), sh.N, sh.K, M)
+			rows, tiled := w.multi(t, c, W4MultiRows, c.w4Multi[W4MultiRows]), w.multi(t, c, W4MultiTiled, c.w4Multi[W4MultiTiled])
+			if why := w4Grade(tiled, rows, M, sh.N); why != "" {
+				t.Errorf("%+v M=%d: the row-shaped kernel against the tiled one: %s", sh, M, why)
+			}
+			rel, differ := far(w.single(t, c), tiled)
+			moved += differ
+			if !(rel <= bar) {
+				t.Errorf("%+v M=%d: max |diff| is %.3g of the largest output, want at most %.0e", sh, M, rel, bar)
+			}
 		}
 	}
 	if moved == 0 {
-		t.Error("no output's bits differ: this is not another order of summation")
+		t.Error("no output's bits differ from the single-row kernel's: this is not another order of summation")
 	}
 	w := newW4Case(t, c, rand.New(rand.NewSource(5)), 70, 6144, 64)
-	for name, edit := range map[string][2]string{
-		"every other group skipped":         {"const STRIDE: u32 = 1u;", "const STRIDE: u32 = 2u;"},
-		"a group's scale from its neighbor": {"let si = bc * ng + g;", "let si = bc * ng + (g ^ 1u);"},
+	ref, good := w.single(t, c), w.multi(t, c, W4MultiTiled, c.w4Multi[W4MultiTiled])
+	for _, d := range []struct {
+		kind           W4MultiKind
+		name, old, new string
+	}{
+		{W4MultiTiled, "every other group skipped", "const STRIDE: u32 = 1u;", "const STRIDE: u32 = 2u;"},
+		{W4MultiTiled, "a group's scale from its neighbor", "let si = bc * ng + g;", "let si = bc * ng + (g ^ 1u);"},
+		{W4MultiRows, "the last group of every 64 dropped", "min(ng - g0, 64u)", "min(ng - g0, 63u)"},
+		{W4MultiRows, "a group's scale from its neighbor", "* gs[i];", "* gs[i ^ 1u];"},
 	} {
-		if strings.Count(src, edit[0]) != 1 {
-			t.Fatalf("%s: the text to edit appears %d times", name, strings.Count(src, edit[0]))
+		src, label := c.w4MultiSource(d.kind)
+		if strings.Count(src, d.old) != 1 {
+			t.Fatalf("%s, %s: the text to edit appears %d times", d.kind, d.name, strings.Count(src, d.old))
 		}
-		if rel, _ := grade(w, build(strings.Replace(src, edit[0], edit[1], 1))); rel <= bar {
-			t.Errorf("%s: the bar stayed green", name)
+		sh, pl, layout, err := c.mkPipeline(label+"-defect", strings.Replace(src, d.old, d.new, 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := w.multi(t, c, d.kind, tiledPipes{sh: sh, Pl: pl, Layout: layout})
+		if rel, _ := far(ref, got); rel <= bar {
+			t.Errorf("%s, %s: the bar stayed green", d.kind, d.name)
+		}
+		if w4Grade(good, got, w.M, w.N) == "" {
+			t.Errorf("%s, %s: the bit comparison stayed green", d.kind, d.name)
+		}
+	}
+}
+
+// Index order is on for the two adapter families whose prefill passed the fidelity gate with it, and for no other.
+func TestW4InOrderFor(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		backend wgpu.BackendType
+		vendor  uint32
+		want    bool
+	}{
+		{"Metal", wgpu.BackendTypeMetal, 0, true},
+		{"NVIDIA, Vulkan", wgpu.BackendTypeVulkan, vendorNVIDIA, true},
+		{"NVIDIA, D3D12", wgpu.BackendTypeD3D12, vendorNVIDIA, false},
+		{"Intel, Vulkan", wgpu.BackendTypeVulkan, vendorIntel, false},
+		{"AMD, Vulkan", wgpu.BackendTypeVulkan, 0x1002, false},
+	} {
+		if got := w4InOrderFor(tc.backend, tc.vendor); got != tc.want {
+			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
 		}
 	}
 }
@@ -406,6 +438,7 @@ var w4Defects = []struct {
 func TestW4Multi_plantedDefects(t *testing.T) {
 	c := newOrSkipHW(t)
 	t.Cleanup(func() { c.Close() }) // after the cases' own cleanups, which release their weights
+	c.w4InOrder = false             // the order this test is about, whatever the adapter's default
 	if err := c.ensureGEMVW4(); err != nil {
 		t.Fatal(err)
 	}
