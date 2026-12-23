@@ -22,7 +22,7 @@ type attnRowBlock struct {
 // block kernel rounds differently from the per-row one, so it is on only where it passed its fidelity gate against the float32
 // model (docs/measurements/webgpu-prefill-attention-block-2026-12).
 func attnRowBlockFor(backend wgpu.BackendType, vendor uint32) bool {
-	return backend == wgpu.BackendTypeVulkan && vendor == vendorNVIDIA
+	return backend == wgpu.BackendTypeMetal || backend == wgpu.BackendTypeVulkan && vendor == vendorNVIDIA
 }
 
 // takesAttnRowBlock reports whether a batched pass's full-attention layer of this geometry runs the block kernel. The answer

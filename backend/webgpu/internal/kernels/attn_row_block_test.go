@@ -204,7 +204,7 @@ func TestAttnRowBlockFor(t *testing.T) {
 		vendor  uint32
 		want    bool
 	}{
-		{"Metal", wgpu.BackendTypeMetal, 0, false},
+		{"Metal", wgpu.BackendTypeMetal, 0, true},
 		{"NVIDIA, Vulkan", wgpu.BackendTypeVulkan, vendorNVIDIA, true},
 		{"NVIDIA, D3D12", wgpu.BackendTypeD3D12, vendorNVIDIA, false},
 		{"Intel, Vulkan", wgpu.BackendTypeVulkan, vendorIntel, false},
