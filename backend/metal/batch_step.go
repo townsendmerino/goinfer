@@ -291,13 +291,12 @@ func (s *stepEnc) ffnRows(l int, L *residLayer) {
 		return
 	}
 	if r.canUseF16Lane(l) {
-		// b.guB holds the gated rows as halves here: ffnI a row, of the 2*ffnWidth floats it has.
+		// b.guB holds one run's gated rows as halves: its down projection reads them before the next run writes.
 		e.Dispatch(r.pRmsF16Rows, B*tgReduceNorm, tgReduceNorm, b.xB, L.postNorm, b.aT, r.uH, r.uEps, r.uAddOne)
 		for m, n := 0, 0; m < B; m += n {
 			n = w4f16RowRun(B - m)
-			gu := b.guB.At(2 * m * L.ffnI)
-			e.Dispatch(r.pQmvF16SwigluRows[n], qmvGrid(L.ffnI, 16, 128), 128, L.guW, L.guS, b.aT.At(2*m*H), gu, r.uH, L.uFFNI, r.uAct)
-			e.Dispatch(r.pQmvF16ResidRows[n], qmvGrid(H, 16, 64), 64, L.dW, L.dS, gu, bufRow(b.xB, m, H), L.uFFNI, r.uH)
+			e.Dispatch(r.pQmvF16SwigluRows[n], qmvGrid(L.ffnI, 16, 128), 128, L.guW, L.guS, b.aT.At(2*m*H), b.guB, r.uH, L.uFFNI, r.uAct)
+			e.Dispatch(r.pQmvF16ResidRows[n], qmvGrid(H, 16, 64), 64, L.dW, L.dS, b.guB, bufRow(b.xB, m, H), L.uFFNI, r.uH)
 		}
 		return
 	}
