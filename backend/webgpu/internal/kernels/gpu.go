@@ -92,6 +92,8 @@ type Context struct {
 	// it to pick the DP4A kernel over the scalar-unpack fallback every backend accepts.
 	// History: docs/code-notes/gpu.md#Context.hasDP4A.
 	hasDP4A bool
+	// bareLoops: newShader compiles without wgpu's loop counters.
+	bareLoops bool
 	// quantNarrow keeps the single-workgroup quantizers at 64 lanes (quantNarrowForTest, read at New); quantSrc.
 	quantNarrow bool
 
@@ -183,7 +185,7 @@ func New() (*Context, error) {
 	}
 	LiveContexts.Add(1)
 	gpuEverAvailable.Store(true)
-	return &Context{
+	c := &Context{
 		liveBase:    liveBufferBytes.Load(),
 		allocSeq:    allocSeqNow(),
 		instance:    inst,
@@ -197,7 +199,9 @@ func New() (*Context, error) {
 		hasDP4A:     probeDP4A(device),
 		quantNarrow: QuantNarrowForTest.Load(),
 		gemmPipes:   gemmPipes{gemmTile: gemmTileDefault()},
-	}, nil
+	}
+	c.bareLoops = bareLoopsFor(c.info.BackendType, c.info.VendorId)
+	return c, nil
 }
 
 // probeDP4A tries to compile a one-line dot4I8Packed shader — success means the WGSL
@@ -260,7 +264,7 @@ func (c *Context) bgl(pl *wgpu.ComputePipeline) *wgpu.BindGroupLayout {
 // On pipeline-creation failure the shader is released immediately and NOTHING is registered, so a failed ensure* leaves the
 // Context exactly as it found it. History: docs/code-notes/gpu.md#Context.mkPipeline.
 func (c *Context) mkPipeline(label, code string) (*wgpu.ShaderModule, *wgpu.ComputePipeline, *wgpu.BindGroupLayout, error) {
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: label, WGSLSource: &wgpu.ShaderSourceWGSL{Code: code},
 	})
 	if err != nil {
@@ -604,7 +608,7 @@ func (c *Context) run(aBuf, bBuf *wgpu.Buffer, M, K, N int) ([]float32, error) {
 
 // buildCompute compiles a WGSL compute shader → (module, pipeline, group-0 layout).
 func (c *Context) buildCompute(label, code string) (*wgpu.ShaderModule, *wgpu.ComputePipeline, *wgpu.BindGroupLayout, error) {
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: label, WGSLSource: &wgpu.ShaderSourceWGSL{Code: code},
 	})
 	if err != nil {

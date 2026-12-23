@@ -35,7 +35,7 @@ func (c *Context) ensureLora() error {
 		return nil
 	}
 	mk := func(label, src string) (*wgpu.ShaderModule, *wgpu.ComputePipeline, error) {
-		sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+		sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 			Label:      label,
 			WGSLSource: &wgpu.ShaderSourceWGSL{Code: src},
 		})

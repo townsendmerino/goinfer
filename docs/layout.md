@@ -137,6 +137,7 @@ In the other direction 13 non-test `decoder` files call it (`model.go`, `prefill
 | Path | What it is |
 |---|---|
 | `backend/webgpu/` | the WebGPU backend (opt-in cgo build, tag `gpu`), plus `backend/webgpu/cmd/{chat,serve}` |
+| `backend/webgpu/internal/shadermod/` | the one wgpu-native call the Go binding does not wrap: compiling a shader without loop counters (cgo; rule `webgpu-shadermod-leaf` in `internal/layout/imports.json`) |
 | `backend/webgpu/internal/towers/` | standalone WebGPU vision tower accelerators below `backend/webgpu` (rule `webgpu-towers-leaf` in `internal/layout/imports.json`) |
 | `backend/webgpu/internal/wgsl/` | cgo-free pure WGSL compute shader source tables for `backend/webgpu` (rule `webgpu-wgsl-leaf` in `internal/layout/imports.json`) |
 | `backend/cuda/` | the CUDA backend (cgo-free, tag `cuda`), `.cu` kernels and `backend/cuda/cmd/{chat,serve}` |

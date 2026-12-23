@@ -133,6 +133,9 @@ func ContextTiledLayout(x *Context) **wgpu.BindGroupLayout { return &x.tiledLayo
 
 func ContextTiledPipeline(x *Context) **wgpu.ComputePipeline { return &x.tiledPipeline }
 
+// ContextBareLoops is whether newShader leaves out wgpu's loop counters; it binds the shaders compiled after it is set.
+func ContextBareLoops(x *Context) *bool { return &x.bareLoops }
+
 func ContextW4MultiPin(x *Context) *int { return &x.w4MultiPin }
 
 func DecodeRunnerBaseSteps(x *DecodeRunner) *[]RunStep { return &x.baseSteps }
