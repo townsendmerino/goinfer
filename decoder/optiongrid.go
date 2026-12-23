@@ -176,7 +176,7 @@ var ogGrid = map[string]map[ogPath]ogCell{
 		pathCPUBatchDecode:   ogTestedBy("TestNativeDense_batchedPaths"),
 		pathSpecVerify:       ogTestedBy("TestNativeDense_batchedPaths"),
 		pathSessionLifecycle: ogNACell("a weight format; the session's cache does not depend on it"),
-		// Metal runs dense NVFP4 and MXFP4 natively on its f32-activation q4k lane (other native low-bit kinds decline to CPU);
+		// Metal runs all twelve native low-bit dense kinds on its f32-activation q4k lane;
 		// CUDA and WebGPU refuse NativeDense at load (checkNativeDenseLoad, TestNativeDense_refusals).
 		pathResidentDecode:  ogWithCUDA(ogTestedBy("TestNativeDense_metalEndToEnd"), ogValueCell{"true", ogDeclinedAt("checkNativeDenseLoad", "TestNativeDense_refusals")}),
 		pathResidentPrefill: ogWithCUDA(ogTestedBy("TestNativeDense_metalEndToEnd"), ogValueCell{"true", ogDeclinedAt("checkNativeDenseLoad", "TestNativeDense_refusals")}),

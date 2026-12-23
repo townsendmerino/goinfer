@@ -17,13 +17,19 @@ import (
 // q8_0GemvRows is the rows a simdgroup of the q4k lane's native Q8_0 GEMV (gemv_q8_0_f32_rows<R>).
 const q8_0GemvRows = 4
 
+// isNativeDenseSegKind reports whether a q4kSeg kind string names one of Metal's native low-bit dense GGML kernels.
+func isNativeDenseSegKind(kind string) bool {
+	return hasMetalNativeKernel(linalg.Kind(kind))
+}
+
 // usesQ4KLane reports whether m runs on the f32-activation q4k lane: either --quant q4k or a dense model carrying
-// native Q8_0, NVFP4, or MXFP4 body projections.
+// native Q8_0 or Metal-supported low-bit GGML body projections.
 func usesQ4KLane(m residentModel) bool {
 	return m.Quant() == "q4k" || hasNativeDenseProj(m)
 }
 
-// hasNativeDenseProj reports whether any dense body projection in m carries native Q8_0, NVFP4, or MXFP4 blocks.
+// hasNativeDenseProj reports whether any dense body projection in m carries native Q8_0 or Metal-supported low-bit
+// GGML blocks.
 func hasNativeDenseProj(m residentModel) bool {
 	w := m.Weights()
 	if w == nil {
@@ -32,8 +38,8 @@ func hasNativeDenseProj(m residentModel) bool {
 	for l := range w.Layers {
 		lw := &w.Layers[l]
 		for _, wm := range []*linalg.WeightMat{&lw.QProj, &lw.KProj, &lw.VProj, &lw.OProj, &lw.GateProj, &lw.UpProj, &lw.DownProj} {
-			switch wm.Kind() {
-			case linalg.KindQ8_0, linalg.KindNVFP4, linalg.KindMXFP4:
+			k := wm.Kind()
+			if k == linalg.KindQ8_0 || hasMetalNativeKernel(k) {
 				return true
 			}
 		}
@@ -41,26 +47,35 @@ func hasNativeDenseProj(m residentModel) bool {
 	return false
 }
 
-// hasNativeFP4Proj reports whether any dense body projection in m carries native NVFP4 or MXFP4 blocks.
-func hasNativeFP4Proj(m residentModel) bool {
+// nativeDenseKinds returns the deduplicated Metal-supported native low-bit GGML kinds present among m's dense body
+// projections.
+func nativeDenseKinds(m residentModel) []linalg.Kind {
 	w := m.Weights()
 	if w == nil {
-		return false
+		return nil
 	}
+	var kinds []linalg.Kind
+	seen := map[linalg.Kind]bool{}
 	for l := range w.Layers {
 		lw := &w.Layers[l]
 		for _, wm := range []*linalg.WeightMat{&lw.QProj, &lw.KProj, &lw.VProj, &lw.OProj, &lw.GateProj, &lw.UpProj, &lw.DownProj} {
-			switch wm.Kind() {
-			case linalg.KindNVFP4, linalg.KindMXFP4:
-				return true
+			k := wm.Kind()
+			if hasMetalNativeKernel(k) && !seen[k] {
+				seen[k] = true
+				kinds = append(kinds, k)
 			}
 		}
 	}
-	return false
+	return kinds
+}
+
+// hasNativeGGMLProj reports whether any dense body projection in m carries Metal-supported native low-bit GGML blocks.
+func hasNativeGGMLProj(m residentModel) bool {
+	return len(nativeDenseKinds(m)) > 0
 }
 
 // unsupportedNativeDenseProj names the first dense body projection held in a native low-bit GGUF kind without a Metal
-// dense kernel (anything other than NVFP4 or MXFP4), or "" when none exists.
+// dense kernel, or "" when none exists.
 func unsupportedNativeDenseProj(m residentModel) string {
 	w := m.Weights()
 	if w == nil {
@@ -79,7 +94,7 @@ func unsupportedNativeDenseProj(m residentModel) string {
 				continue
 			}
 			k := p.wm.Kind()
-			if linalg.IsGGMLKind(k) && k != linalg.KindNVFP4 && k != linalg.KindMXFP4 {
+			if linalg.IsGGMLKind(k) && !hasMetalNativeKernel(k) {
 				return fmt.Sprintf("layer %d %s (%s)", l, p.name, k)
 			}
 		}
@@ -106,24 +121,24 @@ func q4kLaneUnsupportedProj(m residentModel, kq *decoder.KQuantReader) string {
 			if p.wm.Rows() == 0 {
 				continue
 			}
-			switch p.wm.Kind() {
-			case linalg.KindQ4K, linalg.KindQ8_0, linalg.KindNVFP4, linalg.KindMXFP4, "int8", "f32":
+			k := p.wm.Kind()
+			if k == linalg.KindQ4K || k == linalg.KindQ8_0 || k == "int8" || k == "f32" || hasMetalNativeKernel(k) {
 				continue
 			}
 			if kq != nil && kq.Kind(p.wm) != "" && !q4kNativeOffForTest {
 				continue
 			}
-			return fmt.Sprintf("layer %d %s is %s", l, p.name, p.wm.Kind())
+			return fmt.Sprintf("layer %d %s is %s", l, p.name, k)
 		}
 	}
 	return ""
 }
 
 // checkNativeDenseLane declines models carrying native low-bit dense kinds without Metal kernels or q4k-lane models
-// with non-int8 non-native projections, and compiles Metal's dense NVFP4/MXFP4 pipelines when needed.
+// with non-int8 non-native projections, and compiles Metal's dense native low-bit pipelines for the kinds present.
 func (b *residentBuild) checkNativeDenseLane() error {
 	if why := unsupportedNativeDenseProj(b.m); why != "" {
-		return fmt.Errorf("native dense projection %s has no Metal kernel (Metal supports NVFP4 and MXFP4 dense blocks only)", why)
+		return fmt.Errorf("native dense projection %s has no Metal kernel", why)
 	}
 	if !b.r.q4kLane {
 		return nil
@@ -131,8 +146,8 @@ func (b *residentBuild) checkNativeDenseLane() error {
 	if why := q4kLaneUnsupportedProj(b.m, b.kq); why != "" {
 		return fmt.Errorf("q4k/native-dense lane requires int8 for non-native projections (%s); load with -quant int8int8", why)
 	}
-	if hasNativeFP4Proj(b.m) {
-		return b.r.bindNativeDense(b.d)
+	if kinds := nativeDenseKinds(b.m); len(kinds) > 0 {
+		return b.r.bindNativeDense(b.d, kinds...)
 	}
 	return nil
 }
@@ -169,14 +184,35 @@ func (b *residentBuild) bindQ4KLanePipelines() {
 	}
 }
 
-// bindNativeDense compiles NativeMoEMSL's dense NVFP4 and MXFP4 GEMV pipelines and uploads the shared nativetab blob.
-func (r *resident) bindNativeDense(d *Device) error {
-	if r.nativeTabs != (Buffer{}) {
+// bindNativeDense compiles NativeMoEMSL's dense GEMV pipelines for kinds (or all nativetab.MetalKernels when kinds is
+// empty) and uploads the shared nativetab.MetalBlob once.
+func (r *resident) bindNativeDense(d *Device, kinds ...linalg.Kind) error {
+	if len(kinds) == 0 {
+		for k := range nativetab.MetalKernels {
+			kinds = append(kinds, k)
+		}
+	}
+	if r.pNativeDense == nil {
+		r.pNativeDense = make(map[linalg.Kind][3]Pipeline, len(kinds))
+	}
+	var missing []linalg.Kind
+	for _, k := range kinds {
+		if _, ok := r.pNativeDense[k]; !ok {
+			missing = append(missing, k)
+		}
+	}
+	if len(missing) == 0 && r.nativeTabs != (Buffer{}) {
 		return nil
 	}
-	blob, err := nativetab.Blob()
-	if err != nil {
-		return fmt.Errorf("metal: native dense tables: %w", err)
+	if r.nativeTabs == (Buffer{}) {
+		blob, err := nativetab.MetalBlob()
+		if err != nil {
+			return fmt.Errorf("metal: native dense tables: %w", err)
+		}
+		r.nativeTabs = gpu.NewBufferOfOn(d, mem.LineScratch, blob)
+	}
+	if len(missing) == 0 {
+		return nil
 	}
 	lib, err := d.CompileLibrary(kernels.NativeMoEMSL, MSL3_1)
 	if err != nil {
@@ -184,34 +220,28 @@ func (r *resident) bindNativeDense(d *Device) error {
 	}
 	arch := d.OpenLibraryArchive(kernels.NativeMoEMSL, MSL3_1, false)
 	defer arch.Close()
-	for _, spec := range []struct {
-		stem string
-		dst  *[3]Pipeline
-	}{
-		{"nvfp4", &r.pNVFP4},
-		{"mxfp4", &r.pMXFP4},
-	} {
+	for _, k := range missing {
+		info, ok := nativetab.MetalKernels[k]
+		if !ok {
+			return fmt.Errorf("metal: no native dense kernel for %s", k)
+		}
+		var p [3]Pipeline
 		for i, suffix := range []string{"_f32", "_f32_resid", "_f32_bias"} {
-			if spec.dst[i], err = d.NewComputePipelineCached(lib, "gemv_"+spec.stem+suffix, arch); err != nil {
-				return fmt.Errorf("metal: native dense kernel gemv_%s%s: %w", spec.stem, suffix, err)
+			if p[i], err = d.NewComputePipelineCached(lib, "gemv_"+info.Stem+suffix, arch); err != nil {
+				return fmt.Errorf("metal: native dense kernel gemv_%s%s: %w", info.Stem, suffix, err)
 			}
 		}
+		r.pNativeDense[k] = p
 	}
 	_ = arch.Flush()
-	r.nativeTabs = gpu.NewBufferOfOn(d, mem.LineScratch, blob)
 	return nil
 }
 
-// q4kNativeDenseDispatch encodes one dense NVFP4 or MXFP4 GEMV segment (plain, residual, or bias) over f32 activation ax.
+// q4kNativeDenseDispatch encodes one dense native low-bit GEMV segment (plain, residual, or bias) over f32 activation ax.
 func (r *resident) q4kNativeDenseDispatch(e *Encoder, sg q4kSeg, resid bool, bias, ax, out, uK Buffer) {
-	var pipes [3]Pipeline
-	var kind linalg.Kind
-	if sg.kind == "nvfp4" {
-		pipes, kind = r.pNVFP4, linalg.KindNVFP4
-	} else {
-		pipes, kind = r.pMXFP4, linalg.KindMXFP4
-	}
-	tgMem := (nativetab.Kernels[kind].SharedBytes + 15) &^ 15
+	kind := linalg.Kind(sg.kind)
+	pipes := r.pNativeDense[kind]
+	tgMem := (nativetab.MetalKernels[kind].SharedBytes + 15) &^ 15
 	grid := ((sg.rows + 31) / 32) * 256
 	switch {
 	case resid:
@@ -223,13 +253,13 @@ func (r *resident) q4kNativeDenseDispatch(e *Encoder, sg q4kSeg, resid bool, bia
 	}
 }
 
-// q4kSameRun reports whether b can merge into the current q4kSeg run of kind started at a: NVFP4 and MXFP4 segments
+// q4kSameRun reports whether b can merge into the current q4kSeg run of kind started at a: native low-bit segments
 // carry one scalar outScale per segment, so parts with differing outScales stay separate segments.
 func q4kSameRun(kq *decoder.KQuantReader, a, b *linalg.WeightMat, kind string) bool {
 	if q4kPartKind(kq, b) != kind {
 		return false
 	}
-	if kind == "nvfp4" || kind == "mxfp4" {
+	if isNativeDenseSegKind(kind) {
 		_, _, sa, _ := a.GGML()
 		_, _, sb, _ := b.GGML()
 		return sa == sb
@@ -237,9 +267,9 @@ func q4kSameRun(kq *decoder.KQuantReader, a, b *linalg.WeightMat, kind string) b
 	return true
 }
 
-// q4kSegOutScale returns the scalar outScale for an nvfp4 or mxfp4 group (1 for other kinds).
+// q4kSegOutScale returns the scalar outScale for a native low-bit dense segment (1 for other kinds).
 func q4kSegOutScale(kind string, w *linalg.WeightMat) float32 {
-	if kind == "nvfp4" || kind == "mxfp4" {
+	if isNativeDenseSegKind(kind) {
 		_, _, sc, ok := w.GGML()
 		if ok {
 			return sc

@@ -2,8 +2,7 @@ package kernels
 
 // NativeMoEMSL holds the slot-indexed MoE expert GEMVs over GGUF native low-bit blocks (Q2_0, MXFP4, NVFP4, IQ1_S,
 // IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_NL, IQ4_XS) under decoder.Options.NativeExperts, plus dense
-// (non-MoE-indexed) f32-activation GEMVs (gemv_<stem>_f32, _resid, _bias with scalar outScale) for NVFP4, MXFP4, and
-// the GSQ-RCO low-bit formats (IQ1_M, IQ3_XXS, IQ3_S, IQ4_NL, IQ4_XS).
+// (non-MoE-indexed) f32-activation GEMVs (gemv_<stem>_f32, _resid, _bias with scalar outScale) for all twelve formats.
 // Each MoE format provides gemv_<stem>_moe (dst = s * acc) and gemv_<stem>_moe_wacc (dst += wgt[slot] * s * acc), where
 // s = outScale[eid[slot]] and rows start at W + (idx[slot] * rowsPerExpert + row) * rowBytes.
 const NativeMoEMSL = `
@@ -531,6 +530,11 @@ kernel void gemv_##STEM##_f32_bias(device const uchar* W[[buffer(0)]], device co
 
 NATIVE_DENSE_ENTRY(nvfp4, FmtNVFP4)
 NATIVE_DENSE_ENTRY(mxfp4, FmtMXFP4)
+NATIVE_DENSE_ENTRY(q2_0, FmtQ20)
+NATIVE_DENSE_ENTRY(iq1s, FmtIQ1S)
+NATIVE_DENSE_ENTRY(iq2xxs, FmtIQ2XXS)
+NATIVE_DENSE_ENTRY(iq2xs, FmtIQ2XS)
+NATIVE_DENSE_ENTRY(iq2s, FmtIQ2S)
 NATIVE_DENSE_ENTRY(iq1m, FmtIQ1M)
 NATIVE_DENSE_ENTRY(iq3xxs, FmtIQ3XXS)
 NATIVE_DENSE_ENTRY(iq3s, FmtIQ3S)

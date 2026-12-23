@@ -314,8 +314,8 @@ func TestGemvNativeDense_NVFP4_MXFP4(t *testing.T) {
 }
 
 // TestGemvNativeDense_GSQRCO verifies the dense Metal f32-activation GEMV kernels (plain, residual, and bias,
-// including outScale != 1) for all five GSQ-RCO low-bit formats (IQ1_M, IQ3_XXS, IQ3_S, IQ4_NL, IQ4_XS) against
-// aikit's linalg.WrapGGML reference.
+// including outScale != 1) for all ten non-FP4 native low-bit formats (Q2_0, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S,
+// IQ3_XXS, IQ3_S, IQ4_NL, IQ4_XS) against aikit's linalg.WrapGGML reference.
 func TestGemvNativeDense_GSQRCO(t *testing.T) {
 	d, err := CreateSystemDefaultDevice()
 	if err != nil {
@@ -344,6 +344,16 @@ func TestGemvNativeDense_GSQRCO(t *testing.T) {
 		N, K     int
 		name     string
 	}{
+		{linalg.KindQ2_0, 1.0, 1, 64, "q2_0_1x64_s1"},
+		{linalg.KindQ2_0, 0.75, 35, 256, "q2_0_35x256_s075"},
+		{linalg.KindIQ1S, 1.0, 1, 256, "iq1s_1x256_s1"},
+		{linalg.KindIQ1S, 1.25, 35, 512, "iq1s_35x512_s125"},
+		{linalg.KindIQ2XXS, 1.0, 1, 256, "iq2xxs_1x256_s1"},
+		{linalg.KindIQ2XXS, 0.5, 35, 512, "iq2xxs_35x512_s05"},
+		{linalg.KindIQ2XS, 1.0, 1, 256, "iq2xs_1x256_s1"},
+		{linalg.KindIQ2XS, 1.5, 35, 512, "iq2xs_35x512_s15"},
+		{linalg.KindIQ2S, 1.0, 1, 256, "iq2s_1x256_s1"},
+		{linalg.KindIQ2S, 0.875, 35, 512, "iq2s_35x512_s0875"},
 		{linalg.KindIQ1M, 1.0, 1, 256, "iq1m_1x256_s1"},
 		{linalg.KindIQ1M, 0.625, 35, 512, "iq1m_35x512_s0625"},
 		{linalg.KindIQ1M, 1.75, 129, 1024, "iq1m_129x1024_s175"},

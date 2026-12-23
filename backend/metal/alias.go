@@ -546,7 +546,7 @@ func (a *weightAlias) summary() string {
 		q4kPart += fmt.Sprintf(" + %.0f MB q8_0 (%d tensors)", float64(a.q80Bytes)/(1<<20), a.q80Tensors)
 	}
 	if a.nativeDenseBytes > 0 {
-		q4kPart += fmt.Sprintf(" + %.0f MB native-fp4 (%d tensors)", float64(a.nativeDenseBytes)/(1<<20), a.nativeDenseTensors)
+		q4kPart += fmt.Sprintf(" + %.0f MB native-dense (%d tensors)", float64(a.nativeDenseBytes)/(1<<20), a.nativeDenseTensors)
 	}
 	line := fmt.Sprintf("[metal] weights aliased from %s (GOINFER_METAL_ALIAS=0 to copy instead): %.0f MB bound in place, %.0f MB copied (anonymous) — "+
 		"%.0f MB int4 nibbles (%d single tensors + %d fused groups = %.0f MB) + %.0f MB int8 codes (%d matrices) + %.0f MB f16 scales%s; "+
