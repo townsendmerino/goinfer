@@ -543,7 +543,7 @@ func (r *cudaResident) bGemvRowsG32(wt cudaWQ, a, as Buffer, bias KernelArg, dst
 	if r.useGemmG32MMA(wt.kind, wt.K, M) {
 		gx, gy := launchgeom.GemmG32MMAGrid(wt.N, M)
 		mcfg := LaunchConfig{GridX: gx, GridY: gy, GridZ: 1,
-			BlockX: launchgeom.GemmG32MMAThreads, BlockY: 1, BlockZ: 1, SharedMemBytes: launchgeom.GemmG32MMAShmem()}
+			BlockX: launchgeom.GemmG32MMAThreads, BlockY: 1, BlockZ: 1, SharedMemBytes: launchgeom.GemmG32MMAShmem(wt.kind)}
 		args := []KernelArg{Arg(wt.W), Arg(a), Arg(as), bias, n, nSB, m, Arg(dst), gpu.ArgValue(accum)}
 		r.fastGemmLaunches++
 		switch wt.kind {
