@@ -150,7 +150,7 @@ CUDA prefill code NOT bit-identical to decode:
   `checkPrefillShmem` enforces for the exact path.
 - **`gemm_w4a8_mma.cu`** (L3) — a real GEMM on `mma.sync.aligned.m8n8k16.row.col.s32.s8.s8.s32`,
   64×64 block tile, activation panel staged once in shared and reused across the block's N-slice,
-  weights read once per block. The pack-time nibble permutation already yields four consecutive k
+  weights read once per block, each K step loaded into shared before the previous step's products run. The pack-time nibble permutation already yields four consecutive k
   per unpacked register, so B-fragments come straight from the packed weight word with no
   shared-memory transpose.
 
