@@ -14,7 +14,7 @@ import (
 // Below it the exact key-split kernel runs, so a shorter context's output is that kernel's bit for bit.
 const attnSplitMinKeys = 2048
 
-// AttnSplitOff, as a Context's split floor, keeps the exact kernel at every depth.
+// AttnSplitOff is the split floor that keeps the exact kernel at every depth.
 const AttnSplitOff = math.MaxInt
 
 // attnSplit is a Context's split-KV lane: its two pipelines and the depth it starts at.
