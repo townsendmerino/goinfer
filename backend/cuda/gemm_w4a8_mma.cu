@@ -1,56 +1,32 @@
 #include <cuda_fp16.h>
 
-// gemm_w4a8_mma: tensor-core int4xint8 GEMM with GROUP SCALES, for M>=16 prefill
-// (docs/task-prefill-gap.md §4 L3). Same contract as gemv_w4a8_rn / gemv_w4a8_fwd —
-// dst[m,n] = (sum_k dequant(W[n,k]) * A[m,k]) * aScale[m] + bias[n] — computed as a real GEMM on
-// mma.sync instead of a warp-per-output-row dp4a GEMV that loops M.
+// gemm_w4a8_mma: tensor-core int4xint8 GEMM with GROUP SCALES, for prefill passes of M >= 16 rows. gemv_w4a8_rn's contract,
+//   dst[m,n] = (sum_k dequant(W[n,k]) * A[m,k]) * aScale[m] + bias[n],
+// computed on mma.sync instead of a warp-per-output-row dp4a GEMV that loops over M.
 //
-// WHY THIS IS NOT THE THING THE SIBLING KERNEL'S HEADER REFUSED. gemv_w4a8_batched.cu records five
-// successive attributions, four of them refuted by the next measurement, and its verdict is
-// "L1TEX-LATENCY-BOUND ... NOT IMMA (compute ceiling unused)". That verdict is about swapping dp4a
-// for IMMA *inside the same memory schedule*, and it stands: this kernel is at ~12% of dp4a peak,
-// so a bigger compute peak alone buys nothing. What changes here is the SCHEDULE — a 64x64 block
-// tile with the activation panel staged once in shared memory and reused across the block's whole
-// N-slice, weights read ONCE per block instead of once per MT=16 columns, and 32 accumulators live
-// in registers across the K loop. Arithmetic intensity is the lever the profile actually justifies,
-// which is the same conclusion that header reaches in its last paragraph; tensor cores are how the
-// arithmetic gets cheap enough for that to matter, not the fix by themselves. If this does not beat
-// the band it will be because the schedule did not convert the latency bound, and that is the
-// measurement, not an assumption.
+// NOT BIT-IDENTICAL to gemv_w4a8_rn, in one way: the cross-group float sum is re-associated. A 32-wide group's two m8n8k16 MMAs
+// accumulate exactly in int32, and only the per-group fold `facc += float(c) * gs[n][g]` rounds, where the dp4a kernel rounds once a
+// word. gemm_w4a8_tc80 (sm_80 and later) folds in the same order and equals this kernel bit for bit
+// (TestGemmTC80_vsExact); a change to the fold order here breaks that.
 //
-// NOT BIT-IDENTICAL to gemv_w4a8_rn, and only in one way: the cross-group float sum is
-// re-associated. Same int8 products, same per-group f16 scale, same f32 accumulation type. Per
-// 32-wide group the two m8n8k16 MMAs accumulate EXACTLY in int32 (no rounding at all), and only the
-// per-group fold `facc += float(c) * gs[n][g]` is float — which is what the dp4a kernel does per
-// WORD today, in a different order. The expected difference is therefore ~K/32 float adds' worth of
-// reassociation, not a precision change.
+// SCHEDULE. The kernel waits on global loads, not on arithmetic. So every load is a 16-byte vector (the scales 8), a step of
+// GKSTEP elements is issued before the previous step's MMAs run (`fetch`), and both operands are staged in shared memory, the
+// activation panel once for the block's four warps. The block reads each weight word once.
 //
-// THE sm_75 SHAPE: mma.sync.aligned.m8n8k16.row.col.s32.s8.s8.s32. m16n8k16 / m16n8k32 need sm_80;
-// llama.cpp's mma.cuh issues two m8n8k16 on Turing for the same reason.
+// THE sm_75 SHAPE: mma.sync.aligned.m8n8k16.row.col.s32.s8.s8.s32, two per group. m16n8k16 and m16n8k32 need sm_80.
 //
-// FRAGMENTS, from the PTX ISA, and why no transpose or shared staging is needed for the weights:
-//   A 8x16 s8 row-major : a0..a3 = row lane/4, k = (lane%4)*4 .. +3  -> ONE activation int word,
-//                         since activations are packed 4 int8 per word: word = k0/4 + (lane%4).
-//   B 16x8 s8 col-major : b0..b3 = col lane/4 (a WEIGHT ROW n), k = (lane%4)*4 .. +3.
-//                         The pack-time permutation (permuteFast/nibblePosFast, cuda/kernels.go)
-//                         puts elements 8j..8j+3 in the LOW nibbles of word j and 8j+4..8j+7 in the
-//                         HIGH nibbles, so `w & 0x0F0F0F0F` and `(w>>4) & 0x0F0F0F0F` each yield
-//                         FOUR CONSECUTIVE k in order. With q = lane%4: word = k0/8 + (q>>1), and
-//                         the half is lo when q is even, hi when odd. Verified against
-//                         nibblePosFast before this kernel was written, not assumed.
-//   C/D 8x8 s32         : c0 = row lane/4, col (lane%4)*2 ; c1 = same row, col +1. The two elements
-//                         are two ADJACENT n, hence two group-scale loads per thread per group.
+// FRAGMENTS, with q = lane % 4 and lr = lane / 4:
+//   A 8x16 s8 row-major : row lr, k = 4q .. 4q+3, one activation word.
+//   B 16x8 s8 col-major : column lr (a weight row n), k = 4q .. 4q+3. permuteFast (kernels.go) puts elements 8j..8j+3 in word j's low
+//                         nibbles and 8j+4..8j+7 in its high ones, so the lane takes word q >> 1, high nibbles when q is odd.
+//   C/D 8x8 s32         : row lr, columns 2q and 2q + 1, hence two weight rows' group scales a lane.
 //
-// WORK SPLIT: block tile 64(M) x 64(N), 4 warps, and warp w owns ALL 64 M rows over
-// n in [16w, 16w+16). That split is chosen for the WEIGHTS: each warp takes a distinct n-range, so
-// the block reads every weight word exactly once, while the activation panel — the far smaller
-// operand (64xK int8 against 64xK/2 of weight per tile, and the weight matrix is what prefill is
-// bandwidth-bound on) — is the one paid for four times, out of shared memory rather than global.
+// WORK SPLIT: a 64 (M) x 64 (N) tile, 4 warps, each all 64 rows of M over its own 16 weight rows.
 //
-// SHARED MEMORY: the activation tile is [64][KSTEP/4 + APAD] int words. APAD=4 makes the row stride
-// 36 words, so lane's bank = (m*36 + kw) % 32 = (m*4 + kw) % 32 which is DISTINCT for all 32 lanes
-// (m in 0..7, kw in 0..3) -- conflict-free. A stride of 32 puts all eight m of a k-column in ONE
-// bank (8-way conflict); a stride of 33 still collides ~3-way. 9 KB at KSTEP=128.
+// SHARED MEMORY: activations [GBM][GKSTEP/4 + GAPAD] and weights [GBN][GKSTEP/8 + GWPAD] words. Each pad puts the eight rows a warp
+// reads together in distinct banks. 14,336 bytes, so four blocks fit a Turing SM's 64 KB.
+//
+// PRECONDITION: K is a multiple of 32. A step past K folds zeros, which leave the sum's bits as they are.
 //
 // Regenerate with:  ./build_ptx.sh gemm_w4a8_mma
 
@@ -58,7 +34,8 @@
 #define GBN 64      // N columns per block
 #define GWARPS 4
 #define GKSTEP 128  // K elements staged per shared-memory pass
-#define GAPAD 4     // int-word padding on the activation tile's row stride (see above)
+#define GAPAD 4     // padding words on a staged activation row
+#define GWPAD 4     // padding words on a staged weight row
 #define GMSUB 8     // m-subtiles per warp (64 rows / 8)
 #define GNSUB 2     // n-subtiles per warp (16 cols / 8)
 
@@ -71,12 +48,28 @@ __device__ __forceinline__ void mma_m8n8k16_s32(int &d0, int &d1, unsigned int a
         : "r"(a), "r"(b), "r"(c0), "r"(c1));
 }
 
+// smallIntToFloat is (float)c for |c| < 2^22, exactly, on the integer and FP pipes. Converting one of a lane's two sums this way and
+// one with the cast keeps either pipe from holding up the fold.
+__device__ __forceinline__ float smallIntToFloat(int c) {
+    return __fsub_rn(__int_as_float(c + 0x4B400000), 12582912.0f);
+}
+
+// groupScales4 reads one weight row's four f16 scales from group g on, zero past the row's Kgroups. `aligned`: Kgroups is a multiple of
+// 4, so the four sit in one aligned 8-byte vector.
+__device__ __forceinline__ uint2 groupScales4(const __half* __restrict__ row, int g, int Kgroups, bool aligned) {
+    if (aligned) return *reinterpret_cast<const uint2*>(row + g);
+    const unsigned short* p = reinterpret_cast<const unsigned short*>(row) + g;
+    unsigned int v[4];
+#pragma unroll
+    for (int i = 0; i < 4; i++) v[i] = g + i < Kgroups ? (unsigned int)p[i] : 0u;
+    return make_uint2(v[0] | (v[1] << 16), v[2] | (v[3] << 16));
+}
+
 extern "C" __global__ void gemm_w4a8_mma(
     const unsigned int* __restrict__ W, const int* __restrict__ A, const __half* __restrict__ gs,
     const float* __restrict__ aScale, const float* __restrict__ bias,
     int N, int Kwords, int Kgroups, int M, float* __restrict__ dst, int accum)
 {
-    const int K = Kwords * 8;              // elements along the contraction dim
     const int aWords = 2 * Kwords;         // activation int words per row (4 int8 each)
     const int m0 = blockIdx.y * GBM;
     const int n0 = blockIdx.x * GBN;
@@ -87,9 +80,13 @@ extern "C" __global__ void gemm_w4a8_mma(
     const int q = lane & 3;                // 0..3: selects the k-quarter of a 16-wide chunk
     const int lr = lane >> 2;              // 0..7: the fragment's row (A/C) or column (B)
     const int nWarp = n0 + warp * 16;      // this warp's n-range: [nWarp, nWarp+16)
+    const int steps = (Kwords + GKSTEP / 8 - 1) / (GKSTEP / 8);
+    const bool aligned = (Kgroups & 3) == 0;
 
-    extern __shared__ int Ash[];           // [GBM][GKSTEP/4 + GAPAD]
-    const int aStride = GKSTEP / 4 + GAPAD;
+    extern __shared__ __align__(16) int sh[];
+    int* Ash = sh;                         // [GBM][aStride]
+    const int aStride = GKSTEP / 4 + GAPAD, wStride = GKSTEP / 8 + GWPAD;
+    unsigned int* Wsh = reinterpret_cast<unsigned int*>(sh + GBM * aStride); // [GBN][wStride]
 
     float facc[GMSUB][GNSUB][2];
 #pragma unroll
@@ -97,71 +94,81 @@ extern "C" __global__ void gemm_w4a8_mma(
 #pragma unroll
         for (int j = 0; j < GNSUB; j++) { facc[i][j][0] = 0.f; facc[i][j][1] = 0.f; }
 
-    for (int k0 = 0; k0 < K; k0 += GKSTEP) {
-        const int kLen = (K - k0 < GKSTEP) ? K - k0 : GKSTEP;  // elements this pass
-        const int kw = kLen >> 2;                              // activation words this pass
+    // One step's global loads: 4 activation vectors, 2 weight vectors and 4 scale vectors a thread. Zero past M, N and K (a weight
+    // nibble of 8 is zero).
+    int4 na[4];
+    uint4 nw[GNSUB];
+    uint2 ns[GNSUB][2];
+    auto fetch = [&](int s) {
+        const int aw = (s << 5) + ((lane & 7) << 2), ww = (s << 4) + (q << 2);
+#pragma unroll
+        for (int x = 0; x < 4; x++) {
+            const int m = m0 + warp * 16 + x * 4 + (lane >> 3);
+            na[x] = make_int4(0, 0, 0, 0);
+            if (m < M && aw < aWords) na[x] = *reinterpret_cast<const int4*>(A + (long)m * aWords + aw);
+        }
+#pragma unroll
+        for (int j = 0; j < GNSUB; j++) {
+            const int n = nWarp + j * 8 + lr;
+            nw[j] = make_uint4(0x88888888u, 0x88888888u, 0x88888888u, 0x88888888u);
+            if (n < N && ww < Kwords) nw[j] = *reinterpret_cast<const uint4*>(W + (long)n * Kwords + ww);
+#pragma unroll
+            for (int e = 0; e < 2; e++) {
+                const int nn = nWarp + j * 8 + q * 2 + e;
+                ns[j][e] = make_uint2(0u, 0u);
+                if (nn < N) ns[j][e] = groupScales4(gs + (long)nn * Kgroups, s << 2, Kgroups, aligned);
+            }
+        }
+    };
+
+    fetch(0);
+    for (int s = 0; s < steps; s++) {
         __syncthreads();
-        // Stage the activation panel: 64 rows x kw words, coalesced (consecutive threads take
-        // consecutive words of a row). Rows past M are zeroed so an OOB tail contributes nothing.
-        for (int idx = threadIdx.x; idx < GBM * kw; idx += blockDim.x) {
-            const int rr = idx / kw, cc = idx - rr * kw;
-            int v = 0;
-            if (m0 + rr < M) v = A[(long)(m0 + rr) * aWords + (k0 >> 2) + cc];
-            Ash[rr * aStride + cc] = v;
+#pragma unroll
+        for (int x = 0; x < 4; x++) {
+            int* ad = Ash + (warp * 16 + x * 4 + (lane >> 3)) * aStride + ((lane & 7) << 2);
+            *reinterpret_cast<int4*>(ad) = na[x];
+        }
+        uint2 cs[GNSUB][2];
+#pragma unroll
+        for (int j = 0; j < GNSUB; j++) {
+            unsigned int* wd = Wsh + (warp * 16 + j * 8 + lr) * wStride + (q << 2);
+            *reinterpret_cast<uint4*>(wd) = nw[j];
+            cs[j][0] = ns[j][0];
+            cs[j][1] = ns[j][1];
         }
         __syncthreads();
+        if (s + 1 < steps) fetch(s + 1);
 
         // Each 32-wide group folds through its own int32 accumulator, then into f32 by its scale.
-        for (int gk = 0; gk < kLen; gk += 32) {
-            const int gIdx = (k0 + gk) >> 5;   // absolute group index along K
-            if (gIdx >= Kgroups) break;
-
-            // B fragments: 2 n-subtiles x 2 k-chunks. Straight from the packed weight word.
+#pragma unroll
+        for (int g = 0; g < GKSTEP / 32; g++) {
             unsigned int bf[GNSUB][2];
-#pragma unroll
-            for (int j = 0; j < GNSUB; j++) {
-                const int n = nWarp + j * 8 + lr;
-                const unsigned int* wr = W + (long)(n < N ? n : 0) * Kwords;
-#pragma unroll
-                for (int t = 0; t < 2; t++) {
-                    // k-chunk t covers absolute k in [k0+gk+16t, +16); this lane wants 4 of them.
-                    const int kAbs = k0 + gk + 16 * t + q * 4;
-                    unsigned int w = 0;
-                    if (n < N && (kAbs >> 3) < Kwords) w = wr[kAbs >> 3];
-                    const unsigned int halfw = (q & 1) ? ((w >> 4) & 0x0F0F0F0Fu) : (w & 0x0F0F0F0Fu);
-                    bf[j][t] = (n < N) ? __vsub4(halfw, 0x08080808u) : 0u;
-                }
-            }
-            // A fragments: 8 m-subtiles x 2 k-chunks, from shared.
-            unsigned int af[GMSUB][2];
-#pragma unroll
-            for (int i = 0; i < GMSUB; i++) {
-                const int rr = i * 8 + lr;
-#pragma unroll
-                for (int t = 0; t < 2; t++) {
-                    const int wcol = ((gk + 16 * t) >> 2) + q;
-                    af[i][t] = (unsigned int)Ash[rr * aStride + wcol];
-                }
-            }
-            // Two group scales per thread: the C fragment's two elements are adjacent n.
             float sc[GNSUB][2];
 #pragma unroll
             for (int j = 0; j < GNSUB; j++) {
-                const int nA = nWarp + j * 8 + q * 2, nB = nA + 1;
-                sc[j][0] = (nA < N) ? __half2float(gs[(long)nA * Kgroups + gIdx]) : 0.f;
-                sc[j][1] = (nB < N) ? __half2float(gs[(long)nB * Kgroups + gIdx]) : 0.f;
+#pragma unroll
+                for (int t = 0; t < 2; t++) {
+                    const unsigned int w = Wsh[(warp * 16 + j * 8 + lr) * wStride + g * 4 + t * 2 + (q >> 1)];
+                    bf[j][t] = __vsub4(((q & 1) ? (w >> 4) : w) & 0x0F0F0F0Fu, 0x08080808u);
+                }
+#pragma unroll
+                for (int e = 0; e < 2; e++) {
+                    const unsigned int two = g < 2 ? cs[j][e].x : cs[j][e].y;
+                    sc[j][e] = __half2float(__ushort_as_half((unsigned short)((g & 1) ? two >> 16 : two & 0xffffu)));
+                }
             }
 #pragma unroll
             for (int i = 0; i < GMSUB; i++) {
+                const int* ar = Ash + (i * 8 + lr) * aStride + g * 8 + q;
+                const unsigned int a0 = (unsigned int)ar[0], a1 = (unsigned int)ar[4];
 #pragma unroll
                 for (int j = 0; j < GNSUB; j++) {
                     int c0 = 0, c1 = 0;
-                    mma_m8n8k16_s32(c0, c1, af[i][0], bf[j][0], c0, c1);
-                    mma_m8n8k16_s32(c0, c1, af[i][1], bf[j][1], c0, c1);
-                    // EXACT int32 through the group; only this fold is float, exactly as the dp4a
-                    // kernel folds per word. Explicit intrinsics: no compiler contraction discretion.
+                    mma_m8n8k16_s32(c0, c1, a0, bf[j][0], c0, c1);
+                    mma_m8n8k16_s32(c0, c1, a1, bf[j][1], c0, c1);
                     facc[i][j][0] = __fmaf_rn((float)c0, sc[j][0], facc[i][j][0]);
-                    facc[i][j][1] = __fmaf_rn((float)c1, sc[j][1], facc[i][j][1]);
+                    facc[i][j][1] = __fmaf_rn(smallIntToFloat(c1), sc[j][1], facc[i][j][1]);
                 }
             }
         }

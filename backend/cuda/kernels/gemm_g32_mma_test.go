@@ -145,7 +145,7 @@ func TestGemmG32MMA_vsExact(t *testing.T) {
 
 				gx, gy := launchgeom.GemmG32MMAGrid(sh.N, sh.M)
 				mmaCfg := gpu.LaunchConfig{GridX: gx, GridY: gy, GridZ: 1,
-					BlockX: launchgeom.GemmG32MMAThreads, BlockY: 1, BlockZ: 1, SharedMemBytes: launchgeom.GemmG32MMAShmem()}
+					BlockX: launchgeom.GemmG32MMAThreads, BlockY: 1, BlockZ: 1, SharedMemBytes: launchgeom.GemmG32MMAShmem(ks.name)}
 				if err := stream.Launch(mmaPl, mmaCfg, gpu.Arg(wBuf), gpu.Arg(aBuf), gpu.Arg(asBuf), biasArg,
 					gpu.ArgValue(int32(sh.N)), gpu.ArgValue(int32(nSB)), gpu.ArgValue(int32(sh.M)),
 					gpu.Arg(mmaDst), gpu.ArgValue(sh.accum)); err != nil {

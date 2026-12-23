@@ -68,7 +68,7 @@ func (r *cudaResident) segA(Ly *cudaLayer, l int) error {
 		// Per-32 twin of the fused QKV kernel: rmsnorm + per-32 quant redundantly per block + Q/K/V rows of any per-32
 		// kind — one launch instead of four. Bit-identical to the unfused chain below (shared row code).
 		nrows := Ly.qDim + 2*Ly.kvDim
-		rpw := fusedQKVRowsPerWarp(nrows)
+		rpw := r.g32FusedRowsPerWarp(nrows, fusedQKVRowsPerWarp(nrows))
 		cfg := LaunchConfig{GridX: uint32((nrows + 8*rpw - 1) / (8 * rpw)), GridY: 1, GridZ: 1,
 			BlockX: 256, BlockY: 1, BlockZ: 1, SharedMemBytes: fusedG32Shmem(r.hidden)}
 		if e := r.launch(r.fQKVg32, cfg,
@@ -411,7 +411,7 @@ func (r *cudaResident) segBFFN(Ly *cudaLayer, l int, x Buffer) error {
 		}
 	} else if r.fuseG32 && !rawIn {
 		// Per-32 twin of fGU (fused_rms_gu_g32): bit-identical to the unfused chain below.
-		rpw := fusedGURowsPerWarp(r.hidden, ffnI)
+		rpw := r.g32FusedRowsPerWarp(2*ffnI, fusedGURowsPerWarp(r.hidden, ffnI))
 		cfg := LaunchConfig{GridX: uint32((2*ffnI + 8*rpw - 1) / (8 * rpw)), GridY: 1, GridZ: 1,
 			BlockX: 256, BlockY: 1, BlockZ: 1, SharedMemBytes: fusedG32Shmem(r.hidden)}
 		if e := r.launch(r.fGUg32, cfg,

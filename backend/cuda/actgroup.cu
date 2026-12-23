@@ -96,6 +96,20 @@ __device__ __forceinline__ void q4kScaleMin(int j, unsigned int s0, unsigned int
     }
 }
 
+// q4kPairScales is q4kScaleMin for both sub-blocks of pair j (0..3) at once: sub-block 2j's scale and minimum in the low byte of *sc and
+// *mn, sub-block 2j + 1's in the next byte. hdr is the block's four header words.
+__device__ __forceinline__ void q4kPairScales(int j, uint4 hdr, unsigned int* sc, unsigned int* mn) {
+    const int s = (j & 1) << 4;
+    const unsigned int a = hdr.y >> s, b = hdr.z >> s, c = hdr.w >> s;
+    if (j < 2) {
+        *sc = a & 0x3f3fu;
+        *mn = b & 0x3f3fu;
+    } else {
+        *sc = (c & 0x0f0fu) | (((a >> 6) & 0x0303u) << 4);
+        *mn = ((c >> 4) & 0x0f0fu) | (((b >> 6) & 0x0303u) << 4);
+    }
+}
+
 // q5kLo / q5kHi are four Q5_K values of one code word: the low or high nibbles plus their fifth bits, bit `shift` of each qh byte.
 __device__ __forceinline__ int q5kLo(unsigned int code, unsigned int qhw, int shift) {
     return (int)((code & 0x0F0F0F0Fu) | (((qhw >> shift) & 0x01010101u) << 4));
@@ -402,9 +416,8 @@ __device__ __forceinline__ float rowQ4K(const unsigned int* __restrict__ wr, con
             uint4 hdr = *reinterpret_cast<const uint4*>(blk);
             float d = __half2float(__ushort_as_half((unsigned short)(hdr.x & 0xffffu)));
             float dmin = __half2float(__ushort_as_half((unsigned short)(hdr.x >> 16)));
-            int scLo, mLo, scHi, mHi;
-            q4kScaleMin(j << 1, hdr.y, hdr.z, hdr.w, &scLo, &mLo);
-            q4kScaleMin((j << 1) | 1, hdr.y, hdr.z, hdr.w, &scHi, &mHi);
+            unsigned int sc, mn;
+            q4kPairScales(j, hdr, &sc, &mn);
             const uint4* qv = reinterpret_cast<const uint4*>(blk + 4 + (j << 3));
             uint4 q0 = qv[0], q1 = qv[1];
             const int4* av = reinterpret_cast<const int4*>(a + (b << 6) + (j << 4));
@@ -427,10 +440,10 @@ __device__ __forceinline__ float rowQ4K(const unsigned int* __restrict__ wr, con
             pHi = __dp4a((int)((q1.z >> 4) & 0x0F0F0F0Fu), h1.z, pHi);
             pHi = __dp4a((int)((q1.w >> 4) & 0x0F0F0F0Fu), h1.w, pHi);
             int g = (b << 3) + (j << 1);
-            facc = __fmaf_rn((float)pLo, __fmul_rn(__fmul_rn(d, (float)scLo), aS[g]), facc);
-            facc = __fmaf_rn((float)pHi, __fmul_rn(__fmul_rn(d, (float)scHi), aS[g + 1]), facc);
-            facc = __fmaf_rn(-__fmul_rn(dmin, (float)mLo), asum[g], facc);
-            facc = __fmaf_rn(-__fmul_rn(dmin, (float)mHi), asum[g + 1], facc);
+            facc = __fmaf_rn((float)pLo, __fmul_rn(__fmul_rn(d, (float)(int)(sc & 0xffu)), aS[g]), facc);
+            facc = __fmaf_rn((float)pHi, __fmul_rn(__fmul_rn(d, (float)(int)((sc >> 8) & 0xffu)), aS[g + 1]), facc);
+            facc = __fmaf_rn(-__fmul_rn(dmin, (float)(int)(mn & 0xffu)), asum[g], facc);
+            facc = __fmaf_rn(-__fmul_rn(dmin, (float)(int)((mn >> 8) & 0xffu)), asum[g + 1], facc);
         }
     }
     return facc;
@@ -515,19 +528,19 @@ __global__ void gemv_w8a8_g32(
 }
 
 // gemv_q4k_g32: GGUF Q4_K weights × per-32 int8 activations (rowQ4K). aS holds 2·Kgroups floats: the
-// per-group activation scales, then aS·Σaq per group (quantG32). One warp per output row, 8 rows per
-// 256-thread block (the per-row GEMVs' geometry).
+// per-group activation scales, then aS·Σaq per group (quantG32). Warp w of the grid's computes rows w, w + warps, ..., so any
+// grid is correct (g32GemvGridX).
 __global__ void gemv_q4k_g32(
     const unsigned int* __restrict__ W, const int* __restrict__ a, const float* __restrict__ aS,
     const float* __restrict__ bias, int N, int nSB, float* __restrict__ dst, int accum)
 {
-    int n = blockIdx.x * (blockDim.x / 32) + (threadIdx.x / 32);
-    int lane = threadIdx.x & 31;
-    if (n >= N) return;
-    float facc = warpSum(rowQ4K(W + (long)n * nSB * 36, a, aS, aS + nSB * 8, nSB, lane));
-    if (lane == 0) {
-        float val = __fadd_rn(facc, (bias ? bias[n] : 0.f));
-        dst[n] = accum ? dst[n] + val : val;
+    const int warps = gridDim.x * (blockDim.x >> 5), lane = threadIdx.x & 31;
+    for (int n = blockIdx.x * (blockDim.x >> 5) + (threadIdx.x >> 5); n < N; n += warps) {
+        float facc = warpSum(rowQ4K(W + (long)n * nSB * 36, a, aS, aS + nSB * 8, nSB, lane));
+        if (lane == 0) {
+            float val = __fadd_rn(facc, (bias ? bias[n] : 0.f));
+            dst[n] = accum ? dst[n] + val : val;
+        }
     }
 }
 
@@ -560,24 +573,26 @@ __global__ void gemv_q5k_g32(
     }
 }
 
+// gemv_q6k_g32 walks units of KQ_ROWS rows as gemv_q4k_g32 walks rows, so any grid is correct.
 __global__ void gemv_q6k_g32(
     const unsigned int* __restrict__ W, const int* __restrict__ a, const float* __restrict__ aS,
     const float* __restrict__ bias, int N, int nSB, float* __restrict__ dst, int accum)
 {
     int lane = threadIdx.x & 31;
-    int n0 = (blockIdx.x * (blockDim.x >> 5) + (threadIdx.x >> 5)) * KQ_ROWS;
-    if (n0 >= N) return;
-    float facc[KQ_ROWS];
-    #pragma unroll
-    for (int r = 0; r < KQ_ROWS; r++) facc[r] = 0.f;
-    rowsQ6K<KQ_ROWS>(reinterpret_cast<const unsigned char*>(W), n0, N, nSB, a, aS, lane, facc);
-    #pragma unroll
-    for (int r = 0; r < KQ_ROWS; r++) {
-        float s = warpSum(facc[r]);
-        int n = n0 + r;
-        if (lane == 0 && n < N) {
-            float val = __fadd_rn(s, (bias ? bias[n] : 0.f));
-            dst[n] = accum ? dst[n] + val : val;
+    const int step = gridDim.x * (blockDim.x >> 5) * KQ_ROWS;
+    for (int n0 = (blockIdx.x * (blockDim.x >> 5) + (threadIdx.x >> 5)) * KQ_ROWS; n0 < N; n0 += step) {
+        float facc[KQ_ROWS];
+        #pragma unroll
+        for (int r = 0; r < KQ_ROWS; r++) facc[r] = 0.f;
+        rowsQ6K<KQ_ROWS>(reinterpret_cast<const unsigned char*>(W), n0, N, nSB, a, aS, lane, facc);
+        #pragma unroll
+        for (int r = 0; r < KQ_ROWS; r++) {
+            float s = warpSum(facc[r]);
+            int n = n0 + r;
+            if (lane == 0 && n < N) {
+                float val = __fadd_rn(s, (bias ? bias[n] : 0.f));
+                dst[n] = accum ? dst[n] + val : val;
+            }
         }
     }
 }
