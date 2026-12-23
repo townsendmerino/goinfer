@@ -114,3 +114,80 @@ func TestLoRADelta_multiThreadgroupMatchesReference(t *testing.T) {
 			"— a wrong row assignment or missed/duplicated row would show as a large, structured error here", maxAbs)
 	}
 }
+
+// TestLoRAPrefillKernels_matchReference: lora_down_f16 then lora_up_f16 over several rows equal a scalar reference of
+// out[m, off+o] += scale * sum_r B[o,r] * (sum_k A[r,k] * X[m,k]), at ranks that are and are not a multiple of the four the down
+// kernel takes at a time, writing only their own columns of a wider output and only the rows asked for.
+func TestLoRAPrefillKernels_matchReference(t *testing.T) {
+	d, err := CreateSystemDefaultDevice()
+	if err != nil {
+		t.Skipf("no metal device: %v", err)
+	}
+	lib, err := d.CompileLibrary(prefillKernels, MSL3_1)
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	pipe := func(n string) Pipeline {
+		p, err := d.NewComputePipeline(lib, n)
+		if err != nil {
+			t.Fatalf("pipeline %s: %v", n, err)
+		}
+		return p
+	}
+	down, up := pipe("lora_down_f16"), pipe("lora_up_f16")
+	q := d.NewCommandQueue()
+	const M, rows, K, Out, ldo, off, scale = 5, 7, 96, 40, 72, 16, 0.5
+	rng := rand.New(rand.NewSource(7))
+	halves := func(n int) []uint16 {
+		f := make([]float32, n)
+		for i := range f {
+			f[i] = rng.Float32()*2 - 1
+		}
+		h := make([]uint16, n)
+		parallelF32ToF16(h, f)
+		return h
+	}
+	for _, R := range []int{1, 4, 6, 16, 33} {
+		x, a, b, out0 := halves(rows*K), halves(R*K), halves(Out*R), halves(rows*ldo)
+		xB, aB, bB, outB := NewBufferU16s(d, x), NewBufferU16s(d, a), NewBufferU16s(d, b), NewBufferU16s(d, out0)
+		tB := NewBufferFloats(d, make([]float32, rows*R))
+		u := func(v int) Buffer { return NewBufferU32(d, uint32(v)) }
+		e := q.Begin()
+		e.Dispatch(down, M*((R+3)/4)*32, 128, xB, aB, tB, u(K), u(R))
+		e.Dispatch(up, M*Out, 256, tB, bB, outB, u(R), u(Out), NewBufferFloats(d, []float32{scale}), u(ldo), u(off))
+		e.End()
+		if err := e.Err(); err != nil {
+			t.Fatal(err)
+		}
+		got := outB.U16s()
+		worst, touched := 0.0, 0
+		for m := range rows {
+			for c := range ldo {
+				h, was := got[m*ldo+c], out0[m*ldo+c]
+				if m >= M || c < off || c >= off+Out {
+					if h != was {
+						touched++
+					}
+					continue
+				}
+				var acc float64
+				for r := range R {
+					var s float64
+					for k := range K {
+						s += float64(f16ToF32(a[r*K+k])) * float64(f16ToF32(x[m*K+k]))
+					}
+					acc += float64(f16ToF32(b[(c-off)*R+r])) * s
+				}
+				want := float64(f16ToF32(was)) + scale*acc
+				worst = max(worst, math.Abs(float64(f16ToF32(h))-want)/max(1, math.Abs(want)))
+			}
+		}
+		t.Logf("rank %d: worst relative error %.2g", R, worst)
+		if worst > 6e-4 { // one f16 rounding is 4.9e-4
+			t.Errorf("rank %d: worst relative error %.3g against the reference", R, worst)
+		}
+		if touched > 0 {
+			t.Errorf("rank %d: %d values outside the projection's columns or the pass's rows changed", R, touched)
+		}
+	}
+}

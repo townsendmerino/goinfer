@@ -4,10 +4,11 @@ package metal
 
 import (
 	"fmt"
-	"github.com/townsendmerino/goinfer/internal/runtime/mem"
+	"slices"
 	"unsafe"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/adapter"
+	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
 
 // Compute-time LoRA on the resident path.
@@ -48,7 +49,7 @@ type residLoRAProj struct {
 	a, b         Buffer // A[R,In], B[Out,R], both f16
 	uK, uR, uOut Buffer // uint32 uniforms: K=In, R, Out
 	uScale       Buffer // float32 uniform: this projection's LoRA scale (alpha/rank)
-	outN         int    // Out, for grid sizing (applyResidentLoRA)
+	outN, rank   int    // Out and R, for grid sizing (applyResidentLoRA, prefillPass.lora)
 }
 
 // residLoRALayer is one transformer layer's per-projection bound deltas; a nil field is a
@@ -152,7 +153,7 @@ func (r *resident) SetAdapter(layers []adapter.ResidentAdapterLayer) error {
 			uK: NewBufferU32On(mem.LineCompanion, r.d, uint32(p.In)), uR: NewBufferU32On(mem.LineCompanion, r.d, uint32(p.R)),
 			uOut:   NewBufferU32On(mem.LineCompanion, r.d, uint32(p.Out)),
 			uScale: NewBufferFloatsOn(mem.LineCompanion, r.d, []float32{p.Scale}),
-			outN:   p.Out,
+			outN:   p.Out, rank: p.R,
 		}, nil
 	}
 	out := make([]residLoRALayer, len(layers))
@@ -211,4 +212,59 @@ func (r *resident) applyResidentLoRA(e *Encoder, p *residLoRAProj, aq, aSc, out 
 	}
 	total := (p.outN + tgReduceNorm - 1) / tgReduceNorm * tgReduceNorm
 	e.Dispatch(r.pLoraDelta, total, tgReduceNorm, aq, aSc, p.a, p.b, out, p.uK, p.uR, p.uOut, p.uScale)
+}
+
+// loraMaxRank is the largest rank among the bound adapter's projections, 0 with none bound: the width of a prefill pass's
+// scratch between a delta's two products (prefillPass.loraT).
+func (r *resident) loraMaxRank() int {
+	n := 0
+	for i := range r.loraLayers {
+		l := &r.loraLayers[i]
+		for _, p := range []*residLoRAProj{l.q, l.k, l.v, l.o, l.gate, l.up, l.down} {
+			if p != nil {
+				n = max(n, p.rank)
+			}
+		}
+	}
+	return n
+}
+
+// loraOnGateUp reports whether the bound adapter targets a gate or up projection. Its delta is added between the gate|up GEMM and
+// the activation, so the pass cannot fuse the two (swigluFused).
+func (r *resident) loraOnGateUp() bool {
+	return slices.ContainsFunc(r.loraLayers, func(l residLoRALayer) bool { return l.gate != nil || l.up != nil })
+}
+
+// loraAt is layer l's bound deltas, all nil with no adapter bound.
+func (r *resident) loraAt(l int) residLoRALayer {
+	if r.loraLayers == nil {
+		return residLoRALayer{}
+	}
+	return r.loraLayers[l]
+}
+
+// prefillAppliesAdapter reports whether the batched pass adds a bound adapter's deltas (ResidentCaps.PrefillAppliesAdapter):
+// every layer is attention with a plain q|k|v projection, its K and V its own, and a gated dense FFN: the sites prefillPass.lora
+// is called at. batchedPrefillSrc declines an adapter's prompt anywhere else.
+func (r *resident) prefillAppliesAdapter() bool {
+	if !r.prefillOK || r.q4kLane || r.moe != nil || r.pleP > 0 || r.recurrentModel() {
+		return false
+	}
+	for i := range r.layers {
+		L := &r.layers[i]
+		if L.walk.Attn.Gated || L.kvShared || L.geom.kEqV || !slices.Contains(L.steps, stepAttention) || !slices.Contains(L.steps, stepDenseFFN) {
+			return false
+		}
+	}
+	return true
+}
+
+// lora adds projection p's delta to columns [off, off+Out) of out, whose rows are ldo wide, for the pass's rows; nothing for a nil
+// p. in is the f16 activation the base projection read, and out already holds that projection's result.
+func (ps *prefillPass) lora(p *residLoRAProj, in, out Buffer, ldo, off int) {
+	if p == nil {
+		return
+	}
+	ps.e.Dispatch(ps.pf.pLoraDown, ps.M*((p.rank+3)/4)*32, 128, in, p.a, ps.loraT, p.uK, p.uR)
+	ps.e.Dispatch(ps.pf.pLoraUp, ps.M*p.outN, 256, ps.loraT, p.b, out, p.uR, p.uOut, p.uScale, ps.u32(ldo), ps.u32(off))
 }
