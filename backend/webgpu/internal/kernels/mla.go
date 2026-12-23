@@ -31,7 +31,7 @@ func (c *Context) ensureMLAStore() error {
 	if c.mlaStorePipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "mlaLatentStore", WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.MlaLatentStoreWGSL},
 	})
 	if err != nil {
@@ -103,7 +103,7 @@ func (c *Context) ensureMLAHeadMV() error {
 	if c.mlaHeadMVPipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "mlaHeadMatvec", WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.MlaHeadMatvecWGSL},
 	})
 	if err != nil {
@@ -185,7 +185,7 @@ func (c *Context) ensureMLAQRope() error {
 	if c.mlaQRopePipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "mlaQRope", WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.MlaQRopeWGSL},
 	})
 	if err != nil {
@@ -207,7 +207,7 @@ func (c *Context) ensureMLAAttn() error {
 	if c.mlaAttnPipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "mlaAttn", WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.MlaAttnWGSL},
 	})
 	if err != nil {

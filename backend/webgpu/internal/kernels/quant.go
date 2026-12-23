@@ -64,7 +64,7 @@ func (c *Context) ensureQuant() error {
 	if c.quantPipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label:      "matmulW8A8",
 		WGSLSource: &wgpu.ShaderSourceWGSL{Code: matmulW8A8ShaderWGSL},
 	})

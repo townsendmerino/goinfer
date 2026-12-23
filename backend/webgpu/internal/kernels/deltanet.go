@@ -107,7 +107,7 @@ func (c *Context) ensureDeltaAttnGate() error {
 // compute is the ensure* boilerplate these four kernels share: compile, pipeline, register the releases at creation, and wrap
 // both errors with the kernel's name.
 func (c *Context) compute(name, wgsl string) (*wgpu.ShaderModule, *wgpu.ComputePipeline, error) {
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: name, WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl},
 	})
 	if err != nil {

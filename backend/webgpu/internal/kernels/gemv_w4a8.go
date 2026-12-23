@@ -194,7 +194,7 @@ func (c *Context) ensureGEMVW4() error {
 	if c.gemvW4Pipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "gemvW4A8", WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.GemvW4A8ShaderWGSL},
 	})
 	if err != nil {

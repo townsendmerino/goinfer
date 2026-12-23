@@ -1104,6 +1104,17 @@
       "why": "backend/webgpu/internal/wgsl holds the pure WGSL compute shader source strings for the WebGPU backend (WGK2). It is cgo-free and imports no goinfer package."
     },
     {
+      "name": "webgpu-shadermod-leaf",
+      "from": [
+        "backend/webgpu/internal/shadermod"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "why": "backend/webgpu/internal/shadermod is a cgo shim over one wgpu-native call. It works on the binding's types alone and imports no goinfer package."
+    },
+    {
       "name": "webgpu-towers-leaf",
       "from": [
         "backend/webgpu/internal/towers"

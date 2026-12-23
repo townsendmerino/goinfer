@@ -57,7 +57,7 @@ func (c *Context) ensureSharedGate() error {
 	if c.sharedGatePipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "sharedGate", WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.SharedGateWGSL},
 	})
 	if err != nil {
@@ -140,7 +140,7 @@ func (c *Context) ensureMoEExpert() error {
 	if c.moeExpertPipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "moeExpertGEMV", WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.MoeExpertGEMVWGSL},
 	})
 	if err != nil {
@@ -162,7 +162,7 @@ func (c *Context) ensureMoERoute() error {
 	if c.moeRoutePipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "moeRoute", WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.MoeRouteWGSL},
 	})
 	if err != nil {
@@ -187,7 +187,7 @@ func (c *Context) ensureRouteGptOss() error {
 	if c.routeGptOssPipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "routeGptOss", WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.RouteGptOssWGSL},
 	})
 	if err != nil {
@@ -213,7 +213,7 @@ func (c *Context) ensureGptOssGluQuant() error {
 	if err != nil {
 		return err
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "gptossGluQuant", WGSLSource: &wgpu.ShaderSourceWGSL{Code: code},
 	})
 	if err != nil {
@@ -235,7 +235,7 @@ func (c *Context) ensureMoEExpertGptOssDown() error {
 	if c.moeExpertGptOssDownPipeline != nil {
 		return nil
 	}
-	sh, err := c.device.TryCreateShaderModule(&wgpu.ShaderModuleDescriptor{
+	sh, err := c.newShader(&wgpu.ShaderModuleDescriptor{
 		Label: "moeExpertGptOssDownGEMV", WGSLSource: &wgpu.ShaderSourceWGSL{Code: wgsl.MoeExpertGptOssDownGEMVWGSL},
 	})
 	if err != nil {
