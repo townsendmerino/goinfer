@@ -250,10 +250,11 @@ func (r *resident) recurrentPrefillOK() bool {
 	return true
 }
 
-// q4kLaneShapeOK reports whether the q4k lane covers this resident's shape: the plain dense pre-norm one (Phi-3, Llama).
+// q4kLaneShapeOK reports whether the q4k lane covers this resident's shape: plain dense pre-norm layers (Phi-3, Llama,
+// Qwen3; per-head QK-norm runs on the f32 qkv buffer, while whole-vector QK-norm and other variants decline).
 func (r *resident) q4kLaneShapeOK() bool {
 	return !(r.sandwich || r.postOnly || r.parallelBlock || r.outBias || r.layerNorm || r.moe != nil || r.g4moe != nil ||
-		r.recurrentModel() || r.pleP > 0 || r.attnSink || r.learnedPos || r.kvI8 || r.kvF32 || r.qkNorm)
+		r.recurrentModel() || r.pleP > 0 || r.attnSink || r.learnedPos || r.kvI8 || r.kvF32 || r.qkNormWhole)
 }
 
 // modelKnob is one of m's operator knobs (decoder.Model.Knob): the Load-time snapshot with Options.Knobs applied,
