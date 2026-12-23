@@ -35,8 +35,8 @@ row. `kernels.W4F16RowRun` splits a step: 5 rows run as 3 and 2, 6 as 4 and 2, 7
 - **Why at most 4 rows a read:** on the M1 Pro an 8-row step was slower as one 8-row read than as two 4-row reads.
 - **Why the bits hold:** the kernels keep the one-row accumulation order per row (`TestW4F16QMV_rowsAreTheOneRowKernels`), so a step
   stays single-token decode's bits at every batch size (`TestW4F16Step_rowsShareWeightReads`).
-- **No scratch of its own:** the rows' half activations go in the pack buffer `aT` and a run's gated outputs in `guB`, which only the
-  int8-activation step uses otherwise.
+- **No scratch of its own:** the rows' half activations go in the pack buffer `aT` and a run's gated outputs in `guB`, both idle on
+  this lane.
 
 ## batchMinSeqs
 
