@@ -1,6 +1,10 @@
 package chat
 
-import "github.com/townsendmerino/goinfer/internal/chat/reasoning"
+import (
+	"slices"
+
+	"github.com/townsendmerino/goinfer/internal/chat/reasoning"
+)
 
 // ThinkMode controls per-request thinking scaffold rendering.
 type ThinkMode = reasoning.ThinkMode
@@ -131,7 +135,7 @@ func (t *Template) ThinkingPossible() bool {
 		return !t.harmonyFinal
 	}
 	if t != nil && t.name == "inkling2" {
-		return t.think != ThinkOff
+		return !t.inklingFinal && t.think != ThinkOff
 	}
 	if t == nil || t.reason == nil {
 		return false
@@ -145,7 +149,21 @@ func (t *Template) ThinkingPossible() bool {
 // opening reasoning tag or analysis channel. Templates that cannot emit reasoning or have no non-thinking prompt
 // form are returned unchanged.
 func (t *Template) ForConstrainedOutput() *Template {
-	if t == nil || !t.ThinkingPossible() || t.name == "flint" {
+	if t == nil || t.name == "flint" {
+		return t
+	}
+	if t.name == "inkling2" {
+		if t.inklingFinal {
+			return t
+		}
+		c := t.inklingWith(t.effort, ThinkOff)
+		c.inklingFinal = true
+		if !slices.Contains(c.stops, ikEnd) {
+			c.stops = append(slices.Clone(c.stops), ikEnd)
+		}
+		return c
+	}
+	if !t.ThinkingPossible() {
 		return t
 	}
 	if t.name == "harmony" {

@@ -386,4 +386,22 @@ func TestForConstrainedOutput(t *testing.T) {
 	if hm.GenerationTail("", turns) != "" {
 		t.Errorf("Harmony ForConstrainedOutput GenerationTail = %q, want empty (matches history final header)", hm.GenerationTail("", turns))
 	}
+	ik := Inkling2().ForConstrainedOutput()
+	if ik.ThinkingPossible() {
+		t.Error("Inkling2 ForConstrainedOutput still reports ThinkingPossible")
+	}
+	ikRendered := ik.Render("", turns)
+	if !strings.Contains(ikRendered, "Thinking effort level: 0") || !strings.HasSuffix(ikRendered, ikModel+ikText) {
+		t.Errorf("Inkling2 ForConstrainedOutput rendered unexpected prompt: %q", ikRendered)
+	}
+	ikSegs := ik.RenderSegments("", turns)
+	if n := len(ikSegs); n < 2 || !ikSegs[n-2].Special || ikSegs[n-2].Text != ikModel || !ikSegs[n-1].Special || ikSegs[n-1].Text != ikText {
+		t.Errorf("Inkling2 ForConstrainedOutput trailing segments = %+v", ikSegs[max(0, len(ikSegs)-2):])
+	}
+	if !slices.Contains(ik.Stops().Strings, ikEnd) {
+		t.Errorf("Inkling2 ForConstrainedOutput Stops = %v, want %q included", ik.Stops().Strings, ikEnd)
+	}
+	if ik.GenerationTail("", turns) != "" {
+		t.Errorf("Inkling2 ForConstrainedOutput GenerationTail = %q, want empty", ik.GenerationTail("", turns))
+	}
 }

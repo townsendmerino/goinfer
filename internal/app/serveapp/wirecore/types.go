@@ -54,6 +54,7 @@ type Sampling struct {
 	Goinfer             *jobs.VendorOptions `json:"goinfer"`
 	MinP                *float64            `json:"-"`
 	FixedTokens         func() int          `json:"-"`
+	ExtraStopIDs        []int               `json:"-"`
 	OutputByWindow      bool                `json:"-"`
 }
 

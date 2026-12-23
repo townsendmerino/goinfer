@@ -125,13 +125,13 @@ func (c *Context) MatmulW8A8GemmRow(aq []int8, aScales []float32, rm *ResidentW8
 	}
 	defer cmd.Release()
 	c.queue.Submit(cmd)
-	status := wgpu.MapAsyncStatus(0)
-	if err := stage.TryMapAsync(wgpu.MapModeRead, 0, uint64(M*N*4), func(s wgpu.MapAsyncStatus) { status = s }); err != nil {
+	mapped, err := requestMap(stage, uint64(M*N*4))
+	if err != nil {
 		return nil, err
 	}
 	c.device.Poll(true, nil)
-	if status != wgpu.MapAsyncStatusSuccess {
-		return nil, fmt.Errorf("gpu: MatmulW8A8GemmRow map failed: %v", status)
+	if err := mapped.wait(); err != nil {
+		return nil, fmt.Errorf("gpu: MatmulW8A8GemmRow map failed: %w", err)
 	}
 	out := make([]float32, M*N)
 	copy(out, wgpu.FromBytes[float32](stage.GetMappedRange(0, uint(M*N*4))))

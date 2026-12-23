@@ -120,8 +120,11 @@ func TestSpeculative_C03_concurrentResidentClaim(t *testing.T) {
 		wg.Add(2)
 		go func() {
 			defer wg.Done()
-			ch, _ := target.Generate(ctx, promptA, n, greedy)
+			ch, g := target.Generate(ctx, promptA, n, greedy)
 			gotA = collect(ch)
+			if g.Err() != nil {
+				t.Errorf("round %d: Generate stopped after %d of %d tokens: %v", round, len(gotA), n, g.Err())
+			}
 		}()
 		go func() {
 			defer wg.Done()
@@ -136,6 +139,9 @@ func TestSpeculative_C03_concurrentResidentClaim(t *testing.T) {
 			}
 		}()
 		wg.Wait()
+		if t.Failed() {
+			return // a stream that ended on an error is short, which validPaths would call corruption
+		}
 
 		validPaths("Generate", gotA, resRefA, cpuRefA, round)
 		validPaths("GenerateSpeculative", gotB, resRefB, cpuRefB, round)
