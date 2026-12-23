@@ -7,7 +7,7 @@ stand: "goinfer answers OpenAI's `/v1/audio/transcriptions` from a Whisper writt
 measured: 2026-10-11
 reviewed: 2026-12-21
 facts:
-  - {label: "endpoint", value: "OpenAI's POST /v1/audio/transcriptions, five response formats"}
+  - {label: "endpoints", value: "POST /v1/audio/transcriptions and /v1/audio/translations, five response formats"}
   - {label: "against transformers, whisper-small", value: "73/73 clips with the same text, 6.70% word error rate on both sides"}
   - {label: "against transformers, whisper-large-v3-turbo", value: "73/73 clips with the same text, 3.91% word error rate on both sides, on the CPU and on an NVIDIA GPU"}
   - {label: "timestamps", value: "13 segments of a 70 s recording, the same tokens and times"}
@@ -16,12 +16,12 @@ facts:
 doesnt:
   - title: "It has been checked on four Whisper checkpoints and one language."
     text: "The comparisons used `openai/whisper-small`, `openai/whisper-large-v3-turbo`, `openai/whisper-large-v3` and `distil-whisper/distil-large-v3`, and English recordings. Other checkpoints load the same way, but none has been compared with the reference, and no other language has been transcribed in a check. On the GPU only turbo was checked, on a card without the tensor cores goinfer's float16 path needs, so it ran in 32-bit floating point there too."
-  - title: "It reads WAV files only."
-    text: "The file has to be a 16-bit PCM WAV, at any sample rate and channel count, and at most 600 s long. An mp3 or an m4a is refused with a 400, because goinfer does not decode them. Convert first, for example with ffmpeg."
-  - title: "It doesn't do everything OpenAI's endpoint does."
-    text: "`prompt`, `stream` and word-level timestamps are refused, each by name, instead of being ignored. A `temperature` above 0 samples from goinfer's own seeded random stream, which was not compared with the reference; the comparisons are of greedy decoding, where the most likely token is always taken."
-  - title: "It isn't fast, and it wasn't timed against anything."
-    text: "Whisper runs in 32-bit floating point on the CPU, one transcription at a time per model. On the Linux PC the 73 clips took 225 s, 3.1 s a clip. No other engine was timed in the same session, so this page gives no ratio. With an NVIDIA card the encoder runs on the GPU; on Apple and WebGPU builds it stays on the CPU."
+  - title: "It decodes WAV, MP3 and FLAC, not M4A or Ogg."
+    text: "The file can be a 16-bit PCM WAV, an MP3 or a 16- or 24-bit FLAC, at any sample rate and channel count, and at most 600 s long. M4A/AAC, Ogg and WebM are refused with a 400 that names the format and gives an ffmpeg command to convert it."
+  - title: "A few OpenAI transcription options remain out of scope."
+    text: "`/v1/audio/transcriptions` supports `prompt`, `stream=true` (SSE deltas for `json` and `text`), `timestamp_granularities[]=word` (with `verbose_json` on checkpoints carrying alignment heads) and `chunking_strategy` (pure-Go Silero VAD v5), and `/v1/audio/translations` translates speech to English (refusing `language`, `stream` and word timestamps by name). Optional streaming `logprobs`/`usage` fields are not sent, and `temperature` above 0 samples from goinfer's own seeded stream rather than transformers'."
+  - title: "GPU Whisper covers CUDA and Metal, not WebGPU."
+    text: "On the Linux PC's CPU in the initial parity run, the 73 clips took 225 s, 3.1 s a clip. Under `--backend cuda` and `--backend metal` both the encoder and the decoder run on the GPU (checked on whisper-large-v3-turbo); on WebGPU builds Whisper stays on the CPU."
   - title: "Matching the reference is not the same as being right."
     text: "The word error rate is 6.70% on both sides: goinfer makes whisper-small's mistakes, the same ones in the same places. The check shows the Go code is a faithful Whisper. It says nothing about how good whisper-small is on your audio."
   - title: "The chat models that take audio are checked less."
@@ -110,6 +110,6 @@ The 73 clips took 225 s, 3.1 s a clip, on that machine's CPU. With `--backend cu
 ## Use it
 
 - Download a Whisper checkpoint in HuggingFace's layout, for example `openai/whisper-small`, and start `goinfer-serve --model <that directory>`.
-- Send a WAV file to `/v1/audio/transcriptions`. Add `-F response_format=srt` or `vtt` for subtitles, and `-F language=en` to skip detection.
+- Send a WAV, MP3 or FLAC file to `/v1/audio/transcriptions` (or `/v1/audio/translations` for speech-to-English translation). Add `-F response_format=srt` or `vtt` for subtitles, `-F stream=true` for server-sent events, and `-F language=en` to skip detection.
 - To give a chat model audio instead, serve Qwen3-ASR, Voxtral Mini or a small Gemma 4 and put an `input_audio` part in the message. The [Models page](/models/#speech) lists them.
 - The request fields, the limits and what is refused are in [the server docs](https://github.com/townsendmerino/goinfer/blob/main/docs/server.md), under "Speech to text".

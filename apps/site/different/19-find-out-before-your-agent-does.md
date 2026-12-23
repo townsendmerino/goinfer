@@ -20,8 +20,8 @@ doesnt:
     text: "Only one of the five checkpoints in goinfer's download registry has a measured harness-scale result (qwen2.5-coder-0.5b, skip, 2026-09-07); the other four say \"not yet measured\". That result predates the 2026-09-24 change that holds tool calls on Qwen models to a grammar, and it has not been re-measured since."
   - title: "The evidence is a handful of runs."
     text: "Two checkpoints (a 1.5B and a 7B) were run through both the check and opencode, on one Linux PC. The smaller ones were checked but not always then driven by opencode, as the table says."
-  - title: "fit is not a promise that the load will be gentle."
-    text: "fit loads the checkpoint itself to count bytes (32.4s for gpt-oss-20b). On 2026-09-18 it reported that model fitting comfortably, and then a real load of it pushed the machine into swap, although 37+ GB was free. goinfer's load-time memory check was changed afterwards. The records do not say whether fit's own report now accounts for the same short-lived memory peak during loading."
+  - title: "fit still loads the checkpoint for GPU plans."
+    text: "For a `.gguf` whose sidecar `.giw` is not built yet, `fit` now prices the CPU line from the file's header without loading weights (and `-profile` prices against a recorded machine without loading). GPU lines still load the checkpoint to count real quantized bytes (32.4s for gpt-oss-20b on 2026-09-18, before Load's memory guard was updated to price peak load memory and swap)."
 figures:
   - {text: "12", source: "docs/integrations/opencode.md"}
   - {text: "7,165", source: "docs/integrations/opencode.md"}
@@ -41,6 +41,8 @@ sources:
   - "docs/completed/task-first-hour.md"
   - "docs/capability-matrix.json"
   - "internal/guard/servecheck/check.go"
+  - "internal/guard/servecheck/agent.go"
+  - "internal/guard/servecheck/selection.go"
   - "internal/app/fitcmd/fit.go"
 ---
 
@@ -54,7 +56,7 @@ The second is memory. On 2026-09-07, on a MacBook Pro (M1 Pro, 16 GB), Qwen2.5-7
 
 ## What goinfer does
 
-`goinfer-serve check` sends requests to a server that is already running, the way an agent program (a harness) would, and prints one line per feature. One of them, `tools, harness-scale`, sends a dozen tool definitions shaped like the ones opencode's own "build" agent sends. It reports `ok` or `skip`. On a checkpoint that passes (the 7B in the table below):
+`goinfer-serve check` sends requests to a server that is already running, the way an agent program (a harness) would, and prints one line per feature. Alongside `tools, harness-scale` (and `tools, harness, Messages` on `/v1/messages`), it checks `tools, selection` (four coding tasks without naming the tool), `tools, forced call`, and `tools, agent request` (a multi-thousand-token first turn built from opencode's published source). On a checkpoint that passes `tools, harness-scale` (the 7B in the table below):
 
 ```
 tools, OpenAI .............  ok    call get_weather({"city": "Paris"}) → result → answer in 2 turns
@@ -83,7 +85,7 @@ cuda    EXPERT-CACHED  dense 1.46 GB + 13/32 experts 4.52 GB + KV@8192 0.75 GB f
 
 `check` is a client. It starts nothing, so it tests whatever is serving, with the flags you chose. The tools row makes one chat request with `temperature` 0 and a dozen function definitions, several with nested parameters, and looks for a well-formed call to `get_weather`. A model that answers in prose is a `skip`, not a failure, because that is a fact about the checkpoint. A `FAIL` is reserved for a broken server route, and only a `FAIL` gives a non-zero exit code.
 
-`fit` loads the checkpoint like any other command, so it counts real bytes at the real quantization (the number format the weights are stored in), and it plans for a context of 8192 tokens unless you pass `-ctx`. It is not free: it took 32.4s on that 12 GB model. What it saves is the surprise. It does not start serving, and the 2026-09-18 fit run itself recorded no swap growth.
+For GPU backends (or once a `.giw` sidecar exists), `fit` loads the checkpoint so it counts real bytes at the real quantization, planning for a 16,384-token agent turn by default unless you pass `-ctx`; for the CPU line of an unconverted `.gguf`, it reads the header directly without loading weights. Loading a 12 GB model took 32.4s in the 2026-09-18 run (with no swap growth), and what it saves is the surprise before serving.
 
 The [Models page](/models/) shows a tool-calling line for each checkpoint in goinfer's download registry. It is filled from a recorded `check` run, or else says it has not been measured.
 
@@ -105,9 +107,10 @@ The 2026-09-06 opencode run came first. The harness-scale row was added because 
 
 ## Use it
 
-```
+```sh
 goinfer-serve -model coder=<path>/qwen2.5-7b-instruct-q4_k_m.gguf -quant int4 -backend cuda -ctx 16384
 goinfer-serve check http://127.0.0.1:8080
+goinfer-serve connect <claude-code|opencode|codex> -write
 ```
 
 `check` takes `-model` (default: the first model the server lists), `-api-key` (or `GOINFER_API_KEY`), `-long-prompt` (default 2000 words, 0 skips that row) and `-timeout` (default 10 minutes).

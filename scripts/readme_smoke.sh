@@ -63,9 +63,46 @@ if [ "${#CMDS[@]}" -eq 0 ]; then
 	exit 1
 fi
 
+head_replace=0
+strip_goinfer_latest() {
+	sed -E 's#(github\.com/townsendmerino/goinfer(/[^[:space:]]*)?)@latest#\1#g' <<<"$1"
+}
+
 for c in "${CMDS[@]}"; do
 	echo "==> $c"
-	( cd "$WORK" && eval "$c" ) || { echo "    FAILED (exit $?)"; fail=1; }
+	run_c="$c"
+	if [ "$head_replace" = 1 ] && [[ "$run_c" == "go get "* ]]; then
+		run_c="$(strip_goinfer_latest "$run_c")"
+	fi
+	if ! out=$( cd "$WORK" && eval "$run_c" 2>&1 ); then
+		# Between releases, README may name a subpackage added at HEAD after the last published tag
+		# (e.g. infer before the next release cut). Fall back to replacing the root module with $ROOT
+		# ONLY when every missing package actually exists in $ROOT; go build below still fails on a
+		# bare-module go get that omits package-level go.sum resolution.
+		missing_pkgs=$(echo "$out" | sed -nE 's#.*does not contain package github\.com/townsendmerino/goinfer/([^[:space:]]+).*#\1#p')
+		all_in_head=0
+		if [ -n "$missing_pkgs" ] && [[ "$c" == "go get "* ]]; then
+			all_in_head=1
+			for mp in $missing_pkgs; do
+				if ! compgen -G "$ROOT/$mp/*.go" >/dev/null; then
+					all_in_head=0
+				fi
+			done
+		fi
+		if [ "$all_in_head" = 1 ]; then
+			echo "    (package added after @latest tag; verifying go.sum resolution against HEAD)"
+			head_replace=1
+			run_c="$(strip_goinfer_latest "$c")"
+			( cd "$WORK" && go mod edit -replace "github.com/townsendmerino/goinfer=$ROOT" && eval "$run_c" ) \
+				|| { echo "    FAILED (exit $?)"; fail=1; }
+		else
+			echo "$out" | sed 's/^/    /'
+			echo "    FAILED"
+			fail=1
+		fi
+	else
+		[ -n "$out" ] && echo "$out" | sed 's/^/    /'
+	fi
 	ran=$((ran + 1))
 done
 
@@ -239,12 +276,30 @@ import (
 	"fmt"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/infer"
+	"github.com/townsendmerino/goinfer/server"
 )
 
-func main() { fmt.Println(decoder.Options{}) }
+func main() { fmt.Println(decoder.Options{}, infer.Options{}, server.Transport(nil)) }
 GO
 	if ! ( cd "$WORK" && go build -o /dev/null . 2>&1 | sed 's/^/    /' ; exit "${PIPESTATUS[0]}" ); then
 		echo "    FAILED — the README's install line fetches a module you cannot build against"
+		fail=1
+	fi
+	ran=$((ran + 1))
+
+	echo "==> build the README's opening Go example"
+	mkdir -p "$WORK/hero"
+	python3 - "$README" "$WORK/hero/main.go" <<'PYHERO'
+import re, sys
+txt = open(sys.argv[1]).read()
+m = re.search(r"```go\n(.*?)\n```", txt, re.S)
+if not m:
+    sys.exit(1)
+open(sys.argv[2], "w").write(m.group(1) + "\n")
+PYHERO
+	if ! ( cd "$WORK" && go build -o /dev/null ./hero 2>&1 | sed 's/^/    /' ; exit "${PIPESTATUS[0]}" ); then
+		echo "    FAILED — the README's opening Go block does not compile"
 		fail=1
 	fi
 	ran=$((ran + 1))

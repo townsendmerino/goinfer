@@ -3,8 +3,9 @@
 
 # Running a model bigger than your RAM — or your GPU
 
-A 20-35B-class MoE does not fit in 16 GB of RAM, or on an 8 GB GPU, and loading it anyway will
-drive your machine into swap (or your CUDA allocator into an OOM) before anything says so.
+A 20-35B-class MoE does not fit in 16 GB of RAM, or on an 8 GB GPU; goinfer's load-time fit and
+swap guards price the load before allocating, refusing an over-RAM resident load (and naming
+`-stream-weights`) and automatically engaging the GPU expert cache when routed experts exceed VRAM.
 The RAM-overflow and GPU-overflow examples below both use the checkpoint this project actually
 validates at that size, rather than a size class with nothing behind it to download:
 
@@ -43,9 +44,9 @@ though a real run on gpt-oss-20b (before its S2 fix) found it does not always ho
 unassisted under a fast enough burst
 ([`docs/measurements/swap-tripwire-2026-09-22.md`](measurements/swap-tripwire-2026-09-22.md)).
 
-**This is `goinfer-serve`'s job, not `goinfer-chat`'s.** The single-shot chat runtime holds all
-weights resident by design; it has no `-stream-weights`. If your model is bigger than your RAM,
-reach for the server.
+**Both `goinfer-serve` and `goinfer-chat` take `-stream-weights` and `-weight-cache`.** They share
+one model-loading flag set and sidecar path (`goinfer-chat --stream-weights --weight-cache 6 --model …`),
+so the same memory cap holds in an interactive or single-shot CLI run.
 
 **On cuda/metal, GPU means fully resident, full stop.** Neither backend has a partial/"staged"
 GPU path (R9, [`docs/measurements/cold-user-2026-09-06-nobara-pc.md`](measurements/cold-user-2026-09-06-nobara-pc.md)):
@@ -67,16 +68,17 @@ goinfer-chat pull gemma-4-26b-a4b
 ```
 
 ```bash
-# off by default; a model that does not fit then declines to the CPU path and says why
+# default-on when routed experts exceed free VRAM; -moe-cache-experts forces it on
 goinfer-serve -backend cuda -moe-cache-experts -model ~/models/gemma-4-26B_q4_0-it.gguf
 ```
 
-**On a Mac (Metal) the expert cache is the default for a MoE that does not fit.** A routed MoE whose
-experts do not fit in unified memory pages them through Metal's expert cache with no flag, its slot
-count sized from free memory up to 64 a layer; a MoE that fits stays fully resident, and
-`goinfer-chat fit` prices the paged load the server will make. Each miss is read from the model file
-straight into its slot, so no host copy of the experts is held. `-moe-cache-experts=false` declines
-such a model to the CPU path instead, and `-moe-cache-slots N` picks the count yourself:
+**On both CUDA and Metal, the expert cache is the default for a routed MoE whose experts do not fit.**
+When a routed MoE's dense weights fit in GPU memory and its experts do not, both backends turn the
+expert cache on with no flag (`goinfer-chat fit` prices the cached load the server will make), while
+a MoE that fits stays fully resident. On CUDA, slots stream from pinned host memory over PCIe; on
+Metal, slots are sized up to 64 per layer from unified memory and each miss reads from the model file
+straight into its slot with no host copy. `-moe-cache-experts=false` declines an over-budget MoE to
+the CPU path instead, and `-moe-cache-slots N` picks the count yourself:
 
 ```bash
 # Qwen3.6-35B-A3B at int4 (20 GB) on a 16 GB Mac: 64 slots a layer, about 4.2 GiB of them

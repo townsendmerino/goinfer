@@ -56,6 +56,7 @@ sources:
   - "docs/server.md"
   - "internal/app/serveapp/sessions.go"
   - "internal/app/serveapp/banner.go"
+  - "cmd/repotool/bench_peer_suite.go"
 ---
 
 ## The problem
@@ -120,4 +121,4 @@ goinfer-serve -model coder=~/models/qwen2.5-7b-instruct-q4_k_m.gguf -quant int4 
 - To see reuse, send a conversation, then send it again with one more message on the end. The second response's `usage.prefill_reused_tokens` counts the prompt tokens it did not have to read again.
 - Keep the start of the prompt identical from turn to turn: system prompt and tool list first, new content last.
 - On Metal, an explicit `--embed-int4` sends a load to the CPU, which is why it defaults off there (docs/quantization.md). The Metal records above were measured without it.
-- To repeat the replay from a checkout of the repo, with a CUDA build of the server and the 7B at `~/models/qwen2.5-7b-instruct-q4_k_m.gguf`: `GOINFER_SERVE_CUDA=<path to the server binary> python3 scripts/bench_peer_transcript.py out.json --model 7B --backend cuda`.
+- To measure multi-turn prefix reuse from a checkout of the repo, with a CUDA build of the server and the 7B under `~/models`: `GOINFER_SERVE_CUDA=<path to the server binary> go run ./cmd/repotool bench-peer-suite -backend cuda -models 7B -multi-turn out-dir`.
