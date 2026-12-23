@@ -80,7 +80,17 @@ func fullRelease() *Release {
 			add(n, 5<<20)
 		}
 	}
-	r.Assets = append(r.Assets, ReleaseAsset{Name: "checksums.txt", Size: 100, URL: "https://x/checksums.txt"})
+	for _, p := range []string{"linux-amd64", "linux-arm64", "windows-amd64"} {
+		n := "goinfer-serve-webgpu-" + p
+		if strings.HasPrefix(p, "windows") {
+			n += ".exe"
+		}
+		add(n, 15<<20)
+	}
+	r.Assets = append(r.Assets,
+		ReleaseAsset{Name: "checksums.txt", Size: 100, URL: "https://x/checksums.txt"},
+		ReleaseAsset{Name: "checksums-webgpu.txt", Size: 80, URL: "https://x/checksums-webgpu.txt"},
+	)
 	return r
 }
 
@@ -89,14 +99,17 @@ func TestBuildDownload_groupsBinariesByKindAndPlatform(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Kinds) != 4 || d.Kinds[0].Files["darwin-arm64"] == nil || d.Kinds[0].Files["windows-amd64"].Name != "goinfer-serve-windows-amd64.exe" {
-		t.Errorf("grid not built: %+v", d.Kinds[0].Files)
+	if len(d.Kinds) != 5 || d.Kinds[0].Files["darwin-arm64"] == nil || d.Kinds[0].Files["windows-amd64"].Name != "goinfer-serve-windows-amd64.exe" {
+		t.Errorf("grid not built: %+v", d.Kinds)
+	}
+	if wk := d.Kinds[4]; wk.Key != "goinfer-serve-webgpu" || wk.Files["linux-amd64"] == nil || wk.Files["windows-amd64"].Name != "goinfer-serve-webgpu-windows-amd64.exe" {
+		t.Errorf("webgpu kind not built: %+v", wk)
 	}
 	if d.Sample == nil || !strings.HasPrefix(d.Sample.Name, "goinfer-chat-0.5b-") || strings.HasSuffix(d.Sample.Shell(), ".exe") {
 		t.Errorf("the sample command must use a real 0.5B file, without .exe: %+v", d.Sample)
 	}
-	if len(d.Others) != 1 || d.Others[0].Name != "checksums.txt" {
-		t.Errorf("checksums.txt is the one non-binary asset here: %+v", d.Others)
+	if len(d.Others) != 2 || d.Others[0].Name != "checksums.txt" || d.Others[1].Name != "checksums-webgpu.txt" {
+		t.Errorf("expected checksums.txt and checksums-webgpu.txt in Others: %+v", d.Others)
 	}
 }
 
@@ -105,6 +118,11 @@ func TestBuildDownload_refusesAnIncompleteRelease(t *testing.T) {
 	delete(r.Checksums, "goinfer-serve-darwin-arm64")
 	if _, err := BuildDownload(r); err == nil || !strings.Contains(err.Error(), "no checksum") {
 		t.Errorf("a binary with no checksum must be refused, got %v", err)
+	}
+	r = fullRelease()
+	delete(r.Checksums, "goinfer-serve-webgpu-linux-amd64")
+	if _, err := BuildDownload(r); err == nil || !strings.Contains(err.Error(), "checksums-webgpu.txt") {
+		t.Errorf("a webgpu binary with no checksum must name checksums-webgpu.txt, got %v", err)
 	}
 	r = fullRelease()
 	var kept []ReleaseAsset

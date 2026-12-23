@@ -47,14 +47,25 @@ type fakeResidentAdapter struct {
 	lastBind     []ResidentAdapterLayer
 	boundNow     bool
 	prefillCalls int32
+
+	prefillApplies bool // ResidentCaps.PrefillAppliesAdapter
+	unboundPasses  int32
 }
 
 func (f *fakeResidentAdapter) ResidentSubsystems() ResidentSubsystems { return selfSubsystems(f) }
 func (f *fakeResidentAdapter) PrefillAvailable() bool                 { return true }
 func (f *fakeResidentAdapter) AdapterAvailable() bool                 { return true }
+func (f *fakeResidentAdapter) ResidentCaps() ResidentCaps {
+	c := f.fakeResident.ResidentCaps()
+	c.PrefillAppliesAdapter = f.prefillApplies
+	return c
+}
 
 func (f *fakeResidentAdapter) PrefillLast(ctx context.Context, embeddings [][]float32, startPos int) ([]float32, error) {
 	atomic.AddInt32(&f.prefillCalls, 1)
+	if !f.boundNow {
+		atomic.AddInt32(&f.unboundPasses, 1)
+	}
 	var last []float32
 	for i, emb := range embeddings {
 		r, err := f.Forward(emb, startPos+i)
@@ -236,9 +247,9 @@ func TestSeam_AdapterSessionBindsAndClearsResidentAdapter(t *testing.T) {
 	}
 }
 
-// TestSeam_AdapterSessionNeverUsesBatchedPrefill is the G-06 companion to C-01: an adapter
-// session's prompt must never take the batched Prefiller path, because that launch (real CUDA/
-// Metal or this fake) does not consult the bound delta at all — only the sequential per-token
+// TestSeam_AdapterSessionNeverUsesBatchedPrefill is the G-06 companion to C-01: on a resident that does not report
+// PrefillAppliesAdapter, an adapter session's prompt must never take the batched Prefiller path, because that launch
+// (CUDA's, WebGPU's or this fake's) does not consult the bound delta at all — only the sequential per-token
 // Forward loop does (residentPrefillSeed's hasAdapter guard). Unlike the main gate above, this
 // prompt is deliberately ≥8 tokens (GOINFER_BATCHED_PREFILL's own floor) and the fake now
 // implements Prefiller, so — before the hasAdapter guard existed — this test would have reached
@@ -277,6 +288,36 @@ func TestSeam_AdapterSessionNeverUsesBatchedPrefill(t *testing.T) {
 	}
 	if be.rf.binds == 0 || be.rf.clears == 0 {
 		t.Errorf("binds=%d clears=%d, want both >0 — the batched-prefill guard must not disturb SetAdapter bind/clear", be.rf.binds, be.rf.clears)
+	}
+}
+
+// TestSeam_AdapterSessionTakesBatchedPrefillThatAppliesIt: a resident that reports PrefillAppliesAdapter gets an adapter
+// session's prompt through PrefillLast, with the adapter bound at the call and the per-token loop left out of the prompt.
+func TestSeam_AdapterSessionTakesBatchedPrefillThatAppliesIt(t *testing.T) {
+	base, adapter := buildLoRAFixture(t)
+	m, be := loadWithFakeAdapterResident(t, base)
+	if !m.ResidentActive() {
+		t.Fatalf("the fixture did not go resident: %s", m.ResidentDecline())
+	}
+	be.rf.prefillApplies = true
+	if err := m.LoadAdapter("a", adapter); err != nil {
+		t.Fatalf("LoadAdapter: %v", err)
+	}
+	s := m.NewSession(0)
+	if err := s.UseAdapter("a"); err != nil {
+		t.Fatalf("UseAdapter: %v", err)
+	}
+	out, g := s.Generate(context.Background(), []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, 1, SamplingParams{})
+	for range out {
+	}
+	if err := g.Err(); err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	if be.rf.prefillCalls != 1 {
+		t.Errorf("PrefillLast called %d times for an adapter prompt on a resident whose pass applies the adapter, want 1", be.rf.prefillCalls)
+	}
+	if be.rf.unboundPasses != 0 {
+		t.Errorf("%d batched passes ran with no adapter bound: the prompt's K/V came from the base weights", be.rf.unboundPasses)
 	}
 }
 

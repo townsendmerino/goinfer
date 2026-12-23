@@ -63,7 +63,7 @@
       <label class="chk"><input type="checkbox" id="f-exp"> Hide experimental</label>
     </div>
     <div class="frow"><span class="lab">Needs</span>
-      <label class="chk"><input type="checkbox" id="f-pull"> goinfer can download it (GGUF)</label>
+      <label class="chk"><input type="checkbox" id="f-pull"> Loads GGUF files</label>
       <label class="chk"><input type="checkbox" id="f-gpu"> Runs on a GPU</label>
       <label class="chk"><input type="checkbox" id="f-moe"> Mixture of experts</label>
       <label class="chk"><input type="checkbox" id="f-ck"> Has a vetted checkpoint</label>
@@ -76,7 +76,7 @@
       <a class="lr" href="/models/{{.Name}}/">
         <div><div class="nm">{{.DisplayName}}</div><div class="bl">{{.Summary}}</div>{{template "tags" .}}</div>
         <div class="col">{{template "proof" .}}<span class="pstr{{if lt100 .P.Argmax}} low{{end}}">{{.P.Core}}</span></div>
-        <div class="col">{{if .Checkpoints}}<span class="ck">{{if eq (len .Checkpoints) 1}}{{(index .Checkpoints 0).Label}}{{else}}{{len .Checkpoints}} checkpoints{{end}}</span><small>vetted, one command</small>{{else if .HasGGUF}}<span>Pull by repo</span><small>GGUF · no vetted checkpoint</small>{{else}}<span>Download it yourself</span><small>safetensors only · can't pull yet</small>{{end}}</div>
+        <div class="col">{{if .Checkpoints}}<span class="ck">{{if eq (len .Checkpoints) 1}}{{(index .Checkpoints 0).Label}}{{else}}{{len .Checkpoints}} checkpoints{{end}}</span><small>vetted, one command</small>{{else if .HasGGUF}}<span>Pull by repo</span><small>GGUF · no vetted checkpoint</small>{{else}}<span>Pull with :safetensors</span><small>safetensors · no vetted checkpoint</small>{{end}}</div>
         <div class="col c4"><span>{{if .RunsOnGPU}}GPU or CPU{{else}}CPU only{{end}}</span><small>{{.Loaders}}</small></div>
       </a>
     </li>
@@ -88,7 +88,7 @@
 {{with $m.Speeds}}{{template "speedsection" .}}{{end}}
 <section aria-labelledby="sp-h" id="speech">
   <div class="s-head"><div><h2 class="s" id="sp-h">Speech to text</h2><p class="s-sub">Two ways in: a transcription endpoint, and an audio clip in a chat message.</p></div></div>
-  <p class="prose"><strong>Whisper.</strong> Point <code>goinfer-serve --model</code> at an OpenAI Whisper checkpoint and it answers OpenAI's <code>/v1/audio/transcriptions</code> and <code>/v1/audio/translations</code>. The Whisper is written in Go like the rest of goinfer, and runs in float32 on the CPU. On <code>whisper-small</code> its transcripts are byte-equal to HuggingFace transformers' on 73 of 73 LibriSpeech clips, checked 2026-10-10. It is not a family above because it is not a chat model. <code>whisper-large-v3-turbo</code> (on the CPU and on an NVIDIA GPU), <code>whisper-large-v3</code> and <code>distil-large-v3</code> (on the CPU) are checked the same way, 73 of 73 each, 2026-12-17. Only those four checkpoints and English clips have been checked, and the audio has to be a WAV file.</p>
+  <p class="prose"><strong>Whisper.</strong> Point <code>goinfer-serve --model</code> at an OpenAI Whisper checkpoint and it answers OpenAI's <code>/v1/audio/transcriptions</code> and <code>/v1/audio/translations</code>. Whisper is written in Go like the rest of goinfer, and runs on the CPU, CUDA and Metal. On <code>whisper-small</code> its transcripts are byte-equal to HuggingFace transformers' on 73 of 73 LibriSpeech clips, checked 2026-10-10. It is not a family above because it is not a chat model. <code>whisper-large-v3-turbo</code> (on the CPU and on an NVIDIA GPU; Metal gives the CPU's tokens on ten of those clips and one long clip), <code>whisper-large-v3</code> and <code>distil-large-v3</code> (on the CPU) are checked the same way, 73 of 73 each, 2026-12-17. Only those four checkpoints and English clips have been checked; audio accepts WAV, MP3 and FLAC.</p>
   <p class="prose"><strong>Audio in a chat message.</strong> Three families above take an audio clip as <code>input_audio</code>: <a href="/models/qwen3_asr/">Qwen3-ASR</a>, <a href="/models/voxtral/">Voxtral Mini</a> and the small E-models of <a href="/models/gemma4/">Gemma 4</a>. The Speech filter lists them. All of this is in v0.23.0 and later. Details in <a href="{{cfg.GitHubURL}}/blob/main/docs/server.md">the server docs</a>.</p>
 </section>
 

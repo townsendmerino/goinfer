@@ -14,12 +14,12 @@ facts:
 doesnt:
   - title: "It doesn't need nothing."
     text: "Building from source needs Go 1.27 or newer. Running on a GPU needs the vendor's driver. On Linux the CUDA backend opens `libcuda.so.1` when it starts; if that fails, it says so on stderr and runs on the CPU."
-  - title: "WebGPU is not toolkit-free."
-    text: "The WebGPU backend is the one place cgo is used, through a Go binding over the wgpu-native library. It lives in its own module behind the `gpu` build tag. It is not in the release binaries, because those are built with `CGO_ENABLED=0`. cgo needs a C compiler on the build machine. At run time the binding drives whichever of Vulkan, Metal or DX12 the platform has."
+  - title: "Building WebGPU from source needs a C compiler."
+    text: "The WebGPU backend is the one place cgo is used, through a Go binding over the wgpu-native library. It lives in its own module behind the `gpu` build tag, so building it from source needs a C compiler. The default `goinfer-serve` and `goinfer-chat` release binaries omit it to stay `CGO_ENABLED=0`, and separate `goinfer-serve-webgpu-*` release binaries (`checksums-webgpu.txt`) ship alongside each release for prebuilt Vulkan, Metal and DX12 support."
   - title: "The CUDA binary is not fully static."
     text: "It has no cgo, but it links libc, libdl and libpthread, and it loads `libcuda.so.1` at run time. The project's notes from the experiment that first built the CUDA backend call this \"cgo-free plus driver-only\" and say it is not the pure static-binary story."
   - title: "Changing a CUDA kernel does need a toolchain."
-    text: "The GPU kernels are written in CUDA C. A script in the repo compiles them ahead of time to PTX with NVRTC, NVIDIA's CUDA compiler library, and the PTX is embedded in the binary. The PTX files the project audits are pinned to NVRTC 12.6.85. Users of the binary never run that step; a contributor editing a kernel does. The repo's benchmark scripts are also Python."
+    text: "The GPU kernels are written in CUDA C. A script in the repo compiles them ahead of time to PTX with NVRTC, NVIDIA's CUDA compiler library, and the PTX is embedded in the binary. The PTX files the project audits are pinned to NVRTC 12.6.85. Users of the binary never run that step; a contributor editing a kernel does."
   - title: "The cold-install number does not prove a bare machine."
     text: "The install was timed on the developer's own Linux PC, which already had the CUDA 13.2 toolkit installed. The record says the toolkit went unused, but it did not test a machine without one. Also, because the driver compiles the PTX, a driver upgrade can change the generated code."
 figures:
@@ -41,6 +41,7 @@ sources:
   - "backend/cuda/build_ptx.sh"
   - ".github/workflows/ci.yml"
   - ".github/workflows/release-assets.yml"
+  - ".github/workflows/webgpu-assets.yml"
   - "README.md"
 ---
 
@@ -93,8 +94,8 @@ Two older figures come from the project's [CUDA backend notes](https://github.co
 
 ## Use it
 
-- CPU server: `go install github.com/townsendmerino/goinfer/cmd/serve@latest`. The binary is named `serve`, after its directory.
-- CUDA: `CGO_ENABLED=0 go install -tags cuda github.com/townsendmerino/goinfer/backend/cuda/cmd/serve@latest`, then run with `--backend cuda`. (A plain `go build` of that path works only inside a checkout of the repo.)
-- WebGPU (needs cgo, so a C compiler): `go build -tags gpu github.com/townsendmerino/goinfer/backend/webgpu/cmd/serve`.
+- CPU server and chat CLI: `go install github.com/townsendmerino/goinfer/cmd/serve@latest` and `go install github.com/townsendmerino/goinfer/demo/chat@latest`.
+- Metal (macOS) and CUDA (Linux + NVIDIA): `go install github.com/townsendmerino/goinfer/backend/metal/cmd/serve@latest` (or `.../cmd/chat@latest`) and `CGO_ENABLED=0 go install -tags cuda github.com/townsendmerino/goinfer/backend/cuda/cmd/serve@latest` (or `.../cmd/chat@latest`).
+- WebGPU: download the prebuilt `goinfer-serve-webgpu-*` release binary (`checksums-webgpu.txt`), or build from a checkout with a C compiler (`go build -tags gpu ./backend/webgpu/cmd/serve`).
 - To see what a binary carries, run it with `--version` (`serve --version`, or `goinfer-serve --version` for a downloaded release binary). The CUDA build in the run above printed `serve v0.18.0 / backends: cpu cuda / go: go1.27.1 linux/amd64`.
 - `-tags cuda` on the root `cmd/serve` does not work. It fails the build and points you to the module path above.

@@ -13,7 +13,7 @@ facts:
   - {label: "covers", value: "single-user, single-stream speed"}
 doesnt:
   - title: "It doesn't cover more than a few machines."
-    text: "The rows come from two computers: a MacBook Pro (M1 Pro, 16 GB) and a Linux PC (Ryzen 7 3700X, RTX 2070 SUPER 8 GB). CUDA rows are tied to one NVIDIA driver, 595.91.07, and after a driver change they must be deliberately re-measured before they can be compared. The site shows speeds for no other hardware."
+    text: "The rows come from two computers: a MacBook Pro (M1 Pro, 16 GB) and a Linux PC (RTX 2070 SUPER 8 GB; Ryzen 7 3700X until 2026-11-30, upgraded to Ryzen 9 5900XT after that date, with pre-upgrade and post-upgrade CPU rows kept separate). CUDA rows are anchored to their NVIDIA driver version (595.91.07 in the September tables below, re-anchored after driver updates), and never carried forward across one."
   - title: "It doesn't cover anything but single-user speed."
     text: "Rows against another engine are one client and one stream: generation speed or time to first token. The multi-client results (\"Batching that doesn't change the answer\") compare goinfer with its own earlier builds, not with another engine. Nothing here says how any engine behaves under a crowd, or that answers are equally good."
   - title: "It doesn't remove noise."
@@ -72,6 +72,8 @@ sources:
   - docs/measurements/peer-claim-2026-09-25.md
   - "docs/measurements/peer-sweep-2026-09-29.md"
   - cmd/repotool/bench_peer_run.go
+  - cmd/repotool/bench_peer_suite.go
+  - cmd/repotool/power.go
 ---
 
 ## The problem
@@ -135,9 +137,8 @@ Everything here is one client at a time. The multi-client results in [Batching t
 
 ## Use it
 
-- To compare goinfer with another engine, run `go run ./cmd/repotool bench-peer` on an idle machine, with the checkpoints under `~/models` on local disk. The results file carries its own header:
+- New peer comparisons run through `go run ./cmd/repotool bench-peer-suite` (one server lifecycle per `(model, engine)`, interleaved in one session across prefill, decode, sampled generation, concurrency, multi-turn cache reuse, cold start, end-to-end latency and peak memory) and are graded by `go run ./cmd/repotool bench-peer-grade`.
+- For single-phase reproductions of the older tables above, run `go run ./cmd/repotool bench-peer` on an idle machine with checkpoints under `~/models` on local disk:
   `GOINFER_SERVE=/path/to/cuda-serve OLLAMA_BIN=~/ollama-0325/bin/ollama go run ./cmd/repotool bench-peer results.json`
-- To compare two goinfer builds, add the older binary and interleave it in the same run:
-  `GOINFER_SERVE_CPU_OLD=/path/to/old-serve GOINFER_SERVE_CPU=/path/to/new-serve BENCH_ENGINES=goinfer,goinfer_old,ollama BENCH_BACKENDS=cpu go run ./cmd/repotool bench-peer results.json`
 - `scripts/bench_compare.sh` runs in-process benchmarks and never drives another engine. Use it for goinfer against goinfer, and do not put its output beside another engine's number.
-- The rules are in [`docs/benchmarks.md`](https://github.com/townsendmerino/goinfer/blob/main/docs/benchmarks.md) (Methodology) and the spreads in the noise registry. `scripts/power.py` reads that registry and says how many runs a comparison needs to resolve its bar.
+- The rules are in [`docs/benchmarks.md`](https://github.com/townsendmerino/goinfer/blob/main/docs/benchmarks.md) (Methodology) and the spreads in the noise registry. `go run ./cmd/repotool power` reads that registry and says how many runs a comparison needs to resolve its bar.

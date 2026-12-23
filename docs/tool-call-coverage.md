@@ -12,18 +12,20 @@ into one of its renderers, and the renderer decides tools:
 
 | renderer | tools | call form | `required` / named | `auto` |
 |---|---|---|---|---|
-| chatml, mellum2 | yes | `<tool_call>{…}</tool_call>` | constrained from token 1 | constrained from the opener |
+| chatml, mellum2, qwen4 | yes | `<tool_call>{…}</tool_call>` | constrained from token 1 | constrained from the opener |
 | mistral (v0.3) | yes | `[TOOL_CALLS] [{…}]` | constrained from token 1 | constrained from the opener |
 | llama3 | yes | bare `{…}` | constrained from token 1 | constrained when the reply begins `{"name": "`; a call after prose is parsed only |
 | llama4 (Llama 4, the first release's template) | yes | bare `{"name", "parameters"}`, after optional `<\|python_start\|>` / `<\|python_end\|>` markers | constrained from token 1 | as llama3 |
 | gemma4 | yes | `<\|tool_call>call:NAME{key:value,…}<tool_call\|>`, strings between `<\|"\|>` markers | constrained from token 1 (name and arguments schema) | constrained from `<\|tool_call>` |
 | harmony (gpt-oss) | yes | a Harmony message to `functions.NAME` with a JSON body | constrained from token 1 (name and arguments schema), with no analysis message before the call | constrained from `to=functions.` in a message header |
 | deepseek_v3 (DeepSeek-V2.5, V3) | yes; the template writes no tool list, so the tools go in the system prompt | `<｜tool▁call▁begin｜>function<｜tool▁sep｜>NAME` then the arguments fenced as JSON | constrained from token 1 (name and arguments schema) | constrained from `<｜tool▁call▁begin｜>` |
-| glm45 (GLM-4.5) | yes | `<tool_call>NAME` with `<arg_key>` / `<arg_value>` pairs, string values unquoted | named: 400; `required` / `any`: unconstrained, and a reply with no call is an error | parsed only |
 | ministral (Ministral 3) | yes, when the template writes `[ARGS]` and no `[CALL_ID]` | `[TOOL_CALLS]NAME[ARGS]{…}` | constrained from token 1 (name and arguments schema) | constrained from `[TOOL_CALLS]` |
 | phi4_mini (Phi-4-mini) | yes; the tools go in the system turn as `<\|tool\|>[…]<\|/tool\|>`, the model card's form | `<\|tool_call\|>[{…}]<\|/tool_call\|>` | constrained from token 1 | constrained from `<\|tool_call\|>` |
+| glm45 (GLM-4.5), flint | yes | `<tool_call>NAME` with `<arg_key>` / `<arg_value>` pairs, string values unquoted | named: 400; `required` / `any`: unconstrained, and a reply with no call is an error | parsed only |
+| muse_glimmer (Muse Glimmer 1.5) | yes | channel message to a tool with ATEM `<atem:function_calls>` parameters typed by the tool's schema | unconstrained; named and `required` / `any` checked after generation | parsed only (Muse Glimmer 1.0 uses Jinja, no tool parsing) |
+| inkling2 (Inkling 2) | yes | Inkling 2 tool channel | unconstrained; checked after generation | parsed only |
 | gemma3, phi3, phi3_orig, phi4 (phi-4 14B) | no: the released template defines no tool form | — | 400 on a named choice | — |
-| none recognised | no | — | raw completion | — |
+| none recognised (Jinja or raw) | no | — | checkpoint's Jinja template (`--chat-template`), else raw completion | — |
 
 On chatml/mellum2 an unwrapped call that names a supplied tool is also accepted (Qwen2.5-Coder writes calls without the wrapper).
 A ChatML model under `-tool-format template` takes its own XML form and is parsed only, as glm45 is: in both, a string argument
@@ -76,10 +78,14 @@ pruned copies without their released template, the row says so instead of guessi
 | Mistral | mistral-7b-instruct-v0.1 Q4_K_M | none | none | v0.1 has no tool form; v0.3 (`[TOOL_CALLS]`) would be constrained — no v0.3 checkpoint here |
 | DeepSeek-V3, Kimi K2, Ling 3.0, GPT-2, InternLM2, Qwen3-VL, Spark-X2.5, Mixtral | — | not checked | — | no local checkpoint with a loadable tokenizer.json/GGUF template |
 
-**What can be claimed.** A tool call cannot be malformed or name an unsupplied tool on the **Qwen families** (Qwen2 through Qwen3.8,
-MoE and VL variants), **Nemotron-3-Nano**, **Mellum2** and **Granite 4.2**, under `required` and under `auto`; on **Llama 3.x** under
-`required`/named choice, and under `auto` when the reply begins as a call. That is the scope any README or recipe line should use,
-and no wider.
+**What can be claimed.** A tool call cannot be malformed or name an unsupplied tool on the **Qwen families** (Qwen2 through Qwen4,
+MoE and VL variants), **Nemotron-3-Nano**, **Mellum2**, **Granite 4.2**, **Mistral v0.3**, **Ministral 3**, **Gemma 4**, **gpt-oss**
+(Harmony), **DeepSeek-V2.5 / DeepSeek-V3** and **Phi-4-mini**, under `required`/named choice and from the call opener under `auto`; and
+on **Llama 3.x** and **Llama 4** (its first-release JSON template) under `required`/named choice and under `auto` when the reply begins
+as a call. **GLM-4.5**, **Muse Glimmer 1.5**, **Flint**, **Inkling 2**, and ChatML under `-tool-format template` are **parsed only** (no
+call grammar; forced choices are checked after generation). Live call-failure rates were measured on Qwen and Llama 3.x checkpoints;
+the newer family grammars are verified against their released templates and parsers (`chat/call_grammar_test.go`,
+`chat/ministral3_phi4_test.go`).
 
 ## Findings
 

@@ -10,7 +10,12 @@ against a live goinfer yet. When one is, it goes here with its date and version,
 
 ## Serve a model
 
-```
+```sh
+# Trained decision head (JEV Route B, or Clef Route C with joint_head.safetensors):
+goinfer-serve -model local=<path>/JEV-9B,head=<path>/JEV-9B
+goinfer-serve -model local=<path>/clef-flash
+
+# Raw label scoring on any instruct GGUF or safetensors checkpoint (Route A):
 goinfer-serve -model local=<path>/Qwen3.5-9B-Q4_K_M.gguf -ctx 4096
 ```
 

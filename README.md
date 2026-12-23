@@ -9,7 +9,7 @@ cross-compile it like anything else. No Python, no llama.cpp, no C toolchain, no
 - **Output your types guarantee** — constrain generation to a Go struct or a JSON Schema; an
   invalid token is unreachable, not retried.
 - **One static binary** — and, if you want, the model baked into it.
-- **72 model families**, each [validated on released weights](docs/capability-matrix.md) and behind a [logit-parity gate](docs/what-parity-gated-means.md) against a reference forward.
+- **72 model families** — 71 [validated on released weights](docs/capability-matrix.md) and 1 sharing DeepSeek-V3's forward, each behind a [logit-parity gate](docs/what-parity-gated-means.md) against a reference forward.
 - **CPU, CUDA and Metal**, cgo-free; **WebGPU** as an opt-in cgo build.
 - **Runs offline** — no telemetry, no update check, no account. The one thing that reaches the network is fetching a
   model when you ask for one, from HuggingFace: `pull`, an `hf:` or `demo:` model reference, or the web UI's search and
@@ -35,22 +35,44 @@ The constraint is a logit mask over an incremental byte-level grammar: at every 
 would break the schema are set to −∞.
 
 ```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"github.com/townsendmerino/goinfer/infer"
+)
+
 type Person struct {
-    Name string   `json:"name"`
-    Age  int      `json:"age"`
-    Tags []string `json:"tags"`
+	Name  string   `json:"name"`
+	Age   int      `json:"age"`
+	Langs []string `json:"langs"`
+	Email string   `json:"email,omitempty"` // omitempty (or a pointer) makes a field optional
 }
 
-g, _ := constrain.GrammarFromStruct(Person{})       // struct → JSON Schema → grammar
-sp.LogitProcessor = constrain.NewMasker(g, toks, eos).StopWhenComplete().Process
+func main() {
+	ctx := context.Background()
+	m, err := infer.Open(ctx, "hf:Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF:q4_k_m")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer m.Close()
 
-out := generate(sp)                                  // constrained decode
-var p Person
-_ = json.Unmarshal(out, &p)                          // shape guaranteed, not magnitude
+	p, err := infer.GenerateStruct[Person](ctx, m, "",
+		infer.User("Extract name, age and langs: Ann Lee, 34, writes Go and Rust."),
+		infer.Options{MaxTokens: 128})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%+v\n", p) // shape guaranteed; whether the values are right is still the model's
+}
 ```
 
-It works from any JSON Schema too (`constrain.JSONSchema(bytes)`), and from the command line:
-`go run ./demo/chat --model … --schema person.schema.json`.
+Underneath, `constrain.GrammarFromStruct` and `constrain.JSONSchema(bytes)` compile to a `constrain.NewMasker` you can
+attach directly to `decoder.SamplingParams` ([apps/examples/structured](apps/examples/structured/main.go)), and from
+the command line: `goinfer-chat --model … --schema person.schema.json`.
 
 Supported subset: objects (required and optional, `additionalProperties:false`, up to 256 properties),
 arrays (`items`/`minItems`/`maxItems`), `string` (`minLength`/`maxLength`, RE2 `pattern`, and `format` for `date`,
@@ -65,10 +87,12 @@ that every constrained generation validates against its schema.
 
 **Tool calls get the same treatment.** On the Qwen families (Qwen2 through Qwen4),
 Nemotron-3-Nano, Mellum2 and Granite 4.2, and through grammar-held renderers for Llama 3.x, Llama 4,
-Gemma 4, `gpt-oss` (Harmony), DeepSeek-V3, Ministral 3, Phi-4-mini and Muse Glimmer, a tool call cannot
+Gemma 4, `gpt-oss` (Harmony), DeepSeek-V3, Ministral 3 and Phi-4-mini, a tool call cannot
 be malformed or name a tool you did not send, with any number of tools, and a turn that answers in prose
-runs as fast as it would unconstrained ([docs/tool-call-coverage.md](docs/tool-call-coverage.md)). Checkpoints
-without a native Go renderer fall back to a built-in pure-Go Jinja template engine (`--chat-template`).
+runs as fast as it would unconstrained ([docs/tool-call-coverage.md](docs/tool-call-coverage.md)). GLM-4.5,
+Muse Glimmer 1.5, Flint and Inkling 2 have native tool parsers without a call grammar (parsed-only; a forced
+call is checked after generation), and checkpoints without a native Go renderer fall back to a built-in
+pure-Go Jinja template engine (`--chat-template`).
 
 **How sure was it?** `.CaptureConfidence(...)` on the masker reports, for each enum, boolean and
 integer field, the model's probability over what the schema allowed at the deciding position
@@ -92,25 +116,32 @@ Where things live (library packages, GPU backend modules, binaries, satellites, 
 
 ```bash
 # <!-- smoke --> from inside your own module (`go mod init …` first)
-go get github.com/townsendmerino/goinfer/decoder@latest github.com/townsendmerino/goinfer/tokenizer@latest
+go get github.com/townsendmerino/goinfer/infer@latest
 ```
 
-Name the packages you import, as above. The root package (`github.com/townsendmerino/goinfer`) carries
-package documentation only with no imports of its own, so naming an imported package fetches the module
-and its transitive `go.sum` entries in one command — covering `infer`, `chat`, `constrain` and `server`
-as well. Until a file of yours imports one of them, `go.mod` marks goinfer `// indirect`; `go mod tidy`
-after the first import clears that (ordinary Go behaviour, not a goinfer quirk).
+Name a package you import, as above. The root package (`github.com/townsendmerino/goinfer`) carries
+package documentation only with no imports of its own, so naming `infer` fetches the module and its
+transitive `go.sum` entries in one command — covering `decoder`, `tokenizer`, `chat`, `constrain` and
+`server` as well. Until a file of yours imports one of them, `go.mod` marks goinfer `// indirect`;
+`go mod tidy` after the first import clears that (ordinary Go behaviour, not a goinfer quirk).
 
 The short path is package `infer` ([`apps/examples/chat/main.go`](apps/examples/chat/main.go), 58 lines):
 `infer.Open` loads a `.gguf`, a `.giw`, a safetensors directory or an `hf:` reference with
 `decoder.DefaultOptions()`, its tokenizer and its chat template together; `m.Chat`, `m.StreamChat` and
 `m.NewSession` run turns (reusing prompt KV across a session); `infer.GenerateStruct[T]` returns a
-schema-constrained Go struct; and `m.Embed` and `m.Rerank` score embeddings and documents.
+schema-constrained Go struct; and `m.Embed` and `m.Rerank` score embeddings and documents. Package `server`
+(`server.NewHandler` + `server.Transport`) exposes the full OpenAI/Anthropic HTTP surface in-process with
+no port or daemon.
 
 For lower-level control, [`apps/examples/embed/main.go`](apps/examples/embed/main.go) (79 lines) drives
 `decoder.Load` directly with `decoder.DefaultOptions()` (matching the binaries' `int4` weights and `auto`
 KV/backend settings; a zero `decoder.Options{}` loads `f32` on CPU) and resolves the checkpoint's template
-with `chat.DetectFor` before encoding.
+with `chat.DetectFor` before encoding:
+
+```bash
+# <!-- smoke --> or, when importing only the lower-level packages directly
+go get github.com/townsendmerino/goinfer/decoder@latest github.com/townsendmerino/goinfer/tokenizer@latest
+```
 
 Requires Go 1.27+. A walkthrough of both levels, struct and schema constraints, and
 per-field confidence, with every code block taken from a tested example:
@@ -129,9 +160,11 @@ the [download page](https://goinfer.dev/download/), with sizes and sha256.
 | `goinfer-chat-<os>-<arch>` | the single-shot runtime; point it at your own GGUF |
 | `goinfer-chat-0.5b-<os>-<arch>` | runtime **and** model in one file — no download, no install |
 | `goinfer-chat-1.5b-<os>-<arch>` | same, with the 1.5B coder model |
+| `goinfer-serve-webgpu-<os>-<arch>` | opt-in cgo **WebGPU server** (Vulkan / DX12) for `linux-amd64`, `linux-arm64` and `windows-amd64` |
 
-Each of the four comes for darwin, linux and windows on amd64 and arm64 (a Windows file ends in `.exe`), 24 binaries in all, beside
-`checksums.txt` and two notice files. macOS and Linux builds carry a GPU backend (below); the Windows builds are CPU only.
+Each of the first four comes for darwin, linux and windows on amd64 and arm64 (a Windows file ends in `.exe`), 24 static binaries beside
+`checksums.txt` and two notice files; macOS and Linux builds carry Metal and CUDA (below), while those Windows builds are CPU only. The three
+WebGPU server binaries ship alongside their own `checksums-webgpu.txt`.
 
 ```bash
 # macOS arm64; swap the suffix for your platform
@@ -139,8 +172,10 @@ curl -fsSL -o goinfer-serve https://github.com/townsendmerino/goinfer/releases/l
 chmod +x goinfer-serve
 ```
 
-Each release carries `checksums.txt` and a build attestation for every asset. To check that a binary was built by this
-repo's release workflow from that tag, run `gh attestation verify goinfer-serve --repo townsendmerino/goinfer`.
+On macOS the binaries are unsigned: downloading with `curl` as above avoids browser quarantine, whereas a file saved from a browser
+needs `xattr -d com.apple.quarantine ./goinfer-serve-darwin-arm64` after checking its sha256. Each release carries `checksums.txt`
+(`checksums-webgpu.txt` for WebGPU) and a build attestation for every asset; verify provenance with
+`gh attestation verify goinfer-serve --repo townsendmerino/goinfer`.
 
 ```bash
 # model included — nothing else to fetch; this starts an interactive chat
@@ -176,7 +211,7 @@ goinfer-serve -model hf:Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF:q4_k_m
 goinfer-chat  --model demo:0.5b
 ```
 
-The repository's `Dockerfile` builds the CPU server for a container, and releases after v0.27.0 publish it as `ghcr.io/townsendmerino/goinfer` ([how to run it](docs/server.md#running-in-a-container)).
+The repository's `Dockerfile` builds the CPU server and chat binary for a container, and releases after v0.27.0 publish it as `ghcr.io/townsendmerino/goinfer` (`docker run -p 127.0.0.1:8080:8080 -e GOINFER_API_KEY=change-me -v goinfer-models:/models ghcr.io/townsendmerino/goinfer` boots straight into the web UI; [container guide](docs/server.md#running-in-a-container)).
 
 Interrupted transfers resume. Downloads land in your user cache dir and print the exact `--model`
 command to run them; `goinfer-chat cache` lists what is there, and `goinfer-chat cache prune-sidecars` the old-format `.giw` sidecars it can reclaim. A family that ships no GGUF (safetensors only) is fetched whole with
@@ -236,14 +271,26 @@ resp = client.chat.completions.create(
 print(resp.choices[0].message.content)
 ```
 
-The HTTP surface (OpenAI, Anthropic, multi-model, vision, embeddings, admin) is in
-[docs/server.md](docs/server.md). Pointing a real agent (Claude Code, opencode) at it:
-[docs/integrations/](docs/integrations). An agent's first request depends on the agent and its version: opencode v2.5.1's was
-7,169 tokens on 2026-12-12 ([record](docs/measurements/cold-user-2026-12-12-mbp2.md), scenario B), opencode 1.18.29's 11,137 on
-2026-10-01, and Claude Code 2.1.268's is 19,692, over 16384 ([its recipe](docs/integrations/claude-code.md) uses `-ctx 32768`). The default GPU context holds it when the model leaves room for 16384 positions
-in each KV slot (4 on CUDA, 2 on Metal); on a model too big for that the server picks less and says so at startup in a `harness:` line,
-so start the server for an agent with `-ctx 16384` as those recipes do; a longer prompt gets a 400 that names `-ctx`. `serve check`'s two harness rows and the `tools:` line of
-`goinfer-chat models` show only that a checkpoint calls a tool named in a short request among a dozen; an agent's request is thousands of tokens and names no tool, and the 1.5B demo made no tool call for opencode (it passes the harness rows only on a server started with `-lenient-tool-calls`; on a default server it makes no call). `serve check`'s `tools, selection` row asks for four coding jobs without naming a tool and fails unless each gets the right call with valid arguments (the 1.5B demo fails it, with and without that flag), `tools, forced call` says how the server enforces a required call on the model, and the `tools, agent request` row sends a request built from opencode v2.5.1's source, and is skipped with its estimated time where that prompt would take over a minute to read (`-agent-budget 0` runs it). The one checkpoint measured to hold up under an agent: Qwen2.5-7B-Instruct `q4_k_m` on an 8 GB RTX 2070 SUPER (CUDA), the only card it has been tried on. Qwen2.5-Coder-7B-Instruct on the same card did not (opencode made no edits), so run `serve check` before trusting a checkpoint for an agent ([measured table](docs/integrations/opencode.md#picking-a-model)).
+The HTTP surface (OpenAI, Anthropic, Responses, multi-model, vision, audio, embeddings, admin) is in
+[docs/server.md](docs/server.md). Pointing a real agent (Claude Code, opencode, Codex) at it:
+[docs/integrations/](docs/integrations).
+
+```bash
+goinfer-serve -model coder=~/models/qwen2.5-7b-instruct-q4_k_m.gguf -ctx 32768
+goinfer-serve check
+goinfer-serve connect claude-code -write   # or: opencode | codex (-undo restores)
+```
+
+- **`goinfer-serve connect <claude-code|opencode|codex>`** reads `/v1/models` from the running server, checks that the
+  agent's first request fits `context_window` (Codex ~5.9k tokens, opencode ~7.2k–11.1k, Claude Code ~19.7k–20.2k — use
+  `-ctx 16384` for Codex/opencode and `-ctx 32768` for Claude Code), sizes compaction and output caps, points title/fast
+  requests at `<model>-fast` (thinking off), and with `-write` patches the agent's config file in place (`-undo` restores
+  it byte for byte).
+- **`goinfer-serve check`** probes the running server before an agent does: `tools, selection` runs four coding tasks
+  without naming a tool, `tools, forced call` reports how required calls are enforced, and `tools, agent request` sends
+  an opencode-scale prompt ([record](docs/measurements/cold-user-2026-12-12-mbp2.md), scenario B; `-agent-budget 0` forces
+  it when slow). Small 0.5B–3B checkpoints skip or fail unprompted tool selection; the measured working baseline is
+  Qwen2.5-7B-Instruct `q4_k_m` on an 8 GB RTX 2070 SUPER ([measured table](docs/integrations/opencode.md#picking-a-model)).
 
 `POST /v1/systemone` answers TypeSafe's decisions wire shape, so clients such as jevx work against
 it ([recipe](docs/integrations/typesafe-jevx.md)). By default it scores the option labels with the
@@ -257,21 +304,25 @@ layout can be loaded with `--model name=DIR,head=DIR`
 ### Building from source
 
 ```bash
-# <!-- smoke --> installs as `serve` (the directory name); rename it if you want
+# <!-- smoke --> installs as `serve` or `chat` (the directory name); rename if you want
 go install github.com/townsendmerino/goinfer/cmd/serve@latest
+go install github.com/townsendmerino/goinfer/demo/chat@latest
 ```
 
-That is the CPU server. Each GPU backend has its own entrypoint (`-tags metal` on `cmd/serve`
-fails the build and says so):
+Those are the CPU binaries. Each GPU backend has its own entrypoints (`-tags metal` or `-tags cuda`
+on `cmd/serve` fails the build and says so):
 
 ```bash
-go install github.com/townsendmerino/goinfer/backend/metal/cmd/serve@latest              # macOS
-go install -tags cuda  github.com/townsendmerino/goinfer/backend/cuda/cmd/serve@latest    # Linux + NVIDIA
+go install github.com/townsendmerino/goinfer/backend/metal/cmd/serve@latest              # macOS (Metal)
+go install github.com/townsendmerino/goinfer/backend/metal/cmd/chat@latest
+go install -tags cuda  github.com/townsendmerino/goinfer/backend/cuda/cmd/serve@latest   # Linux + NVIDIA
+go install -tags cuda  github.com/townsendmerino/goinfer/backend/cuda/cmd/chat@latest
 ```
 
 The released `goinfer-serve` and `goinfer-chat` assets include Metal on macOS and CUDA on Linux,
 and use them by default: `--backend auto` picks CUDA when a device answers, else Metal on Apple
-silicon for an int4 model, else the CPU, and prints one line saying which. `--backend cpu` names
+silicon (resident for `int4`, `q4k`, and eligible dense or MoE `int8int8` and `int4mix` loads;
+other shapes run on the CPU), else the CPU, and prints one line saying which. `--backend cpu` names
 the CPU. `goinfer-serve --version` prints which backends a binary carries.
 
 ## Ship a model as one file
@@ -305,8 +356,11 @@ Microcontrollers and TinyGo are out of scope. Details: [docs/small-devices.md](d
 
 ## Which quantization
 
-`--quant int4` is the default. Use `--quant int8int8` when accuracy matters more than RAM (on
-Metal, resident weights run as `int4` either way; see [docs/quantization.md](docs/quantization.md)).
+`--quant int4` is the default (on CUDA, a `.gguf` with `Q4_K` layer tensors opens directly at
+`--quant q4k` with no `.giw` sidecar unless `--quant int4` asks for one or only the mapped sidecar
+fits). Use `--quant int8int8` when accuracy matters more than RAM (Metal runs eligible dense and
+resident MoE models natively at W8A8, and re-quantizes unsupported hybrid or paged families to
+`int4`; see [docs/quantization.md](docs/quantization.md)).
 
 goinfer reads 15 GGUF types and computes in five precisions, and those are separate questions:
 a Q2_K file loaded at `--quant int8int8` gives Q2_K quality computed carefully, not int8 quality.
@@ -340,9 +394,9 @@ goinfer-serve -stream-weights -weight-cache 6 -model ~/models/gpt-oss-20b-MXFP4.
 ```
 
 `goinfer-chat` takes the same two flags (`goinfer-chat --stream-weights --weight-cache 6 --model …`). On macOS and Linux
-either binary, with the flag or without it, loads a `.gguf` through a sidecar `.giw` it writes once beside it, about the
-model's size on disk: that is the default load path, so resident weights are mapped rather than copied (`-direct-load`
-skips it). The progress line reads `sidecar: transcoding …` either way: it is the sidecar build, not weight streaming.
+either binary loads a `.gguf` through a sidecar `.giw` it writes once beside it, about the model's size on disk, so
+resident weights are mapped rather than copied (`-direct-load` skips it; on CUDA a `Q4_K` `.gguf` at default options opens
+directly at `--quant q4k` without a sidecar unless memory requires the mapped `int4` sidecar). The progress line reads `sidecar: transcoding …` either way: it is the sidecar build, not weight streaming.
 There is one sidecar per backend: loading the same model on another backend writes another; `goinfer-chat cache` lists them,
 and `goinfer-chat cache prune-sidecars` reclaims those in a format this build no longer reads ([one version at a time](docs/giw-bundles.md#one-version)).
 
@@ -358,13 +412,14 @@ goinfer-chat pull gemma-4-26b-a4b
 ```
 
 ```bash
-# <!-- smoke-help --> off by default; a model that does not fit then declines to the CPU path and says why
+# <!-- smoke-help --> default-on when routed experts exceed GPU memory; -moe-cache-experts forces it on
 goinfer-serve -backend cuda -moe-cache-experts -model ~/models/gemma-4-26B_q4_0-it.gguf
 ```
 
-On a Mac (Metal) this is the default for a MoE whose experts do not fit in memory: the experts page
-through Metal's expert cache with no flag, and a MoE that fits stays resident.
-`-moe-cache-experts=false` sends such a model to the CPU instead.
+On both CUDA and Metal this is the default whenever a routed MoE's dense weights fit in GPU memory
+and its experts do not: the experts stream or page through the backend's expert cache with no flag,
+and a MoE that fits stays fully resident. `-moe-cache-experts=false` sends an over-budget MoE to
+the CPU instead.
 
 Evidence and caveats: [docs/bigger-than-memory.md](docs/bigger-than-memory.md).
 
@@ -400,8 +455,9 @@ CUDA decode at 0.79× Ollama, its Metal decode at 0.86× Ollama and 0.87× llama
 
 Steady-state results are mixed and machine-dependent. Every figure names its machine, checkpoint,
 quant and date in [docs/benchmarks.md](docs/benchmarks.md). To measure on your own hardware:
-`scripts/bench_peer.py` — same weights both sides, decode-only, interleaved, server restarted per
-cell.
+`go run ./cmd/repotool bench-peer-suite` (graded by `go run ./cmd/repotool bench-peer-grade`;
+`bench-peer` and `bench-peer-prefill` for single-phase runs) — same weights both sides,
+interleaved in one session.
 
 ## What it has been run on
 
@@ -429,9 +485,9 @@ in-process. Longer form: [docs/positioning.md](docs/positioning.md).
 
 ## What it runs
 
-- **72 model families** — Gemma 1/2/3/4 (and CodeGemma), the Qwen line (Qwen 1, Qwen2, Qwen2.5, Qwen3, Qwen3-MoE, Qwen3-Next, Qwen3.5-MoE, Qwen3.8, Qwen4-MoE, Qwen2.5-VL,
+- **72 model families** (71 validated on released weights, 1 sharing DeepSeek-V3's forward) — Gemma 1/2/3/4 (and CodeGemma), the Qwen line (Qwen 1, Qwen2, Qwen2.5, Qwen3, Qwen3-MoE, Qwen3-Next, Qwen3.5-MoE, Qwen3.8, Qwen4-MoE, Qwen2.5-VL,
   Qwen3-VL and its MoE, Qwen3-ASR), Llama, Mistral, Mixtral, Phi-3, DeepSeek/MLA,
-  GLM, Kimi, Granite, Nemotron, Mellum, Olmo 3, Olmo Hybrid (on Metal at `int4` only; on WebGPU read only on the M1 Pro's adapter), Flint, Inkling-2-Mini (resident on CUDA and Metal) and more; one page each at
+  GLM, Kimi, Granite, Nemotron, Mellum, Olmo 3, Olmo Hybrid (on Metal at `int4` only; on WebGPU read only on the M1 Pro's adapter), Flint, Inkling-2-Mini (resident on CUDA, Metal and WebGPU) and more; one page each at
   [goinfer.dev/models](https://goinfer.dev/models/), generated from the `decoder` registry
   ([capability-matrix.md](docs/capability-matrix.md)).
 - **All four sequence-mixing families** — softmax·GQA, gated-linear (DeltaNet), state-space
@@ -448,8 +504,9 @@ in-process. Longer form: [docs/positioning.md](docs/positioning.md).
   (opt-in, `-tags gpu`) is the one cgo build: it links the prebuilt wgpu-native library, which
   drives the system's Vulkan, Metal or DX12 driver, so building it needs a C toolchain. The main release binaries do not include it; since v0.25.0 prebuilt WebGPU
   binaries for Linux (amd64, arm64) and Windows (amd64) are separate release assets (the Windows one has not been run on a GPU). Nothing that performs inference is loaded from outside the binary: no
-  llama.cpp, no libllama, no Python runtime. The library's `go.mod` has two direct requirements,
-  `github.com/townsendmerino/aikit` and `golang.org/x/text`; each GPU backend is its own module.
+  llama.cpp, no libllama, no Python runtime. The library's `go.mod` has six direct requirements —
+  `github.com/townsendmerino/aikit/v2`, `golang.org/x/image`, `golang.org/x/sys`, `golang.org/x/text`,
+  `github.com/hajimehoshi/go-mp3` and `github.com/mewkiz/flac` — while each GPU backend is its own module.
   Dense and MoE models; anything unsupported declines at load and falls back to CPU. See [docs/cuda-backend.md](docs/cuda-backend.md)
   and [docs/gpu-residency-coverage.md](docs/gpu-residency-coverage.md). On CUDA, prompts of 512
   tokens or more use a fused FlashAttention-style kernel and a tensor-core int4 GEMM (3.9×

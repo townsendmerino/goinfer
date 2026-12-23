@@ -63,10 +63,10 @@ func warnPrefillDeclined(n int, err error) {
 //
 // hasAdapter must be true whenever this call runs under a bound resident adapter (cache.lora != nil at generateInto, the only
 // caller where that is possible; GenerateVL, the n-gram spec target and GenerateSpeculative's target and draft never bind
-// one). The batched Prefiller path is a separate encoded launch per backend that never reads the bound delta, so an adapter
-// session that reached it would prefill the prompt's K/V from the base weights and only start applying the adapter at
-// decode: plausible, wrong, HTTP 200. This mirrors the CPU rule: the canBatchN caller in forwardn.go declines batched prefill
-// whenever cache.lora != nil, because compute-time LoRA is wired only into the sequential forward.
+// one). The batched path is a separate encoded launch per backend, so an adapter's prompt takes it only on a resident that
+// reports its pass adds the bound delta (ResidentCaps.PrefillAppliesAdapter). On any other it would prefill the prompt's K/V from
+// the base weights and only start applying the adapter at decode: plausible, wrong, HTTP 200. The CPU has no such pass: the
+// canBatchN caller in forwardn.go declines batched prefill whenever cache.lora != nil.
 func (m *Model) residentPrefillSeed(ctx context.Context, prompt []int, from int, hasAdapter bool) ([]float32, error) {
 	return m.residentPrefillSeedMarked(ctx, prompt, from, hasAdapter, nil)
 }
@@ -119,7 +119,7 @@ func (m *Model) residentPrefillSeedMarked(ctx context.Context, prompt []int, fro
 	if !offer && from > 0 && len(prompt) >= 8 && m.resPrefill().PrefillTailExact() {
 		offer = true
 	}
-	if m.knobs.get(knobBatchedPrefill) != "0" && offer && !hasAdapter {
+	if m.knobs.get(knobBatchedPrefill) != "0" && offer && (!hasAdapter || residentCapsOf(m.resident).PrefillAppliesAdapter) {
 		if canStep(m.resident, stepBatch{Pass: passRows, Emb: stepProbe}) {
 			embed := func(ids []int) [][]float32 {
 				if embedRowsObserver != nil {
