@@ -33,9 +33,12 @@ type w4f16Lane struct {
 	pSAf16, pSAf16Bias             Pipeline
 	pQmvF16BiasExact, pQmvF16Resid Pipeline
 	pQmvF16Swiglu                  Pipeline
-	decodeLaneW4F16                bool
-	actQuantHazard                 string // decoder.ActivationQuantHazard reason for this model, "" when none
-	axF16, mxF16, cxF16            Buffer // half-typed activation buffers (QKV-in, gate/up-in, o-proj-in)
+	// The batched step's forms, by the rows one dispatch serves: index 1 is decode's own kernel, 2..w4f16RowsMax read the weights once.
+	pRmsF16Rows                                          Pipeline
+	pQmvF16BiasRows, pQmvF16ResidRows, pQmvF16SwigluRows [w4f16RowsMax + 1]Pipeline
+	decodeLaneW4F16                                      bool
+	actQuantHazard                                       string // decoder.ActivationQuantHazard reason for this model, "" when none
+	axF16, mxF16, cxF16                                  Buffer // half-typed activation buffers (QKV-in, gate/up-in, o-proj-in)
 }
 
 // qmvGrid returns the dispatchThreads total for a zero-SRAM QMV kernel covering rows at

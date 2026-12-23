@@ -119,6 +119,12 @@ func (b *residentBuild) bindPipelines() {
 	r.pF32ToF16 = pipe("f32_to_f16")
 	r.pSAf16, r.pSAf16Bias = pipe("gemv_w4f16_sa"), pipe("gemv_w4f16_sa_bias")
 	r.pQmvF16BiasExact, r.pQmvF16Resid, r.pQmvF16Swiglu = pipe("gemv_w4f16_qmv_bias_exact"), pipe("gemv_w4f16_qmv_resid"), pipe("gemv_w4f16_qmv_swiglu")
+	r.pRmsF16Rows = pipe("mc3_rmsnorm_f16_act_rows")
+	r.pQmvF16BiasRows[1], r.pQmvF16ResidRows[1], r.pQmvF16SwigluRows[1] = r.pQmvF16BiasExact, r.pQmvF16Resid, r.pQmvF16Swiglu
+	for n := 2; n <= w4f16RowsMax; n++ {
+		r.pQmvF16BiasRows[n], r.pQmvF16ResidRows[n] = pipe(fmt.Sprintf("gemv_w4f16_qmv_bias_rows%d", n)), pipe(fmt.Sprintf("gemv_w4f16_qmv_resid_rows%d", n))
+		r.pQmvF16SwigluRows[n] = pipe(fmt.Sprintf("gemv_w4f16_qmv_swiglu_rows%d", n))
+	}
 	r.decodeLaneW4F16 = metalDecodeLaneW4F16(modelKnob(m, "GOINFER_METAL_DECODE_LANE"))
 	if r.q4kLane = usesQ4KLane(m); r.q4kLane {
 		b.bindQ4KLanePipelines()

@@ -23,6 +23,18 @@ import (
 // batch.go:q4kStepGemv). 2 to 4 measure alike; 6 and 8 spill.
 const stepRowsNR = 2
 
+// w4f16RowsMax is the most rows one read of the weights serves in the step's W4F16 projections (gemv_w4f16_qmv_*_rows).
+const w4f16RowsMax = 4
+
+// w4f16RowRun is how many of a W4F16 step's remaining rows the next dispatch takes: w4f16RowsMax at most, and never so many that
+// one row is left to read the weights alone.
+func w4f16RowRun(left int) int {
+	if left == w4f16RowsMax+1 {
+		return w4f16RowsMax - 1
+	}
+	return min(left, w4f16RowsMax)
+}
+
 // mc3RowsKernels is the derived source, appended to allKernels when the resident's library is compiled.
 var mc3RowsKernels = deriveRowsKernels()
 
@@ -111,7 +123,7 @@ func deriveRowsKernels() string {
 	return b.String()
 }
 
-// writeRowsNormKernels writes the multi-row forms of rmsnorm_quant, quant_vec and swiglu_quant.
+// writeRowsNormKernels writes the multi-row forms of rmsnorm_quant, rmsnorm_f16_act, quant_vec and swiglu_quant.
 func writeRowsNormKernels(b *strings.Builder) {
 	// rmsnorm_quant: one threadgroup per row; x and aq advance H, asc one.
 	b.WriteString(edit(extractKernel(allKernels, "rmsnorm_quant"),
@@ -122,6 +134,16 @@ func writeRowsNormKernels(b *strings.Builder) {
 		rowsTail,
 		"uint tid[[thread_position_in_threadgroup]], uint tgs[[threads_per_threadgroup]],\n    uint mc3_row[[threadgroup_position_in_grid]]) {\n"+
 			"    device const float* x = x_rows + mc3_row*H; device char* aq = aq_rows + mc3_row*H; device float* asc = asc_rows + mc3_row;"))
+	b.WriteString("\n")
+
+	// rmsnorm_f16_act: one threadgroup per row; x and out advance H.
+	b.WriteString(edit(extractKernel(allKernels, "rmsnorm_f16_act"),
+		"kernel void rmsnorm_f16_act(device const float* x[[buffer(0)]]",
+		"kernel void mc3_rmsnorm_f16_act_rows(device const float* x_rows[[buffer(0)]]",
+		"device half* out[[buffer(2)]]", "device half* out_rows[[buffer(2)]]",
+		rowsTail,
+		"uint tid[[thread_position_in_threadgroup]], uint tgs[[threads_per_threadgroup]],\n    uint mc3_row[[threadgroup_position_in_grid]]) {\n"+
+			"    device const float* x = x_rows + mc3_row*H; device half* out = out_rows + mc3_row*H;"))
 	b.WriteString("\n")
 
 	// quant_vec: one threadgroup per row; x and aq advance H (the vector length), asc one.

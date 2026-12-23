@@ -423,10 +423,10 @@ func TestW4F16QMV_residentDecodeLane(t *testing.T) {
 				}
 			}
 		}
-		wantQKV := steps * 2 * r.nL
-		if counts[r.pQmvF16BiasExact] != wantQKV || counts[r.pQmvF16Resid] != 2*wantQKV || counts[r.pQmvF16Swiglu] != wantQKV || counts[r.pSw] != 0 {
-			t.Errorf("StepBatch W4F16 dispatches = (qkv:%d resid:%d swiglu:%d pSw:%d), want (%d %d %d 0)",
-				counts[r.pQmvF16BiasExact], counts[r.pQmvF16Resid], counts[r.pQmvF16Swiglu], counts[r.pSw], wantQKV, 2*wantQKV, wantQKV)
+		want := steps * r.nL // both rows on one read of the weights
+		if counts[r.pQmvF16BiasRows[2]] != want || counts[r.pQmvF16ResidRows[2]] != 2*want || counts[r.pQmvF16SwigluRows[2]] != want || counts[r.pSw] != 0 {
+			t.Errorf("StepBatch W4F16 two-row dispatches = (qkv:%d resid:%d swiglu:%d pSw:%d), want (%d %d %d 0)",
+				counts[r.pQmvF16BiasRows[2]], counts[r.pQmvF16ResidRows[2]], counts[r.pQmvF16SwigluRows[2]], counts[r.pSw], want, 2*want, want)
 		}
 	})
 
