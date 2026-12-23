@@ -101,6 +101,40 @@ func TestGemmG32MMA_matchesCuDefines(t *testing.T) {
 	}
 }
 
+// cuDefines checks each named #define of a .cu, times its unit, against a launchgeom constant.
+func cuDefines(t *testing.T, file string, want map[string]struct{ value, unit int }) {
+	t.Helper()
+	b, err := os.ReadFile("../../" + file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range want {
+		m := regexp.MustCompile(`(?m)^#define ` + name + ` (\d+)\b`).FindSubmatch(b)
+		if m == nil {
+			t.Fatalf("%s has no #define %s", file, name)
+		}
+		if got, _ := strconv.Atoi(string(m[1])); got*want.unit != want.value {
+			t.Errorf("%s defines %s %d (x%d = %d); launchgeom has %d", file, name, got, want.unit, got*want.unit, want.value)
+		}
+	}
+}
+
+// TestGemmG32Exact_matchesCuDefines holds GemmG32Exact* to gemm_g32_exact.cu's defines.
+func TestGemmG32Exact_matchesCuDefines(t *testing.T) {
+	cuDefines(t, "gemm_g32_exact.cu", map[string]struct{ value, unit int }{
+		"GXM": {GemmG32ExactBM, 1}, "GXN": {GemmG32ExactBN, 1}, "GXWARPS": {GemmG32ExactThreads, 32},
+		"GXASTR": {GemmG32ExactAStride, 1}, "GXWSTR": {GemmG32ExactWStride, 1},
+	})
+}
+
+// TestGemmW8_matchesCuDefines holds GemmW8* to gemm_w8a8_mma.cu's defines.
+func TestGemmW8_matchesCuDefines(t *testing.T) {
+	cuDefines(t, "gemm_w8a8_mma.cu", map[string]struct{ value, unit int }{
+		"W8BM": {GemmW8BM, 1}, "W8BN": {GemmW8BN, 1}, "W8WARPS": {GemmW8Threads, 32},
+		"W8STEP": {GemmW8Step, 1}, "W8PAD": {GemmW8Pad, 1},
+	})
+}
+
 // TestGemmTC80_matchesCuDefines holds GemmTC80Threads and GemmTC80BN to gemm_w4a8_tc80.cu's TC_WARPS (32 threads and 16
 // weight rows a warp), and GemmTC80Tile's tiles to the kernel's entry points.
 func TestGemmTC80_matchesCuDefines(t *testing.T) {

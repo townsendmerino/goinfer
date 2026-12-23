@@ -96,6 +96,20 @@ __device__ __forceinline__ void q4kScaleMin(int j, unsigned int s0, unsigned int
     }
 }
 
+// q4kPairScales is q4kScaleMin for both sub-blocks of pair j (0..3) at once: sub-block 2j's scale and minimum in the low byte of *sc and
+// *mn, sub-block 2j + 1's in the next byte. hdr is the block's four header words.
+__device__ __forceinline__ void q4kPairScales(int j, uint4 hdr, unsigned int* sc, unsigned int* mn) {
+    const int s = (j & 1) << 4;
+    const unsigned int a = hdr.y >> s, b = hdr.z >> s, c = hdr.w >> s;
+    if (j < 2) {
+        *sc = a & 0x3f3fu;
+        *mn = b & 0x3f3fu;
+    } else {
+        *sc = (c & 0x0f0fu) | (((a >> 6) & 0x0303u) << 4);
+        *mn = ((c >> 4) & 0x0f0fu) | (((b >> 6) & 0x0303u) << 4);
+    }
+}
+
 // q5kLo / q5kHi are four Q5_K values of one code word: the low or high nibbles plus their fifth bits, bit `shift` of each qh byte.
 __device__ __forceinline__ int q5kLo(unsigned int code, unsigned int qhw, int shift) {
     return (int)((code & 0x0F0F0F0Fu) | (((qhw >> shift) & 0x01010101u) << 4));
