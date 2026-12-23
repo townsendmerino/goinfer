@@ -20,7 +20,7 @@
     "internal/runtime/wbuild/weights_qwen4.go",
     "decoder/qwen4_slice_test.go"
   ],
-  "deps_hash": "sha256:fd29c125c9adc6211a203be18d0ad73c0a0369425c22d63eef7636329b4edf4d",
+  "deps_hash": "sha256:f018b6e866bf7b17913e5057913f1ddadc7665eac4b6335b7289dbe71b7fe081",
   "status": "validated",
   "validated_at": "ec67dc0dc",
   "date": "2026-12-13",

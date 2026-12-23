@@ -15,6 +15,52 @@ import (
 // bind pos/nKeys; the g4x2 clear and the routing readback are host copies) stay live in the gaps between them. See
 // cudaLayer.gSegA and captureGraphs.
 
+// segAQKVUnfused runs segA's unfused input norm and Q/K/V projections, routing any native low-bit dense projection
+// through f32 activations (aF32) and quantized projections through (r.aq, r.aSc).
+func (r *cudaResident) segAQKVUnfused(Ly *cudaLayer) error {
+	aw := &Ly.walk.Attn
+	sharedFFN := Ly.walk.HasFFN && Ly.walk.FFN.InputMode == program.FFNInShared
+	hasNatQKV := Ly.q.native || (!Ly.kvShared && (Ly.k.native || (!Ly.kEqV && Ly.v.native))) ||
+		(aw.OutGate && Ly.attnGate.native) || (sharedFFN && ((Ly.g.N > 0 && Ly.g.native) || Ly.u.native))
+	hasQuantQKV := !Ly.q.native || (!Ly.kvShared && (!Ly.k.native || (!Ly.kEqV && !Ly.v.native))) ||
+		(aw.OutGate && !Ly.attnGate.native) || (sharedFFN && ((Ly.g.N > 0 && !Ly.g.native) || !Ly.u.native))
+	if hasQuantQKV {
+		if e := r.emitInputNormBias(aw.InputForm, r.x, Ly.preNorm, Ly.preNormBias, r.aq, r.aSc); e != nil {
+			return e
+		}
+	}
+	var aF32 Buffer
+	if hasNatQKV {
+		var e error
+		if aF32, e = r.emitInputNormF32(aw.InputForm, r.x, Ly.preNorm); e != nil {
+			return e
+		}
+	}
+	if aw.Gated {
+		if e := r.doGOrNative(Ly.q, r.aq, r.aSc, aF32, Ly.hasBias, Ly.qb, r.dnQg, 0); e != nil {
+			return e
+		}
+		if e := r.launch(r.dnQSplit, g1cfg(Ly.qDim, 256),
+			Arg(r.dnQg), Arg(r.qB), Arg(r.dnAGate),
+			gpu.ArgValue(int32(Ly.qDim)), gpu.ArgValue(int32(Ly.hd))); e != nil {
+			return e
+		}
+	} else if e := r.doGOrNative(Ly.q, r.aq, r.aSc, aF32, Ly.hasBias, Ly.qb, r.qB, 0); e != nil {
+		return e
+	}
+	if !Ly.kvShared {
+		if err := r.doGOrNative(Ly.k, r.aq, r.aSc, aF32, Ly.hasBias, Ly.kb, r.kB, 0); err != nil {
+			return err
+		}
+		if !Ly.kEqV {
+			if err := r.doGOrNative(Ly.v, r.aq, r.aSc, aF32, Ly.hasBias, Ly.vb, r.vB, 0); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // segA: QKV projection (fused QKV super-kernel when every projection is int4, else rmsnorm+quant +
 // three GEMVs) + per-head QK-norm + scale-less K=V v-norm. Ends before rope_kv.
 func (r *cudaResident) segA(Ly *cudaLayer, l int) error {
@@ -81,42 +127,20 @@ func (r *cudaResident) segA(Ly *cudaLayer, l int) error {
 			Arg(r.qB), Arg(r.kB), Arg(r.vB)); e != nil {
 			return e
 		}
-	} else {
-		aw := &Ly.walk.Attn
-		if e := r.emitInputNormBias(aw.InputForm, r.x, Ly.preNorm, Ly.preNormBias, r.aq, r.aSc); e != nil {
-			return e
-		}
-		if aw.Gated {
-			// attn_output_gate: q_proj emits [query ‖ gate] PER HEAD at double width. Project into
-			// a 2*qDim scratch and split on the ACTIVATION — the weight stays fused because it is
-			// quantized, and slicing rows out of an int4 bundle with its per-group scales is real
-			// surgery. Interleaved per head, NOT two concatenated blocks.
-			if e := r.doG(Ly.q, r.aq, r.aSc, qb, r.dnQg, 0); e != nil {
-				return e
-			}
-			if e := r.launch(r.dnQSplit, g1cfg(Ly.qDim, 256),
-				Arg(r.dnQg), Arg(r.qB), Arg(r.dnAGate),
-				gpu.ArgValue(int32(Ly.qDim)), gpu.ArgValue(int32(Ly.hd))); e != nil {
-				return e
-			}
-		} else if e := r.doG(Ly.q, r.aq, r.aSc, qb, r.qB, 0); e != nil {
-			return e
-		}
-		// A K/V-shared layer (Gemma 4 E-model) has no k_proj and no v_proj: K/V come from its source layer's cache.
-		if !Ly.kvShared {
-			if err := r.doG(Ly.k, r.aq, r.aSc, kb, r.kB, 0); err != nil {
-				return err
-			}
-			if !Ly.kEqV {
-				if err := r.doG(Ly.v, r.aq, r.aSc, vb, r.vB, 0); err != nil {
-					return err
-				}
-			}
-		}
+	} else if e := r.segAQKVUnfused(Ly); e != nil {
+		return e
 	}
 	if Ly.walk.Attn.OutGate {
 		if r.floatAct {
 			if e := r.gemvF(Ly.attnGate, r.xF, nullBias, r.dnAGate, 0); e != nil {
+				return e
+			}
+		} else if Ly.attnGate.native {
+			aF32 := r.xF
+			if Ly.walk.Attn.InputForm == program.NormCopy {
+				aF32 = r.x
+			}
+			if e := r.launchNativeDense(Ly.attnGate, aF32, false, Buffer{}, r.dnAGate, 0); e != nil {
 				return e
 			}
 		} else {
@@ -306,7 +330,7 @@ func (r *cudaResident) segB(Ly *cudaLayer, l int, x Buffer) error {
 			return err
 		}
 	}
-	if r.floatAct {
+	if r.floatAct || (Ly.o.native && r.loraLayers == nil) {
 		// the attention output is already f32: no quantize, the o-projection reads it as is
 	} else if err := r.launch(r.fQ, r.actCfg(256, 256*4, Ly.qDim), Arg(r.cctx), gpu.ArgValue(int32(Ly.qDim)), Arg(r.cq), Arg(r.cSc)); err != nil {
 		return err
@@ -316,7 +340,7 @@ func (r *cudaResident) segB(Ly *cudaLayer, l int, x Buffer) error {
 			if err := r.gemvF(Ly.o, r.cctx, r.oBiasArg(Ly), r.oO, 0); err != nil {
 				return err
 			}
-		} else if err := r.doG(Ly.o, r.cq, r.cSc, r.oBiasArg(Ly), r.oO, 0); err != nil {
+		} else if err := r.doGOrNative(Ly.o, r.cq, r.cSc, r.cctx, Ly.hasOBias, Ly.ob, r.oO, 0); err != nil {
 			return err
 		}
 		// LoRA delta added into the RAW o-proj output, BEFORE the post-attn norm below, matching applyLoRA's CPU order (delta added to `out`, caller norms afterward).
@@ -341,7 +365,7 @@ func (r *cudaResident) segB(Ly *cudaLayer, l int, x Buffer) error {
 			if err := r.gemvF(Ly.o, r.cctx, r.oBiasArg(Ly), r.x, 1); err != nil {
 				return err
 			}
-		} else if err := r.doG(Ly.o, r.cq, r.cSc, r.oBiasArg(Ly), r.x, 1); err != nil {
+		} else if err := r.doGOrNative(Ly.o, r.cq, r.cSc, r.cctx, Ly.hasOBias, Ly.ob, r.x, 1); err != nil {
 			return err
 		}
 		if r.loraLayers != nil {
@@ -425,20 +449,38 @@ func (r *cudaResident) segBFFN(Ly *cudaLayer, l int, x Buffer) error {
 		}
 	} else {
 		gq, gSc := r.mq, r.mSc
-		switch fw.InputMode {
-		case program.FFNInShared:
-			// Parallel block (Cohere/Command-R): reuse segA's shared input norm (r.aq/r.aSc) — the MLP
-			// consumes the same normed+quantized activation the attention branch computed.
-			gq, gSc = r.aq, r.aSc
-		default:
-			if err := r.emitInputNormBias(fw.InputNorm.Form, x, Ly.postNorm, Ly.postNormBias, r.mq, r.mSc); err != nil {
-				return err
+		hasNatGU := Ly.g.native || Ly.u.native
+		hasQuantGU := !Ly.g.native || !Ly.u.native
+		if hasQuantGU {
+			switch fw.InputMode {
+			case program.FFNInShared:
+				// Parallel block (Cohere/Command-R): reuse segA's shared input norm (r.aq/r.aSc) — the MLP
+				// consumes the same normed+quantized activation the attention branch computed.
+				gq, gSc = r.aq, r.aSc
+			default:
+				if err := r.emitInputNormBias(fw.InputNorm.Form, x, Ly.postNorm, Ly.postNormBias, r.mq, r.mSc); err != nil {
+					return err
+				}
 			}
 		}
-		if err := r.doG(Ly.g, gq, gSc, nullBias, r.gO, 0); err != nil {
+		var gF32 Buffer
+		if hasNatGU {
+			if fw.InputMode == program.FFNInShared {
+				gF32 = r.xF
+				if Ly.walk.Attn.InputForm == program.NormCopy {
+					gF32 = r.x
+				}
+			} else {
+				var err error
+				if gF32, err = r.emitInputNormF32(fw.InputNorm.Form, x, Ly.postNorm); err != nil {
+					return err
+				}
+			}
+		}
+		if err := r.doGOrNative(Ly.g, gq, gSc, gF32, false, Buffer{}, r.gO, 0); err != nil {
 			return err
 		}
-		if err := r.doG(Ly.u, gq, gSc, nullBias, r.uO, 0); err != nil {
+		if err := r.doGOrNative(Ly.u, gq, gSc, gF32, false, Buffer{}, r.uO, 0); err != nil {
 			return err
 		}
 	}
@@ -460,12 +502,17 @@ func (r *cudaResident) segBFFN(Ly *cudaLayer, l int, x Buffer) error {
 			return e
 		}
 	}
-	if err := r.launch(r.fSw, r.actCfg(glueQuantThreads, glueQuantThreads*4, ffnI), Arg(r.gO), Arg(r.uO), gpu.ArgValue(int32(0)), gpu.ArgValue(int32(0)), gpu.ArgValue(int32(ffnI)),
+	if Ly.d.native {
+		if err := r.launch(r.fGluF32, g1cfg(ffnI, 256), Arg(r.gO), Arg(r.uO), gpu.ArgValue(int32(0)), gpu.ArgValue(int32(0)),
+			gpu.ArgValue(int32(ffnI)), gpu.ArgValue(int32(fw.FFN.Act)), Arg(r.dF)); err != nil {
+			return err
+		}
+	} else if err := r.launch(r.fSw, r.actCfg(glueQuantThreads, glueQuantThreads*4, ffnI), Arg(r.gO), Arg(r.uO), gpu.ArgValue(int32(0)), gpu.ArgValue(int32(0)), gpu.ArgValue(int32(ffnI)),
 		gpu.ArgValue(int32(fw.FFN.Act)), Arg(r.dq), Arg(r.dSc), Arg(r.dScr)); err != nil {
 		return err
 	}
 	if fw.OutMode != program.OutFusedResidual {
-		if e := r.doG(Ly.d, r.dq, r.dSc, nullBias, r.dO, 0); e != nil {
+		if e := r.doGOrNative(Ly.d, r.dq, r.dSc, r.dF, false, Buffer{}, r.dO, 0); e != nil {
 			return e
 		}
 		if r.loraLayers != nil {
@@ -489,7 +536,7 @@ func (r *cudaResident) segBFFN(Ly *cudaLayer, l int, x Buffer) error {
 			return err
 		}
 	} else {
-		if e := r.doG(Ly.d, r.dq, r.dSc, nullBias, x, 1); e != nil {
+		if e := r.doGOrNative(Ly.d, r.dq, r.dSc, r.dF, false, Buffer{}, x, 1); e != nil {
 			return e
 		}
 		if r.loraLayers != nil {

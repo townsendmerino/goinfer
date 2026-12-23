@@ -130,6 +130,9 @@ func (r *cudaResident) SetAdapter(layers []adapter.ResidentAdapterLayer) error {
 	if r.floatAct && layers != nil {
 		return fmt.Errorf("cuda: compute-time LoRA reads the int8-quantized activation, and this resident decodes on f32 activations (floatAct)")
 	}
+	if r.hasNativeDense && layers != nil {
+		return fmt.Errorf("cuda: compute-time LoRA reads the int8-quantized activation, and this resident carries native low-bit dense projections on f32 activations")
+	}
 	if r.eModel && layers != nil {
 		return fmt.Errorf("cuda: compute-time LoRA is not implemented for a Gemma 4 E-model (KV-shared layers have no k/v projections to adapt, the PLE branch no hook point, and the FFN width varies by layer)")
 	}

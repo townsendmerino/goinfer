@@ -148,8 +148,8 @@ func checkNativeDenseLoad(src, backend string, stream, on bool) error {
 		return nil
 	case !strings.HasSuffix(src, ".gguf"):
 		return fmt.Errorf("decoder: NativeDense keeps a GGUF's low-bit blocks, so it needs a .gguf (got %s)", src)
-	case backend != "" && backend != "auto" && backend != "cpu" && backend != "metal":
-		return fmt.Errorf("decoder: NativeDense runs on the cpu and metal backends only (got Backend %q)", backend)
+	case backend != "" && backend != "auto" && backend != "cpu" && backend != "metal" && backend != "cuda":
+		return fmt.Errorf("decoder: NativeDense runs on the cpu, metal and cuda backends only (got Backend %q)", backend)
 	case stream:
 		return errors.New("decoder: NativeDense does not combine with StreamWeights, which pages a .giw's int8 and int4 weights")
 	}

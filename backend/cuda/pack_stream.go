@@ -16,6 +16,7 @@ import (
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/blockdraft"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
+	"github.com/townsendmerino/goinfer/internal/runtime/nativetab"
 )
 
 // A dense projection is planned while the build walks the layers and packed while it uploads. planWeight makes packWeight's accept-or-decline
@@ -75,6 +76,17 @@ func planWeight(w *linalg.WeightMat) (hostW, error) {
 		// buildState.planProj, which checks for the per-32 activations their GEMVs read. Any other caller declines here, by name.
 		return hostW{}, fmt.Errorf("cuda: a native %s weight is planned only as a projection or the head (planProj), not here", w.Kind())
 	default:
+		if kind, raw, outScale, ok := w.GGML(); ok {
+			nk, has := nativetab.Kernels[kind]
+			if !has {
+				return hostW{}, fmt.Errorf("cuda: unsupported native projection kind %q", kind)
+			}
+			rb, rbOK := linalg.GGMLRowBytes(kind, K)
+			if !rbOK || K%nk.BlockElems != 0 || N <= 0 || len(raw) != N*rb {
+				return hostW{}, fmt.Errorf("cuda: native %s tensor %dx%d with %d bytes", kind, N, K, len(raw))
+			}
+			return hostW{kind: string(kind), native: true, N: N, K: K, src: w, nBytes: len(raw), outScale: []float32{outScale}}, nil
+		}
 		return hostW{}, fmt.Errorf("cuda: unsupported projection kind %q", w.Kind())
 	}
 }
@@ -267,6 +279,9 @@ func (r *cudaResident) streamW(h hostW) cudaWQ {
 	if h.row != nil {
 		return r.streamKQuant(h)
 	}
+	if h.native {
+		return r.streamNativeDense(h)
+	}
 	w := cudaWQ{kind: h.kind, N: h.N, K: h.K, W: wbuf[uint32](r, h.nWpk)}
 	putWords := func(st *packStage, r0, wpr int) { r.recordUpload(gpu.Upload(w.W.At(r0*wpr*4), st.outW)) }
 	switch h.kind {
@@ -380,6 +395,34 @@ func (r *cudaResident) streamW(h hostW) cudaWQ {
 	default:
 		r.recordUpload(fmt.Errorf("cuda: unsupported planned kind %q", h.kind))
 	}
+	return w
+}
+
+// streamNativeDense is streamW for a single native low-bit GGUF dense projection (Options.NativeDense): it uploads the
+// file's raw block bytes verbatim via staging blocks and records the scalar outScale (folding any h.scale such as Granite's ResidMul).
+func (r *cudaResident) streamNativeDense(h hostW) cudaWQ {
+	_, raw, _, ok := h.src.GGML()
+	if !ok {
+		r.recordUpload(fmt.Errorf("cuda: native %s tensor lost its blocks between planning and upload", h.kind))
+		return cudaWQ{kind: h.kind, native: true, N: h.N, K: h.K}
+	}
+	s := float32(1)
+	if len(h.outScale) > 0 {
+		s = h.outScale[0]
+	}
+	if h.scale != 0 && h.scale != 1 {
+		s *= h.scale
+	}
+	if r.nat == nil {
+		r.recordUpload(r.loadNativeKernels())
+	}
+	w := cudaWQ{kind: h.kind, native: true, N: h.N, K: h.K, W: wbuf[uint8](r, h.nBytes), outScaleScalar: s}
+	rb := h.nBytes / max(h.N, 1)
+	r.streamBlocks(h.N, kquantStageRows(rb), func(st *packStage, r0, rows int) {
+		b := st.bytes(rows * rb)
+		copy(b, raw[r0*rb:(r0+rows)*rb])
+		st.outB = b
+	}, func(st *packStage, r0, rows int) { r.recordUpload(gpu.Upload(w.W.At(r0*rb), st.outB)) })
 	return w
 }
 

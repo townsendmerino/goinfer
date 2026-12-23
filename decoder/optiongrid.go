@@ -176,10 +176,10 @@ var ogGrid = map[string]map[ogPath]ogCell{
 		pathCPUBatchDecode:   ogTestedBy("TestNativeDense_batchedPaths"),
 		pathSpecVerify:       ogTestedBy("TestNativeDense_batchedPaths"),
 		pathSessionLifecycle: ogNACell("a weight format; the session's cache does not depend on it"),
-		// Metal runs all twelve native low-bit dense kinds on its f32-activation q4k lane;
-		// CUDA and WebGPU refuse NativeDense at load (checkNativeDenseLoad, TestNativeDense_refusals).
-		pathResidentDecode:  ogWithCUDA(ogTestedBy("TestNativeDense_metalEndToEnd"), ogValueCell{"true", ogDeclinedAt("checkNativeDenseLoad", "TestNativeDense_refusals")}),
-		pathResidentPrefill: ogWithCUDA(ogTestedBy("TestNativeDense_metalEndToEnd"), ogValueCell{"true", ogDeclinedAt("checkNativeDenseLoad", "TestNativeDense_refusals")}),
+		// Metal and CUDA run all twelve native low-bit dense kinds on f32 activations (CUDA sequentially for prefill);
+		// WebGPU refuses NativeDense at load (checkNativeDenseLoad, TestNativeDense_refusals).
+		pathResidentDecode:  ogWithCUDA(ogTestedBy("TestNativeDense_metalEndToEnd"), ogValueCell{"true", ogTestedBy("TestNativeDense_cudaEndToEnd")}),
+		pathResidentPrefill: ogWithCUDA(ogTestedBy("TestNativeDense_metalEndToEnd"), ogValueCell{"true", ogTestedBy("TestNativeDense_cudaEndToEnd")}),
 	},
 	"ActQuantGroup": ogFill(map[ogPath]ogCell{
 		pathCPUDecode: ogTestedBy("TestActQuantGroup_perModel"),
