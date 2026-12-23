@@ -44,7 +44,7 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 | `MoECacheSlots` | n/a | n/a | n/a | tested: `TestMoECacheExperts_bitExactMetal` | tested: `TestMoECacheExperts_bitExactMetal` | tested: `TestMoECacheExperts_specAndSessionMetal` | tested: `TestMoECacheExperts_specAndSessionMetal` |
 | `MoEExpertsUnpinned` | n/a | n/a | n/a | tested: `TestMoEExpertsUnpinned_identityAndPricing` | tested: `TestMoEExpertsUnpinned_identityAndPricing` | tested: `TestMoEExpertsUnpinned_identityAndPricing` | n/a |
 | `MoEPager` | tested: `TestOptionPath_moePaging` | tested: `TestOptionPath_moePaging` | declined at `cpuBatchModelEligible` (`TestOptionPath_moePagingDeclinesCPUBatch`) | n/a | n/a | tested: `TestOptionPath_moePaging` | n/a |
-| `NativeDense` | tested: `TestNativeDense_forwardMatchesF32` | tested: `TestNativeDense_batchedPaths` | tested: `TestNativeDense_batchedPaths` | n/a | n/a | tested: `TestNativeDense_batchedPaths` | n/a |
+| `NativeDense` | tested: `TestNativeDense_forwardMatchesF32` | tested: `TestNativeDense_batchedPaths` | tested: `TestNativeDense_batchedPaths` | tested: `TestNativeDense_metalEndToEnd`; CUDA true declined at `checkNativeDenseLoad` (`TestNativeDense_refusals`) | tested: `TestNativeDense_metalEndToEnd`; CUDA true declined at `checkNativeDenseLoad` (`TestNativeDense_refusals`) | tested: `TestNativeDense_batchedPaths` | n/a |
 | `NativeExperts` | tested: `TestNativeExperts_tinyInkling2` | tested: `TestNativeExperts_batchedPaths` | n/a | tested: `TestInkling2_metalNativeExperts`; CUDA true tested: `TestInkling2_cudaNativeExperts` | tested: `TestInkling2_metalNativeExperts`; CUDA true tested: `TestInkling2_cudaNativeExperts` | tested: `TestNativeExperts_batchedPaths` | n/a |
 | `Quant` | tested: `TestDecodeParityInt4` | tested: `TestOptionPath_cpuBatchedPrefill` | tested: `TestOptionPath_cpuBatchedDecode` | tested: `TestOptionPathMetal_quant` | tested: `TestOptionPathMetal_quant` | declined at `SpecDecodeConflict` (`TestSpecDecodeConflict_refusesStagedWebGPUInt4`) | tested: `TestOptionPath_sessionSnapshot` |
 | `ResidentContext` | n/a | n/a | n/a | tested: `TestOptionPathMetal_neutralOptions` | tested: `TestOptionPathMetal_neutralOptions` | tested: `TestOptionPathMetal_neutralOptions` | tested: `TestOptionPathMetal_neutralOptions` |
@@ -109,7 +109,6 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 - `MoEExpertsUnpinned`: it changes only where expert slots upload from; a session's prefix, KV and snapshot hold no expert bytes
 - `MoEPager`: the CPU expert pager's backing mode
 - `MoEPager`: pages weights, not the session's cache
-- `NativeDense`: CPU only: Load refuses it with a GPU backend (CheckNativeLoad)
 - `NativeDense`: a weight format; the session's cache does not depend on it
 - `NativeExperts`: it applies to MoE models, which this path does not take (TestNativeExperts_batchedPaths asserts it)
 - `NativeExperts`: a weight format; the session's cache does not depend on it
