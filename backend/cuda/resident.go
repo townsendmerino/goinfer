@@ -116,10 +116,12 @@ type cudaWQ struct {
 	// giw, set instead of srcW/srcS, is the stack read from the model's .giw mapping (fillFromGIW), or a native stack's GGUF
 	// mapping (upNativeExperts), whose members carry no scales.
 	giw *giwStack
-	// native marks a stack of GGUF native blocks (kind is the linalg kind): W holds the file's bytes, outScale the per-expert
-	// output scale by expert id, and perExpertS is 0 (native_experts.go).
-	native   bool
-	outScale Buffer
+	// native marks a GGUF native low-bit weight (kind is the linalg kind): W holds the file's bytes, outScale the
+	// per-expert output scale table for MoE stacks (perExpertS == 0), and outScaleScalar the scalar scale for a single
+	// dense projection (native_experts.go).
+	native         bool
+	outScale       Buffer
+	outScaleScalar float32
 }
 
 // giwStack is a C' expert stack's members in the model's .giw mapping: member i's canonical nibbles w[i] and f16 scales s[i]. Expert
@@ -337,9 +339,10 @@ type cudaResident struct {
 	dnetState
 	shortConvState
 	mambaState
-	ink *inkling2Resident
-	q4  *qwen4Resident
-	nat *nativeKernelSet // native_moe.ptx, loaded with the first native expert stack
+	ink            *inkling2Resident
+	q4             *qwen4Resident
+	nat            *nativeKernelSet // native_moe.ptx, loaded with the first native expert stack or dense projection
+	hasNativeDense bool             // true when any layer holds a native low-bit dense projection (xF/dF + glu_f32 allocated)
 	ckptState
 	loraBind
 	graphState
@@ -1173,6 +1176,9 @@ func (r *cudaResident) normF32Eps(x, w Buffer, eps float32) error {
 // GEMV's input activation is never x, so accumulating straight into the residual stream is
 // race-free.
 func (r *cudaResident) doG(wt cudaWQ, a Buffer, as Buffer, bias KernelArg, dst Buffer, accum int32) error {
+	if wt.native {
+		return fmt.Errorf("cuda: native dense weight %q reached quantized doG", wt.kind)
+	}
 	cfg := LaunchConfig{GridX: uint32((wt.N + 7) / 8), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1}
 	if wt.kind == "q4k" {
 		// BuildResident admits q4k only with actG32 (the per-group sums in as[K/32:] come from quantG32).

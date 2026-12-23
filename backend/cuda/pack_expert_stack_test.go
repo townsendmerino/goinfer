@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 	"unsafe"
 
@@ -305,5 +306,46 @@ func TestPlanNativeStack_allTwelveKindsAccepted(t *testing.T) {
 		if !ok || err != nil || h.kind != string(kind) {
 			t.Errorf("planNativeStack(%s) = (kind=%q, ok=%v, err=%v), want (%q, true, nil)", kind, h.kind, ok, err, kind)
 		}
+	}
+}
+
+// TestCheckNativeDensePlan_pure verifies checkNativeDensePlan accepts standard attention + gated-FFN native low-bit
+// dense layers and cleanly declines every unsupported slot without opening a CUDA device.
+func TestCheckNativeDensePlan_pure(t *testing.T) {
+	nat := hostW{kind: "nvfp4", native: true, N: 64, K: 256}
+	plain := hostW{kind: "int8", N: 64, K: 256}
+
+	hls := []hlayer{{mixer: decoder.MixerAttention, ffn: true, q: nat, k: plain, v: nat, o: nat, g: nat, u: plain, d: nat}}
+	has, err := checkNativeDensePlan(hls, plain, &cudaResident{})
+	if err != nil || !has {
+		t.Fatalf("standard attention+gated FFN: has=%v err=%v, want true, nil", has, err)
+	}
+	hlsPlain := []hlayer{{mixer: decoder.MixerAttention, ffn: true, q: plain, k: plain, v: plain, o: plain, g: plain, u: plain, d: plain}}
+	if has, err := checkNativeDensePlan(hlsPlain, plain, &cudaResident{}); err != nil || has {
+		t.Fatalf("plain model: has=%v err=%v, want false, nil", has, err)
+	}
+	for _, tc := range []struct {
+		name string
+		hls  []hlayer
+		hlm  hostW
+		r    *cudaResident
+		want string
+	}{
+		{"lm_head", hlsPlain, nat, &cudaResident{}, "lm_head"},
+		{"layerNorm", hls, plain, &cudaResident{layerNorm: true}, "LayerNorm"},
+		{"preNormBias", []hlayer{{mixer: decoder.MixerAttention, ffn: true, q: nat, g: plain, preNormBias: []float32{1}}}, plain, &cudaResident{}, "biased input norm"},
+		{"postNormBias", []hlayer{{mixer: decoder.MixerAttention, ffn: true, g: nat, u: plain, d: plain, postNormBias: []float32{1}}}, plain, &cudaResident{}, "biased input norm"},
+		{"nonGatedFFN", []hlayer{{mixer: decoder.MixerAttention, ffn: true, u: nat, d: nat}}, plain, &cudaResident{}, "non-gated FFN"},
+		{"gemma4MoE", []hlayer{{mixer: decoder.MixerAttention, ffn: true, g4moe: true, g: nat, u: nat, d: nat}}, plain, &cudaResident{}, "Gemma 4"},
+		{"deltanet", []hlayer{{mixer: decoder.MixerDeltaNet, dnQKV: nat}}, plain, &cudaResident{}, "dn_qkv"},
+		{"mla", []hlayer{{mixer: decoder.MixerMLA, mlaQA: nat}}, plain, &cudaResident{}, "mla_qa"},
+		{"ple", []hlayer{{mixer: decoder.MixerAttention, pleGate: nat}}, plain, &cudaResident{}, "ple_gate"},
+		{"sharedExpert", []hlayer{{mixer: decoder.MixerAttention, shGU: nat}}, plain, &cudaResident{}, "shared_gu"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := checkNativeDensePlan(tc.hls, tc.hlm, tc.r); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("checkNativeDensePlan(%s) = %v, want error naming %q", tc.name, err, tc.want)
+			}
+		})
 	}
 }

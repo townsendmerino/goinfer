@@ -1,0 +1,1 @@
+- CUDA now supports `--native-dense` (`Options.NativeDense`) across all twelve native low-bit GGUF formats (`Q2_0`, `MXFP4`, `NVFP4` with scalar `.scale`, `IQ1_S`, `IQ1_M`, `IQ2_XXS`, `IQ2_XS`, `IQ2_S`, `IQ3_XXS`, `IQ3_S`, `IQ4_NL`, `IQ4_XS`), including mixed native + quantized layers under `--quant int8int8`, `int4`, and `q4k`.

@@ -114,8 +114,8 @@ const moeCPUMissesHelp = "with -moe-cache-experts on CUDA: compute the experts t
 
 const nativeDenseHelp = "keep a GGUF's dense attention and MLP tensors stored as Q2_0, MXFP4, NVFP4, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, " +
 	"IQ3_XXS, IQ3_S, IQ4_NL or IQ4_XS as the file's own blocks, mapped in place, instead of re-quantizing them to --quant: less memory and the file's exact weights. " +
-	"CPU and Metal run all twelve kinds natively (including NVFP4 scalar .scale companions). " +
-	"Read from the .gguf itself; CUDA, WebGPU and files with no such tensor are refused."
+	"CPU, Metal and CUDA run all twelve kinds natively (including NVFP4 scalar .scale companions). " +
+	"Read from the .gguf itself; WebGPU and files with no such tensor are refused."
 
 const nativeExpertsHelp = "keep a GGUF's low-bit MoE expert tensors (Q2_0, MXFP4, NVFP4, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, " +
 	"IQ3_S, IQ4_NL, IQ4_XS) as the file's own blocks instead of re-quantizing them to --quant. Default: on, for an Inkling 2 GGUF that carries " +

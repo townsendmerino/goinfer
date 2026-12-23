@@ -118,9 +118,9 @@ type Options struct {
 	// otherwise (NativeExpertsFor).
 	NativeExpertsDefault bool
 	// NativeDense keeps a GGUF's dense layer projections (Q2_0, MXFP4, NVFP4, IQ1_S/M, IQ2_XXS/XS/S, IQ3_XXS/S, IQ4_NL/XS)
-	// as the file's own blocks, aliasing its mapping, while other tensors load at Quant. CPU and Metal run all twelve kinds
-	// natively (Metal via its q4k lane, including NVFP4 scalar .scale companions). Read from the .gguf itself (never its
-	// sidecar); Load refuses CUDA/WebGPU or a file in which this keeps no tensor.
+	// as the file's own blocks, aliasing its mapping, while other tensors load at Quant. CPU, Metal and CUDA run all twelve
+	// kinds natively (including NVFP4 scalar .scale companions). Read from the .gguf itself (never its sidecar); Load refuses
+	// WebGPU or a file in which this keeps no tensor.
 	NativeDense bool
 	// ResidentContext requests a GPU-resident KV capacity in positions. 0 (default) keeps the
 	// backend's built-in default, so nobody who did not ask allocates deep-KV VRAM. When set, the

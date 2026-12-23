@@ -296,8 +296,7 @@ func TestNativeDense_refusals(t *testing.T) {
 		opts       Options
 		want       string
 	}{
-		{"webgpu", path, Options{Backend: "webgpu"}, "cpu and metal"},
-		{"cuda", path, Options{Backend: "cuda"}, "cpu and metal"},
+		{"webgpu", path, Options{Backend: "webgpu"}, "cpu, metal and cuda"},
 		{"stream", path, Options{Backend: "cpu", StreamWeights: true}, "StreamWeights"},
 		{"no such tensor", q4kGGUF(t, t.TempDir(), 1), Options{Backend: "cpu"}, "no dense projection"},
 		{"giw", filepath.Join(t.TempDir(), "absent.giw"), Options{}, "needs a .gguf"},
