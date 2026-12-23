@@ -1,5 +1,7 @@
 # Metal short prompts on the q4k and int8 lanes: fidelity check, registered 2026-12-23
 
+<!-- citations-at: 454403a73 -->
+
 **Not edited after any graded result.** Results go in a section of their own at the end.
 
 **Question.** May the batched prefill pass take whole prompts of 16 to 31 tokens on the `q4k` and `int8int8` lanes? Today they run on
@@ -67,3 +69,11 @@ says 80 prompts cannot resolve a 10% margin on this lane and model (over 400 wou
 0.865 (bound 1.086), a pass. The int8 result does not depend on the reference. The q4k one does, which fits a ratio of two very small errors.
 
 **Not covered:** int4mix, any model other than Qwen2.5-Coder, and prompts under 16 tokens.
+
+**How to repeat it.** `TestShortPromptFidelity` (`backend/metal/prefill_gate_ref_test.go`) reads references that
+`TestPrefillGateReference` (`decoder/prefill_ref_gen_test.go`) writes for prompt sets a and b at `GOINFER_CPU_REF_KS=16,20,24,28`: model `Q05` for
+the 0.5B, and model `D7` with `GOINFER_CPU_MODEL_D7` naming the 1.5B for the int8-weight form, under a separate `HOME` so they are never read
+as the 7B's.
+
+**Decision, 2026-12-23: native int8 takes the pass from 16 tokens, and q4k and int4mix keep 32,** because int8 passed on both models and
+q4k did not.

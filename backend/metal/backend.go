@@ -693,10 +693,10 @@ const metalFastPrefillFloor = 16
 // (docs/code-notes/metal.md#metalStepPrefillCeiling).
 const metalStepPrefillCeiling = 24
 
-// metalStepPrefillCeilingW8Q4K is that bound on the q4k, int8 and int4mix lanes. The pass is faster than their step below it too, but its
-// fidelity gate at 16 to 64 tokens ran on int4 only; lowering this needs that gate on the lane
-// (docs/code-notes/metal.md#metalStepPrefillCeiling).
-const metalStepPrefillCeilingW8Q4K = 32
+// metalStepPrefillCeilingQ4KMix is that bound on the q4k and int4mix lanes. The pass is faster than their step below it too, but no fidelity
+// gate has passed there (q4k missed it, int4mix has not run it); lowering this needs that gate on the lane. Native int8 has no bound of its
+// own: its pass is graded and faster from metalFastPrefillFloor (docs/code-notes/metal.md#metalStepPrefillCeiling).
+const metalStepPrefillCeilingQ4KMix = 32
 
 // metalFastPrefillEnabled reports whether the batched f16-MMA prefill is selected. Default on above metalFastPrefillFloor
 // (TestPrefillGateVsReference, docs/measurements/metal-prefill-floor-2026-09-20.md); GOINFER_METAL_FAST_PREFILL=0/false/off or

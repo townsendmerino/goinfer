@@ -182,3 +182,91 @@ func TestPrefillLast_stepRouteNoHead(t *testing.T) {
 		t.Logf("%d tokens: %d head-less pieces; logits and K/V bit-identical to every head run", n, noHead[1])
 	}
 }
+
+// TestStepPrefillBound_byLane: the length from which a prompt takes the batched pass, on each lane with the step: the pass's
+// floor on native int8, 24 on int4, 32 on q4k and int4mix. A model with MoE blocks takes the floor on every lane.
+func TestStepPrefillBound_byLane(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		r    *resident
+		want int
+	}{
+		{"int4", &resident{}, 24},
+		{"int8", &resident{w8: true}, 16},
+		{"q4k", &resident{q4kLane: true}, 32},
+		{"int4mix", &resident{w8Attn: true}, 32},
+		{"MoE q4k", &resident{q4kLane: true, moe: &moeResident{}}, 16},
+	} {
+		a := &metalResident{r: c.r}
+		if got := a.stepPrefillBound(metalFastPrefillFloor); got != c.want {
+			t.Errorf("%s: the step keeps prompts under %d tokens, want %d", c.name, got, c.want)
+		}
+		if got := a.stepPrefillBound(48); got != 48 {
+			t.Errorf("%s: with the floor raised to 48 the bound is %d", c.name, got)
+		}
+	}
+}
+
+// TestPrefillLast_int8TakesThePassFromTheFloor: on a native int8 resident with the step, a prompt under the floor runs on the step
+// and one of 16 tokens or more on the batched pass, whole or as the short tail of a cached prefix. Both routes' logits are
+// computed directly and must differ, or the comparison would show nothing. A repeat that prefills only a prompt's last 1, 2 or 7
+// tokens gives the first run's logits bit for bit.
+func TestPrefillLast_int8TakesThePassFromTheFloor(t *testing.T) {
+	prevQ, prevN := mc3TestQuant, nativeInt8
+	mc3TestQuant, nativeInt8 = "int8int8", true
+	defer func() { mc3TestQuant, nativeInt8 = prevQ, prevN }()
+	a := mc3PrefillResident(t, 2, 1024)
+	r := a.r
+	if !r.w8 || !r.prefillOK || !a.stepPrefill() {
+		t.Fatalf("native int8 %v, pass %v, step %v: not a resident with both routes", r.w8, r.prefillOK, a.stepPrefill())
+	}
+	if got := a.PrefillKernelFloor(); got != metalFastPrefillFloor {
+		t.Errorf("PrefillKernelFloor = %d, want %d", got, metalFastPrefillFloor)
+	}
+	r.ensurePrefill()
+	same := func(x, y []float32) bool {
+		return slices.EqualFunc(x, y, func(p, q float32) bool { return math.Float32bits(p) == math.Float32bits(q) })
+	}
+	for _, c := range []struct {
+		start, n int
+		pass     bool
+	}{{0, 8, false}, {0, 15, false}, {0, 16, true}, {0, 17, true}, {0, 23, true}, {0, 31, true}, {14, 3, true}, {0, 32, true}} {
+		embs := make([][]float32, c.start+c.n)
+		for i := range embs {
+			embs[i] = mc3Emb(r, 7919*(i+1)%20000)
+		}
+		run := func(f func(tail [][]float32) ([]float32, error)) []float32 {
+			for i := range c.start {
+				r.ForwardEmb(embs[i], i)
+			}
+			lg, err := f(embs[c.start:])
+			if err != nil {
+				t.Fatalf("start %d, %d tokens: %v", c.start, c.n, err)
+			}
+			return slices.Clone(lg)
+		}
+		step := run(func(tail [][]float32) ([]float32, error) { return a.prefillByStep(context.Background(), tail, c.start) })
+		pass := run(func(tail [][]float32) ([]float32, error) { return r.PrefillLast(tail, c.start), nil })
+		got := run(func(tail [][]float32) ([]float32, error) { return a.PrefillLast(context.Background(), tail, c.start) })
+		if same(step, pass) {
+			t.Fatalf("start %d, %d tokens: the two routes agree in every bit, so the route cannot be told", c.start, c.n)
+		}
+		if want := map[bool][]float32{false: step, true: pass}[c.pass]; !same(got, want) {
+			t.Errorf("start %d, %d tokens: PrefillLast did not take the route wanted (pass %v); it matches the step %v, the pass %v",
+				c.start, c.n, c.pass, same(got, step), same(got, pass))
+		}
+		if !c.pass || c.start > 0 {
+			continue
+		}
+		for _, tail := range []int{1, 2, 7} { // a repeated prompt offers only its last tokens, over the K/V the pass left
+			from := c.n - tail
+			lg, err := a.PrefillLast(context.Background(), embs[from:], from)
+			if err != nil {
+				t.Fatalf("%d tokens, tail %d: %v", c.n, tail, err)
+			}
+			if !same(lg, pass) {
+				t.Errorf("%d tokens, tail %d: a repeated prompt's logits differ from the first run's", c.n, tail)
+			}
+		}
+	}
+}
