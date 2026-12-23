@@ -1984,9 +1984,8 @@ faster. At 24 tokens it won 10 of 10 pairs on the W4F16 lane, the default, and l
 The step pays for whole pieces of 8 rows and the pass for whole tiles of 16 or 32, so the ratio moves in stairs: the pass wins at exactly
 16 tokens and loses again from 17. One bound at 24 keeps the exact path for the lengths in between.
 
-The q4k, int8 and int4mix lanes keep 32 (`metalStepPrefillCeilingW8Q4K`). Their step costs more, so the pass is well ahead at every length
-from 17, but the pass's fidelity gate at 16 to 64 tokens ran on int4 only. Same machine, day and method, 10 of 10 pairs in every cell;
-int4mix was not timed.
+On the q4k and int8 lanes the step costs more, so the pass is well ahead at every length from 17. Same machine, day and method, 10 of 10
+pairs in every cell; int4mix was not timed.
 
 | tokens | 0.5B, q4k | 1.5B, q4k | 0.5B, int8 | 1.5B, int8 |
 |---|---|---|---|---|
@@ -1995,6 +1994,18 @@ int4mix was not timed.
 | 24 | 2.56 | 3.48 | 2.51 | 2.88 |
 | 28 | 2.97 | 4.11 | 2.99 | 3.41 |
 | 31 | 3.27 | 4.51 | 3.23 | 3.71 |
+
+At exactly 16 tokens, the floor, the native int8 step takes 2.41 times the pass on the 0.5B and 2.90 times on the 1.5B (same method, 10 of 10
+pairs). q4k was not timed there.
+
+What decides those lanes is fidelity, checked on both models at 16 to 28 tokens
+(`docs/measurements/metal-short-prompt-q4k-int8-PREREGISTERED.md`):
+
+- **Native int8 has no bound of its own:** the pass takes every prompt from the floor. It passed on both models, and it is closer to the
+  f32-activation reference than the step (KL ratio 0.33 on the 0.5B, 0.57 on the 1.5B), because the step quantizes activations to int8 and
+  the pass keeps them in f16.
+- **q4k keeps 32** (`metalStepPrefillCeilingQ4KMix`): it passed on the 1.5B and missed the KL margin on the 0.5B.
+- **int4mix keeps 32**: it was not checked.
 
 ## metalFastPrefillEnabled
 

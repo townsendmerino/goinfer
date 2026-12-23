@@ -153,7 +153,7 @@
             "GOINFER_METAL_FAST_PREFILL"
           ],
           "cells": [
-            "Toggle Metal's f16-MMA batched prefill. Default ON above 64 tokens since the §3.2 gate passed at that depth (R3, 2026-09-20; `docs/measurements/metal-prefill-floor-2026-09-20.md`). `=0`/`false`/`off` forces the sequential path everywhere; `=1`/`true`/`on` forces it on (including below the floor). Server flag: `--exact-prefill` sets this to `0`."
+            "Toggle Metal's f16-MMA batched prefill. Default ON from 16 prompt tokens, the lowest length its fidelity gate passed at; a model with the batched step keeps exact decode rows up to 24 tokens on int4 and 32 on `q4k` and int4mix (`docs/code-notes/metal.md`, `metalStepPrefillCeiling`). `=0`/`false`/`off` forces the sequential path everywhere; `=1`/`true`/`on` forces it on (including below the floor). Server flag: `--exact-prefill` sets this to `0`."
           ]
         },
         {
