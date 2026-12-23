@@ -1995,6 +1995,9 @@ pairs in every cell; int4mix was not timed.
 | 28 | 2.97 | 4.11 | 2.99 | 3.41 |
 | 31 | 3.27 | 4.51 | 3.23 | 3.71 |
 
+At exactly 16 tokens, the floor, the native int8 step takes 2.41 times the pass on the 0.5B and 2.90 times on the 1.5B (same method, 10 of 10
+pairs). q4k was not timed there.
+
 What decides those lanes is fidelity, checked on both models at 16 to 28 tokens
 (`docs/measurements/metal-short-prompt-q4k-int8-PREREGISTERED.md`):
 
