@@ -1533,6 +1533,28 @@ qwen3-4b (2560,9728) 79.6 -> 76.2 (16); qwen3-1.7b (2048,6144) 46.3 -> 40.3 (16)
 phi3-mini (3072,8192) 79.1 -> 75.7 (16). Not in the table (no gain): 1.5B (1536,8960), 0.5B (896,4864).
 ```
 
+## g32FusedBlocksPerSM
+
+One decoded token, prefill excluded, against the kernels before: `rowQ4K` unpacks both groups' scales and minimums at once, the fused
+kernels take two blocks a SM, and `gemv_q4k_g32` and `gemv_q6k_g32` at most four. Median of interleaved pairs, all won, logits
+bit-equal over 16 tokens. RTX 2070 SUPER (8 GB, 40 SMs), driver 620.70.06, 2026-12-22, in process, greedy, `q4k`, local NVMe.
+
+| model | depth | before | after | speedup | pairs |
+|---|---|---|---|---|---|
+| Qwen2.5-Coder-1.5B q4_k_m | 128 | 4.342 ms | 3.663 ms | 1.18x | 10 |
+| | 512 | 4.896 ms | 4.216 ms | 1.16x | 10 |
+| | 3,900 | 5.038 ms | 4.376 ms | 1.15x | 10 |
+| Phi-3-mini-4k q4 | 128 | 7.374 ms | 7.219 ms | 1.02x | 10 |
+| | 3,900 | 11.384 ms | 11.238 ms | 1.01x | 10 |
+| Qwen2.5-Coder-0.5B q4_k_m | 128 | 2.465 ms | 2.300 ms | 1.07x | 10 |
+| | 3,900 | 3.004 ms | 2.833 ms | 1.06x | 10 |
+| Qwen2.5-Coder-7B q4_k_m | 128 | 12.143 ms | 12.111 ms | 1.00x | 6 |
+
+The picks, 1.5B at depth 128 (six pairs) and Phi-3 (four): three blocks a SM for the fused kernels give 1.11x on the 1.5B; three
+instead of four for the GEMVs, 1.195x and 1.017x; a full grid for `Q4_K` rows wider than 2,048, 1.175x and 1.027x. Holding a
+one-pass row's activations in registers across a warp's rows gained 0.4% in `gemv_q4k_g32` and nothing in the fused kernels, and
+in one kernel with the wide-row path it made Phi-3 0.98x, so no kernel does it.
+
 ## waveRowsPerWarpFor
 
 Moved from `backend/cuda/fused_qkv_rows.go` (the comment above `waveRowsPerWarpFor`) on 2026-10-09.

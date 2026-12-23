@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"slices"
 	"testing"
 
 	gc "github.com/eitamring/gocudrv/cuda"
@@ -440,6 +441,50 @@ func TestActGroupKernels_gemvQ4K(t *testing.T) {
 		}
 		if e := math.Sqrt(num / den); e > 1e-5 || math.IsNaN(e) {
 			t.Errorf("sat=%v gemv_q4k_g32: rel err %.3g vs host sum", sat, e)
+		}
+	}
+}
+
+// TestActGroupKernels_walkedGrid: gemv_q4k_g32 and gemv_q6k_g32 give the same bits at every grid, from one block whose warps walk all the
+// rows to a block for every 8.
+func TestActGroupKernels_walkedGrid(t *testing.T) {
+	ctx, _, launch := actGroupHarness(t)
+	rng := rand.New(rand.NewSource(31))
+	const N = 107 // leaves a partial block of rows
+	for _, nSB := range []int{1, 3, 6, 8, 12} {
+		K := 256 * nSB
+		aC, aS := quantG32Go(outlierVec(rng, K))
+		aBuf := append(slices.Clone(aS), make([]float32, K/32)...)
+		for g := range K / 32 {
+			var s int32
+			for _, c := range aC[32*g : 32*g+32] {
+				s += int32(c)
+			}
+			aBuf[K/32+g] = aS[g] * float32(s)
+		}
+		bias, dst0 := make([]float32, N), make([]float32, N)
+		for i := range bias {
+			bias[i], dst0[i] = float32(rng.NormFloat64()), float32(rng.NormFloat64())
+		}
+		da, das, db := upload(t, ctx, packActI8(aC)), upload(t, ctx, aBuf), upload(t, ctx, bias)
+		q4 := gc.Arg(upload(t, ctx, ksA1Words(q4kHostRows(rng, N, K, false))))
+		q6 := gc.Arg(upload(t, ctx, kso1cPlanes(ksA1Blocks(rng, "q6k", N, K))))
+		for kernel, w := range map[string]gc.KernelArg{"gemv_q4k_g32": q4, "gemv_q6k_g32": q6} {
+			var want []float32
+			for _, grid := range []int{(N + 7) / 8, 5, 1} {
+				dd := upload(t, ctx, dst0)
+				launch(kernel, gc.LaunchConfig{GridX: uint32(grid), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1}, w, gc.Arg(da), gc.Arg(das), gc.Arg(db),
+					gc.ArgValue(int32(N)), gc.ArgValue(int32(nSB)), gc.Arg(dd), gc.ArgValue(int32(1)))
+				got := download(t, dd, N)
+				if want == nil {
+					want = got
+				}
+				for n := range N {
+					if math.Float32bits(got[n]) != math.Float32bits(want[n]) || got[n] == dst0[n] {
+						t.Fatalf("%s nSB=%d grid %d row %d: %v, full grid %v (dst was %v)", kernel, nSB, grid, n, got[n], want[n], dst0[n])
+					}
+				}
+			}
 		}
 	}
 }
