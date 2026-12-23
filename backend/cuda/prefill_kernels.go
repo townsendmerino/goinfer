@@ -448,6 +448,15 @@ func (r *cudaResident) bGemvRows(wt cudaWQ, a, as Buffer, bias KernelArg, dst Bu
 			gpu.ArgValue(int32(wt.N)), gpu.ArgValue(int32(wt.K/8)), gpu.ArgValue(int32(wt.K/32)),
 			gpu.ArgValue(int32(M)), Arg(dst), gpu.ArgValue(accum))
 	case "int8":
+		if M >= gemmMMAMinRows && wt.K%32 == 0 && r.bW8Gemm != (Pipeline{}) {
+			// Bit-identical to bW8, so every pass may take it, forceExactKernels or not.
+			gx, gy := launchgeom.GemmW8Grid(wt.N, M)
+			cfg := LaunchConfig{GridX: gx, GridY: gy, GridZ: 1, BlockX: launchgeom.GemmW8Threads, BlockY: 1, BlockZ: 1, SharedMemBytes: launchgeom.GemmW8Shmem()}
+			r.exactGemmLaunches++
+			return r.launch(r.bW8Gemm, cfg, Arg(wt.W), Arg(a), Arg(wt.ws), Arg(as), bias,
+				gpu.ArgValue(int32(wt.N)), gpu.ArgValue(int32(wt.K/4)), gpu.ArgValue(int32(M)),
+				Arg(dst), gpu.ArgValue(accum))
+		}
 		// Batched W8A8: one warp per output row (8 warps per block), the layout of doG's int8 GEMV (wt.ws = per-row f32 scale,
 		// K/4 int words).
 		cfg := LaunchConfig{GridX: uint32((wt.N + 7) / 8), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1}
@@ -522,15 +531,19 @@ func (r *cudaResident) gemmG32MMALoaded() bool {
 	return r.bQ4KMMA != (Pipeline{}) || r.bQ5KMMA != (Pipeline{}) || r.bQ6KMMA != (Pipeline{})
 }
 
-// bGemvRowsG32 is bGemvRows under per-32 activations: gemm_g32_mma.cu's tensor-core MMA when useGemmG32MMA selects it,
-// else prefill_g32.cu's exact rows GEMV for the weight's kind (bit for bit its decode kernel's). a and as hold M
-// activation rows of K/4 ints and actScaleLen(K) floats.
+// gemmG32ExactMinRows is the fewest rows a pass gives gemm_g32_exact.cu. Its tile is 32 rows at full cost, so a narrower pass runs
+// the rows GEMV sooner. Measurements: docs/code-notes/cuda.md#gemmG32ExactMinRows.
+const gemmG32ExactMinRows = 16
+
+// bGemvRowsG32 is bGemvRows under per-32 activations: gemm_g32_mma.cu's tensor-core MMA when useGemmG32MMA selects it, else, from
+// gemmG32ExactMinRows rows, gemm_g32_exact.cu's, else prefill_g32.cu's rows GEMV. The last two give the same bits, the kind's
+// decode kernel's. a and as hold M activation rows of K/4 ints and actScaleLen(K) floats.
 func (r *cudaResident) bGemvRowsG32(wt cudaWQ, a, as Buffer, bias KernelArg, dst Buffer, M int, accum int32) error {
 	nSB, n, m := gpu.ArgValue(int32(wt.K/256)), gpu.ArgValue(int32(wt.N)), gpu.ArgValue(int32(M))
 	if r.useGemmG32MMA(wt.kind, wt.K, M) {
 		gx, gy := launchgeom.GemmG32MMAGrid(wt.N, M)
 		mcfg := LaunchConfig{GridX: gx, GridY: gy, GridZ: 1,
-			BlockX: launchgeom.GemmG32MMAThreads, BlockY: 1, BlockZ: 1, SharedMemBytes: launchgeom.GemmG32MMAShmem()}
+			BlockX: launchgeom.GemmG32MMAThreads, BlockY: 1, BlockZ: 1, SharedMemBytes: launchgeom.GemmG32MMAShmem(wt.kind)}
 		args := []KernelArg{Arg(wt.W), Arg(a), Arg(as), bias, n, nSB, m, Arg(dst), gpu.ArgValue(accum)}
 		r.fastGemmLaunches++
 		switch wt.kind {
@@ -540,6 +553,21 @@ func (r *cudaResident) bGemvRowsG32(wt cudaWQ, a, as Buffer, bias KernelArg, dst
 			return r.launch(r.bQ5KMMA, mcfg, args...)
 		case "q6k":
 			return r.launch(r.bQ6KMMA, mcfg, args...)
+		}
+	}
+	if M >= gemmG32ExactMinRows && wt.kind != "int8" && r.bQ4KExact != (Pipeline{}) {
+		gx, gy := launchgeom.GemmG32ExactGrid(wt.N, M)
+		xcfg := LaunchConfig{GridX: gx, GridY: gy, GridZ: 1,
+			BlockX: launchgeom.GemmG32ExactThreads, BlockY: 1, BlockZ: 1, SharedMemBytes: launchgeom.GemmG32ExactShmem()}
+		args := []KernelArg{Arg(wt.W), Arg(a), Arg(as), bias, n, nSB, m, Arg(dst), gpu.ArgValue(accum)}
+		r.exactGemmLaunches++
+		switch wt.kind {
+		case "q4k":
+			return r.launch(r.bQ4KExact, xcfg, args...)
+		case "q5k":
+			return r.launch(r.bQ5KExact, xcfg, args...)
+		case "q6k":
+			return r.launch(r.bQ6KExact, xcfg, args...)
 		}
 	}
 	cfg := LaunchConfig{GridX: uint32(launchgeom.PrefillG32RowsGridX(wt.N)), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1}

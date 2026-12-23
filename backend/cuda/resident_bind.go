@@ -201,6 +201,15 @@ func (s *buildState) bindPrefillKernels(r *cudaResident, bv decoder.BackendModel
 			} else {
 				ok = false
 			}
+			// gemm_w8a8_mma equals it bit for bit; a device that cannot load it keeps bW8.
+			if gmod, e := r.dev.CompileLibrary(gemmW8PTX); e == nil {
+				loadG := func(dst *Pipeline, name string) {
+					if pl, pe := r.dev.NewComputePipeline(gmod, name); pe == nil {
+						*dst = pl
+					}
+				}
+				loadG(&r.bW8Gemm, "gemm_w8a8_mma")
+			}
 			load(&r.bRms, pbmod, "rmsnorm_quant_batched")
 			load(&r.bQKN, pbmod, "qk_norm_batched")
 			load(&r.bNormF32, pbmod, "rmsnorm_f32_batched")
