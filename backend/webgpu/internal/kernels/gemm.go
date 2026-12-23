@@ -41,6 +41,8 @@ type gemmPipes struct {
 	gemvW4Layout      *wgpu.BindGroupLayout
 	w4Multi           [2]tiledPipes
 	w4MultiPin        int
+	w4DecodeRows      bool // decode runs the int4 projections GemvW4Rows rows a workgroup, through gemvW4Rows
+	gemvW4Rows        tiledPipes
 	biasRowsPipeline  *wgpu.ComputePipeline
 	biasRowsLayout    *wgpu.BindGroupLayout
 }

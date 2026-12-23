@@ -211,7 +211,20 @@ func (c *Context) ensureGEMVW4() error {
 	c.gemvW4Shader = sh
 	c.gemvW4Pipeline = pl
 	c.gemvW4Layout = c.bgl(pl)
+	if c.w4DecodeRows {
+		sh, pl, ly, err := c.mkPipeline("gemvW4A8Rows", wgsl.GemvW4A8RowsShaderWGSL)
+		if err != nil {
+			return err
+		}
+		c.gemvW4Rows = tiledPipes{sh: sh, Pl: pl, Layout: ly}
+	}
 	return nil
+}
+
+// w4DecodeRowsFor reports whether decode serves several int4 output rows a workgroup on an adapter: only where that was
+// measured faster. It gives the single-row kernel's bits everywhere, and is slower on Metal.
+func w4DecodeRowsFor(backend wgpu.BackendType, vendor uint32) bool {
+	return backend == wgpu.BackendTypeVulkan && vendor == vendorNVIDIA
 }
 
 // DecodeWeight is a resident projection matrix the DecodeRunner can GEMV —
@@ -225,7 +238,9 @@ type DecodeWeight interface {
 	wbuf() *wgpu.Buffer // packed weights (int8 or int4 nibbles)
 	sbuf() *wgpu.Buffer // scales (f32 per-row, or f16 per-group)
 	nRows() int         // output features N
-	kPad() int          // K padded (mult of 4 for int8, 32 for int4)
+	// decode is the kernel a decode step runs these weights through, with its grid.
+	decode(c *Context) (pl *wgpu.ComputePipeline, ly *wgpu.BindGroupLayout, gx, gy uint32)
+	kPad() int // K padded (mult of 4 for int8, 32 for int4)
 }
 
 func (rm *ResidentW8A8) gPipe(c *Context) *wgpu.ComputePipeline   { return c.gemvPipeline }
@@ -241,3 +256,17 @@ func (rm *ResidentW4A8) wbuf() *wgpu.Buffer                       { return rm.bq
 func (rm *ResidentW4A8) sbuf() *wgpu.Buffer                       { return rm.bScales }
 func (rm *ResidentW4A8) nRows() int                               { return rm.rows }
 func (rm *ResidentW4A8) kPad() int                                { return rm.kp }
+
+func (rm *ResidentW8A8) decode(c *Context) (*wgpu.ComputePipeline, *wgpu.BindGroupLayout, uint32, uint32) {
+	gx, gy := GemvGrid(rm.rows)
+	return c.gemvPipeline, c.gemvLayout, gx, gy
+}
+
+func (rm *ResidentW4A8) decode(c *Context) (*wgpu.ComputePipeline, *wgpu.BindGroupLayout, uint32, uint32) {
+	if c.gemvW4Rows.Pl != nil {
+		gx, gy := GemvGrid((rm.rows + wgsl.GemvW4Rows - 1) / wgsl.GemvW4Rows)
+		return c.gemvW4Rows.Pl, c.gemvW4Rows.Layout, gx, gy
+	}
+	gx, gy := GemvGrid(rm.rows)
+	return c.gemvW4Pipeline, c.gemvW4Layout, gx, gy
+}

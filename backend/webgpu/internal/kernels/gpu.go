@@ -201,6 +201,7 @@ func New() (*Context, error) {
 		gemmPipes:   gemmPipes{gemmTile: gemmTileDefault()},
 	}
 	c.bareLoops = bareLoopsFor(c.info.BackendType, c.info.VendorId)
+	c.w4DecodeRows = w4DecodeRowsFor(c.info.BackendType, c.info.VendorId)
 	return c, nil
 }
 

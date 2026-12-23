@@ -414,31 +414,32 @@ func (b *decodeRunnerBuild) quant(in *wgpu.Buffer, K int) (*wgpu.Buffer, *wgpu.B
 	return q, s
 }
 
-func (b *decodeRunnerBuild) gemvPipe(w DecodeWeight, bias bool) (*wgpu.ComputePipeline, *wgpu.BindGroupLayout) {
+// gemvPipe is the kernel a projection runs through, with its workgroup grid.
+func (b *decodeRunnerBuild) gemvPipe(w DecodeWeight, bias bool) (pl *wgpu.ComputePipeline, ly *wgpu.BindGroupLayout, gx, gy uint32) {
+	gx, gy = GemvGrid(w.nRows())
 	if !b.m.ActG32 {
 		if bias {
-			return b.c.gemvBiasPipeline, b.c.gemvBiasLayout
+			return b.c.gemvBiasPipeline, b.c.gemvBiasLayout, gx, gy
 		}
-		return w.gPipe(b.c), w.gLayout(b.c)
+		return w.decode(b.c)
 	}
 	if _, ok := w.(*ResidentW8A8); !ok || w.kPad()%32 != 0 {
 		if b.buildErr == nil {
 			b.buildErr = fmt.Errorf("gpu: newDecodeRunner: per-32 activations need int8 weights over whole 32-wide groups (a %d-wide %T)", w.kPad(), w)
 		}
-		return nil, nil
+		return nil, nil, 0, 0
 	}
 	if bias {
-		return b.c.actG32.gemvBias.pl, b.c.actG32.gemvBias.ly
+		return b.c.actG32.gemvBias.pl, b.c.actG32.gemvBias.ly, gx, gy
 	}
-	return b.c.actG32.gemv.pl, b.c.actG32.gemv.ly
+	return b.c.actG32.gemv.pl, b.c.actG32.gemv.ly, gx, gy
 }
 
 func (b *decodeRunnerBuild) gemv(aq, as *wgpu.Buffer, w DecodeWeight) *wgpu.Buffer {
 	defer b.inRole("gemv")()
 	out := b.storF(w.nRows())
 	p := b.uni([]uint32{1, uint32(w.kPad()), uint32(w.nRows()), 0})
-	gx, gy := GemvGrid(w.nRows())
-	pl, ly := b.gemvPipe(w, false)
+	pl, ly, gx, gy := b.gemvPipe(w, false)
 	b.add(pl, b.bind(ly, aq, w.wbuf(), as, w.sbuf(), out, p), gx, gy)
 	return out
 }
@@ -446,8 +447,7 @@ func (b *decodeRunnerBuild) gemv(aq, as *wgpu.Buffer, w DecodeWeight) *wgpu.Buff
 func (b *decodeRunnerBuild) gemvAdd(aq, as *wgpu.Buffer, w DecodeWeight, dst *wgpu.Buffer) {
 	defer b.inRole("gemvAdd")()
 	p := b.uni([]uint32{1, uint32(w.kPad()), uint32(w.nRows()), 1})
-	gx, gy := GemvGrid(w.nRows())
-	pl, ly := b.gemvPipe(w, false)
+	pl, ly, gx, gy := b.gemvPipe(w, false)
 	b.add(pl, b.bind(ly, aq, w.wbuf(), as, w.sbuf(), dst, p), gx, gy)
 }
 
@@ -455,8 +455,7 @@ func (b *decodeRunnerBuild) gemvBias(aq, as *wgpu.Buffer, w DecodeWeight, bias *
 	defer b.inRole("gemvBias")()
 	out := b.storF(w.nRows())
 	p := b.uni([]uint32{1, uint32(w.kPad()), uint32(w.nRows()), 0})
-	gx, gy := GemvGrid(w.nRows())
-	pl, ly := b.gemvPipe(w, true)
+	pl, ly, gx, gy := b.gemvPipe(w, true)
 	b.add(pl, b.bind(ly, aq, w.wbuf(), as, w.sbuf(), out, p, bias), gx, gy)
 	return out
 }

@@ -504,3 +504,51 @@ func TestBareLoops_sameBits(t *testing.T) {
 		})
 	}
 }
+
+// Decode through the several-rows int4 kernel gives the single-row kernel's logits bit for bit, and does run it: the plan
+// dispatches fewer workgroups.
+func TestW4DecodeRows_sameBits(t *testing.T) {
+	m, err := decoder.Load("../../testdata/llama-tiny", decoder.Options{Quant: "int4"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	_, _, _, _, _, _, V := m.Dims()
+	run := func(rows bool) (out [][]float32, groups int) {
+		b, err := newWebGPUBackend("w4-rows")
+		if err != nil {
+			t.Skipf("no webgpu: %v", err)
+		}
+		defer b.Close()
+		*kernels.ContextW4DecodeRows(b.ctx) = rows
+		rf, ok, err := b.BuildResident(m)
+		if err != nil || !ok {
+			t.Fatalf("BuildResident: ok %v, %v", ok, err)
+		}
+		defer rf.Close()
+		rd := rf.(*residentDecoder)
+		for _, s := range *kernels.DecodeRunnerSteps(rd.runner) {
+			groups += int(s.Gx * s.Gy)
+		}
+		for i := range 24 {
+			l, err := rd.Forward(m.EmbedResidentForTest((i*7919+13)%(V-1)), i)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, slices.Clone(l))
+		}
+		return out, groups
+	}
+	one, oneGroups := run(false)
+	four, fourGroups := run(true)
+	if fourGroups >= oneGroups {
+		t.Errorf("%d workgroups a token with several rows each, %d with one: the kernel is not in the plan", fourGroups, oneGroups)
+	}
+	for i := range one {
+		for v := range one[i] {
+			if math.Float32bits(one[i][v]) != math.Float32bits(four[i][v]) {
+				t.Fatalf("position %d, logit %d: %v with one row a workgroup, %v with several", i, v, one[i][v], four[i][v])
+			}
+		}
+	}
+}

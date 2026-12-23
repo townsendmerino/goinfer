@@ -136,6 +136,9 @@ func ContextTiledPipeline(x *Context) **wgpu.ComputePipeline { return &x.tiledPi
 // ContextBareLoops is whether newShader leaves out wgpu's loop counters; it binds the shaders compiled after it is set.
 func ContextBareLoops(x *Context) *bool { return &x.bareLoops }
 
+// ContextW4DecodeRows is whether decode runs int4 projections several rows a workgroup; set it before the resident is built.
+func ContextW4DecodeRows(x *Context) *bool { return &x.w4DecodeRows }
+
 func ContextW4MultiPin(x *Context) *int { return &x.w4MultiPin }
 
 func DecodeRunnerBaseSteps(x *DecodeRunner) *[]RunStep { return &x.baseSteps }

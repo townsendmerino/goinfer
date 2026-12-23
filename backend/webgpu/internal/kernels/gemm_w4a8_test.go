@@ -279,6 +279,65 @@ func TestW4Tiled_extremeGroups(t *testing.T) {
 	}
 }
 
+// Decode's several-rows kernel gives the single-row kernel's bits, written and added to the residual, over row counts on
+// both sides of a workgroup's share and weights with empty, single and repeated lanes. Its planted defects do not.
+func TestGemvW4Rows_matchesSingleRow(t *testing.T) {
+	c := newOrSkipHW(t)
+	t.Cleanup(func() { c.Close() })
+	c.w4DecodeRows = true
+	if err := c.ensureGEMVW4(); err != nil {
+		t.Fatal(err)
+	}
+	run := func(w *w4Case, p tiledPipes, rows int, add uint32) []float32 {
+		aq := w.storage(t, c, wgpu.ToBytes(packInt8(w.act[:w.rm.kp], 1, w.rm.kp)))
+		as := w.storage(t, c, wgpu.ToBytes(w.aScales[:1]))
+		return w4Encode(t, c, w.N, func(dst *wgpu.Buffer, uni func([]uint32) *wgpu.Buffer, bind func(*wgpu.BindGroupLayout, ...*wgpu.Buffer) *wgpu.BindGroup, disp func(*wgpu.ComputePipeline, *wgpu.BindGroup, uint32, uint32)) {
+			gx, gy := GemvGrid((w.N + rows - 1) / rows)
+			for pass := range add + 1 { // the second pass adds to the first's output
+				disp(p.Pl, bind(p.Layout, aq, w.rm.bq, as, w.rm.bScales, dst, uni([]uint32{1, uint32(w.rm.kp), uint32(w.N), pass})), gx, gy)
+			}
+		})
+	}
+	one := tiledPipes{Pl: c.gemvW4Pipeline, Layout: c.gemvW4Layout}
+	for _, sh := range []struct{ N, K int }{{1, 32}, {3, 96}, {4, 100}, {131, 100}, {256, 128}, {200, 4160}, {70, 6144}} {
+		w := newW4Case(t, c, rand.New(rand.NewSource(int64(sh.N*7+sh.K))), sh.N, sh.K, 1)
+		for _, add := range []uint32{0, 1} {
+			if why := w4Grade(run(w, one, 1, add), run(w, c.gemvW4Rows, wgsl.GemvW4Rows, add), 1, sh.N); why != "" {
+				t.Errorf("N=%d K=%d addResidual=%d: %s", sh.N, sh.K, add, why)
+			}
+		}
+	}
+	w := newW4Case(t, c, rand.New(rand.NewSource(9)), 130, 4160, 1)
+	for name, edit := range map[string][2]string{
+		"a row's weights taken from the next row": {"let s = (n0 + r) * ng + v;", "let s = (n0 + (r + 1u) % nr) * ng + v;"},
+		"the tree's halves joined out of order":   {"partial[(t + stride) * R + r]", "partial[(2u * stride - 1u - t) * R + r]"},
+		"the residual overwritten":                {"dst[n0 + t] = dst[n0 + t] + v;", "dst[n0 + t] = v;"},
+	} {
+		if strings.Count(wgsl.GemvW4A8RowsShaderWGSL, edit[0]) != 1 {
+			t.Fatalf("%s: the text to edit appears %d times", name, strings.Count(wgsl.GemvW4A8RowsShaderWGSL, edit[0]))
+		}
+		sh, pl, ly, err := c.mkPipeline("gemv-rows-defect", strings.Replace(wgsl.GemvW4A8RowsShaderWGSL, edit[0], edit[1], 1))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if w4Grade(run(w, one, 1, 1), run(w, tiledPipes{sh: sh, Pl: pl, Layout: ly}, wgsl.GemvW4Rows, 1), 1, w.N) == "" {
+			t.Errorf("%s: stayed green", name)
+		}
+	}
+}
+
+func TestW4DecodeRowsFor(t *testing.T) {
+	for _, tc := range []struct {
+		backend wgpu.BackendType
+		vendor  uint32
+		want    bool
+	}{{wgpu.BackendTypeVulkan, vendorNVIDIA, true}, {wgpu.BackendTypeVulkan, vendorIntel, false}, {wgpu.BackendTypeVulkan, 0x1002, false}, {wgpu.BackendTypeMetal, 0, false}} {
+		if got := w4DecodeRowsFor(tc.backend, tc.vendor); got != tc.want {
+			t.Errorf("%v vendor %#x: %v, want %v", tc.backend, tc.vendor, got, tc.want)
+		}
+	}
+}
+
 // Each adapter family gets the form measured fastest on it, and an adapter nobody has timed the integer dot and stack.
 func TestW4TiledFormFor(t *testing.T) {
 	stack := func(d wgsl.W4Dot) wgsl.W4TiledForm { return wgsl.W4TiledForm{Dot: d, Tree: wgsl.W4TreeStack} }
