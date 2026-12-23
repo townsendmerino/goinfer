@@ -1,0 +1,42 @@
+# WebGPU against goinfer's own CUDA and Metal, re-measured (registered 2026-12-23, before any timed run)
+
+**Question.** What share of goinfer's own CUDA and Metal speed does its WebGPU backend reach now? `docs/benchmarks.md` §B8.1
+answers for goinfer `018cbe74c` (2026-11-20/23). WebGPU's decode attention, int4 prefill and shader compilation have changed
+since, and so have CUDA and Metal; each WebGPU change was timed only against WebGPU's own older form. The figures here replace
+§B8.1's, so this is a published number and takes the full discipline.
+
+**Design: the November one, with new servers.** Cells, harness, prompts, flags, grader and void rule are those of
+[`../webgpu-baseline-2026-11/registration.md`](../webgpu-baseline-2026-11/registration.md). The harness runs from a clean tree at
+`018cbe74c`, the commit November used, so only the two server binaries differ.
+
+| | RTX 2070 SUPER, 8 GB (WebGPU over Vulkan against CUDA) | M1 Pro, 16 GB (WebGPU over Metal against Metal) |
+|---|---|---|
+| models, Q4_K_M GGUF, `-quant int4`, ctx 4096 | qwen2.5-coder 0.5B and 1.5B, qwen2.5-7b-instruct | qwen2.5-coder 0.5B and 1.5B |
+| decode | depths 128 and 2048, 8 completions × 64 tokens × 2 runs a cell | the same |
+| first token | the 1,024-token filler (1,052 tokens by `usage` in November), median of 6 unique-prefix requests a cell | the same |
+| pairs | A B B A twice: 4 pairs a cell | the same |
+| untimed | the longest context each server plans, from its banner | the same |
+
+- **Build:** both servers of a machine from goinfer `0ee39f022`, aikit v2.4.0. Greedy, seed 1.
+- **Metric:** WebGPU's share of the native speed per pair (decode: WebGPU ÷ native tok/s; first token: native ÷ WebGPU ms).
+  Median of the 4 pairs, with min–max.
+- **Valid cell:** 4 complete pairs, each arm on its resident decode path, token gate ok, no void start, no swap growth. Void: a cell
+  that starts above load 8.0 (RTX box) or 4.0 (M1 Pro) or without its fit need in free memory. A void cell re-runs in place and is
+  listed; three in a row stop the step.
+- **Stopping rule:** fixed N, no early stop, no extra pairs. No pass or fail on a share, and no default rides on it.
+- **Reading it beside November's:** two dated readings. No ratio is taken between the two sessions (`../noise-registry.md`, TE3).
+- **Changed from November's run script:** on the M1 Pro a decode step waits up to 5 minutes, not 10, for load 2.0 and then starts;
+  the void rule still decides each cell. The driver and OS versions are recorded, not pinned to November's.
+- **Runner:** [`run.sh`](run.sh), under each machine's exclusive timing lock. **Cost:** about 35 minutes on the RTX 2070 SUPER and 45 on
+  the M1 Pro in November; the two run at the same time.
+
+## Prediction (written before any run)
+
+From the in-process gains on the 1.5B (`changelog.d/`, 2026-12-22/23) laid over November's shares, with wide bands because the native
+backends changed too:
+
+| cell | 0.5B on CUDA's box | 1.5B | 7B | 0.5B on the M1 Pro | 1.5B |
+|---|---|---|---|---|---|
+| decode @128 | 0.50–0.70 | 0.55–0.75 | 0.70–0.90 | 0.28–0.40 | 0.35–0.48 |
+| decode @2048 | 0.35–0.60 | 0.45–0.75 | 0.60–0.85 | 0.25–0.45 | 0.30–0.48 |
+| first token | 0.15–0.35 | 0.20–0.38 | 0.25–0.50 | 0.12–0.28 | 0.15–0.30 |
