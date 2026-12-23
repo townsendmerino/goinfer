@@ -76,6 +76,7 @@ func (s *server) handleCreateJob(w http.ResponseWriter, r *http.Request) {
 		writeEncodeErr(w, err)
 		return
 	}
+	req.Sampling.ExtraStopIDs = lm.extraStopIDs(tm)
 	gr, err := lm.prepare(req.Sampling, ids, lm.residentPath())
 	if err != nil {
 		release()

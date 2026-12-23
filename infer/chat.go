@@ -120,11 +120,20 @@ func GenerateStruct[T any](ctx context.Context, m *Model, system string, turns [
 
 // constrained is the reply held to g, as one complete document.
 func (m *Model) constrained(ctx context.Context, g constrain.Grammar, system string, turns []chat.Turn, o Options) (string, error) {
-	stop := slices.Concat(m.stopIDs(), o.Sampling.StopIDs)
+	// The grammar governs the first token, so render thinking-off (or open Harmony's/Inkling 2's final text channel).
+	tmpl := m.template(o).ForConstrainedOutput()
+	stop := m.stopIDs()
+	if tmpl != nil {
+		for _, id := range tmpl.StopIDs(m.tok) {
+			if !slices.Contains(stop, id) {
+				stop = append(slices.Clone(stop), id)
+			}
+		}
+	}
+	stop = slices.Concat(stop, o.Sampling.StopIDs)
 	mask := constrain.NewMasker(g, m.tokenBytes(), stop).StopWhenComplete()
 	o.Sampling.LogitProcessor, o.Sampling.LogitProcessorGate = mask.Process, nil
-	// The grammar governs the first token, so render thinking-off (or open Harmony's final channel).
-	tmpl := m.template(o).ForConstrainedOutput()
+	o.Sampling.StopIDs = stop
 	var ids []int
 	r, err := m.tokens(ctx, m.generator(), tmpl, system, turns, o, func(id int) (bool, error) {
 		ids = append(ids, id)
