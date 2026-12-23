@@ -47,6 +47,11 @@ transcode). gemma4 was the last family to get there (2026-09-24,
 A transcode from a safetensors directory (`prequant` given an HF directory) streams layer by layer too
 (`docs/completed/task-prequant-dir-streaming-2026-10.md`).
 
+**Replace a bundle, never rewrite it.** The loader maps the file and a running model keeps reading its weights through the mapping,
+on Metal through one shared with the file itself. goinfer writes a bundle to a temporary name and renames it over the old one, which a
+running model never notices. A tool that writes into an open bundle changes that model's weights with no error, and one that shortens
+it can crash the process, so copy to a new name and rename.
+
 ## A cold load
 
 The loader maps a bundle and reads each matrix's header through the mapping. The kernel reads around every page it

@@ -98,9 +98,10 @@ func TestS16MRoPEPrefill_tiny(t *testing.T) {
 			g.InputIDs, g.NImageTokens, g.GridTHW, g.ImageFeatures = ids, nb, [][3]int{{1, 2 * gh, 2 * gw}}, feats
 			label += " (16x24 image)"
 		}
-		// Tiny prompts sit under the batched pass's TTFT floor; a real image turn is hundreds of rows.
+		// Tiny prompts sit under the batched pass's TTFT floor; a real image turn is hundreds of rows. Today's path is the CPU's
+		// W4A8 forward, so the decode steps run that lane: W4F16 rounds each layer differently, by more than the bar on this fixture.
 		m, err := decoder.Load(path, decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 256,
-			Knobs: &decoder.Knobs{"GOINFER_METAL_FAST_PREFILL_FLOOR": "0"}})
+			Knobs: &decoder.Knobs{"GOINFER_METAL_FAST_PREFILL_FLOOR": "0", "GOINFER_METAL_DECODE_LANE": "w4a8"}})
 		if err != nil {
 			t.Fatalf("load %s: %v", fx.dir, err)
 		}
@@ -203,7 +204,7 @@ func TestS16MRoPEPrefill_tiny(t *testing.T) {
 			refOpts := decoder.Options{Quant: "int4"}
 			if !fx.hybrid {
 				refOpts = decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 256,
-					Knobs: &decoder.Knobs{"GOINFER_METAL_FAST_PREFILL": "0"}}
+					Knobs: &decoder.Knobs{"GOINFER_METAL_FAST_PREFILL": "0", "GOINFER_METAL_DECODE_LANE": "w4a8"}}
 			}
 			cpu, err := decoder.Load(path, refOpts)
 			if err != nil {

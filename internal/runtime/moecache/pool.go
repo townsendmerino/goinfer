@@ -16,16 +16,16 @@ func PickSlot(slotExpert, lru []int) int {
 	return lru[len(lru)-1]
 }
 
-// TouchSlot returns a slice with slot moved to the most-recently-used front of lru.
+// TouchSlot moves slot to the most-recently-used front of lru, in place, adding it when absent, and returns lru.
 func TouchSlot(lru []int, slot int) []int {
-	out := make([]int, 0, len(lru)+1)
-	out = append(out, slot)
-	for _, x := range lru {
-		if x != slot {
-			out = append(out, x)
-		}
+	i := slices.Index(lru, slot)
+	if i < 0 {
+		i = len(lru)
+		lru = append(lru, slot)
 	}
-	return out
+	copy(lru[1:i+1], lru[:i])
+	lru[0] = slot
+	return lru
 }
 
 // BatchMiss describes one expert miss claimed during ClaimBatch for subsequent staging I/O.
