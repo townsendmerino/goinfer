@@ -98,10 +98,10 @@ var swigluFusedOffForTest bool
 
 // swigluFused reports whether a pass of Mpad rows runs every dense layer's gate|up projection through the fused GEMM
 // (gemm_w4f16_swiglu, or gemm_w8f16_swiglu on the native int8 lane), so it needs no guF: the 64 x 64 tile for every layer's
-// width, a width that is a multiple of 32, and no MoE layer (its expert GEMMs write guF). The pass and prefillScratchBytes
-// both ask it.
+// width, a width that is a multiple of 32, no MoE layer (its expert GEMMs write guF), and no adapter on a gate or up projection
+// (loraOnGateUp). The pass and prefillScratchBytes both ask it.
 func (r *resident) swigluFused(Mpad int) bool {
-	if swigluFusedOffForTest || r.moe != nil || r.q4kLane { // the lane's gate|up is segments of its own kinds (gemmSegs)
+	if swigluFusedOffForTest || r.moe != nil || r.q4kLane || r.loraOnGateUp() { // the lane's gate|up is segments of its own kinds (gemmSegs)
 		return false
 	}
 	for l := -1; l < len(r.layers); l++ {
@@ -126,6 +126,7 @@ type prefillState struct {
 	pAttnImg                                                   Pipeline // attention_prefill with a bidirectional image block
 	pRopeM                                                     Pipeline // rope_mrope_f16
 	pPLEGeluMulF16, pLayerScaleF16                             Pipeline // the E-model PLE gate and layer scalar
+	pLoraDown, pLoraUp                                         Pipeline // a bound adapter's delta (prefillPass.lora)
 	// gemm_w4f16_tile at the smaller tiles (tokens × features), picked by gemmTile.
 	pGemmM32N64, pGemmM64N32, pGemmM32N32 Pipeline
 	pGemmM16N32                           Pipeline // the padding rule's 16-token tile
@@ -249,6 +250,7 @@ func (r *resident) ensurePrefill() {
 		pLN: p("layernorm_f16"), pLNQ: p("layernorm_quant_f16"),
 		pRes: p("residual_f16"), pSw: p("swiglu_f16"), pRope: p(ropeF16Name(r.pairwiseRoPE, false)), pRopeM: p(ropeF16Name(r.pairwiseRoPE, true)),
 		pPLEGeluMulF16: p("ple_gelu_mul_f16"), pLayerScaleF16: p("layer_scale_f16"),
+		pLoraDown: p("lora_down_f16"), pLoraUp: p("lora_up_f16"),
 		pKv: p("kv_store_f16"), pKvI8: p("kv_store_i8_prefill"), pDeqI8: p("kv_dequant_i8_f16"), pAttn: p("attention_prefill"), pAttnImg: p("attention_prefill_img"), pQK: p("qk_norm_f16"),
 		pRmsQ:   p("rmsnorm_quant_f16"),
 		pResF32: p("residual_f16_from_f32"), pZeroF32: p("zero_f32"), pResScaled: p("residual_f16_scaled"),
@@ -376,7 +378,7 @@ func (r *resident) prefillWidths() (qkvDim, qDim, maxI int) {
 // prefillScratchBytes is the row-sized scratch one batched text pass over M rows allocates and frees: the half
 // residual, norm, q|k|v, attention-output and feed-forward buffers and the row positions, plus an MoE's routing and
 // expert buffers (for a paged one, the layer-major pass's batched phase 2), an E-model's per-layer inputs and a Gated-DeltaNet
-// or Mamba-2 hybrid's mixer buffers. It leaves out the
+// or Mamba-2 hybrid's mixer buffers and a bound adapter's (loraT). It leaves out the
 // pass's uniforms (a few words each) and an image turn's m-RoPE triples and DeepStack sets.
 // TestPrefillScratchBytes_matchesThePass holds it to prefillScratchSeen.
 func (r *resident) prefillScratchBytes(M int) int64 {
@@ -390,6 +392,7 @@ func (r *resident) prefillScratchBytes(M int) int64 {
 		ffnRows = 1 // dqF only: gemm_w4f16_swiglu writes it with no guF
 	}
 	n := memprice.MetalPrefillDenseBytes(M, r.H, qkvDim, qDim, ffnRows*maxI)
+	n += 4 * mp * int64(r.loraMaxRank()) // loraT
 	if e := r.moe; e != nil {
 		k := int64(e.k)
 		n += 4*m*int64(e.nE) + 8*m*k + 4*mp*H + 8*mp*k
