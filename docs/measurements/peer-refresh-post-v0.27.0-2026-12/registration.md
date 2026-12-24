@@ -158,3 +158,15 @@ itself swapped (`VmSwap` above 0 on Linux); system swap and memory stalls are re
 (`-swap-scope process`), so every other part on that machine was judged by it too. The graded rows come from `long-kept` alone. The three void
 passes of `long` stay in the raw data and are not graded, because they have no llama.cpp passes beside them. No cell on the
 M1 Pro had been void for swap when this was decided.
+
+## Record note, 2026-12-23, 20:50 PST: `x86` stopped by the maintainer, no row from it
+
+The run was stopped after one of its nine sessions (goinfer on the 0.5B, 290 s against 100 s with boost off on 2026-12-19), because the machine's
+clock had collapsed and the rows would have described the fault. **No x86 row is published from this run;** the 2026-12-19 rows (v0.27.0, boost off) stay.
+
+What the clock log shows, for whoever repairs the machine: a median of 0.68 to 0.78 GHz whenever 16 or more logical CPUs were busy, against 4.2 GHz with 8 to 11
+busy. The drop came within the first second of load after a minute of idle, and the CPU read 53 to 61 °C while it lasted, so the CPU's own temperature
+limit does not explain it.
+
+**`moe` and `long` may be affected.** Their peers run part of the model on the CPU, and no clock was logged during `moe`. A clock log runs beside
+`long-kept`. No claim is published from either part until the clock's effect on the peer is known.
