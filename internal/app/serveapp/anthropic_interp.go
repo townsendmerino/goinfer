@@ -10,7 +10,33 @@ import (
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/carriedids"
 )
 
-const defaultInterpMaxAttnLayers = 10
+const defaultInterpMaxAttnLayers = 4
+
+// filterExcludedTools returns tools with any names in ir.ExcludeTools removed for grammar compilation,
+// leaving prompt rendering and call parsing untouched so the KV prefix stays warm. If filtering would
+// leave zero tools or would remove an explicitly forced tool, tools is returned unchanged.
+func filterExcludedTools(tools []chat.Tool, mode, forcedName string, ir *anthropicapi.InterpReq) []chat.Tool {
+	if ir == nil || len(ir.ExcludeTools) == 0 || len(tools) == 0 {
+		return tools
+	}
+	banned := make(map[string]bool, len(ir.ExcludeTools))
+	for _, n := range ir.ExcludeTools {
+		banned[n] = true
+	}
+	if mode == "tool" && forcedName != "" && banned[forcedName] {
+		return tools
+	}
+	kept := make([]chat.Tool, 0, len(tools))
+	for _, tl := range tools {
+		if !banned[tl.Name] {
+			kept = append(kept, tl)
+		}
+	}
+	if len(kept) == 0 {
+		return tools
+	}
+	return kept
+}
 
 type interpState struct {
 	cfg    *anthropicapi.InterpReq

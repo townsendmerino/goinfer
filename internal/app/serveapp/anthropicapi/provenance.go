@@ -18,6 +18,7 @@ type InterpReq struct {
 	TopSpans         int              `json:"top_spans,omitempty"`
 	MaxAttnLayers    int              `json:"max_attn_layers,omitempty"`
 	ExcludeToolCalls []ExcludedCallIn `json:"exclude_tool_calls,omitempty"`
+	ExcludeTools     []string         `json:"exclude_tools,omitempty"`
 }
 
 // Validate checks bounds and JSON structure on an incoming "goinfer_interp" block.
@@ -40,6 +41,11 @@ func (ir *InterpReq) Validate() *APIErr {
 			if json.Unmarshal(trimmed, &obj) != nil {
 				return BadReq("goinfer_interp.exclude_tool_calls[%d].input must be a JSON object", i)
 			}
+		}
+	}
+	for i, name := range ir.ExcludeTools {
+		if strings.TrimSpace(name) == "" {
+			return BadReq("goinfer_interp.exclude_tools[%d] must not be empty", i)
 		}
 	}
 	return nil
