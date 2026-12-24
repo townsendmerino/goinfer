@@ -170,3 +170,24 @@ limit does not explain it.
 
 **`moe` and `long` may be affected.** Their peers run part of the model on the CPU, and no clock was logged during `moe`. A clock log runs beside
 `long-kept`. No claim is published from either part until the clock's effect on the peer is known.
+
+## Record note, 2026-12-23, 21:10 PST: `long-kept` graded, and the clock question on the partly-CPU rows answered
+
+**`long-kept`** ran 20:52 to 21:01 PST, all four passes (A1 B1 B2 A2). No server's `VmSwap` rose above 0 (three of goinfer's 88 samples a pass
+were unreadable), so no pass is void; the system-wide marks in the raw files (0.45 and 0.32 MB, one 21.9 ms stall) are context. Graded by
+`../peer-refresh-v0.27.0-2026-12/grade_lc.py`, llama.cpp's seconds over goinfer's:
+
+| request | goinfer s | llama.cpp s | pairs | outcome |
+|---|---|---|---|---|
+| r1, cold 16,375-token prompt, 1 token | 44.95, 44.89 | 52.67, 52.59 | 1.172, 1.172 | AHEAD |
+| r2, 8,178 tokens added, 1 token | 24.54, 24.47 | 27.42, 27.38 | 1.117, 1.119 | AHEAD |
+| r3, 2,070 tokens added, 1 token | 6.61, 6.59 | 7.11, 7.09 | 1.076, 1.076 | AHEAD |
+| r4, the same prompt again, 64 tokens | 2.565, 2.558 | 1.799, 1.794 | 0.701, 0.701 | BEHIND |
+
+- goinfer's r4 text (`920e5d836cc48823`) is the same in both passes and in the void passes read, and is not the reference (`911c867b688b927a`); r1
+  to r3 match. The expert cache held 54 slots a layer here and 48 when the reference was made. Whether the slot count is the cause is not shown.
+- llama.cpp again stops r4 at 60 tokens, so its r4 seconds cover 60 tokens against goinfer's 64.
+
+**The clock did not hold a peer back on either part.** During `long-kept` llama.cpp kept about one CPU busy while reading prompts, at a median of 4.5 GHz.
+For `moe`, Ollama's session was repeated alone with the clock logged (21:07 to 21:08 PST, not a graded row): 14 CPUs busy at a median of 4.3 GHz
+while decoding, 30.3 tok/s against the graded session's 30.5, and first tokens of 1,193 to 1,238 ms against 1,206 to 1,246. Both parts may be published.
