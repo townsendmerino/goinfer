@@ -126,7 +126,9 @@ all-experts-on-GPU, not that peers can't run it —
 at ~24.5 tok/s until this release's DMA overlap; the pre-registered sweep, re-run 2026-09-29, measured goinfer
 39.3 tok/s against Ollama 22.3 at ctx 2048 (graded AMBIGUOUS-HIGH on goinfer's own 5.3% run spread), an architecture comparison on different checkpoints —
 [docs/measurements/peer-sweep-2026-09-29.md](measurements/peer-sweep-2026-09-29.md), cell c. The 2026-11-20 re-anchor measured 50.2 against 22.2, graded AHEAD —
-[docs/measurements/peer-reanchor-2026-11-19/README.md](measurements/peer-reanchor-2026-11-19/README.md), cell c.)*
+[docs/measurements/peer-reanchor-2026-11-19/README.md](measurements/peer-reanchor-2026-11-19/README.md), cell c. Against Ollama 0.40.25 on
+2026-12-23 it is 48.1 against 30.5, still AHEAD, with the first token BEHIND —
+[docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md](measurements/peer-refresh-post-v0.27.0-2026-12/README.md).)*
 
 > **Running a model larger than your card is opt-in, and the runtime does the sizing.** Gemma 4
 > residency is on by default; host→VRAM expert streaming is not. Without it the 26B's experts must

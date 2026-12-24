@@ -1,0 +1,15 @@
+1798084687 # preflight OK: gate instant · loadavg [3.03 3.78 3.42] · gpu map[] · compute apps []
+1798084687 # dry-run preflight: verifying 1-token response for every (model, engine)
+1798084693 #   preflight OK: 0.5B       goinfer    cold_start=3644 ms decode_path=metal-resident (int4)
+1798084703 #   preflight OK: 0.5B       ollama     cold_start=6249 ms decode_path=-
+1798084716 #   preflight OK: 0.5B       llamacpp   cold_start=10377 ms decode_path=-
+1798084721 #   preflight OK: 0.5B       mlx        cold_start=1940 ms decode_path=-
+1798084728 #   preflight OK: 1.5B       goinfer    cold_start=3824 ms decode_path=metal-resident (int4)
+1798084740 #   preflight OK: 1.5B       ollama     cold_start=8440 ms decode_path=-
+1798084752 #   preflight OK: 1.5B       llamacpp   cold_start=9480 ms decode_path=-
+1798084757 #   preflight OK: 1.5B       mlx        cold_start=1723 ms decode_path=-
+1798084775 #   preflight OK: 7B         goinfer    cold_start=15105 ms decode_path=metal-resident (int4)
+1798084789 #   preflight OK: 7B         ollama     cold_start=10578 ms decode_path=-
+1798084803 #   preflight OK: 7B         llamacpp   cold_start=10527 ms decode_path=-
+1798084809 #   preflight OK: 7B         mlx        cold_start=3500 ms decode_path=-
+1798084809 # preflight-only complete: all checks passed

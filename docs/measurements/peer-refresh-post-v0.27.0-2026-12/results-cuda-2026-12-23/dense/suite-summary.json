@@ -1,0 +1,37 @@
+{
+  "backend": "cuda",
+  "concurrency": 0,
+  "decode_depths": [
+    128,
+    3900
+  ],
+  "decode_file": "~/goinfer-bench/peer-refresh-2026-12-23/results/dense/decode.json",
+  "engines": [
+    "goinfer",
+    "goinfer_old",
+    "ollama",
+    "llamacpp"
+  ],
+  "idle_gate": "instant",
+  "legacy_starts_est": 96,
+  "load_cap": 8,
+  "models": [
+    "0.5B",
+    "1.5B",
+    "7B",
+    "gemma3-1b"
+  ],
+  "ncomp": 4,
+  "prefill_depths": [
+    128,
+    512,
+    3900
+  ],
+  "prefill_file": "~/goinfer-bench/peer-refresh-2026-12-23/results/dense/prefill.json",
+  "runs": 3,
+  "sampled_config": "temp0.8_topk40_topp0.9",
+  "server_starts": 16,
+  "swap_scope": "process",
+  "verify_nocache_once": true,
+  "wall_s": 488.8
+}

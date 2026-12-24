@@ -1,0 +1,54 @@
+started   2026-12-23 19:58:01 PST mode preflight parts metal metal-phi3 arm64
+host      Apple M1 Pro; macOS 26.7.3; 16 GiB; Now drawing from 'AC Power'
+mlx       mlx-lm 0.32.2 mlx 0.32.5
+apps      Claude 493 MiB; com.apple.WebKit.WebContent 384 MiB; com.apple.WebKit.WebContent 377 MiB; language_server 371 MiB; Antigravity 330 MiB; Claude 258 MiB; 
+goinfer   4169173a62efcfeaf3fc0a712bec35d388c62535; aikit v2.4.0
+ollama    Warning: client version is 0.40.25
+llama.cpp version: 1.2.0-dev (build 1, commit 7b923e6)
+state     load 3.03 3.78 3.42; reclaimable 8190 MiB; swap 625.88M
+1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046  ~/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
+65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423  ~/models/qwen2.5-7b-instruct-q4_k_m.gguf
+8a83c7fb9049a9b2e92266fa7ad04933bb53aa1e85136b7b30f1b8000ff2edef  ~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+1b7474546211a98b4512b431c0c97ff389e8de4dfc433c52a41e414c5cb1f3e1  ~/goinfer-bench/peer-refresh-2026-12-23/bin/repotool
+845b5fd09c0b20f582cb8c06d2bcff1491eef75abed9067175d58d2e04f5973e  ~/goinfer-bench/peer-refresh-2026-12-23/bin/serve-metal
+be12be6a2c3699d13e9d2f7899f5f60f6b3f89294eb089f0cc8ff62f082a01ca  ~/goinfer-bench/peer-refresh-2026-12-23/bin/serve-cpu
+5efe05966431fa3236c272fb8d78268fdad9f7bd0475a6ec4555a25b804829c7  ~/goinfer-bench/peers/ollama-0.40.25/ollama
+903927831ea26baf4f8000b64d238f939251a372cdfdc35fde120c3ae3648ee9  ~/goinfer-bench/peers/llama.cpp-v1.2.0/build/bin/llama-server
+7c9271ecb655772dee91efbb8cdc8b43fbb0029bf355c8be4cb176b2e8ea531e  ~/goinfer-bench/peers/mlx-lm-0.32.2-venv/bin/mlx_lm.server
+== 2026-12-23 19:58:02 PST START preflight metal; load 3.03 3.78 3.42; reclaimable 8191 MiB; swap 625.88M
+1798084687 # preflight OK: gate instant · loadavg [3.03 3.78 3.42] · gpu map[] · compute apps []
+1798084687 # dry-run preflight: verifying 1-token response for every (model, engine)
+1798084693 #   preflight OK: 0.5B       goinfer    cold_start=3644 ms decode_path=metal-resident (int4)
+1798084703 #   preflight OK: 0.5B       ollama     cold_start=6249 ms decode_path=-
+1798084716 #   preflight OK: 0.5B       llamacpp   cold_start=10377 ms decode_path=-
+1798084721 #   preflight OK: 0.5B       mlx        cold_start=1940 ms decode_path=-
+1798084728 #   preflight OK: 1.5B       goinfer    cold_start=3824 ms decode_path=metal-resident (int4)
+1798084740 #   preflight OK: 1.5B       ollama     cold_start=8440 ms decode_path=-
+1798084752 #   preflight OK: 1.5B       llamacpp   cold_start=9480 ms decode_path=-
+1798084757 #   preflight OK: 1.5B       mlx        cold_start=1723 ms decode_path=-
+1798084775 #   preflight OK: 7B         goinfer    cold_start=15105 ms decode_path=metal-resident (int4)
+1798084789 #   preflight OK: 7B         ollama     cold_start=10578 ms decode_path=-
+1798084803 #   preflight OK: 7B         llamacpp   cold_start=10527 ms decode_path=-
+1798084809 #   preflight OK: 7B         mlx        cold_start=3500 ms decode_path=-
+1798084809 # preflight-only complete: all checks passed
+== 2026-12-23 20:00:09 PST END preflight metal rc=0; load 4.72 4.25 3.65; reclaimable 9210 MiB; swap 625.88M
+== 2026-12-23 20:00:09 PST START preflight metal-phi3; load 4.72 4.25 3.65; reclaimable 9212 MiB; swap 625.88M
+1798084814 # preflight OK: gate instant · loadavg [4.72 4.25 3.65] · gpu map[] · compute apps []
+1798084814 # dry-run preflight: verifying 1-token response for every (model, engine)
+1798084823 #   preflight OK: phi3-mini  goinfer    cold_start=6143 ms decode_path=metal-resident (q4k)
+1798084837 #   preflight OK: phi3-mini  ollama     cold_start=10116 ms decode_path=-
+1798084848 #   preflight OK: phi3-mini  llamacpp   cold_start=8690 ms decode_path=-
+1798084854 #   preflight OK: phi3-mini  mlx        cold_start=2222 ms decode_path=-
+1798084854 # preflight-only complete: all checks passed
+== 2026-12-23 20:00:54 PST END preflight metal-phi3 rc=0; load 5.10 4.42 3.74; reclaimable 8573 MiB; swap 625.88M
+== 2026-12-23 20:00:54 PST START preflight arm64; load 5.10 4.42 3.74; reclaimable 8574 MiB; swap 625.88M
+1798084859 # preflight (instant): busy 31.9% (cap 20%), waiting (3/600s)
+1798084864 # preflight OK: gate instant · loadavg [5.1 4.42 3.74] · gpu map[] · compute apps []
+1798084864 # dry-run preflight: verifying 1-token response for every (model, engine)
+1798084871 #   preflight OK: phi3-mini  goinfer    cold_start=4089 ms decode_path=cpu (q4k)
+1798084888 #   preflight OK: phi3-mini  ollama     cold_start=13298 ms decode_path=-
+1798084905 #   preflight OK: phi3-mini  llamacpp   cold_start=14326 ms decode_path=-
+1798084905 # preflight-only complete: all checks passed
+== 2026-12-23 20:01:45 PST END preflight arm64 rc=0; load 6.33 4.88 3.95; reclaimable 8439 MiB; swap 625.88M
+finished  2026-12-23 20:01:45 PST rc=0; load 6.33 4.88 3.95; reclaimable 8444 MiB; swap 625.88M

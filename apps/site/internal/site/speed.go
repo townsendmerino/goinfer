@@ -3,6 +3,7 @@ package site
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -17,16 +18,18 @@ import (
 // SpeedSources is apps/site/data/speed-sources.json: which grader output the speed charts come from, and the words
 // around them. It is written by hand and holds no measured figure.
 type SpeedSources struct {
-	Record       string         `json:"record"` // the record's directory, from the repo root
+	Record       string         `json:"record"` // the default record's directory, from the repo root
 	Grades       []GradeFile    `json:"grades"` // in order: a later file's cell replaces an earlier one's
 	Models       []SpeedModel   `json:"models"`
 	Machines     []SpeedMachine `json:"machines"`
 	Conversation Conversation   `json:"conversation"`
 }
 
-// GradeFile is one grader's output. Decode says how the record states a decode rate: the mean or the median of its runs.
+// GradeFile is one grader's output. Record is its record's directory when that is not SpeedSources.Record. Decode says how
+// the record states a decode rate: the mean or the median of its runs.
 type GradeFile struct {
 	Machine string   `json:"machine"`
+	Record  string   `json:"record"`
 	File    string   `json:"file"`
 	Decode  string   `json:"decode"`
 	Skip    []string `json:"skip"`
@@ -59,8 +62,9 @@ type SpeedMachine struct {
 	Facts []string `json:"facts"`
 }
 
-// Conversation is the long conversation: whole requests, two engines, one machine.
+// Conversation is the long conversation: whole requests, two engines, one machine. Record is as in GradeFile.
 type Conversation struct {
+	Record   string   `json:"record"`
 	Machine  string   `json:"machine"`
 	Peer     string   `json:"peer"`
 	Name     string   `json:"name"`
@@ -177,7 +181,9 @@ func (g *gradeMem) cell() *MemCell {
 
 // GenerateSpeed reads the grader output the sources name and returns speed.json's bytes.
 func GenerateSpeed(root string, src *SpeedSources) ([]byte, error) {
-	rec := filepath.Join(root, filepath.FromSlash(src.Record))
+	in := func(record, file string) string {
+		return filepath.Join(root, filepath.FromSlash(cmp.Or(record, src.Record)), filepath.FromSlash(file))
+	}
 	type key struct {
 		machine, model, kind string
 		n                    int
@@ -197,7 +203,7 @@ func GenerateSpeed(root string, src *SpeedSources) ([]byte, error) {
 		if peers == nil {
 			return nil, fmt.Errorf("%s: no machine %q", g.File, g.Machine)
 		}
-		b, err := os.ReadFile(filepath.Join(rec, filepath.FromSlash(g.File)))
+		b, err := os.ReadFile(in(g.Record, g.File))
 		if err != nil {
 			return nil, err
 		}
@@ -234,7 +240,7 @@ func GenerateSpeed(root string, src *SpeedSources) ([]byte, error) {
 		return strings.Compare(k(a), k(b))
 	})
 	var err error
-	if out.Conversation, err = readConversation(filepath.Join(rec, filepath.FromSlash(src.Conversation.Dir)), src.Conversation); err != nil {
+	if out.Conversation, err = readConversation(in(src.Conversation.Record, src.Conversation.Dir), src.Conversation); err != nil {
 		return nil, err
 	}
 	// One cell a line: a changed figure is a one-line diff.
@@ -339,7 +345,8 @@ func passPeak(file string) (hostKiB, devMiB int64, err error) {
 }
 
 // CheckSpeed is the claims check for the speed charts: speed.json is exactly what the grader output gives, and every
-// fact the hand-written words lean on is in the record.
+// fact the hand-written words lean on is in a record it can be about: a machine's in the records its figures come from,
+// the conversation's in its own, and a model's in any record the charts use.
 func CheckSpeed(root string, in *Inputs) error {
 	if in.SpeedSources == nil {
 		return nil
@@ -355,21 +362,46 @@ func CheckSpeed(root string, in *Inputs) error {
 	if !bytes.Equal(got, want) {
 		return fmt.Errorf("the speed check failed: %s/speed.json is not what its grader output gives: run `go run ./cmd/speed -repo ../..` in apps/site", speedDir)
 	}
-	b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(in.SpeedSources.Record), "README.md"))
-	if err != nil {
+	src := in.SpeedSources
+	text := map[string]string{} // by record
+	hold := func(facts, records []string) error {
+		for _, rec := range records {
+			if _, ok := text[rec]; ok {
+				continue
+			}
+			b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rec), "README.md"))
+			if err != nil {
+				return err
+			}
+			text[rec] = strings.Join(strings.Fields(string(b)), " ")
+		}
+		for _, f := range facts {
+			if !slices.ContainsFunc(records, func(rec string) bool { return strings.Contains(text[rec], f) }) {
+				return fmt.Errorf("the speed check failed: %q is not in %s/README.md", f, strings.Join(records, "/README.md or "))
+			}
+		}
+		return nil
+	}
+	records := func(machine string) []string { // "" is every machine
+		var out []string
+		for _, g := range src.Grades {
+			if rec := cmp.Or(g.Record, src.Record); (machine == "" || g.Machine == machine) && !slices.Contains(out, rec) {
+				out = append(out, rec)
+			}
+		}
+		return out
+	}
+	if err := hold(src.Conversation.Facts, []string{cmp.Or(src.Conversation.Record, src.Record)}); err != nil {
 		return err
 	}
-	rec := strings.Join(strings.Fields(string(b)), " ")
-	facts := slices.Clone(in.SpeedSources.Conversation.Facts)
-	for _, m := range in.SpeedSources.Machines {
-		facts = append(facts, m.Facts...)
+	for _, m := range src.Machines {
+		if err := hold(m.Facts, records(m.Key)); err != nil {
+			return err
+		}
 	}
-	for _, m := range in.SpeedSources.Models {
-		facts = append(facts, m.Facts...)
-	}
-	for _, f := range facts {
-		if !strings.Contains(rec, f) {
-			return fmt.Errorf("the speed check failed: %q is not in %s/README.md", f, in.SpeedSources.Record)
+	for _, m := range src.Models {
+		if err := hold(m.Facts, records("")); err != nil {
+			return err
 		}
 	}
 	return nil

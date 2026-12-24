@@ -1,0 +1,26 @@
+=== night job cpu-clock-loadtest
+=== cmd      python3 ~/goinfer-bench/peer-refresh-2026-12-23/loadtest/loadtest.py
+=== cwd      ~/goinfer-bench/peer-refresh-2026-12-23/wt
+=== rev      queued at 4169173a6, now 4169173a6
+=== host     cuda-host
+=== est      2 min, timeout 22 min
+=== by       CPU clock check
+=== doc      docs/measurements/peer-refresh-post-v0.27.0-2026-12/registration.md
+=== START    2026-12-23 21:02:11 PST  loadavg 0.83  available 60028 MB
+=== READINGS start {"t": "2026-12-23 21:02:11", "t_epoch": 1798088531.435236, "load1": 0.8349609375, "ncores": 32, "available_mb": 60029, "reclaimable_mb": 60021, "swap_mb": 5071.16015625, "swapin_mb": 22901.69921875, "swapout_mb": 55616.828125}
+=== MEMORY   ~/goinfer-logs/night/runs/2026-12-23/cpu-clock-loadtest.mem.tsv
+cpus 0-15 are 16 physical cores; power counters ['package-0', 'core'] ; boost 1
+temps: ['Tctl', 'Tccd1', 'Tccd2']
+work cores | clock MHz at 0.25 0.5 1 2 3 5 s        | steady MHz | package W first 0.5 s, steady | peak Tctl | peak chiplets
+avx      4 |  4575  4556  4550  4544  4545  4525      |       4531 |      121      120             |     87 C  | [88, 58]
+avx      8 |  4350  4330  4320  4304  4321  4303      |       4311 |      145      145             |     86 C  | [86, 59]
+avx     10 |  4200  4177  4172  4150  4175  4175      |       4170 |      146      146             |     80 C  | [80, 78]
+avx     12 |  4000  4000  4000  3966  3950  3975      |       3968 |      144      142             |     77 C  | [76, 77]
+avx     14 |  3800  3776  3777  3752  3775  3775      |       3766 |      138      137             |     75 C  | [71, 76]
+avx     16 |  3600  3595  3560  3575  3600  3600      |       3583 |      134      132             |     72 C  | [68, 73]
+avx     32 |  3725  3725  3725  3714  3725  3725      |       3719 |      137      135             |     74 C  | [69, 75]
+int     16 |  4425  4425  4400  4375  4375  4425      |       4381 |      131      127             |     72 C  | [68, 73]
+int     32 |  4300  4275  4269  4262  4250  4264      |       4255 |      146      145             |     80 C  | [74, 80]
+
+=== READINGS end {"t": "2026-12-23 21:03:19", "t_epoch": 1798088599.6939487, "load1": 8.9248046875, "ncores": 32, "available_mb": 60036, "reclaimable_mb": 60033, "swap_mb": 5071.14453125, "swapin_mb": 22901.703125, "swapout_mb": 55616.828125}
+=== END      2026-12-23 21:03:19 PST  rc=0

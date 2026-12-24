@@ -1,0 +1,67 @@
+=== night job peer-refresh-long-kept
+=== cmd      timeout 3000 bash ~/goinfer-bench/peer-refresh-2026-12-23/run/run.sh time long-kept
+=== cwd      ~/goinfer-bench/peer-refresh-2026-12-23/wt
+=== rev      queued at 4169173a6, now 4169173a6
+=== host     cuda-host
+=== est      25 min, timeout 50 min
+=== by       peer refresh after v0.27.0
+=== doc      docs/measurements/peer-refresh-post-v0.27.0-2026-12/registration.md
+=== START    2026-12-23 20:51:51 PST  loadavg 5.52  available 60022 MB
+=== READINGS start {"t": "2026-12-23 20:51:51", "t_epoch": 1798087911.9045975, "load1": 5.51904296875, "ncores": 32, "available_mb": 60030, "reclaimable_mb": 60030, "swap_mb": 5070.74609375, "swapin_mb": 22901.609375, "swapout_mb": 55616.828125}
+=== MEMORY   ~/goinfer-logs/night/runs/2026-12-23/peer-refresh-long-kept.mem.tsv
+started   2026-12-23 20:52:32 PST mode time parts long-kept
+host      AMD Ryzen 9 5900XT 16-Core Processor; Linux 7.3.4-202.nobara.fc44.x86_64; 62 GiB at 2133 MT/s; booted 2026-12-12 19:39:58
+gpu       NVIDIA GeForce RTX 2070 SUPER, 620.70.06, 8192 MiB; others: /usr/bin/kwin_wayland, 117 MiB;
+clock     boost 1, read and left alone; governor powersave; max 4981510 kHz
+photos    photo_machine_learning Paused;photo_redis Up 10 days (healthy);photo_postgres Up 10 days;photo_server Paused;
+goinfer   4169173a62efcfeaf3fc0a712bec35d388c62535; aikit v2.4.0
+ollama    Warning: client version is 0.40.25
+llama.cpp version: 1.2.0-dev (build 1, commit 7b923e6)
+state     load 3.57 10.41 7.87; MemAvailable 60042 MiB; swap 5070 MiB; VRAM 542 MiB; boost 1
+1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046  ~/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
+65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423  ~/models/qwen2.5-7b-instruct-q4_k_m.gguf
+8a83c7fb9049a9b2e92266fa7ad04933bb53aa1e85136b7b30f1b8000ff2edef  ~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+338e81f77b82fce5285071697b3ed64e4f5b756e930c67931f6daeab4f3ac4b2  ~/goinfer-bench/peer-refresh-2026-12-23/bin/repotool
+de738e1d5067f4e65de42ed38a20c5e40c96d3bb155a8ad313915543fd3f6d66  ~/goinfer-bench/peer-refresh-2026-12-23/bin/serve-cuda
+ce96764b2bb0d3663523f9b327456ced76fe28635458e3a99cd668c8a1313417  ~/goinfer-bench/peer-refresh-2026-12-23/bin/serve-cpu
+14b0c8ccec77704e85aeaeea1ec703dad47cb1e7bef830ff889f494635505390  ~/goinfer-bench/pt17-cuda-2026-12-13/bin/serve-cuda-v0.27.0
+615cc2850e18bd1a19fc85bf042aafea49a63a47968d99316bb3407bc5b224c0  ~/goinfer-bench/peers/ollama-0.40.25/bin/ollama
+83fbec43d2789fcca9e0518c6fa9cb772821ac6b74b2087b69c3ebb3615676de  ~/goinfer-bench/peers/llama.cpp-v1.2.0/build-cuda/bin/llama-server
+fdbc8880bc526a459c58274fefbc3395d86e57481bf84bd18e1e2b834b2f37c9  ~/models/gemma3-1b-q4_k_m.gguf
+b8ab035cc6d71cfd69aaa43446aa6686f082b93f00dcbf9d5872d4900f2ccfd1  ~/models/gemma4-26b-int4.giw
+f55fc9ef13305ea4af7993ee4a400cab4ecc59bbc947a103a879e9292e3d0f11  ~/models/gemma4-26b-q4_k_m.gguf
+189db23d9eda5b48f0e1614fb492a62b7ba453122588208a9c9d08f815125305  ~/models/qwen3.6-35b-a3b-q4_k_m.gguf
+4f07c0bfd05e446a60d63c1a80c70aaa8d905594bc4b3ce6c6b88f4820b54a67  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/prompts-m26-512.json
+32c4aabc9885d815649087911943b5dd7f8062731d90ddc5bebecd046f548eae  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/p16384.txt
+c948a0b75b62495a2835ce3683dc33c6352d1ead6b30537521b45f0297c044d7  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/p24576.txt
+b64f73b03f5a382392488f8349a26fd1ce2baabadad9920e90fc0dd016519629  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/p26624.txt
+== 2026-12-23 20:52:32 PST START time long; load 3.57 10.41 7.87; MemAvailable 60039 MiB; swap 5070 MiB; VRAM 542 MiB; boost 1
+2026-12-23 20:53:35 PST A1 goinfer r1 p16384 out=1: wall 44.947465s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-23 20:54:02 PST A1 goinfer r2 p24576 out=1: wall 24.535076s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse":{"own_tokens":16376,"shared_tokens":0,"host_toke; text-sha 3973e022e93220f9
+2026-12-23 20:54:11 PST A1 goinfer r3 p26624 out=1: wall 6.609337s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse":{"own_tokens":24554,"shared_tokens":0,"host_toke; text-sha 3973e022e93220f9
+2026-12-23 20:54:15 PST A1 goinfer r4 p26624 out=64: wall 2.565322s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reuse":{"own_tokens":26623,"shared_tokens":0,"host_tok; text-sha 920e5d836cc48823
+1798088061 2026-12-23 20:54:21 PST pass A1 (goinfer) attempt 1: void void: Linux memory PSI full stall grew +21.9 ms during the cell (> 10 ms): void
+== long: pass A1 kept, marked: void void: Linux memory PSI full stall grew +21.9 ms during the cell (> 10 ms): void
+2026-12-23 20:55:54 PST B1 llamacpp r1 p16384 out=1: wall 52.665231s; usage {"completion_tokens":1,"prompt_tokens":16374,"total_tokens":16375,"prompt_tokens_details":{"cached_tokens":0}}; text-sha e3b0c44298fc1c14
+2026-12-23 20:56:23 PST B1 llamacpp r2 p24576 out=1: wall 27.415181s; usage {"completion_tokens":1,"prompt_tokens":24552,"total_tokens":24553,"prompt_tokens_details":{"cached_tokens":16374}}; text-sha 3973e022e93220f9
+2026-12-23 20:56:32 PST B1 llamacpp r3 p26624 out=1: wall 7.108597s; usage {"completion_tokens":1,"prompt_tokens":26622,"total_tokens":26623,"prompt_tokens_details":{"cached_tokens":24552}}; text-sha 3973e022e93220f9
+2026-12-23 20:56:36 PST B1 llamacpp r4 p26624 out=64: wall 1.799331s; usage {"completion_tokens":60,"prompt_tokens":26622,"total_tokens":26682,"prompt_tokens_details":{"cached_tokens":26618}}; text-sha 0f795d509fadae12
+1798088199 2026-12-23 20:56:39 PST pass B1 (llamacpp) attempt 1: void void: swap grew +0.4453 MB during the cell (> 0 MB): void
+== long: pass B1 kept, marked: void void: swap grew +0.4453 MB during the cell (> 0 MB): void
+2026-12-23 20:58:06 PST B2 llamacpp r1 p16384 out=1: wall 52.591546s; usage {"completion_tokens":1,"prompt_tokens":16374,"total_tokens":16375,"prompt_tokens_details":{"cached_tokens":0}}; text-sha e3b0c44298fc1c14
+2026-12-23 20:58:35 PST B2 llamacpp r2 p24576 out=1: wall 27.384165s; usage {"completion_tokens":1,"prompt_tokens":24552,"total_tokens":24553,"prompt_tokens_details":{"cached_tokens":16374}}; text-sha 3973e022e93220f9
+2026-12-23 20:58:45 PST B2 llamacpp r3 p26624 out=1: wall 7.094871s; usage {"completion_tokens":1,"prompt_tokens":26622,"total_tokens":26623,"prompt_tokens_details":{"cached_tokens":24552}}; text-sha 3973e022e93220f9
+2026-12-23 20:58:48 PST B2 llamacpp r4 p26624 out=64: wall 1.793685s; usage {"completion_tokens":60,"prompt_tokens":26622,"total_tokens":26682,"prompt_tokens_details":{"cached_tokens":26618}}; text-sha 0f795d509fadae12
+1798088331 2026-12-23 20:58:51 PST pass B2 (llamacpp) attempt 1: ok
+2026-12-23 21:00:25 PST A2 goinfer r1 p16384 out=1: wall 44.889354s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-23 21:00:51 PST A2 goinfer r2 p24576 out=1: wall 24.471893s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse":{"own_tokens":16376,"shared_tokens":0,"host_toke; text-sha 3973e022e93220f9
+2026-12-23 21:01:00 PST A2 goinfer r3 p26624 out=1: wall 6.591176s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse":{"own_tokens":24554,"shared_tokens":0,"host_toke; text-sha 3973e022e93220f9
+2026-12-23 21:01:04 PST A2 goinfer r4 p26624 out=64: wall 2.557517s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reuse":{"own_tokens":26623,"shared_tokens":0,"host_tok; text-sha 920e5d836cc48823
+1798088470 2026-12-23 21:01:10 PST pass A2 (goinfer) attempt 1: void void: swap grew +0.3164 MB during the cell (> 0 MB): void
+== long: pass A2 kept, marked: void void: swap grew +0.3164 MB during the cell (> 0 MB): void
+== 2026-12-23 21:01:10 PST END time long rc=0; load 2.06 3.12 5.11; MemAvailable 60005 MiB; swap 5071 MiB; VRAM 542 MiB; boost 1
+finished  2026-12-23 21:01:10 PST rc=0; load 2.06 3.12 5.11; MemAvailable 59996 MiB; swap 5071 MiB; VRAM 542 MiB; boost 1
+
+=== READINGS end {"t": "2026-12-23 21:01:10", "t_epoch": 1798088470.7832053, "load1": 2.0615234375, "ncores": 32, "available_mb": 59991, "reclaimable_mb": 60003, "swap_mb": 5071.28125, "swapin_mb": 22901.671875, "swapout_mb": 55616.828125}
+=== END      2026-12-23 21:01:10 PST  rc=0

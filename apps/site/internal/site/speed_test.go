@@ -258,41 +258,54 @@ func TestSpeedSentences_holdAgainstTheCharts(t *testing.T) {
 		}
 		return own / least
 	}
-	longer, far := 0, map[string]float64{}
+	uneven := 0
 	for _, c := range by["cuda"].Cards {
-		if !gi(c, writing).Best {
-			t.Errorf("cuda %s: goinfer does not write fastest or level with the fastest", c.Model.Name)
+		if winners(c.Charts[writing]) != "goinfer" {
+			t.Errorf("cuda %s: goinfer does not write fastest", c.Model.Name)
 		}
-		far[c.Model.Key] = ratio(c.Charts[wait])
-		if far[c.Model.Key] > 1 {
-			longer++
+		if ratio(c.Charts[wait]) <= 1 {
+			t.Errorf("cuda %s: goinfer's first token does not take longer", c.Model.Name)
+		}
+		if strings.Contains(c.Charts[wait].Note, "too uneven") {
+			uneven++
 		}
 		if c.Charts[2].Title != "Graphics memory" || !strings.Contains(gi(c, 2).Gap, "m") {
 			t.Errorf("cuda %s: goinfer does not use more graphics memory (%+v)", c.Model.Name, gi(c, 2))
 		}
 	}
-	if 2*longer <= len(by["cuda"].Cards) {
-		t.Errorf("cuda: the first token takes longer on only %d of %d models", longer, len(by["cuda"].Cards))
+	if uneven != 3 {
+		t.Errorf("cuda: %d first-token charts were too uneven to call, and the sentence says three", uneven)
 	}
-	for k, v := range far {
-		if k != "phi3-mini" && k != "M26" && (v*1.5 > far["phi3-mini"] || v*1.5 > far["M26"]) {
-			t.Errorf("cuda: %s (%.2f) is not far below Phi-3 mini (%.2f) and Gemma 4 26B (%.2f)", k, v, far["phi3-mini"], far["M26"])
+	for _, c := range by["mac"].Cards {
+		switch w := c.Charts[writing]; c.Model.Key {
+		case "0.5B":
+			if winners(w) != "" || !strings.Contains(w.Note, "too uneven") {
+				t.Errorf("mac 0.5B: best is %q (%s), and the sentence says the runs were too uneven", winners(w), w.Note)
+			}
+		case "phi3-mini":
+			if winners(w) != "mlx" {
+				t.Errorf("mac Phi-3 mini: best is %q, and the sentence says mlx-lm writes fastest", winners(w))
+			}
+		case "1.5B", "7B": // held to their grades below
+		default:
+			t.Errorf("mac: the sentence says nothing about %s", c.Model.Name)
 		}
 	}
+	macAhead := 0
 	data := realInputs(t).SpeedData
 	for _, c := range data.Cells {
 		if c.Machine == "cuda" && c.Kind == "ttft" && c.N == shortWait && !slices.Contains([]string{"BEHIND", "AMBIGUOUS-LOW", "VOID"}, c.Outcome) {
 			t.Errorf("cuda %s first token against %s is %s: the sentence says it takes longer", c.Model, c.Peer, c.Outcome)
 		}
-		if c.Machine == "mac" && c.Kind == "decode" && c.N == shortPrompt {
-			want := "BEHIND"
-			if c.Model != "phi3-mini" {
-				want = "AHEAD"
-			}
-			if (c.Model == "phi3-mini" || c.Peer != "mlx") && c.Outcome != want {
-				t.Errorf("mac %s against %s is %s, and the sentence needs %s", c.Model, c.Peer, c.Outcome, want)
+		if c.Machine == "mac" && c.Kind == "decode" && c.N == shortPrompt && c.Peer != "mlx" && (c.Model == "1.5B" || c.Model == "7B") {
+			macAhead++
+			if c.Outcome != "AHEAD" {
+				t.Errorf("mac %s against %s is %s, and the sentence needs AHEAD", c.Model, c.Peer, c.Outcome)
 			}
 		}
+	}
+	if macAhead != 4 {
+		t.Errorf("mac: %d cells of the 1.5B and 7B against Ollama and llama.cpp, want 4", macAhead)
 	}
 	if !strings.Contains(by["cpu"].Sentence, "writes 5 to 16% slower") {
 		t.Errorf("cpu sentence %q", by["cpu"].Sentence)
@@ -319,8 +332,12 @@ func TestSpeedSentences_holdAgainstTheCharts(t *testing.T) {
 	}
 	conv := m.Speeds.Families["qwen3_5_moe"][0].Blocks[0].Groups[0].Charts
 	for _, c := range conv[:4] {
-		if best, opening := winners(c), c.Key == "lc|r1"; opening != (best == "goinfer") || !opening && best != "llamacpp" {
-			t.Errorf("%s: best is %q, and the sentence needs goinfer first only on the opening message", c.Key, best)
+		want := "goinfer"
+		if c.Key == "lc|r4" {
+			want = "llamacpp"
+		}
+		if best := winners(c); best != want {
+			t.Errorf("%s: best is %q, and the sentence needs %q", c.Key, best, want)
 		}
 	}
 }

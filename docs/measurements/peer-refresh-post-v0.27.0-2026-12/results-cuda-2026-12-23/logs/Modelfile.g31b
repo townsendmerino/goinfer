@@ -1,0 +1,1 @@
+FROM ~/models/gemma3-1b-q4_k_m.gguf

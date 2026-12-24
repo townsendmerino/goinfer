@@ -368,6 +368,7 @@ func (s *Speeds) Unvetted(family string) []*ModelSpeed {
 const (
 	shortPrompt, shortWait = 128, 512 // the short-prompt cells: writing speed, first token
 	longPrompt             = 3900     // both long-prompt cells
+	windowPrompt           = 1024     // both long-prompt cells of a model whose window is shorter than longPrompt
 )
 
 // speedReader looks cells up and builds their charts.
@@ -391,6 +392,16 @@ func (r speedReader) cells(model, kind string, n int) []*SpeedCell {
 
 func (r speedReader) has(model, kind string, n int) bool {
 	return slices.ContainsFunc(r.cells(model, kind, n), func(c *SpeedCell) bool { return c != nil })
+}
+
+// long is the prompt length of a model's long group on this machine, or 0 when neither length was measured.
+func (r speedReader) long(model string) int {
+	for _, n := range []int{longPrompt, windowPrompt} {
+		if r.has(model, "decode", n) || r.has(model, "ttft", n) {
+			return n
+		}
+	}
+	return 0
 }
 
 // distinct keeps the first of equal figures.
@@ -535,21 +546,24 @@ func deriveSpeeds(src *SpeedSources, data *SpeedData, machines []Machine, famili
 			if c := sm.FamilyCond[key]; c != "" {
 				b.Cond, b.Note = c, ""
 			}
-			long := r.has(key, "decode", longPrompt) || r.has(key, "ttft", longPrompt)
+			long := r.long(key)
 			short := SpeedGroup{Title: "Short prompt · 128 tokens for writing speed, 512 for the first token", Charts: []*Chart{writing, wait}}
 			far := SpeedGroup{Title: "Long prompt · 3,900 tokens for both", Warn: m.LongNote}
-			if long {
-				far.Charts = []*Chart{r.speed(key, "decode", longPrompt), r.speed(key, "ttft", longPrompt)}
+			if long == windowPrompt {
+				far = SpeedGroup{Title: "Longer prompt · 1,024 tokens for both"}
+			}
+			if long > 0 {
+				far.Charts = []*Chart{r.speed(key, "decode", long), r.speed(key, "ttft", long)}
 			}
 			// The graphics card's runs sampled memory per prompt length; elsewhere one server process served both lengths.
 			if sm.Key == "cuda" {
 				short.Charts = append(short.Charts, mem...)
-				if long {
-					far.Charts = append(far.Charts, r.memories(key, longPrompt)...)
+				if long > 0 {
+					far.Charts = append(far.Charts, r.memories(key, long)...)
 				}
 			}
 			b.Groups = append(b.Groups, short)
-			if long {
+			if long > 0 {
 				b.Groups = append(b.Groups, far)
 			}
 			if sm.Key != "cuda" {
