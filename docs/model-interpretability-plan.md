@@ -1,8 +1,8 @@
 # Model interpretability instrumentation plan
 
-> **Status: design and execution plan (v2, revised post-review; proposed, not yet shipped).** Current confidence and
-> hidden-state capabilities are owned by [`use-from-go.md`](use-from-go.md), [`server.md`](server.md), and
-> [`ARCHITECTURE.md`](ARCHITECTURE.md). Every seam proposed here preserves goinfer's standing contract: **zero added
+> **Status: Stage 0 (`MI-0a`, `74710a2a5`) and `Gate 0` (`MI-0b`, 2026-12-23) complete; Stage 1 (`MI-1`) active; Stage 2 and Stage 3 parked per `Gate 0`.**
+> Current confidence and hidden-state capabilities are owned by [`use-from-go.md`](use-from-go.md), [`server.md`](server.md), and
+> [`ARCHITECTURE.md`](ARCHITECTURE.md). Every seam here preserves goinfer's standing contract: **zero added
 > unarmed allocations, unchanged GPU fast-path kernel dispatch census, zero added resident bytes, and bit-identical
 > output (both unarmed and for read-only taps)**, verified structurally by Tier-0 tests rather than timing claims.
 
@@ -21,12 +21,12 @@ enables six user-facing capabilities, sequenced behind an **offline replay stop/
 
 | # | User feature | What the user gets | Go library & CLI / HTTP surface | Runs on resident GPU? | Stage |
 |---|---|---|---|---|---|
-| **1** | **Tool-Vote & Argument Confidence** *(grammar-constrained tool calls)* | Exact probability distribution over offered tool names (`edit: 0.44, read: 0.41`) and enum/boolean/integer tool arguments on agent turns | `constrain`: `Masker.FieldConfidence` extended to tool grammars; `/v1/messages` `"interp.tool_vote"` | **Yes, immediately** (host logit readout at deciding tokens; all 71 families) | **Stage 0 / 1** |
-| **2** | **Layer Logit Lens & Sublayer Attribution** *(candidate localizer)* | Per-layer trajectory ($\langle \text{FinalNorm}(h_l), W_U[a] - W_U[b] \rangle$) on GPU/CPU plus CPU per-head/MLP Direct Logit Attribution over $2\dots 16$ competing tokens | `decoder`: `Model.ForwardTrace`; `infer`: `ChatOptions`; `/v1/messages` & `goinfer-chat --explain` | **Layer-level: Yes** (`SetBatchedCapture` / `SetHiddenCapture`); **per-head/neuron: CPU or offline replay** | **Stage 0 / 1** |
-| **3** | **Span Knockout & Counterfactual Replay** *(causal verification)* | Masks a prompt key span `[tokLo, tokHi)` or mutes a head/neuron/expert from a cloned KV + recurrent state to test whether the decision flips without re-prefilling from scratch | `decoder/interp/`: `AblationSpec{MaskKeySpans: ...}`; `Model.ReplayCounterfactual` | **CPU + GPU post-layer / KV-slot replay** (declines uncheckpointed recurrent states) | **Stage 0 / 1** |
-| **4** | **Sparse Neuron, Attention & MoE Router Taps** | Top-$K$ post-activation MLP neuron spikes, per-head attention top-$M$ positions + entropy (on full-attention layers), and per-cache MoE router top-$k$ boundary margins | `decoder/interp/`: `TraceSpec`; `Model.ForwardTrace` | **CPU walker + offline replay** | **Stage 0 / 1** |
-| **5** | **Chain-Preserving GPU Cognitive Probes** *(gated on Gate 0 AUROC >= 0.75)* | Evaluates digest- and quant-pinned mid-layer linear probes into an on-device ring buffer read once at turn end, preserving `GreedyChain` / `SampleChain` | `decoder.Options.ProbeBundle`; `goinfer-serve --probes` | **Yes** (CUDA, Metal, CPU) | **Stage 2** |
-| **6** | **Prefix-Safe Ephemeral Steering** *(gated on Gate 0 & deterministic baseline)* | Applies server-registered named steering/erasure vectors on decode tokens only (`--allow-interventions`), excluding steered rows from unsteered KV prefix reuse | `decoder`: `SamplingParams.Interventions`; `/v1/messages` named `interventions` | **Yes** (CUDA, Metal, CPU) | **Stage 2** |
+| **1** | **Tool-Vote & Argument Confidence** *(grammar-constrained tool calls)* | Exact probability distribution over offered tool names (`edit: 0.44, read: 0.41`), grammar-level `exclude_tool_calls`, and enum/boolean/integer tool arguments | `constrain`: `Masker.ToolVotes`, `ExcludeToolCalls`; `infer`: `Model.ConstrainedToolVotes`; `/v1/messages` `"goinfer_interp"` | **Yes, immediately** (host logit readout at deciding tokens; all 72 families) | **Stage 0 / 1** |
+| **2** | **Layer Logit Lens & Sublayer Attribution** *(candidate localizer)* | Per-layer trajectory ($\langle \text{FinalNorm}(h_l), W_U[a] - W_U[b] \rangle$) on GPU/CPU plus CPU per-head/MLP Direct Logit Attribution over $2\dots 16$ competing tokens | `decoder`: `Model.PromptLogitLens`, `Model.AttributeStep`; `/v1/messages` `"goinfer_interp"` `block_salience` & `top_spans` | **Layer-level & full-attn salience: Yes** (`SetBatchedCapture` + Q/K projection); **per-head/neuron DLA: CPU or offline replay** | **Stage 0 / 1** |
+| **3** | **Span Knockout & Counterfactual Replay** *(causal verification)* | Masks a prompt key span `[tokLo, tokHi)` or mutes a head/neuron/expert from a cloned KV + recurrent state to test whether the decision flips without re-prefilling from scratch | `decoder/interp/`: `AblationSpec{MaskKeySpans: ...}`; `Model.ReplayCounterfactual` | **CPU + GPU post-layer / KV-slot replay** (declines uncheckpointed recurrent states) | **Stage 0** |
+| **4** | **Sparse Neuron, Attention & MoE Router Taps** | Top-$K$ post-activation MLP neuron spikes, per-head attention top-$M$ positions + entropy (on full-attention layers), and per-cache MoE router top-$k$ boundary margins | `decoder/interp/`: `TraceSpec`; `Model.ForwardTrace` | **CPU walker + offline replay** | **Stage 0** |
+| **5** | **Chain-Preserving GPU Cognitive Probes** *(parked at Gate 0)* | Evaluates digest- and quant-pinned mid-layer linear probes into an on-device ring buffer read once at turn end, preserving `GreedyChain` / `SampleChain` | `decoder.Options.ProbeBundle`; `goinfer-serve --probes` | **Yes** (CUDA, Metal, CPU) | **Stage 2 (Parked)** |
+| **6** | **Prefix-Safe Ephemeral Steering** *(parked at Gate 0)* | Applies server-registered named steering/erasure vectors on decode tokens only (`--allow-interventions`), excluding steered rows from unsteered KV prefix reuse | `decoder`: `SamplingParams.Interventions`; `/v1/messages` named `interventions` | **Yes** (CUDA, Metal, CPU) | **Stage 2 (Parked)** |
 
 ---
 
@@ -109,43 +109,67 @@ enables six user-facing capabilities, sequenced behind an **offline replay stop/
      - Add `AblationSpec` (`MaskKeySpans [][2]int`, head zeroing, neuron clamping, expert masking) and
        `Model.ReplayCounterfactual` (using `CopyDeltaStates` on CPU and `SaveRecurrentCheckpoint` when available on GPU).
 
-#### Slice `MI-0b` — Offline replay on logged agent failures (`Gate 0`)
-- **Scope:**
-  - Replay `N >= 60` post-retrieval decision requests from existing on-disk agent session logs on `Qwen3-8B` and
-    `Qwen3.6-35B-A3B` (zero `/v1/messages` wire, UI, or client protocol edits).
-  - **Pre-registered stop/park rules (`Gate 0`):**
-    1. *Attention salience / span knockout:* Kill downstream compaction-salience work if full-attention-layer salience
-       reduces false evictions over deterministic recency/version masking by `< 20%`.
-    2. *Missed-clause `done` detection:* Kill downstream `done`-salience gating if missed-requirement `done` turns show
-       `< 0.15` effect size ($d$) or `< 65%` classification accuracy vs. valid `done` turns.
-    3. *Stage 2 GPU probes & steering:* **Park all of Stage 2 and Stage 3** if held-out-task (strictly cross-task split)
-       linear probes on captured GPU residuals achieve `AUROC < 0.75` over `tool_vote` confidence alone **and**
-       `edit` runner-up hesitation (`>= 0.20` mass) appears on `< 15%` of post-retrieval stall turns.
+#### Slice `MI-0b` — Offline replay on logged agent failures (`Gate 0`, completed 2026-12-23)
+- **Provenance:** Measured 2026-12-23 at goinfer `74710a2a5` under the exclusive timing lock on a Ryzen 9 5900XT (16 cores)
+  with an NVIDIA GeForce RTX 2070 SUPER (8 GB, driver `620.70.06`, start GPU temperature `49.2 °C`, 1-minute load average
+  `0.08`, `MemAvailable` `59.7 GiB`, plugged in, warm), reading local NVMe checkpoints
+  `~/models/qwen3-8b-gguf/Qwen3-8B-Q4_K_M.int4.cuda.v19.giw` (`--ctx 16384`) and
+  `~/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw` (`--ctx 16384`), greedy decode (fixed seed) with `T=0.7` and `T=1.0`
+  restricted tool-vote readouts across `199` stratified post-retrieval decision turns (`110` on `Qwen3-8B`, `89` on
+  `Qwen3.6-35B-A3B`) drawn from `828` logged `16k` agent runs.
+- **Measured `Gate 0` outcomes against pre-registered bars:**
+  1. *Track A — Retrieval-layer attention salience vs. deterministic compaction (`>= 20%` false-eviction reduction):*
+     **Passed on `Qwen3.6-35B-A3B` via per-token density (`salience / tokens`).** Across `20` cliff-edit turns (`4/10`
+     full-attention layers sampled, `47` causally-needed older blocks), full cliff stubbing evicted `47`, matched 50%
+     byte-budget oldest-first evicted `32`, raw unnormalized `salience_sum` evicted `37` (`-15.6%` worse because long
+     200-line blocks accumulate higher raw mass), and per-token density `salience / tokens` evicted **`21` (`+34.4%`
+     reduction vs. oldest-50%**, `+55.3%` vs. full cliff stubbing; on `Qwen3-8B`, `+10.7%` vs. oldest-50% and `-57.1%`
+     for raw `salience_sum`). Decision (2026-12-23): ship `/v1/messages` `block_salience` with per-block `tokens` so
+     clients rank compaction candidates by per-token salience density.
+  2. *Track B — Missed-clause `done` detection (`d >= 0.15` and Leave-One-Task-Out accuracy `>= 65%`):* **Killed.** On
+     `Qwen3.6-35B-A3B`, post-retrieval `done_bad` turns accounted for only `4` of `241` failed runs (`1.7%`; `87.6%` of
+     failures stalled in read/search repeats after already retrieving the gold symbol), and LOTO classification accuracy
+     missed the `65%` bar on all three signals (salience sum: `d = +0.455`, LOTO `48.3%`; relative density: `d = -0.048`,
+     LOTO `37.9%`; GPU task-clause knockout $\Delta P(\text{done})$: `d = +0.665`, LOTO `62.1%`). Decision (2026-12-23):
+     kill `done`-salience gating because the target failure mode is `1.7%` of failures and sub-threshold on held-out tasks.
+  3. *Track C — Stage 2 GPU probes & ephemeral steering (`AUROC >= 0.75` over `tool_vote`, or `>= 15%` stall `edit`
+     hesitation):* **Parked.** Runner-up `edit`/`write` probability `>= 0.20` on post-retrieval stalls was `0/40`
+     (`0.0%`) at `T=0.7` on both `Qwen3-8B` and `Qwen3.6-35B-A3B` (`1/40 = 2.5%` at `T=1.0` on `Qwen3.6-35B-A3B`), because
+     thinking-enabled turns commit to the action inside `<think>...</think>` before `<tool_call>` opens (handled
+     deterministically instead via `constrain/exclude.go:ExcludeToolCalls`). Held-out-task LOTO linear probes across 8
+     captured GPU residual layers scored at most `0.426` AUROC on `Qwen3-8B` (`-0.003` vs. `tool_vote`'s `0.429`), while
+     on `Qwen3.6-35B-A3B` zero-kernel `tool_vote` (`1 - P(done)`) already scored `0.840` AUROC (`0.870` best probe at
+     layer 34, `+0.030` on `N_bad = 4`). Decision (2026-12-23): park Stage 2 and Stage 3 until a non-thinking model or a
+     failure cohort with `> 10%` incidence shows held-out-task residual lift over `tool_vote`.
 
 ---
 
-### Stage 1 — `/v1/messages` wire contract (`G12`), Go library, and CLI
+### Stage 1 — `/v1/messages` wire contract, Go library, and grammar exclusion (`MI-1`)
 
-*(Scoped strictly to `tool_vote` plus whichever Stage 0 tracks cleared `Gate 0`.)*
+*(Scoped strictly to `tool_vote`, `exclude_tool_calls`, and Track A's `block_salience` / `top_spans`.)*
 
-#### Slice `MI-1` — Provenance-carrying `chat` segments and `/v1/messages` `"interp"` output
+#### Slice `MI-1` — Provenance spans, `/v1/messages` `"goinfer_interp"`, and `ExcludeToolCalls`
 - **Scope:**
-  1. **Block provenance (`internal/chat/chatcore/`, `chat/`, `tokenizer/`):** Carry optional `(MsgIndex, BlockIndex, ByteLo, ByteHi)`
-     provenance spans through segment rendering and `EncodeSegments` so attended token positions map deterministically to
-     `(msg_index, block_index, utf16_lo, utf16_hi)` without string-matching heuristics.
-  2. **`/v1/messages` first (`internal/app/serveapp/anthropicapi/`, `wirecore/`):**
-     - Accept optional `"goinfer_interp"` on `/v1/messages`. When requested, emit `"interp"` beside `"timings"` and
-       `"kv"` (`internal/app/serveapp/wirecore/types.go:KVBlock`) with `tool_vote` (avoiding collision with request
-       `tool_choice`), `attn_layers_covered`, and (if cleared by `Gate 0`) `block_salience` / `top_spans`. When omitted,
-       wire output is byte-identical (`TestTurnWire_golden`).
-  3. **Library & CLI:** Add per-request options on `infer.ChatOptions` (`infer/chat.go`), `goinfer-chat --explain`, and
-     a runnable example under `apps/examples/`.
+  1. **Block provenance (`tokenizer/offsets.go:Tokenizer.EncodeSegmentsWithOffsets`, `chat/provenance.go:Template.LocateTurnSpans`, `internal/app/serveapp/carriedids/offsets.go:PromptEncoding.TokenOffsets`):**
+     Map prompt token positions to `(msg_index, block_index, utf16_lo, utf16_hi)` and `tool_use_id`
+     (`internal/app/serveapp/anthropicapi/provenance.go:LocateRequestBlocks`) without altering `tokenizer.Segment`
+     comparability or BPE piece boundaries.
+  2. **`/v1/messages` (`internal/app/serveapp/anthropicapi/provenance.go:InterpReq`, `InterpOut`):**
+     - Accept optional `"goinfer_interp"` (`tool_vote`, `block_salience`, `top_spans`, `max_attn_layers`, and
+       dead-end-free grammar retry exclusion `exclude_tool_calls` via `constrain/exclude.go:ExcludeToolCalls`).
+     - Emit `"interp"` beside `"timings"` and `"kv"` on non-streamed responses and streamed `message_delta` events with
+       `tool_vote`, `attn_layers_covered`, `total_layers`, per-block `salience` + `tokens`
+       (`decoder/interp.go:PromptSalienceAndResiduals`), and UTF-16 `top_spans`. When omitted, wire output is
+       byte-identical (`TestTurnWire_golden`).
+  3. **Per-request `infer` options (`infer/chat.go:Options`, `GenerateStructWithConfidence`, `Model.ConstrainedToolVotes`):**
+     Expose per-call structured field confidence and grammar-constrained tool-vote probability readout from Go without
+     mutating model-wide settings.
 
 ---
 
-### Stage 2 — Chain-preserving GPU probes and prefix-safe ephemeral steering
+### Stage 2 — Chain-preserving GPU probes and prefix-safe ephemeral steering *(Parked at Gate 0)*
 
-*(Executed **only** if Stage 0's `Gate 0` Track C passed.)*
+*(Parked on 2026-12-23 per `Gate 0` Track C above.)*
 
 #### Slice `MI-2a` — Digest- & quant-pinned `ProbeBundle` and `--allow-interventions`
 - **Scope:**

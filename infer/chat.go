@@ -27,6 +27,9 @@ type Turn = chat.Turn
 // ThinkMode controls per-turn thinking scaffold rendering (chat.ThinkMode).
 type ThinkMode = chat.ThinkMode
 
+// ConfidenceOptions configures constrained field or tool-vote confidence recording (constrain.ConfidenceOptions).
+type ConfidenceOptions = constrain.ConfidenceOptions
+
 // Thinking modes for Options.Think.
 const (
 	ThinkTemplate = chat.ThinkTemplate
@@ -49,6 +52,9 @@ type Options struct {
 	// chat.BudgetRoom(MaxTokens), as goinfer-serve and goinfer-chat do; a positive value caps reasoning at
 	// min(ReasoningBudget, BudgetRoom); a negative value leaves reasoning uncapped.
 	ReasoningBudget int
+	// CaptureConfidence opts in to per-field confidence (on GenerateStructWithConfidence) or tool-vote confidence
+	// (on ConstrainedToolVotes) for this call only. Nil leaves confidence recording off with zero overhead.
+	CaptureConfidence *ConfidenceOptions
 }
 
 // Reply is a finished turn.
@@ -130,7 +136,7 @@ func GenerateStruct[T any](ctx context.Context, m *Model, system string, turns [
 	if err != nil {
 		return zero, fmt.Errorf("infer: %w", err)
 	}
-	raw, err := m.constrained(ctx, g, system, turns, o)
+	raw, _, err := m.constrained(ctx, g, system, turns, o)
 	if err != nil {
 		return zero, err
 	}
@@ -140,14 +146,135 @@ func GenerateStruct[T any](ctx context.Context, m *Model, system string, turns [
 	return v, nil
 }
 
+// GenerateStructWithConfidence is GenerateStruct returning per-field confidence scores alongside T.
+// If o.CaptureConfidence is nil, default ConfidenceOptions are used for this call.
+func GenerateStructWithConfidence[T any](ctx context.Context, m *Model, system string, turns []chat.Turn, o Options) (T, []constrain.FieldConfidence, error) {
+	var zero, v T
+	if m.enc != nil {
+		return zero, nil, ErrEmbeddingOnly
+	}
+	if o.Sampling.LogitProcessor != nil {
+		return zero, nil, errors.New("infer: GenerateStructWithConfidence sets Sampling.LogitProcessor, so the caller cannot")
+	}
+	g, err := constrain.GrammarFromStruct(zero)
+	if err != nil {
+		return zero, nil, fmt.Errorf("infer: %w", err)
+	}
+	if o.CaptureConfidence == nil {
+		o.CaptureConfidence = &constrain.ConfidenceOptions{}
+	}
+	raw, mask, err := m.constrained(ctx, g, system, turns, o)
+	if err != nil {
+		return zero, nil, err
+	}
+	if err := json.Unmarshal([]byte(raw), &v); err != nil {
+		return zero, nil, fmt.Errorf("infer: decoding the reply %q: %w", raw, err)
+	}
+	var fields []constrain.FieldConfidence
+	if mask != nil {
+		fields, err = mask.FieldConfidence(mask.lastIDs)
+		if err != nil {
+			return zero, nil, fmt.Errorf("infer: %w", err)
+		}
+	}
+	return v, fields, nil
+}
+
+// ConstrainedToolVotes runs one turn constrained from token 0 to tools (must-call mode) and returns
+// the parsed tool calls alongside per-call ToolVote probability distributions over the offered tools.
+func (m *Model) ConstrainedToolVotes(ctx context.Context, system string, turns []chat.Turn, tools []chat.Tool, o Options) (Reply, []chat.ToolCall, []constrain.ToolVote, error) {
+	if m.enc != nil {
+		return Reply{}, nil, nil, ErrEmbeddingOnly
+	}
+	if o.Sampling.LogitProcessor != nil {
+		return Reply{}, nil, nil, errors.New("infer: ConstrainedToolVotes sets Sampling.LogitProcessor, so the caller cannot")
+	}
+	if len(tools) == 0 {
+		return Reply{}, nil, nil, errors.New("infer: ConstrainedToolVotes requires at least one tool")
+	}
+	tmpl := m.template(o)
+	if tmpl == nil || !tmpl.SupportsTools() {
+		return Reply{}, nil, nil, errors.New("infer: model has no tool-calling template")
+	}
+	ct := tmpl
+	if ct.PromptOpensThink() {
+		ct = ct.WithThinking(chat.ThinkOff)
+	}
+	g, own, err := ct.CallsGrammar(tools)
+	if !own {
+		prefix, suffix, argsKey, array, ok := ct.ToolCallWrapper()
+		if !ok {
+			return Reply{}, nil, nil, errors.New("infer: model template has no constrainable tool-call form")
+		}
+		specs := make([]constrain.ToolSpec, len(tools))
+		for i, tl := range tools {
+			specs[i] = constrain.ToolSpec{Name: tl.Name, Parameters: tl.Parameters}
+		}
+		g, err = constrain.ToolCallsGrammar(prefix, suffix, argsKey, array, specs)
+	}
+	if err != nil {
+		return Reply{}, nil, nil, fmt.Errorf("infer: %w", err)
+	}
+	if err := ct.CheckTurns(turns); err != nil {
+		return Reply{}, nil, nil, fmt.Errorf("infer: prompt: %w", err)
+	}
+	segs := ct.RenderToolsSegments(system, turns, tools)
+	ids, err := m.tok.EncodeSegments(segs, false)
+	if err != nil {
+		return Reply{}, nil, nil, fmt.Errorf("infer: prompt: %w", err)
+	}
+	copts := constrain.ConfidenceOptions{}
+	if o.CaptureConfidence != nil {
+		copts = *o.CaptureConfidence
+	}
+	stop := m.stopIDs()
+	for _, id := range ct.StopIDs(m.tok) {
+		if !slices.Contains(stop, id) {
+			stop = append(slices.Clone(stop), id)
+		}
+	}
+	stop = slices.Concat(stop, o.Sampling.StopIDs)
+	mask := constrain.NewMasker(g, m.tokenBytes(), stop).StopWhenComplete().CaptureConfidence(copts)
+	o.Sampling.LogitProcessor, o.Sampling.LogitProcessorGate = mask.Process, nil
+	o.Sampling.StopIDs = stop
+	o.ReasoningBudget = -1
+	var outIDs []int
+	r, err := m.tokensIDs(ctx, m.generator(), ct, turns, ids, o, func(id int) (bool, error) {
+		outIDs = append(outIDs, id)
+		return true, nil
+	})
+	if err != nil {
+		return r, nil, nil, err
+	}
+	raw, err := m.tok.Decode(outIDs)
+	if err != nil {
+		return r, nil, nil, fmt.Errorf("infer: %w", err)
+	}
+	r.Text = raw
+	calls, _ := ct.ParseToolCallsFor(raw, tools)
+	votes, verr := mask.ToolVotes(outIDs)
+	if verr != nil {
+		return r, calls, nil, fmt.Errorf("infer: %w", verr)
+	}
+	if r.Truncated && len(calls) == 0 {
+		return r, nil, votes, fmt.Errorf("%w (%d tokens)", ErrTruncated, r.Tokens)
+	}
+	return r, calls, votes, nil
+}
+
+type capturedMasker struct {
+	*constrain.Masker
+	lastIDs []int
+}
+
 // constrained is the reply held to g, as one complete document.
-func (m *Model) constrained(ctx context.Context, g constrain.Grammar, system string, turns []chat.Turn, o Options) (string, error) {
+func (m *Model) constrained(ctx context.Context, g constrain.Grammar, system string, turns []chat.Turn, o Options) (string, *capturedMasker, error) {
 	// The grammar governs the first token, so render thinking-off (or open Harmony's/Inkling 2's final text channel);
 	// if an always-thinking template still leaves an open reasoning block, close it in the prompt first.
 	tmpl := m.template(o).ForConstrainedOutput()
 	ids, err := m.constrainedPrompt(tmpl, system, turns)
 	if err != nil {
-		return "", fmt.Errorf("infer: prompt: %w", err)
+		return "", nil, fmt.Errorf("infer: prompt: %w", err)
 	}
 	stop := m.stopIDs()
 	if tmpl != nil {
@@ -159,6 +286,11 @@ func (m *Model) constrained(ctx context.Context, g constrain.Grammar, system str
 	}
 	stop = slices.Concat(stop, o.Sampling.StopIDs)
 	mask := constrain.NewMasker(g, m.tokenBytes(), stop).StopWhenComplete()
+	var capMask *capturedMasker
+	if o.CaptureConfidence != nil {
+		mask.CaptureConfidence(*o.CaptureConfidence)
+		capMask = &capturedMasker{Masker: mask}
+	}
 	o.Sampling.LogitProcessor, o.Sampling.LogitProcessorGate = mask.Process, nil
 	o.Sampling.StopIDs = stop
 	o.ReasoningBudget = -1
@@ -168,16 +300,19 @@ func (m *Model) constrained(ctx context.Context, g constrain.Grammar, system str
 		return true, nil
 	})
 	if err != nil {
-		return "", err
+		return "", nil, err
+	}
+	if capMask != nil {
+		capMask.lastIDs = outIDs
 	}
 	raw, err := m.tok.Decode(outIDs)
 	if err != nil {
-		return "", fmt.Errorf("infer: %w", err)
+		return "", nil, fmt.Errorf("infer: %w", err)
 	}
 	if r.Truncated && !json.Valid([]byte(raw)) {
-		return "", fmt.Errorf("%w (%d tokens)", ErrTruncated, r.Tokens)
+		return "", nil, fmt.Errorf("%w (%d tokens)", ErrTruncated, r.Tokens)
 	}
-	return raw, nil
+	return raw, capMask, nil
 }
 
 // constrainedPrompt encodes the prompt for token-0 constrained output. If tmpl still ends inside an open reasoning

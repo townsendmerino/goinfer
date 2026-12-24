@@ -28,6 +28,7 @@ type Req struct {
 	Stream        bool                `json:"stream"`
 	LogitBias     map[string]float64  `json:"logit_bias"`
 	Goinfer       *jobs.VendorOptions `json:"goinfer"`
+	GoinferInterp *InterpReq          `json:"goinfer_interp,omitempty"`
 	Thinking      *struct {
 		Type         string `json:"type"`
 		BudgetTokens int    `json:"budget_tokens"`

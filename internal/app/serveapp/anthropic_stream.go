@@ -13,11 +13,12 @@ import (
 type anthropicThink = streamframe.AnthropicThink
 
 var (
-	anthropicSSEStart   = anthropicapi.SSEStart
-	anthropicMessageEnd = anthropicapi.MessageEnd
-	anthropicEvent      = streamframe.SendEvent
-	anthropicStreamErr  = streamframe.SendAnthropicError
-	streamTextBlock     = streamframe.StreamTextBlock
+	anthropicSSEStart         = anthropicapi.SSEStart
+	anthropicMessageEnd       = anthropicapi.MessageEnd
+	anthropicMessageEndInterp = anthropicapi.MessageEndWithInterp
+	anthropicEvent            = streamframe.SendEvent
+	anthropicStreamErr        = streamframe.SendAnthropicError
+	streamTextBlock           = streamframe.StreamTextBlock
 )
 
 func (s *server) streamMessages(w http.ResponseWriter, r *http.Request, lm *loadedModel, gr genRequest, toolsActive bool, tools []chat.Tool, tm *chat.Template, turns []chat.Turn, ts thinkSettings, wantThinking bool, mint *carriedMint) {
@@ -48,7 +49,7 @@ func (s *server) streamMessages(w http.ResponseWriter, r *http.Request, lm *load
 	}
 
 	if wantThinking {
-		streamMessagesThinking(ss, th, gr, lm.kvPrecision(), func(onText func(string)) (turnResult, error) {
+		streamMessagesThinking(streamCtx, ss, th, lm, gr, lm.kvPrecision(), func(onText func(string)) (turnResult, error) {
 			return lm.drive(streamCtx, gr, s.gens, s.jobs, onText)
 		})
 		return
@@ -74,7 +75,7 @@ func (s *server) streamMessages(w http.ResponseWriter, r *http.Request, lm *load
 	}
 	anthropicEvent(ss, "content_block_stop", map[string]any{"type": "content_block_stop", "index": 0})
 	reason, seq := anthropicStopReason(res.finish, res.stopHit)
-	anthropicMessageEnd(ss, gr.clock, reason, seq, anthropicUsage(len(gr.promptIDs), res.reused.Tokens, res.nComp), res.reused.KV(lm.kvPrecision()), res.cancelReason, emptyAnswerOf(gr, res.finish, res.stopHit, 0, res.nComp), false)
+	anthropicMessageEndInterp(ss, gr.clock, reason, seq, anthropicUsage(len(gr.promptIDs), res.reused.Tokens, res.nComp), res.reused.KV(lm.kvPrecision()), res.cancelReason, emptyAnswerOf(gr, res.finish, res.stopHit, 0, res.nComp), false, gr.interp.buildOut(streamCtx, lm, gr.promptIDs))
 }
 
 // streamMessagesNoEvict delays committing SSE 200 headers until the first emitted delta (or successful completion) so
@@ -131,11 +132,11 @@ func (s *server) streamMessagesNoEvict(w http.ResponseWriter, r *http.Request, l
 			return
 		}
 		ensureTS()
-		s.finishAnthropicToolsStream(ss, lm, gr, th, tsStream, mint, t, gerr)
+		s.finishAnthropicToolsStream(streamCtx, ss, lm, gr, th, tsStream, mint, t, gerr)
 		return
 	}
 	if wantThinking {
-		s.streamMessagesThinkingNoEvict(w, ensureSSE, func() *sseWriter { return ss }, func() *anthropicThink { return th }, cancelStream, gr, lm.kvPrecision(), func(onText func(string)) (turnResult, error) {
+		s.streamMessagesThinkingNoEvict(streamCtx, w, ensureSSE, func() *sseWriter { return ss }, func() *anthropicThink { return th }, cancelStream, lm, gr, lm.kvPrecision(), func(onText func(string)) (turnResult, error) {
 			return lm.drive(streamCtx, gr, s.gens, s.jobs, onText)
 		})
 		return
@@ -173,16 +174,16 @@ func (s *server) streamMessagesNoEvict(w http.ResponseWriter, r *http.Request, l
 	}
 	anthropicEvent(ss, "content_block_stop", map[string]any{"type": "content_block_stop", "index": 0})
 	reason, seq := anthropicStopReason(res.finish, res.stopHit)
-	anthropicMessageEnd(ss, gr.clock, reason, seq, anthropicUsage(len(gr.promptIDs), res.reused.Tokens, res.nComp), res.reused.KV(lm.kvPrecision()), res.cancelReason, emptyAnswerOf(gr, res.finish, res.stopHit, 0, res.nComp), false)
+	anthropicMessageEndInterp(ss, gr.clock, reason, seq, anthropicUsage(len(gr.promptIDs), res.reused.Tokens, res.nComp), res.reused.KV(lm.kvPrecision()), res.cancelReason, emptyAnswerOf(gr, res.finish, res.stopHit, 0, res.nComp), false, gr.interp.buildOut(streamCtx, lm, gr.promptIDs))
 }
 
 func (s *server) streamMessagesTools(ctx context.Context, _ http.ResponseWriter, ss *sseWriter, lm *loadedModel, gr genRequest, tools []chat.Tool, th *anthropicThink, mint *carriedMint) {
 	ts := streamframe.NewAnthropicTextStream(ss, th)
 	t, gerr := s.runToolTurn(ctx, lm, gr, tools, ss, ts.Push)
-	s.finishAnthropicToolsStream(ss, lm, gr, th, ts, mint, t, gerr)
+	s.finishAnthropicToolsStream(ctx, ss, lm, gr, th, ts, mint, t, gerr)
 }
 
-func (s *server) finishAnthropicToolsStream(ss *sseWriter, lm *loadedModel, gr genRequest, th *anthropicThink, ts *streamframe.AnthropicTextStream, mint *carriedMint, t toolTurn, gerr error) {
+func (s *server) finishAnthropicToolsStream(ctx context.Context, ss *sseWriter, lm *loadedModel, gr genRequest, th *anthropicThink, ts *streamframe.AnthropicTextStream, mint *carriedMint, t toolTurn, gerr error) {
 	th.Close()
 	if !ts.Open() {
 		th.CarrierOnly(redactedCarrierBlock(mint))
@@ -198,23 +199,23 @@ func (s *server) finishAnthropicToolsStream(ss *sseWriter, lm *loadedModel, gr g
 	if t.cancelReason != "" {
 		ts.Close()
 		reason, seq := anthropicStopReason(t.finish, t.stopHit)
-		anthropicMessageEnd(ss, gr.clock, reason, seq, anthropicUsage(len(gr.promptIDs), t.reused.Tokens, t.nComp), t.reused.KV(lm.kvPrecision()), t.cancelReason, nil, false)
+		anthropicMessageEndInterp(ss, gr.clock, reason, seq, anthropicUsage(len(gr.promptIDs), t.reused.Tokens, t.nComp), t.reused.KV(lm.kvPrecision()), t.cancelReason, nil, false, gr.interp.buildOut(ctx, lm, gr.promptIDs))
 		return
 	}
 
 	if len(t.calls) == 0 {
 		ts.Finish(t.rest, true)
 		reason, seq := anthropicStopReason(t.finish, t.stopHit)
-		anthropicMessageEnd(ss, gr.clock, reason, seq, anthropicUsage(len(gr.promptIDs), t.reused.Tokens, t.nComp), t.reused.KV(lm.kvPrecision()), "", emptyAnswerOf(gr, t.finish, t.stopHit, 0, t.nComp), false)
+		anthropicMessageEndInterp(ss, gr.clock, reason, seq, anthropicUsage(len(gr.promptIDs), t.reused.Tokens, t.nComp), t.reused.KV(lm.kvPrecision()), "", emptyAnswerOf(gr, t.finish, t.stopHit, 0, t.nComp), false, gr.interp.buildOut(ctx, lm, gr.promptIDs))
 		return
 	}
 
 	idx := ts.Finish(t.rest, false)
 	anthropicapi.EmitStreamedToolCalls(ss, idx, t.calls)
-	anthropicMessageEnd(ss, gr.clock, "tool_use", nil, anthropicUsage(len(gr.promptIDs), t.reused.Tokens, t.nComp), t.reused.KV(lm.kvPrecision()), "", nil, t.fromReasoning)
+	anthropicMessageEndInterp(ss, gr.clock, "tool_use", nil, anthropicUsage(len(gr.promptIDs), t.reused.Tokens, t.nComp), t.reused.KV(lm.kvPrecision()), "", nil, t.fromReasoning, gr.interp.buildOut(ctx, lm, gr.promptIDs))
 }
 
-func streamMessagesThinking(ss *sseWriter, th *anthropicThink, gr genRequest, kvPrecision string, run func(onText func(string)) (turnResult, error)) {
+func streamMessagesThinking(ctx context.Context, ss *sseWriter, th *anthropicThink, lm *loadedModel, gr genRequest, kvPrecision string, run func(onText func(string)) (turnResult, error)) {
 	text := streamframe.NewAnthropicTextStream(ss, th)
 	stopBeat := sseHeartbeat(ss)
 	defer stopBeat()
@@ -231,10 +232,10 @@ func streamMessagesThinking(ss *sseWriter, th *anthropicThink, gr genRequest, kv
 		streamTextBlock(ss, 0, "")
 	}
 	reason, seq := anthropicStopReason(res.finish, res.stopHit)
-	anthropicMessageEnd(ss, gr.clock, reason, seq, anthropicUsage(len(gr.promptIDs), res.reused.Tokens, res.nComp), res.reused.KV(kvPrecision), res.cancelReason, emptyAnswerOf(gr, res.finish, res.stopHit, 0, res.nComp), false)
+	anthropicMessageEndInterp(ss, gr.clock, reason, seq, anthropicUsage(len(gr.promptIDs), res.reused.Tokens, res.nComp), res.reused.KV(kvPrecision), res.cancelReason, emptyAnswerOf(gr, res.finish, res.stopHit, 0, res.nComp), false, gr.interp.buildOut(ctx, lm, gr.promptIDs))
 }
 
-func (s *server) streamMessagesThinkingNoEvict(w http.ResponseWriter, ensureSSE func(), getSS func() *sseWriter, getTh func() *anthropicThink, cancelStream context.CancelFunc, gr genRequest, kvPrecision string, run func(onText func(string)) (turnResult, error)) {
+func (s *server) streamMessagesThinkingNoEvict(ctx context.Context, w http.ResponseWriter, ensureSSE func(), getSS func() *sseWriter, getTh func() *anthropicThink, cancelStream context.CancelFunc, lm *loadedModel, gr genRequest, kvPrecision string, run func(onText func(string)) (turnResult, error)) {
 	var text *streamframe.AnthropicTextStream
 	ensureText := func() {
 		ensureSSE()
@@ -266,5 +267,5 @@ func (s *server) streamMessagesThinkingNoEvict(w http.ResponseWriter, ensureSSE 
 		streamTextBlock(ss, 0, "")
 	}
 	reason, seq := anthropicStopReason(res.finish, res.stopHit)
-	anthropicMessageEnd(ss, gr.clock, reason, seq, anthropicUsage(len(gr.promptIDs), res.reused.Tokens, res.nComp), res.reused.KV(kvPrecision), res.cancelReason, emptyAnswerOf(gr, res.finish, res.stopHit, 0, res.nComp), false)
+	anthropicMessageEndInterp(ss, gr.clock, reason, seq, anthropicUsage(len(gr.promptIDs), res.reused.Tokens, res.nComp), res.reused.KV(kvPrecision), res.cancelReason, emptyAnswerOf(gr, res.finish, res.stopHit, 0, res.nComp), false, gr.interp.buildOut(ctx, lm, gr.promptIDs))
 }

@@ -410,7 +410,7 @@ func (s *server) serveVisionMessages(w http.ResponseWriter, r *http.Request, req
 		th := streamframe.NewAnthropicThink(ss, wantThinking, nil)
 		s.routeThink(lm, &gr, tm, turns, ts, th.Push)
 		if wantThinking {
-			streamMessagesThinking(ss, th, gr, lm.kvPrecision(), func(onText func(string)) (turnResult, error) {
+			streamMessagesThinking(streamCtx, ss, th, lm, gr, lm.kvPrecision(), func(onText func(string)) (turnResult, error) {
 				return lm.driveVL(streamCtx, gr, vi, s.gens, s.jobs, onText)
 			})
 			return

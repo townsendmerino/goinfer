@@ -60,6 +60,11 @@ func EmitStreamedToolCalls(ss *streamframe.SSEWriter, idx int, calls []chat.Tool
 
 // MessageEnd emits message_delta, optional goinfer_cancelled, and message_stop at the end of an Anthropic stream.
 func MessageEnd(ss *streamframe.SSEWriter, clock *jobs.TurnClock, reason string, seq any, usage map[string]any, kv *wirecore.KVBlock, cancelReason string, empty *streamframe.EmptyAnswer, fromReasoning bool) {
+	MessageEndWithInterp(ss, clock, reason, seq, usage, kv, cancelReason, empty, fromReasoning, nil)
+}
+
+// MessageEndWithInterp is MessageEnd attaching an optional "interp" block to message_delta.
+func MessageEndWithInterp(ss *streamframe.SSEWriter, clock *jobs.TurnClock, reason string, seq any, usage map[string]any, kv *wirecore.KVBlock, cancelReason string, empty *streamframe.EmptyAnswer, fromReasoning bool, interp *InterpOut) {
 	md := clock.AddTurn(map[string]any{
 		"type":  "message_delta",
 		"delta": map[string]any{"stop_reason": reason, "stop_sequence": seq},
@@ -67,6 +72,9 @@ func MessageEnd(ss *streamframe.SSEWriter, clock *jobs.TurnClock, reason string,
 	})
 	if kv != nil {
 		md["kv"] = kv
+	}
+	if interp != nil {
+		md["interp"] = interp
 	}
 	if empty != nil {
 		md["goinfer_empty_answer"] = empty
