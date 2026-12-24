@@ -149,8 +149,15 @@ func (s *server) serveMessagesWith(w http.ResponseWriter, r *http.Request, req a
 		writeAnthropicPrepareErr(w, err)
 		return
 	}
+	if req.GoinferInterp != nil {
+		if ierr := req.GoinferInterp.Validate(); ierr != nil {
+			ierr.Write(w)
+			return
+		}
+	}
 	if toolsActive {
-		if cerr := applyToolConstraint(lm, &gr, mode, name, tools); cerr != nil {
+		grammarTools := filterExcludedTools(tools, mode, name, req.GoinferInterp)
+		if cerr := applyToolConstraint(lm, &gr, mode, name, grammarTools); cerr != nil {
 			writeAnthropicErr(w, http.StatusBadRequest, "invalid_request_error", cerr.Error())
 			return
 		}

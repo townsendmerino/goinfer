@@ -259,6 +259,23 @@ func TestAnthropicInterp_omittedWhenUnarmedAndPopulatedStreamAndNonStream(t *tes
 		t.Fatalf("exclude_tool_calls failed: banned %q was still emitted on retry", tv.Tool)
 	}
 
+	// 3b. exclude_tools bans the tool name at token 1 while keeping the rendered prompt byte-identical (same input_tokens).
+	exToolBody := `{"model":"tiny","max_tokens":128,"temperature":0,"thinking":{"type":"disabled"},"system":"Be concise.","tools":` + toolsJSON +
+		`,"tool_choice":{"type":"any"},"goinfer_interp":{"tool_vote":true,"exclude_tools":[` + mustQuote(tv.Tool) + `]},"messages":` + msgsJSON + `}`
+	exObjs := turnObjects(t, ts, "/v1/messages", mustJSONMap(t, exToolBody))
+	if len(exObjs) != 1 {
+		t.Fatalf("exclude_tools objects = %d, want 1", len(exObjs))
+	}
+	exInterp := decodeInterpField(t, exObjs[0]["interp"])
+	if len(exInterp.ToolVote) != 1 || exInterp.ToolVote[0].Tool == tv.Tool {
+		t.Fatalf("exclude_tools did not switch away from %q: %+v", tv.Tool, exInterp.ToolVote)
+	}
+	u1, _ := objs[0]["usage"].(map[string]any)
+	u2, _ := exObjs[0]["usage"].(map[string]any)
+	if u1["input_tokens"] != u2["input_tokens"] {
+		t.Fatalf("exclude_tools changed prompt input_tokens: %v -> %v", u1["input_tokens"], u2["input_tokens"])
+	}
+
 	// 4. Invalid goinfer_interp returns 400 invalid_request_error.
 	badResp, err := http.Post(ts.URL+"/v1/messages", "application/json", strings.NewReader(
 		`{"model":"tiny","max_tokens":16,"goinfer_interp":{"top_spans":-1},"messages":[{"role":"user","content":"hi"}]}`,
