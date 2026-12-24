@@ -30,6 +30,10 @@ import (
 // listener or process, such as -addr, the TLS pair, -web and the admin surfaces, are refused. -api-key is honoured
 // when given; the environment is not read for one.
 //
+// The handler has no listener, so the binary's rule that turns KV sharing off for a server answering the network
+// without a key does not apply to it: pass -kv-share off when it serves callers who must not learn from response
+// times what another sent.
+//
 // Close cancels the generations in flight, saves sessions when -session-dir is set, and unloads the models. Do not
 // use the handler after it.
 func NewHandler(flags ...string) (http.Handler, io.Closer, error) {

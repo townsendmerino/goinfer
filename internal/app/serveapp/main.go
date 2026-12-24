@@ -538,17 +538,10 @@ func parseServeFlags() (config, string, *string, *string, *string, bool) {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(2)
 	}
-	cfg.kvShareOff = kvShareOffFor(cfg.kvShare, authKey, *addr, cfg.allowedHosts)
-	var kvErr error
-	if cfg.kvHostBytes, cfg.kvHostBytesHow, kvErr = resolveKVHostBytes(cfg.kvHostBytesFlag, decoder.HostRAMBytes()); kvErr != nil {
-		fmt.Fprintln(os.Stderr, kvErr)
+	if err := cfg.finishKV(authKey, *addr); err != nil {
+		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
-	if cfg.kvDiskBytes, kvErr = parseKVDiskBytes(cfg.kvDiskBytesFlag); kvErr != nil {
-		fmt.Fprintln(os.Stderr, kvErr)
-		os.Exit(2)
-	}
-	cfg.kvDemote = kvDemoteAsked(cfg.kvHostBytesFlag)
 	if cfg.kvShareOff && cfg.kvShare != "off" {
 		fmt.Fprintln(os.Stderr, "KV sharing: off — this server answers the network without -api-key, so one client's time to first token must not reveal what another sent; set -api-key to share a common prompt between conversations")
 	}
@@ -590,10 +583,7 @@ func watchShutdown(srv *server, cfg config, httpSrv *http.Server, srvCancel cont
 	// lock the request path takes around acquire and checkin, and skips any session a
 	// generation has checked out, so it never touches a running generation's session;
 	// stopDemote halts it before the shutdown checkpoint runs.
-	stopDemote := make(chan struct{})
-	if cfg.kvIdleDemote > 0 {
-		go demoteLoop(srv, cfg.kvIdleDemote, stopDemote)
-	}
+	stopDemote := srv.startIdleDemoter(cfg.kvIdleDemote)
 	// stopHaltPoll stops the -halt-file poller; declared here so the shutdown handler below can close it alongside stopDemote.
 	stopHaltPoll := make(chan struct{})
 
@@ -614,7 +604,7 @@ func watchShutdown(srv *server, cfg config, httpSrv *http.Server, srvCancel cont
 			fmt.Fprintln(os.Stderr, "second signal — forcing exit")
 			os.Exit(1)
 		}()
-		close(stopDemote)            // stop demoting before we checkpoint
+		stopDemote()                 // stop demoting before we checkpoint
 		close(stopHaltPoll)          // stop polling -halt-file; nothing left to react to it after shutdown
 		closeAdminSock()             // close + unlink the admin socket, if one was started
 		srvCancel(errServerShutdown) // cancel in-flight generations (via BaseContext) so they release lm.mu
@@ -845,6 +835,17 @@ func (s *server) modelList() []*loadedModel {
 		out = append(out, lm)
 	}
 	return out
+}
+
+// startIdleDemoter starts the idle demoter (demoteLoop) when -kv-idle-demote is set and returns what stops it, which
+// may be called more than once. The binary and NewHandler both start it here.
+func (srv *server) startIdleDemoter(idle time.Duration) (stop func()) {
+	if idle <= 0 {
+		return func() {}
+	}
+	ch := make(chan struct{})
+	go demoteLoop(srv, idle, ch)
+	return sync.OnceFunc(func() { close(ch) })
 }
 
 // demoteLoop periodically demotes idle KV sessions across all models to disk (tiered KV). It polls at a fraction of the
