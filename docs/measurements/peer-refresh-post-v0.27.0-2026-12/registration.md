@@ -191,3 +191,20 @@ were unreadable), so no pass is void; the system-wide marks in the raw files (0.
 **The clock did not hold a peer back on either part.** During `long-kept` llama.cpp kept about one CPU busy while reading prompts, at a median of 4.5 GHz.
 For `moe`, Ollama's session was repeated alone with the clock logged (21:07 to 21:08 PST, not a graded row): 14 CPUs busy at a median of 4.3 GHz
 while decoding, 30.3 tok/s against the graded session's 30.5, and first tokens of 1,193 to 1,238 ms against 1,206 to 1,246. Both parts may be published.
+
+## Record note, 2026-12-23, 21:15 PST: what makes the x86 machine's clock collapse (boost on, no setting changed)
+
+Four short tests, power from the package energy counter, clock and temperature four times a second:
+
+| load | threads | clock, median or steady | package power | hottest Tctl |
+|---|---|---|---|---|
+| multiply-adds in registers, no memory traffic | 4 / 8 / 16 / 32 | 4.53 / 4.31 / 3.58 / 3.72 GHz | 120 / 145 / 132 / 135 W | 87 / 86 / 72 / 74 °C |
+| memory reads, copies, and reads with multiply-adds | 16 and 32 | 4.45 to 4.49 GHz | 115 to 135 W | 61 to 68 °C |
+| llama.cpp reading new 3,000-token prompts, 0.5B, GPU hidden | 8 / 12 | 4.28 / 4.05 GHz | 145 / 145 W | 81 / 77 °C |
+| the same | 16 (twice) / 32 | **0.69, 0.71 / 0.83 GHz** | **75, 75 / 74 W** | 48, 52 / 72 °C (falling from the run before) |
+
+- **Not temperature, and not total power.** The collapse was there in the first quarter second at 46.5 °C and 77 W; the same machine held 146 W at 12
+  threads. Prompt reading on all 16 cores triggers it, and neither synthetic load did. A current limit or the board's protection fits that; none of these
+  readings can tell which.
+- **llama.cpp read prompts about four times as fast at 12 threads as at its default 16** (786 tokens/s against 202 and 186). One short run a width, not a
+  graded row. The 2026-12-03 thread sweep, which found no faster width, was taken with boost off.
