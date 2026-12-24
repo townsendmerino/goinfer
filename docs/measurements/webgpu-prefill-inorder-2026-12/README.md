@@ -144,3 +144,5 @@ order with the product Intel ran until now. The 1-minute load at the start was 0
 **One added token is slower**, once a request, for the reason it is on the other adapters: a suffix under 8 tokens used to run through
 the decode kernels a row at a time, and now takes a prefill pass so that a prompt's rows never mix two kernels' bits. Raw log:
 `raw/speed-intel.log`.
+
+**Not checked on Intel.** Image prompts take the same sums there. Their gate passed on NVIDIA and was not repeated on Intel.
