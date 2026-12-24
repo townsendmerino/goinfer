@@ -1,0 +1,7 @@
+1798084814 # preflight OK: gate instant · loadavg [4.72 4.25 3.65] · gpu map[] · compute apps []
+1798084814 # dry-run preflight: verifying 1-token response for every (model, engine)
+1798084823 #   preflight OK: phi3-mini  goinfer    cold_start=6143 ms decode_path=metal-resident (q4k)
+1798084837 #   preflight OK: phi3-mini  ollama     cold_start=10116 ms decode_path=-
+1798084848 #   preflight OK: phi3-mini  llamacpp   cold_start=8690 ms decode_path=-
+1798084854 #   preflight OK: phi3-mini  mlx        cold_start=2222 ms decode_path=-
+1798084854 # preflight-only complete: all checks passed

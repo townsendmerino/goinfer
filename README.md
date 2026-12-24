@@ -401,9 +401,9 @@ There is one sidecar per backend: loading the same model on another backend writ
 and `goinfer-chat cache prune-sidecars` reclaims those in a format this build no longer reads ([one version at a time](docs/giw-bundles.md#one-version)).
 
 **GPU — `-moe-cache-experts`.** The non-expert core stays in VRAM and experts stream host→VRAM on
-demand: 50.2 tok/s at ctx 2048 for `gemma-4-26b-a4b` on an 8 GB RTX 2070 SUPER (2026-11-20;
-[docs/benchmarks.md](docs/benchmarks.md) §B4,
-[peer re-anchor](docs/measurements/peer-reanchor-2026-11-19/README.md) cell c; 39.3 on 2026-09-29).
+demand: 48.1 tok/s at ctx 2048 for `gemma-4-26b-a4b` on an 8 GB RTX 2070 SUPER (2026-12-23;
+[docs/benchmarks.md](docs/benchmarks.md) §B4 and §B18,
+[peer refresh](docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md)).
 That figure is bound by PCIe transfer. A dense model bigger than your card has no partial-GPU path here.
 
 ```bash
@@ -430,28 +430,30 @@ Every row is a dated record on one machine, not a promise for yours.
 | measure | result | date | record |
 | --- | --- | --- | --- |
 | Nothing → first answer, M1 Pro / 16 GB | 25 s against Ollama's 33 s, from that day's 8 MB binary with no daemon | 2026-09-06 | [cold-user run](docs/measurements/cold-user-2026-09-06.md), scenario E |
-| Greedy decode, CUDA (RTX 2070 SUPER), 0.5B / 1.5B / 7B, depth 128 to 8,000, every arm sent the same seed, context and sampling fields | ahead of Ollama in 10 of 11 graded cells, 1.04–1.94× (the 1.5B and 7B at the int8-head default); level on the 7B at 8,000 (0.98×); the 0.5B at 8,000 void | 2026-11-19/20 | [peer re-anchor](docs/measurements/peer-reanchor-2026-11-19/README.md) |
-| Greedy decode, CUDA, depth 128, gemma3-1b and phi3-mini | 1.91× Ollama on gemma3-1b, 0.91× on phi3-mini | 2026-11-19/20 | [peer re-anchor](docs/measurements/peer-reanchor-2026-11-19/README.md) |
-| Greedy decode, Apple Metal (M1 Pro), 0.5B / 1.5B / 7B, depth 128 / 2,048 / 3,900 | ahead of Ollama in all 12 cells, 1.05–1.40×; at v0.27.0 against a newer Ollama (2026-12-15, 0.5B / 1.5B at 128 and 3,900), ahead in three of four, 1.03–1.26×, and level on the 0.5B at 3,900 (1.01×) | 2026-10-04 | [benchmarks, Apple Silicon Metal decode](docs/benchmarks.md) (the 2026-10-05 peer refresh) |
-| Greedy decode, Apple Metal (M1 Pro), depth 128, like for like | 1.37× / 1.10× / 1.20× Ollama on the 0.5B / 1.5B / 7B | 2026-10-17 | [benchmarks §B11](docs/benchmarks.md#b11--peer-decode-like-for-like-2026-10-1718) |
+| Greedy decode, CUDA (RTX 2070 SUPER) at the defaults, depth 128, five dense models | ahead of Ollama on all five: 0.5B 1.07×, 1.5B 1.13×, 7B 1.04×, gemma3-1b 1.06×, phi3-mini 1.05× | 2026-12-23 | [peer refresh](docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
+| The same at depth 3,900 | ahead on the 1.5B (1.03×); behind on the 0.5B, 7B and gemma3-1b (0.93×, 0.96×, 0.88×); phi3-mini level at 1,024 | 2026-12-23 | [peer refresh](docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
+| CUDA with `--quant int4` | decode at depth 128 ahead on the 0.5B, 1.5B, 7B and gemma3-1b, 1.04–1.33×; first token after 3,900 tokens ahead on the last three, 1.10–1.29× | 2026-12-23 | [peer refresh](docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
+| Gemma 4 26B-A4B on that 8 GB card | decode 1.57× Ollama, with every expert run on the card; first token 0.70× | 2026-12-23 | [peer refresh](docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
+| Greedy decode, Apple Metal (M1 Pro), 1.5B / 7B | ahead of Ollama: 1.54× / 1.48× at depth 128, 1.27× / 1.34× at 3,900 | 2026-12-23 | [peer refresh](docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
+| First token after 3,900 tokens, Apple Metal, 0.5B / 1.5B / 7B | ahead of Ollama, 1.27× / 1.15× / 1.14× | 2026-12-23 | [peer refresh](docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
 
-Where it is behind: Phi-3 mini decode on CUDA (0.79–0.91× Ollama, 0.88× llama.cpp at depth 128), Phi-3 mini on Apple Metal (decode
-0.86–0.89× Ollama and 0.87–0.89× llama.cpp, first token after 512 tokens 0.70× / 0.71×; 2026-12-18, a build after v0.27.0,
-[benchmarks §B13](docs/benchmarks.md#b13--phi-3-mini-on-metal-against-ollama-and-llamacpp-2026-12-18)), the 7B against llama.cpp on CUDA from
-3,900 tokens (0.97× / 0.91×), and most of the CPU path on both machines.
+The 2026-12-23 rows are readings of a build after v0.27.0 (`4169173a6`), not of a release, against Ollama 0.40.25. Every arm was sent the same seed, context and sampling fields.
+The same run read llama.cpp v1.2.0 and, on the Mac, mlx-lm 0.32.2 ([benchmarks §B18](docs/benchmarks.md#b18--cuda-and-apple-silicon-after-v0270-against-current-peers-2026-12-23)).
+
+Where it is behind: the first token on CUDA at the default quant, 0.56–0.95× Ollama after 3,900 tokens, where `--quant int4` is ahead or too close to grade; graphics memory on CUDA, where it uses more than
+Ollama and llama.cpp on every model; Phi-3 mini on Apple Metal (decode 0.87× Ollama and 0.88× llama.cpp at depth 1,024, first token after 512 tokens 0.87× and 0.88×); and most of the CPU path on both machines.
 On x86 (Ryzen 9 5900XT, clock boost off, so a 3.3 GHz ceiling), v0.27.0 decodes at depth 128 at 0.85× Ollama and 0.85× llama.cpp on the 1.5B and on phi3-mini, and at 0.93× llama.cpp on the 0.5B (0.97× Ollama, too close to grade).
 At 3,900 tokens it decodes at 0.82–0.90× Ollama on the three, and ahead of llama.cpp on the 0.5B (1.16×) and the 1.5B (1.04×), behind it on phi3-mini (0.93×). Its first token comes at 0.79–0.89× either peer's speed on the 1.5B and
 phi3-mini, at 512 and at 3,900 tokens; on the 0.5B it is ahead of both at 3,900 (1.07× / 1.06×), with no graded claim at 512 (2026-12-19, [benchmarks §B14](docs/benchmarks.md#b14--x86-cpu-against-ollama-and-llamacpp-05b-15b-and-phi-3-mini-2026-12-19)).
 The 7B and gpt-oss 20B, measured there the same day, decode at depth 128 at 0.96× and 0.94× either peer. At 512 tokens gpt-oss's first token comes at 0.53× Ollama's speed and 0.54× llama.cpp's; the 7B's reads 0.72× and 0.82×, behind in every pair but too spread to grade.
-On Metal it is behind mlx-lm's single-request path, 0.67× on the 1.5B and 0.75× on the 7B
-(2026-10-18). CPU decode on a Mac (M1 Pro, [2026-12-03](docs/measurements/ks0-m1pro-peers-2026-12-03/README.md)) at depth 128 is 0.79× llama.cpp on the 0.5B and 0.69× on the 1.5B; against Ollama it is 1.21× on the 0.5B and 0.82× on the 1.5B, and phi3-mini reads 0.37× llama.cpp and 0.47× Ollama. Long-prompt prefill on Metal read level with Ollama at a
-3,900-token prompt on 2026-10-06 (0.98×, 1.5B, [peer refresh](docs/measurements/peer-refresh-2026-10-06.md)) and 0.90× behind mlx-lm there. The Metal decode figures are for the resident GPU path. `--embed-int4` defaults off on
+Against mlx-lm on Metal it is ahead on the 1.5B's decode at depth 128 (1.16×) and behind on the 7B's at 3,900 tokens (0.89×), on the first token there (0.95× on the 1.5B, 0.94× on the 7B) and on Phi-3 mini
+(0.63×). CPU decode on a Mac (M1 Pro) at depth 128 reads 0.88× llama.cpp on the 0.5B and 0.79× on the 1.5B ([2026-12-21](docs/measurements/arm64-cpu-peer-2026-12-21/README.md)), and 0.57× llama.cpp and Ollama on phi3-mini
+(2026-12-23); the 1.5B and phi3-mini readings were too uneven to grade. The Metal decode figures are for the resident GPU path. `--embed-int4` defaults off on
 Metal, because that path does not take an int4 embedding table yet
 ([docs/quantization.md](docs/quantization.md)).
 
 Phi-3-mini figures at prompts past 2,047 tokens were measured with full attention, on a file that omits the model's
-2,047-token window and whose replies break down at that length; they have not been re-measured with the window. In this section that is goinfer's
-CUDA decode at 0.79× Ollama, its Metal decode at 0.86× Ollama and 0.87× llama.cpp, and its x86 first token at 3,900 tokens.
+2,047-token window and whose replies break down at that length. In this section that is its x86 decode and first token at 3,900 tokens; the 2026-12-23 figures stay inside the window.
 
 Steady-state results are mixed and machine-dependent. Every figure names its machine, checkpoint,
 quant and date in [docs/benchmarks.md](docs/benchmarks.md). To measure on your own hardware:

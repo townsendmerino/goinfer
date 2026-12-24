@@ -1,0 +1,10 @@
+1798086362 # preflight OK: gate instant · loadavg [1.79 1.8 2.85] · gpu map[] · compute apps []
+1798086643 # suite session phi3-mini/goinfer done in 280.2s (phases=map[decode_s:94.74 multi_turn_s:1.56 prefill_s:106.01 sampled_s:68.81 start_to_listening_s:1 teardown_s:3.04 warmup_s:1.35])
+1798086646 # cell VOID at start: load 5.73 above half of 8 cores; re-running in place (0/600s)
+1798086666 # cell VOID at start: load 4.52 above half of 8 cores; re-running in place (20/600s)
+1798086888 # suite session phi3-mini/ollama done in 245.4s (phases=map[decode_s:58.7 multi_turn_s:1.18 prefill_s:87.03 sampled_s:39.83 start_to_listening_s:0.57 teardown_s:3.04 warmup_s:11.38])
+1798086891 # cell VOID at start: load 6.16 above half of 8 cores; re-running in place (0/600s)
+1798086911 # cell VOID at start: load 4.95 above half of 8 cores; re-running in place (20/600s)
+1798087138 # suite session phi3-mini/llamacpp done in 249.5s (phases=map[decode_s:62.46 multi_turn_s:1.24 prefill_s:88.45 sampled_s:39.75 start_to_listening_s:9.95 teardown_s:3.07 warmup_s:1.08])
+1798087138 
+1798087138 wrote ~/goinfer-bench/peer-refresh-2026-12-23/results/arm64/decode.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/arm64/prefill.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/arm64/suite-summary.json (775.1s, 3 server starts vs ~18 legacy)

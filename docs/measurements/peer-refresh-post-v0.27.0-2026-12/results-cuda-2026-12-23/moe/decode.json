@@ -1,0 +1,557 @@
+[
+ {
+  "cpu_count": 32,
+  "ctx_pin": 2048,
+  "deep_ctx": 0,
+  "distro": "Nobara Linux 44",
+  "fit_need": "goinfer's fit: banner when one has been read, else BENCH_FIT_NEED_GB, else the checkpoint's file size, which is a lower bound (no KV or scratch) and is flagged per cell (machine.fit_need_lower_bound); the start check has no margin",
+  "free_mem_override": false,
+  "goinfer_commit": "4169173a6",
+  "goinfer_tree_dirty": false,
+  "gpu": {
+   "driver": "620.70.06",
+   "mem_total_mib": 8192,
+   "mem_used_mib": 542,
+   "name": "NVIDIA GeForce RTX 2070 SUPER",
+   "temp_c": null
+  },
+  "gpu_compute_apps_at_start": [
+   "2110, 117 MiB"
+  ],
+  "host": "cuda-host",
+  "kind": "provenance",
+  "loadavg_at_start": [
+   0.98,
+   1.32,
+   1.64
+  ],
+  "peer": {
+   "libs_sha256": {
+    "cuda_v12/libggml-cuda.so": "ce8ca72557b0c233c92c725019800697d0ea00ce7c0444bdb2beb840cd2386ac",
+    "cuda_v13/libggml-cuda.so": "4a247c8c64af5b7d4711afc6bb7211e5c47a13b58b5bec9b6230b5a9cc390ae8",
+    "libggml-base.so": "9afe8f6478eb97ab612de182762c4b30754be05c8d413a56b5eeca39d1427732",
+    "libggml-cpu-alderlake.so": "a27ab3e37809a02cc507d490971e15018fc4795a0fdc4f72a437b9f313543743",
+    "libggml-cpu-cannonlake.so": "18bd64096e842cd2471bf5a3a5ce2991e6337f4113307dda12887194194a10a1",
+    "libggml-cpu-cascadelake.so": "55edbad9f6b5f80c6dc4eb5dcaf268b0393efa82a057412505352f23196ee091",
+    "libggml-cpu-cooperlake.so": "b323c3fe4ea02ed71386440fae5e71ead381811f7e0eed6e83c780b004b22b47",
+    "libggml-cpu-haswell.so": "0d380ce6ab6290efe47bd8dcf292f66312d2d531a4d14f29236ee33ef56f9ecf",
+    "libggml-cpu-icelake.so": "a1ae27a6e19305214a64961590b1fcf6aa452c002ea9edcc62137901e659788d",
+    "libggml-cpu-ivybridge.so": "4f062043f8d9062505a0317a2829021e59acc1f33da7c9284a5cb7df8536cf99",
+    "libggml-cpu-piledriver.so": "d2fb4c79a870ff556714f91fe7487ed812468a9ff2ac7846ff0d713625d53009",
+    "libggml-cpu-sandybridge.so": "2bee3221b8aacfa681352b0878b1c42bd06e17f20fe33571b97ba479f1d4e3c7",
+    "libggml-cpu-sapphirerapids.so": "01bed0ea86048299889626356115bb36b325b50e3a6c5e1bada4911bb258ee21",
+    "libggml-cpu-skylakex.so": "28b3eee6b6bace8ecd22862078d158a254752828323b232895214cd33fd1d7b1",
+    "libggml-cpu-sse42.so": "70d3a36fa9376de1a8dc60c114573bc25d43c76695d4d043c3583993ad00f4f4",
+    "libggml-cpu-x64.so": "6241186b2da6a2e662ef9c39b52421dfe7690e4da09ea1567b253857777dc500",
+    "libggml-cpu-zen4.so": "f7b63daf0eff7595ecd5b469457d3a7a1aab5a85939607429ec3ad449840f872",
+    "libggml.so": "a135a60c29f073d70bf6bb7c066d4a673d71258e792ef1ca427ef3f959e814ff",
+    "libllama-common.so": "76be8123d03e2ab7595be18af00fba9511d7a1407eeaf2953c946c4a61626eaf",
+    "libllama-quantize-impl.so": "2014ee4f58acc962fdee5b8f348b5fed68eab1e721adb200519138dda7355e19",
+    "libllama-server-impl.so": "9a3baea0afcf3393e763d75f9ea705e85a21e7da1ad43d74d9b50d2b223b1972",
+    "libllama.so": "afa3234e9b4a81c9139671f5a2d7a47caf525d7111fc954b363e49036fee78d6",
+    "libmtmd.so": "41c2d183677bc385d6649cb7d32bb6b7d2d55e7813a6845bcc374f927b782534",
+    "vulkan/libggml-vulkan.so": "14c8d2a50487f51b771378d1b31188637dd51cc057b917cf59dd2acb5cc80e55"
+   },
+   "ollama_bin": "~/goinfer-bench/peers/ollama-0.40.25/bin/ollama",
+   "sha256": "615cc2850e18bd1a19fc85bf042aafea49a63a47968d99316bb3407bc5b224c0",
+   "version": "0.40.25"
+  },
+  "peer_llamacpp": {
+   "bin": "~/goinfer-bench/peers/llama.cpp-v1.2.0/build-cuda/bin/llama-server",
+   "build_flags": {
+    "CMAKE_BUILD_TYPE": "Release",
+    "CMAKE_CUDA_FLAGS": "-allow-unsupported-compiler -I~/goinfer-bench/peers/nvml-include",
+    "GGML_ACCELERATE": "ON",
+    "GGML_BLAS_VENDOR": "Generic",
+    "GGML_CCACHE": "ON",
+    "GGML_CPU": "ON",
+    "GGML_CPU_REPACK": "ON",
+    "GGML_CUDA": "ON",
+    "GGML_CUDA_COMPRESSION_MODE": "size",
+    "GGML_CUDA_FA": "ON",
+    "GGML_CUDA_FA_QUANTS": "q4_0-q4_0;q8_0-q8_0;f16-f16;bf16-bf16;f8_e4m3-f8_e4m3",
+    "GGML_CUDA_GRAPHS": "ON",
+    "GGML_CUDA_NCCL": "ON",
+    "GGML_HIP_GRAPHS": "ON",
+    "GGML_HIP_MMQ_MFMA": "ON",
+    "GGML_HIP_NO_VMM": "ON",
+    "GGML_LASX": "ON",
+    "GGML_LLAMAFILE": "ON",
+    "GGML_LSX": "ON",
+    "GGML_METAL_TARGET_OS": "macos",
+    "GGML_NATIVE": "ON",
+    "GGML_OPENCL_ADRENO_BIN_KERNELS_FETCH": "ON",
+    "GGML_OPENCL_EMBED_KERNELS": "ON",
+    "GGML_OPENCL_TARGET_VERSION": "300",
+    "GGML_OPENCL_USE_ADRENO_BIN_KERNELS": "ON",
+    "GGML_OPENCL_USE_ADRENO_KERNELS": "ON",
+    "GGML_OPENMP": "ON",
+    "GGML_RVV": "ON",
+    "GGML_RV_ZFH": "ON",
+    "GGML_RV_ZICBOP": "ON",
+    "GGML_RV_ZIHINTPAUSE": "ON",
+    "GGML_RV_ZVFH": "ON",
+    "GGML_SCHED_MAX_COPIES": "4",
+    "GGML_SYCL_DNN": "ON",
+    "GGML_SYCL_GRAPH": "ON",
+    "GGML_SYCL_HOST_MEM_FALLBACK": "ON",
+    "GGML_SYCL_SUPPORT_LEVEL_ZERO_API": "ON",
+    "GGML_SYCL_SUPPORT_XMX": "ON",
+    "GGML_SYCL_TARGET": "INTEL",
+    "GGML_VXE": "ON",
+    "GGML_WEBGPU_JSPI": "ON",
+    "LLAMA_ALL_WARNINGS": "ON",
+    "LLAMA_BUILD_APP": "ON",
+    "LLAMA_BUILD_COMMON": "ON",
+    "LLAMA_BUILD_EXAMPLES": "ON",
+    "LLAMA_BUILD_IS_DEV": "ON",
+    "LLAMA_BUILD_SERVER": "ON",
+    "LLAMA_BUILD_TESTS": "ON",
+    "LLAMA_BUILD_TOOLS": "ON",
+    "LLAMA_OPENSSL": "ON",
+    "LLAMA_SUBPROCESS": "ON",
+    "LLAMA_TESTS_INSTALL": "ON",
+    "LLAMA_TOOLS_INSTALL": "ON",
+    "LLAMA_UI_GZIP": "ON",
+    "LLAMA_UI_HF_BUCKET": "ggml-org/llama-ui",
+    "LLAMA_USE_PREBUILT_UI": "ON",
+    "LLAMA_WASM_MEM64": "ON"
+   },
+   "cmake_cache": "~/goinfer-bench/peers/llama.cpp-v1.2.0/build-cuda/CMakeCache.txt",
+   "libs_sha256": {
+    "libggml-base.so": "d901b9360b3eae294875e7a07c8b61bc5131c3cd85e2d54f5c153e86f6dc49c7",
+    "libggml-cpu.so": "c6e02831ae1e52d8fa01a60ca1fd98b683280841240f058bfe082977bfcef47a",
+    "libggml-cuda.so": "19ace42344356352a5522cefe8618a4082fe23102cccf3594e7aa1c1ff2aaf27",
+    "libggml.so": "b0a49703286a200981f4cacd93d51e318fa630ec6bcbeecc2c4c554bcb93287d",
+    "libllama-common.so": "f371720d6f18a4daaeebcb390581b86e5c563607b2ea7c8b3992b573b55a4456",
+    "libllama-server-impl.so": "49e6920d9b82918bf4b1ff4cd478f3a9b616a0bc566a8332a3d15595c71b04e5",
+    "libllama.so": "c60425916315a45b42d507f91444562f14ce7f4a2556b54138e79f6103d72977",
+    "libmtmd.so": "4d9c7aeb20e7c4a908b2f2ee81b37fda5b6b1be8cf071b6877e856cb9331b565"
+   },
+   "sha256": "83fbec43d2789fcca9e0518c6fa9cb772821ac6b74b2087b69c3ebb3615676de",
+   "version": "1.2.0-dev (build 1, commit 7b923e6)",
+   "version_text": "version: 1.2.0-dev (build 1, commit 7b923e6)\nbuilt with GNU 16.2.1 for Linux x86_64"
+  },
+  "peer_mlx": {
+   "bin": "mlx_lm.server",
+   "sha256": null,
+   "version": null
+  },
+  "peer_old": null,
+  "sampling": "sent explicitly per cell; see each record's `sent`",
+  "serve_binaries": {
+   "cpu": {
+    "mtime": "2026-08-22T18:18:03Z",
+    "path": "~/bench-v0.15.0/serve-cpu",
+    "sha256": "ff85a4454260c21bfdf2386fccd82b6c66f0e13ff5096e1df0ac10bc637c3977",
+    "version": null
+   },
+   "cuda": {
+    "mtime": "2026-12-24T03:50:55Z",
+    "path": "~/goinfer-bench/peer-refresh-2026-12-23/bin/serve-cuda",
+    "sha256": "de738e1d5067f4e65de42ed38a20c5e40c96d3bb155a8ad313915543fd3f6d66",
+    "version": "serve-cuda v0.27.1-0.20261224032109-4169173a62ef\nbackends: cpu cuda\ngo: go1.27.2 linux/amd64"
+   },
+   "metal": {
+    "mtime": null,
+    "path": "/nonexistent/serve-metal",
+    "sha256": null,
+    "version": null
+   },
+   "webgpu": {
+    "mtime": "2026-08-22T18:17:55Z",
+    "path": "~/bench-v0.15.0/serve-webgpu",
+    "sha256": "82c4f448846f5536d84dc9dae044c67e49936816f56a782c8eac4800f2ea4286",
+    "version": null
+   }
+  },
+  "serve_binaries_old": {},
+  "uname": "Linux 7.3.4-202.nobara.fc44.x86_64 x86_64",
+  "utc": "2026-12-24T04:30:01Z"
+ },
+ {
+  "backend": "cuda",
+  "checkpoint": "~/models/gemma4-26b-int4.giw",
+  "checkpoint_bytes": 14589787632,
+  "config": "greedy",
+  "counts": {
+   "chunks": 768,
+   "cold_start_ms": 23974.9,
+   "completion_rates": [
+    44.443123253071775,
+    47.81562633293885,
+    48.06710783512764,
+    48.08138737356559,
+    48.0441312707999,
+    48.085806658156336,
+    47.982177280723754,
+    48.10296934445332,
+    48.042116556145714,
+    48.12130172090017,
+    48.08735334276042,
+    48.07805711589392
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": "cuda-resident (int4)",
+   "e2e_ms_all": [
+    1940.2,
+    1367.2,
+    1359.5,
+    1359.3,
+    1360.5,
+    1358.6,
+    1361.3,
+    1358.5,
+    1360.4,
+    1358.4,
+    1359.2,
+    1359.1
+   ],
+   "e2e_ms_median": 1359.4,
+   "mem": {
+    "device_failed_samples": 0,
+    "device_kind": "nvidia-smi --query-compute-apps used_memory, summed over the server's process tree, sampled every 1 s",
+    "device_peak_mib": 6906,
+    "device_peak_mib_runs": [
+     6906,
+     6906,
+     6906,
+     6906,
+     6906,
+     6906,
+     6906,
+     6906,
+     6906
+    ],
+    "device_samples": 74,
+    "host_kind": "linux: VmHWM summed over the server's process tree",
+    "host_peak_mib": 26726,
+    "host_peak_mib_runs": [
+     26726,
+     26726,
+     26726,
+     26726,
+     26726,
+     26726,
+     26726,
+     26726,
+     26726
+    ],
+    "host_procs": [
+     {
+      "name": "serve-cuda",
+      "peak_mib": 26726,
+      "pid": 568406
+     }
+    ],
+    "server_swap_peak_mib": 0
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_s": 17.28,
+    "multi_turn_s": 2.02,
+    "prefill_s": 18.75,
+    "start_to_listening_s": 23.03,
+    "teardown_s": 5.03,
+    "warmup_s": 0.94
+   },
+   "swap": {
+    "swap_base_mb": 5068.69921875,
+    "swap_growth_mb": 0.3906,
+    "swap_killed": null,
+    "swap_peak_mb": 5069.08984375,
+    "swap_void": null,
+    "swapin_mb": 0,
+    "swapout_mb": 0
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 768,
+   "tokens_per_chunk": 1
+  },
+  "ctx": 2048,
+  "depth": 128,
+  "engine": "goinfer",
+  "error": null,
+  "machine": {
+   "available_mb": 59954,
+   "end": {
+    "available_mb": 60031,
+    "loadavg": [
+     1.62,
+     1.44,
+     1.66
+    ],
+    "reclaimable_mb": 60031,
+    "swap_mb": 5068.91015625,
+    "swapin_mb": 22900.37890625,
+    "swapout_mb": 55338.7578125
+   },
+   "fit_need_lower_bound": true,
+   "fit_need_mb": 16017,
+   "fit_need_source": "file size",
+   "gate": {
+    "busy_pct": 0.2,
+    "kind": "instant",
+    "wait_s": 3
+   },
+   "gpu": {
+    "driver": "620.70.06",
+    "mem_total_mib": 8192,
+    "mem_used_mib": 542,
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null
+   },
+   "loadavg": [
+    0.9,
+    1.3,
+    1.63
+   ],
+   "ncores": 32,
+   "reclaimable_mb": 59954,
+   "swap_mb": 5068.69921875,
+   "swapin_mb": 22900.37890625,
+   "swapout_mb": 55338.7578125
+  },
+  "mean": 47.7,
+  "model": "M26",
+  "note": "temperature=0 both sides (deterministic)",
+  "phase": "A",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 129,
+  "quant": "int4",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   47.10181119867596,
+   48.05377113853333,
+   48.08220718392506
+  ],
+  "secs": 17.3,
+  "sent": {
+   "seed": 1,
+   "temperature": 0
+  },
+  "spread": 1
+ },
+ {
+  "backend": "cuda",
+  "checkpoint": "~/goinfer-bench/peers/ollama-0.40.25-models/blobs/sha256-f55fc9ef13305ea4af7993ee4a400cab4ecc59bbc947a103a879e9292e3d0f11",
+  "checkpoint_bytes": 16796017664,
+  "config": "greedy",
+  "counts": {
+   "chunks": 0,
+   "cold_start_ms": 20183.7,
+   "completion_rates": [
+    31.400290105785032,
+    30.534978641994144,
+    30.248963532588505,
+    30.42902733302595,
+    30.46675375776832,
+    30.340568883653493,
+    30.69248974126915,
+    30.08753843225752,
+    30.417982051863895,
+    30.55684057983351,
+    30.56562306991887,
+    30.634103074771815
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": null,
+   "e2e_ms_all": [
+    3018.1,
+    2297.7,
+    2316.3,
+    2297.4,
+    2301.4,
+    2304.7,
+    2278.5,
+    2324,
+    2299.1,
+    2290.7,
+    2288.7,
+    2287
+   ],
+   "e2e_ms_median": 2298.4,
+   "mem": {
+    "device_failed_samples": 0,
+    "device_kind": "nvidia-smi --query-compute-apps used_memory, summed over the server's process tree, sampled every 1 s",
+    "device_peak_mib": 6106,
+    "device_peak_mib_runs": [
+     6106,
+     6106,
+     6106,
+     6106,
+     6106,
+     6106,
+     6106,
+     6106,
+     6106
+    ],
+    "device_samples": 75,
+    "host_gone": [
+     {
+      "during_runs": false,
+      "name": "llama-server",
+      "peak_mib": 31,
+      "pid": 568848
+     },
+     {
+      "during_runs": false,
+      "name": "llama-server",
+      "peak_mib": 101.1,
+      "pid": 568903
+     }
+    ],
+    "host_kind": "linux: VmHWM summed over the server's process tree",
+    "host_peak_mib": 19538.5,
+    "host_peak_mib_runs": [
+     18285.3,
+     18501.6,
+     18718.6,
+     18935.4,
+     19152.1,
+     19368.6,
+     19535.9,
+     19536.6,
+     19538.5
+    ],
+    "host_procs": [
+     {
+      "name": "ollama",
+      "peak_mib": 59.8,
+      "pid": 568790
+     },
+     {
+      "name": "llama-server",
+      "peak_mib": 19478.6,
+      "pid": 569047
+     }
+    ],
+    "server_swap_peak_mib": 0
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_s": 28.38,
+    "multi_turn_s": 1.69,
+    "prefill_s": 13.04,
+    "start_to_listening_s": 0.5,
+    "teardown_s": 3.28,
+    "warmup_s": 19.68
+   },
+   "swap": {
+    "swap_base_mb": 5068.90234375,
+    "swap_growth_mb": 12.7031,
+    "swap_killed": null,
+    "swap_peak_mb": 5081.60546875,
+    "swap_void": null,
+    "swapin_mb": 0,
+    "swapout_mb": 45.3
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 768,
+   "tokens_per_chunk": null
+  },
+  "ctx": 2048,
+  "depth": 128,
+  "engine": "ollama",
+  "error": null,
+  "machine": {
+   "available_mb": 60032,
+   "end": {
+    "available_mb": 60018,
+    "loadavg": [
+     4.58,
+     2.27,
+     1.92
+    ],
+    "reclaimable_mb": 60018,
+    "swap_mb": 5081.49609375,
+    "swapin_mb": 22900.37890625,
+    "swapout_mb": 55384.09765625
+   },
+   "fit_need_lower_bound": false,
+   "fit_need_mb": 14622,
+   "fit_need_source": "fit banner",
+   "gate": {
+    "busy_pct": 0.2,
+    "kind": "instant",
+    "wait_s": 3
+   },
+   "gpu": {
+    "driver": "620.70.06",
+    "mem_total_mib": 8192,
+    "mem_used_mib": 542,
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null
+   },
+   "loadavg": [
+    1.49,
+    1.42,
+    1.65
+   ],
+   "ncores": 32,
+   "reclaimable_mb": 60032,
+   "swap_mb": 5068.90234375,
+   "swapin_mb": 22900.37890625,
+   "swapout_mb": 55338.7578125
+  },
+  "mean": 30.5,
+  "model": "M26",
+  "note": "temperature=0 both sides (deterministic)",
+  "phase": "A",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 129,
+  "quant": "Q4_K_M",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   30.65331490334841,
+   30.39683770373712,
+   30.543637194097023
+  ],
+  "secs": 28.4,
+  "sent": {
+   "seed": 1,
+   "temperature": 0
+  },
+  "spread": 0.3
+ }
+]

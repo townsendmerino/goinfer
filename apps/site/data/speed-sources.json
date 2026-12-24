@@ -1,12 +1,13 @@
 {
-  "_comment": "Hand-written: what the speed and memory charts compare, where their figures come from, and the words around them. The figures and grades are in speed.json, which cmd/speed generates from the grader output named here; no figure belongs in this file. Every string in a facts list must appear in the record's README.",
+  "_comment": "Hand-written: what the speed and memory charts compare, where their figures come from, and the words around them. The figures and grades are in speed.json, which cmd/speed generates from the grader output named here; no figure belongs in this file. A grader file or the conversation may name its own record; the rest use the one below. Every string in a facts list must appear in the README of a record its figures come from.",
   "record": "docs/measurements/peer-refresh-v0.27.0-2026-12",
   "grades": [
-    {"machine": "cuda", "file": "results-cuda-2026-12-13/grade-dense.txt", "decode": "mean"},
-    {"machine": "cuda", "file": "results-cuda-2026-12-13/grade-moe.txt", "decode": "mean"},
-    {"machine": "cuda", "file": "results-cuda-2026-12-13/retry/grade-retry.txt", "decode": "median"},
-    {"machine": "mac", "file": "results-mac-2026-12-15/run2/grade.txt", "decode": "median", "skip": ["phi3-mini"]},
-    {"machine": "mac", "file": "results-mac-2026-12-18-phi3-cachecap/grade.txt", "decode": "median"},
+    {"machine": "cuda", "record": "docs/measurements/peer-refresh-post-v0.27.0-2026-12", "file": "results-cuda-2026-12-23/grade-dense.txt", "decode": "median"},
+    {"machine": "cuda", "record": "docs/measurements/peer-refresh-post-v0.27.0-2026-12", "file": "results-cuda-2026-12-23/grade-phi3.txt", "decode": "median"},
+    {"machine": "cuda", "record": "docs/measurements/peer-refresh-post-v0.27.0-2026-12", "file": "results-cuda-2026-12-23/grade-moe.txt", "decode": "median"},
+    {"machine": "mac", "record": "docs/measurements/peer-refresh-post-v0.27.0-2026-12", "file": "results-mac-2026-12-23/grade-metal.txt", "decode": "median", "skip": ["7B"]},
+    {"machine": "mac", "record": "docs/measurements/peer-refresh-post-v0.27.0-2026-12", "file": "results-mac-2026-12-23/grade-metal-7b.txt", "decode": "median"},
+    {"machine": "mac", "record": "docs/measurements/peer-refresh-post-v0.27.0-2026-12", "file": "results-mac-2026-12-23/grade-metal-phi3.txt", "decode": "median"},
     {"machine": "cpu", "file": "results-x86-2026-12-19/regrade/grade-dense.txt", "decode": "median"},
     {"machine": "cpu", "file": "results-x86-2026-12-19/large-7b-gptoss/grade.txt", "decode": "median"}
   ],
@@ -14,6 +15,7 @@
     {"key": "0.5B", "name": "Qwen2.5-Coder 0.5B", "family": "qwen2", "checkpoint": "qwen2.5-coder-0.5b"},
     {"key": "1.5B", "name": "Qwen2.5-Coder 1.5B", "family": "qwen2", "checkpoint": "qwen2.5-coder-1.5b"},
     {"key": "7B", "name": "Qwen2.5 7B", "family": "qwen2"},
+    {"key": "gemma3-1b", "name": "Gemma 3 1B", "family": "gemma3"},
     {"key": "phi3-mini", "name": "Phi-3 mini 4k", "family": "phi3", "checkpoint": "phi3-mini-4k",
       "long_note": "Full attention; the file omits the model's 2,047-token window, and replies break down at this length.",
       "gpu_note": "Those runs loaded its GGUF file at q4k, goinfer's default for it.",
@@ -25,30 +27,20 @@
     {
       "key": "cuda",
       "peers": ["ollama", "llamacpp"],
-      "models": ["0.5B", "1.5B", "7B", "phi3-mini", "M26"],
-      "cond": "goinfer v0.27.0 against Ollama 0.40.22 and llama.cpp v1.1.1 · 13 December 2026 · driver 620.70.06, processor clock boost on, system memory at 2,133 MT/s",
-      "say": "goinfer writes fastest, or level with the fastest, on every model here. Its first token usually takes longer, by far the most on Phi-3 mini and Gemma 4 26B, and it uses more graphics memory.",
-      "notes": {"M26": "A mixture-of-experts model larger than the card, at a 2,048-token context. The peers ran a different 4-bit file of it."},
-      "facts": ["620.70.06", "2,133 MT/s", "v0.40.22", "llama.cpp v1.1.1"]
+      "models": ["0.5B", "1.5B", "7B", "gemma3-1b", "phi3-mini", "M26"],
+      "cond": "goinfer at its defaults, built after v0.27.0 and not the release, against Ollama 0.40.25 and llama.cpp v1.2.0 · 23 December 2026 · driver 620.70.06, processor clock boost on, system memory at 2,133 MT/s",
+      "say": "After a short prompt goinfer writes fastest on every model here. Its first token took longer on every model, though on three the runs were too uneven to call, and it uses more graphics memory.",
+      "notes": {"M26": "A mixture-of-experts model larger than the card, at a 2,048-token context. Ollama ran a different 4-bit file of it, and llama.cpp was not run."},
+      "facts": ["after v0.27.0 and not a release", "620.70.06", "2,133 MT/s", "v0.40.25", "llama.cpp v1.2.0"]
     },
     {
       "key": "mac",
       "peers": ["ollama", "llamacpp", "mlx"],
-      "models": ["0.5B", "1.5B", "phi3-mini"],
-      "cond": "Against Ollama 0.40.22, llama.cpp v1.1.1 and mlx-lm 0.32.2, the engine built for Apple chips · for Phi-3 mini, desktop apps closed and the Ollama and llama.cpp prompt caches limited to 1,638 MiB",
-      "say": "goinfer writes faster than Ollama and llama.cpp on the two Qwen models, and slower than every other engine on Phi-3 mini.",
-      "notes": {
-        "0.5B": "goinfer v0.27.0 · 15 December 2026.",
-        "1.5B": "goinfer v0.27.0 · 15 December 2026.",
-        "phi3-mini": "goinfer built after v0.27.0 · 18 December 2026. The v0.27.0 release itself refused to run this model at these settings."
-      },
-      "family_cond": {
-        "0.5B": "goinfer v0.27.0 against Ollama 0.40.22, llama.cpp v1.1.1 and mlx-lm 0.32.2, the engine built for Apple chips · 15 December 2026",
-        "1.5B": "goinfer v0.27.0 against Ollama 0.40.22, llama.cpp v1.1.1 and mlx-lm 0.32.2, the engine built for Apple chips · 15 December 2026",
-        "phi3-mini": "goinfer built after v0.27.0, not the release, against Ollama 0.40.22, llama.cpp v1.1.1 and mlx-lm 0.32.2 · 18 December 2026 · desktop apps closed, the Ollama and llama.cpp prompt caches limited to 1,638 MiB"
-      },
+      "models": ["0.5B", "1.5B", "7B", "phi3-mini"],
+      "cond": "goinfer at its defaults, built after v0.27.0 and not the release, against Ollama 0.40.25, llama.cpp v1.2.0 and mlx-lm 0.32.2, the engine built for Apple chips · 23 December 2026 · desktop apps open, the Ollama and llama.cpp prompt caches limited to 1,638 MiB",
+      "say": "goinfer writes faster than Ollama and llama.cpp on the 1.5B and 7B Qwen models. On the 0.5B its runs were too uneven to call, and on Phi-3 mini mlx-lm writes fastest.",
       "missing": [{"what": "Gemma 4 26B-A4B and gpt-oss 20B", "why": "not run against other engines on this 16 GB machine"}],
-      "facts": ["v0.40.22", "llama.cpp v1.1.1", "mlx-lm 0.32.2", "1,638 MiB"]
+      "facts": ["after v0.27.0 and not a release", "v0.40.25", "llama.cpp v1.2.0", "mlx-lm 0.32.2", "desktop apps open", "1,638 MiB"]
     },
     {
       "key": "cpu",
@@ -64,10 +56,11 @@
     "peer": "llamacpp",
     "name": "Qwen3.6-35B-A3B",
     "family": "qwen3_5_moe",
-    "dir": "results-cuda-2026-12-13/moe/lc",
+    "record": "docs/measurements/peer-refresh-post-v0.27.0-2026-12",
+    "dir": "results-cuda-2026-12-23/long-kept",
     "intro": "A mixture-of-experts model larger than the card, part-way through a long conversation. These are whole requests: how long until the reply is done.",
-    "cond": "goinfer v0.27.0 against llama.cpp v1.1.1 (Ollama was not part of this test) · 13 December 2026 · driver 620.70.06, processor clock boost on, system memory at 2,133 MT/s",
-    "say": "goinfer opens the conversation sooner, then takes longer on every later turn.",
+    "cond": "goinfer built after v0.27.0 and not the release, against llama.cpp v1.2.0 (Ollama was not part of this test) · 23 December 2026 · driver 620.70.06, processor clock boost on, system memory at 2,133 MT/s",
+    "say": "goinfer answers the opening message and both follow-ups sooner, and takes longer when the same prompt is sent again.",
     "requests": [
       {"id": "r3", "title": "A normal follow-up", "unit": "seconds, 2,070 tokens added"},
       {"id": "r2", "title": "A large paste", "unit": "seconds, 8,178 tokens added"},

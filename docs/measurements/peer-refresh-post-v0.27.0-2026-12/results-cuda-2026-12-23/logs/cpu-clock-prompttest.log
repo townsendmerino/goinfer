@@ -1,0 +1,20 @@
+=== night job cpu-clock-prompttest
+=== cmd      python3 ~/goinfer-bench/peer-refresh-2026-12-23/loadtest/prompttest.py
+=== cwd      ~/goinfer-bench/peer-refresh-2026-12-23/wt
+=== rev      queued at 4169173a6, now 4169173a6
+=== host     cuda-host
+=== est      2 min, timeout 22 min
+=== by       CPU clock check
+=== doc      docs/measurements/peer-refresh-post-v0.27.0-2026-12/registration.md
+=== START    2026-12-23 21:10:42 PST  loadavg 0.80  available 60052 MB
+=== READINGS start {"t": "2026-12-23 21:10:42", "t_epoch": 1798089042.530586, "load1": 0.80224609375, "ncores": 32, "available_mb": 60039, "reclaimable_mb": 60046, "swap_mb": 5078.07421875, "swapin_mb": 22901.88671875, "swapout_mb": 55616.828125}
+=== MEMORY   ~/goinfer-logs/night/runs/2026-12-23/cpu-clock-prompttest.mem.tsv
+threads | busy | clock MHz at 0.5 1 2 4 8 s        | median | power W median (max) | peak Tctl | prompts, tokens/s
+     16 | 16.3 |   550   709   811   707  1113   |    690 |     75 (78)         |     48 C  | 1, 202
+      8 |  8.0 |  4525  4276  4256  4262  4362   |   4275 |    145 (146)         |     81 C  | 2, 607
+     12 | 12.0 |  4078  4076  4099  4048  3995   |   4048 |    145 (146)         |     77 C  | 3, 786
+     32 | 32.0 |   739  1352   756   832   760   |    832 |     74 (77)         |     72 C  | 1, 86
+     16 | 16.4 |   754   659   637   558   706   |    706 |     75 (97)         |     52 C  | 1, 186
+
+=== READINGS end {"t": "2026-12-23 21:12:20", "t_epoch": 1798089140.8085244, "load1": 17.8564453125, "ncores": 32, "available_mb": 60027, "reclaimable_mb": 60035, "swap_mb": 5078.0078125, "swapin_mb": 22901.88671875, "swapout_mb": 55616.828125}
+=== END      2026-12-23 21:12:20 PST  rc=0

@@ -1,0 +1,19 @@
+started   2026-12-23 19:58:01 PST mode preflight parts metal metal-phi3 arm64
+host      Apple M1 Pro; macOS 26.7.3; 16 GiB; Now drawing from 'AC Power'
+mlx       mlx-lm 0.32.2 mlx 0.32.5
+apps      Claude 493 MiB; com.apple.WebKit.WebContent 384 MiB; com.apple.WebKit.WebContent 377 MiB; language_server 371 MiB; Antigravity 330 MiB; Claude 258 MiB; 
+goinfer   4169173a62efcfeaf3fc0a712bec35d388c62535; aikit v2.4.0
+ollama    Warning: client version is 0.40.25
+llama.cpp version: 1.2.0-dev (build 1, commit 7b923e6)
+state     load 3.03 3.78 3.42; reclaimable 8190 MiB; swap 625.88M
+1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046  ~/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
+65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423  ~/models/qwen2.5-7b-instruct-q4_k_m.gguf
+8a83c7fb9049a9b2e92266fa7ad04933bb53aa1e85136b7b30f1b8000ff2edef  ~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+1b7474546211a98b4512b431c0c97ff389e8de4dfc433c52a41e414c5cb1f3e1  ~/goinfer-bench/peer-refresh-2026-12-23/bin/repotool
+845b5fd09c0b20f582cb8c06d2bcff1491eef75abed9067175d58d2e04f5973e  ~/goinfer-bench/peer-refresh-2026-12-23/bin/serve-metal
+be12be6a2c3699d13e9d2f7899f5f60f6b3f89294eb089f0cc8ff62f082a01ca  ~/goinfer-bench/peer-refresh-2026-12-23/bin/serve-cpu
+5efe05966431fa3236c272fb8d78268fdad9f7bd0475a6ec4555a25b804829c7  ~/goinfer-bench/peers/ollama-0.40.25/ollama
+903927831ea26baf4f8000b64d238f939251a372cdfdc35fde120c3ae3648ee9  ~/goinfer-bench/peers/llama.cpp-v1.2.0/build/bin/llama-server
+7c9271ecb655772dee91efbb8cdc8b43fbb0029bf355c8be4cb176b2e8ea531e  ~/goinfer-bench/peers/mlx-lm-0.32.2-venv/bin/mlx_lm.server
+finished  2026-12-23 20:01:45 PST rc=0; load 6.33 4.88 3.95; reclaimable 8444 MiB; swap 625.88M

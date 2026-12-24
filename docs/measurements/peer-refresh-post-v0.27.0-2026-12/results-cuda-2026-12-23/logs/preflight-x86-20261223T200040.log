@@ -1,0 +1,9 @@
+1798085754 # preflight OK: gate instant · loadavg [1 1.43 1.97] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:542 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+1798085754 # dry-run preflight: verifying 1-token response for every (model, engine)
+1798085759 #   preflight OK: 0.5B       goinfer    cold_start=1680 ms decode_path=cpu (int4) [int4 layout: canonical (down, embed, gate/up, lm_head, qkv)]
+1798085767 #   preflight OK: 0.5B       ollama     cold_start=4797 ms decode_path=-
+1798085772 #   preflight OK: 0.5B       llamacpp   cold_start=2363 ms decode_path=-
+1798085781 #   preflight OK: 1.5B       goinfer    cold_start=5449 ms decode_path=cpu (int4) [int4 layout: canonical (down, gate/up, qkv)]
+1798085790 #   preflight OK: 1.5B       ollama     cold_start=6091 ms decode_path=-
+1798085798 #   preflight OK: 1.5B       llamacpp   cold_start=4576 ms decode_path=-
+1798085798 # preflight-only complete: all checks passed

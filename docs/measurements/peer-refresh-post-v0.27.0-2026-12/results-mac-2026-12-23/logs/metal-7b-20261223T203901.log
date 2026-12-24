@@ -1,0 +1,9 @@
+1798087175 # preflight OK: gate instant · loadavg [4.15 5.32 4.74] · gpu map[] · compute apps []
+1798087424 # suite session 7B/goinfer done in 249.1s (phases=map[decode_s:66.66 multi_turn_s:2.43 prefill_s:121.69 sampled_s:45.89 start_to_listening_s:5.02 teardown_s:3.09 warmup_s:0.93])
+1798087427 # cell gate (instant): busy 0x2228d369e630% (cap 20%), waiting (3/600s)
+1798087433 # cell gate (instant): busy 0x2228d369e1d0% (cap 20%), waiting (9/600s)
+1798087734 # suite session 7B/ollama done in 309.5s (phases=map[decode_s:82.2 multi_turn_s:2.64 prefill_s:136.33 sampled_s:61.1 start_to_listening_s:0.51 teardown_s:3.1 warmup_s:9.44])
+1798088040 # suite session 7B/llamacpp done in 306.6s (phases=map[decode_s:86.44 multi_turn_s:2.54 prefill_s:136.58 sampled_s:61.51 start_to_listening_s:12.22 teardown_s:3.12 warmup_s:0.72])
+1798088268 # suite session 7B/mlx done in 227.8s (phases=map[decode_s:59.64 multi_turn_s:2.31 prefill_s:113.64 sampled_s:42.26 start_to_listening_s:1.51 teardown_s:3.08 warmup_s:1.94])
+1798088268 
+1798088268 wrote ~/goinfer-bench/peer-refresh-2026-12-23/results/metal-7b/decode.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/metal-7b/prefill.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/metal-7b/suite-summary.json (1093.0s, 4 server starts vs ~20 legacy)

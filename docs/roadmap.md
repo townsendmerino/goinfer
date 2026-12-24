@@ -20,7 +20,10 @@
   GLM-OCR, LFM2.5-VL and Ministral 3, audio input through Whisper, Gemma 4 E2B/E4B, Qwen3-ASR and Voxtral
   (`multimodal.md`). Resident on 26 / 28 / 23 families (Metal / CUDA / WebGPU; `hardware-matrix.md`, 2026-09-25 — Phi-3 / Phi-4 now decline every GPU backend, queue-engineering.md H2). Loaders: safetensors, GGUF,
   GPTQ, AWQ, `.giw`; fp8 e4m3 reads (blockwise f32 scales).
-- **Standings vs Ollama** (nobara re-anchored 2026-11-19/20 at `e29da447`, driver 595.112.07,
+- **Standings against Ollama, 2026-12-23** (a build after v0.27.0, Ollama 0.40.25; `benchmarks.md` §B18): CUDA decode at depth 128 AHEAD on all five dense models at the `q4k`
+  default (1.04–1.13×), and at 3,900 only on the 1.5B; CUDA first token BEHIND or ungraded at `q4k`, AHEAD at 3,900 with `--quant int4` on the 1.5B, 7B and gemma3-1b; Metal decode AHEAD on the
+  1.5B and 7B (1.27–1.54×) and BEHIND on phi3-mini; CPU behind on most cells. The entry below is the November and September record it replaces.
+- **Earlier standings vs Ollama** (nobara re-anchored 2026-11-19/20 at `e29da447`, driver 595.112.07,
   `measurements/peer-reanchor-2026-11-19/README.md`; dated rows in `benchmarks.md`'s TL;DR): CUDA greedy decode **AHEAD in 10 of 11
   graded cells** (0.5B / 1.5B / 7B, 128 to 8000 tokens; 1.04–1.94×, the 1.5B and 7B at the int8-head default of #1179), LEVEL on the 7B at 8000, the 0.5B at 8000 void (issue #1160);
   CUDA TTFT on the 1.5B ahead at K=512 and 3900 (4.69× / 1.44×, both capped by Ollama's spread); CPU amd64 decode behind on the 1.5B
