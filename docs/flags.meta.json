@@ -200,7 +200,7 @@
   {
    "name": "direct-load",
    "group": "Backend, precision and context",
-   "summary": "Load a plain `.gguf` straight into memory instead of through its sidecar `.giw` cache. Also enabled by setting `GOINFER_GGUF_DIRECT`. Without `--quant`, a `.gguf` with Q4_K layers already loads directly at `--quant q4k` on CUDA (on Metal, only Phi-3 and Phi-4) when memory allows; `--quant int4` takes the int4 sidecar.",
+   "summary": "Load a plain `.gguf` straight into memory instead of through its sidecar `.giw` cache. Also enabled by setting `GOINFER_GGUF_DIRECT`. Without `--quant`, a `.gguf` with Q4_K layers already loads directly at `--quant q4k` on CUDA (on Metal, only Phi-3 and Phi-4) when memory allows and, on CUDA, the family has `q4k` kernels (MoE, Gemma 4 and the hybrid families do not); `--quant int4` takes the int4 sidecar.",
    "default": "off (on when `GOINFER_GGUF_DIRECT` is set)"
   },
   {

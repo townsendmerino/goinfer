@@ -3,6 +3,7 @@
 package cuda
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -247,34 +248,22 @@ func (s *buildState) admit() error {
 	layerNorm := shape.LayerNorm
 	parallelBlock := shape.Parallel
 	logitScale, _ := bv.LogitScale() // ok=false ⇒ 1, already the applyLogitScale no-op value
-	// Per-32 ACTIVATION quantization (decoder.Options.ActQuantGroup, actgroup.cu): implemented for the
-	// plain dense RMSNorm decode path. Every path whose kernels read ONE activation scale per vector
-	// declines by name rather than reading a per-group buffer as a per-vector one.
 	sconvP, err := buildShortConvParams(m)
 	if err != nil {
 		return decline(err)
 	}
+	// Per-32 ACTIVATION quantization (decoder.Options.ActQuantGroup, actgroup.cu): a path whose kernels read ONE activation scale
+	// per vector declines by name rather than reading a per-group buffer as a per-vector one.
 	actG32 := m.ActQuantGroup() == 32
 	if actG32 {
-		switch {
-		case inkP != nil:
-			return decline(fmt.Errorf("per-32 activations: the Inkling 2 path is not implemented"))
-		case q4P != nil:
-			return decline(fmt.Errorf("per-32 activations: the Qwen4-MoE path is not implemented"))
-		case isMoE && !moeActG32DeclineOffForTest:
-			return decline(fmt.Errorf("per-32 activations: the MoE expert/router kernels read per-vector activation scales"))
-		case mlaOK:
-			return decline(fmt.Errorf("per-32 activations: the MLA path is not implemented"))
-		case isGemma4:
-			return decline(fmt.Errorf("per-32 activations: the Gemma 4 path is not implemented"))
-		case dnetOK:
-			return decline(fmt.Errorf("per-32 activations: the Gated DeltaNet path is not implemented"))
-		case sconvP != nil:
-			return decline(fmt.Errorf("per-32 activations: the short-conv path is not implemented"))
-		case layerNorm, postOnly, parallelBlock:
-			return decline(fmt.Errorf("per-32 activations: LayerNorm / post-norm-only / parallel-block families are not implemented"))
-		case H%32 != 0 || I%32 != 0:
-			return decline(fmt.Errorf("per-32 activations need hidden (%d) and FFN width (%d) to be multiples of 32", H, I))
+		a := bv.Weights().Arch
+		if moeActG32DeclineOffForTest {
+			c := *a
+			c.MoE = nil
+			a = &c
+		}
+		if why := a.CUDAPer32Decline(); why != "" {
+			return decline(errors.New(why))
 		}
 	}
 
