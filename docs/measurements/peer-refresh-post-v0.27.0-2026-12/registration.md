@@ -18,15 +18,19 @@ Two goinfer arms, one binary: **headline** (no `-quant` flag) and **second** (`-
 | `phi3` | the same | Phi-3 mini | 128, 512, 1,024 | 128, 1,024 | headline `q4k`, Ollama, llama.cpp | 5 min |
 | `moe` | the same | Gemma 4 26B-A4B, context 2,048 | 512 | 128 | goinfer **int4**, Ollama | 10 min |
 | `long` | the same | Qwen3.6-35B-A3B, context 32,768 | the four-request conversation | | goinfer **int4**, llama.cpp, A B B A | 25 min |
-| `x86` | Ryzen 9 5900XT, CPU, boost off | 0.5B, 1.5B; Phi-3 mini at the `phi3` depths | 512, 3,900 | 128, 3,900 | goinfer default, Ollama, llama.cpp | 40 min |
+| `x86` | Ryzen 9 5900XT, CPU, boost as found | 0.5B, 1.5B; Phi-3 mini at the `phi3` depths | 512, 3,900 | 128, 3,900 | goinfer default, Ollama, llama.cpp | 40 min |
 | `metal` | Apple M1 Pro, 16 GB, Metal | 0.5B, 1.5B, 7B; Phi-3 mini at the `phi3` depths | 512, 3,900 | 128, 3,900 | goinfer default, Ollama, llama.cpp, mlx-lm | 30 min |
 | `arm64` | the same, CPU | Phi-3 mini | 128, 512, 1,024 | 128, 1,024 | goinfer default, Ollama, llama.cpp | 10 min |
 
 - **The MoE rows are int4, not `q4k`.** CUDA's cached MoE kernels take int4 experts only (`backend/cuda/resident.go:cudaResident.upExperts`), so
-  both are started at int4 and labelled so. They are never shown as the default. See "Before the first timed cell", item 3.
+  both are started at int4 and labelled so. See "Before the first timed cell", item 3.
 - **Phi-3 mini stops at 1,024 tokens** because goinfer applies the model's 2,047-token window and the peers do not. It has no int4
   arm: int4 degrades its output (`decoder/actquant_hazard.go:ActivationQuantHazard`). Its default is `q4k` on every backend here.
 - **Off CUDA the default is int4** for the Qwen models, so "goinfer default" there is int4.
+- **`x86` runs with CPU boost as the machine has it** (changed 2026-12-23, before any run; boost read 1 that day). It was registered
+  with boost off, which needs a manual switch before every run. The setting is noted beside the rows instead. With boost on, this
+  machine's clock has dropped to 0.7 to 0.8 GHz while an engine reads a prompt, though not for goinfer on Phi-3 mini
+  ([KS10](../ks10-x86-peers-2026-12-03/README.md), "Why boost off"), so its first-token times may be slower than another 5900XT's.
 - **Not here:** WebGPU (its first-token cells are being re-read under their own registration), speech, the 26B on llama.cpp
   (void twice on 2026-12-13), and November's decode depths of 512, 2,048 and 8,000.
 
@@ -61,6 +65,8 @@ Bands, the 5% spread cap, the token and decode-path gates, the memory labels and
 - **Headline:** `repotool bench-peer-grade $OUT/dense`. The grader pairs only the `goinfer` engine with the peers.
 - **Second arm:** `split_arms.py $OUT/dense $OUT/dense-int4`, then the same grader. [The script](split_arms.py) puts the int4 arm in
   goinfer's place, so both arms are graded against the same peer runs. It stops if either arm loaded another quant than registered.
+- **`x86` first token:** the clock is read every 5 s, and each row prints the median clock of each engine. Where two engines' clocks are
+  more than 10% apart, the row is published with its figures and that note, and claims neither AHEAD nor BEHIND.
 - **`long`:** [`grade_lc.py`](../peer-refresh-v0.27.0-2026-12/grade_lc.py).
 
 ## What each outcome means
@@ -86,12 +92,11 @@ on the M1 Pro it may go to the night queue.
    changes merged later are not in these rows.
 2. **Peers at their latest release that day:** version, build options, hashes. On 2026-12-23 those are Ollama v0.40.25, llama.cpp
    v1.2.0 and mlx-lm 0.32.2. Gemma 3 1B has no tag in the current Ollama stores and needs one made from the same GGUF.
-3. **What the two MoE GGUFs do with no flags on CUDA** (untimed): load each `Q4_K_M` file and record the quant and decode path. From the
-   code, the load picks `q4k`, which the MoE kernels then decline. If it lands on the CPU, that is a defect to fix before release, and
-   until then the MoE rows say that `--quant int4` is required.
+3. **What the two MoE GGUFs do with no flags on CUDA:** answered 2026-12-23, untimed. The 26B loaded at `q4k` and decoded on the CPU.
+   `4169173a6` fixes that: both files now load at int4 on the card with no flags. The pinned commit must contain it.
 4. **Checkpoints** on fast local disk with their hashes; the fit check of every load; `-preflight-only` clean for every part.
 5. **Machine state:** driver, memory speed, boost, other users of the card. The desktop's share of VRAM and the photo server matter most
-   to `moe` and `long`. `x86` runs only with boost off, which the maintainer sets.
+   to `moe` and `long`. Boost is read and written down, never changed.
 6. **Start and expected finish,** in Pacific time.
 
 **Beside these, not graded:** the 1.5B on CUDA with no flags, v0.27.0 against the pinned commit, 4 pairs, first token at 512 and decode at
