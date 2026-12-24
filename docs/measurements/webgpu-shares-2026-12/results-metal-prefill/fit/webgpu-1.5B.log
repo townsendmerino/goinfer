@@ -1,0 +1,26 @@
+decoder: qwen2.5-coder-1.5b-instruct-q4_k_m.int4.webgpu.v19.giw is not in memory: reading its 1.2 GB once before the load
+swap guard (load): armed for /Users/francistownsend-merino/models/qwen2.5-coder-1.5b-instruct-q4_k_m.int4.webgpu.v19.giw: kernel pressure critical, active disk swap I/O, or system disk swap +4096 MiB (poll 500ms)
+swap guard (load): baseline pressure=normal, system swap 753.9 MiB (zram_only=false)
+loaded "bench": 28-layer model (vocab 151936) in 7.25s [chat: chatml, thinking: unmanaged]
+  decode path: webgpu:metal-resident (int4)
+  prefill path: batched (backend reports no load-time declines; a per-prompt fallback is still possible)
+  head table: int8
+  sampling: the model recommends none; a request that sends no sampling fields gets temperature 1.0 over the whole vocabulary
+  context: 4096 tokens (--ctx; model maximum 32768) · KV f32 (requested auto: auto is f32 here)
+  harness: 4096 tokens is short for a coding agent — its first request is about 11k tokens (opencode: 11137) and will be refused (context_length_exceeded); --ctx 16384 holds it for 3.50 GiB of KV (4 slots)
+  fit: 4096-token cap needs 0.22 GiB KV (weights 1.12 GiB, budget 3.62 GiB, 3.40 GiB left for a request's own prefill)
+  KV plan: 4 conversations x 4096 positions (--ctx 4096)
+  session reuse: on the GPU cache, 4 conversations kept resident — each reuses its own prefix; a further one takes the least recently used slot and re-prefills
+  prefix snapshots: not on this backend or model family
+  features: tools (constrainable call form) · structured output
+"bench" concurrency: one generation at a time — -max-concurrent 4 needs a resident that batches decode (a dense family on 2+ resident KV slots, no --drafter or adapter, and no --spec in use)
+swap guard: baseline pressure=normal, system swap 753.9 MiB (zram_only=false)
+swap guard: armed — kernel pressure critical, active disk swap I/O, or system disk swap +4096 MiB (auto-recovers after 30s calm)
+goinfer serving on http://127.0.0.1:18197 [chat:[bench]]
+  routes: /v1/chat/completions /v1/completions /v1/responses /v1/messages /v1/embeddings
+  web UI: off (-web enables a browser UI at / for chat and model pulls)
+  request log: off (-log-requests prints one line per request: route, model, status, tokens, reused prefill, ttft and total ms)
+warning: no -api-key set — cross-origin browser requests are blocked by default (unless listed in -cors-origins), while local processes on this machine can send unauthenticated requests. Set -api-key (or $GOINFER_API_KEY) to require authentication.
+request body cap: 16.0 MiB (text) / 48.0 MiB (vision) / 64.0 MiB (embeddings) / 64.0 MiB (batch files) [derived from context window]
+
+shutting down…

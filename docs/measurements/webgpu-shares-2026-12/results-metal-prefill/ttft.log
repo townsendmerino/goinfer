@@ -1,0 +1,32 @@
+# 17:55:06 0.5B block 0 metal: load 1.8466796875 avail 12607 MB (settled 0s) no posix_fadvise on this OS: page cache not evicted
+{"model": "0.5B", "block": 0, "arm": "metal", "ttft_ms_median": 244.03, "repeat_over_fresh": 0.082, "decode_path": "metal-resident (int4)", "error": null}
+# 17:55:13 0.5B block 0 webgpu: load 1.71630859375 avail 12607 MB (settled 0s) no posix_fadvise on this OS: page cache not evicted
+{"model": "0.5B", "block": 0, "arm": "webgpu", "ttft_ms_median": 698.61, "repeat_over_fresh": 0.088, "decode_path": "webgpu:metal-resident (int4)", "error": null}
+# 17:55:30 0.5B block 1 webgpu: load 1.69873046875 avail 12607 MB (settled 0s) no posix_fadvise on this OS: page cache not evicted
+{"model": "0.5B", "block": 1, "arm": "webgpu", "ttft_ms_median": 693.24, "repeat_over_fresh": 0.089, "decode_path": "webgpu:metal-resident (int4)", "error": null}
+# 17:55:46 0.5B block 1 metal: load 1.6845703125 avail 12607 MB (settled 0s) no posix_fadvise on this OS: page cache not evicted
+{"model": "0.5B", "block": 1, "arm": "metal", "ttft_ms_median": 244.45, "repeat_over_fresh": 0.08, "decode_path": "metal-resident (int4)", "error": null}
+# 17:55:54 0.5B block 2 metal: load 1.72607421875 avail 12607 MB (settled 0s) no posix_fadvise on this OS: page cache not evicted
+{"model": "0.5B", "block": 2, "arm": "metal", "ttft_ms_median": 243.77, "repeat_over_fresh": 0.077, "decode_path": "metal-resident (int4)", "error": null}
+# 17:56:00 0.5B block 2 webgpu: load 1.66748046875 avail 12607 MB (settled 0s) no posix_fadvise on this OS: page cache not evicted
+{"model": "0.5B", "block": 2, "arm": "webgpu", "ttft_ms_median": 699.82, "repeat_over_fresh": 0.085, "decode_path": "webgpu:metal-resident (int4)", "error": null}
+# 17:56:48 0.5B block 3 webgpu: load 1.9892578125 avail 12607 MB (settled 30s) no posix_fadvise on this OS: page cache not evicted
+{"model": "0.5B", "block": 3, "arm": "webgpu", "ttft_ms_median": 700.6, "repeat_over_fresh": 0.081, "decode_path": "webgpu:metal-resident (int4)", "error": null}
+# 17:57:05 0.5B block 3 metal: load 1.70654296875 avail 12607 MB (settled 0s) no posix_fadvise on this OS: page cache not evicted
+{"model": "0.5B", "block": 3, "arm": "metal", "ttft_ms_median": 246.72, "repeat_over_fresh": 0.08, "decode_path": "metal-resident (int4)", "error": null}
+# 17:57:11 1.5B block 0 metal: load 1.64990234375 avail 12443 MB (settled 0s) no posix_fadvise on this OS: page cache not evicted
+{"model": "1.5B", "block": 0, "arm": "metal", "ttft_ms_median": 827.46, "repeat_over_fresh": 0.052, "decode_path": "metal-resident (int4)", "error": null}
+# 17:57:25 1.5B block 0 webgpu: load 1.5048828125 avail 12607 MB (settled 0s) no posix_fadvise on this OS: page cache not evicted
+{"model": "1.5B", "block": 0, "arm": "webgpu", "ttft_ms_median": 2190.21, "repeat_over_fresh": 0.069, "decode_path": "webgpu:metal-resident (int4)", "error": null}
+# 18:00:31 1.5B block 1 webgpu: load 1.98291015625 avail 12607 MB (settled 151s) no posix_fadvise on this OS: page cache not evicted
+{"model": "1.5B", "block": 1, "arm": "webgpu", "ttft_ms_median": 2180.69, "repeat_over_fresh": 0.069, "decode_path": "webgpu:metal-resident (int4)", "error": null}
+# 18:01:05 1.5B block 1 metal: load 1.5263671875 avail 12607 MB (settled 0s) no posix_fadvise on this OS: page cache not evicted
+{"model": "1.5B", "block": 1, "arm": "metal", "ttft_ms_median": 823.22, "repeat_over_fresh": 0.052, "decode_path": "metal-resident (int4)", "error": null}
+# 18:01:20 1.5B block 2 metal: load 1.33544921875 avail 12607 MB (settled 0s) no posix_fadvise on this OS: page cache not evicted
+{"model": "1.5B", "block": 2, "arm": "metal", "ttft_ms_median": 823.9, "repeat_over_fresh": 0.052, "decode_path": "metal-resident (int4)", "error": null}
+# 18:01:34 1.5B block 2 webgpu: load 1.248046875 avail 12607 MB (settled 0s) no posix_fadvise on this OS: page cache not evicted
+{"model": "1.5B", "block": 2, "arm": "webgpu", "ttft_ms_median": 2177.72, "repeat_over_fresh": 0.071, "decode_path": "webgpu:metal-resident (int4)", "error": null}
+# 18:02:08 1.5B block 3 webgpu: load 0.87158203125 avail 12607 MB (settled 0s) no posix_fadvise on this OS: page cache not evicted
+{"model": "1.5B", "block": 3, "arm": "webgpu", "ttft_ms_median": 2197.32, "repeat_over_fresh": 0.068, "decode_path": "webgpu:metal-resident (int4)", "error": null}
+# 18:02:42 1.5B block 3 metal: load 0.87451171875 avail 12607 MB (settled 0s) no posix_fadvise on this OS: page cache not evicted
+{"model": "1.5B", "block": 3, "arm": "metal", "ttft_ms_median": 823.97, "repeat_over_fresh": 0.052, "decode_path": "metal-resident (int4)", "error": null}

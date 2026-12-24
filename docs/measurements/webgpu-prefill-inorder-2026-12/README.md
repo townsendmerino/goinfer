@@ -129,7 +129,7 @@ By prompt length, not graded: +0.29 points on the short prompts and −0.10 on t
 points, a KL ratio of 3.003 and 44 hard flips against 31. Per-position data: `raw/positions-intel.jsonl.gz`.
 
 **Speed.** Whole prompt passes in process, 6 pairs a row in alternating order, random token ids, Qwen2.5-Coder Instruct Q4_K_M at int4,
-f32 KV, checkpoints on the internal SSD, 16 GB of shared memory, Mesa 26.0.8. Medians in milliseconds. "Before" is the decode kernel's
+f32 KV, checkpoints on the internal SSD, 16 GB of shared memory, Mesa 26.2.4. Medians in milliseconds. "Before" is the decode kernel's
 order with the product Intel ran until now. The 1-minute load at the start was 0.25 and 0.16.
 
 | Tokens | 0.5B before | 0.5B now | Ratio | 1.5B before | 1.5B now | Ratio | Pairs won, each |

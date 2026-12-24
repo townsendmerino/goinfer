@@ -50,3 +50,21 @@ backends changed too:
   defines as graded with the counts reported beside it, and voids a cell only when a completion falls under 32 tokens. November's
   grader accepted only *ok*, a case that never arose then. A short cell is graded here, with its token count stated: the rate is per
   token, so one token fewer does not favour either arm. [`grade_short.py`](grade_short.py) does this with November's grader unchanged.
+
+## Amendment, 2026-12-23, evening: the first-token cells again, on newer servers, before any reading of them
+
+Three changes to WebGPU's int4 prefill merged after the runs above (goinfer #2092, #2094 and #2095), so the first-token rows no longer
+describe it. Decode is not repeated: none of the three touches it, and an unchanged arm is not measured twice.
+
+- **Cells:** first token only, the same five, with the same harness, prompts, flags, A B B A order, 4 pairs, grader and void rule.
+- **Servers:** goinfer `7fa33e467`, aikit v2.4.0. Both arms are rebuilt and re-timed, because Metal's own prefill changed too.
+- **Runner:** `REV=7fa33e467 STEPS=ttft run.sh cuda|metal`, under each machine's exclusive timing lock. About 7 minutes on the RTX 2070 SUPER
+  and 16 on the M1 Pro. Results go to `results-cuda-prefill/` and `results-metal-prefill/`.
+- **Stopping rule and outcome:** fixed N, no extra pairs. Valid cells replace the first-token rows of §B8.1, whose decode rows keep this
+  morning's date and commit. No ratio is taken between the two sessions.
+
+**Prediction,** from the in-process gains of the two changes multiplied and laid over this morning's shares:
+
+| | 0.5B, RTX card | 1.5B | 7B | 0.5B, M1 Pro | 1.5B |
+|---|---|---|---|---|---|
+| first token | 0.30–0.42 | 0.26–0.36 | 0.28–0.38 | 0.27–0.40 | 0.32–0.45 |

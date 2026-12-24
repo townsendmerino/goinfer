@@ -1,0 +1,33 @@
+started   2026-12-23 17:51:29 PST
+servers   goinfer 7fa33e467
+sha256    5068a77e866870393cfa8793cdf8bd7d35c38cb7e5b3facdb0daad9ce0487607  serve-cuda-7fa33e467
+sha256    8b42495976d89fe58415e609e0a0a16289e61b0ed659e8f314de7c2e1048cc35  serve-webgpu-7fa33e467
+harness   goinfer 018cbe74c, clean
+machine   Linux 7.3.4-202.nobara.fc44.x86_64 x86_64, AMD Ryzen 9 5900XT 16-Core Processor
+gpu       620.70.06, NVIDIA GeForce RTX 2070 SUPER
+desktop   /usr/bin/kwin_wayland, 117 MiB;
+steps     ttft
+state     load 0.72 0.44 0.22 MemAvailable 58950 MiB swap 5443 MiB
+== fit checks 2026-12-23 17:51:29 PST load 0.72 0.44 0.22 MemAvailable 58950 MiB swap 5443 MiB
+fit cuda-0.5B: cuda-resident (int4) | fit: 4 KV slots at a 4096-token cap hold 0.28 GiB KV (weights 0.33 GiB, budget 40.15 GiB, 39.87 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+fit webgpu-0.5B: webgpu:vulkan-resident (int4) | fit: 4096-token cap needs 0.09 GiB KV (weights 0.33 GiB, budget 40.01 GiB, 39.91 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+fit cuda-1.5B: cuda-resident (int4) | fit: 4 KV slots at a 4096-token cap hold 0.55 GiB KV (weights 1.12 GiB, budget 40.15 GiB, 39.60 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+fit webgpu-1.5B: webgpu:vulkan-resident (int4) | fit: 4096-token cap needs 0.22 GiB KV (weights 1.12 GiB, budget 39.58 GiB, 39.36 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+fit cuda-7B: cuda-resident (int4) | fit: 4 KV slots at a 4096-token cap hold 0.98 GiB KV (weights 4.44 GiB, budget 40.09 GiB, 39.11 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+fit webgpu-7B: webgpu:vulkan-resident (int4) | fit: 4096-token cap needs 0.44 GiB KV (weights 4.44 GiB, budget 37.08 GiB, 36.64 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+== fit checks and probes done 2026-12-23 17:52:04 PST
+=== skip decode-0.5B-128
+=== skip decode-0.5B-2048
+=== skip decode-1.5B-128
+=== skip decode-1.5B-2048
+=== skip decode-7B-128
+=== skip decode-7B-2048
+=== evict: fadvise DONTNEED over 6.3 GB of files
+=== settle: load 0.74 (target 0.8) after 30s
+=== 2026-12-23 17:52:34 PST START ttft load 0.74 0.54 0.27 MemAvailable 59092 MiB swap 5443 MiB
+=== 2026-12-23 17:57:30 PST END ttft rc=0 (296s) load 0.72 0.72 0.42 MemAvailable 59045 MiB swap 5442 MiB
+TTFT 0.5B @1024      VALID  native 43.5  webgpu 118.8  fraction 0.366 (0.362-0.371, 4 pairs)
+TTFT 1.5B @1024      VALID  native 103.0  webgpu 319.2  fraction 0.322 (0.321-0.323, 4 pairs)
+TTFT 7B @1024        VALID  native 462.0  webgpu 1317.6  fraction 0.351 (0.350-0.351, 4 pairs)
+G-WG0: every cell valid
+finished  2026-12-23 17:57:30 PST rc=0 load 0.72 0.72 0.42 MemAvailable 59044 MiB swap 5442 MiB

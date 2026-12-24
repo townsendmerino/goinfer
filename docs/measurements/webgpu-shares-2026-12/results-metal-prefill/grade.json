@@ -1,0 +1,104 @@
+[
+ {
+  "cell": "TTFT 0.5B @1024",
+  "valid": true,
+  "problems": [],
+  "voids_rerun": [],
+  "native_ttft_ms_median": 244.2,
+  "webgpu_ttft_ms_median": 699.2,
+  "fraction": {
+   "median": 0.3507,
+   "min": 0.3483,
+   "max": 0.3526,
+   "n": 4
+  },
+  "prompt_tokens": [
+   1052
+  ],
+  "repeat_over_fresh": [
+   [
+    "native",
+    0.082
+   ],
+   [
+    "webgpu",
+    0.088
+   ],
+   [
+    "webgpu",
+    0.089
+   ],
+   [
+    "native",
+    0.08
+   ],
+   [
+    "native",
+    0.077
+   ],
+   [
+    "webgpu",
+    0.085
+   ],
+   [
+    "webgpu",
+    0.081
+   ],
+   [
+    "native",
+    0.08
+   ]
+  ]
+ },
+ {
+  "cell": "TTFT 1.5B @1024",
+  "valid": true,
+  "problems": [],
+  "voids_rerun": [],
+  "native_ttft_ms_median": 823.9,
+  "webgpu_ttft_ms_median": 2185.4,
+  "fraction": {
+   "median": 0.3777,
+   "min": 0.375,
+   "max": 0.3783,
+   "n": 4
+  },
+  "prompt_tokens": [
+   1052
+  ],
+  "repeat_over_fresh": [
+   [
+    "native",
+    0.052
+   ],
+   [
+    "webgpu",
+    0.069
+   ],
+   [
+    "webgpu",
+    0.069
+   ],
+   [
+    "native",
+    0.052
+   ],
+   [
+    "native",
+    0.052
+   ],
+   [
+    "webgpu",
+    0.071
+   ],
+   [
+    "webgpu",
+    0.068
+   ],
+   [
+    "native",
+    0.052
+   ]
+  ]
+ }
+]

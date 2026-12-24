@@ -2,12 +2,13 @@
 # WebGPU against goinfer's own native backend on this machine: registration.md in this directory.
 #   run.sh cuda|metal            # fit checks, longest-context probes, then every decode step and the first-token step
 #   FIT_ONLY=1 run.sh cuda|metal # the fit checks and probes alone
-#   STEPS=decode-1.5B-128,ttft run.sh metal   # only the named steps
+#   STEPS=decode-1.5B-128,ttft run.sh metal   # only the named steps; no longest-context probes
+#   REV=7fa33e467 STEPS=ttft run.sh cuda      # the servers of another commit
 # Run it under the exclusive lock: go run ./cmd/repotool timing-lock run --wait 7200 --label webgpu-shares -- bash run.sh <native>
 # W holds bin/serve-<native>-$REV and bin/serve-webgpu-$REV (SHA256SUMS beside them); H is a clean tree at $PIN, whose harness runs.
 set -uo pipefail
 NATIVE=${1:?cuda or metal}
-REV=0ee39f022 PIN=018cbe74c
+REV=${REV:-0ee39f022} PIN=018cbe74c
 W=${W:-$HOME/goinfer-bench/webgpu-shares-2026-12}
 H=${H:-$W/harness}
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -85,7 +86,7 @@ for m in $MODELS; do k=${m%%:*} p=${m#*:}
   fit webgpu-$k $WEB "$SW" -model bench=$p -backend $NATIVE -ctx 4096 -quant int4 -require-backend -backend webgpu || bad=1
 done
 [ $bad = 0 ] || { echo "== a fit check refused or took the wrong path: nothing timed $(ts)"; exit 75; }
-if [ ! -s "$OUT/ctxfit.tsv" ]; then
+if [ -z "${STEPS:-}" ] && [ ! -s "$OUT/ctxfit.tsv" ]; then
   echo "== longest-context probes $(ts)"
   for m in $MODELS; do k=${m%%:*} p=${m#*:}
     ctxfit $NATIVE-$k-default $NATIVE-resident "$SN" -model bench=$p -backend $NATIVE -quant int4
