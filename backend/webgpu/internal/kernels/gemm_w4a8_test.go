@@ -399,7 +399,7 @@ func TestW4InOrder(t *testing.T) {
 	}
 }
 
-// Index order is on for the two adapter families whose prefill passed the fidelity gate with it, and for no other.
+// Index order is on for the three adapter families whose prefill passed the fidelity gate with it, and for no other.
 func TestW4InOrderFor(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -410,7 +410,8 @@ func TestW4InOrderFor(t *testing.T) {
 		{"Metal", wgpu.BackendTypeMetal, 0, true},
 		{"NVIDIA, Vulkan", wgpu.BackendTypeVulkan, vendorNVIDIA, true},
 		{"NVIDIA, D3D12", wgpu.BackendTypeD3D12, vendorNVIDIA, false},
-		{"Intel, Vulkan", wgpu.BackendTypeVulkan, vendorIntel, false},
+		{"Intel, Vulkan", wgpu.BackendTypeVulkan, vendorIntel, true},
+		{"Intel, D3D12", wgpu.BackendTypeD3D12, vendorIntel, false},
 		{"AMD, Vulkan", wgpu.BackendTypeVulkan, 0x1002, false},
 	} {
 		if got := w4InOrderFor(tc.backend, tc.vendor); got != tc.want {
@@ -432,8 +433,8 @@ func TestW4TiledFormFor(t *testing.T) {
 		{"NVIDIA, Vulkan", wgpu.BackendTypeVulkan, vendorNVIDIA, true, true, wgsl.W4TiledForm{Dot: wgsl.W4DotPacked, Tree: wgsl.W4InOrder}},
 		{"NVIDIA, Vulkan, no packed dot", wgpu.BackendTypeVulkan, vendorNVIDIA, false, true, wgsl.W4TiledForm{Dot: wgsl.W4DotUnpacked, Tree: wgsl.W4InOrder}},
 		{"NVIDIA, D3D12", wgpu.BackendTypeD3D12, vendorNVIDIA, true, false, wgsl.W4TiledForm{Dot: wgsl.W4DotPacked}},
-		{"Intel, Vulkan", wgpu.BackendTypeVulkan, 0x8086, true, false, wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tree: wgsl.W4TreeNamed}},
-		{"Intel, Vulkan, in index order", wgpu.BackendTypeVulkan, 0x8086, true, true, wgsl.W4TiledForm{Dot: wgsl.W4DotHalf, Tree: wgsl.W4InOrder}},
+		{"Intel, D3D12", wgpu.BackendTypeD3D12, vendorIntel, true, false, wgsl.W4TiledForm{Dot: wgsl.W4DotFloat, Tree: wgsl.W4TreeNamed}},
+		{"Intel, Vulkan", wgpu.BackendTypeVulkan, vendorIntel, true, true, wgsl.W4TiledForm{Dot: wgsl.W4DotHalf, Tree: wgsl.W4InOrder}},
 		{"AMD, Vulkan, untimed", wgpu.BackendTypeVulkan, 0x1002, true, false, wgsl.W4TiledForm{Dot: wgsl.W4DotPacked}},
 		{"unknown, no packed dot", wgpu.BackendTypeVulkan, 0xffff, false, false, wgsl.W4TiledForm{Dot: wgsl.W4DotUnpacked}},
 	} {

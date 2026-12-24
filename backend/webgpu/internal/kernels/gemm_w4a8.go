@@ -60,7 +60,7 @@ const vendorIntel = 0x8086
 // (residentDecoder.ResidentCaps). It is on where a prefill in that order passed its fidelity gate against the float32 model
 // (docs/measurements/webgpu-prefill-inorder-2026-12); any other adapter keeps the single-row kernel's order.
 func w4InOrderFor(backend wgpu.BackendType, vendor uint32) bool {
-	return backend == wgpu.BackendTypeMetal || backend == wgpu.BackendTypeVulkan && vendor == vendorNVIDIA
+	return backend == wgpu.BackendTypeMetal || backend == wgpu.BackendTypeVulkan && (vendor == vendorNVIDIA || vendor == vendorIntel)
 }
 
 // w4TiledFormFor is the tiled int4 kernel's form for an adapter: the fastest one measured there. An adapter nobody has timed
