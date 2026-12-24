@@ -152,3 +152,8 @@ for this part is the maintainer's decision, so it is not taken here.
 **`long-kept`** runs once after `x86`: the same A B B A, flags and load gate. A pass with system swap growth or a memory stall is kept and marked,
 not re-run, and each pass records both readings. Under the registered rule a marked pass is VOID and `long` stays ungraded; under the
 per-process rule a pass is void only if its server's `VmSwap` rose above 0. The record will show both and publish neither before the decision.
+
+**Decision, 2026-12-23, before `long-kept` ran: the server's own swap decides.** A pass of the long conversation is void only if its server's
+`VmSwap` rose above 0; system swap and memory stalls are recorded beside it. This is the rule `repotool bench-peer-suite` already applies on Linux
+(`-swap-scope process`), so every other part on that machine was judged by it too. The graded rows come from `long-kept` alone. The three void
+passes of `long` stay in the raw data and are not graded, because they have no llama.cpp passes beside them.
