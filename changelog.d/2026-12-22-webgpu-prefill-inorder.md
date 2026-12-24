@@ -4,5 +4,6 @@
   and the 1,052-token one 4.0 s instead of 4.5 s on an M1 Pro (1.13×). Same-process interleaved pairs, every pair won,
   2026-12-22. Prefill no longer matches row-by-row decoding bit for bit there, so it was graded against the float32
   model instead, on text and image prompts: within its 2-point limit. A turn that adds fewer than 8 tokens now takes a
-  prefill pass too; one added token costs 14 ms instead of 6 ms on the RTX 2070 SUPER and 132 ms instead of 22 ms on
-  the M1 Pro, once a request. Intel, AMD and other adapters are unchanged. No optional WebGPU feature is needed.
+  prefill pass too; one added token costs 14 ms instead of 6 ms on the RTX 2070 SUPER and 132 ms instead of 22 ms on the
+  M1 Pro, once a request. Intel follows in its own entry; AMD and other adapters are unchanged. No optional WebGPU
+  feature is needed.

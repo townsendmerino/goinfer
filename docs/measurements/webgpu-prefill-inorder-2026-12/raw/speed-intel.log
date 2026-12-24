@@ -1,0 +1,27 @@
+# Intel Iris Plus 645, Vulkan, 2026-12-23: old = decode's order (a suffix under 8 tokens walked row by row), new = index order with the staged product
+## Qwen2.5-Coder 0.5b Q4_K_M, int4, f32 KV; first line is /proc/loadavg at the start
+0.25 0.47 0.29 1/524 216896
+=== RUN   TestScratchIntel
+AB arm 0 backend vulkan, default in order true
+AB arm 1 backend vulkan, default in order true
+AB        16 rows: old 571.3 ms, new 421.9 ms, 1.35x, won 6/6
+AB        64 rows: old 563.1 ms, new 377.2 ms, 1.49x, won 6/6
+AB       256 rows: old 1795.4 ms, new 1029.1 ms, 1.74x, won 6/6
+AB      1052 rows: old 9005.3 ms, new 5819.5 ms, 1.55x, won 6/6
+AB    1@1024 rows: old 63.1 ms, new 231.9 ms, 0.27x, won 0/6
+AB   16@1024 rows: old 665.2 ms, new 517.5 ms, 1.29x, won 6/6
+--- PASS: TestScratchIntel (181.97s)
+PASS
+## Qwen2.5-Coder 1.5b Q4_K_M, int4, f32 KV; first line is /proc/loadavg at the start
+0.16 0.36 0.28 1/525 217645
+=== RUN   TestScratchIntel
+AB arm 0 backend vulkan, default in order true
+AB arm 1 backend vulkan, default in order true
+AB        16 rows: old 1327.9 ms, new 960.1 ms, 1.38x, won 6/6
+AB        64 rows: old 1446.9 ms, new 902.5 ms, 1.60x, won 6/6
+AB       256 rows: old 5145.3 ms, new 2857.4 ms, 1.80x, won 6/6
+AB      1052 rows: old 24250.8 ms, new 14529.9 ms, 1.67x, won 6/6
+AB    1@1024 rows: old 118.5 ms, new 471.8 ms, 0.25x, won 0/6
+AB   16@1024 rows: old 1438.6 ms, new 1068.3 ms, 1.35x, won 6/6
+--- PASS: TestScratchIntel (463.52s)
+PASS
