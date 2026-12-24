@@ -138,3 +138,17 @@ byte, for the two tags made that day (the 7B on the M1 Pro, Gemma 3 1B on the CU
 
 The 0.5B and 1.5B rows of that run are complete and stand. The 7B row comes only from a new part, `metal-7b`, with all four engines in one run;
 the goinfer reading from the stopped run is kept in the raw data and not used.
+
+## Record note, 2026-12-23, 20:45 PST: the long conversation is VOID, and one more run keeps both swap readings
+
+`long` stopped at its first pass: goinfer's was void three times in a row on system swap growth of 4.1, 0.02 and 3.6 MB. The other CUDA parts
+finished with no void. The timings of the void passes have not been read; the untimed preflight's one-request passes were (45 s for goinfer
+and 53 s for llama.cpp on the first request).
+
+Two written rules disagree. `long` as registered voids a pass on any system swap growth, the noise registry's definition. The v0.27.0 refresh's
+later amendments, and the never-swap rule, let the server's own `VmSwap` decide on Linux and record system swap as context. Which one holds
+for this part is the maintainer's decision, so it is not taken here.
+
+**`long-kept`** runs once after `x86`: the same A B B A, flags and load gate. A pass with system swap growth or a memory stall is kept and marked,
+not re-run, and each pass records both readings. Under the registered rule a marked pass is VOID and `long` stays ungraded; under the
+per-process rule a pass is void only if its server's `VmSwap` rose above 0. The record will show both and publish neither before the decision.

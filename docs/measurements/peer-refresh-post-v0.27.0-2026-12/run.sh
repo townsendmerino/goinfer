@@ -5,7 +5,7 @@
 #   bash run.sh preflight <part>...       untimed: every model and engine of a part loads and answers one token
 #   bash run.sh time <part>...            the timed cells, in the order given
 #
-# Parts on the CUDA machine: dense phi3 moe long release x86. Parts on the M1 Pro: metal metal-7b metal-phi3 arm64.
+# Parts on the CUDA machine: dense phi3 moe long long-kept release x86. Parts on the M1 Pro: metal metal-7b metal-phi3 arm64.
 # The caller holds the machine's exclusive timing lock (repotool timing-lock run, or a night job); the suite takes it when
 # nobody does. Exit 2: a pin does not match. Exit 75: a gate refused before any cell. Exit 1: a part failed or holds a void.
 set -uo pipefail
@@ -161,8 +161,9 @@ lc_pass() {
   grep -q '"text_sha":"noreply"' "$d/lc-requests.jsonl" && { echo "broken a request returned no reply"; return; }
   echo ok
 }
-long() {
-  LC=long; [ "$MODE" = preflight ] && LC=preflight-long
+long() {   # long [keep]: with keep, a pass void for system swap or a memory stall is kept, marked and not re-run (registration.md)
+  local keep=${1:-}
+  LC=long${keep:+-kept}; [ "$MODE" = preflight ] && LC=preflight-long
   local d=$OUT/$LC p eng tag try res f seq="goinfer:A1 llamacpp:B1 llamacpp:B2 goinfer:A2"; [ "$MODE" = preflight ] && seq="goinfer:A1 llamacpp:B1"
   [ -e "$d" ] && mv "$d" "$d.before-$STAMP"; mkdir -p "$d"
   echo "== $(ts) START $MODE long; $(state)"
@@ -170,6 +171,7 @@ long() {
     for try in 1 2 3; do
       [ $try = 1 ] && [ "$tag" = A1 ] || sleep 30
       res=$(lc_pass "$eng" "$tag"); echo "$(date +%s) $(ts) pass $tag ($eng) attempt $try: $res" | tee -a "$d/passes.log"
+      [ -n "$keep" ] && [ -s "$d/$tag.end.json" ] && [ "${res%%void: *}" = "void " ] && { echo "== long: pass $tag kept, marked: $res"; break; }
       case "$res" in
         ok) break;;
         void*) for f in "$d/$tag"[-.]*; do mv "$f" "$d/void$try-${f##*/}"; done
@@ -202,6 +204,7 @@ for part in "$@"; do
     moe) BENCH_PROMPTS=$PROMPTS/prompts-m26-512.json cuda suite moe -backend cuda -load-cap 8 -models M26 -engines goinfer,ollama -ctx 2048 \
            -prefill-depths 512 -decode-depths 128 -ollama-num-gpu 0 -sampled-models none;;
     long) long;;
+    long-kept) long keep;;
     release) GOINFER_SERVE_CUDA_OLD=$SV027 cuda suite release -backend cuda -load-cap 8 -models 1.5B -engines goinfer,goinfer_old -abba 2 \
                -prefill-depths 512 -decode-depths 128 -sampled-models none;;
     x86) x86;;
