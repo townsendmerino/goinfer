@@ -128,6 +128,9 @@ func (lm *loadedModel) decideSpec(asked bool) {
 // modelConcurrency groups CPU session KV reuse, FIFO decode-turn admission, and
 // request-queue backpressure on a loadedModel.
 type modelConcurrency struct {
+	// sessions is nil once the entry's unload has drained: startDrain saves and releases it under sessMu. A request
+	// reaches it holding the model's liveness lock, which the drain waits out. Any other goroutine works from a
+	// registry snapshot or a pointer that an unload can outlive, so it takes sessMu and checks for nil first.
 	sessions   *sessionLRU
 	turns      admission
 	sessMu     sync.Mutex

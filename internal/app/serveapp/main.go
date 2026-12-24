@@ -62,7 +62,7 @@ func (srv *server) restoreSessions(cfg config) {
 // restoreModelSessions loads lm's saved KV sessions from -session-dir and, with -kv-idle-demote, turns on its idle
 // demotion to disk: the one setup a model's sessions get, whether it loaded at startup or later through admin or the web
 // UI. It holds lm.sessMu, since a later load is already published and a request may reach the LRU first. A no-op without
-// a session directory or with sessions off.
+// a session directory, with sessions off, or for a model unloaded since it was published.
 func restoreModelSessions(lm *loadedModel, cfg config) {
 	if cfg.sessionDir == "" || cfg.kvSessions <= 0 {
 		return
@@ -70,6 +70,9 @@ func restoreModelSessions(lm *loadedModel, cfg config) {
 	sub := sessionSubdir(cfg.sessionDir, lm.fp, lm.name)
 	lm.sessMu.Lock()
 	defer lm.sessMu.Unlock()
+	if lm.sessions == nil {
+		return
+	}
 	lm.sessions.Load(sub)
 	if cfg.kvIdleDemote > 0 {
 		lm.sessions.EnableTiering(sub, cfg.kvIdleDemote, cfg.kvDemotedMax)
@@ -85,11 +88,20 @@ func (srv *server) checkpointSessions(cfg config) {
 	if cfg.sessionDir == "" || cfg.kvSessions <= 0 {
 		return
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	for _, lm := range srv.modelList() {
+	checkpointModelSessions(srv.modelList(), cfg, time.Now().Add(5*time.Second))
+}
+
+// checkpointModelSessions is checkpointSessions over models, a registry snapshot, waiting for a busy model until
+// deadline. A model unloaded since the snapshot is skipped: its drain saved its sessions (modelConcurrency.sessions).
+func checkpointModelSessions(models []*loadedModel, cfg config, deadline time.Time) {
+	for _, lm := range models {
 		// A generation mid-forward, not yet at a context check, can briefly still hold lm.sessMu.
 		if !tryLockUntil(&lm.sessMu, deadline) {
 			fmt.Fprintf(os.Stderr, "shutdown: model %q still busy — skipping its session checkpoint\n", lm.name)
+			continue
+		}
+		if lm.sessions == nil {
+			lm.sessMu.Unlock()
 			continue
 		}
 		if err := lm.sessions.Save(sessionSubdir(cfg.sessionDir, lm.fp, lm.name)); err != nil {
@@ -847,13 +859,21 @@ func demoteLoop(srv *server, idle time.Duration, stop <-chan struct{}) {
 		case <-stop:
 			return
 		case <-t.C:
-			for _, lm := range srv.modelList() {
-				lm.sessMu.Lock()
-				if n := lm.sessions.DemoteIdle(); n > 0 {
-					fmt.Fprintf(os.Stderr, "tiered-kv: demoted %d idle session(s) for %q\n", n, lm.name)
-				}
-				lm.sessMu.Unlock()
+			demoteIdleSessions(srv.modelList(), os.Stderr)
+		}
+	}
+}
+
+// demoteIdleSessions is one sweep of the idle demoter over models, a registry snapshot. A model unloaded since the
+// snapshot is skipped (modelConcurrency.sessions).
+func demoteIdleSessions(models []*loadedModel, out io.Writer) {
+	for _, lm := range models {
+		lm.sessMu.Lock()
+		if lm.sessions != nil {
+			if n := lm.sessions.DemoteIdle(); n > 0 {
+				fmt.Fprintf(out, "tiered-kv: demoted %d idle session(s) for %q\n", n, lm.name)
 			}
 		}
+		lm.sessMu.Unlock()
 	}
 }
