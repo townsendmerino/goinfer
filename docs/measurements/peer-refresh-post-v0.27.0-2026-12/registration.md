@@ -115,3 +115,16 @@ on the M1 Pro it may go to the night queue.
   RAM (1,638 MiB; mlx-lm 3,174 MiB because its figure includes the running request), and the idle gate allows 20% busy CPUs.
   Both are those of 2026-12-18 and 2026-12-21.
 - **Expected:** `metal`, `metal-phi3`, `arm64` in that order, start about 20:06 PST, finish about 21:00.
+
+## Amendment, 2026-12-23: the RTX 2070 SUPER machine (before its first timed cell)
+
+- **Machine:** Ryzen 9 5900XT, 62 GiB at 2,133 MT/s, Linux 7.3.4; RTX 2070 SUPER, driver 620.70.06; CPU boost on, governor `powersave`. The
+  desktop holds 117 MiB of the card. The photo server is paused for the runs.
+- **llama.cpp v1.2.0 was rebuilt with CUDA,** with v1.1.1's options; the v1.2.0 build already on the machine was CPU-only. The same build runs
+  `x86`, with the card hidden.
+- **Preflight, 20:01 to 20:17 PST, all parts passed.** On CUDA with no `-quant`, goinfer loads all five dense models at `q4k`, and at int4 with
+  `-quant int4`; the 26B and the 35B load at int4. In `long`, three of five one-request passes were void (swap grew twice, once by 0.01 MB; one
+  memory stall) and passed when re-run, so voids are likely there.
+- **`x86` clock:** read once a second, not every 5 s, and weighted by how busy each CPU is, as in KS10 ([`clocks.py`](clocks.py)).
+- **The ungraded v0.27.0 comparison** is the `release` part: the suite's `-abba 2`, which gives 4 pairs.
+- **Expected:** `dense`, `phi3`, `moe`, `long`, `release`, then `x86`; start about 20:20 PST, finish about 22:25.
