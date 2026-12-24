@@ -55,6 +55,7 @@ type attnPipes struct {
 	attnKeysWide            tiledPipes
 	attnKeysRows            [2]tiledPipes
 	attnSplit               attnSplit
+	attnRowBlock            attnRowBlock
 	ropeStoreShader         *wgpu.ShaderModule
 	ropeStorePipeline       *wgpu.ComputePipeline
 	ropeStoreLayout         *wgpu.BindGroupLayout

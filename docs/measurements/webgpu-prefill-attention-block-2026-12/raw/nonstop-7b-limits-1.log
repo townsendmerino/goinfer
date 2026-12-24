@@ -1,0 +1,10 @@
+Wed Dec 23 13:18:31 PST 2026
+13:20:32 load average: 1.23, 1.15, 0.83 qwen2.5-coder-7b-instruct-q4_k_m 2048
+SC seq 2048 rows, 0 ms idle before each, new+16.128.64.8.4@4: 8081 2723 2738 2738 2740 2740 2743 8092 2740 6676 2850 12636 4865 3254
+13:21:52 load average: 1.41, 1.37, 0.95 qwen2.5-coder-7b-instruct-q4_k_m 2048
+SC seq 2048 rows, 0 ms idle before each, new+16.128.64.8.4@1: 2862 2740 3086 2745 2742 2738 2745 2744 2740 2739 2741 2740 2741 2742
+13:22:45 load average: 1.76, 1.61, 1.06 qwen2.5-coder-7b-instruct-q4_k_m 2048
+SC seq 2048 rows, 0 ms idle before each, new+16.128.64.8.4@8: 2736 6283 5012 2737 2737 8995 2735 6293 7855 2741 2738 9495 4561 2739
+13:24:07 load average: 1.16, 1.57, 1.10 qwen2.5-coder-7b-instruct-q4_k_m 2048
+SC seq 2048 rows, 0 ms idle before each, new+16.128.64.8.4: 2738 2742 2743 2748 2748 10959 2749 6098 7930 2748 9106 5228 2747 11780
+end Wed Dec 23 13:25:34 PST 2026

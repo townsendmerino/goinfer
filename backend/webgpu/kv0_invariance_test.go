@@ -224,7 +224,18 @@ func TestKV0_prefillInvariance_tiny(t *testing.T) {
 	if _, err := os.Stat(dir + "/config.json"); err != nil {
 		t.Skipf("no fixture at %s", dir)
 	}
-	kv0Invariance(t, kv0Load(t, dir, kv0RandomTokens))
+	for _, block := range []bool{false, true} {
+		t.Run(fmt.Sprintf("block-attention=%v", block), func(t *testing.T) {
+			g := kv0Load(t, dir, kv0RandomTokens)
+			if *kernels.ContextAttnRowBlock(g.rd.c) = block; block {
+				*kernels.ContextW4InOrder(g.rd.c) = true
+			}
+			kv0Invariance(t, g)
+			if ran := kernels.ContextAttnRowBlockRan(g.rd.c); ran != block {
+				t.Errorf("the block kernel ran: %v, want %v", ran, block)
+			}
+		})
+	}
 }
 
 func TestKV0_prefillInvariance_real1p5B(t *testing.T) {

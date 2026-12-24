@@ -1200,9 +1200,9 @@ func prefillOrderSet() []prefillOrderPrompt {
 
 // prefillFastArms are the gate's candidates in the order they are graded: a later one only counts if those before it pass.
 var prefillFastArms = []struct {
-	name    string
-	inOrder bool
-}{{"in-order", true}}
+	name           string
+	inOrder, block bool
+}{{"in-order+block", true, true}}
 
 type prefillFastLine struct {
 	ID         string                `json:"id"`
@@ -1214,13 +1214,14 @@ type prefillFastLine struct {
 	Exact      []fidelity.Position   `json:"exact"`
 }
 
-// TestPrefillFastFidelity grades a faster int4 prompt pass, sums in index order, against the one that matches the row-by-row
-// walk. Each arm prefills the prompt, then decodes the float32
+// TestPrefillFastFidelity grades a faster int4 prompt pass, sums in index order and attention a block of rows at a time,
+// against the one that matches the row-by-row walk. Each arm prefills the prompt, then decodes the float32
 // CPU model's own greedy tokens from the cache its prefill left, and every position from the prompt's last on is scored
 // against that model's logits. It runs when GOINFER_PREFILL_FAST_FIDELITY_OUT names the directory its records go in, on
 // the checkpoint GOINFER_PREFILL_FAST_FIDELITY_DIR (default ~/models/qwen2.5-0.5b-instruct), and resumes from the live
 // log there. GOINFER_PREFILL_FAST_FIDELITY_MODE is gate (the default), plan (print the prompts' hash and lengths, load no
 // model) or defect (eight prompts, the candidate's last rows out of order, which must turn it red).
+// GOINFER_PREFILL_FAST_FIDELITY_PROMPTS names a file to read the prompts from (gatePromptsFrom) in place of the built-in set.
 func TestPrefillFastFidelity(t *testing.T) {
 	out := os.Getenv("GOINFER_PREFILL_FAST_FIDELITY_OUT")
 	if out == "" {
@@ -1246,14 +1247,23 @@ func TestPrefillFastFidelity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	set := prefillOrderSet()
+	var set []gatePrompt
+	if path := os.Getenv("GOINFER_PREFILL_FAST_FIDELITY_PROMPTS"); path != "" {
+		set = gatePromptsFrom(t, tk, path)
+	} else {
+		for _, p := range prefillOrderSet() {
+			ids, err := tk.Encode(p.text(), false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			set = append(set, gatePrompt{p.id(), p.cell, ids})
+		}
+	}
 	all := make([][]int, len(set))
 	rows := map[string][]int{}
 	for i, p := range set {
-		if all[i], err = tk.Encode(p.text(), false); err != nil {
-			t.Fatal(err)
-		}
-		rows[p.cell] = append(rows[p.cell], len(all[i]))
+		all[i] = p.ids
+		rows[p.cell] = append(rows[p.cell], len(p.ids))
 	}
 	say("%d prompts, prompt-set hash %s, rows by cell %v", len(set), fidelity.PromptSetHash(all), rows)
 	if mode == "plan" {
@@ -1286,18 +1296,18 @@ func TestPrefillFastFidelity(t *testing.T) {
 		t.Fatalf("the float32 reference: %v", err)
 	}
 	defer mR.Close()
-	m, err := decoder.Load(dir, decoder.Options{Quant: "int4", ResidentContext: 2048})
+	m, err := decoder.Load(dir, decoder.Options{Quant: "int4", ResidentContext: 4096})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer m.Close()
-	arm := func(inOrder bool) *residentDecoder {
+	arm := func(inOrder, block bool) *residentDecoder {
 		b, err := newWebGPUBackend("prefill-fast")
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { b.Close() })
-		*kernels.ContextW4InOrder(b.ctx) = inOrder
+		*kernels.ContextW4InOrder(b.ctx), *kernels.ContextAttnRowBlock(b.ctx) = inOrder, block
 		rf, ok, err := b.BuildResident(m)
 		if err != nil || !ok {
 			t.Fatalf("BuildResident: ok %v, %v", ok, err)
@@ -1305,15 +1315,15 @@ func TestPrefillFastFidelity(t *testing.T) {
 		t.Cleanup(func() { rf.Close() })
 		return rf.(*residentDecoder)
 	}
-	exact := arm(false)
+	exact := arm(false, false)
 	var cands []*residentDecoder
 	for _, a := range prefillFastArms {
-		cands = append(cands, arm(a.inOrder))
+		cands = append(cands, arm(a.inOrder, a.block))
 	}
 	say("backend %s, %d prompts to grade, planted defect %v, %d already in %s", exact.c.Backend(), len(set), defect, len(done), livePath)
 	ctx := context.Background()
 	for i, p := range set {
-		if _, ok := done[p.id()]; ok {
+		if _, ok := done[p.id]; ok {
 			continue
 		}
 		ids := all[i]
@@ -1339,7 +1349,7 @@ func TestPrefillFastFidelity(t *testing.T) {
 			rd.Reset()
 			l, err := rd.PrefillLast(ctx, embs, 0)
 			if err != nil {
-				t.Fatalf("%s: prefill: %v", p.id(), err)
+				t.Fatalf("%s: prefill: %v", p.id, err)
 			}
 			raw = append(raw, slices.Clone(l))
 			for k := range steps {
@@ -1353,7 +1363,7 @@ func TestPrefillFastFidelity(t *testing.T) {
 			}
 			return pos, raw
 		}
-		line := prefillFastLine{ID: p.id(), Cell: p.cell, Rows: len(ids), Tokens: toks}
+		line := prefillFastLine{ID: p.id, Cell: p.cell, Rows: len(ids), Tokens: toks}
 		var a [][]float32
 		line.Exact, a = run(exact, embs)
 		if defect {
@@ -1374,14 +1384,14 @@ func TestPrefillFastFidelity(t *testing.T) {
 		if _, err := live.Write(append(j, '\n')); err != nil {
 			t.Fatal(err)
 		}
-		done[p.id()] = line
-		say("prompt %d of %d %s: %d rows; the candidates' logits differ from the exact arm's at %v of %d positions", i+1, len(set), p.id(), len(ids), line.Differ, len(a))
+		done[p.id] = line
+		say("prompt %d of %d %s: %d rows; the candidates' logits differ from the exact arm's at %v of %d positions", i+1, len(set), p.id, len(ids), line.Differ, len(a))
 	}
 	for a, arm := range prefillFastArms {
 		var cells []fidelity.Cell
 		differ := 0
 		for _, p := range set {
-			l := done[p.id()]
+			l := done[p.id]
 			if len(cells) == 0 || cells[len(cells)-1].Name != p.cell {
 				cells = append(cells, fidelity.Cell{Name: p.cell})
 			}
@@ -1412,7 +1422,7 @@ func TestPrefillFastFidelity(t *testing.T) {
 			show(c.Name, v.PerCell[c.Name])
 		}
 		show("pooled", v.Pooled)
-		say("%s: hard flips pass %v, agreement pass %v, KL pass %v %s", arm.name, v.FlipsPass, v.AgreePass, v.KLPass, strings.Join(v.Reasons, "; "))
+		say("%s: hard flips pass %v, agreement pass %v, KL pass %v, cells past the margin %v %s", arm.name, v.FlipsPass, v.AgreePass, v.KLPass, pastMarginCells(v, 2), strings.Join(v.Reasons, "; "))
 		if v.Pass == defect {
 			t.Errorf("%s: non-inferior: %v, with the planted defect: %v", arm.name, v.Pass, defect)
 		}

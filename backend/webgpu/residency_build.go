@@ -489,6 +489,14 @@ func (bs *webgpuBuild) uploadModelLevel() error {
 	return nil
 }
 
+// takesMediaRows reports whether a model's prompts may carry image or audio rows: its rotary positions have m-RoPE sections, or
+// it is the decoder of an audio family. Block attention passed its gate on text and missed the one on image prompts, so these
+// models keep the per-row kernel. They keep it for text prompts too: a text turn may extend rows that an image turn cached
+// (docs/measurements/webgpu-prefill-attention-block-2026-12/README.md, "Image turns").
+func takesMediaRows(a *darch.Architecture) bool {
+	return len(a.MRopeSection) == 3 || a.Name == "voxtral" || a.Name == "qwen3_asr"
+}
+
 // bindRunner sets the resident model's KV precision and activation flags, binds the closures that build a DecodeRunner and a batched
 // prefill over rd.rm, and creates the first runner. The caller releases the partly built decoder on its error.
 func (bs *webgpuBuild) bindRunner() error {
@@ -527,11 +535,12 @@ func (bs *webgpuBuild) bindRunner() error {
 	}
 	rd.newRunner = func() (*DecodeRunner, error) { return rd.runnerFor(rd.rm) }
 	rd.mropeAxis = m.BackendView().MRopeAxis
+	rowAttn := takesMediaRows(bs.w.Arch)
 	_, pp, ok := kernels.RunModelToPrefill(&rd.rm, bs.hd)
 	rd.prefillInt4 = ok && pp.Int4()
 	rd.prefillLast = func(xs [][]float32, startPos int, mrope [][3]int) ([]float32, error) {
 		mw, pp, ok := kernels.RunModelToPrefill(&rd.rm, bs.hd)
-		pp.MropeAxis = rd.mropeAxis
+		pp.MropeAxis, pp.RowAttn = rd.mropeAxis, rowAttn
 		if !ok {
 			return nil, fmt.Errorf("gpu: PrefillLast declines — model uses a feature outside the plain dense pass (MoE/MLA/SSM/sliding-window/pairwise RoPE/per-32 activations/attention temperature/LayerNorm/parallel block/…)")
 		}

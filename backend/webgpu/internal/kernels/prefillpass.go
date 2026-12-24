@@ -24,8 +24,11 @@ type prefillPass struct {
 	eps, postEps, scale        float32
 	addOne                     bool
 
-	enc  *wgpu.CommandEncoder
-	keep []func()
+	enc *wgpu.CommandEncoder
+	// queued is the last submission's index once queuedAny is set; the next flushPasses waits for it.
+	queued    uint64
+	queuedAny bool
+	keep      []func()
 	// buildErr accumulates the FIRST device-allocation/bind failure (as DecodeTokenFusedBatched
 	// does): short-circuit once set, return it before Submit, so
 	// VRAM exhaustion is an error the caller falls back on rather than a panic or a
@@ -168,6 +171,10 @@ func (pa *prefillPass) bind(layout *wgpu.BindGroupLayout, bufs ...*wgpu.Buffer) 
 // flushPasses: same Metal-uncommitted-command-buffer-cap workaround as
 // DecodeTokenFusedBatched (see its doc comment) — a real constraint here too, and
 // worse: real prefill M runs to the hundreds/thousands vs speculative verify's ≤16.
+//
+// It returns with its own submission running and none queued behind it. An NVIDIA card given a whole pass at once can drop to
+// a quarter of its speed for seconds at a time under sustained prefill, and with one submission in flight it does not
+// (docs/measurements/webgpu-prefill-attention-block-2026-12/README.md, "Queued work").
 func (pa *prefillPass) flushPasses() {
 	if pa.buildErr != nil {
 		return
@@ -177,7 +184,11 @@ func (pa *prefillPass) flushPasses() {
 		pa.buildErr = e
 		return
 	}
-	pa.c.queue.Submit(cmd)
+	ix := uint64(pa.c.queue.Submit(cmd))
+	if pa.queuedAny {
+		pa.c.device.Poll(true, &pa.queued)
+	}
+	pa.queued, pa.queuedAny = ix, true
 	cmd.Release()
 	pa.enc.Release()
 	pa.enc, e = pa.c.device.TryCreateCommandEncoder(nil)
