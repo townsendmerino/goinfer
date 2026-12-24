@@ -3,10 +3,10 @@
 *Later: eight-row attention passed a [larger gate](../webgpu-larger-gates-2026-12/README.md) on NVIDIA. This page is the first gate's
 record.*
 
-**Answer: the in-order sums pass and are the default on NVIDIA and Metal; the eight-row attention is parked.** `in-order` passed its
-fidelity gate on both adapters and is faster on both. The maintainer chose it for both on 2026-12-22, because the gate found no loss on
-either and it costs no memory. `in-order+rows` passed on Metal and missed on
-Vulkan by one interval bound (−2.10 points against −2.00), which the registration calls ambiguous. No prompt was added after a reading.
+**Answer: the in-order sums pass and are the default on NVIDIA and Metal, and since 2026-12-23 on [Intel](#intel-2026-12-23); the
+eight-row attention is parked.** `in-order` passed its fidelity gate on both adapters and is faster on both. The maintainer chose it for
+both on 2026-12-22, because the gate found no loss on either and it costs no memory. `in-order+rows` passed on Metal and missed on Vulkan
+by one interval bound (−2.10 points against −2.00), which the registration calls ambiguous. No prompt was added after a reading.
 
 Two forms of the batched int4 prefill were graded against the shipped one, as the [registration](registration.md) sets out.
 
@@ -109,12 +109,13 @@ arms built in the other order; the Mac's follow-up rows were read in one build o
 10 of 10 pairs each, and 2.62× and 1.72× in the other build order. M1 Pro: 4,487 → 3,988 ms at 1,052 (1.13×), 5 of 5 pairs in each build
 order. The 1-minute load at the start was 3.2 and 0.8 on the NVIDIA machine, and 3.9 and 2.0 on the Mac.
 
-**Not checked.** The text gate read one small model. No Intel or AMD card ran it, so neither takes the in-order sums.
+**Not checked.** The text gate read one small model. No AMD card ran it, so AMD keeps the exact sums. Intel ran it later (next section).
 
 ## Intel (2026-12-23)
 
-**In-order sums passed the same gate on an Intel Iris Plus 645 (Vulkan). They are not yet the default there.** The candidate used the
-staged form of the tiled product, whose bits every in-order form shares.
+**In-order sums passed the same gate on an Intel Iris Plus 645 (Vulkan), and the maintainer made them the default there on 2026-12-23,
+because the gate found no loss and they let Intel run the faster staged product.** The candidate used the staged form of the tiled
+product, whose bits every in-order form shares.
 
 | Pooled, graded, 64 prompts | Intel, `in-order` | Limit |
 |---|---|---|
@@ -126,3 +127,22 @@ staged form of the tiled product, whose bits every in-order form shares.
 
 By prompt length, not graded: +0.29 points on the short prompts and −0.10 on the long ones. The pilot failed, as registered: −6.25
 points, a KL ratio of 3.003 and 44 hard flips against 31. Per-position data: `raw/positions-intel.jsonl.gz`.
+
+**Speed.** Whole prompt passes in process, 6 pairs a row in alternating order, random token ids, Qwen2.5-Coder Instruct Q4_K_M at int4,
+f32 KV, checkpoints on the internal SSD, 16 GB of shared memory, Mesa 26.0.8. Medians in milliseconds. "Before" is the decode kernel's
+order with the product Intel ran until now. The 1-minute load at the start was 0.25 and 0.16.
+
+| Tokens | 0.5B before | 0.5B now | Ratio | 1.5B before | 1.5B now | Ratio | Pairs won, each |
+|---|---|---|---|---|---|---|---|
+| 16 | 571 | 422 | 1.35× | 1,328 | 960 | 1.38× | 6/6 |
+| 64 | 563 | 377 | 1.49× | 1,447 | 903 | 1.60× | 6/6 |
+| 256 | 1,795 | 1,029 | 1.74× | 5,145 | 2,857 | 1.80× | 6/6 |
+| 1,052 | 9,005 | 5,820 | 1.55× | 24,251 | 14,530 | 1.67× | 6/6 |
+| 16 after 1,024 cached | 665 | 518 | 1.29× | 1,439 | 1,068 | 1.35× | 6/6 |
+| 1 after 1,024 cached | 63 | 232 | 0.27× | 119 | 472 | 0.25× | 0/6 |
+
+**One added token is slower**, once a request, for the reason it is on the other adapters: a suffix under 8 tokens used to run through
+the decode kernels a row at a time, and now takes a prefill pass so that a prompt's rows never mix two kernels' bits. Raw log:
+`raw/speed-intel.log`.
+
+**Not checked on Intel.** Image prompts take the same sums there. Their gate passed on NVIDIA and was not repeated on Intel.

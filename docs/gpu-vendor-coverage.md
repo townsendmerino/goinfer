@@ -13,8 +13,8 @@
 (wgpu-native, `-tags gpu`) compiles the **same WGSL kernels** to the platform's
 native API: Metal (Apple Silicon), Vulkan (Linux), DX12 (Windows). **What has run:**
 NVIDIA over Vulkan (RTX 2070 SUPER) and Apple over Metal (M1 Pro), both timed (`docs/benchmarks.md` §B8.1), and Intel
-integrated over Vulkan (Iris Plus 645, Mesa), correctness only
-(`docs/measurements/webgpu-intel-2026-11/README.md`). **Not run:** AMD on any API, and DX12 on any vendor
+integrated over Vulkan (Iris Plus 645, Mesa), checked for correctness (`docs/measurements/webgpu-intel-2026-11/README.md`) and
+timed only against older WebGPU code. **Not run:** AMD on any API, and DX12 on any vendor
 (`docs/hardware-coverage.json`, `webgpu-vendors`). On those the start-up self-test is the guard: a kernel that
 disagrees with its reference declines the backend rather than giving wrong numbers. It is a guard, not a certification of a card.
 

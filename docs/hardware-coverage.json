@@ -730,7 +730,7 @@
      "gate": "gpu: go run ./cmd/gate gpu (group W suite 109 pass / 38 skip / 1 fail, the fail TestTowerGolden_webgpu refusing a golden anchored to another adapter) and the webgpu-parity cell by hand (74 pass / 12 skip / 0 fail); the self-test pair, TestWebGPU_forwardParity, qwen2.5-coder 0.5B and 1.5B at int4 and int8int8, TestMemGate_webgpu and its plants: docs/measurements/webgpu-intel-2026-11/README.md"
     }
    ],
-   "notes": "Correctness only; nothing timed on this machine is published. TestE2E_webgpu's 0.5B int8int8 cell flips a near-tied first token (README, Findings)."
+   "notes": "Timed only against older WebGPU code (docs/measurements/webgpu-prefill-inorder-2026-12/README.md, Intel). TestE2E_webgpu's 0.5B int8int8 cell flips a near-tied first token (README, Findings)."
   },
   {
    "id": "webgpu-apple-metal",

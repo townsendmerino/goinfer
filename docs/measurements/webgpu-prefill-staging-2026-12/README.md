@@ -2,8 +2,9 @@
 
 <!-- citations-at: 41898f0b4 -->
 
-**Answer: the staged product replaces the old one on Metal and NVIDIA. Its output is bit-identical there and a whole prefill is
-1.39× to 1.61× faster on an M1 Pro and 1.03× to 1.11× faster on an RTX 2070 SUPER. Intel keeps its kernel.**
+**Answer: the staged product replaces the old one on Metal and NVIDIA. Its output is bit-identical there and a whole prefill is 1.39× to
+1.61× faster on an M1 Pro and 1.03× to 1.11× faster on an RTX 2070 SUPER. Intel runs it with index-order sums, which are not
+bit-identical: 1.49× to 1.80× faster from 64 tokens up.**
 
 The tiled int4 product used to convert each operand every time a dot product read it. It now converts an operand once, as it is
 staged into workgroup memory, in one of two forms:
@@ -39,8 +40,8 @@ power limit 235 W). The NVIDIA rows are from the commit before the last edit, wh
 NVIDIA card, it ran level with the old kernel (1.007× over 8 pairs), and so did the unpacked form (1.001×). No AMD card was tested.
 
 **Intel.** On an Iris Plus 645 (0.5B, 128 tokens, three pairs) the f16 form in the shipped order was slower than the shipped kernel,
-0.95×. In index order it was 1.64× faster. Index order rounds differently and is not the default on Intel, so Intel keeps its kernel
-here. That order has since [passed its accuracy gate](../webgpu-prefill-inorder-2026-12/README.md) there; the default has not changed.
+0.95×. In index order it was 1.64× faster. Index order rounds differently; it has since
+[passed its accuracy gate and become the default there](../webgpu-prefill-inorder-2026-12/README.md), with timings in 6 pairs a row.
 
 **Memory.** No new buffer. At most 16,384 bytes of workgroup memory and 256 threads, the WebGPU defaults. No optional feature.
 
