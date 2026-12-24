@@ -1,6 +1,6 @@
 # Peer refresh after v0.27.0, with `q4k` as the CUDA headline (registered 2026-12-23, before any run)
 
-**Status: rules registered; nothing has run.** No cell is timed on a machine until a dated amendment below fills in its pins.
+**Status: rules registered.** No cell is timed on a machine until a dated amendment below fills in its pins.
 
 **Question.** Where does goinfer stand now against each peer's current release on first token, decode and peak memory? The CUDA
 rows in `docs/benchmarks.md` are from November, on another driver. Prefill on CUDA and int4 decode on Metal have changed since
@@ -101,3 +101,17 @@ on the M1 Pro it may go to the night queue.
 
 **Beside these, not graded:** the 1.5B on CUDA with no flags, v0.27.0 against the pinned commit, 4 pairs, first token at 512 and decode at
 128, as in [the release check](../release-check-v0.27.0-2026-12-22/README.md). It read 0.858× on decode before `q4k` decode was sped up.
+
+## Amendment, 2026-12-23: the pins both machines share, and the M1 Pro's (before its first timed cell)
+
+- **goinfer `4169173a6`,** aikit v2.4.0, go 1.27.2, `CGO_ENABLED=0`, from a clean detached worktree on each machine. The harness is
+  `repotool` from the same tree.
+- **Peers:** Ollama v0.40.25, llama.cpp v1.2.0 (`7b923e6`), mlx-lm 0.32.2 with mlx 0.32.5: each the latest release today. The older
+  Ollama tags hold re-written files whose tensors and metadata match the registered `.gguf` files exactly.
+- **[`run.sh`](run.sh) holds every binary, checkpoint and prompt hash,** checks them before each run, and is the command for each part.
+- **M1 Pro:** macOS 26.7.3, 16 GB, on mains power, the maintainer's apps open. The preflight passed for all 19 servers at 19:58 to 20:01 PST:
+  goinfer decodes on Metal at int4 for the Qwen models and `q4k` for Phi-3 mini, and on the CPU at `q4k` for `arm64`. Swap did not grow.
+- **Two settings carried over for 16 GB of memory, not named above:** the peers' saved prompt KV is held to goinfer's own budget, a tenth of
+  RAM (1,638 MiB; mlx-lm 3,174 MiB because its figure includes the running request), and the idle gate allows 20% busy CPUs.
+  Both are those of 2026-12-18 and 2026-12-21.
+- **Expected:** `metal`, `metal-phi3`, `arm64` in that order, start about 20:06 PST, finish about 21:00.
