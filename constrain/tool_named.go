@@ -27,7 +27,7 @@ func namedCalls(tools []ToolSpec, args func(root *node) stepGrammar, wraps ...fu
 		root := toolArgsNode(t.Parameters, 0)
 		for _, wrap := range wraps {
 			prefix, suffix := wrap(t.Name)
-			g := &toolGrammar{prefix: prefix, suffix: suffix, inner: args(root)}
+			g := &toolGrammar{toolName: t.Name, prefix: prefix, suffix: suffix, inner: args(root)}
 			g.Reset()
 			branches = append(branches, g)
 		}

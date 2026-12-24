@@ -7,6 +7,7 @@ import (
 
 	"github.com/townsendmerino/aikit/v2/linalg"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/decoder/interp"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 )
 
@@ -38,6 +39,8 @@ func AttendSinksToken(p attentionParams, q, k, v, ctx []float32, cache *Cache, a
 	group := nH / nKV
 
 	clear(ctx)
+	headDst, topM := cache.prepareHeadAttn(l, nH)
+	keyMask := cache.hasKeyMask()
 	head := func(qh int, scores []float32) {
 		kvh := qh / group
 		qHead := q[qh*hd : qh*hd+hd]
@@ -52,6 +55,10 @@ func AttendSinksToken(p attentionParams, q, k, v, ctx []float32, cache *Cache, a
 			}
 			dotsF64x8(qHead, keys, &base, &dots)
 			for j, dot := range dots {
+				if keyMask && cache.keyMasked(s+j) {
+					scores[s+j] = float32(math.Inf(-1))
+					continue
+				}
 				sc := dot * scale
 				scores[s+j] = float32(sc)
 				if sc > maxS {
@@ -60,6 +67,10 @@ func AttendSinksToken(p attentionParams, q, k, v, ctx []float32, cache *Cache, a
 			}
 		}
 		for ; s < nKeys; s++ {
+			if keyMask && cache.keyMasked(s) {
+				scores[s] = float32(math.Inf(-1))
+				continue
+			}
 			base := s*kvDim + kvh*hd
 			kHead := keys[base : base+hd]
 			var dot float64
@@ -78,6 +89,10 @@ func AttendSinksToken(p attentionParams, q, k, v, ctx []float32, cache *Cache, a
 		}
 		var sum float64
 		for s := start; s < nKeys; s++ {
+			if math.IsInf(float64(scores[s]), -1) {
+				scores[s] = 0
+				continue
+			}
 			e := math.Exp(float64(scores[s]) - maxS)
 			scores[s] = float32(e)
 			sum += e
@@ -87,8 +102,16 @@ func AttendSinksToken(p attentionParams, q, k, v, ctx []float32, cache *Cache, a
 		oHead := ctx[qh*hd : qh*hd+hd]
 		for s := start; s < nKeys; s++ {
 			w := float32(float64(scores[s]) * inv)
+			if headDst != nil {
+				scores[s] = w
+			}
 			base := s*kvDim + kvh*hd
 			AddScaled(oHead, vals[base:base+hd], w)
+		}
+		if headDst != nil {
+			ha := interp.SummarizeHeadAttn(scores, start, nKeys-1, 0, topM)
+			ha.Head = qh
+			headDst[qh] = ha
 		}
 	}
 	workers := ScalarHeadWorkers(nH, nKeys-start, hd)
@@ -127,6 +150,10 @@ func (m *Engine) GptOssMoE(h []float32, lw *darch.LayerWeights, arch *darch.Arch
 // product either way, so the result is bit-identical to the per-expert loop. The returned slice is scr's when scr is set,
 // valid until the next call on scr; a nil scr allocates.
 func (m *Engine) GptOssMoEWith(h []float32, lw *darch.LayerWeights, p *ffnParams, hidden int, scr *DecodeScratch) ([]float32, error) {
+	return m.gptOssMoETrace(h, lw, p, hidden, scr, nil, 0)
+}
+
+func (m *Engine) gptOssMoETrace(h []float32, lw *darch.LayerWeights, p *ffnParams, hidden int, scr *DecodeScratch, cache *Cache, layer int) ([]float32, error) {
 	moe := &p.MoE
 	var s *gptOssScratch
 	if scr != nil {
@@ -140,7 +167,12 @@ func (m *Engine) GptOssMoEWith(h []float32, lw *darch.LayerWeights, p *ffnParams
 	inter := moe.IntermediateDim
 	s.size(moe.NumExperts, moe.TopK, inter, hidden)
 	Matmul(m.Be, &lw.Router, h, s.logits, 1)
+	cache.applyExpertSuppression(layer, s.logits)
 	idx, wts := gptOssRoute(s.logits, lw.RouterBias, moe.TopK)
+	if cache.wantRouter(layer) {
+		allProbs := SoftmaxF32(s.logits)
+		cache.recordRouter(layer, allProbs, idx, wts)
+	}
 
 	// Touch every routed expert before evaluating it, as moeMLP does, so the pager's budget and LRU see gpt-oss's demand.
 	// Lock spans the touch and the expert reads below it: a pool-mode pager refills a slot's buffer in place (ExpertPager).
@@ -163,7 +195,7 @@ func (m *Engine) GptOssMoEWith(h []float32, lw *darch.LayerWeights, p *ffnParams
 			Matmul(m.Be, &ex.Gate, h, gate, 1)
 			Matmul(m.Be, &ex.Up, h, up, 1)
 		}
-		gptOssExpertDown(m.Be, ex, gate, up, s.expOut, alpha, limit)
+		gptOssExpertDown(m.Be, ex, gate, up, s.expOut, alpha, limit, cache, layer, e)
 		gptOssAccum(out, s.expOut, wts[j])
 	}
 	return out, nil
@@ -336,8 +368,12 @@ func (m *Engine) gptOssExpertBatch(lw *darch.LayerWeights, idx []int, h []float3
 //	up   = clamp(Up·h + upBias, [-limit, limit])
 //	glu  = gate · sigmoid(α·gate)
 //	dst  = Down·((up + 1)·glu) + downBias
-func gptOssExpertDown(be Backend, ex *archparts.ExpertWeights, gate, up, dst []float32, alpha, limit float32) {
+func gptOssExpertDown(be Backend, ex *archparts.ExpertWeights, gate, up, dst []float32, alpha, limit float32, cache *Cache, layer, expert int) {
 	gptOssExpertAct(ex, gate, up, alpha, limit)
+	if cache != nil && cache.Interp != nil {
+		cache.applyNeuronClamps(layer, expert, gate[:len(up)])
+		cache.recordNeurons(layer, expert, gate[:len(up)])
+	}
 	Matmul(be, &ex.Down, gate, dst, 1)
 	if ex.DownBias != nil {
 		AddBias(dst, ex.DownBias)

@@ -6,6 +6,7 @@ import (
 
 	"github.com/townsendmerino/aikit/v2/linalg"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/decoder/interp"
 	"github.com/townsendmerino/goinfer/internal/runtime/normact"
 	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 )
@@ -102,7 +103,9 @@ func (m *Engine) gemma4AttnToken(p *gemma4AttnParams, x, out []float32, lw *darc
 	if cache.SubCapture && cache.Seams.SeamPlant == PlantCtxBeforeAttend && l == 1 {
 		cache.SubCtx[l] = append(cache.SubCtx[l][:0], ctx...)
 	}
-	gemma4Attend(q, ctx, keys, vals, nH, nKV, hd, start, nKeys, p.Scale, &t.sc)
+	headDst, topM := cache.prepareHeadAttn(l, nH)
+	gemma4AttendWith(q, ctx, keys, vals, nH, nKV, hd, start, nKeys, p.Scale, &t.sc, headDst, topM, cache)
+	cache.applyHeadAblations(l, ctx, nH, hd)
 	if cache.SubCapture && !(cache.Seams.SeamPlant == PlantCtxBeforeAttend && l == 1) { // the pre-o-proj context
 		c := ctx
 		if cache.Seams.SeamPlant == PlantCtxNarrow && arch.IsGlobalLayer(l) {
@@ -110,11 +113,14 @@ func (m *Engine) gemma4AttnToken(p *gemma4AttnParams, x, out []float32, lw *darc
 		}
 		cache.SubCtx[l] = append(cache.SubCtx[l][:0], c...)
 	}
+	if cache.wantSublayers() {
+		cache.recordSubCtx(l, ctx)
+	}
 	Matmul(be, &lw.OProj, ctx, out, 1)
 }
 
 // gemma4DenseFFN is a dense Gemma 4 layer's GeGLU at its own width, x → out, sharing the position's quantized activation.
-func (m *Engine) gemma4DenseFFN(act darch.ActKind, x, out []float32, lw *darch.LayerWeights, width int, t *gemma4Token) error {
+func (m *Engine) gemma4DenseFFN(act darch.ActKind, x, out []float32, lw *darch.LayerWeights, width int, t *gemma4Token, cache *Cache, layer int) error {
 	if act != darch.ActGeluTanh {
 		return fmt.Errorf("decoder: Gemma 4's dense FFN is GELU-tanh, not activation %d", act)
 	}
@@ -130,6 +136,10 @@ func (m *Engine) gemma4DenseFFN(act darch.ActKind, x, out []float32, lw *darch.L
 		parallelElementwise(len(gate), func(lo, hi int) {
 			geglu(gate[lo:hi], up[lo:hi])
 		})
+	}
+	if cache != nil && cache.Interp != nil {
+		cache.applyNeuronClamps(layer, interp.ExpertDense, gate)
+		cache.recordNeurons(layer, interp.ExpertDense, gate)
 	}
 	Matmul(be, &lw.DownProj, gate, out, 1)
 	return nil
@@ -185,6 +195,11 @@ type g4attnScratch struct {
 // scale is arch.AttnScale (1.0 for gemma4 — the q/k-norm weights absorb it).
 // Parity is argmax + cosine, not bit-identical (float64→f32 SIMD).
 func gemma4Attend(q, ctx, keys, vals []float32, nH, nKV, hd, start, nKeys int, scale float64, sc *g4attnScratch) {
+	gemma4AttendWith(q, ctx, keys, vals, nH, nKV, hd, start, nKeys, scale, sc, nil, 0, nil)
+}
+
+func gemma4AttendWith(q, ctx, keys, vals []float32, nH, nKV, hd, start, nKeys int, scale float64, sc *g4attnScratch, headDst []interp.HeadAttn, topM int, cache *Cache) {
+	keyMask := cache.hasKeyMask()
 	kvDim := nKV * hd
 	group := nH / nKV
 	n := nKeys - start
@@ -210,14 +225,30 @@ func gemma4Attend(q, ctx, keys, vals []float32, nH, nKV, hd, start, nKeys int, s
 			rowS := scores[g*n : g*n+n]
 			maxS := math.Inf(-1)
 			for j := range n {
+				if keyMask && cache.keyMasked(start+j) {
+					rowS[j] = float32(math.Inf(-1))
+					continue
+				}
 				v := float64(rowS[j]) * scale
 				rowS[j] = float32(v)
 				if v > maxS {
 					maxS = v
 				}
 			}
+			if math.IsInf(maxS, -1) {
+				clear(rowS)
+				if headDst != nil {
+					qhead := kvh*group + g
+					headDst[qhead] = interp.HeadAttn{Head: qhead}
+				}
+				continue
+			}
 			var sum float64
 			for j := range n {
+				if math.IsInf(float64(rowS[j]), -1) {
+					rowS[j] = 0
+					continue
+				}
 				e := math.Exp(float64(rowS[j]) - maxS)
 				rowS[j] = float32(e)
 				sum += e
@@ -225,6 +256,12 @@ func gemma4Attend(q, ctx, keys, vals []float32, nH, nKV, hd, start, nKeys int, s
 			inv := 1.0 / sum
 			for j := range n {
 				rowS[j] = float32(float64(rowS[j]) * inv)
+			}
+			if headDst != nil {
+				qhead := kvh*group + g
+				ha := interp.SummarizeHeadAttn(rowS, 0, n-1, start, topM)
+				ha.Head = qhead
+				headDst[qhead] = ha
 			}
 		}
 		// scores·V: ctx_group[group,hd] = scores[group,n] · V_head[n,hd]

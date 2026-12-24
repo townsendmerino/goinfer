@@ -27,6 +27,7 @@ type stepGrammar interface {
 }
 
 type toolGrammar struct {
+	toolName       string
 	prefix, suffix string
 	inner          stepGrammar
 	phase          int // 0 prefix, 1 json, 2 suffix, 3 done
@@ -60,7 +61,7 @@ func ToolCallGrammar(prefix, suffix, argsKey, toolName string, array bool, param
 	if array {
 		n = &node{kind: kArray, items: n, minItems: 1, maxItems: 1}
 	}
-	g := &toolGrammar{prefix: prefix, suffix: suffix, inner: &schemaGrammar{root: n}}
+	g := &toolGrammar{toolName: toolName, prefix: prefix, suffix: suffix, inner: &schemaGrammar{root: n}}
 	g.Reset()
 	return g, nil
 }

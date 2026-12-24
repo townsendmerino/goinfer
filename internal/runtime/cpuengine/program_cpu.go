@@ -33,6 +33,9 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 			activeHooks().G4TraceHidden(-1, h)
 		}
 	}
+	if cache.wantSublayers() {
+		cache.recordEmbed(h)
+	}
 	for l, ops := range prog.Layers {
 		if activeHooks().SSMStopEnabled && l > activeHooks().SSMStopLayer {
 			break // the resident-SSM bring-up's layer sweep (SetSSMStopLayerForTest)
@@ -106,44 +109,11 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 					applyGateRow(gates, ctx, lw.GProj.Rows() == nH, nH, hd)
 				}
 			case opProjO:
-				out := m.reg(o.Out, h, scr)
-				t.oStart()
-				MatmulInto(scr.WS, m.Be, &lw.OProj, ctx, out, 1)
-				t.o()
-				if ld != nil {
-					ApplyLoRA(ld.O, ctx, out, scr)
-				}
-				if o.Proj.Bias {
-					AddBias(out, lw.OBias)
-				}
-				t.attn()
-				if cache.SubCapture { // ctx is the pre-o-proj context
-					cache.SubCtx[l] = append(cache.SubCtx[l][:0], ctx...)
-				}
+				m.walkTokenProjO(o, l, nH, hd, ctx, h, scr, lw, ld, cache, &t)
 				lastFFN = false
 			case opFFN:
-				var t0 time.Time
-				if activeHooks().DecodeTiming {
-					t0 = time.Now()
-				}
-				out := m.reg(o.Out, h, scr)
-				if o.FFN.Form == ffnGemma4Dense {
-					if err := m.gemma4DenseFFN(o.FFN.Act, m.reg(o.In, h, scr), out, lw, arch.FFNAt(l), g4); err != nil {
-						return nil, err
-					}
-				} else if err := m.ffnToken(&o.FFN, m.reg(o.In, h, scr), out, lw, scr, ld); err != nil {
+				if err := m.walkTokenFFN(o, l, h, scr, lw, ld, g4, cache); err != nil {
 					return nil, err
-				}
-				if activeHooks().DecodeTiming {
-					activeHooks().DecodeTimingStats.add(func() *int64 {
-						if st := activeHooks().DecodeTimingStats; st != nil {
-							return st.MLP
-						}
-						return nil
-					}(), int64(time.Since(t0)))
-				}
-				if cache.SubCapture { // before any post-MLP norm
-					cache.SubMLPPre[l] = append(cache.SubMLPPre[l][:0], out...)
 				}
 				lastFFN = true
 			case opResidual:
@@ -152,11 +122,17 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 				m.gemma4AttnToken(&o.G4, m.reg(o.In, h, scr), m.reg(o.Out, h, scr), lw, cache, l, pos, g4)
 				lastFFN = false
 			case opGemma4MoE:
-				copy(h, gemma4MoEFFNWith(m.Be, arch.HiddenDim, o.Norms.Eps, o.Norms.AddOne, h, lw.Gemma4MoE, m.Pager, &g4.moe))
+				copy(h, gemma4MoEFFNTrace(m.Be, arch.HiddenDim, o.Norms.Eps, o.Norms.AddOne, h, lw.Gemma4MoE, m.Pager, &g4.moe, cache, l))
+				if cache.wantSublayers() {
+					cache.recordSubMLP(l, g4.moe.comb[:arch.HiddenDim], 1)
+				}
 			case opPLE:
 				m.gemma4PLEBranch(h, l, g4, lw, &o.Norms, scr.sub)
 				if cache.SubPLE != nil && !(cache.Seams.SeamPlant == PlantSkipPLECapture && l == 1) { // the contribution just added
 					cache.SubPLE[l] = append(cache.SubPLE[l][:0], scr.sub...)
+				}
+				if cache.wantSublayers() {
+					cache.recordSubPLE(l, scr.sub[:arch.HiddenDim])
 				}
 			case opLayerScale:
 				if lw.LayerScalar != 0 {
@@ -177,6 +153,9 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 					return nil, fmt.Errorf("decoder: layer %d: gated attention runs AttendQuery only, not order %d", l, o.Gated.Attn.Order)
 				}
 				copy(m.reg(o.Out, h, scr), m.qwen35AttentionWith(&o.Gated, m.reg(o.In, h, scr), lw, arch, cache, l, pos))
+				if cache.wantSublayers() {
+					cache.recordSubCtx(l, scr.ctxBuf(nH*hd))
+				}
 				lastFFN = false
 			case opMamba2:
 				mp := arch.Mamba2Shapes(o.Mamba.NormGroups)
@@ -211,12 +190,67 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 		if cache.Seams.SeamPlant != PlantCaptureEarly {
 			m.captureLayer(cache, l, h)
 		}
+		if cache.wantSublayers() {
+			scalar := lw.LayerScalar
+			if scalar == 0 && lw.Gemma4MoE != nil {
+				scalar = lw.Gemma4MoE.LayerScalar
+			}
+			cache.recordSubOut(l, scalar, h)
+		}
 	}
 	inkling2.Final(arch, ink, h)
 	if cache.ManualPos {
 		cache.Advance()
 	}
 	return h, nil
+}
+
+func (m *Engine) walkTokenProjO(o *op, l, nH, hd int, ctx, h []float32, scr *DecodeScratch, lw *darch.LayerWeights, ld *LoRALayerDelta, cache *Cache, t *attnTimer) {
+	cache.applyHeadAblations(l, ctx, nH, hd)
+	out := m.reg(o.Out, h, scr)
+	t.oStart()
+	MatmulInto(scr.WS, m.Be, &lw.OProj, ctx, out, 1)
+	t.o()
+	if ld != nil {
+		ApplyLoRA(ld.O, ctx, out, scr)
+	}
+	if o.Proj.Bias {
+		AddBias(out, lw.OBias)
+	}
+	t.attn()
+	if cache.SubCapture { // ctx is the pre-o-proj context
+		cache.SubCtx[l] = append(cache.SubCtx[l][:0], ctx...)
+	}
+	if cache.wantSublayers() {
+		cache.recordSubCtx(l, ctx)
+	}
+}
+
+func (m *Engine) walkTokenFFN(o *op, l int, h []float32, scr *DecodeScratch, lw *darch.LayerWeights, ld *LoRALayerDelta, g4 *gemma4Token, cache *Cache) error {
+	var t0 time.Time
+	if activeHooks().DecodeTiming {
+		t0 = time.Now()
+	}
+	out := m.reg(o.Out, h, scr)
+	if o.FFN.Form == ffnGemma4Dense {
+		if err := m.gemma4DenseFFN(o.FFN.Act, m.reg(o.In, h, scr), out, lw, m.W.Arch.FFNAt(l), g4, cache, l); err != nil {
+			return err
+		}
+	} else if err := m.ffnToken(&o.FFN, m.reg(o.In, h, scr), out, lw, scr, ld, cache, l); err != nil {
+		return err
+	}
+	if activeHooks().DecodeTiming {
+		activeHooks().DecodeTimingStats.add(func() *int64 {
+			if st := activeHooks().DecodeTimingStats; st != nil {
+				return st.MLP
+			}
+			return nil
+		}(), int64(time.Since(t0)))
+	}
+	if cache.SubCapture { // before any post-MLP norm
+		cache.SubMLPPre[l] = append(cache.SubMLPPre[l][:0], out...)
+	}
+	return nil
 }
 
 func (m *Engine) walkInkling2(ink *inkling2.Token, lw *darch.LayerWeights, o *op, cache *Cache, l, pos int, h []float32) error {
@@ -423,39 +457,41 @@ func attendToken(p attentionParams, q, k, v, ctx []float32, cache *Cache, scr *D
 }
 
 // ffnToken writes the feed-forward output of x into out for one position.
-func (m *Engine) ffnToken(p *ffnParams, x, out []float32, lw *darch.LayerWeights, scr *DecodeScratch, ld *LoRALayerDelta) error {
+func (m *Engine) ffnToken(p *ffnParams, x, out []float32, lw *darch.LayerWeights, scr *DecodeScratch, ld *LoRALayerDelta, cache *Cache, layer int) error {
 	arch := m.W.Arch
 	switch p.Form {
 	case ffnGemma4Dense:
 		return ErrNotImplemented // the walker runs Gemma 4's dense FFN itself (it shares the token's quantized input)
 	case ffnLlama4MoE:
-		m.llama4MoEWith(x, out, lw, &p.MoE, arch.HiddenDim)
+		m.llama4MoETrace(x, out, lw, &p.MoE, arch.HiddenDim, cache, layer)
 		return nil
 	case ffnGptOss:
-		g, err := m.GptOssMoEWith(x, lw, p, arch.HiddenDim, scr)
+		g, err := m.gptOssMoETrace(x, lw, p, arch.HiddenDim, scr, cache, layer)
 		if err != nil {
 			return err
 		}
 		copy(out, g)
 		return nil
 	case ffnMoE:
-		g, err := moeMLP(x, lw, &p.MoE, p.Act, arch.HiddenDim, m.Be, scr, m.Pager)
+		g, err := moeMLPTrace(x, lw, &p.MoE, p.Act, arch.HiddenDim, m.Be, scr, m.Pager, cache, layer)
 		if err != nil {
 			return err
 		}
 		copy(out, g)
 		return nil
 	case ffnNemotronMoE:
-		copy(out, m.nemotronMoEWith(x, lw, &p.MoE, arch.HiddenDim))
+		copy(out, m.nemotronMoETrace(x, lw, &p.MoE, arch.HiddenDim, cache, layer))
 		return nil
 	case ffnNonGated:
 		var mid *[]float32
 		if scr != nil {
 			mid = &scr.ffnMid
+		} else {
+			mid = new([]float32)
 		}
-		return nonGatedMLPWith(x, out, lw, p.Act, lw.UpProj.Rows(), arch.HiddenDim, m.Be, mid)
+		return nonGatedMLPWith(x, out, lw, p.Act, lw.UpProj.Rows(), arch.HiddenDim, m.Be, mid, cache, layer)
 	}
-	return GatedMLPAct(x, out, lw, p.Act, m.Be, scr, ld)
+	return gatedMLPActTrace(x, out, lw, p.Act, m.Be, scr, ld, cache, layer)
 }
 
 // residualToken is opResidual on one position: the sublayer's contribution in scr.sub (and scr.sub2 for a parallel block) added
@@ -466,6 +502,10 @@ func residualToken(o *op, h []float32, scr *DecodeScratch, cache *Cache, l int, 
 		if cache.SubCapture {
 			cache.SubAttn[l] = append(cache.SubAttn[l][:0], scr.sub...)
 			cache.SubMLP[l] = append(cache.SubMLP[l][:0], scr.sub2...)
+		}
+		if cache.wantSublayers() {
+			cache.recordSubAttn(l, scr.sub, 1)
+			cache.recordSubMLP(l, scr.sub2, 1)
 		}
 		AddResidual2(h, scr.sub, scr.sub2)
 		return
@@ -481,6 +521,17 @@ func residualToken(o *op, h []float32, scr *DecodeScratch, cache *Cache, l int, 
 			cache.SubAttn[l] = append(cache.SubAttn[l][:0], planted...)
 		default:
 			cache.SubAttn[l] = append(cache.SubAttn[l][:0], scr.sub...)
+		}
+	}
+	if cache.wantSublayers() {
+		scale := float32(1)
+		if o.Res.Scale != 0 {
+			scale = float32(o.Res.Scale)
+		}
+		if lastFFN {
+			cache.recordSubMLP(l, scr.sub, scale)
+		} else {
+			cache.recordSubAttn(l, scr.sub, scale)
 		}
 	}
 	if o.Res.Scale != 0 {

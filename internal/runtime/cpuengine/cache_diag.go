@@ -32,6 +32,10 @@ type CacheDiag struct {
 	SubCtx     [][]float32 // [layer][qDim] attention CONTEXT, pre-o-proj (AttendBatchedHeads out)
 	SubPLE     [][]float32 // [layer][hidden] Gemma 4's PLE-branch contribution (post-PLE norm); nil unless the layer capture asked for it
 
+	// Interp, when non-nil, records opt-in per-step interpretability taps (top-K MLP neurons,
+	// top-M head attention weights and entropy, MoE router decisions, and full sublayer decompositions).
+	Interp *CacheInterp
+
 	// TreeRowPos / TreeMask, when non-nil, switch the batched verify (forwardN) from a linear causal chain to tree attention: row i
 	// takes its RoPE position from TreeRowPos[i] (its depth) instead of startPos+i, and among the K new batch keys attends only to
 	// columns j with TreeMask[i][j] true (its ancestor path, including itself), plus the whole committed prefix. nil = the ordinary
@@ -41,5 +45,5 @@ type CacheDiag struct {
 }
 
 func (d *CacheDiag) hasPerPassCapture() bool {
-	return d.CaptureLayers != nil || d.SubCapture || d.TreeRowPos != nil || d.TreeMask != nil
+	return d.CaptureLayers != nil || d.SubCapture || d.Interp != nil || d.TreeRowPos != nil || d.TreeMask != nil
 }

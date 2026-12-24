@@ -13,6 +13,7 @@ import (
 
 	"github.com/townsendmerino/aikit/v2/linalg/attn"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/decoder/interp"
 	"github.com/townsendmerino/goinfer/internal/runtime/normact"
 )
 
@@ -334,6 +335,10 @@ func AttendBatchedHeadsKV(q, ctx, keys, vals []float32, keysH, valsH []uint16, r
 	if arch.HasAttnSinks() && ap.Sinks == nil {
 		panic(fmt.Sprintf("decoder: layer %d: attention without its sinks (the caller built attentionParams without LayerWeights.AttnSinks)", layer))
 	}
+	if K == 1 {
+		a.headAttnDst, a.topAttnM = cache.prepareHeadAttn(layer, nH)
+		a.keyMask = cache.hasKeyMask()
+	}
 	// MoE routing is discontinuous: an f32 QKᵀ reassociation can flip a top-k expert at a near-tie and cascade, so the acc64 kernels
 	// accumulate each dot in f64 (bit-identical to the sequential f64 reference); dense MLPs tolerate the f32 error. There is no
 	// shared `Matmul` variable: acc64 calls MatmulQKAcc64/MatmulAVAcc64 directly (strided, no gather), and the f32 path is handed its
@@ -341,11 +346,11 @@ func AttendBatchedHeadsKV(q, ctx, keys, vals []float32, keysH, valsH []uint16, r
 
 	// The fused schedule is eligible only on the f32 path (it would break acc64's bit-identity), without a tree mask, logit softcap,
 	// or attention sinks. A worker writes only its own ws.Fused; the gathered K and V it reads may be another slot's (f32Heads).
-	a.fusedOK = !useAcc64 && cache.TreeMask == nil && ap.Softcap == 0 && ap.Sinks == nil
+	a.fusedOK = !useAcc64 && cache.TreeMask == nil && ap.Softcap == 0 && ap.Sinks == nil && a.headAttnDst == nil && !a.keyMask
 	// attnGroupedOK is this call's eligibility for the grouped path, checked once per call since none of it depends on qhead.
 	// treeMask excludes speculative verify (kvAttend.groupedHeads has no per-(row,column) mask); K != 1 excludes prefill/batched M>1
 	// (not wired); AttnGroupedKernels is the per-architecture platform gate.
-	a.groupedOK = useAcc64 && K == 1 && cache.TreeMask == nil && AttnGroupedKernels &&
+	a.groupedOK = useAcc64 && K == 1 && cache.TreeMask == nil && a.headAttnDst == nil && !a.keyMask && AttnGroupedKernels &&
 		groupedAVDims(a.group, a.f16) > 0 && a.nKeys >= AttnGroupedMinKeys && knobAttnGrouped(cache.Knobs)
 
 	if !useAcc64 {
@@ -404,6 +409,9 @@ type kvAttend struct {
 	nH, nKV, hd, qDim, group, nKeys int
 	scale                           float64
 	stats                           *AttnScoreStats // cache.Seams.AttnScoreStats, read once per call
+	headAttnDst                     []interp.HeadAttn
+	topAttnM                        int
+	keyMask                         bool
 }
 
 // sinkMax and sinkSum add query head qh's learned sink to a softmax: to the max-shift, then exp(sink − max) to the denominator. They
@@ -452,6 +460,10 @@ func (a *kvAttend) softmaxRow(qh int, rowS []float32, loP, hiP int) {
 	_ = active[len(active)-1]
 	maxS := math.Inf(-1)
 	for s, v := range active {
+		if a.keyMask && a.cache.keyMasked(a.base+loP+s) {
+			active[s] = float32(math.Inf(-1))
+			continue
+		}
 		sc := softcapScore(float64(v)*a.scale, a.ap.Softcap, a.stats)
 		active[s] = float32(sc)
 		if sc > maxS {
@@ -459,14 +471,33 @@ func (a *kvAttend) softmaxRow(qh int, rowS []float32, loP, hiP int) {
 		}
 	}
 	maxS = a.sinkMax(qh, maxS)
+	if math.IsInf(maxS, -1) {
+		clear(rowS)
+		if a.headAttnDst != nil {
+			a.headAttnDst[qh] = interp.HeadAttn{Head: qh}
+		}
+		return
+	}
 	sum := attn.SoftmaxExpAcc64(active, maxS) // exp(v - maxS) in place, summed in order: math.Exp's own arithmetic, four lanes at once
 	sum = a.sinkSum(qh, maxS, sum)
+	if sum <= 0 {
+		clear(rowS)
+		if a.headAttnDst != nil {
+			a.headAttnDst[qh] = interp.HeadAttn{Head: qh}
+		}
+		return
+	}
 	inv := 1.0 / sum
 	clear(rowS[:loP])
 	for s, v := range active {
 		active[s] = float32(float64(v) * inv)
 	}
 	clear(rowS[hiP+1:])
+	if a.headAttnDst != nil {
+		ha := interp.SummarizeHeadAttn(rowS, loP, hiP, a.base, a.topAttnM)
+		ha.Head = qh
+		a.headAttnDst[qh] = ha
+	}
 }
 
 // softmaxTreeRow is softmaxRow for TREE attention (05): global row gi at position pos attends to the whole committed prefix
@@ -509,6 +540,11 @@ func (a *kvAttend) softmaxTreeRow(qhead, gi, pos int, rowS []float32) {
 		if rowS[s] != 0 {
 			rowS[s] = float32(float64(rowS[s]) * inv)
 		}
+	}
+	if a.headAttnDst != nil && a.K == 1 {
+		ha := interp.SummarizeHeadAttn(rowS, 0, nKeys-1, a.base, a.topAttnM)
+		ha.Head = qhead
+		a.headAttnDst[qhead] = ha
 	}
 }
 

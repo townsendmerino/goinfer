@@ -89,6 +89,9 @@ separate sweep because this step kept being skipped at move time.
   product decisions (balanced Go library and agent-server wedges, dual curated + pure-Go Jinja chat templates behind flags, zero-copy
   native-block GGUF `mmap` default with `.giw` kept for `safetensors`/`-embed`/opt-in `W4A8` compilation, and 71-family breadth freeze)
   alongside the sequenced overnight execution plan (`ON-1` through `ON-6`).
+- [`model-interpretability-plan.md`](model-interpretability-plan.md) — proposed design and stage-gated execution plan (`MI-0a` through `MI-2b`,
+  with Stage 3 parked) for interpretability instrumentation (GPU tool-vote confidence, post-layer Logit Lens, Direct Logit Attribution,
+  span-knockout counterfactuals, chain-preserving GPU probe rings, and prefix-safe ephemeral decode steering).
 - `audit-<date>.md` — a whole-repo audit at a named commit; findings are dispositioned in place
   and the file moves to `completed/` when every one is closed. A large audit may split its closed
   findings out incrementally before that, the way the queue docs do — a
