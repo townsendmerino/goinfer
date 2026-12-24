@@ -128,3 +128,13 @@ on the M1 Pro it may go to the night queue.
 - **`x86` clock:** read once a second, not every 5 s, and weighted by how busy each CPU is, as in KS10 ([`clocks.py`](clocks.py)).
 - **The ungraded v0.27.0 comparison** is the `release` part: the suite's `-abba 2`, which gives 4 pairs.
 - **Expected:** `dense`, `phi3`, `moe`, `long`, `release`, then `x86`; start about 20:20 PST, finish about 22:25.
+
+## Record note, 2026-12-23, 20:20 PST: the 7B on Metal runs again in full (written before any reading was looked at)
+
+The `metal` part stopped after the 7B's goinfer session: the harness could not find the Ollama tag's manifest, so it could not check that the
+arms share a quant class. Ollama v0.40.25 writes new tags under `manifests-v2`, and `cmd/repotool/bench_peer_config.go:bpOllamaBlob` reads
+only the older folder. The untimed preflight does not make this check, so it passed. The manifest was copied to the older folder, byte for
+byte, for the two tags made that day (the 7B on the M1 Pro, Gemma 3 1B on the CUDA machine, the latter before its cells ran).
+
+The 0.5B and 1.5B rows of that run are complete and stand. The 7B row comes only from a new part, `metal-7b`, with all four engines in one run;
+the goinfer reading from the stopped run is kept in the raw data and not used.

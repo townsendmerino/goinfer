@@ -5,7 +5,7 @@
 #   bash run.sh preflight <part>...       untimed: every model and engine of a part loads and answers one token
 #   bash run.sh time <part>...            the timed cells, in the order given
 #
-# Parts on the CUDA machine: dense phi3 moe long release x86. Parts on the M1 Pro: metal metal-phi3 arm64.
+# Parts on the CUDA machine: dense phi3 moe long release x86. Parts on the M1 Pro: metal metal-7b metal-phi3 arm64.
 # The caller holds the machine's exclusive timing lock (repotool timing-lock run, or a night job); the suite takes it when
 # nobody does. Exit 2: a pin does not match. Exit 75: a gate refused before any cell. Exit 1: a part failed or holds a void.
 set -uo pipefail
@@ -207,6 +207,8 @@ for part in "$@"; do
     x86) x86;;
     metal) BENCH_REQUIRE_BACKEND=1 GOINFER_SERVE_METAL=$SMETAL GOINFER_SERVE=$SMETAL suite metal -backend metal -models 0.5B,1.5B,7B -engines goinfer,ollama,llamacpp,mlx \
              -mlx-model "0.5B=$MLXM/Qwen2.5-Coder-0.5B-Instruct-4bit" -mlx-model "1.5B=$MLXM/Qwen2.5-Coder-1.5B-Instruct-4bit" -mlx-model "7B=$MLXM/Qwen2.5-7B-Instruct-4bit";;
+    metal-7b) BENCH_REQUIRE_BACKEND=1 GOINFER_SERVE_METAL=$SMETAL GOINFER_SERVE=$SMETAL suite metal-7b -backend metal -models 7B -engines goinfer,ollama,llamacpp,mlx \
+                -mlx-model "7B=$MLXM/Qwen2.5-7B-Instruct-4bit";;   # registration.md, the first record note
     metal-phi3) BENCH_REQUIRE_BACKEND=1 GOINFER_SERVE_METAL=$SMETAL GOINFER_SERVE=$SMETAL suite metal-phi3 -backend metal -models phi3-mini -engines goinfer,ollama,llamacpp,mlx \
                   -mlx-model "phi3-mini=$MLXM/Phi-3-mini-4k-instruct-4bit" -prefill-depths 128,512,1024 -decode-depths 128,1024;;
     arm64) GOINFER_SERVE_CPU=$SCPU GOINFER_SERVE=$SCPU suite arm64 -backend cpu -models phi3-mini -engines goinfer,ollama,llamacpp -prefill-depths 128,512,1024 -decode-depths 128,1024;;
