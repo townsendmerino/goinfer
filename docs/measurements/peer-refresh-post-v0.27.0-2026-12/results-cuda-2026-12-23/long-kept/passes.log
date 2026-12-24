@@ -1,0 +1,4 @@
+1798088061 2026-12-23 20:54:21 PST pass A1 (goinfer) attempt 1: void void: Linux memory PSI full stall grew +21.9 ms during the cell (> 10 ms): void
+1798088199 2026-12-23 20:56:39 PST pass B1 (llamacpp) attempt 1: void void: swap grew +0.4453 MB during the cell (> 0 MB): void
+1798088331 2026-12-23 20:58:51 PST pass B2 (llamacpp) attempt 1: ok
+1798088470 2026-12-23 21:01:10 PST pass A2 (goinfer) attempt 1: void void: swap grew +0.3164 MB during the cell (> 0 MB): void

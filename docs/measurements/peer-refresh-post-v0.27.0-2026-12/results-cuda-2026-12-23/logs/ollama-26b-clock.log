@@ -1,0 +1,19 @@
+=== night job ollama-26b-clock
+=== cmd      bash ~/goinfer-bench/peer-refresh-2026-12-23/run/m26clock.sh
+=== cwd      ~/goinfer-bench/peer-refresh-2026-12-23/wt
+=== rev      queued at 4169173a6, now 4169173a6
+=== host     cuda-host
+=== est      3 min, timeout 23 min
+=== by       CPU clock check
+=== doc      docs/measurements/peer-refresh-post-v0.27.0-2026-12/registration.md
+=== START    2026-12-23 21:07:24 PST  loadavg 3.97  available 60034 MB
+=== READINGS start {"t": "2026-12-23 21:07:24", "t_epoch": 1798088844.9448314, "load1": 3.96533203125, "ncores": 32, "available_mb": 60025, "reclaimable_mb": 60013, "swap_mb": 5070.7265625, "swapin_mb": 22901.78515625, "swapout_mb": 55616.828125}
+=== MEMORY   ~/goinfer-logs/night/runs/2026-12-23/ollama-26b-clock.mem.tsv
+prompts: PROMPTS=$HOME/goinfer-bench/pt17-cuda-2026-12-13/prompts DRIVER=620.70.06
+1798088849 # preflight OK: gate instant · loadavg [3.73 3.89 4.77] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:542 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+1798088921 # suite session M26/ollama done in 72.8s (phases=map[decode_s:28.54 multi_turn_s:1.61 prefill_s:12.88 start_to_listening_s:0.5 teardown_s:3.25 warmup_s:20.97])
+1798088921 
+1798088921 wrote ~/goinfer-bench/peer-refresh-2026-12-23/results/moe-clock/decode.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/moe-clock/prefill.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/moe-clock/suite-summary.json (72.8s, 1 server starts vs ~3 legacy)
+
+=== READINGS end {"t": "2026-12-23 21:08:41", "t_epoch": 1798088921.904562, "load1": 5.873046875, "ncores": 32, "available_mb": 60042, "reclaimable_mb": 60044, "swap_mb": 5078.203125, "swapin_mb": 22901.8515625, "swapout_mb": 55616.828125}
+=== END      2026-12-23 21:08:41 PST  rc=0

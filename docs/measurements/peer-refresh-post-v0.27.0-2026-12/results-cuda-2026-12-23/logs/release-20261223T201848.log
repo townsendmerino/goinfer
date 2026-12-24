@@ -1,0 +1,11 @@
+1798087154 # preflight OK: gate instant · loadavg [1.1 1.44 1.66] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:542 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+1798087167 # suite session 1.5B/goinfer done in 13.0s (phases=map[decode_s:3.05 multi_turn_s:0.13 prefill_s:1.05 start_to_listening_s:2.51 teardown_s:3.1 warmup_s:0.07])
+1798087182 # suite session 1.5B/goinfer_old done in 15.3s (phases=map[decode_s:3.14 multi_turn_s:0.16 prefill_s:1.16 start_to_listening_s:4.51 teardown_s:3.12 warmup_s:0.17])
+1798087196 # suite session 1.5B/goinfer_old done in 14.3s (phases=map[decode_s:3.12 multi_turn_s:0.13 prefill_s:0.71 start_to_listening_s:4.01 teardown_s:3.12 warmup_s:0.13])
+1798087209 # suite session 1.5B/goinfer done in 12.2s (phases=map[decode_s:3.05 multi_turn_s:0.12 prefill_s:0.72 start_to_listening_s:2 teardown_s:3.17 warmup_s:0.07])
+1798087221 # suite session 1.5B/goinfer done in 12.1s (phases=map[decode_s:3.06 multi_turn_s:0.12 prefill_s:0.65 start_to_listening_s:2 teardown_s:3.1 warmup_s:0.06])
+1798087235 # suite session 1.5B/goinfer_old done in 14.3s (phases=map[decode_s:3.12 multi_turn_s:0.13 prefill_s:0.72 start_to_listening_s:4.01 teardown_s:3.12 warmup_s:0.13])
+1798087249 # suite session 1.5B/goinfer_old done in 14.3s (phases=map[decode_s:3.12 multi_turn_s:0.15 prefill_s:0.72 start_to_listening_s:4.01 teardown_s:3.11 warmup_s:0.13])
+1798087261 # suite session 1.5B/goinfer done in 12.1s (phases=map[decode_s:3.05 multi_turn_s:0.12 prefill_s:0.66 start_to_listening_s:2 teardown_s:3.1 warmup_s:0.07])
+1798087261 
+1798087261 wrote ~/goinfer-bench/peer-refresh-2026-12-23/results/release/decode.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/release/prefill.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/release/suite-summary.json (107.7s, 8 server starts vs ~24 legacy)

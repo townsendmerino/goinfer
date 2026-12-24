@@ -58,7 +58,7 @@ that contains one. `NN-slug.css` and `NN-slug.js` beside a writeup are loaded on
 ## Adding a speed
 
 **A comparison with other engines is a chart.** Commit the record with its grader output, name the files in
-`speed-sources.json` (a later file's cell replaces an earlier one's; `decode` says whether the record states means or
+`speed-sources.json` (with a `record` where that is not the file's default one; a later file's cell replaces an earlier one's; `decode` says whether the record states means or
 medians), run `GOWORK=off go run ./cmd/speed -repo ../..`, and build. `internal/site/speedchart.go` decides from the grades
 which engine a chart marks best, how far the others are, and what to say when the grades name no winner; nobody types it. The
 sentences in `speed-sources.json` are held to the charts by `TestSpeedSentences_holdAgainstTheCharts`. Add the record's

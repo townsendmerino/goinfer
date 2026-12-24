@@ -1,0 +1,29 @@
+{
+  "backend": "cuda",
+  "concurrency": 0,
+  "decode_depths": [
+    128
+  ],
+  "decode_file": "~/goinfer-bench/peer-refresh-2026-12-23/results/moe/decode.json",
+  "engines": [
+    "goinfer",
+    "ollama"
+  ],
+  "idle_gate": "instant",
+  "legacy_starts_est": 6,
+  "load_cap": 8,
+  "models": [
+    "M26"
+  ],
+  "ncomp": 4,
+  "prefill_depths": [
+    512
+  ],
+  "prefill_file": "~/goinfer-bench/peer-refresh-2026-12-23/results/moe/prefill.json",
+  "runs": 3,
+  "sampled_config": "temp0.8_topk40_topp0.9",
+  "server_starts": 2,
+  "swap_scope": "process",
+  "verify_nocache_once": true,
+  "wall_s": 143.8
+}

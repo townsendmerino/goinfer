@@ -1,0 +1,47 @@
+=== night job peer-refresh-x86
+=== cmd      timeout 4500 bash ~/goinfer-bench/peer-refresh-2026-12-23/run/run.sh time x86
+=== cwd      ~/goinfer-bench/peer-refresh-2026-12-23/wt
+=== rev      queued at 4169173a6, now 4169173a6
+=== host     cuda-host
+=== est      45 min, timeout 90 min
+=== by       peer refresh after v0.27.0
+=== doc      docs/measurements/peer-refresh-post-v0.27.0-2026-12/registration.md
+=== START    2026-12-23 20:42:02 PST  loadavg 0.26  available 60049 MB
+=== READINGS start {"t": "2026-12-23 20:42:02", "t_epoch": 1798087322.8455918, "load1": 0.255859375, "ncores": 32, "available_mb": 60041, "reclaimable_mb": 60040, "swap_mb": 5082.17578125, "swapin_mb": 22900.64453125, "swapout_mb": 55616.828125}
+=== MEMORY   ~/goinfer-logs/night/runs/2026-12-23/peer-refresh-x86.mem.tsv
+started   2026-12-23 20:42:50 PST mode time parts x86
+host      AMD Ryzen 9 5900XT 16-Core Processor; Linux 7.3.4-202.nobara.fc44.x86_64; 62 GiB at 2133 MT/s; booted 2026-12-12 19:39:58
+gpu       NVIDIA GeForce RTX 2070 SUPER, 620.70.06, 8192 MiB; others: /usr/bin/kwin_wayland, 117 MiB;
+clock     boost 1, read and left alone; governor powersave; max 4981510 kHz
+photos    photo_machine_learning Paused;photo_redis Up 10 days (healthy);photo_postgres Up 10 days;photo_server Paused;
+goinfer   4169173a62efcfeaf3fc0a712bec35d388c62535; aikit v2.4.0
+ollama    Warning: client version is 0.40.25
+llama.cpp version: 1.2.0-dev (build 1, commit 7b923e6)
+state     load 0.87 1.01 1.42; MemAvailable 60061 MiB; swap 5081 MiB; VRAM 542 MiB; boost 1
+1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046  ~/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
+65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423  ~/models/qwen2.5-7b-instruct-q4_k_m.gguf
+8a83c7fb9049a9b2e92266fa7ad04933bb53aa1e85136b7b30f1b8000ff2edef  ~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+338e81f77b82fce5285071697b3ed64e4f5b756e930c67931f6daeab4f3ac4b2  ~/goinfer-bench/peer-refresh-2026-12-23/bin/repotool
+de738e1d5067f4e65de42ed38a20c5e40c96d3bb155a8ad313915543fd3f6d66  ~/goinfer-bench/peer-refresh-2026-12-23/bin/serve-cuda
+ce96764b2bb0d3663523f9b327456ced76fe28635458e3a99cd668c8a1313417  ~/goinfer-bench/peer-refresh-2026-12-23/bin/serve-cpu
+14b0c8ccec77704e85aeaeea1ec703dad47cb1e7bef830ff889f494635505390  ~/goinfer-bench/pt17-cuda-2026-12-13/bin/serve-cuda-v0.27.0
+615cc2850e18bd1a19fc85bf042aafea49a63a47968d99316bb3407bc5b224c0  ~/goinfer-bench/peers/ollama-0.40.25/bin/ollama
+83fbec43d2789fcca9e0518c6fa9cb772821ac6b74b2087b69c3ebb3615676de  ~/goinfer-bench/peers/llama.cpp-v1.2.0/build-cuda/bin/llama-server
+fdbc8880bc526a459c58274fefbc3395d86e57481bf84bd18e1e2b834b2f37c9  ~/models/gemma3-1b-q4_k_m.gguf
+b8ab035cc6d71cfd69aaa43446aa6686f082b93f00dcbf9d5872d4900f2ccfd1  ~/models/gemma4-26b-int4.giw
+f55fc9ef13305ea4af7993ee4a400cab4ecc59bbc947a103a879e9292e3d0f11  ~/models/gemma4-26b-q4_k_m.gguf
+189db23d9eda5b48f0e1614fb492a62b7ba453122588208a9c9d08f815125305  ~/models/qwen3.6-35b-a3b-q4_k_m.gguf
+4f07c0bfd05e446a60d63c1a80c70aaa8d905594bc4b3ce6c6b88f4820b54a67  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/prompts-m26-512.json
+32c4aabc9885d815649087911943b5dd7f8062731d90ddc5bebecd046f548eae  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/p16384.txt
+c948a0b75b62495a2835ce3683dc33c6352d1ead6b30537521b45f0297c044d7  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/p24576.txt
+b64f73b03f5a382392488f8349a26fd1ce2baabadad9920e90fc0dd016519629  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/p26624.txt
+== 2026-12-23 20:42:51 PST START time x86; load 0.87 1.01 1.42; MemAvailable 60040 MiB; swap 5081 MiB; VRAM 542 MiB; boost 1
+1798087375 # preflight OK: gate instant · loadavg [0.87 1.01 1.42] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:542 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+1798087665 # suite session 0.5B/goinfer done in 290.1s (phases=map[decode_s:53.38 multi_turn_s:2.13 prefill_s:201.54 sampled_s:23.2 start_to_listening_s:0.5 teardown_s:3.03 warmup_s:1.3])
+1798087668 # cell VOID at start: load 20.88 above the cap 8; re-running in place (0/600s)
+1798087688 # cell VOID at start: load 14.95 above the cap 8; re-running in place (20/600s)
+1798087708 # cell VOID at start: load 10.71 above the cap 8; re-running in place (40/600s)
+
+=== READINGS end {"t": "2026-12-23 20:50:51", "t_epoch": 1798087851.2077305, "load1": 15.02978515625, "ncores": 32, "available_mb": 60021, "reclaimable_mb": 60013, "swap_mb": 5071.05859375, "swapin_mb": 22901.50390625, "swapout_mb": 55616.828125}
+=== END      2026-12-23 20:50:51 PST  rc=-15

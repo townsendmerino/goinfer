@@ -1,0 +1,5 @@
+1798086606 # preflight OK: gate instant · loadavg [0.98 1.32 1.64] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:542 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+1798086678 # suite session M26/goinfer done in 72.1s (phases=map[decode_s:17.28 multi_turn_s:2.02 prefill_s:18.75 start_to_listening_s:23.03 teardown_s:5.03 warmup_s:0.94])
+1798086750 # suite session M26/ollama done in 71.7s (phases=map[decode_s:28.38 multi_turn_s:1.69 prefill_s:13.04 start_to_listening_s:0.5 teardown_s:3.28 warmup_s:19.68])
+1798086750 
+1798086750 wrote ~/goinfer-bench/peer-refresh-2026-12-23/results/moe/decode.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/moe/prefill.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/moe/suite-summary.json (143.8s, 2 server starts vs ~6 legacy)

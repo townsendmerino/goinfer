@@ -1,0 +1,6 @@
+1798085802 # preflight OK: gate instant · loadavg [5.6 2.51 2.3] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:542 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+1798085802 # dry-run preflight: verifying 1-token response for every (model, engine)
+1798085810 #   preflight OK: phi3-mini  goinfer    cold_start=4851 ms decode_path=cpu (q4k)
+1798085820 #   preflight OK: phi3-mini  ollama     cold_start=7330 ms decode_path=-
+1798085827 #   preflight OK: phi3-mini  llamacpp   cold_start=3878 ms decode_path=-
+1798085827 # preflight-only complete: all checks passed

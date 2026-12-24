@@ -1,0 +1,62 @@
+started   2026-12-23 20:05:08 PST mode time parts metal metal-phi3 arm64
+host      Apple M1 Pro; macOS 26.7.3; 16 GiB; Now drawing from 'AC Power'
+mlx       mlx-lm 0.32.2 mlx 0.32.5
+apps      com.apple.WebKit.WebContent 859 MiB; Claude 631 MiB; com.apple.WebKit.WebContent 441 MiB; language_server 328 MiB; Claude 327 MiB; Antigravity 317 MiB; 
+goinfer   4169173a62efcfeaf3fc0a712bec35d388c62535; aikit v2.4.0
+ollama    Warning: client version is 0.40.25
+llama.cpp version: 1.2.0-dev (build 1, commit 7b923e6)
+state     load 9.12 8.78 5.94; reclaimable 7793 MiB; swap 617.88M
+1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046  ~/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
+65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423  ~/models/qwen2.5-7b-instruct-q4_k_m.gguf
+8a83c7fb9049a9b2e92266fa7ad04933bb53aa1e85136b7b30f1b8000ff2edef  ~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+1b7474546211a98b4512b431c0c97ff389e8de4dfc433c52a41e414c5cb1f3e1  ~/goinfer-bench/peer-refresh-2026-12-23/bin/repotool
+845b5fd09c0b20f582cb8c06d2bcff1491eef75abed9067175d58d2e04f5973e  ~/goinfer-bench/peer-refresh-2026-12-23/bin/serve-metal
+be12be6a2c3699d13e9d2f7899f5f60f6b3f89294eb089f0cc8ff62f082a01ca  ~/goinfer-bench/peer-refresh-2026-12-23/bin/serve-cpu
+5efe05966431fa3236c272fb8d78268fdad9f7bd0475a6ec4555a25b804829c7  ~/goinfer-bench/peers/ollama-0.40.25/ollama
+903927831ea26baf4f8000b64d238f939251a372cdfdc35fde120c3ae3648ee9  ~/goinfer-bench/peers/llama.cpp-v1.2.0/build/bin/llama-server
+7c9271ecb655772dee91efbb8cdc8b43fbb0029bf355c8be4cb176b2e8ea531e  ~/goinfer-bench/peers/mlx-lm-0.32.2-venv/bin/mlx_lm.server
+== 2026-12-23 20:05:09 PST START time metal; load 9.12 8.78 5.94; reclaimable 7796 MiB; swap 617.88M
+1798085114 # preflight OK: gate instant · loadavg [9.12 8.78 5.94] · gpu map[] · compute apps []
+1798085117 # cell VOID at start: load 8.95 above half of 8 cores; re-running in place (0/600s)
+1798085137 # cell VOID at start: load 7.71 above half of 8 cores; re-running in place (20/600s)
+1798085157 # cell VOID at start: load 6.19 above half of 8 cores; re-running in place (40/600s)
+1798085177 # cell VOID at start: load 5.06 above half of 8 cores; re-running in place (60/600s)
+1798085197 # cell VOID at start: load 4.70 above half of 8 cores; re-running in place (80/600s)
+1798085252 # suite session 0.5B/goinfer done in 138.1s (phases=map[decode_s:9.73 multi_turn_s:0.18 prefill_s:8.58 sampled_s:7.7 start_to_listening_s:3.52 teardown_s:3.02 warmup_s:0.13])
+1798085255 # cell VOID at start: load 4.06 above half of 8 cores; re-running in place (0/600s)
+1798085321 # suite session 0.5B/ollama done in 69.2s (phases=map[decode_s:12.06 multi_turn_s:0.3 prefill_s:10.41 sampled_s:10.4 start_to_listening_s:0.54 teardown_s:3.01 warmup_s:7.34])
+1798085371 # suite session 0.5B/llamacpp done in 49.6s (phases=map[decode_s:12.92 multi_turn_s:0.28 prefill_s:10.58 sampled_s:10.55 start_to_listening_s:8.62 teardown_s:3.03 warmup_s:0.09])
+1798085409 # suite session 0.5B/mlx done in 38.3s (phases=map[decode_s:11.25 multi_turn_s:0.18 prefill_s:8.34 sampled_s:10.54 start_to_listening_s:1 teardown_s:3.01 warmup_s:0.47])
+1798085464 # suite session 1.5B/goinfer done in 55.0s (phases=map[decode_s:19.09 multi_turn_s:0.55 prefill_s:24.84 start_to_listening_s:2.51 teardown_s:3.02 warmup_s:0.24])
+1798085532 # suite session 1.5B/ollama done in 67.8s (phases=map[decode_s:23.09 multi_turn_s:0.6 prefill_s:28.07 start_to_listening_s:0.51 teardown_s:3.02 warmup_s:7.82])
+1798085535 # cell gate (instant): busy 0x7f71e75003b8% (cap 20%), waiting (3/600s)
+1798085540 # cell gate (instant): busy 0x7f71e6e5a0a0% (cap 20%), waiting (9/600s)
+1798085546 # cell VOID at start: load 4.12 above half of 8 cores; re-running in place (0/600s)
+1798085633 # suite session 1.5B/llamacpp done in 101.2s (phases=map[decode_s:25.95 multi_turn_s:0.67 prefill_s:28.36 start_to_listening_s:8.64 teardown_s:3.04 warmup_s:0.19])
+1798085684 # suite session 1.5B/mlx done in 51.0s (phases=map[decode_s:18.85 multi_turn_s:0.5 prefill_s:23.5 start_to_listening_s:1 teardown_s:3.01 warmup_s:0.64])
+1798085880 # suite session 7B/goinfer done in 196.4s (phases=map[decode_s:67.88 multi_turn_s:2.46 prefill_s:113.57 start_to_listening_s:5.01 teardown_s:3.08 warmup_s:0.93])
+1798085880 REFUSED after session 7B/goinfer: 7B: goinfer int4 (4-bit) but ollama: no manifest for Ollama tag "q7b"
+== 2026-12-23 20:18:00 PST END time metal rc=1; load 0.88 2.47 3.83; reclaimable 9493 MiB; swap 617.88M
+== 2026-12-23 20:18:00 PST START time metal-phi3; load 0.88 2.47 3.83; reclaimable 9494 MiB; swap 617.88M
+1798085885 # preflight OK: gate instant · loadavg [0.88 2.47 3.83] · gpu map[] · compute apps []
+1798086021 # suite session phi3-mini/goinfer done in 136.0s (phases=map[decode_s:49.62 multi_turn_s:0.8 prefill_s:35.61 sampled_s:41.03 start_to_listening_s:1.51 teardown_s:3.01 warmup_s:0.75])
+1798086146 # suite session phi3-mini/ollama done in 124.3s (phases=map[decode_s:41.73 multi_turn_s:0.56 prefill_s:28.84 sampled_s:37.12 start_to_listening_s:0.57 teardown_s:3.03 warmup_s:8.81])
+1798086269 # suite session phi3-mini/llamacpp done in 123.4s (phases=map[decode_s:41.43 multi_turn_s:0.5 prefill_s:29.63 sampled_s:36.63 start_to_listening_s:8.16 teardown_s:3.09 warmup_s:0.43])
+1798086357 # suite session phi3-mini/mlx done in 88.3s (phases=map[decode_s:28.28 multi_turn_s:0.48 prefill_s:25.16 sampled_s:25.64 start_to_listening_s:1.51 teardown_s:3.02 warmup_s:0.71])
+1798086357 
+1798086357 wrote ~/goinfer-bench/peer-refresh-2026-12-23/results/metal-phi3/decode.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/metal-phi3/prefill.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/metal-phi3/suite-summary.json (472.0s, 4 server starts vs ~24 legacy)
+== 2026-12-23 20:25:57 PST END time metal-phi3 rc=0; load 1.79 1.80 2.85; reclaimable 9801 MiB; swap 609.88M
+== 2026-12-23 20:25:57 PST START time arm64; load 1.79 1.80 2.85; reclaimable 9800 MiB; swap 609.88M
+1798086362 # preflight OK: gate instant · loadavg [1.79 1.8 2.85] · gpu map[] · compute apps []
+1798086643 # suite session phi3-mini/goinfer done in 280.2s (phases=map[decode_s:94.74 multi_turn_s:1.56 prefill_s:106.01 sampled_s:68.81 start_to_listening_s:1 teardown_s:3.04 warmup_s:1.35])
+1798086646 # cell VOID at start: load 5.73 above half of 8 cores; re-running in place (0/600s)
+1798086666 # cell VOID at start: load 4.52 above half of 8 cores; re-running in place (20/600s)
+1798086888 # suite session phi3-mini/ollama done in 245.4s (phases=map[decode_s:58.7 multi_turn_s:1.18 prefill_s:87.03 sampled_s:39.83 start_to_listening_s:0.57 teardown_s:3.04 warmup_s:11.38])
+1798086891 # cell VOID at start: load 6.16 above half of 8 cores; re-running in place (0/600s)
+1798086911 # cell VOID at start: load 4.95 above half of 8 cores; re-running in place (20/600s)
+1798087138 # suite session phi3-mini/llamacpp done in 249.5s (phases=map[decode_s:62.46 multi_turn_s:1.24 prefill_s:88.45 sampled_s:39.75 start_to_listening_s:9.95 teardown_s:3.07 warmup_s:1.08])
+1798087138 
+1798087138 wrote ~/goinfer-bench/peer-refresh-2026-12-23/results/arm64/decode.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/arm64/prefill.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/arm64/suite-summary.json (775.1s, 3 server starts vs ~18 legacy)
+== 2026-12-23 20:38:58 PST END time arm64 rc=0; load 6.66 5.86 4.90; reclaimable 9809 MiB; swap 609.88M
+finished  2026-12-23 20:38:58 PST rc=1; load 6.66 5.86 4.90; reclaimable 9808 MiB; swap 609.88M

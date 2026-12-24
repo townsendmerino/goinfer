@@ -238,8 +238,13 @@ the 2026-09-29 sweep before it read 1.05–1.47× in all 12). Flash-decode,
 on by default since 2026-09-23, is what turned the deeper cells: before it, the edge held only at short context,
 where launch overhead dominates and Go's cheaper dispatch shows, and Ollama won with depth. *(An earlier draft of
 this paragraph said "about 1.7× at 0.5B... parity at 1.5B," from a pairing whose goinfer half was later retired as
-a methodology mismatch; both figures are withdrawn — see `docs/benchmarks.md`'s own note on it.)* One CUDA row is
-still behind: Phi-3 mini at its real default, 0.90× at 128 tokens and 0.72× at 3,900.
+a methodology mismatch; both figures are withdrawn — see `docs/benchmarks.md`'s own note on it.)* One CUDA row was
+still behind there: Phi-3 mini at its real default, 0.90× at 128 tokens and 0.72× at 3,900.
+
+The newest reading, on 2026-12-23, is of a build after v0.27.0 against Ollama 0.40.25, and it is closer. At the defaults, which now load these files at `q4k`, goinfer is
+ahead at 128 tokens on all five dense models read, Phi-3 mini included (1.04–1.13×), and after 3,900 tokens it is ahead only on the 1.5B. Its first token is the
+weak side: behind Ollama on every model after 3,900 tokens at `q4k`, and ahead there with `--quant int4` on the 1.5B, the 7B and Gemma 3 1B
+([`docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](https://github.com/townsendmerino/goinfer/blob/main/docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md)).
 
 **Decode on Apple Silicon's GPU moved from behind to ahead.** Rewriting the int4 matrix-vector kernels in MLX's form
 (2026-09-26) put the 1.5B at 1.03–1.06× and the 7B at 1.06–1.19× of Ollama from 128 to 3,900 tokens. That is a
@@ -251,7 +256,8 @@ tokens is 0.89× Ollama on the 0.5B, 0.82× on the 1.5B and 0.92× on the 7B, an
 Silicon's CPU (M1 Pro, the same day) the 0.5B is ahead of Ollama (1.21×), the 1.5B behind it (0.82×), and both are behind
 llama.cpp (0.79× and 0.69×).
 
-**Prefill depends on what you count.** Time to first token, the number a user feels, is level or ahead where it was
+**Prefill depends on what you count, and on which Ollama.** Against current Ollama (2026-12-23, above) the first token after 3,900 tokens is behind on CUDA at the defaults and
+1.14–1.27× ahead on Metal on the three Qwen models. Against Ollama 0.32.5 in the autumn, time to first token, the number a user feels, was level or ahead where it was
 measured on the GPU backends: on CUDA the 1.5B read 4.29× faster than Ollama at a 512-token prompt (marked ambiguous,
 because Ollama's own spread was 17.9%) and about level at 3,900 (0.97×, ambiguous on the low side); on Metal it read level at 3,900 (0.983×) and
 ambiguous on the high side at 512. Prefill *throughput* on CUDA still loses: Ollama was 1.4–2.2× ahead as of

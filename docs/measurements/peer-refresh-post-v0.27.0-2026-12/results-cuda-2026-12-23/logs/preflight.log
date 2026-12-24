@@ -1,0 +1,102 @@
+started   2026-12-23 20:01:23 PST mode preflight parts dense phi3 moe release long x86
+host      AMD Ryzen 9 5900XT 16-Core Processor; Linux 7.3.4-202.nobara.fc44.x86_64; 62 GiB at 2133 MT/s; booted 2026-12-12 19:39:58
+gpu       NVIDIA GeForce RTX 2070 SUPER, 620.70.06, 8192 MiB; others: /usr/bin/kwin_wayland, 117 MiB;
+clock     boost 1, read and left alone; governor powersave; max 4981510 kHz
+photos    photo_redis Up 10 days (healthy);photo_postgres Up 10 days;
+goinfer   4169173a62efcfeaf3fc0a712bec35d388c62535; aikit v2.4.0
+ollama    Warning: client version is 0.40.25
+llama.cpp version: 1.2.0-dev (build 1, commit 7b923e6)
+state     load 2.48 5.39 3.25; MemAvailable 59811 MiB; swap 4743 MiB; VRAM 542 MiB; boost 1
+1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046  ~/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
+65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423  ~/models/qwen2.5-7b-instruct-q4_k_m.gguf
+8a83c7fb9049a9b2e92266fa7ad04933bb53aa1e85136b7b30f1b8000ff2edef  ~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+338e81f77b82fce5285071697b3ed64e4f5b756e930c67931f6daeab4f3ac4b2  ~/goinfer-bench/peer-refresh-2026-12-23/bin/repotool
+de738e1d5067f4e65de42ed38a20c5e40c96d3bb155a8ad313915543fd3f6d66  ~/goinfer-bench/peer-refresh-2026-12-23/bin/serve-cuda
+ce96764b2bb0d3663523f9b327456ced76fe28635458e3a99cd668c8a1313417  ~/goinfer-bench/peer-refresh-2026-12-23/bin/serve-cpu
+14b0c8ccec77704e85aeaeea1ec703dad47cb1e7bef830ff889f494635505390  ~/goinfer-bench/pt17-cuda-2026-12-13/bin/serve-cuda-v0.27.0
+615cc2850e18bd1a19fc85bf042aafea49a63a47968d99316bb3407bc5b224c0  ~/goinfer-bench/peers/ollama-0.40.25/bin/ollama
+83fbec43d2789fcca9e0518c6fa9cb772821ac6b74b2087b69c3ebb3615676de  ~/goinfer-bench/peers/llama.cpp-v1.2.0/build-cuda/bin/llama-server
+fdbc8880bc526a459c58274fefbc3395d86e57481bf84bd18e1e2b834b2f37c9  ~/models/gemma3-1b-q4_k_m.gguf
+b8ab035cc6d71cfd69aaa43446aa6686f082b93f00dcbf9d5872d4900f2ccfd1  ~/models/gemma4-26b-int4.giw
+f55fc9ef13305ea4af7993ee4a400cab4ecc59bbc947a103a879e9292e3d0f11  ~/models/gemma4-26b-q4_k_m.gguf
+189db23d9eda5b48f0e1614fb492a62b7ba453122588208a9c9d08f815125305  ~/models/qwen3.6-35b-a3b-q4_k_m.gguf
+4f07c0bfd05e446a60d63c1a80c70aaa8d905594bc4b3ce6c6b88f4820b54a67  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/prompts-m26-512.json
+32c4aabc9885d815649087911943b5dd7f8062731d90ddc5bebecd046f548eae  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/p16384.txt
+c948a0b75b62495a2835ce3683dc33c6352d1ead6b30537521b45f0297c044d7  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/p24576.txt
+b64f73b03f5a382392488f8349a26fd1ce2baabadad9920e90fc0dd016519629  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/p26624.txt
+== 2026-12-23 20:01:23 PST START preflight dense; load 2.48 5.39 3.25; MemAvailable 59801 MiB; swap 4743 MiB; VRAM 542 MiB; boost 1
+1798084888 # preflight OK: gate instant · loadavg [2.36 5.32 3.24] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:542 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+1798084888 # dry-run preflight: verifying 1-token response for every (model, engine)
+1798084893 #   preflight OK: 0.5B       goinfer    cold_start=2035 ms decode_path=cuda-resident (q4k)
+1798084900 #   preflight OK: 0.5B       goinfer_old cold_start=3548 ms decode_path=cuda-resident (int4)
+1798084975 #   preflight OK: 0.5B       ollama     cold_start=72659 ms decode_path=-
+1798084980 #   preflight OK: 0.5B       llamacpp   cold_start=1030 ms decode_path=-
+1798084985 #   preflight OK: 1.5B       goinfer    cold_start=2572 ms decode_path=cuda-resident (q4k)
+1798084994 #   preflight OK: 1.5B       goinfer_old cold_start=5607 ms decode_path=cuda-resident (int4)
+1798085007 #   preflight OK: 1.5B       ollama     cold_start=10020 ms decode_path=-
+1798085012 #   preflight OK: 1.5B       llamacpp   cold_start=1037 ms decode_path=-
+1798085020 #   preflight OK: 7B         goinfer    cold_start=5750 ms decode_path=cuda-resident (q4k)
+1798085033 #   preflight OK: 7B         goinfer_old cold_start=9264 ms decode_path=cuda-resident (int4)
+1798085044 #   preflight OK: 7B         ollama     cold_start=7479 ms decode_path=-
+1798085048 #   preflight OK: 7B         llamacpp   cold_start=1596 ms decode_path=-
+1798085054 #   preflight OK: gemma3-1b  goinfer    cold_start=2555 ms decode_path=cuda-resident (q4k)
+1798085062 #   preflight OK: gemma3-1b  goinfer_old cold_start=5047 ms decode_path=cuda-resident (int4)
+1798085106 #   preflight OK: gemma3-1b  ollama     cold_start=40615 ms decode_path=-
+1798085111 #   preflight OK: gemma3-1b  llamacpp   cold_start=1553 ms decode_path=-
+1798085111 # preflight-only complete: all checks passed
+== 2026-12-23 20:05:11 PST END preflight dense rc=0; load 0.93 3.00 2.74; MemAvailable 59744 MiB; swap 4743 MiB; VRAM 542 MiB; boost 1
+== 2026-12-23 20:05:11 PST START preflight phi3; load 0.93 3.00 2.74; MemAvailable 59760 MiB; swap 4743 MiB; VRAM 542 MiB; boost 1
+1798085115 # preflight OK: gate instant · loadavg [0.93 3 2.74] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:542 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+1798085115 # dry-run preflight: verifying 1-token response for every (model, engine)
+1798085122 #   preflight OK: phi3-mini  goinfer    cold_start=3654 ms decode_path=cuda-resident (q4k)
+1798085160 #   preflight OK: phi3-mini  ollama     cold_start=34743 ms decode_path=-
+1798085164 #   preflight OK: phi3-mini  llamacpp   cold_start=1066 ms decode_path=-
+1798085164 # preflight-only complete: all checks passed
+== 2026-12-23 20:06:04 PST END preflight phi3 rc=0; load 0.85 2.66 2.63; MemAvailable 59758 MiB; swap 4743 MiB; VRAM 542 MiB; boost 1
+== 2026-12-23 20:06:04 PST START preflight moe; load 0.85 2.66 2.63; MemAvailable 59761 MiB; swap 4743 MiB; VRAM 542 MiB; boost 1
+1798085168 # preflight OK: gate instant · loadavg [0.87 2.63 2.62] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:542 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+1798085168 # dry-run preflight: verifying 1-token response for every (model, engine)
+1798085196 #   preflight OK: M26        goinfer    cold_start=23479 ms decode_path=cuda-resident (int4)
+1798085260 #   preflight OK: M26        ollama     cold_start=60258 ms decode_path=-
+1798085260 # preflight-only complete: all checks passed
+== 2026-12-23 20:07:40 PST END preflight moe rc=0; load 1.05 2.24 2.49; MemAvailable 59820 MiB; swap 4822 MiB; VRAM 542 MiB; boost 1
+== 2026-12-23 20:07:40 PST START preflight release; load 1.05 2.24 2.49; MemAvailable 59828 MiB; swap 4822 MiB; VRAM 542 MiB; boost 1
+1798085265 # preflight OK: gate instant · loadavg [1.05 2.24 2.49] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:542 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+1798085265 # dry-run preflight: verifying 1-token response for every (model, engine)
+1798085270 #   preflight OK: 1.5B       goinfer    cold_start=2070 ms decode_path=cuda-resident (q4k)
+1798085278 #   preflight OK: 1.5B       goinfer_old cold_start=4670 ms decode_path=cuda-resident (int4)
+1798085278 # preflight-only complete: all checks passed
+== 2026-12-23 20:07:58 PST END preflight release rc=0; load 1.14 2.20 2.47; MemAvailable 59707 MiB; swap 4822 MiB; VRAM 542 MiB; boost 1
+== 2026-12-23 20:07:58 PST START preflight long; load 1.14 2.20 2.47; MemAvailable 59721 MiB; swap 4822 MiB; VRAM 542 MiB; boost 1
+2026-12-23 20:09:14 PST A1 goinfer r1 p16384 out=1: wall 44.854161s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+1798085360 2026-12-23 20:09:20 PST pass A1 (goinfer) attempt 1: void void: swap grew +85.9 MB during the cell (> 0 MB): void
+2026-12-23 20:10:54 PST A1 goinfer r1 p16384 out=1: wall 44.824558s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+1798085460 2026-12-23 20:11:00 PST pass A1 (goinfer) attempt 2: void void: swap grew +0.01172 MB during the cell (> 0 MB): void
+2026-12-23 20:12:32 PST A1 goinfer r1 p16384 out=1: wall 44.762154s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+1798085558 2026-12-23 20:12:38 PST pass A1 (goinfer) attempt 3: ok
+2026-12-23 20:14:17 PST B1 llamacpp r1 p16384 out=1: wall 52.569062s; usage {"completion_tokens":1,"prompt_tokens":16374,"total_tokens":16375,"prompt_tokens_details":{"cached_tokens":0}}; text-sha e3b0c44298fc1c14
+1798085660 2026-12-23 20:14:20 PST pass B1 (llamacpp) attempt 1: void void: Linux memory PSI full stall grew +399.8 ms during the cell (> 10 ms): void
+2026-12-23 20:15:47 PST B1 llamacpp r1 p16384 out=1: wall 52.618774s; usage {"completion_tokens":1,"prompt_tokens":16374,"total_tokens":16375,"prompt_tokens_details":{"cached_tokens":0}}; text-sha e3b0c44298fc1c14
+1798085750 2026-12-23 20:15:50 PST pass B1 (llamacpp) attempt 2: ok
+== 2026-12-23 20:15:50 PST END preflight long rc=0; load 1.00 1.43 1.97; MemAvailable 59899 MiB; swap 4905 MiB; VRAM 542 MiB; boost 1
+== 2026-12-23 20:15:50 PST START preflight x86; load 1.00 1.43 1.97; MemAvailable 59904 MiB; swap 4905 MiB; VRAM 542 MiB; boost 1
+1798085754 # preflight OK: gate instant · loadavg [1 1.43 1.97] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:542 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+1798085754 # dry-run preflight: verifying 1-token response for every (model, engine)
+1798085759 #   preflight OK: 0.5B       goinfer    cold_start=1680 ms decode_path=cpu (int4) [int4 layout: canonical (down, embed, gate/up, lm_head, qkv)]
+1798085767 #   preflight OK: 0.5B       ollama     cold_start=4797 ms decode_path=-
+1798085772 #   preflight OK: 0.5B       llamacpp   cold_start=2363 ms decode_path=-
+1798085781 #   preflight OK: 1.5B       goinfer    cold_start=5449 ms decode_path=cpu (int4) [int4 layout: canonical (down, gate/up, qkv)]
+1798085790 #   preflight OK: 1.5B       ollama     cold_start=6091 ms decode_path=-
+1798085798 #   preflight OK: 1.5B       llamacpp   cold_start=4576 ms decode_path=-
+1798085798 # preflight-only complete: all checks passed
+== 2026-12-23 20:16:38 PST END preflight x86 rc=0; load 5.60 2.51 2.30; MemAvailable 59867 MiB; swap 4905 MiB; VRAM 542 MiB; boost 1
+== 2026-12-23 20:16:38 PST START preflight x86-phi3; load 5.60 2.51 2.30; MemAvailable 59869 MiB; swap 4905 MiB; VRAM 542 MiB; boost 1
+1798085802 # preflight OK: gate instant · loadavg [5.6 2.51 2.3] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:542 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+1798085802 # dry-run preflight: verifying 1-token response for every (model, engine)
+1798085810 #   preflight OK: phi3-mini  goinfer    cold_start=4851 ms decode_path=cpu (q4k)
+1798085820 #   preflight OK: phi3-mini  ollama     cold_start=7330 ms decode_path=-
+1798085827 #   preflight OK: phi3-mini  llamacpp   cold_start=3878 ms decode_path=-
+1798085827 # preflight-only complete: all checks passed
+== 2026-12-23 20:17:07 PST END preflight x86-phi3 rc=0; load 5.04 2.63 2.35; MemAvailable 59950 MiB; swap 4964 MiB; VRAM 542 MiB; boost 1
+finished  2026-12-23 20:17:07 PST rc=0; load 5.04 2.63 2.35; MemAvailable 59962 MiB; swap 4964 MiB; VRAM 542 MiB; boost 1

@@ -1,0 +1,108 @@
+=== night job peer-refresh-cuda
+=== cmd      timeout 7200 bash ~/goinfer-bench/peer-refresh-2026-12-23/run/run.sh time dense phi3 moe long release
+=== cwd      ~/goinfer-bench/peer-refresh-2026-12-23/wt
+=== rev      queued at 4169173a6, now 4169173a6
+=== host     cuda-host
+=== est      80 min, timeout 160 min
+=== by       peer refresh after v0.27.0
+=== doc      docs/measurements/peer-refresh-post-v0.27.0-2026-12/registration.md
+=== START    2026-12-23 20:18:48 PST  loadavg 0.95  available 59954 MB
+=== READINGS start {"t": "2026-12-23 20:18:48", "t_epoch": 1798085928.1302, "load1": 0.9462890625, "ncores": 32, "available_mb": 59950, "reclaimable_mb": 59940, "swap_mb": 4960.890625, "swapin_mb": 22899.65234375, "swapout_mb": 55300.41015625}
+=== MEMORY   ~/goinfer-logs/night/runs/2026-12-23/peer-refresh-cuda.mem.tsv
+started   2026-12-23 20:19:34 PST mode time parts dense phi3 moe long release
+host      AMD Ryzen 9 5900XT 16-Core Processor; Linux 7.3.4-202.nobara.fc44.x86_64; 62 GiB at 2133 MT/s; booted 2026-12-12 19:39:58
+gpu       NVIDIA GeForce RTX 2070 SUPER, 620.70.06, 8192 MiB; others: /usr/bin/kwin_wayland, 117 MiB;
+clock     boost 1, read and left alone; governor powersave; max 4981510 kHz
+photos    photo_machine_learning Paused;photo_redis Up 10 days (healthy);photo_postgres Up 10 days;photo_server Paused;
+goinfer   4169173a62efcfeaf3fc0a712bec35d388c62535; aikit v2.4.0
+ollama    Warning: client version is 0.40.25
+llama.cpp version: 1.2.0-dev (build 1, commit 7b923e6)
+state     load 1.05 1.75 2.05; MemAvailable 60034 MiB; swap 5055 MiB; VRAM 542 MiB; boost 1
+1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046  ~/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
+65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423  ~/models/qwen2.5-7b-instruct-q4_k_m.gguf
+8a83c7fb9049a9b2e92266fa7ad04933bb53aa1e85136b7b30f1b8000ff2edef  ~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+338e81f77b82fce5285071697b3ed64e4f5b756e930c67931f6daeab4f3ac4b2  ~/goinfer-bench/peer-refresh-2026-12-23/bin/repotool
+de738e1d5067f4e65de42ed38a20c5e40c96d3bb155a8ad313915543fd3f6d66  ~/goinfer-bench/peer-refresh-2026-12-23/bin/serve-cuda
+ce96764b2bb0d3663523f9b327456ced76fe28635458e3a99cd668c8a1313417  ~/goinfer-bench/peer-refresh-2026-12-23/bin/serve-cpu
+14b0c8ccec77704e85aeaeea1ec703dad47cb1e7bef830ff889f494635505390  ~/goinfer-bench/pt17-cuda-2026-12-13/bin/serve-cuda-v0.27.0
+615cc2850e18bd1a19fc85bf042aafea49a63a47968d99316bb3407bc5b224c0  ~/goinfer-bench/peers/ollama-0.40.25/bin/ollama
+83fbec43d2789fcca9e0518c6fa9cb772821ac6b74b2087b69c3ebb3615676de  ~/goinfer-bench/peers/llama.cpp-v1.2.0/build-cuda/bin/llama-server
+fdbc8880bc526a459c58274fefbc3395d86e57481bf84bd18e1e2b834b2f37c9  ~/models/gemma3-1b-q4_k_m.gguf
+b8ab035cc6d71cfd69aaa43446aa6686f082b93f00dcbf9d5872d4900f2ccfd1  ~/models/gemma4-26b-int4.giw
+f55fc9ef13305ea4af7993ee4a400cab4ecc59bbc947a103a879e9292e3d0f11  ~/models/gemma4-26b-q4_k_m.gguf
+189db23d9eda5b48f0e1614fb492a62b7ba453122588208a9c9d08f815125305  ~/models/qwen3.6-35b-a3b-q4_k_m.gguf
+4f07c0bfd05e446a60d63c1a80c70aaa8d905594bc4b3ce6c6b88f4820b54a67  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/prompts-m26-512.json
+32c4aabc9885d815649087911943b5dd7f8062731d90ddc5bebecd046f548eae  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/p16384.txt
+c948a0b75b62495a2835ce3683dc33c6352d1ead6b30537521b45f0297c044d7  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/p24576.txt
+b64f73b03f5a382392488f8349a26fd1ce2baabadad9920e90fc0dd016519629  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/p26624.txt
+== 2026-12-23 20:19:35 PST START time dense; load 1.05 1.75 2.05; MemAvailable 60029 MiB; swap 5055 MiB; VRAM 542 MiB; boost 1
+1798085980 # preflight OK: gate instant · loadavg [1.05 1.75 2.05] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:542 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+1798086003 # suite session 0.5B/goinfer done in 23.0s (phases=map[decode_s:5.06 multi_turn_s:0.04 prefill_s:3.56 sampled_s:3.86 start_to_listening_s:2 teardown_s:3.11 warmup_s:0.03])
+1798086024 # suite session 0.5B/goinfer_old done in 21.5s (phases=map[decode_s:4.12 multi_turn_s:0.03 prefill_s:2.22 sampled_s:3.13 start_to_listening_s:3.51 teardown_s:3.11 warmup_s:0.04])
+1798086059 # suite session 0.5B/ollama done in 34.5s (phases=map[decode_s:4.39 multi_turn_s:0.02 prefill_s:11.39 sampled_s:3.94 start_to_listening_s:0.5 teardown_s:3.12 warmup_s:5.74])
+1798086077 # suite session 0.5B/llamacpp done in 18.1s (phases=map[decode_s:4.54 multi_turn_s:0.02 prefill_s:2.21 sampled_s:4.08 start_to_listening_s:1 teardown_s:3.15 warmup_s:0.03])
+1798086100 # suite session 1.5B/goinfer done in 23.2s (phases=map[decode_s:7.47 multi_turn_s:0.09 prefill_s:4.93 start_to_listening_s:2.5 teardown_s:3.11 warmup_s:0.07])
+1798086125 # suite session 1.5B/goinfer_old done in 24.9s (phases=map[decode_s:7.35 multi_turn_s:0.08 prefill_s:3.77 start_to_listening_s:5.51 teardown_s:3.12 warmup_s:0.1])
+1798086150 # suite session 1.5B/ollama done in 25.0s (phases=map[decode_s:7.51 multi_turn_s:0.04 prefill_s:4.42 start_to_listening_s:0.5 teardown_s:3.14 warmup_s:4.44])
+1798086169 # suite session 1.5B/llamacpp done in 19.1s (phases=map[decode_s:7.48 multi_turn_s:0.04 prefill_s:4.3 start_to_listening_s:1 teardown_s:3.15 warmup_s:0.04])
+1798086224 # suite session 7B/goinfer done in 54.7s (phases=map[decode_s:23.47 multi_turn_s:0.29 prefill_s:17.99 start_to_listening_s:4.51 teardown_s:3.14 warmup_s:0.25])
+1798086278 # suite session 7B/goinfer_old done in 54.4s (phases=map[decode_s:22.67 multi_turn_s:0.24 prefill_s:14.04 start_to_listening_s:9.01 teardown_s:3.18 warmup_s:0.24])
+1798086331 # suite session 7B/ollama done in 52.9s (phases=map[decode_s:22.11 multi_turn_s:0.11 prefill_s:14.53 start_to_listening_s:0.5 teardown_s:3.12 warmup_s:7.51])
+1798086376 # suite session 7B/llamacpp done in 44.5s (phases=map[decode_s:22.14 multi_turn_s:0.11 prefill_s:14.35 start_to_listening_s:1.51 teardown_s:3.25 warmup_s:0.09])
+1798086401 # suite session gemma3-1b/goinfer done in 24.9s (phases=map[decode_s:8.07 multi_turn_s:0.06 prefill_s:5.24 start_to_listening_s:2 teardown_s:3.11 warmup_s:0.05])
+1798086424 # suite session gemma3-1b/goinfer_old done in 23.6s (phases=map[decode_s:6.62 multi_turn_s:0.04 prefill_s:2.84 start_to_listening_s:4.51 teardown_s:3.11 warmup_s:0.03])
+1798086448 # suite session gemma3-1b/ollama done in 24.0s (phases=map[decode_s:7.57 multi_turn_s:0.05 prefill_s:3.19 start_to_listening_s:0.5 teardown_s:3.12 warmup_s:4.82])
+1798086469 # suite session gemma3-1b/llamacpp done in 20.3s (phases=map[decode_s:7.6 multi_turn_s:0.05 prefill_s:3.17 start_to_listening_s:1.5 teardown_s:3.14 warmup_s:0.05])
+1798086469 
+1798086469 wrote ~/goinfer-bench/peer-refresh-2026-12-23/results/dense/decode.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/dense/prefill.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/dense/suite-summary.json (488.8s, 16 server starts vs ~96 legacy)
+== 2026-12-23 20:27:49 PST END time dense rc=0; load 1.84 1.54 1.76; MemAvailable 60025 MiB; swap 5059 MiB; VRAM 542 MiB; boost 1
+== 2026-12-23 20:27:49 PST START time phi3; load 1.84 1.54 1.76; MemAvailable 60022 MiB; swap 5059 MiB; VRAM 542 MiB; boost 1
+1798086473 # preflight OK: gate instant · loadavg [1.77 1.53 1.75] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:542 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+1798086514 # suite session phi3-mini/goinfer done in 41.1s (phases=map[decode_s:13.56 multi_turn_s:0.17 prefill_s:5.66 sampled_s:11.66 start_to_listening_s:3.51 teardown_s:3.12 warmup_s:0.13])
+1798086564 # suite session phi3-mini/ollama done in 49.9s (phases=map[decode_s:13.62 multi_turn_s:6.81 prefill_s:4.63 sampled_s:12.01 start_to_listening_s:0.5 teardown_s:3.21 warmup_s:5.82])
+1798086601 # suite session phi3-mini/llamacpp done in 37.4s (phases=map[decode_s:13.54 multi_turn_s:0.08 prefill_s:4.52 sampled_s:11.93 start_to_listening_s:1 teardown_s:3.2 warmup_s:0.07])
+1798086601 
+1798086601 wrote ~/goinfer-bench/peer-refresh-2026-12-23/results/phi3/decode.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/phi3/prefill.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/phi3/suite-summary.json (128.5s, 3 server starts vs ~18 legacy)
+== 2026-12-23 20:30:01 PST END time phi3 rc=0; load 0.98 1.32 1.64; MemAvailable 59984 MiB; swap 5068 MiB; VRAM 542 MiB; boost 1
+== 2026-12-23 20:30:01 PST START time moe; load 0.98 1.32 1.64; MemAvailable 59984 MiB; swap 5068 MiB; VRAM 542 MiB; boost 1
+1798086606 # preflight OK: gate instant · loadavg [0.98 1.32 1.64] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:542 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+1798086678 # suite session M26/goinfer done in 72.1s (phases=map[decode_s:17.28 multi_turn_s:2.02 prefill_s:18.75 start_to_listening_s:23.03 teardown_s:5.03 warmup_s:0.94])
+1798086750 # suite session M26/ollama done in 71.7s (phases=map[decode_s:28.38 multi_turn_s:1.69 prefill_s:13.04 start_to_listening_s:0.5 teardown_s:3.28 warmup_s:19.68])
+1798086750 
+1798086750 wrote ~/goinfer-bench/peer-refresh-2026-12-23/results/moe/decode.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/moe/prefill.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/moe/suite-summary.json (143.8s, 2 server starts vs ~6 legacy)
+== 2026-12-23 20:32:30 PST END time moe rc=0; load 4.58 2.27 1.92; MemAvailable 60036 MiB; swap 5081 MiB; VRAM 542 MiB; boost 1
+== 2026-12-23 20:32:30 PST START time long; load 4.58 2.27 1.92; MemAvailable 60034 MiB; swap 5081 MiB; VRAM 542 MiB; boost 1
+2026-12-23 20:33:46 PST A1 goinfer r1 p16384 out=1: wall 44.831245s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-23 20:34:12 PST A1 goinfer r2 p24576 out=1: wall 24.481514s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse":{"own_tokens":16376,"shared_tokens":0,"host_toke; text-sha 3973e022e93220f9
+2026-12-23 20:34:21 PST A1 goinfer r3 p26624 out=1: wall 6.613196s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse":{"own_tokens":24554,"shared_tokens":0,"host_toke; text-sha 3973e022e93220f9
+2026-12-23 20:34:26 PST A1 goinfer r4 p26624 out=64: wall 2.564211s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reuse":{"own_tokens":26623,"shared_tokens":0,"host_tok; text-sha 920e5d836cc48823
+1798086872 2026-12-23 20:34:32 PST pass A1 (goinfer) attempt 1: void void: swap grew +4.1 MB during the cell (> 0 MB): void
+2026-12-23 20:36:04 PST A1 goinfer r1 p16384 out=1: wall 44.835882s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-23 20:36:30 PST A1 goinfer r2 p24576 out=1: wall 24.528712s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse":{"own_tokens":16376,"shared_tokens":0,"host_toke; text-sha 3973e022e93220f9
+2026-12-23 20:36:39 PST A1 goinfer r3 p26624 out=1: wall 6.612933s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse":{"own_tokens":24554,"shared_tokens":0,"host_toke; text-sha 3973e022e93220f9
+2026-12-23 20:36:44 PST A1 goinfer r4 p26624 out=64: wall 2.562805s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reuse":{"own_tokens":26623,"shared_tokens":0,"host_tok; text-sha 920e5d836cc48823
+1798087009 2026-12-23 20:36:49 PST pass A1 (goinfer) attempt 2: void void: swap grew +0.02344 MB during the cell (> 0 MB): void
+2026-12-23 20:38:23 PST A1 goinfer r1 p16384 out=1: wall 44.804723s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-23 20:38:49 PST A1 goinfer r2 p24576 out=1: wall 24.469679s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse":{"own_tokens":16376,"shared_tokens":0,"host_toke; text-sha 3973e022e93220f9
+2026-12-23 20:38:58 PST A1 goinfer r3 p26624 out=1: wall 6.603809s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse":{"own_tokens":24554,"shared_tokens":0,"host_toke; text-sha 3973e022e93220f9
+2026-12-23 20:39:02 PST A1 goinfer r4 p26624 out=64: wall 2.561187s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reuse":{"own_tokens":26623,"shared_tokens":0,"host_tok; text-sha 920e5d836cc48823
+1798087148 2026-12-23 20:39:08 PST pass A1 (goinfer) attempt 3: void void: swap grew +3.6 MB during the cell (> 0 MB): void
+FAILED long: three voids in a row at pass A1
+== 2026-12-23 20:39:08 PST START time release; load 1.11 1.45 1.66; MemAvailable 60036 MiB; swap 5087 MiB; VRAM 542 MiB; boost 1
+1798087154 # preflight OK: gate instant · loadavg [1.1 1.44 1.66] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:542 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 117 MiB]
+1798087167 # suite session 1.5B/goinfer done in 13.0s (phases=map[decode_s:3.05 multi_turn_s:0.13 prefill_s:1.05 start_to_listening_s:2.51 teardown_s:3.1 warmup_s:0.07])
+1798087182 # suite session 1.5B/goinfer_old done in 15.3s (phases=map[decode_s:3.14 multi_turn_s:0.16 prefill_s:1.16 start_to_listening_s:4.51 teardown_s:3.12 warmup_s:0.17])
+1798087196 # suite session 1.5B/goinfer_old done in 14.3s (phases=map[decode_s:3.12 multi_turn_s:0.13 prefill_s:0.71 start_to_listening_s:4.01 teardown_s:3.12 warmup_s:0.13])
+1798087209 # suite session 1.5B/goinfer done in 12.2s (phases=map[decode_s:3.05 multi_turn_s:0.12 prefill_s:0.72 start_to_listening_s:2 teardown_s:3.17 warmup_s:0.07])
+1798087221 # suite session 1.5B/goinfer done in 12.1s (phases=map[decode_s:3.06 multi_turn_s:0.12 prefill_s:0.65 start_to_listening_s:2 teardown_s:3.1 warmup_s:0.06])
+1798087235 # suite session 1.5B/goinfer_old done in 14.3s (phases=map[decode_s:3.12 multi_turn_s:0.13 prefill_s:0.72 start_to_listening_s:4.01 teardown_s:3.12 warmup_s:0.13])
+1798087249 # suite session 1.5B/goinfer_old done in 14.3s (phases=map[decode_s:3.12 multi_turn_s:0.15 prefill_s:0.72 start_to_listening_s:4.01 teardown_s:3.11 warmup_s:0.13])
+1798087261 # suite session 1.5B/goinfer done in 12.1s (phases=map[decode_s:3.05 multi_turn_s:0.12 prefill_s:0.66 start_to_listening_s:2 teardown_s:3.1 warmup_s:0.07])
+1798087261 
+1798087261 wrote ~/goinfer-bench/peer-refresh-2026-12-23/results/release/decode.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/release/prefill.json, ~/goinfer-bench/peer-refresh-2026-12-23/results/release/suite-summary.json (107.7s, 8 server starts vs ~24 legacy)
+== 2026-12-23 20:41:01 PST END time release rc=0; load 0.61 1.15 1.52; MemAvailable 59988 MiB; swap 5086 MiB; VRAM 542 MiB; boost 1
+finished  2026-12-23 20:41:01 PST rc=1; load 0.61 1.15 1.52; MemAvailable 59986 MiB; swap 5086 MiB; VRAM 542 MiB; boost 1
+
+=== READINGS end {"t": "2026-12-23 20:41:02", "t_epoch": 1798087262.0153663, "load1": 0.6064453125, "ncores": 32, "available_mb": 59963, "reclaimable_mb": 59947, "swap_mb": 5086.08984375, "swapin_mb": 22900.4609375, "swapout_mb": 55616.828125}
+=== END      2026-12-23 20:41:02 PST  rc=1
