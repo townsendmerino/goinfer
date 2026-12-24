@@ -108,6 +108,10 @@ separate sweep because this step kept being skipped at move time.
   the older file stays as the record those IDs point into); the previous ones are
   [completed/audit-2026-09-02.md](completed/audit-2026-09-02.md) and
   [completed/audit-2026-08-05.md](completed/audit-2026-08-05.md).
+- [`architecture-review-2026-12-24.md`](architecture-review-2026-12-24.md) — an independent architectural review of the
+  whole repository at `45d87bc2120f`: what holds up, four defects found in passing (two reproduced by executed probes),
+  nine structural findings with their measurements, and a recommended order of work. Findings carry IDs (D, S, M) for
+  disposition in place.
 
 ## The one rule worth knowing before you cite anything
 

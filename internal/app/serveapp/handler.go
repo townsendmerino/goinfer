@@ -22,7 +22,8 @@ var listenerFlags = []string{"addr", "tls-cert", "tls-key", "allowed-hosts", "ad
 // listener: the routes, the auth check, the halt gate and the body caps are the ones the binary serves. args are
 // goinfer-serve's own flags ("-model", "m.gguf", "-backend", "metal"), parsed by the same flag set, so a setting means
 // here what it means on the command line. The flags that configure the binary's listener and process (listenerFlags)
-// are refused. -api-key is honoured when given; the environment is not read for one.
+// are refused. -api-key is honoured when given; the environment is not read for one. The one rule that reads the
+// listener, -kv-share's off for a server answering the network without a key, sees a loopback bind (inProcessAddr).
 //
 // Close on the returned io.Closer cancels the generations in flight, checkpoints sessions when -session-dir is set,
 // and unloads every model. The handler must not be used after it.
@@ -69,11 +70,15 @@ func NewHandler(args []string) (http.Handler, io.Closer, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	if err := cfg.finishKV(*sf.apiKey, inProcessAddr); err != nil {
+		return nil, nil, err
+	}
 	srv, err := newServer(resolveGemma3VisionQuant(cfg, os.Stderr))
 	if err != nil {
 		return nil, nil, err
 	}
 	srv.restoreSessions(cfg)
+	stopDemote := srv.startIdleDemoter(cfg.kvIdleDemote)
 	mux, _ := srv.routes(cfg, *sf.apiKey, os.Stderr)
 	handler := netguard.CORSHandler(mux, cors)
 	// Every request's context is a child of life, as the binary's are of its server context, so Close cancels the
@@ -85,18 +90,22 @@ func NewHandler(args []string) (http.Handler, io.Closer, error) {
 		defer context.AfterFunc(life, func() { cancel(context.Cause(life)) })()
 		handler.ServeHTTP(w, r.WithContext(ctx))
 	})
-	return h, &handlerCloser{srv: srv, cfg: cfg, stop: stop}, nil
+	return h, &handlerCloser{srv: srv, cfg: cfg, stop: stop, stopDemote: stopDemote}, nil
 }
 
 type handlerCloser struct {
-	srv  *server
-	cfg  config
-	stop context.CancelCauseFunc
+	srv        *server
+	cfg        config
+	stop       context.CancelCauseFunc
+	stopDemote func() // stops the idle demoter (startIdleDemoter); nil when none was started
 }
 
 // Close ends the handler's life: see NewHandler. It reports the models still draining when the wait ran out.
 func (c *handlerCloser) Close() error {
 	c.stop(errServerShutdown)
+	if c.stopDemote != nil {
+		c.stopDemote() // before the checkpoint, as the binary's shutdown does
+	}
 	if c.srv.swapWatch != nil {
 		c.srv.swapWatch.Stop()
 	}

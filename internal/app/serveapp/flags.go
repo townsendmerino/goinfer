@@ -507,6 +507,28 @@ func kvShareOffFor(kvShare, apiKey, addr, allowedHosts string) bool {
 	return apiKey == "" && (!addrIsLoopback(addr) || strings.TrimSpace(allowedHosts) != "")
 }
 
+// inProcessAddr is the bind address finishKV is given for a handler served in process (NewHandler). Such a handler
+// has no listener: the program that embeds it decides who reaches it, so it is read as a loopback bind, and only
+// -kv-share off turns sharing off.
+const inProcessAddr = "localhost"
+
+// finishKV derives the KV settings that depend on more than one flag's own text: whether conversations may share rows
+// (kvShareOffFor), the host and disk budgets of prefix snapshots, and whether released rows wait in host memory. The
+// binary and NewHandler both derive them here, so a flag means the same to each. apiKey is the resolved key and addr
+// the bind address; the default host budget reads the machine's physical memory.
+func (cfg *config) finishKV(apiKey, addr string) error {
+	cfg.kvShareOff = kvShareOffFor(cfg.kvShare, apiKey, addr, cfg.allowedHosts)
+	var err error
+	if cfg.kvHostBytes, cfg.kvHostBytesHow, err = resolveKVHostBytes(cfg.kvHostBytesFlag, decoder.HostRAMBytes()); err != nil {
+		return err
+	}
+	if cfg.kvDiskBytes, err = parseKVDiskBytes(cfg.kvDiskBytesFlag); err != nil {
+		return err
+	}
+	cfg.kvDemote = kvDemoteAsked(cfg.kvHostBytesFlag)
+	return nil
+}
+
 // invertedBool is a boolean flag stored negated, so a flag that defaults to true leaves its config field at the zero value:
 // --carry-ids sets config.noCarryIDs to its opposite.
 type invertedBool struct{ p *bool }

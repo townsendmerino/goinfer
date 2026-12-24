@@ -62,7 +62,7 @@ func (srv *server) restoreSessions(cfg config) {
 // restoreModelSessions loads lm's saved KV sessions from -session-dir and, with -kv-idle-demote, turns on its idle
 // demotion to disk: the one setup a model's sessions get, whether it loaded at startup or later through admin or the web
 // UI. It holds lm.sessMu, since a later load is already published and a request may reach the LRU first. A no-op without
-// a session directory or with sessions off.
+// a session directory, with sessions off, or for a model unloaded since it was published.
 func restoreModelSessions(lm *loadedModel, cfg config) {
 	if cfg.sessionDir == "" || cfg.kvSessions <= 0 {
 		return
@@ -70,6 +70,9 @@ func restoreModelSessions(lm *loadedModel, cfg config) {
 	sub := sessionSubdir(cfg.sessionDir, lm.fp, lm.name)
 	lm.sessMu.Lock()
 	defer lm.sessMu.Unlock()
+	if lm.sessions == nil {
+		return
+	}
 	lm.sessions.Load(sub)
 	if cfg.kvIdleDemote > 0 {
 		lm.sessions.EnableTiering(sub, cfg.kvIdleDemote, cfg.kvDemotedMax)
@@ -85,11 +88,20 @@ func (srv *server) checkpointSessions(cfg config) {
 	if cfg.sessionDir == "" || cfg.kvSessions <= 0 {
 		return
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	for _, lm := range srv.modelList() {
+	checkpointModelSessions(srv.modelList(), cfg, time.Now().Add(5*time.Second))
+}
+
+// checkpointModelSessions is checkpointSessions over models, a registry snapshot, waiting for a busy model until
+// deadline. A model unloaded since the snapshot is skipped: its drain saved its sessions (modelConcurrency.sessions).
+func checkpointModelSessions(models []*loadedModel, cfg config, deadline time.Time) {
+	for _, lm := range models {
 		// A generation mid-forward, not yet at a context check, can briefly still hold lm.sessMu.
 		if !tryLockUntil(&lm.sessMu, deadline) {
 			fmt.Fprintf(os.Stderr, "shutdown: model %q still busy — skipping its session checkpoint\n", lm.name)
+			continue
+		}
+		if lm.sessions == nil {
+			lm.sessMu.Unlock()
 			continue
 		}
 		if err := lm.sessions.Save(sessionSubdir(cfg.sessionDir, lm.fp, lm.name)); err != nil {
@@ -526,17 +538,10 @@ func parseServeFlags() (config, string, *string, *string, *string, bool) {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(2)
 	}
-	cfg.kvShareOff = kvShareOffFor(cfg.kvShare, authKey, *addr, cfg.allowedHosts)
-	var kvErr error
-	if cfg.kvHostBytes, cfg.kvHostBytesHow, kvErr = resolveKVHostBytes(cfg.kvHostBytesFlag, decoder.HostRAMBytes()); kvErr != nil {
-		fmt.Fprintln(os.Stderr, kvErr)
+	if err := cfg.finishKV(authKey, *addr); err != nil {
+		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
-	if cfg.kvDiskBytes, kvErr = parseKVDiskBytes(cfg.kvDiskBytesFlag); kvErr != nil {
-		fmt.Fprintln(os.Stderr, kvErr)
-		os.Exit(2)
-	}
-	cfg.kvDemote = kvDemoteAsked(cfg.kvHostBytesFlag)
 	if cfg.kvShareOff && cfg.kvShare != "off" {
 		fmt.Fprintln(os.Stderr, "KV sharing: off — this server answers the network without -api-key, so one client's time to first token must not reveal what another sent; set -api-key to share a common prompt between conversations")
 	}
@@ -578,10 +583,7 @@ func watchShutdown(srv *server, cfg config, httpSrv *http.Server, srvCancel cont
 	// lock the request path takes around acquire and checkin, and skips any session a
 	// generation has checked out, so it never touches a running generation's session;
 	// stopDemote halts it before the shutdown checkpoint runs.
-	stopDemote := make(chan struct{})
-	if cfg.kvIdleDemote > 0 {
-		go demoteLoop(srv, cfg.kvIdleDemote, stopDemote)
-	}
+	stopDemote := srv.startIdleDemoter(cfg.kvIdleDemote)
 	// stopHaltPoll stops the -halt-file poller; declared here so the shutdown handler below can close it alongside stopDemote.
 	stopHaltPoll := make(chan struct{})
 
@@ -602,7 +604,7 @@ func watchShutdown(srv *server, cfg config, httpSrv *http.Server, srvCancel cont
 			fmt.Fprintln(os.Stderr, "second signal — forcing exit")
 			os.Exit(1)
 		}()
-		close(stopDemote)            // stop demoting before we checkpoint
+		stopDemote()                 // stop demoting before we checkpoint
 		close(stopHaltPoll)          // stop polling -halt-file; nothing left to react to it after shutdown
 		closeAdminSock()             // close + unlink the admin socket, if one was started
 		srvCancel(errServerShutdown) // cancel in-flight generations (via BaseContext) so they release lm.mu
@@ -835,6 +837,17 @@ func (s *server) modelList() []*loadedModel {
 	return out
 }
 
+// startIdleDemoter starts the idle demoter (demoteLoop) when -kv-idle-demote is set and returns what stops it, which
+// may be called more than once. The binary and NewHandler both start it here.
+func (srv *server) startIdleDemoter(idle time.Duration) (stop func()) {
+	if idle <= 0 {
+		return func() {}
+	}
+	ch := make(chan struct{})
+	go demoteLoop(srv, idle, ch)
+	return sync.OnceFunc(func() { close(ch) })
+}
+
 // demoteLoop periodically demotes idle KV sessions across all models to disk (tiered KV). It polls at a fraction of the
 // idle threshold (clamped to [5s, 1m]) and takes each model's lock per sweep, so it stalls no in-flight generation and
 // skips a busy model until its lock is free. Returns when stop is closed.
@@ -847,13 +860,21 @@ func demoteLoop(srv *server, idle time.Duration, stop <-chan struct{}) {
 		case <-stop:
 			return
 		case <-t.C:
-			for _, lm := range srv.modelList() {
-				lm.sessMu.Lock()
-				if n := lm.sessions.DemoteIdle(); n > 0 {
-					fmt.Fprintf(os.Stderr, "tiered-kv: demoted %d idle session(s) for %q\n", n, lm.name)
-				}
-				lm.sessMu.Unlock()
+			demoteIdleSessions(srv.modelList(), os.Stderr)
+		}
+	}
+}
+
+// demoteIdleSessions is one sweep of the idle demoter over models, a registry snapshot. A model unloaded since the
+// snapshot is skipped (modelConcurrency.sessions).
+func demoteIdleSessions(models []*loadedModel, out io.Writer) {
+	for _, lm := range models {
+		lm.sessMu.Lock()
+		if lm.sessions != nil {
+			if n := lm.sessions.DemoteIdle(); n > 0 {
+				fmt.Fprintf(out, "tiered-kv: demoted %d idle session(s) for %q\n", n, lm.name)
 			}
 		}
+		lm.sessMu.Unlock()
 	}
 }
