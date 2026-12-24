@@ -169,11 +169,14 @@ func (l *LazyMasker) ToolVotes(generated []int) ([]ToolVote, error) {
 }
 
 func branchToolName(g Grammar) (string, *toolGrammar, bool) {
-	tg, ok := g.(*toolGrammar)
-	if !ok {
+	switch tg := g.(type) {
+	case *toolGrammar:
+		return tg.toolName, tg, true
+	case *excludedToolGrammar:
+		return tg.tg.toolName, tg.tg, true
+	default:
 		return "", nil, false
 	}
-	return tg.toolName, tg, true
 }
 
 func liveToolList(branches []Grammar) []string {

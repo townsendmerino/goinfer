@@ -58,7 +58,9 @@ type genRequest struct {
 	id            string
 	masker        *constrain.Masker
 	lazy          *constrain.LazyMasker
+	toolLazy      *constrain.LazyMasker
 	conf          *confResult
+	interp        *interpState
 	think         *thinkOut
 	outcome       *turnOutcome
 	boundary      int

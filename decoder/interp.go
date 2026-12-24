@@ -105,6 +105,46 @@ func (m *Model) PromptLogitLens(ctx context.Context, prompt []int, layers []int,
 	return pts, m.closeErr(parent, ferr)
 }
 
+// AttnLayerCounts reports how many softmax attention layers m has alongside its total
+// transformer layer count (for example, 10 and 40 on a 3:1 Gated DeltaNet hybrid).
+func AttnLayerCounts(m *Model) (fullAttn, total int) {
+	if m == nil {
+		return 0, 0
+	}
+	e := m.cpuEngine()
+	return e.AttnLayerCounts()
+}
+
+// PromptSalienceAndResiduals computes head- and layer-averaged causal attention salience
+// alpha[0..len(prompt)-1] across up to maxAttnLayers full-attention layers, plus optional
+// final-token residuals at resLayers, in one GPU SetBatchedCapture pass (or CPU fallback).
+func PromptSalienceAndResiduals(ctx context.Context, m *Model, prompt []int, maxAttnLayers int, resLayers []int) (salience []float32, residuals [][]float32, attnSampled, attnTotal int, err error) {
+	parent := ctx
+	ctx, done, err := m.enterCall(ctx)
+	if err != nil {
+		return nil, nil, 0, 0, err
+	}
+	defer done()
+	if len(prompt) == 0 {
+		return nil, nil, 0, 0, m.closeErr(parent, fmt.Errorf("decoder.PromptSalienceAndResiduals: empty prompt"))
+	}
+	if err := m.checkHiddenIDs("decoder.PromptSalienceAndResiduals", prompt); err != nil {
+		return nil, nil, 0, 0, m.closeErr(parent, err)
+	}
+	e := m.cpuEngine()
+	chosen, taps, tot := e.PlanSalienceTaps(maxAttnLayers, resLayers)
+	rows, ok, ferr := promptCaptureRowsResident(ctx, m, prompt, taps, false)
+	if ferr != nil {
+		return nil, nil, 0, 0, m.closeErr(parent, ferr)
+	}
+	if !ok && len(taps) > 0 {
+		sal, res, samp, ferr := e.ComputeSalienceAndResiduals(ctx, prompt, m.cpuCache(m.NewCache(len(prompt))), chosen, taps, resLayers, rows, false)
+		return sal, res, samp, tot, m.closeErr(parent, ferr)
+	}
+	sal, res, samp, ferr := e.ComputeSalienceAndResiduals(ctx, prompt, nil, chosen, taps, resLayers, rows, ok)
+	return sal, res, samp, tot, m.closeErr(parent, ferr)
+}
+
 func promptLayerCapture(ctx context.Context, m *Model, prompt []int, layers []int) ([][]float32, error) {
 	if len(prompt) == 0 {
 		return nil, fmt.Errorf("decoder.PromptLayerCapture: empty prompt")
@@ -124,7 +164,7 @@ func promptLayerCapture(ctx context.Context, m *Model, prompt []int, layers []in
 	uniq := slices.Clone(layers)
 	slices.Sort(uniq)
 	uniq = slices.Compact(uniq)
-	if rows, ok, err := promptLayerCaptureResident(ctx, m, prompt, uniq); err != nil {
+	if rows, ok, err := promptCaptureRowsResident(ctx, m, prompt, uniq, true); err != nil {
 		return nil, err
 	} else if ok {
 		return remapCapturedLayers(layers, uniq, rows), nil
@@ -149,8 +189,8 @@ func promptLayerCapture(ctx context.Context, m *Model, prompt []int, layers []in
 	return remapCapturedLayers(layers, uniq, hidden), nil
 }
 
-func promptLayerCaptureResident(ctx context.Context, m *Model, prompt []int, sortedUniqueTaps []int) ([][]float32, bool, error) {
-	if m.resident == nil {
+func promptCaptureRowsResident(ctx context.Context, m *Model, prompt []int, sortedUniqueTaps []int, lastOnly bool) ([][]float32, bool, error) {
+	if len(sortedUniqueTaps) == 0 || m.resident == nil {
 		return nil, false, nil
 	}
 	rt := m.resRuntime()
@@ -197,7 +237,11 @@ func promptLayerCaptureResident(ctx context.Context, m *Model, prompt []int, sor
 		if len(buf) < wantLen {
 			return nil, false, nil
 		}
-		out[i] = slices.Clone(buf[lastOff : lastOff+hidden])
+		if lastOnly {
+			out[i] = slices.Clone(buf[lastOff : lastOff+hidden])
+		} else {
+			out[i] = slices.Clone(buf[:wantLen])
+		}
 	}
 	return out, true, nil
 }

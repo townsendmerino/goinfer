@@ -557,3 +557,44 @@ func TestForwardTrace_layerFilterAndConcurrentRace(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestPromptSalienceAndResiduals_denseAndHybridDeltaNet(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		dir       string
+		wantSubLT bool
+	}{
+		{"../testdata/mixtral-tiny", false},
+		{"testdata/qwen3_5_moe-tiny", true},
+	} {
+		m := loadTinyDirectF32(t, tc.dir)
+		fullAttn, total := AttnLayerCounts(m)
+		if total <= 0 || fullAttn <= 0 || fullAttn > total {
+			t.Fatalf("%s AttnLayerCounts = (%d, %d)", tc.dir, fullAttn, total)
+		}
+		if tc.wantSubLT && fullAttn >= total {
+			t.Fatalf("%s hybrid DeltaNet expected fullAttn < total, got %d/%d", tc.dir, fullAttn, total)
+		}
+		prompt := []int{1, 2, 3, 4, 5}
+		sal, res, sampled, tot, err := PromptSalienceAndResiduals(context.Background(), m, prompt, 4, []int{0, total - 1})
+		if err != nil {
+			t.Fatalf("%s PromptSalienceAndResiduals: %v", tc.dir, err)
+		}
+		if tot != fullAttn || sampled <= 0 || sampled > fullAttn {
+			t.Fatalf("%s sampled=%d tot=%d want <=%d", tc.dir, sampled, tot, fullAttn)
+		}
+		if len(sal) != len(prompt) || len(res) != 2 {
+			t.Fatalf("%s len(sal)=%d len(res)=%d", tc.dir, len(sal), len(res))
+		}
+		var sum float64
+		for _, v := range sal {
+			if v < 0 || math.IsNaN(float64(v)) {
+				t.Fatalf("%s invalid salience weight %v", tc.dir, v)
+			}
+			sum += float64(v)
+		}
+		if math.Abs(sum-1.0) > 1e-4 {
+			t.Fatalf("%s salience sum = %v, want 1.0", tc.dir, sum)
+		}
+	}
+}

@@ -155,6 +155,10 @@ func (s *server) serveMessagesWith(w http.ResponseWriter, r *http.Request, req a
 			return
 		}
 	}
+	if ierr := applyAnthropicInterp(lm, &req, &gr, tm, system, turns, tools, enc); ierr != nil {
+		ierr.Write(w)
+		return
+	}
 
 	// A full queue returns 529 overloaded_error on the Anthropic surface.
 	if ok, haltReason := lm.tryEnter(r.Context(), admissionRecord{promptIDs: gr.promptIDs, clock: gr.clock}, s.haltState); !ok {
@@ -230,6 +234,9 @@ func (s *server) serveMessagesWith(w http.ResponseWriter, r *http.Request, req a
 	}
 	if kv := res.reused.KV(lm.kvPrecision()); kv != nil {
 		msg["kv"] = kv
+	}
+	if interp := gr.interp.buildOut(r.Context(), lm, gr.promptIDs); interp != nil {
+		msg["interp"] = interp
 	}
 	if e := emptyAnswerOf(gr, res.finish, res.stopHit, len(calls), res.nComp); e != nil {
 		msg["goinfer_empty_answer"] = e

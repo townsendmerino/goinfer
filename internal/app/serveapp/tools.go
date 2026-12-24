@@ -235,6 +235,7 @@ func constrainForcedTool(lm *loadedModel, gr *genRequest, forced *chat.Tool, nam
 		gr.sp.LogitProcessor = m.Process
 		gr.masker = m
 	} else if lazy != nil {
+		gr.toolLazy = lazy
 		armLazy(lm, gr, lazy)
 	}
 	if post {

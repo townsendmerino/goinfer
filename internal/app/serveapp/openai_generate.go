@@ -151,6 +151,7 @@ type modelScriptedSeam struct {
 	scriptedRecurrent bool
 	onScriptedScope   func(kvScope)
 	fakeEngine        engine.Engine
+	fakeSalience      func(promptIDs []int, maxLayers int) (sal []float32, sampled, total int)
 }
 
 // loadedModel is one resident generative model and its per-model serving state,
@@ -706,7 +707,7 @@ func (lm *loadedModel) drive(parent context.Context, gr genRequest, gens *stores
 	gr.clock.Start()
 	st := lm.genEngine().Start(cost.WithCounter(ctx, gr.clock.CostCounter()), engine.Request{
 		PromptIDs: gr.promptIDs, MaxTokens: gr.maxTokens, Sampling: decoder.SamplingParams(gr.sp), Masker: gr.masker, Lazy: gr.lazy,
-		NoSpeculation: gr.conf != nil, Scope: gr.kvScopeFor(parent),
+		NoSpeculation: gr.conf != nil || gr.interp != nil, Scope: gr.kvScopeFor(parent),
 	})
 	defer st.Close()
 	finish, n, stopHit := lm.streamTokens(parent, cancel, st.Tokens(), gr, st.Report, onText)
@@ -974,6 +975,9 @@ func (lm *loadedModel) streamTokens(parent context.Context, cancel context.Cance
 		// goinfer_confidence: the stream has drained, so ids is everything this generation emitted (up to a stop
 		// string, if one ended it early — the confidences then cover the part the client received).
 		gr.conf.Fields, gr.conf.Err = gr.masker.FieldConfidence(ids)
+	}
+	if gr.interp != nil {
+		gr.interp.recordVotes(gr.masker, gr.toolLazy, ids)
 	}
 	if gr.outcome != nil {
 		gr.outcome.IDs, gr.outcome.Done, gr.outcome.StopHit = ids, true, stopHit != ""
