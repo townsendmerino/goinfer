@@ -1303,7 +1303,7 @@ Every import from one goinfer package to another, by repository-relative directo
 | `internal/runtime/loraload` | `decoder/arch`, `internal/runtime/archparts`, `internal/runtime/cpuengine`, `internal/runtime/wbuild` |  |
 | `internal/runtime/mamba2` | `internal/runtime/hybridattn` |  |
 | `internal/runtime/memprice` | `decoder/arch`, `internal/runtime/archparts`, `internal/runtime/kvmgr`, `internal/runtime/mem`, `internal/runtime/program`, `internal/runtime/rope` |  |
-| `internal/runtime/modelload` | `decoder`, `decoder/fit`, `internal/guard/swapguard`, `internal/runtime/giw`, `internal/runtime/logs`, `internal/runtime/mem`, `internal/runtime/prequant`, `internal/runtime/sidecar`, `pull`, `tokenizer` | `internal/testassets`, `internal/testpath` |
+| `internal/runtime/modelload` | `decoder`, `decoder/arch`, `decoder/fit`, `internal/guard/swapguard`, `internal/runtime/families`, `internal/runtime/ggufconfig`, `internal/runtime/giw`, `internal/runtime/logs`, `internal/runtime/mem`, `internal/runtime/prequant`, `internal/runtime/sidecar`, `pull`, `tokenizer` | `decoder/config`, `internal/runtime/archparts`, `internal/testassets`, `internal/testpath` |
 | `internal/runtime/mtp` | `decoder/arch`, `decoder/resident`, `internal/runtime/normact`, `internal/runtime/rope` | `internal/runtime/archparts` |
 | `internal/runtime/paging` | `decoder/arch`, `internal/runtime/logs`, `internal/runtime/mem`, `internal/runtime/mem/probe` |  |
 | `internal/runtime/prequant` | `decoder` |  |
