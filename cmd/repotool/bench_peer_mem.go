@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -26,14 +27,14 @@ type bpProc struct {
 
 // bpMemSource is how a cell reads its engine's memory on this machine. Tree lists the server and its descendants, since
 // an engine may run its model in a child process. HostPeak is one process's peak host memory in kB, a high-water mark the
-// kernel keeps, with what it has swapped out now where HasSwap says the platform reports that. Device is each process's
-// device memory in MiB, -1 where the driver could not attribute a process's memory; it is nil for a cell whose backend has
-// no device reading.
+// kernel keeps, with its own swap in kB, -1 where that could not be read. SwapKind says what the swap figure is; empty is a
+// platform with none. Device is each process's device memory in MiB, -1 where the driver could not attribute a process's
+// memory; it is nil for a cell whose backend has no device reading.
 type bpMemSource struct {
 	HostKind   string
 	Tree       func(root int) []bpProc
 	HostPeak   func(pid int) (peakKB, swapKB int64, ok bool)
-	HasSwap    bool
+	SwapKind   string
 	DeviceKind string
 	Device     func() (map[int]int64, error)
 }
@@ -44,6 +45,8 @@ const bpNvidiaSmiTimeout = 5 * time.Second
 const (
 	bpMemHostLinux  = "linux: VmHWM summed over the server's process tree"
 	bpMemHostDarwin = "darwin: peak phys_footprint summed over the server's process tree"
+	bpSwapLinux     = "linux: VmSwap summed over the server's process tree, sampled every 1 s"
+	bpSwapDarwin    = "darwin: memory read back from disk swap (task_vm_info ledger_swapins) summed over the server's process tree; pages swapped out and not read back are not reported"
 	bpMemDeviceCUDA = "nvidia-smi --query-compute-apps used_memory, summed over the server's process tree, sampled every 1 s"
 )
 
@@ -57,7 +60,7 @@ func bpHostMemSource(backend string) bpMemSource {
 			HostKind: bpMemHostLinux,
 			Tree:     func(root int) []bpProc { return bpLinuxTree("/proc", root) },
 			HostPeak: func(pid int) (int64, int64, bool) { return bpLinuxHostPeak("/proc", pid) },
-			HasSwap:  true,
+			SwapKind: bpSwapLinux,
 		}
 	case "darwin":
 		src = bpMemSource{
@@ -65,8 +68,13 @@ func bpHostMemSource(backend string) bpMemSource {
 			Tree:     func(root int) []bpProc { return bpParsePsTree(bpSh("ps", "-Ao", "pid=,ppid=,comm="), root) },
 			HostPeak: func(pid int) (int64, int64, bool) {
 				t, ok := probe.ReadTask(pid)
-				return t.PhysFootprintPeak >> 10, 0, ok && t.PhysFootprintPeak > 0
+				swapKB := int64(-1)
+				if t.SwapInsKnown {
+					swapKB = t.SwapIns >> 10
+				}
+				return t.PhysFootprintPeak >> 10, swapKB, ok && t.PhysFootprintPeak > 0
 			},
+			SwapKind: bpSwapDarwin,
 		}
 	}
 	if backend == "cuda" {
@@ -194,6 +202,7 @@ type bpMemWatch struct {
 	seen       map[int]*bpMemProcReading
 	alive      []int
 	swapPeakKB int64
+	swapErr    string
 	devPeak    int64
 	devSamples int
 	devFailed  int
@@ -244,7 +253,10 @@ func (w *bpMemWatch) sample() (hostKB int64, ok bool) {
 		r.inRuns = r.inRuns || w.measuring
 		w.alive = append(w.alive, p.PID)
 		hostKB += r.peakKB
-		swapKB += swap
+		if swap < 0 {
+			w.swapErr = fmt.Sprintf("process %d (%s) reported no swap figure", p.PID, p.Name)
+		}
+		swapKB += max(swap, 0)
 		ok = ok || p.PID == w.root
 		if mib, listed := apps[p.PID]; listed && mib < 0 && devErr == nil {
 			devErr = fmt.Errorf("nvidia-smi could not attribute memory to process %d (%s)", p.PID, p.Name)
@@ -324,17 +336,65 @@ func (w *bpMemWatch) Mark() {
 	w.devRuns = append(w.devRuns, dev)
 }
 
+// serverSwap is the most swap the tree held at one sample. It is not rounded: the bar is zero, and one page counts.
+func (w *bpMemWatch) serverSwap() vrServerSwap {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	s := vrServerSwap{Kind: w.src.SwapKind, Err: w.swapErr}
+	if s.Kind == "" {
+		s.Err = "no per-process swap reading on " + runtime.GOOS
+	}
+	if s.Err == "" {
+		s.MiB = float64(w.swapPeakKB) / 1024
+	}
+	return s
+}
+
+// bpServerSwap is the server's own swap as a cell's memory record carries it.
+func bpServerSwap(mem map[string]any) vrServerSwap {
+	s := vrServerSwap{}
+	s.Kind, _ = mem["server_swap_kind"].(string)
+	mib, ok := vrNum(mem["server_swap_peak_mib"])
+	if !ok {
+		s.Err, _ = mem["server_swap_error"].(string)
+		s.Err = cmp.Or(s.Err, "the cell has no memory record")
+	}
+	s.MiB = mib
+	return s
+}
+
+// bpOwnSwapUnreadable is why this machine cannot give a process's own swap, tried on this process; empty when it can.
+func bpOwnSwapUnreadable(src bpMemSource) string {
+	w := newBPMemWatch(src, os.Getpid())
+	if _, ok := w.sample(); !ok && src.SwapKind != "" {
+		return "this process's own memory could not be read"
+	}
+	return w.serverSwap().Err
+}
+
 // Finish stops the sampling, reads the tree a last time and returns the cell's `mem` record. A process that is gone by
 // now is listed under host_gone; one seen during the runs makes the host reading an error, with what was seen kept as
 // host_lower_bound_mib.
 func (w *bpMemWatch) Finish() map[string]any {
 	w.Stop()
 	hostKB, ok := w.sample()
+	swap := w.serverSwap()
+	if !ok && swap.Err == "" {
+		swap.Err = "the server was gone before its swap was last read"
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	rec := map[string]any{
 		"host_kind": w.src.HostKind, "host_peak_mib": nil, "host_peak_mib_runs": w.hostRuns,
-		"server_swap_peak_mib": nil, "device_kind": nil, "device_peak_mib": nil,
+		"server_swap_peak_mib": nil, "server_swap_kind": nil, "device_kind": nil, "device_peak_mib": nil,
+	}
+	if swap.Kind != "" {
+		rec["server_swap_kind"] = swap.Kind
+	}
+	if swap.Err != "" {
+		rec["server_swap_error"] = swap.Err
+	} else {
+		rec["server_swap_peak_mib"] = swap.MiB
 	}
 	var procs, gone []map[string]any
 	var lostKB int64
@@ -372,8 +432,6 @@ func (w *bpMemWatch) Finish() map[string]any {
 	}
 	if rec["host_peak_mib"] == nil {
 		rec["host_peak_mib_runs"] = make([]any, len(w.hostRuns))
-	} else if w.src.HasSwap {
-		rec["server_swap_peak_mib"] = bpKBToMiB(w.swapPeakKB)
 	}
 	if w.src.Device != nil {
 		rec["device_kind"] = w.src.DeviceKind

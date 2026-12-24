@@ -15,7 +15,8 @@ import (
 // Linux) for a short-lived shell and its child, through the source a timed cell uses. The tree's total must be above
 // zero; each process only needs a reading. The read comes as soon as the child's comm says sleep, which is set at exec,
 // before the loader has faulted in its pages, so Linux can report a VmHWM of a few kB that rounds to 0.0 MiB
-// (TestBPMemWatch_linuxTinyPeakRoundsToZero).
+// (TestBPMemWatch_linuxTinyPeakRoundsToZero). The tree's own swap has a reading on both systems, which is what lets the
+// server's swap decide a cell: a figure and no error, whatever this machine has swapped.
 func TestBPHostMemSource_liveTree(t *testing.T) {
 	cmd := exec.Command("/bin/sh", "-c", "sleep 30 & wait")
 	bpSetProcGroup(cmd)
@@ -44,6 +45,12 @@ func TestBPHostMemSource_liveTree(t *testing.T) {
 		if mib, ok := p["peak_mib"].(float64); !ok || mib < 0 {
 			t.Errorf("process %v has no peak", p)
 		}
+	}
+	if mib, ok := rec["server_swap_peak_mib"].(float64); !ok || mib < 0 || rec["server_swap_error"] != nil || rec["server_swap_kind"] != src.SwapKind {
+		t.Errorf("server swap %v (%v), error %v; want a figure for a live tree", rec["server_swap_peak_mib"], rec["server_swap_kind"], rec["server_swap_error"])
+	}
+	if why := bpOwnSwapUnreadable(src); why != "" {
+		t.Errorf("this process's own swap: %s", why)
 	}
 	if src.Device != nil {
 		t.Error("a CPU cell has a device reading")

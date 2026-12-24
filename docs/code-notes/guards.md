@@ -27,8 +27,9 @@ by breaking the other. These are what those rounds had in common.
 | macOS `task_vm_info.compressed` | a process's pages in the compressor, at their **uncompressed** size, in RAM or on disk | reached 4.3 GiB with zero disk swap and normal pressure. Never a tripwire |
 | macOS `kern.memorystatus_vm_pressure_level` | 1 normal, 2 warn, 4 critical | WARN can last for hours because of other apps |
 | macOS `vm.compressor.swapper.swap{in,out}s_pressure` | disk swap I/O attributed to memory pressure, system-wide | narrower than all swap I/O: fine for the guard, wrong for voiding a benchmark |
-| macOS `vm_statistics64` swapins/swapouts | all disk swap I/O, system-wide | what the void rule reads |
-| Linux `VmSwap` | a process's swapped pages | includes zram at **uncompressed** size, so on a zram-only box it is compressed RAM, not disk |
+| macOS `vm_statistics64` swapins/swapouts | all disk swap I/O, system-wide | recorded beside a timed cell; it voids nothing, because it does not say whose pages moved |
+| macOS `task_vm_info.ledger_swapins` | what one process has read back from disk swap since it started, a page at a time; a page that was only compressed is not counted | what the void rule reads. Pages swapped out and not touched since are not in it, so 0 means nothing came back from disk, not that nothing is there |
+| Linux `VmSwap` | a process's swapped pages, and what the void rule reads | includes zram at **uncompressed** size, so on a zram-only box it is compressed RAM, not disk |
 | Linux `SwapTotal - SwapFree` | swap in use, system-wide | a level, and other processes move it. systemd-oomd kills at 90%, so a nearly full device that is still filling matters; a nearly full idle one does not |
 | Linux `pswpin`/`pswpout` | pages read from and written to any swap device, system-wide | counts zram, which is RAM, even when a disk partition is also present, so with zram active the guard reads each swap partition's own counters (`/sys/class/block/<partition>/stat`) instead. Leaves out pages held in zswap and zero pages, which still take up swap space |
 | Linux PSI `memory.pressure` | share of time tasks stalled on memory | a stall confined to one cgroup need not show in `/proc/pressure/memory`; read the cgroup and its ancestors too |
@@ -60,8 +61,8 @@ they are separated.
 
 Loading (the load itself and the sidecar build before it), polled every 500 ms, no recovery:
 
-- **macOS:** the same pressure and I/O-rate trips, and the same system disk swap limit. There is no per-process disk-swap
-  figure on macOS, and `task_vm_info.compressed` is not a substitute.
+- **macOS:** the same pressure and I/O-rate trips, and the same system disk swap limit. macOS does not say how much of a
+  process is on disk: `task_vm_info.compressed` is not a substitute, and `ledger_swapins` counts only what came back.
 - **Linux with disk swap:** the process's own `VmSwap` (with descendants) up 512 MB, or `GOINFER_SWAP_GUARD` MB; critical
   PSI, judged from the stall totals counted since the guard armed; system swap up 4,096 MB as a backstop. No system-wide I/O-rate trip: other processes drive those counters. Where
   `VmSwap` cannot be read, system swap at the 512 MB threshold.

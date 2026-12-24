@@ -147,30 +147,21 @@ func bpStartClean(
 	}
 }
 
-func bpCellEndVoid(cfg *bpConfig, start, end map[string]any, needMB float64, peakMB any, env map[string]string, out io.Writer) string {
-	s := map[string]any{
-		"swap_mb":    start["swap_mb"],
-		"swapin_mb":  start["swapin_mb"],
-		"swapout_mb": start["swapout_mb"],
-		"ncores":     start["ncores"],
-		"need_mb":    needMB,
-	}
-	e := map[string]any{
-		"swap_mb":      end["swap_mb"],
-		"swapin_mb":    end["swapin_mb"],
-		"swapout_mb":   end["swapout_mb"],
-		"load1":        bpExtractLoad1(end),
-		"available_mb": end["available_mb"],
-	}
+func bpCellEndVoid(cfg *bpConfig, start, end map[string]any, needMB float64, server vrServerSwap, env map[string]string, out io.Writer) string {
+	s := map[string]any{"ncores": start["ncores"], "need_mb": needMB}
+	e := map[string]any{"load1": bpExtractLoad1(end), "available_mb": end["available_mb"]}
 	say := func(msg string) {
 		if !cfg.EndMemSkipSaid {
 			cfg.EndMemSkipSaid = true
 			fmt.Fprintln(out, "# "+msg)
 		}
 	}
-	return vrEndVoid(s, e, peakMB, false, env, nil, say)
+	return vrEndVoid(s, e, server, env, nil, say)
 }
 
+// bpApplyCellEndCheck reads the machine at a cell's end and stamps the cell's void, if it has one, under
+// counts.swap.swap_void. The server's own swap decides, from the cell's memory record; system swap is printed when it
+// moved. A cell that failed before its memory was read has no result to void.
 func bpApplyCellEndCheck(cfg *bpConfig, res bpStartCleanResult, needMB float64, endFn func() map[string]any, env map[string]string, out io.Writer) bpStartCleanResult {
 	if endFn == nil {
 		endFn = bpEndState
@@ -181,35 +172,14 @@ func bpApplyCellEndCheck(cfg *bpConfig, res bpStartCleanResult, needMB float64, 
 	if sw, ok := res.Cell.Counts["swap"].(map[string]any); ok {
 		peak = sw["swap_peak_mb"]
 	}
-	var why string
-	if cfg.SwapScope == "process" {
-		if memRec, ok := res.Cell.Counts["mem"].(map[string]any); ok {
-			if procSwap, hasProcSwap := vrNum(memRec["server_swap_peak_mib"]); hasProcSwap {
-				if procSwap > 0 {
-					why = fmt.Sprintf("server VmSwap grew to %.1f MiB", procSwap)
-				} else {
-					// Per-process swap is 0; still verify load and available memory remained readable.
-					noSwapStart := map[string]any{"ncores": res.Machine["ncores"], "need_mb": needMB}
-					noSwapEnd := map[string]any{"load1": bpExtractLoad1(end), "available_mb": end["available_mb"]}
-					if nc, ok := vrNum(noSwapStart["ncores"]); ok && nc > 0 {
-						if _, hasLoad := vrNum(noSwapEnd["load1"]); !hasLoad {
-							why = "load average unreadable at the cell's end"
-						}
-					}
-					if why == "" && needMB > 0 {
-						if _, hasAvail := vrNum(noSwapEnd["available_mb"]); !hasAvail && !cfg.FreeMemOverrideUsed {
-							why = "available memory unreadable at the cell's end"
-						}
-					}
-				}
-			} else {
-				why = bpCellEndVoid(cfg, res.Machine, end, needMB, peak, env, out)
-			}
-		} else {
-			why = bpCellEndVoid(cfg, res.Machine, end, needMB, peak, env, out)
-		}
-	} else {
-		why = bpCellEndVoid(cfg, res.Machine, end, needMB, peak, env, out)
+	mem, _ := res.Cell.Counts["mem"].(map[string]any)
+	server := bpServerSwap(mem)
+	if mem == nil && res.Cell.Err != "" {
+		server = vrServerSwap{}
+	}
+	why := bpCellEndVoid(cfg, res.Machine, end, needMB, server, env, out)
+	if _, line, moved := vrSystemContext(res.Machine, end, peak); moved {
+		fmt.Fprintln(out, "# "+line)
 	}
 	if why != "" {
 		if res.Cell.Counts == nil {
@@ -327,6 +297,9 @@ func bpPreflight(
 	}
 	if _, err := bpCheckFreeMem(cfg, readAvail, os.Getenv("BENCH_ALLOW_NO_FREE_MEM"), out); err != nil {
 		return err
+	}
+	if why := bpOwnSwapUnreadable(cfg.memSource("")); why != "" {
+		return fmt.Errorf("REFUSED: %s, and a cell is void unless its server's own swap was read (docs/measurements/noise-registry.md §8)", why)
 	}
 	fmt.Fprintf(out, "# preflight OK: gate %s · loadavg %v · gpu %v · compute apps %v\n", cfg.IdleGate, la, bpGPUState(), apps)
 	return nil

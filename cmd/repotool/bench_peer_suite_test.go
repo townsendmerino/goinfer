@@ -5,7 +5,6 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -41,7 +40,10 @@ func TestBPSHelpers(t *testing.T) {
 	}
 }
 
-func TestBPApplyCellEndCheck_SwapScopeProcess(t *testing.T) {
+// TestBPApplyCellEndCheck_onlyServerSwapVoids: with 250 MB of system swap growth over the cell, a server that swapped
+// nothing keeps its cell and the growth is printed; any swap of its own voids, and so does a cell that recorded none. A
+// cell that failed before its memory was read stays an error, not a void.
+func TestBPApplyCellEndCheck_onlyServerSwapVoids(t *testing.T) {
 	start := map[string]any{
 		"swap_mb": 100.0, "swapin_mb": 0.0, "swapout_mb": 0.0,
 		"ncores": 8, "available_mb": 32000.0,
@@ -50,39 +52,61 @@ func TestBPApplyCellEndCheck_SwapScopeProcess(t *testing.T) {
 		"swap_mb": 350.0, "swapin_mb": 0.0, "swapout_mb": 250.0,
 		"loadavg": []float64{0.5}, "available_mb": 31000.0,
 	}
-	mkRes := func(procSwap float64) bpStartCleanResult {
+	mkRes := func(mem map[string]any, cellErr string) bpStartCleanResult {
+		counts := map[string]any{"swap": map[string]any{"swap_peak_mb": 350.0}}
+		if mem != nil {
+			counts["mem"] = mem
+		}
 		return bpStartCleanResult{
 			Machine: map[string]any{
 				"swap_mb": start["swap_mb"], "swapin_mb": start["swapin_mb"], "swapout_mb": start["swapout_mb"],
 				"ncores": start["ncores"], "available_mb": start["available_mb"],
 			},
-			Cell: bpCellResult{
-				Counts: map[string]any{
-					"swap": map[string]any{"swap_peak_mb": 350.0},
-					"mem":  map[string]any{"server_swap_peak_mib": procSwap},
-				},
-			},
+			Cell: bpCellResult{Err: cellErr, Counts: counts},
 		}
 	}
 
-	// Under system scope, system swap growth (+250 MB) voids the cell.
-	cfgSys := &bpConfig{SwapScope: "system"}
-	outSys := bpApplyCellEndCheck(cfgSys, mkRes(0), 1024, func() map[string]any { return end }, map[string]string{}, io.Discard)
-	if why, _ := outSys.Cell.Counts["swap"].(map[string]any)["swap_void"].(string); why == "" {
-		t.Fatalf("expected system swap scope to void on +250 MB system swap growth")
+	for _, tc := range []struct {
+		name    string
+		mem     map[string]any
+		cellErr string
+		want    string // "" is no void
+	}{
+		{"server swapped nothing", map[string]any{"server_swap_peak_mib": 0.0}, "", ""},
+		{"server swapped", map[string]any{"server_swap_peak_mib": 12.5}, "", "the server swapped 12.5 MiB"},
+		{"server swapped one page", map[string]any{"server_swap_peak_mib": 16.0 / 1024}, "", "the server swapped 0.01562 MiB"},
+		{"server swap unread", map[string]any{"server_swap_peak_mib": nil, "server_swap_error": "no reading here"}, "", "server swap unreadable (no reading here)"},
+		{"no memory record", nil, "", "server swap unreadable (the cell has no memory record)"},
+		{"failed before its memory was read", nil, "server did not come up", ""},
+		{"failed after its server swapped", map[string]any{"server_swap_peak_mib": 12.5}, "request failed", "the server swapped 12.5 MiB"},
+	} {
+		var out bytes.Buffer
+		res := bpApplyCellEndCheck(&bpConfig{}, mkRes(tc.mem, tc.cellErr), 1024, func() map[string]any { return end }, map[string]string{}, &out)
+		why, _ := res.Cell.Counts["swap"].(map[string]any)["swap_void"].(string)
+		if (tc.want == "") != (why == "") || !strings.Contains(why, tc.want) {
+			t.Errorf("%s: void %q, want %q", tc.name, why, tc.want)
+		}
+		if !strings.Contains(out.String(), "# system swap (recorded, never a void): grew +250.0 MB, swap-ins +0 MB, swap-outs +250.0 MB") {
+			t.Errorf("%s: printed %q, want the system readings", tc.name, out.String())
+		}
 	}
+}
 
-	// Under process scope, server VmSwap == 0 is NOT void even when system swap grew.
-	cfgProc := &bpConfig{SwapScope: "process"}
-	outProc := bpApplyCellEndCheck(cfgProc, mkRes(0), 1024, func() map[string]any { return end }, map[string]string{}, io.Discard)
-	if why, _ := outProc.Cell.Counts["swap"].(map[string]any)["swap_void"].(string); why != "" {
-		t.Fatalf("expected process swap scope to ignore system swap when server_swap_peak_mib == 0, got %q", why)
+// TestBPCheckSwapScope: the server's own swap is the only scope, and "system" is refused with the rule rather than taken as
+// a typing error.
+func TestBPCheckSwapScope(t *testing.T) {
+	if err := bpCheckSwapScope("-swap-scope", bpSwapScope); err != nil || bpSwapScope != "process" {
+		t.Errorf("scope %q: %v, want process accepted", bpSwapScope, err)
 	}
-
-	// Under process scope, server VmSwap > 0 DOES void the cell.
-	outProcBad := bpApplyCellEndCheck(cfgProc, mkRes(12.5), 1024, func() map[string]any { return end }, map[string]string{}, io.Discard)
-	if why, _ := outProcBad.Cell.Counts["swap"].(map[string]any)["swap_void"].(string); !strings.Contains(why, "server VmSwap") {
-		t.Fatalf("expected process swap scope to void when server_swap_peak_mib > 0, got %q", why)
+	if err := bpCheckSwapScope("-swap-scope", "system"); err == nil || !strings.Contains(err.Error(), "system swap never voids a cell") {
+		t.Errorf("system: %v, want a refusal that states the rule", err)
+	}
+	if err := bpCheckSwapScope("BENCH_SWAP_SCOPE", "sytem"); err == nil || !strings.Contains(err.Error(), `BENCH_SWAP_SCOPE: "sytem" is not process`) {
+		t.Errorf("a misspelling: %v", err)
+	}
+	t.Setenv("BENCH_SWAP_SCOPE", "system")
+	if _, err := bpLoadConfig(filepath.Join(t.TempDir(), "out.json")); err == nil || !strings.Contains(err.Error(), "BENCH_SWAP_SCOPE: system swap never voids a cell") {
+		t.Errorf("BENCH_SWAP_SCOPE=system: %v, want a refusal", err)
 	}
 }
 
@@ -92,7 +116,6 @@ func TestBenchPeerSuite_UnifiedSessionAndGrade(t *testing.T) {
 	logPath := filepath.Join(dir, "fake.jsonl")
 	cfg := bpFakeConfig(t, logPath, "BP_FAKE_PROMPT_TOKENS=128")
 	cfg.IdleGate = "load"
-	cfg.SwapScope = "process"
 	cfg.ContinueOnVoid = true
 	cfg.AllowNoIdentity = true
 	cfg.NGen = 6
@@ -303,9 +326,9 @@ func TestBenchPeerSuite_gpuAppsProbe(t *testing.T) {
 // recorded rather than re-run) against fake engines, voids each session through an injected probe, and grades what the
 // suite wrote: every decode and first-token record must carry the void, and every graded row must read VOID. The clean
 // case is the control: the same session with no void grades rows that are not VOID. A peer whose server cannot start
-// must still appear, as an error record and an error arm that grade VOID, rather than drop out of the files. Under
-// process scope the server's own swap decides: system swap growth during the session or by its end is recorded and voids
-// nothing, a server that swapped voids, and a server whose swap was not read falls back to system swap.
+// must still appear, as an error record and an error arm that grade VOID, rather than drop out of the files. The server's own
+// swap decides: system swap growth during the session or by its end is recorded and voids nothing, a server that swapped
+// voids, and so does one whose swap was not read.
 func TestBenchPeerSuite_voidedSessionGradesVoid(t *testing.T) {
 	for _, k := range []string{"BENCH_SWAP_VOID_STOP", "BENCH_SWAP_VOID_MB", "BENCH_SWAPIN_VOID_MB", "BENCH_SWAPOUT_VOID_MB", "BENCH_SWAP_KILL_MB"} {
 		t.Setenv(k, "")
@@ -322,7 +345,7 @@ func TestBenchPeerSuite_voidedSessionGradesVoid(t *testing.T) {
 	cleanSwap := func() *bpSwapWatch {
 		return newBPSwapWatch(func() *float64 { return &zero }, func() (*float64, *float64) { return &zero, &zero }, map[string]string{})
 	}
-	// growingSwap reads 0 MB at the session's start and 500 MB at every later reading: the in-session swap watch voids.
+	// growingSwap reads 0 MB of system swap at the session's start and 500 MB at every later reading.
 	growingSwap := func() *bpSwapWatch {
 		reads := 0
 		return newBPSwapWatch(func() *float64 {
@@ -334,7 +357,7 @@ func TestBenchPeerSuite_voidedSessionGradesVoid(t *testing.T) {
 			return &v
 		}, func() (*float64, *float64) { return &zero, &zero }, map[string]string{})
 	}
-	// endSwap reads 0 MB of system swap at each cell's start and 500 MB at its end: the end-of-cell check voids.
+	// endSwap reads 0 MB of system swap at each cell's start and 500 MB at its end.
 	endSwap := func() func() map[string]any {
 		calls := 0
 		return func() map[string]any {
@@ -346,12 +369,18 @@ func TestBenchPeerSuite_voidedSessionGradesVoid(t *testing.T) {
 		}
 	}
 
-	// serverMem reads every server as one process with the given swap; hasSwap false is a machine that cannot read it.
-	serverMem := func(swapKB int64, hasSwap bool) func(string) bpMemSource {
+	// serverMem reads every server as one process holding swapKB of swap, -1 being a server it cannot read. The harness's own
+	// process always reads 0, so the preflight passes.
+	serverMem := func(swapKB int64) func(string) bpMemSource {
 		return func(string) bpMemSource {
-			return bpMemSource{HostKind: bpMemHostLinux, HasSwap: hasSwap,
-				Tree:     func(root int) []bpProc { return []bpProc{{PID: root, Name: "server"}} },
-				HostPeak: func(int) (int64, int64, bool) { return 1024, swapKB, true }}
+			return bpMemSource{HostKind: bpMemHostLinux, SwapKind: "test reading",
+				Tree: func(root int) []bpProc { return []bpProc{{PID: root, Name: "server"}} },
+				HostPeak: func(pid int) (int64, int64, bool) {
+					if pid == os.Getpid() {
+						return 1024, 0, true
+					}
+					return 1024, swapKB, true
+				}}
 		}
 	}
 
@@ -362,32 +391,26 @@ func TestBenchPeerSuite_voidedSessionGradesVoid(t *testing.T) {
 		wantVoid string
 		// peerFails replaces the peer's server with one that cannot start: its session writes no records of its own.
 		peerFails bool
-		// mem, when set, runs the case under process scope with this per-process reading; nil is system scope.
-		mem func(string) bpMemSource
+		mem       func(string) bpMemSource
 	}{
-		{"clean", cleanSwap, cleanMachine, "", false, nil},
-		{"swapDuringSession", growingSwap, cleanMachine, "swap grew +500.0 MB", false, nil},
-		{"endOfCellCheck", cleanSwap, endSwap(), "swap grew +500.0 MB", false, nil},
-		{"peerServerFails", cleanSwap, cleanMachine, "", true, nil},
-		{"processScopeSystemSwapDuringSession", growingSwap, cleanMachine, "", false, serverMem(0, true)},
-		{"processScopeSystemSwapAtEnd", cleanSwap, endSwap(), "", false, serverMem(0, true)},
-		{"processScopeServerSwapped", cleanSwap, cleanMachine, "server VmSwap grew to 12.0 MiB", false, serverMem(12<<10, true)},
-		{"processScopeServerSwapUnread", growingSwap, cleanMachine, "swap grew +500.0 MB", false, serverMem(0, false)},
+		{"clean", cleanSwap, cleanMachine, "", false, serverMem(0)},
+		{"peerServerFails", cleanSwap, cleanMachine, "", true, serverMem(0)},
+		{"systemSwapDuringSession", growingSwap, cleanMachine, "", false, serverMem(0)},
+		{"systemSwapAtEnd", cleanSwap, endSwap(), "", false, serverMem(0)},
+		{"serverSwapped", cleanSwap, cleanMachine, "the server swapped 12.0 MiB", false, serverMem(12 << 10)},
+		{"serverSwapUnread", cleanSwap, cleanMachine, "server swap unreadable (process ", false, serverMem(-1)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			cfg := bpFakeConfig(t, filepath.Join(dir, "fake.jsonl"), "BP_FAKE_PROMPT_TOKENS=128")
 			cfg.IdleGate = "load"
-			cfg.SwapScope = "system"
 			cfg.ContinueOnVoid = true
 			cfg.AllowNoIdentity = true
 			cfg.StopSettle = 0
 			cfg.Probes.Swap = tc.swap
 			cfg.Probes.Machine = tc.machine
-			if tc.mem != nil {
-				cfg.SwapScope, cfg.Probes.Mem = "process", tc.mem
-			}
+			cfg.Probes.Mem = tc.mem
 			if tc.peerFails {
 				cfg.Llamacpp = filepath.Join(dir, "no-such-llama-server")
 			}
@@ -431,7 +454,7 @@ func TestBenchPeerSuite_voidedSessionGradesVoid(t *testing.T) {
 				}
 				swapRec := bpgObj(bpgObj(r["counts"])["swap"])
 				sv, _ := swapRec["swap_void"].(string)
-				if tc.name == "processScopeSystemSwapDuringSession" && swapRec["swap_growth_mb"] != 500.0 {
+				if tc.name == "systemSwapDuringSession" && swapRec["swap_growth_mb"] != 500.0 {
 					t.Errorf("decode record %v/%v: swap_growth_mb %v, want the system growth kept as context", r["engine"], r["depth"], swapRec["swap_growth_mb"])
 				}
 				if tc.wantVoid == "" && sv != "" {

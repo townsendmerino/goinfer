@@ -466,9 +466,9 @@ func bpaRunArm(cfg *bpConfig, active *bpActiveProc, opts bpaOpts, clips []bpaCli
 	client := &http.Client{Timeout: 300 * time.Second}
 	res := bpaMeasureEndpoint(client, opts, engine, url, clips, block, tCell, mem)
 	res.Mem = mem.Finish()
-	res.Swap = swap.Stop()
-	if why := swap.VoidReason(); why != "" && res.Error == "" {
-		res.Error = why
+	var void string
+	if res.Swap, void = bpStopSwapWatch(swap, res.Mem); void != "" && res.Error == "" {
+		res.Error = void
 	}
 	return res
 }

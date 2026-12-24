@@ -144,7 +144,6 @@ type bpConfig struct {
 	BusyWindowS         float64
 	NGen                int
 	NComp               int
-	SwapScope           string
 	ContinueOnVoid      bool
 	EmbedModelPath      string
 	EmbedOllamaTag      string
@@ -188,17 +187,25 @@ type bpProbes struct {
 	GPUApps func() []string // the compute processes holding the GPU, one entry each
 }
 
-// swapWatch watches system swap over one cell. Under process scope it only records: bpApplyCellEndCheck decides from the
-// server's own swap, and falls back to the recorded system growth when that was not read.
-func (c *bpConfig) swapWatch() *bpSwapWatch {
-	var w *bpSwapWatch
-	if c.Probes.Swap != nil {
-		w = c.Probes.Swap()
-	} else {
-		w = newBPSwapWatch(nil, nil, nil)
+// bpSwapScope is the one scope a cell's swap verdict has: the measured server's own swap. -swap-scope and BENCH_SWAP_SCOPE
+// still take it, so a recorded command runs as written.
+const bpSwapScope = "process"
+
+func bpCheckSwapScope(name, v string) error {
+	switch v {
+	case bpSwapScope:
+		return nil
+	case "system":
+		return fmt.Errorf("%s: system swap never voids a cell, on any machine; only the measured server's own swap does (docs/measurements/noise-registry.md §8). Use process, the default", name)
 	}
-	w.contextOnly = c.SwapScope == "process"
-	return w
+	return fmt.Errorf("%s: %q is not process", name, v)
+}
+
+func (c *bpConfig) swapWatch() *bpSwapWatch {
+	if c.Probes.Swap != nil {
+		return c.Probes.Swap()
+	}
+	return newBPSwapWatch(nil, nil, nil)
 }
 
 func (c *bpConfig) memSource(backend string) bpMemSource {
@@ -385,9 +392,11 @@ func bpLoadConfig(outPath string) (*bpConfig, error) {
 	if idleGate != "load" && idleGate != "instant" {
 		return nil, fmt.Errorf("BENCH_IDLE_GATE: %q is not load|instant", idleGate)
 	}
-	swapScope := bpEnvOr("BENCH_SWAP_SCOPE", "system")
-	if swapScope != "system" && swapScope != "process" {
-		return nil, fmt.Errorf("BENCH_SWAP_SCOPE: %q is not system|process", swapScope)
+	if err := bpCheckSwapScope("BENCH_SWAP_SCOPE", bpEnvOr("BENCH_SWAP_SCOPE", bpSwapScope)); err != nil {
+		return nil, err
+	}
+	if bars := vrIgnoredBars(); bars != "" {
+		fmt.Fprintln(os.Stderr, "# "+bars)
 	}
 	swm := map[string]bool{}
 	for _, m := range strings.Split(os.Getenv("BENCH_STREAM_WEIGHTS"), ",") {
@@ -457,7 +466,6 @@ func bpLoadConfig(outPath string) (*bpConfig, error) {
 		BusyWindowS:         bpEnvFloat("BENCH_BUSY_WINDOW_S", 3),
 		NGen:                bpEnvInt("BENCH_NGEN", 64),
 		NComp:               bpEnvInt("BENCH_NCOMP", 0),
-		SwapScope:           swapScope,
 		ContinueOnVoid:      os.Getenv("BENCH_CONTINUE_ON_VOID") == "1",
 		EmbedModelPath:      eh(bpEnvOr("GOINFER_EMBED_MODEL", "~/models/coderankembed")),
 		EmbedOllamaTag:      bpEnvOr("BENCH_EMBED_OLLAMA_TAG", "nomic-embed-text"),

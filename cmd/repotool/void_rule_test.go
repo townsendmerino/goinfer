@@ -42,49 +42,65 @@ func TestVoidRule_StartSwapEndAndPeak(t *testing.T) {
 		t.Fatalf("critical pressure start: %q", why)
 	}
 
-	// Swap verdict & swap_void.
-	if why := vrSwapVerdict(fPtr(0), nil, nil, map[string]string{}); why != "" {
-		t.Fatalf("zero growth: %q", why)
+	// The server's own swap is the verdict: zero stands, any above it voids, and no reading voids.
+	zero := vrServerSwap{Kind: "test"}
+	if why := zero.Void(); why != "" {
+		t.Fatalf("zero swap: %q", why)
 	}
-	if why := vrSwapVerdict(fPtr(0.0039), nil, nil, map[string]string{}); !strings.Contains(why, "+0.0039 MB") {
-		t.Fatalf("tiny growth formatting: %q", why)
+	if why := (vrServerSwap{MiB: 0.0039, Kind: "test"}).Void(); why != "the server swapped 0.0039 MiB (test): void" {
+		t.Fatalf("a page of swap: %q", why)
 	}
-	if why := vrSwapVerdict(nil, nil, nil, map[string]string{}); why != "swap unreadable: void" {
+	if why := (vrServerSwap{Err: "gone"}).Void(); why != "server swap unreadable (gone): void" {
 		t.Fatalf("unreadable swap: %q", why)
 	}
-	if why := vrSwapVerdict(fPtr(50), fPtr(2.5), fPtr(0.1), map[string]string{"BENCH_SWAPIN_VOID_MB": "1"}); !strings.Contains(why, "swap-ins of 2.50 MB") {
-		t.Fatalf("swapin bar: %q", why)
+
+	// What the rest of the system did is context: swap growth, a spike freed before the end, swap I/O, memory stalls and
+	// critical pressure are all in the record and the line, and none is in the verdict.
+	start := map[string]any{"ncores": 8, "need_mb": 4000.0, "swap_mb": 100.0, "swapin_mb": 1.0, "swapout_mb": 2.0,
+		"psi_full_total_us": 5000.0, "cgroup_psi_full_total_us": 5000.0, "t_epoch": 1000.0}
+	busy := map[string]any{"load1": 1.0, "available_mb": 8000.0, "swap_mb": 100.0, "swapin_mb": 3.5, "swapout_mb": 7.0,
+		"psi_full_total_us": 25000.0, "cgroup_psi_full_total_us": 35000.0, "pressure_level": "critical"}
+	if why := vrEndVoid(start, busy, zero, map[string]string{}, nil, nil); why != "" {
+		t.Fatalf("a busy system voided a cell whose server swapped nothing: %q", why)
 	}
-	if why := vrSwapVerdict(fPtr(50), fPtr(0.1), fPtr(2.5), map[string]string{"BENCH_SWAPOUT_VOID_MB": "1"}); !strings.Contains(why, "swap-outs of 2.50 MB") {
-		t.Fatalf("swapout bar: %q", why)
+	rec, line, moved := vrSystemContext(start, busy, 112.5)
+	wantLine := "system swap (recorded, never a void): grew +12.5 MB, swap-ins +2.5 MB, swap-outs +5.0 MB, " +
+		"memory stalls +20.0 ms, cgroup memory stalls +30.0 ms, kernel memory pressure critical at the end"
+	if !moved || line != wantLine || rec["system_swap_growth_mb"] != 12.5 || rec["system_swapin_mb"] != 2.5 || rec["system_swapout_mb"] != 5.0 {
+		t.Fatalf("system context %v moved=%v\n got %q\nwant %q", rec, moved, line, wantLine)
+	}
+	if _, line, moved := vrSystemContext(start, start, nil); moved || !strings.Contains(line, "grew +0 MB") {
+		t.Fatalf("a still system: moved=%v %q", moved, line)
+	}
+	if rec, line, moved := vrSystemContext(map[string]any{}, busy, nil); !moved || rec["system_swap_growth_mb"] != nil || !strings.Contains(line, "grew unreadable") {
+		t.Fatalf("an unreadable system: moved=%v %v %q", moved, rec, line)
 	}
 
-	// Transient peak spike caught even when end swap returns to baseline.
-	start := map[string]any{"ncores": 8, "need_mb": 4000.0, "swap_mb": 100.0, "t_epoch": 1000.0}
-	end := map[string]any{"load1": 1.0, "available_mb": 8000.0, "swap_mb": 100.0}
-	if why := vrEndVoid(start, end, 112.5, true, map[string]string{}, nil, nil); !strings.Contains(why, "+12.5 MB") {
-		t.Fatalf("transient peak spike not caught: %q", why)
+	// The bars that used to be set on system swap are named and do nothing.
+	for _, k := range []string{"BENCH_SWAP_VOID_MB", "BENCH_SWAPIN_VOID_MB", "BENCH_SWAPOUT_VOID_MB"} {
+		t.Setenv(k, "")
 	}
-	if why := vrEndVoid(start, map[string]any{"load1": nil, "available_mb": 8000.0, "swap_mb": 100.0}, nil, false, map[string]string{}, nil, nil); !strings.Contains(why, "load average unreadable at the cell's end") {
+	if got := vrIgnoredBars(); got != "" {
+		t.Fatalf("no bar set: %q", got)
+	}
+	t.Setenv("BENCH_SWAPIN_VOID_MB", "1")
+	if got := vrIgnoredBars(); !strings.HasPrefix(got, "BENCH_SWAPIN_VOID_MB set and ignored") {
+		t.Fatalf("a bar set: %q", got)
+	}
+	if why := vrEndVoid(start, busy, zero, nil, nil, nil); why != "" {
+		t.Fatalf("a system swap-in bar still voids: %q", why)
+	}
+
+	// The readings a cell's end still needs.
+	if why := vrEndVoid(start, map[string]any{"load1": nil, "available_mb": 8000.0}, zero, map[string]string{}, nil, nil); !strings.Contains(why, "load average unreadable at the cell's end") {
 		t.Fatalf("end load unreadable: %q", why)
 	}
+	if why := vrEndVoid(start, map[string]any{"load1": 1.0, "available_mb": nil}, zero, map[string]string{}, nil, nil); !strings.Contains(why, "available memory unreadable at the cell's end") {
+		t.Fatalf("end available memory unreadable: %q", why)
+	}
 	said := ""
-	if why := vrEndVoid(start, map[string]any{"load1": 1.0, "available_mb": nil, "swap_mb": 100.0}, nil, false, map[string]string{}, bPtr(true), func(m string) { said = m }); why != "" || !strings.Contains(said, "BENCH_ALLOW_NO_FREE_MEM=1") {
+	if why := vrEndVoid(start, map[string]any{"load1": 1.0, "available_mb": nil}, zero, map[string]string{}, bPtr(true), func(m string) { said = m }); why != "" || !strings.Contains(said, "BENCH_ALLOW_NO_FREE_MEM=1") {
 		t.Fatalf("end allow unreadable mem: why=%q said=%q", why, said)
-	}
-	if why := vrEndVoid(start, map[string]any{"load1": 1.0, "available_mb": 8000.0, "swap_mb": 100.0, "pressure_level": "critical"}, nil, false, map[string]string{}, nil, nil); !strings.Contains(why, "critical") {
-		t.Fatalf("end critical pressure not voided: %q", why)
-	}
-	psiStart := map[string]any{"ncores": 8, "need_mb": 4000.0, "swap_mb": 100.0, "psi_full_total_us": 5000.0}
-	psiEnd := map[string]any{"load1": 1.0, "available_mb": 8000.0, "swap_mb": 100.0, "psi_full_total_us": 25000.0}
-	if why := vrEndVoid(psiStart, psiEnd, nil, false, map[string]string{}, nil, nil); !strings.Contains(why, "PSI full stall") {
-		t.Fatalf("end PSI full stall not voided: %q", why)
-	}
-
-	cgStart := map[string]any{"ncores": 8, "need_mb": 4000.0, "swap_mb": 100.0, "psi_full_total_us": 5000.0, "cgroup_psi_full_total_us": 5000.0}
-	cgEnd := map[string]any{"load1": 1.0, "available_mb": 8000.0, "swap_mb": 100.0, "psi_full_total_us": 5000.0, "cgroup_psi_full_total_us": 25000.0}
-	if why := vrEndVoid(cgStart, cgEnd, nil, false, map[string]string{}, nil, nil); !strings.Contains(why, "cgroup") {
-		t.Fatalf("end cgroup-local PSI full stall not voided: %q", why)
 	}
 
 	// peak_since & peak_file_is_final.
@@ -144,6 +160,40 @@ func TestVoidRule_StartSwapEndAndPeak(t *testing.T) {
 	var snapOut map[string]any
 	if err := json.Unmarshal(out.Bytes(), &snapOut); err != nil || snapOut["ncores"] == nil {
 		t.Fatalf("snapshot output invalid: %q", out.String())
+	}
+}
+
+// TestVRServerWatch follows a runner: the watcher starts with no server, or with the pid file an earlier cell left, then reads
+// the server once its pid appears, and keeps what it read when the server is stopped before it is.
+func TestVRServerWatch(t *testing.T) {
+	pidFile := filepath.Join(t.TempDir(), "server.pid")
+	swapKB := map[int]int64{} // the live processes
+	w := &vrServerWatch{pidFile: pidFile, src: bpMemSource{SwapKind: "test",
+		Tree:     func(root int) []bpProc { return []bpProc{{PID: root, Name: "server"}} },
+		HostPeak: func(pid int) (int64, int64, bool) { kb, ok := swapKB[pid]; return 1024, kb, ok },
+	}}
+	step := func(when, pid, wantErr string, wantMiB float64) {
+		t.Helper()
+		if pid != "" {
+			if err := os.WriteFile(pidFile, []byte(pid+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		w.Sample()
+		if got := w.Swap(); got.MiB != wantMiB || !strings.Contains(got.Err, wantErr) || (wantErr == "") != (got.Err == "") {
+			t.Errorf("%s: %+v, want %v MiB and an error naming %q", when, got, wantMiB, wantErr)
+		}
+	}
+	step("before the runner wrote a pid", "", "no server pid ever appeared in "+pidFile, 0)
+	step("an earlier cell's pid", "41", "process 41 was never read", 0)
+	swapKB[42] = 0
+	step("the server is up", "42", "", 0)
+	swapKB[42] = 2048
+	step("the server swapped", "", "", 2)
+	delete(swapKB, 42)
+	step("the server was stopped", "", "", 2)
+	if got := (&vrServerWatch{}).Swap(); !strings.Contains(got.Err, "--server-pid-file") {
+		t.Errorf("a watcher given no pid file: %+v, want an error naming the flag", got)
 	}
 }
 

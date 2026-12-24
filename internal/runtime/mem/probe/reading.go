@@ -22,11 +22,16 @@ type Reading struct {
 const PressureBuffer = 500 << 20
 
 // TaskVM is another process's memory as task_info(TASK_VM_INFO) reports it, in bytes. Compressed is its pages in the compressor, held
-// in memory or swapped to disk: macOS keeps no separate per-process disk-swap figure. PhysFootprintPeak is the largest
+// in memory or swapped to disk: macOS does not say how much of a process is on disk now. PhysFootprintPeak is the largest
 // PhysFootprint the process has had since it started, so one late read gives a run's peak; it is 0 where the kernel's reply
 // stops short of it.
+//
+// SwapIns is what the process has read back from disk swap since it started: XNU credits it a page each time the process takes
+// back a page whose segment had been written to disk, and never for a page that was only compressed. Pages swapped out and not
+// touched since are not in it. SwapInsKnown is false where the kernel's reply stops short of it.
 type TaskVM struct {
-	Resident, Internal, Compressed, CompressedPeak, PhysFootprint, PhysFootprintPeak int64
+	Resident, Internal, Compressed, CompressedPeak, PhysFootprint, PhysFootprintPeak, SwapIns int64
+	SwapInsKnown                                                                              bool
 }
 
 // ReadTask reads pid's TaskVM; ok is false where the platform has none or the query was refused.
