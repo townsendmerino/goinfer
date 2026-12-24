@@ -1954,9 +1954,12 @@ compositor holding 117 MiB of the card · both arms on their resident decode pat
 | decode 0.5B @2048 | 461.5 tok/s | 324.3 tok/s | **0.703** (0.701–0.705) |
 | decode 1.5B @2048 | 241.1 tok/s | 174.6 tok/s | **0.724** (0.720–0.724) |
 | decode 7B @2048 | 76.8 tok/s | 67.3 tok/s | **0.877** (0.875–0.880) |
-| TTFT 0.5B, 1,052-token prompt | 43.1 ms | 220.1 ms | **0.197** (0.194–0.198) |
-| TTFT 1.5B, 1,052-token prompt | 102.9 ms | 535.0 ms | **0.192** (0.192–0.194) |
-| TTFT 7B, 1,052-token prompt | 460.9 ms | 1,917.8 ms | **0.240** (0.240–0.241) |
+| TTFT 0.5B, 1,052-token prompt | 43.5 ms | 118.8 ms | **0.366** (0.362–0.371) |
+| TTFT 1.5B, 1,052-token prompt | 103.0 ms | 319.2 ms | **0.322** (0.321–0.323) |
+| TTFT 7B, 1,052-token prompt | 462.0 ms | 1,317.6 ms | **0.351** (0.350–0.351) |
+
+The TTFT rows are a second session, 2026-12-23 17:52–17:57 PST, on goinfer `7fa33e467` (both arms), after three changes to WebGPU's int4 prefill
+merged that day. Same machine, driver, harness, flags and lock; cells started at load under 1.0.
 
 **MacBook Pro M1 Pro (14-core GPU), 16 GB, 2026-12-23 09:18–10:35 PST** (WebGPU over Metal against goinfer's Metal backend). goinfer `0ee39f022`,
 aikit v2.4.0, macOS 26.7.3 · qwen2.5-coder 0.5B / 1.5B Q4_K_M GGUF from `~/models` on the internal SSD, `-quant int4` on both arms, ctx 4096,
@@ -1969,22 +1972,26 @@ AC. The 7B was not run on this machine.
 | decode 1.5B @128 | 129.9 tok/s | 36.7 tok/s | **0.283** (0.282–0.283) |
 | decode 0.5B @2048 | 193.9 tok/s | 54.8 tok/s | **0.283** (0.277–0.287) |
 | decode 1.5B @2048 | 109.2 tok/s | 34.4 tok/s | **0.315** (0.311–0.324) |
-| TTFT 0.5B, 1,052-token prompt | 255.5 ms | 1,299.6 ms | **0.197** (0.191–0.204) |
-| TTFT 1.5B, 1,052-token prompt | 875.5 ms | 3,911.9 ms | **0.224** (0.223–0.226) |
+| TTFT 0.5B, 1,052-token prompt | 244.2 ms | 699.2 ms | **0.351** (0.348–0.353) |
+| TTFT 1.5B, 1,052-token prompt | 823.9 ms | 2,185.4 ms | **0.378** (0.375–0.378) |
+
+The TTFT rows are a second session here too, 17:55–18:02 PST, on goinfer `7fa33e467` (both arms), on AC, cells started at load under 2.0.
 
 What the numbers say, and what they do not:
 - On the RTX card WebGPU decodes at 70 / 77 / 94% of CUDA's rate at depth 128 and 70 / 72 / 88% at depth 2048 (0.5B / 1.5B / 7B). From 128 to 2048 it
   loses 15 / 15 / 13% of its own rate, where CUDA loses 15 / 9 / 8%.
 - On the M1 Pro it decodes at 24 / 28% of Metal's rate at depth 128 and 28 / 31% at depth 2048 (0.5B / 1.5B). The 0.5B @128 cell is uneven: two pairs read
   0.28–0.29 and two read 0.20, for a reason not found.
-- The first token is the widest gap to CUDA: 4 to 5 times slower on a 1,052-token prompt at every size, and about as far behind Metal.
+- The first token is still the widest gap to CUDA: about 3 times slower on a 1,052-token prompt at every size. On the M1 Pro it is 2.6 to 2.9 times slower
+  than Metal's, a smaller gap than decode's.
 - These are not a measured speedup over November's fractions. Both arms moved between builds and sessions
   (`measurements/noise-registry.md`, TE3), and Metal's own rate rose.
 - The longest conversation that fits, from each server's banner: with its default f32 KV, WebGPU's cap is 16,384 positions; CUDA and Metal reach the models'
   32,768-position window. `--kv f16` and `--kv i8` raise WebGPU's cap to 32,768 and 65,536. On the 8 GB card the 7B plans 1 conversation on WebGPU
   where CUDA plans 4.
-- Not measured: this comparison on any other GPU. An Intel Iris Plus 645 (Mesa Vulkan) has only been timed against older WebGPU code
-  (`measurements/webgpu-attn-split-2026-12/README.md`); AMD and DX12 have not been run. No WebGPU-versus-peer comparison exists.
+- Not measured: this comparison on any other GPU. goinfer has no native GPU backend for Intel, so an Iris Plus 645 (Mesa 26.0.8, 16 GB shared) has only been
+  timed against older WebGPU code: a 1,052-token prefill of the 1.5B at int4 takes 14.5 s where it took 24.3 s, and 5.8 s against 9.0 s on the 0.5B
+  (in process, 6 of 6 pairs each, 2026-12-23; `measurements/webgpu-prefill-inorder-2026-12/README.md`). AMD and DX12 have not been run. No WebGPU-versus-peer comparison exists.
 
 ### B10 — decode-path decision matrix, re-measured (2026-09-02, goinfer `cd6895c2`)
 

@@ -24,6 +24,7 @@
 > | §B7 (deep context) + its control | superseded | §B7.1 |
 > | §B8's WebGPU column and footnote (38 / 41 / 63%) | **RETIRED** 2026-11-23 | `benchmarks.md` §B8.1 |
 > | §B8.1's November reading (WebGPU at 45 / 51 / 75% of goinfer's CUDA and 29 / 37% of its Metal at depth 128) | superseded 2026-12-23 | `benchmarks.md` §B8.1 |
+> | §B8.1's first-token rows of 2026-12-23 09:32–10:12 PST (WebGPU at 20 / 19 / 24% of CUDA's speed and 20 / 22% of Metal's) | superseded 2026-12-23 | `benchmarks.md` §B8.1 |
 > | §B9 (relocated README tables) | **STALE** — peer v0.32.6 on the pre-2026-08-25 stack | §B8 (greedy) and §B5.1 (sampled) |
 > | *moved 2026-09-05:* §A — the 2026-08-22 Mac decode table and diagnosis; the 2026-08-02 load re-measure and the v0.5.0-era decode rows; the v0.5.0 relative prefill speedups; the pre-2026-09-01 CPU-prefill record; the Mellum2 MoE-prefill and SigLIP rows | superseded (the first four and the SigLIP row, the last **re-measured 2026-09-08**) / **STALE**, never re-anchored (Mellum2 only) | `benchmarks.md` §A — the 2026-08-24 peer row, the cold-start table, the 2026-09-01 prefill re-anchor, the 2026-09-08 vision-tower re-measure |
 > | *moved 2026-09-05:* §B2 total-request-time crossover | computed from the retired pre-re-anchor prefill figure; not re-derived | nothing yet — `benchmarks.md` §B2 says so in place |
@@ -1469,6 +1470,22 @@ backend against its own native one: WebGPU runs at **38 / 41 / 63%** of goinfer'
 Moved here verbatim from `benchmarks.md` §B8.1 (measured 2026-11-20 and 2026-11-23, goinfer `018cbe74c`). The same cells were
 measured again on 2026-12-23 with newer servers: `benchmarks.md` §B8.1 and `measurements/webgpu-shares-2026-12/README.md`. Links in
 the block are as they stood.
+
+### B8.1's first-token rows, 2026-12-23 morning
+
+Superseded the same day by a session on newer servers, after three changes to WebGPU's int4 prefill. goinfer `0ee39f022`, both arms; machines, models and
+method as in `benchmarks.md` §B8.1. Raw: `measurements/webgpu-shares-2026-12/README.md`.
+
+| RTX 2070 SUPER, 8 GB | CUDA | WebGPU | WebGPU's share of CUDA's speed |
+|---|---|---|---|
+| TTFT 0.5B, 1,052-token prompt | 43.1 ms | 220.1 ms | **0.197** (0.194–0.198) |
+| TTFT 1.5B, 1,052-token prompt | 102.9 ms | 535.0 ms | **0.192** (0.192–0.194) |
+| TTFT 7B, 1,052-token prompt | 460.9 ms | 1,917.8 ms | **0.240** (0.240–0.241) |
+
+| M1 Pro, 16 GB | Metal | WebGPU | WebGPU's share of Metal's speed |
+|---|---|---|---|
+| TTFT 0.5B, 1,052-token prompt | 255.5 ms | 1,299.6 ms | **0.197** (0.191–0.204) |
+| TTFT 1.5B, 1,052-token prompt | 875.5 ms | 3,911.9 ms | **0.224** (0.223–0.226) |
 
 ### B8.1 — goinfer's WebGPU against its own native backends (WG0, 2026-11-20/23)
 

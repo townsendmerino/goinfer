@@ -1,0 +1,1826 @@
+[
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "cuda",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.319,
+  "ttft_ms_all": [
+   43.64,
+   43.22,
+   42.65,
+   44.13,
+   44.47,
+   42.29
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 43.43,
+  "decode_path": "cuda-resident (int4)",
+  "model": "0.5B",
+  "block": 0,
+  "arm": "cuda",
+  "backend": "cuda",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "0.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:52:34",
+    "t_epoch": 1798077154.4360976,
+    "load1": 0.7421875,
+    "ncores": 32,
+    "available_mb": 59051,
+    "reclaimable_mb": 59030,
+    "swap_mb": 5443.7109375,
+    "swapin_mb": 22877.953125,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 491.400064
+   },
+   "end": {
+    "t": "2026-12-23 17:52:40",
+    "t_epoch": 1798077160.5329769,
+    "load1": 0.76318359375,
+    "ncores": 32,
+    "available_mb": 58973,
+    "reclaimable_mb": 58964,
+    "swap_mb": 5443.7109375,
+    "swapin_mb": 22877.953125,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.7109375,
+    "peak_mb": 5443.7109375,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077160.5327904
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.114,
+  "ttft_ms_all": [
+   119.98,
+   119.68,
+   120.24,
+   120.06,
+   108.96,
+   109.42
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 119.83,
+  "decode_path": "webgpu:vulkan-resident (int4)",
+  "model": "0.5B",
+  "block": 0,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "0.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:52:40",
+    "t_epoch": 1798077160.621108,
+    "load1": 0.76318359375,
+    "ncores": 32,
+    "available_mb": 59000,
+    "reclaimable_mb": 59006,
+    "swap_mb": 5443.7109375,
+    "swapin_mb": 22877.953125,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 491.400064
+   },
+   "end": {
+    "t": "2026-12-23 17:52:46",
+    "t_epoch": 1798077166.8086812,
+    "load1": 0.70166015625,
+    "ncores": 32,
+    "available_mb": 58998,
+    "reclaimable_mb": 58975,
+    "swap_mb": 5443.671875,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.7109375,
+    "peak_mb": 5443.7109375,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077166.8085372
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.114,
+  "ttft_ms_all": [
+   118.22,
+   119.84,
+   120.2,
+   119.69,
+   109.08,
+   108.67
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 118.96,
+  "decode_path": "webgpu:vulkan-resident (int4)",
+  "model": "0.5B",
+  "block": 1,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "0.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:52:46",
+    "t_epoch": 1798077166.8968754,
+    "load1": 0.70166015625,
+    "ncores": 32,
+    "available_mb": 58981,
+    "reclaimable_mb": 58987,
+    "swap_mb": 5443.671875,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 491.400064
+   },
+   "end": {
+    "t": "2026-12-23 17:52:53",
+    "t_epoch": 1798077173.0227485,
+    "load1": 0.66748046875,
+    "ncores": 32,
+    "available_mb": 58968,
+    "reclaimable_mb": 58984,
+    "swap_mb": 5443.671875,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.671875,
+    "peak_mb": 5443.671875,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077173.0225554
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "cuda",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.327,
+  "ttft_ms_all": [
+   43.76,
+   44.02,
+   43.05,
+   43.5,
+   43.32,
+   42.25
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 43.41,
+  "decode_path": "cuda-resident (int4)",
+  "model": "0.5B",
+  "block": 1,
+  "arm": "cuda",
+  "backend": "cuda",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "0.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:52:53",
+    "t_epoch": 1798077173.1124568,
+    "load1": 0.66748046875,
+    "ncores": 32,
+    "available_mb": 59010,
+    "reclaimable_mb": 59021,
+    "swap_mb": 5443.671875,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 491.400064
+   },
+   "end": {
+    "t": "2026-12-23 17:52:59",
+    "t_epoch": 1798077179.057533,
+    "load1": 0.61376953125,
+    "ncores": 32,
+    "available_mb": 58953,
+    "reclaimable_mb": 58951,
+    "swap_mb": 5443.671875,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.671875,
+    "peak_mb": 5443.671875,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077179.0573375
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "cuda",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.345,
+  "ttft_ms_all": [
+   44.05,
+   44.27,
+   42.52,
+   44.46,
+   43.69,
+   42.47
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 43.87,
+  "decode_path": "cuda-resident (int4)",
+  "model": "0.5B",
+  "block": 2,
+  "arm": "cuda",
+  "backend": "cuda",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "0.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:52:59",
+    "t_epoch": 1798077179.1474407,
+    "load1": 0.61376953125,
+    "ncores": 32,
+    "available_mb": 58997,
+    "reclaimable_mb": 59007,
+    "swap_mb": 5443.671875,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 491.400064
+   },
+   "end": {
+    "t": "2026-12-23 17:53:05",
+    "t_epoch": 1798077185.0925832,
+    "load1": 0.64501953125,
+    "ncores": 32,
+    "available_mb": 59000,
+    "reclaimable_mb": 59016,
+    "swap_mb": 5443.671875,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.671875,
+    "peak_mb": 5443.671875,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077185.0923896
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.11,
+  "ttft_ms_all": [
+   119.18,
+   118.92,
+   117.55,
+   120.96,
+   109.42,
+   107.57
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 118.23,
+  "decode_path": "webgpu:vulkan-resident (int4)",
+  "model": "0.5B",
+  "block": 2,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "0.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:53:05",
+    "t_epoch": 1798077185.17941,
+    "load1": 0.64501953125,
+    "ncores": 32,
+    "available_mb": 59020,
+    "reclaimable_mb": 59023,
+    "swap_mb": 5443.671875,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 491.400064
+   },
+   "end": {
+    "t": "2026-12-23 17:53:11",
+    "t_epoch": 1798077191.294333,
+    "load1": 0.59326171875,
+    "ncores": 32,
+    "available_mb": 59041,
+    "reclaimable_mb": 59046,
+    "swap_mb": 5443.66796875,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.671875,
+    "peak_mb": 5443.671875,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077191.294047
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.11,
+  "ttft_ms_all": [
+   119.47,
+   119.54,
+   117.73,
+   120.02,
+   109.28,
+   108.01
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 118.6,
+  "decode_path": "webgpu:vulkan-resident (int4)",
+  "model": "0.5B",
+  "block": 3,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "0.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:53:11",
+    "t_epoch": 1798077191.3841188,
+    "load1": 0.59326171875,
+    "ncores": 32,
+    "available_mb": 59034,
+    "reclaimable_mb": 59019,
+    "swap_mb": 5443.66796875,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 491.400064
+   },
+   "end": {
+    "t": "2026-12-23 17:53:17",
+    "t_epoch": 1798077197.4839065,
+    "load1": 0.6259765625,
+    "ncores": 32,
+    "available_mb": 59020,
+    "reclaimable_mb": 59031,
+    "swap_mb": 5443.66796875,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.66796875,
+    "peak_mb": 5443.66796875,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077197.4837127
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "cuda",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.333,
+  "ttft_ms_all": [
+   44.2,
+   44.04,
+   42.63,
+   43.73,
+   42.46,
+   43.28
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 43.51,
+  "decode_path": "cuda-resident (int4)",
+  "model": "0.5B",
+  "block": 3,
+  "arm": "cuda",
+  "backend": "cuda",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "0.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:53:17",
+    "t_epoch": 1798077197.574579,
+    "load1": 0.6259765625,
+    "ncores": 32,
+    "available_mb": 59040,
+    "reclaimable_mb": 59013,
+    "swap_mb": 5443.66796875,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 491.400064
+   },
+   "end": {
+    "t": "2026-12-23 17:53:23",
+    "t_epoch": 1798077203.5154755,
+    "load1": 0.603515625,
+    "ncores": 32,
+    "available_mb": 58994,
+    "reclaimable_mb": 58987,
+    "swap_mb": 5443.66796875,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.66796875,
+    "peak_mb": 5443.66796875,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077203.5153086
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "cuda",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.156,
+  "ttft_ms_all": [
+   102.09,
+   103.15,
+   103.02,
+   102.07,
+   103.34,
+   103.47
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 103.08,
+  "decode_path": "cuda-resident (int4)",
+  "model": "1.5B",
+  "block": 0,
+  "arm": "cuda",
+  "backend": "cuda",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:53:23",
+    "t_epoch": 1798077203.603847,
+    "load1": 0.603515625,
+    "ncores": 32,
+    "available_mb": 58989,
+    "reclaimable_mb": 58974,
+    "swap_mb": 5443.66796875,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 1117.320768
+   },
+   "end": {
+    "t": "2026-12-23 17:53:31",
+    "t_epoch": 1798077211.4856386,
+    "load1": 0.8759765625,
+    "ncores": 32,
+    "available_mb": 58992,
+    "reclaimable_mb": 58989,
+    "swap_mb": 5443.66796875,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.66796875,
+    "peak_mb": 5443.66796875,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077211.4854562
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.059,
+  "ttft_ms_all": [
+   319.94,
+   318.44,
+   321.78,
+   323.94,
+   303.06,
+   303.95
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 319.19,
+  "decode_path": "webgpu:vulkan-resident (int4)",
+  "model": "1.5B",
+  "block": 0,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:53:31",
+    "t_epoch": 1798077211.5765448,
+    "load1": 0.8759765625,
+    "ncores": 32,
+    "available_mb": 59012,
+    "reclaimable_mb": 59018,
+    "swap_mb": 5443.66796875,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 1117.320768
+   },
+   "end": {
+    "t": "2026-12-23 17:53:40",
+    "t_epoch": 1798077220.6166456,
+    "load1": 0.96923828125,
+    "ncores": 32,
+    "available_mb": 58998,
+    "reclaimable_mb": 59015,
+    "swap_mb": 5443.59765625,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.66796875,
+    "peak_mb": 5443.66796875,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077220.6164482
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.063,
+  "ttft_ms_all": [
+   318.05,
+   320.03,
+   320.21,
+   323.42,
+   303.66,
+   302.6
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 319.04,
+  "decode_path": "webgpu:vulkan-resident (int4)",
+  "model": "1.5B",
+  "block": 1,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:53:40",
+    "t_epoch": 1798077220.7044282,
+    "load1": 0.96923828125,
+    "ncores": 32,
+    "available_mb": 59018,
+    "reclaimable_mb": 59026,
+    "swap_mb": 5443.59765625,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 1117.320768
+   },
+   "end": {
+    "t": "2026-12-23 17:53:49",
+    "t_epoch": 1798077229.5995867,
+    "load1": 0.89404296875,
+    "ncores": 32,
+    "available_mb": 59014,
+    "reclaimable_mb": 59040,
+    "swap_mb": 5443.59375,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.59765625,
+    "peak_mb": 5443.59765625,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077229.5994382
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "cuda",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.156,
+  "ttft_ms_all": [
+   102.9,
+   103.51,
+   103.21,
+   102.24,
+   103.51,
+   102.74
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 103.05,
+  "decode_path": "cuda-resident (int4)",
+  "model": "1.5B",
+  "block": 1,
+  "arm": "cuda",
+  "backend": "cuda",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:53:49",
+    "t_epoch": 1798077229.68872,
+    "load1": 0.89404296875,
+    "ncores": 32,
+    "available_mb": 59014,
+    "reclaimable_mb": 59021,
+    "swap_mb": 5443.59375,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 1117.320768
+   },
+   "end": {
+    "t": "2026-12-23 17:53:57",
+    "t_epoch": 1798077237.5809927,
+    "load1": 1.06298828125,
+    "ncores": 32,
+    "available_mb": 59027,
+    "reclaimable_mb": 59041,
+    "swap_mb": 5443.59375,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.59375,
+    "peak_mb": 5443.59375,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077237.5808132
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "cuda",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.151,
+  "ttft_ms_all": [
+   101.99,
+   103.27,
+   103.11,
+   101.51,
+   103.59,
+   102.77
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 102.94,
+  "decode_path": "cuda-resident (int4)",
+  "model": "1.5B",
+  "block": 2,
+  "arm": "cuda",
+  "backend": "cuda",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:54:12",
+    "t_epoch": 1798077252.6698349,
+    "load1": 0.82666015625,
+    "ncores": 32,
+    "available_mb": 59064,
+    "reclaimable_mb": 59068,
+    "swap_mb": 5443.51171875,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 1117.320768
+   },
+   "end": {
+    "t": "2026-12-23 17:54:20",
+    "t_epoch": 1798077260.5262105,
+    "load1": 0.85400390625,
+    "ncores": 32,
+    "available_mb": 59035,
+    "reclaimable_mb": 59032,
+    "swap_mb": 5443.51171875,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.51171875,
+    "peak_mb": 5443.51171875,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077260.5260336
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.058,
+  "ttft_ms_all": [
+   320.19,
+   321.88,
+   320.6,
+   323.38,
+   304.11,
+   302.67
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 320.39,
+  "decode_path": "webgpu:vulkan-resident (int4)",
+  "model": "1.5B",
+  "block": 2,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:54:20",
+    "t_epoch": 1798077260.6158385,
+    "load1": 0.85400390625,
+    "ncores": 32,
+    "available_mb": 59040,
+    "reclaimable_mb": 59022,
+    "swap_mb": 5443.51171875,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 1117.320768
+   },
+   "end": {
+    "t": "2026-12-23 17:54:29",
+    "t_epoch": 1798077269.542196,
+    "load1": 0.79638671875,
+    "ncores": 32,
+    "available_mb": 59051,
+    "reclaimable_mb": 59051,
+    "swap_mb": 5443.5078125,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.51171875,
+    "peak_mb": 5443.51171875,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077269.541944
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.062,
+  "ttft_ms_all": [
+   317.86,
+   320.48,
+   321.1,
+   324.18,
+   303.21,
+   304.14
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 319.17,
+  "decode_path": "webgpu:vulkan-resident (int4)",
+  "model": "1.5B",
+  "block": 3,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:54:29",
+    "t_epoch": 1798077269.6322424,
+    "load1": 0.79638671875,
+    "ncores": 32,
+    "available_mb": 59050,
+    "reclaimable_mb": 59045,
+    "swap_mb": 5443.5078125,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 1117.320768
+   },
+   "end": {
+    "t": "2026-12-23 17:54:38",
+    "t_epoch": 1798077278.5258937,
+    "load1": 0.67333984375,
+    "ncores": 32,
+    "available_mb": 59034,
+    "reclaimable_mb": 59059,
+    "swap_mb": 5443.5078125,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.5078125,
+    "peak_mb": 5443.5078125,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077278.525703
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "cuda",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.161,
+  "ttft_ms_all": [
+   101.99,
+   103.47,
+   102.56,
+   101.85,
+   103.83,
+   102.64
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 102.6,
+  "decode_path": "cuda-resident (int4)",
+  "model": "1.5B",
+  "block": 3,
+  "arm": "cuda",
+  "backend": "cuda",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:54:38",
+    "t_epoch": 1798077278.6116233,
+    "load1": 0.67333984375,
+    "ncores": 32,
+    "available_mb": 59049,
+    "reclaimable_mb": 59058,
+    "swap_mb": 5443.5078125,
+    "swapin_mb": 22877.95703125,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 1117.320768
+   },
+   "end": {
+    "t": "2026-12-23 17:54:46",
+    "t_epoch": 1798077286.4990432,
+    "load1": 0.619140625,
+    "ncores": 32,
+    "available_mb": 59014,
+    "reclaimable_mb": 59015,
+    "swap_mb": 5443.4765625,
+    "swapin_mb": 22877.9609375,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.5078125,
+    "peak_mb": 5443.5078125,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077286.4988418
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-7b-instruct-q4_k_m.gguf",
+   "-backend",
+   "cuda",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.083,
+  "ttft_ms_all": [
+   461.77,
+   463.12,
+   460.88,
+   462.38,
+   460.25,
+   461.87
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 461.82,
+  "decode_path": "cuda-resident (int4)",
+  "model": "7B",
+  "block": 0,
+  "arm": "cuda",
+  "backend": "cuda",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:54:46",
+    "t_epoch": 1798077286.5875762,
+    "load1": 0.619140625,
+    "ncores": 32,
+    "available_mb": 59032,
+    "reclaimable_mb": 59028,
+    "swap_mb": 5443.4765625,
+    "swapin_mb": 22877.9609375,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 4683.07424
+   },
+   "end": {
+    "t": "2026-12-23 17:55:00",
+    "t_epoch": 1798077300.2804487,
+    "load1": 0.90771484375,
+    "ncores": 32,
+    "available_mb": 59024,
+    "reclaimable_mb": 59023,
+    "swap_mb": 5443.4765625,
+    "swapin_mb": 22877.9609375,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.4765625,
+    "peak_mb": 5443.4765625,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077300.2802615
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-7b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.028,
+  "ttft_ms_all": [
+   1365.45,
+   1316.67,
+   1315.16,
+   1551.84,
+   1281.4,
+   1278.27
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 1315.92,
+  "decode_path": "webgpu:vulkan-resident (int4)",
+  "model": "7B",
+  "block": 0,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:55:00",
+    "t_epoch": 1798077300.367111,
+    "load1": 0.90771484375,
+    "ncores": 32,
+    "available_mb": 59022,
+    "reclaimable_mb": 59026,
+    "swap_mb": 5443.4765625,
+    "swapin_mb": 22877.9609375,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 4683.07424
+   },
+   "end": {
+    "t": "2026-12-23 17:55:23",
+    "t_epoch": 1798077323.6923144,
+    "load1": 0.876953125,
+    "ncores": 32,
+    "available_mb": 59049,
+    "reclaimable_mb": 59042,
+    "swap_mb": 5443.47265625,
+    "swapin_mb": 22877.9609375,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.4765625,
+    "peak_mb": 5443.4765625,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077323.6921248
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-7b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.027,
+  "ttft_ms_all": [
+   1385.09,
+   1317.11,
+   1317.46,
+   1320.42,
+   1276.0,
+   1276.52
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 1317.29,
+  "decode_path": "webgpu:vulkan-resident (int4)",
+  "model": "7B",
+  "block": 1,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:55:23",
+    "t_epoch": 1798077323.7818766,
+    "load1": 0.876953125,
+    "ncores": 32,
+    "available_mb": 59045,
+    "reclaimable_mb": 59036,
+    "swap_mb": 5443.47265625,
+    "swapin_mb": 22877.9609375,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 4683.07424
+   },
+   "end": {
+    "t": "2026-12-23 17:55:47",
+    "t_epoch": 1798077347.3944387,
+    "load1": 0.91259765625,
+    "ncores": 32,
+    "available_mb": 59069,
+    "reclaimable_mb": 59060,
+    "swap_mb": 5443.4296875,
+    "swapin_mb": 22877.9609375,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.47265625,
+    "peak_mb": 5443.47265625,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077347.3942447
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-7b-instruct-q4_k_m.gguf",
+   "-backend",
+   "cuda",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.08,
+  "ttft_ms_all": [
+   460.45,
+   462.84,
+   461.78,
+   462.43,
+   461.32,
+   462.79
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 462.1,
+  "decode_path": "cuda-resident (int4)",
+  "model": "7B",
+  "block": 1,
+  "arm": "cuda",
+  "backend": "cuda",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:55:47",
+    "t_epoch": 1798077347.4823248,
+    "load1": 0.91259765625,
+    "ncores": 32,
+    "available_mb": 59077,
+    "reclaimable_mb": 59054,
+    "swap_mb": 5443.4296875,
+    "swapin_mb": 22877.9609375,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 4683.07424
+   },
+   "end": {
+    "t": "2026-12-23 17:56:01",
+    "t_epoch": 1798077361.1233635,
+    "load1": 1.1533203125,
+    "ncores": 32,
+    "available_mb": 59026,
+    "reclaimable_mb": 59032,
+    "swap_mb": 5442.25390625,
+    "swapin_mb": 22878.04296875,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5443.4296875,
+    "peak_mb": 5443.4296875,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077361.123147
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-7b-instruct-q4_k_m.gguf",
+   "-backend",
+   "cuda",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.081,
+  "ttft_ms_all": [
+   461.75,
+   462.69,
+   460.46,
+   463.2,
+   459.89,
+   462.1
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 461.93,
+  "decode_path": "cuda-resident (int4)",
+  "model": "7B",
+  "block": 2,
+  "arm": "cuda",
+  "backend": "cuda",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:56:16",
+    "t_epoch": 1798077376.213491,
+    "load1": 0.8974609375,
+    "ncores": 32,
+    "available_mb": 59062,
+    "reclaimable_mb": 59064,
+    "swap_mb": 5442.18359375,
+    "swapin_mb": 22878.04296875,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 4683.07424
+   },
+   "end": {
+    "t": "2026-12-23 17:56:29",
+    "t_epoch": 1798077389.8602068,
+    "load1": 0.84033203125,
+    "ncores": 32,
+    "available_mb": 59014,
+    "reclaimable_mb": 59005,
+    "swap_mb": 5442.1796875,
+    "swapin_mb": 22878.04296875,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5442.18359375,
+    "peak_mb": 5442.18359375,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077389.8599582
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-7b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.027,
+  "ttft_ms_all": [
+   1381.96,
+   1318.77,
+   1316.87,
+   1319.27,
+   1274.98,
+   1276.2
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 1317.82,
+  "decode_path": "webgpu:vulkan-resident (int4)",
+  "model": "7B",
+  "block": 2,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:56:29",
+    "t_epoch": 1798077389.94883,
+    "load1": 0.84033203125,
+    "ncores": 32,
+    "available_mb": 59028,
+    "reclaimable_mb": 59021,
+    "swap_mb": 5442.1796875,
+    "swapin_mb": 22878.04296875,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 4683.07424
+   },
+   "end": {
+    "t": "2026-12-23 17:56:53",
+    "t_epoch": 1798077413.2295363,
+    "load1": 0.8037109375,
+    "ncores": 32,
+    "available_mb": 59070,
+    "reclaimable_mb": 59072,
+    "swap_mb": 5442.12109375,
+    "swapin_mb": 22878.046875,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5442.1796875,
+    "peak_mb": 5442.1796875,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077413.2293398
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-7b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.027,
+  "ttft_ms_all": [
+   1385.48,
+   1317.37,
+   1319.05,
+   1320.28,
+   1274.41,
+   1275.84
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 1318.21,
+  "decode_path": "webgpu:vulkan-resident (int4)",
+  "model": "7B",
+  "block": 3,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:56:53",
+    "t_epoch": 1798077413.3165364,
+    "load1": 0.8037109375,
+    "ncores": 32,
+    "available_mb": 59051,
+    "reclaimable_mb": 59042,
+    "swap_mb": 5442.12109375,
+    "swapin_mb": 22878.046875,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 4683.07424
+   },
+   "end": {
+    "t": "2026-12-23 17:57:16",
+    "t_epoch": 1798077436.5933065,
+    "load1": 0.64306640625,
+    "ncores": 32,
+    "available_mb": 59054,
+    "reclaimable_mb": 59044,
+    "swap_mb": 5442.0703125,
+    "swapin_mb": 22878.05078125,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5442.12109375,
+    "peak_mb": 5442.12109375,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077436.593119
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+   "-model",
+   "bench=/home/francis/models/qwen2.5-7b-instruct-q4_k_m.gguf",
+   "-backend",
+   "cuda",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.081,
+  "ttft_ms_all": [
+   460.85,
+   463.89,
+   460.58,
+   462.88,
+   463.01,
+   462.43
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 462.65,
+  "decode_path": "cuda-resident (int4)",
+  "model": "7B",
+  "block": 3,
+  "arm": "cuda",
+  "backend": "cuda",
+  "binary": "/home/francis/goinfer-bench/webgpu-shares-2026-12/prefill/bin/serve-cuda-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:57:16",
+    "t_epoch": 1798077436.6819928,
+    "load1": 0.64306640625,
+    "ncores": 32,
+    "available_mb": 59034,
+    "reclaimable_mb": 59037,
+    "swap_mb": 5442.0703125,
+    "swapin_mb": 22878.05078125,
+    "swapout_mb": 55012.60546875,
+    "need_mb": 4683.07424
+   },
+   "end": {
+    "t": "2026-12-23 17:57:30",
+    "t_epoch": 1798077450.3849418,
+    "load1": 0.72265625,
+    "ncores": 32,
+    "available_mb": 59020,
+    "reclaimable_mb": 59001,
+    "swap_mb": 5442.0703125,
+    "swapin_mb": 22878.05078125,
+    "swapout_mb": 55012.60546875
+   },
+   "swap": {
+    "base_mb": 5442.0703125,
+    "peak_mb": 5442.0703125,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077450.3847435
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ }
+]

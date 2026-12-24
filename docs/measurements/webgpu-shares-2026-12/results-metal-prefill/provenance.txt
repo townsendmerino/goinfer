@@ -1,0 +1,11 @@
+started   2026-12-23 17:51:36 PST
+servers   goinfer 7fa33e467
+sha256    e6543bc204bbf5d38209962a0876fc4b4cf795707a40e6774fe11779505d07b9  serve-metal-7fa33e467
+sha256    079e1ce31205d822edb5931a8d8e73e9be241b6f2c2a0852caf02ae69292b6ad  serve-webgpu-7fa33e467
+harness   goinfer 018cbe74c, clean
+machine   Darwin 25.6.0 arm64, macOS 26.7.3
+gpu       Apple M1 Pro; 14; 
+thermal   Note: No thermal warning level has been recorded;Note: No performance warning level has been recorded;Note: No CPU power status has been recorded;
+steps     ttft
+state     load 5.36 2.81 2.05 free 83% swap 761.88 MB power AC Power
+finished  2026-12-23 18:02:57 PST rc=0 load 1.18 1.88 2.00 free 80% swap 721.88 MB power AC Power

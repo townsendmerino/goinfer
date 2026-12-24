@@ -1,0 +1,1218 @@
+[
+ {
+  "argv": [
+   "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-metal-7fa33e467",
+   "-model",
+   "bench=/Users/francistownsend-merino/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "metal",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.082,
+  "ttft_ms_all": [
+   262.62,
+   262.35,
+   243.95,
+   243.48,
+   244.02,
+   244.04
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 244.03,
+  "decode_path": "metal-resident (int4)",
+  "model": "0.5B",
+  "block": 0,
+  "arm": "metal",
+  "backend": "metal",
+  "binary": "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-metal-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "0.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:55:03",
+    "t_epoch": 1798077303.2665758,
+    "load1": 1.8466796875,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8200,
+    "swap_mb": 737.88,
+    "swapin_mb": 40198.703125,
+    "swapout_mb": 87607.1875,
+    "need_mb": 491.400064
+   },
+   "end": {
+    "t": "2026-12-23 17:55:13",
+    "t_epoch": 1798077313.437284,
+    "load1": 1.71630859375,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8186,
+    "swap_mb": 737.88,
+    "swapin_mb": 40198.765625,
+    "swapout_mb": 87607.1875
+   },
+   "swap": {
+    "base_mb": 737.88,
+    "peak_mb": 737.88,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077313.418082
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/Users/francistownsend-merino/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.088,
+  "ttft_ms_all": [
+   699.23,
+   709.92,
+   703.83,
+   698.0,
+   642.9,
+   642.58
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 698.61,
+  "decode_path": "webgpu:metal-resident (int4)",
+  "model": "0.5B",
+  "block": 0,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "0.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:55:13",
+    "t_epoch": 1798077313.598224,
+    "load1": 1.71630859375,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8187,
+    "swap_mb": 737.88,
+    "swapin_mb": 40198.765625,
+    "swapout_mb": 87607.1875,
+    "need_mb": 491.400064
+   },
+   "end": {
+    "t": "2026-12-23 17:55:30",
+    "t_epoch": 1798077330.5224378,
+    "load1": 1.69873046875,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8166,
+    "swap_mb": 737.88,
+    "swapin_mb": 40198.953125,
+    "swapout_mb": 87607.1875
+   },
+   "swap": {
+    "base_mb": 737.88,
+    "peak_mb": 737.88,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077330.498286
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/Users/francistownsend-merino/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.089,
+  "ttft_ms_all": [
+   694.08,
+   697.73,
+   692.4,
+   695.55,
+   632.9,
+   631.8
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 693.24,
+  "decode_path": "webgpu:metal-resident (int4)",
+  "model": "0.5B",
+  "block": 1,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "0.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:55:30",
+    "t_epoch": 1798077330.700706,
+    "load1": 1.69873046875,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8164,
+    "swap_mb": 737.88,
+    "swapin_mb": 40198.953125,
+    "swapout_mb": 87607.1875,
+    "need_mb": 491.400064
+   },
+   "end": {
+    "t": "2026-12-23 17:55:46",
+    "t_epoch": 1798077346.6713212,
+    "load1": 1.6845703125,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8068,
+    "swap_mb": 737.88,
+    "swapin_mb": 40199.015625,
+    "swapout_mb": 87607.1875
+   },
+   "swap": {
+    "base_mb": 737.88,
+    "peak_mb": 737.88,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077346.6521869
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-metal-7fa33e467",
+   "-model",
+   "bench=/Users/francistownsend-merino/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "metal",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.08,
+  "ttft_ms_all": [
+   261.16,
+   262.95,
+   242.35,
+   244.39,
+   242.2,
+   244.51
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 244.45,
+  "decode_path": "metal-resident (int4)",
+  "model": "0.5B",
+  "block": 1,
+  "arm": "metal",
+  "backend": "metal",
+  "binary": "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-metal-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "0.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:55:46",
+    "t_epoch": 1798077346.83611,
+    "load1": 1.6845703125,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8069,
+    "swap_mb": 737.88,
+    "swapin_mb": 40199.015625,
+    "swapout_mb": 87607.1875,
+    "need_mb": 491.400064
+   },
+   "end": {
+    "t": "2026-12-23 17:55:53",
+    "t_epoch": 1798077353.8811038,
+    "load1": 1.72607421875,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8093,
+    "swap_mb": 737.88,
+    "swapin_mb": 40199.078125,
+    "swapout_mb": 87607.1875
+   },
+   "swap": {
+    "base_mb": 737.88,
+    "peak_mb": 737.88,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077353.86241
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-metal-7fa33e467",
+   "-model",
+   "bench=/Users/francistownsend-merino/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "metal",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.077,
+  "ttft_ms_all": [
+   261.24,
+   262.12,
+   243.67,
+   242.8,
+   243.02,
+   243.87
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 243.77,
+  "decode_path": "metal-resident (int4)",
+  "model": "0.5B",
+  "block": 2,
+  "arm": "metal",
+  "backend": "metal",
+  "binary": "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-metal-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "0.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:55:54",
+    "t_epoch": 1798077354.0452359,
+    "load1": 1.72607421875,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8087,
+    "swap_mb": 737.88,
+    "swapin_mb": 40199.078125,
+    "swapout_mb": 87607.1875,
+    "need_mb": 491.400064
+   },
+   "end": {
+    "t": "2026-12-23 17:56:00",
+    "t_epoch": 1798077360.5701382,
+    "load1": 1.66748046875,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8147,
+    "swap_mb": 737.88,
+    "swapin_mb": 40199.078125,
+    "swapout_mb": 87607.1875
+   },
+   "swap": {
+    "base_mb": 737.88,
+    "peak_mb": 737.88,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077360.548387
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/Users/francistownsend-merino/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.085,
+  "ttft_ms_all": [
+   708.61,
+   700.4,
+   699.24,
+   702.07,
+   640.6,
+   640.83
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 699.82,
+  "decode_path": "webgpu:metal-resident (int4)",
+  "model": "0.5B",
+  "block": 2,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "0.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:56:00",
+    "t_epoch": 1798077360.7435951,
+    "load1": 1.66748046875,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8146,
+    "swap_mb": 737.88,
+    "swapin_mb": 40199.078125,
+    "swapout_mb": 87607.1875,
+    "need_mb": 491.400064
+   },
+   "end": {
+    "t": "2026-12-23 17:56:17",
+    "t_epoch": 1798077377.55716,
+    "load1": 2.6337890625,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8142,
+    "swap_mb": 737.88,
+    "swapin_mb": 40199.265625,
+    "swapout_mb": 87607.1875
+   },
+   "swap": {
+    "base_mb": 737.88,
+    "peak_mb": 737.88,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077377.528234
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/Users/francistownsend-merino/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.081,
+  "ttft_ms_all": [
+   700.54,
+   705.6,
+   700.66,
+   702.12,
+   642.14,
+   646.98
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 700.6,
+  "decode_path": "webgpu:metal-resident (int4)",
+  "model": "0.5B",
+  "block": 3,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "0.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:56:47",
+    "t_epoch": 1798077407.893385,
+    "load1": 1.9892578125,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 7997,
+    "swap_mb": 729.88,
+    "swapin_mb": 40202.703125,
+    "swapout_mb": 87607.1875,
+    "need_mb": 491.400064
+   },
+   "end": {
+    "t": "2026-12-23 17:57:04",
+    "t_epoch": 1798077424.73419,
+    "load1": 1.70654296875,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 7999,
+    "swap_mb": 729.88,
+    "swapin_mb": 40202.703125,
+    "swapout_mb": 87607.1875
+   },
+   "swap": {
+    "base_mb": 729.88,
+    "peak_mb": 729.88,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077424.706513
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-metal-7fa33e467",
+   "-model",
+   "bench=/Users/francistownsend-merino/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "metal",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.08,
+  "ttft_ms_all": [
+   263.43,
+   261.03,
+   244.75,
+   242.53,
+   248.69,
+   242.47
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 246.72,
+  "decode_path": "metal-resident (int4)",
+  "model": "0.5B",
+  "block": 3,
+  "arm": "metal",
+  "backend": "metal",
+  "binary": "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-metal-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "0.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:57:04",
+    "t_epoch": 1798077424.910901,
+    "load1": 1.70654296875,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8000,
+    "swap_mb": 729.88,
+    "swapin_mb": 40202.703125,
+    "swapout_mb": 87607.1875,
+    "need_mb": 491.400064
+   },
+   "end": {
+    "t": "2026-12-23 17:57:11",
+    "t_epoch": 1798077431.554317,
+    "load1": 1.64990234375,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 7953,
+    "swap_mb": 729.88,
+    "swapin_mb": 40202.703125,
+    "swapout_mb": 87607.1875
+   },
+   "swap": {
+    "base_mb": 729.88,
+    "peak_mb": 729.88,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077431.525496
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-metal-7fa33e467",
+   "-model",
+   "bench=/Users/francistownsend-merino/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "metal",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.052,
+  "ttft_ms_all": [
+   879.14,
+   880.34,
+   826.9,
+   825.57,
+   827.79,
+   827.13
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 827.46,
+  "decode_path": "metal-resident (int4)",
+  "model": "1.5B",
+  "block": 0,
+  "arm": "metal",
+  "backend": "metal",
+  "binary": "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-metal-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:57:11",
+    "t_epoch": 1798077431.727574,
+    "load1": 1.64990234375,
+    "ncores": 8,
+    "available_mb": 12443,
+    "reclaimable_mb": 7950,
+    "swap_mb": 729.88,
+    "swapin_mb": 40202.703125,
+    "swapout_mb": 87607.1875,
+    "need_mb": 1117.320768
+   },
+   "end": {
+    "t": "2026-12-23 17:57:25",
+    "t_epoch": 1798077445.5918899,
+    "load1": 1.5048828125,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 7853,
+    "swap_mb": 729.88,
+    "swapin_mb": 40206.921875,
+    "swapout_mb": 87607.1875
+   },
+   "swap": {
+    "base_mb": 729.88,
+    "peak_mb": 729.88,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077445.5603
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/Users/francistownsend-merino/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.069,
+  "ttft_ms_all": [
+   2186.6,
+   2201.37,
+   2195.71,
+   2193.82,
+   2033.43,
+   2031.53
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 2190.21,
+  "decode_path": "webgpu:metal-resident (int4)",
+  "model": "1.5B",
+  "block": 0,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 17:57:25",
+    "t_epoch": 1798077445.763936,
+    "load1": 1.5048828125,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 7861,
+    "swap_mb": 729.88,
+    "swapin_mb": 40206.921875,
+    "swapout_mb": 87607.1875,
+    "need_mb": 1117.320768
+   },
+   "end": {
+    "t": "2026-12-23 17:58:00",
+    "t_epoch": 1798077480.273837,
+    "load1": 4.5458984375,
+    "ncores": 8,
+    "available_mb": 12443,
+    "reclaimable_mb": 8101,
+    "swap_mb": 729.88,
+    "swapin_mb": 40209.390625,
+    "swapout_mb": 87607.1875
+   },
+   "swap": {
+    "base_mb": 729.88,
+    "peak_mb": 729.88,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077480.245238
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/Users/francistownsend-merino/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.069,
+  "ttft_ms_all": [
+   2178.02,
+   2184.25,
+   2190.16,
+   2183.37,
+   2027.55,
+   2027.08
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 2180.69,
+  "decode_path": "webgpu:metal-resident (int4)",
+  "model": "1.5B",
+  "block": 1,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 18:00:31",
+    "t_epoch": 1798077631.364819,
+    "load1": 1.98291015625,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8077,
+    "swap_mb": 721.88,
+    "swapin_mb": 40212.046875,
+    "swapout_mb": 87607.1875,
+    "need_mb": 1117.320768
+   },
+   "end": {
+    "t": "2026-12-23 18:01:05",
+    "t_epoch": 1798077665.457674,
+    "load1": 1.5263671875,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8023,
+    "swap_mb": 721.88,
+    "swapin_mb": 40212.109375,
+    "swapout_mb": 87607.1875
+   },
+   "swap": {
+    "base_mb": 721.88,
+    "peak_mb": 721.88,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077665.430133
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-metal-7fa33e467",
+   "-model",
+   "bench=/Users/francistownsend-merino/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "metal",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.052,
+  "ttft_ms_all": [
+   877.51,
+   877.51,
+   823.35,
+   823.1,
+   821.96,
+   822.69
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 823.22,
+  "decode_path": "metal-resident (int4)",
+  "model": "1.5B",
+  "block": 1,
+  "arm": "metal",
+  "backend": "metal",
+  "binary": "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-metal-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 18:01:05",
+    "t_epoch": 1798077665.6301398,
+    "load1": 1.5263671875,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8022,
+    "swap_mb": 721.88,
+    "swapin_mb": 40212.109375,
+    "swapout_mb": 87607.1875,
+    "need_mb": 1117.320768
+   },
+   "end": {
+    "t": "2026-12-23 18:01:20",
+    "t_epoch": 1798077680.414966,
+    "load1": 1.33544921875,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8017,
+    "swap_mb": 721.88,
+    "swapin_mb": 40212.109375,
+    "swapout_mb": 87607.1875
+   },
+   "swap": {
+    "base_mb": 721.88,
+    "peak_mb": 721.88,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077680.387717
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-metal-7fa33e467",
+   "-model",
+   "bench=/Users/francistownsend-merino/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "metal",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.052,
+  "ttft_ms_all": [
+   878.02,
+   877.69,
+   824.12,
+   823.48,
+   822.13,
+   823.69
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 823.9,
+  "decode_path": "metal-resident (int4)",
+  "model": "1.5B",
+  "block": 2,
+  "arm": "metal",
+  "backend": "metal",
+  "binary": "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-metal-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 18:01:20",
+    "t_epoch": 1798077680.5866392,
+    "load1": 1.33544921875,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8017,
+    "swap_mb": 721.88,
+    "swapin_mb": 40212.109375,
+    "swapout_mb": 87607.1875,
+    "need_mb": 1117.320768
+   },
+   "end": {
+    "t": "2026-12-23 18:01:33",
+    "t_epoch": 1798077693.9270651,
+    "load1": 1.248046875,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8011,
+    "swap_mb": 721.88,
+    "swapin_mb": 40212.109375,
+    "swapout_mb": 87607.1875
+   },
+   "swap": {
+    "base_mb": 721.88,
+    "peak_mb": 721.88,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077693.8999119
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/Users/francistownsend-merino/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.071,
+  "ttft_ms_all": [
+   2177.66,
+   2184.62,
+   2180.4,
+   2177.79,
+   2028.59,
+   2030.76
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 2177.72,
+  "decode_path": "webgpu:metal-resident (int4)",
+  "model": "1.5B",
+  "block": 2,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 18:01:34",
+    "t_epoch": 1798077694.0998678,
+    "load1": 1.248046875,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8011,
+    "swap_mb": 721.88,
+    "swapin_mb": 40212.109375,
+    "swapout_mb": 87607.1875,
+    "need_mb": 1117.320768
+   },
+   "end": {
+    "t": "2026-12-23 18:02:08",
+    "t_epoch": 1798077728.135946,
+    "load1": 0.87158203125,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8282,
+    "swap_mb": 721.88,
+    "swapin_mb": 40212.109375,
+    "swapout_mb": 87607.1875
+   },
+   "swap": {
+    "base_mb": 721.88,
+    "peak_mb": 721.88,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077728.1076732
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-webgpu-7fa33e467",
+   "-model",
+   "bench=/Users/francistownsend-merino/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "webgpu",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.068,
+  "ttft_ms_all": [
+   2203.86,
+   2201.85,
+   2198.88,
+   2195.76,
+   2038.1,
+   2028.43
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 2197.32,
+  "decode_path": "webgpu:metal-resident (int4)",
+  "model": "1.5B",
+  "block": 3,
+  "arm": "webgpu",
+  "backend": "webgpu",
+  "binary": "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-webgpu-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 18:02:08",
+    "t_epoch": 1798077728.315534,
+    "load1": 0.87158203125,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8283,
+    "swap_mb": 721.88,
+    "swapin_mb": 40212.109375,
+    "swapout_mb": 87607.1875,
+    "need_mb": 1117.320768
+   },
+   "end": {
+    "t": "2026-12-23 18:02:42",
+    "t_epoch": 1798077762.3949702,
+    "load1": 0.87451171875,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8251,
+    "swap_mb": 721.88,
+    "swapin_mb": 40212.21875,
+    "swapout_mb": 87607.1875
+   },
+   "swap": {
+    "base_mb": 721.88,
+    "peak_mb": 721.88,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077762.366455
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ },
+ {
+  "argv": [
+   "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-metal-7fa33e467",
+   "-model",
+   "bench=/Users/francistownsend-merino/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+   "-backend",
+   "metal",
+   "-addr",
+   "127.0.0.1:18298",
+   "-quant",
+   "int4",
+   "-ctx",
+   "4096",
+   "-require-backend"
+  ],
+  "repeat_over_fresh": 0.052,
+  "ttft_ms_all": [
+   876.43,
+   880.13,
+   822.32,
+   823.53,
+   821.84,
+   824.41
+  ],
+  "prompt_tokens": [
+   1052,
+   1052,
+   1052,
+   1052,
+   1052,
+   1052
+  ],
+  "ttft_ms_median": 823.97,
+  "decode_path": "metal-resident (int4)",
+  "model": "1.5B",
+  "block": 3,
+  "arm": "metal",
+  "backend": "metal",
+  "binary": "/Users/francistownsend-merino/goinfer-bench/webgpu-shares-2026-12-prefill/bin/serve-metal-7fa33e467",
+  "ctx": 4096,
+  "prompt_key": "1.5B:1024",
+  "machine": {
+   "start": {
+    "t": "2026-12-23 18:02:42",
+    "t_epoch": 1798077762.569464,
+    "load1": 0.87451171875,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8250,
+    "swap_mb": 721.88,
+    "swapin_mb": 40212.21875,
+    "swapout_mb": 87607.1875,
+    "need_mb": 1117.320768
+   },
+   "end": {
+    "t": "2026-12-23 18:02:57",
+    "t_epoch": 1798077777.1979232,
+    "load1": 1.17919921875,
+    "ncores": 8,
+    "available_mb": 12607,
+    "reclaimable_mb": 8189,
+    "swap_mb": 721.88,
+    "swapin_mb": 40212.21875,
+    "swapout_mb": 87607.1875
+   },
+   "swap": {
+    "base_mb": 721.88,
+    "peak_mb": 721.88,
+    "peak_growth_mb": 0.0,
+    "unreadable": false,
+    "t_written": 1798077777.171645
+   }
+  },
+  "void_attempts": [],
+  "valid": true
+ }
+]

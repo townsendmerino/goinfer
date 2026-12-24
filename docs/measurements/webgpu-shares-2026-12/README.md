@@ -7,6 +7,9 @@ covers was repeated. **All 9 cells on the RTX 2070 SUPER and all 6 on the M1 Pro
 resident decode path, no void start, no void cell. Method, prompts, harness and grader are November's
 ([`../webgpu-baseline-2026-11/`](../webgpu-baseline-2026-11/README.md)); only the servers are newer.
 
+**The first-token rows below, and the first-token line set beside November's, are superseded** by [the evening session](#first-token-again-on-newer-servers-2026-12-23-evening) below.
+The decode rows stand.
+
 Share = WebGPU's fraction of the native backend's speed, per A B B A pair (decode: WebGPU ÷ native tok/s; first token: native ÷ WebGPU
 ms). Median of 4 pairs, min–max beside it.
 
@@ -70,10 +73,34 @@ processor, driver and kernel.
   rate on the RTX card, and CUDA 15 / 9 / 8%.
 - **On the M1 Pro the short-context share fell while WebGPU's 1.5B rate did not** (36.8 tok/s in November, 36.7 now): Metal's own rate
   is higher in this reading (99.2 then, 129.9 now).
-- **The first token is now the widest gap to CUDA**, four to five times slower at every size.
+- **The first token was the widest gap to CUDA that morning**, four to five times slower at every size.
 
 **Against the predictions:** 6 of 15 held. Five decode cells on the RTX card came in above their band. The 1.5B and 7B first token there, and
 both depth-128 cells on the M1 Pro, came in below.
+
+## First token again, on newer servers (2026-12-23, evening)
+
+Three changes to WebGPU's int4 prefill merged after the tables above (goinfer #2092, #2094 and #2095), so the five first-token cells were
+repeated with both arms rebuilt. The registration's second amendment sets this out, written before any reading. **All 5 cells are valid:** 4
+complete pairs each, no void cell.
+
+| cell, 1,052-token prompt | native | WebGPU | WebGPU's share | predicted |
+|---|---|---|---|---|
+| 0.5B, RTX 2070 SUPER, against CUDA | 43.5 ms | 118.8 ms | **0.366** (0.362–0.371) | 0.30–0.42 held |
+| 1.5B, the same | 103.0 ms | 319.2 ms | **0.322** (0.321–0.323) | 0.26–0.36 held |
+| 7B, the same | 462.0 ms | 1,317.6 ms | **0.351** (0.350–0.351) | 0.28–0.38 held |
+| 0.5B, M1 Pro, against Metal | 244.2 ms | 699.2 ms | **0.351** (0.348–0.353) | 0.27–0.40 held |
+| 1.5B, the same | 823.9 ms | 2,185.4 ms | **0.378** (0.375–0.378) | 0.32–0.45 held |
+
+**Provenance:** goinfer `7fa33e467`, aikit v2.4.0 (sha256 `5068a77e…` serve-cuda and `8b424959…` serve-webgpu on the RTX machine, `e6543bc2…`
+serve-metal and `079e1ce3…` serve-webgpu on the M1 Pro) · harness, models, prompts and flags as above · RTX machine 17:52:34–17:57:30 PST,
+driver 620.70.06, cells started at load 0.59–0.97, compositor holding 117 MiB · M1 Pro 17:55:02–18:02:57 PST, on AC, cells started at load
+0.87–1.99, no thermal or performance warning recorded · each under the exclusive timing lock. Raw: [`results-cuda-prefill/`](results-cuda-prefill/),
+[`results-metal-prefill/`](results-metal-prefill/).
+
+No ratio is taken between this session and the morning's (`../noise-registry.md`, TE3). The speed of each change on its own is in its own
+record: [the staged product](../webgpu-prefill-staging-2026-12/README.md), [block attention](../webgpu-prefill-attention-block-2026-12/README.md)
+and [index-order sums](../webgpu-prefill-inorder-2026-12/README.md).
 
 ## Longest context each server plans (untimed, from its banner, `-quant int4`)
 

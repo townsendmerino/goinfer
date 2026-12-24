@@ -1,0 +1,11 @@
+started   2026-12-23 17:51:29 PST
+servers   goinfer 7fa33e467
+sha256    5068a77e866870393cfa8793cdf8bd7d35c38cb7e5b3facdb0daad9ce0487607  serve-cuda-7fa33e467
+sha256    8b42495976d89fe58415e609e0a0a16289e61b0ed659e8f314de7c2e1048cc35  serve-webgpu-7fa33e467
+harness   goinfer 018cbe74c, clean
+machine   Linux 7.3.4-202.nobara.fc44.x86_64 x86_64, AMD Ryzen 9 5900XT 16-Core Processor
+gpu       620.70.06, NVIDIA GeForce RTX 2070 SUPER
+desktop   /usr/bin/kwin_wayland, 117 MiB;
+steps     ttft
+state     load 0.72 0.44 0.22 MemAvailable 58950 MiB swap 5443 MiB
+finished  2026-12-23 17:57:30 PST rc=0 load 0.72 0.72 0.42 MemAvailable 59044 MiB swap 5442 MiB
