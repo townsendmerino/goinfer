@@ -4,9 +4,11 @@ import (
 	"cmp"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -1138,6 +1140,10 @@ func bpGGUFFileType(path string) (uint32, bool) {
 	return 0, false
 }
 
+// bpOllamaBlob is the model blob of an Ollama tag in the store ollamaModels, or empty. Ollama (0.40.25 does) may keep a new tag
+// under manifests-v2/ollama.com, a link to a manifest among the blobs, beside the older manifests/registry.ollama.ai.
+// Like Ollama, this reads the newer entry when a tag has both and the older one only when there is no newer entry (a link
+// that dangles is none): a newer entry that does not parse fails to load there, so it has no blob here.
 func bpOllamaBlob(ollamaModels, tag string) string {
 	name, ver, ok := strings.Cut(tag, ":")
 	if !ok || ver == "" {
@@ -1146,8 +1152,11 @@ func bpOllamaBlob(ollamaModels, tag string) string {
 	if !strings.Contains(name, "/") {
 		name = "library/" + name
 	}
-	manPath := filepath.Join(ollamaModels, "manifests", "registry.ollama.ai", filepath.FromSlash(name), ver)
-	b, err := os.ReadFile(manPath)
+	entry := filepath.Join(filepath.FromSlash(name), ver)
+	b, err := os.ReadFile(filepath.Join(ollamaModels, "manifests-v2", "ollama.com", entry))
+	if errors.Is(err, fs.ErrNotExist) {
+		b, err = os.ReadFile(filepath.Join(ollamaModels, "manifests", "registry.ollama.ai", entry))
+	}
 	if err != nil {
 		return ""
 	}
