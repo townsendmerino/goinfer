@@ -357,8 +357,8 @@ Microcontrollers and TinyGo are out of scope. Details: [docs/small-devices.md](d
 ## Which quantization
 
 `--quant int4` is the default (on CUDA, a `.gguf` with `Q4_K` layer tensors opens directly at
-`--quant q4k` with no `.giw` sidecar unless `--quant int4` asks for one or only the mapped sidecar
-fits). Use `--quant int8int8` when accuracy matters more than RAM (Metal runs eligible dense and
+`--quant q4k` with no `.giw` sidecar unless `--quant int4` asks for one, only the mapped sidecar
+fits, or CUDA has no `q4k` kernels for the family, such as MoE and Gemma 4). Use `--quant int8int8` when accuracy matters more than RAM (Metal runs eligible dense and
 resident MoE models natively at W8A8, and re-quantizes unsupported hybrid or paged families to
 `int4`; see [docs/quantization.md](docs/quantization.md)).
 
@@ -396,7 +396,7 @@ goinfer-serve -stream-weights -weight-cache 6 -model ~/models/gpt-oss-20b-MXFP4.
 `goinfer-chat` takes the same two flags (`goinfer-chat --stream-weights --weight-cache 6 --model …`). On macOS and Linux
 either binary loads a `.gguf` through a sidecar `.giw` it writes once beside it, about the model's size on disk, so
 resident weights are mapped rather than copied (`-direct-load` skips it; on CUDA a `Q4_K` `.gguf` at default options opens
-directly at `--quant q4k` without a sidecar unless memory requires the mapped `int4` sidecar). The progress line reads `sidecar: transcoding …` either way: it is the sidecar build, not weight streaming.
+directly at `--quant q4k` without a sidecar unless memory or the model's family requires the `int4` sidecar). The progress line reads `sidecar: transcoding …` either way: it is the sidecar build, not weight streaming.
 There is one sidecar per backend: loading the same model on another backend writes another; `goinfer-chat cache` lists them,
 and `goinfer-chat cache prune-sidecars` reclaims those in a format this build no longer reads ([one version at a time](docs/giw-bundles.md#one-version)).
 

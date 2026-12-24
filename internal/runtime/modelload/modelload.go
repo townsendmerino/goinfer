@@ -365,8 +365,9 @@ func ggufNeedsDirectLoad(src string) bool {
 // with no sidecar .giw, instead of an int4 sidecar built first (docs/measurements/gap-cuda-gguf-vs-giw-2026-12-18). Metal
 // does the same only where the default quant already is q4k (activationSafeQuant); at int4 it keeps the sidecar, because q4k
 // decodes and reads prompts slower there (docs/measurements/gap-metal-gguf-vs-giw-2026-12-17). An explicit --quant, weight
-// streaming, --native-dense, --native-experts and the CPU keep their own route. Where the fit guard would refuse the direct
-// load and not the sidecar's, the load keeps its sidecar (sidecarFitsInstead). It returns the quant and -direct-load the
+// streaming, --native-dense, --native-experts and the CPU keep their own route. So does a model CUDA cannot run resident at q4k
+// (q4kSourceDecline: MoE, Gemma 4 and others), which would decode on the CPU. Where the fit guard would refuse the
+// direct load and not the sidecar's, the load keeps its sidecar (sidecarFitsInstead). It returns the quant and -direct-load the
 // load should use, and a note saying which of the two it chose.
 func nativeGGUFDefault(src string, opts decoder.Options, explicitQuant string, directLoad bool) (string, bool, string) {
 	switch {
@@ -379,6 +380,12 @@ func nativeGGUFDefault(src string, opts decoder.Options, explicitQuant string, d
 	}
 	if decoder.NativeExpertsFor(src, opts) || !ggufHasQ4K(src) { // NativeExperts is still the flag's default here
 		return opts.Quant, directLoad, ""
+	}
+	if opts.Quant != "q4k" { // where q4k already is the default, int4 would break the family (activationSafeQuant)
+		if why := q4kSourceDecline(src, opts.Backend); why != "" {
+			return opts.Quant, directLoad, fmt.Sprintf("note: loading %s at --quant %s: %s cannot run this model on the GPU at --quant q4k (%s)",
+				filepath.Base(src), opts.Quant, opts.Backend, why)
+		}
 	}
 	if sidecarFitsInstead(src, opts) {
 		return opts.Quant, directLoad, fmt.Sprintf("note: loading %s through its --quant %s sidecar .giw: loading the file directly at --quant q4k needs more memory than is available now, and the sidecar's weights are mapped from disk",

@@ -16,12 +16,12 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/prequant"
 )
 
-// longQ4KSource writes the synthetic Q4_K .gguf of arch with a declared window of ctx positions, so that a pinned context
-// gives the tiny model a KV of any size.
+// longQ4KSource writes the synthetic Q4_K .gguf of arch (phi3, llama or olmo2) with a declared window of ctx positions, so that
+// a pinned context gives the tiny model a KV of any size.
 func longQ4KSource(t *testing.T, arch string, ctx uint32) string {
 	t.Helper()
 	write := decoder.WritePhi3Q4KTinyGGUFForTest
-	if arch == "llama" {
+	if arch == "llama" || arch == "olmo2" {
 		write = decoder.WriteLlamaQ4KTinyGGUFForTest
 	}
 	src := filepath.Join(t.TempDir(), arch+".gguf")
@@ -31,6 +31,9 @@ func longQ4KSource(t *testing.T, arch string, ctx uint32) string {
 	raw, err := os.ReadFile(src)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if arch == "olmo2" { // llama's header under another family's name, which is as long: a post-norm-only family, for its header alone
+		raw = bytes.ReplaceAll(raw, []byte("llama"), []byte("olmo2"))
 	}
 	key := []byte(arch + ".context_length")
 	i := bytes.Index(raw, key)
@@ -119,7 +122,8 @@ func TestLoad_refusedDirectQ4KTakesTheSidecarThatFits(t *testing.T) {
 }
 
 // With memory to spare, a default load of a Q4_K .gguf opens the file itself on CUDA and builds the int4 sidecar on Metal,
-// where int4 decodes faster. A family whose safe default already is q4k opens the file on both.
+// where int4 decodes faster. A family whose safe default already is q4k opens the file on both. A family CUDA cannot run
+// resident at q4k (OLMo 2, post-norm-only) keeps the int4 sidecar there, with a note that says why.
 func TestPlan_defaultQ4KGGUFPerBackend(t *testing.T) {
 	if !prequant.DefaultToSidecar(false) {
 		t.Skip("the sidecar default is darwin and linux only")
@@ -133,6 +137,7 @@ func TestPlan_defaultQ4KGGUFPerBackend(t *testing.T) {
 		{"llama", "cuda", "q4k", false},
 		{"phi3", "metal", "q4k", false},
 		{"phi3", "cuda", "q4k", false},
+		{"olmo2", "cuda", "int4", true},
 	} {
 		t.Run(c.arch+"/"+c.backend, func(t *testing.T) {
 			src := longQ4KSource(t, c.arch, 4096)
@@ -147,6 +152,10 @@ func TestPlan_defaultQ4KGGUFPerBackend(t *testing.T) {
 			}
 			if p.Opts.Quant != c.quant || p.Build != want {
 				t.Errorf("Plan loads at %s and builds %q, want %s and %q", p.Opts.Quant, p.Build, c.quant, want)
+			}
+			says := slices.ContainsFunc(p.Notes, func(n string) bool { return strings.Contains(n, "cannot run this model on the GPU at --quant q4k") })
+			if says != (c.arch == "olmo2") {
+				t.Errorf("Plan's notes name a family CUDA cannot run at q4k: %v, want %v: %q", says, c.arch == "olmo2", p.Notes)
 			}
 		})
 	}
