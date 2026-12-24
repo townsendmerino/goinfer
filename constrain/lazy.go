@@ -122,6 +122,13 @@ func NewLazyMasker(m *Masker, triggers ...string) *LazyMasker {
 func (l *LazyMasker) Armed() bool { return l.armed }
 func (l *LazyMasker) Arms() int   { return l.arms }
 
+// CaptureConfidence enables confidence and tool-vote recording on the underlying Masker
+// while the lazy masker is armed. While disarmed (prose tokens), Process records nothing.
+func (l *LazyMasker) CaptureConfidence(opts ConfidenceOptions) *LazyMasker {
+	l.m.CaptureConfidence(opts)
+	return l
+}
+
 // Gate is a decoder.SamplingParams.LogitProcessorGate: it folds the generated ids in and reports
 // whether the NEXT step must be masked. With it set, the decoder keeps its on-device fast paths
 // for every step before the opener (and after a completed call) and pays for full logits only
@@ -140,6 +147,9 @@ func (l *LazyMasker) Process(generated []int, logits []float32) {
 	}
 	if l.armed {
 		l.m.MaskAt(l.m.g, logits)
+		if l.m.conf != nil {
+			l.m.conf.record(len(generated), logits, inPlainString(l.m.g))
+		}
 	}
 }
 

@@ -243,7 +243,7 @@ func (m *Engine) walkSenseNovaMHCLayer(
 				ApplyNorm(o.Norm, xBuf, branchIn, w, b, hd)
 			}
 		case opFFN:
-			if err := m.ffnToken(&o.FFN, xBuf, aBuf, lw, scr, nil); err != nil {
+			if err := m.ffnToken(&o.FFN, xBuf, aBuf, lw, scr, nil, cache, l); err != nil {
 				return err
 			}
 		}

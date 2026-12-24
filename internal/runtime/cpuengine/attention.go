@@ -7,6 +7,7 @@ import (
 	"github.com/townsendmerino/aikit/v2/linalg"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/decoder/interp"
 	"github.com/townsendmerino/goinfer/internal/runtime/hybridattn"
 )
 
@@ -98,6 +99,8 @@ func AttendQueryP(p attentionParams, q, ctx, scores []float32, cache *Cache, lay
 	group := nH / nKV // GQA: query heads per KV head
 
 	stats := cache.Seams.AttnScoreStats
+	headDst, topM := cache.prepareHeadAttn(layer, nH)
+	keyMask := cache.hasKeyMask()
 
 	clear(ctx) // accumulated into below
 	head := func(qh int, scores []float32) {
@@ -114,6 +117,10 @@ func AttendQueryP(p attentionParams, q, ctx, scores []float32, cache *Cache, lay
 			}
 			dotsF64x8(qHead, keys, &base, &dots)
 			for j, dot := range dots {
+				if keyMask && cache.keyMasked(s+j) {
+					scores[s+j] = float32(math.Inf(-1))
+					continue
+				}
 				sc := softcapScore(dot*scale, p.Softcap, stats)
 				scores[s+j] = float32(sc)
 				if sc > maxS {
@@ -122,6 +129,10 @@ func AttendQueryP(p attentionParams, q, ctx, scores []float32, cache *Cache, lay
 			}
 		}
 		for ; s < nKeys; s++ {
+			if keyMask && cache.keyMasked(s) {
+				scores[s] = float32(math.Inf(-1))
+				continue
+			}
 			kHead := keys[rowBase(s)+kvh*hd : rowBase(s)+kvh*hd+hd]
 			var dot float64
 			for d := range hd {
@@ -134,8 +145,18 @@ func AttendQueryP(p attentionParams, q, ctx, scores []float32, cache *Cache, lay
 			}
 		}
 
+		if math.IsInf(maxS, -1) {
+			if headDst != nil {
+				headDst[qh] = interp.HeadAttn{Head: qh}
+			}
+			return
+		}
 		var sum float64
 		for s := start; s < nKeys; s++ {
+			if math.IsInf(float64(scores[s]), -1) {
+				scores[s] = 0
+				continue
+			}
 			e := math.Exp(float64(scores[s]) - maxS)
 			scores[s] = float32(e)
 			sum += e
@@ -144,8 +165,16 @@ func AttendQueryP(p attentionParams, q, ctx, scores []float32, cache *Cache, lay
 		oHead := ctx[qh*hd : qh*hd+hd]
 		for s := start; s < nKeys; s++ {
 			w := float32(float64(scores[s]) * inv)
+			if headDst != nil {
+				scores[s] = w
+			}
 			vHead := vals[rowBase(s)+kvh*hd : rowBase(s)+kvh*hd+hd]
 			AddScaled(oHead, vHead, w)
+		}
+		if headDst != nil {
+			ha := interp.SummarizeHeadAttn(scores, start, nKeys-1, 0, topM)
+			ha.Head = qh
+			headDst[qh] = ha
 		}
 	}
 	workers := ScalarHeadWorkers(nH, nKeys-start, hd)
@@ -205,12 +234,18 @@ func AttendQueryI8(q, ctx, scores []float32, cache *Cache, layer, pos int, globa
 	}
 
 	clear(ctx)
+	headDst, topM := cache.prepareHeadAttn(layer, nH)
+	keyMask := cache.hasKeyMask()
 	for qh := range nH {
 		kvh := qh / group
 		qScale := float64(linalg.QuantizeRowInt8(q[qh*hd:qh*hd+hd], qq))
 
 		maxS := math.Inf(-1)
 		for s := start; s < nKeys; s++ {
+			if keyMask && cache.keyMasked(s) {
+				scores[s] = float32(math.Inf(-1))
+				continue
+			}
 			row, srow := phys(s)*kvDim+kvh*hd, phys(s)*nKV+kvh
 			dot := linalg.DotI8(qq, kQ[row:row+hd])
 			sc := softcapScore(float64(dot)*qScale*float64(kSc[srow])*scale, arch.AttnLogitSoftcap, stats)
@@ -219,8 +254,18 @@ func AttendQueryI8(q, ctx, scores []float32, cache *Cache, layer, pos int, globa
 				maxS = sc
 			}
 		}
+		if math.IsInf(maxS, -1) {
+			if headDst != nil {
+				headDst[qh] = interp.HeadAttn{Head: qh}
+			}
+			continue
+		}
 		var sum float64
 		for s := start; s < nKeys; s++ {
+			if math.IsInf(float64(scores[s]), -1) {
+				scores[s] = 0
+				continue
+			}
 			e := math.Exp(float64(scores[s]) - maxS)
 			scores[s] = float32(e)
 			sum += e
@@ -230,6 +275,9 @@ func AttendQueryI8(q, ctx, scores []float32, cache *Cache, layer, pos int, globa
 		_ = oHead[hd-1]
 		for s := start; s < nKeys; s++ {
 			w := float32(float64(scores[s]) * inv)
+			if headDst != nil {
+				scores[s] = w
+			}
 			row, srow := phys(s)*kvDim+kvh*hd, phys(s)*nKV+kvh
 			wvs := w * vSc[srow]
 			vrow := vQ[row : row+hd]
@@ -244,6 +292,11 @@ func AttendQueryI8(q, ctx, scores []float32, cache *Cache, layer, pos int, globa
 			for ; d < hd; d++ {
 				oHead[d] += wvs * float32(vrow[d])
 			}
+		}
+		if headDst != nil {
+			ha := interp.SummarizeHeadAttn(scores, start, nKeys-1, 0, topM)
+			ha.Head = qh
+			headDst[qh] = ha
 		}
 	}
 }

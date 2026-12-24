@@ -242,7 +242,7 @@ var cpuCacheLines = map[string]mem.LineID{"KeysBuf": mem.LineKV, "ValsBuf": mem.
 	"Captured": mem.LineScratch, "LayerInputs": mem.LineScratch, "SubAttn": mem.LineScratch, "SubMLP": mem.LineScratch, "SubMLPPre": mem.LineScratch, "SubCtx": mem.LineScratch, "SubPLE": mem.LineScratch, "TreeRowPos": mem.LineScratch,
 	"TreeMask": mem.LineScratch, "NumLayers": mem.LineScratch, "PlanRows": mem.LineScratch, "RowCeiling": mem.LineScratch, "RegrownBytes": mem.LineScratch, "KVDim": mem.LineScratch,
 	"Window": mem.LineScratch, "MRopeDelta": mem.LineScratch, "PosN": mem.LineScratch, "LocalAny": mem.LineScratch, "Quant": mem.LineScratch, "HeadDim": mem.LineScratch,
-	"ManualPos": mem.LineScratch, "RecurrentResets": mem.LineScratch, "LatentDim": mem.LineScratch, "SubCapture": mem.LineScratch,
+	"ManualPos": mem.LineScratch, "RecurrentResets": mem.LineScratch, "LatentDim": mem.LineScratch, "SubCapture": mem.LineScratch, "Interp": mem.LineScratch,
 	"RowPad": mem.LineScratch, "F16InPlaceReads": mem.LineScratch}
 
 // cpuCachePathLines overrides a nested field's plan line: ring scalar bookkeeping leases on scratch, and Qwen4's four fixed per-slot state slices lease on state.

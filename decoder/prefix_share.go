@@ -53,7 +53,7 @@ func (c *KVCache) copyStateFrom(src *KVCache) error {
 	switch {
 	case src.c.Conv != nil || src.c.Mamba != nil || src.c.KDA != nil || src.c.MLALatent != nil:
 		return fmt.Errorf("decoder: a prefix checkpoint of a conv, Mamba, KDA or MLA cache is not implemented")
-	case src.c.LocalAny || src.c.ImgBlocks != nil || src.c.MRopePos != nil || src.c.CaptureLayers != nil || src.c.TreeMask != nil:
+	case src.c.LocalAny || src.c.ImgBlocks != nil || src.c.MRopePos != nil || src.c.CaptureLayers != nil || src.c.Interp != nil || src.c.TreeMask != nil:
 		return fmt.Errorf("decoder: a prefix checkpoint of a windowed, multimodal or capturing cache is not implemented")
 	case c.c.NumLayers != src.c.NumLayers || c.c.Quant != src.c.Quant || (c.c.Delta == nil) != (src.c.Delta == nil):
 		return fmt.Errorf("decoder: the checkpoint's cache and the target's differ in shape")

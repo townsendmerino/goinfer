@@ -13,6 +13,7 @@ import (
 	"github.com/townsendmerino/aikit/v2/linalg"
 	"github.com/townsendmerino/aikit/v2/linalg/elem"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/decoder/interp"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/normact"
 )
@@ -40,6 +41,10 @@ var (
 // them per call. The per-token walker passes its cache's scr; the batched walker's per-row path (ffnBatch) has none in scope and
 // passes nil, allocating per call, amortized over the K-token batch.
 func moeMLP(h []float32, lw *darch.LayerWeights, moe *darch.MoEConfig, act darch.ActKind, hidden int, be Backend, scr *DecodeScratch, pager ExpertPager) ([]float32, error) {
+	return moeMLPTrace(h, lw, moe, act, hidden, be, scr, pager, nil, 0)
+}
+
+func moeMLPTrace(h []float32, lw *darch.LayerWeights, moe *darch.MoEConfig, act darch.ActKind, hidden int, be Backend, scr *DecodeScratch, pager ExpertPager, cache *Cache, layer int) ([]float32, error) {
 	nE, k := moe.NumExperts, moe.TopK
 	if act != darch.ActSiLU {
 		return nil, fmt.Errorf("decoder: MoE expert activation %d unsupported (SwiGLU only)", act)
@@ -54,13 +59,18 @@ func moeMLP(h []float32, lw *darch.LayerWeights, moe *darch.MoEConfig, act darch
 		logits = make([]float32, nE)
 	}
 	Matmul(be, &lw.Router, h, logits, 1)
+	cache.applyExpertSuppression(layer, logits)
 	var idx []int
-	var wts []float32
+	var wts, sel []float32
+	wantRouter := cache.wantRouter(layer)
 	if MoESelOverride != nil { // replay the higher-precision reference's routing
 		idx, wts = MoESelOverride[MoEOverridePos], MoEWtsOverride[MoEOverridePos]
 		MoEOverridePos++
 	} else {
-		idx, wts = RouteExperts(logits, lw.RouterBias, k, moe)
+		idx, wts, sel = routeExpertsWithScores(logits, lw.RouterBias, k, moe, wantRouter)
+	}
+	if wantRouter {
+		cache.recordRouter(layer, sel, idx, wts)
 	}
 	if MoESelTrace != nil { // record this call's routing (forward order)
 		MoESelTrace = append(MoESelTrace, slices.Clone(idx))
@@ -105,14 +115,14 @@ func moeMLP(h []float32, lw *darch.LayerWeights, moe *darch.MoEConfig, act darch
 	}
 	for j, e := range idx {
 		ex := &lw.Experts[e]
-		swiGLUExpert(ex, h, expOut, moe.IntermediateDim, be, egate, eup, hq)
+		swiGLUExpert(ex, h, expOut, moe.IntermediateDim, be, egate, eup, hq, cache, layer, e)
 		AddScaled(out, expOut, wts[j])
 	}
 
 	// Shared always-on expert (Qwen2-MoE / GLM). Qwen2 scales it by a per-token
 	// sigmoid(SharedGate·h) gate; GLM/DeepSeek add it ungated.
 	if moe.SharedIntermediateDim > 0 {
-		swiGLUExpert(&lw.SharedExpert, h, expOut, moe.SharedIntermediateDim, be, egate, eup, hq)
+		swiGLUExpert(&lw.SharedExpert, h, expOut, moe.SharedIntermediateDim, be, egate, eup, hq, cache, layer, interp.ExpertShared)
 		if moe.SharedUngated {
 			AddResidual(out, expOut)
 		} else {
@@ -133,6 +143,11 @@ func moeMLP(h []float32, lw *darch.LayerWeights, moe *darch.MoEConfig, act darch
 // NGroup>1 adds group-limited selection (groupLimit): only experts in the TopkGroup best of NGroup contiguous groups are eligible
 // for the per-token top-k.
 func RouteExperts(logits, bias []float32, k int, moe *darch.MoEConfig) (idx []int, wts []float32) {
+	idx, wts, _ = routeExpertsWithScores(logits, bias, k, moe, false)
+	return idx, wts
+}
+
+func routeExpertsWithScores(logits, bias []float32, k int, moe *darch.MoEConfig, wantSel bool) (idx []int, wts, selOut []float32) {
 	sigmoid, norm, scale, nGroup, topkGroup := moe.RouterSigmoid, moe.NormTopKProb, moe.RoutedScale, moe.NGroup, moe.TopkGroup
 	var scoreBuf [128]float32
 	var scores []float32
@@ -186,7 +201,10 @@ func RouteExperts(logits, bias []float32, k int, moe *darch.MoEConfig) (idx []in
 			wts[j] *= float32(scale)
 		}
 	}
-	return idx, wts
+	if wantSel {
+		selOut = slices.Clone(sel)
+	}
+	return idx, wts, selOut
 }
 
 // groupLimit implements DeepSeek's group-limited expert selection. The experts' selection scores are partitioned into nGroup
@@ -363,7 +381,7 @@ func gegluExact(gate, up []float32) {
 // short buffer allocates, so callers with no scratch (the llama4 path) work unchanged. hq, when non-nil, is h already quantized
 // for the CPU W4A8 path (moeMLP quantizes it once for every expert of the layer); with hq nil, gate and up still share one
 // quantization of h.
-func swiGLUExpert(ex *archparts.ExpertWeights, h, dst []float32, inter int, be Backend, gate, up []float32, hq *W4A8Act) {
+func swiGLUExpert(ex *archparts.ExpertWeights, h, dst []float32, inter int, be Backend, gate, up []float32, hq *W4A8Act, cache *Cache, layer, expert int) {
 	if cap(gate) < inter || cap(up) < inter {
 		gate, up = make([]float32, inter), make([]float32, inter)
 	}
@@ -380,6 +398,10 @@ func swiGLUExpert(ex *archparts.ExpertWeights, h, dst []float32, inter int, be B
 		parallelElementwise(len(gate), func(lo, hi int) {
 			Swiglu(gate[lo:hi], up[lo:hi])
 		})
+	}
+	if cache != nil && cache.Interp != nil {
+		cache.applyNeuronClamps(layer, expert, gate)
+		cache.recordNeurons(layer, expert, gate)
 	}
 	Matmul(be, &ex.Down, gate, dst, 1)
 }
@@ -465,7 +487,7 @@ func TopK(xs []float32, k int) ([]int, []float32) {
 //	out = DownProj·mid + DownBias     // [hidden]
 //
 // out[:hidden] is overwritten. mid comes from *midBuf, grown on demand (nil: a fresh one), and is fully rewritten each call.
-func nonGatedMLPWith(h, out []float32, lw *darch.LayerWeights, act darch.ActKind, inter, hidden int, be Backend, midBuf *[]float32) error {
+func nonGatedMLPWith(h, out []float32, lw *darch.LayerWeights, act darch.ActKind, inter, hidden int, be Backend, midBuf *[]float32, cache *Cache, layer int) error {
 	if midBuf == nil {
 		midBuf = new([]float32)
 	}
@@ -490,6 +512,10 @@ func nonGatedMLPWith(h, out []float32, lw *darch.LayerWeights, act darch.ActKind
 	default:
 		return fmt.Errorf("decoder: unsupported non-gated activation %d (have gelu-tanh, gelu, relu²)", act)
 	}
+	if cache != nil && cache.Interp != nil {
+		cache.applyNeuronClamps(layer, interp.ExpertDense, mid)
+		cache.recordNeurons(layer, interp.ExpertDense, mid)
+	}
 	out = out[:hidden]
 	Matmul(be, &lw.DownProj, mid, out, 1)
 	if lw.DownBias != nil {
@@ -507,6 +533,10 @@ func nonGatedMLPWith(h, out []float32, lw *darch.LayerWeights, act darch.ActKind
 //	mid  = act(gate) ⊙ up        // [IntermediateDim]
 //	out  = DownProj·mid          // [HiddenDim]
 func GatedMLPAct(h, out []float32, lw *darch.LayerWeights, act darch.ActKind, be Backend, scr *DecodeScratch, lora *LoRALayerDelta) error {
+	return gatedMLPActTrace(h, out, lw, act, be, scr, lora, nil, 0)
+}
+
+func gatedMLPActTrace(h, out []float32, lw *darch.LayerWeights, act darch.ActKind, be Backend, scr *DecodeScratch, lora *LoRALayerDelta, cache *Cache, layer int) error {
 	gate, up := scr.gate, scr.up // [inter] scratch; Matmul fully overwrites each
 	fusedAct := false            // set when the fused path already applied the activation
 	// The fused kernel is the CPU W4A8 one: it runs only where gate and up would take that kernel anyway (CPUW4A8), so a backend
@@ -587,6 +617,11 @@ func GatedMLPAct(h, out []float32, lw *darch.LayerWeights, act darch.ActKind, be
 		}()
 	}
 	if fusedAct {
+		if cache != nil && cache.Interp != nil {
+			n := lw.GateProj.Rows()
+			cache.applyNeuronClamps(layer, interp.ExpertDense, gate[:n])
+			cache.recordNeurons(layer, interp.ExpertDense, gate[:n])
+		}
 		MatmulInto(scr.WS, be, &lw.DownProj, gate, out, 1)
 		return nil
 	}
@@ -629,6 +664,11 @@ func GatedMLPAct(h, out []float32, lw *darch.LayerWeights, act darch.ActKind, be
 			}
 			return nil
 		}(), int64(time.Since(dt1)))
+	}
+	if cache != nil && cache.Interp != nil {
+		n := lw.GateProj.Rows()
+		cache.applyNeuronClamps(layer, interp.ExpertDense, gate[:n])
+		cache.recordNeurons(layer, interp.ExpertDense, gate[:n])
 	}
 	MatmulInto(scr.WS, be, &lw.DownProj, gate, out, 1) // [1,hidden] = mid · DownProjᵀ (gate now holds the activated mid)
 	if lora != nil {

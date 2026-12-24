@@ -5,6 +5,7 @@ import (
 	"unsafe"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/decoder/interp"
 	"github.com/townsendmerino/goinfer/internal/runtime/hybridattn"
 )
 
@@ -27,9 +28,25 @@ func (m *Engine) Llama4MoE(h, out []float32, lw *darch.LayerWeights, arch *darch
 
 // llama4MoEWith is llama4MoE with the routing and width given: the program walker's form.
 func (m *Engine) llama4MoEWith(h, out []float32, lw *darch.LayerWeights, moe *darch.MoEConfig, hidden int) {
+	m.llama4MoETrace(h, out, lw, moe, hidden, nil, 0)
+}
+
+func (m *Engine) llama4MoETrace(h, out []float32, lw *darch.LayerWeights, moe *darch.MoEConfig, hidden int, cache *Cache, layer int) {
 	logits := make([]float32, moe.NumExperts)
 	Matmul(m.Be, &lw.Router, h, logits, 1)
+	cache.applyExpertSuppression(layer, logits)
 	idx, _ := TopK(logits, moe.TopK) // top-k by raw logit (== top-k by sigmoid, monotonic)
+	if cache.wantRouter(layer) {
+		sigScores := make([]float32, len(logits))
+		for i, v := range logits {
+			sigScores[i] = hybridattn.Sigmoidf(v)
+		}
+		wts := make([]float32, len(idx))
+		for j, e := range idx {
+			wts[j] = sigScores[e]
+		}
+		cache.recordRouter(layer, sigScores, idx, wts)
+	}
 
 	// One gate/up pair for the token, shared by the shared expert and every routed one: they run sequentially, so k pairs are never
 	// simultaneously live.
@@ -37,7 +54,7 @@ func (m *Engine) llama4MoEWith(h, out []float32, lw *darch.LayerWeights, moe *da
 	l4gate, l4up := make([]float32, sc), make([]float32, sc)
 
 	// Shared expert on the unscaled input, ungated.
-	swiGLUExpert(&lw.SharedExpert, h, out, moe.SharedIntermediateDim, m.Be, l4gate, l4up, nil)
+	swiGLUExpert(&lw.SharedExpert, h, out, moe.SharedIntermediateDim, m.Be, l4gate, l4up, nil, cache, layer, interp.ExpertShared)
 
 	// Touch every routed expert before evaluating it, as moeMLP does: without it, m.Pager's budget and SpanCache LRU are built but
 	// never consulted for Llama 4, so -stream-weights enforces no RAM bound on this family.
@@ -57,7 +74,7 @@ func (m *Engine) llama4MoEWith(h, out []float32, lw *darch.LayerWeights, moe *da
 		for i := range h {
 			scaled[i] = w * h[i]
 		}
-		swiGLUExpert(&lw.Experts[e], scaled, expOut, moe.IntermediateDim, m.Be, l4gate, l4up, nil) // each expert's input is h scaled by its own weight
+		swiGLUExpert(&lw.Experts[e], scaled, expOut, moe.IntermediateDim, m.Be, l4gate, l4up, nil, cache, layer, e) // each expert's input is h scaled by its own weight
 		AddResidual(out, expOut)
 	}
 }

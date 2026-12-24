@@ -4,6 +4,7 @@ import (
 	"unsafe"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/decoder/interp"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/normact"
 )
@@ -28,9 +29,18 @@ func (m *Engine) NemotronMoE(n []float32, lw *darch.LayerWeights, arch *darch.Ar
 
 // nemotronMoEWith is nemotronMoE with the routing given: the program walker's form.
 func (m *Engine) nemotronMoEWith(n []float32, lw *darch.LayerWeights, moe *darch.MoEConfig, hidden int) []float32 {
+	return m.nemotronMoETrace(n, lw, moe, hidden, nil, 0)
+}
+
+func (m *Engine) nemotronMoETrace(n []float32, lw *darch.LayerWeights, moe *darch.MoEConfig, hidden int, cache *Cache, layer int) []float32 {
 	logits := make([]float32, moe.NumExperts)
 	Matmul(m.Be, &lw.Router, n, logits, 1)
-	idx, wts := RouteExperts(logits, lw.RouterBias, moe.TopK, moe)
+	cache.applyExpertSuppression(layer, logits)
+	wantRouter := cache.wantRouter(layer)
+	idx, wts, sel := routeExpertsWithScores(logits, lw.RouterBias, moe.TopK, moe, wantRouter)
+	if wantRouter {
+		cache.recordRouter(layer, sel, idx, wts)
+	}
 
 	// Touch every routed expert before evaluating it, as moeMLP does: without it, m.Pager's budget and SpanCache LRU are built but
 	// never consulted for Nemotron 3 Nano, so -stream-weights enforces no RAM bound on this family.
@@ -45,11 +55,11 @@ func (m *Engine) nemotronMoEWith(n []float32, lw *darch.LayerWeights, moe *darch
 
 	out := make([]float32, hidden)
 	for j, e := range idx {
-		expOut := m.nemotronExpertFFN(&lw.Experts[e], n, moe.IntermediateDim, hidden)
+		expOut := m.nemotronExpertFFN(&lw.Experts[e], n, moe.IntermediateDim, hidden, cache, layer, e)
 		AddScaled(out, expOut, wts[j])
 	}
 	if moe.SharedIntermediateDim > 0 {
-		shOut := m.nemotronExpertFFN(&lw.SharedExpert, n, moe.SharedIntermediateDim, hidden)
+		shOut := m.nemotronExpertFFN(&lw.SharedExpert, n, moe.SharedIntermediateDim, hidden, cache, layer, interp.ExpertShared)
 		AddResidual(out, shOut)
 	}
 	return out
@@ -59,11 +69,15 @@ func (m *Engine) nemotronMoEWith(n []float32, lw *darch.LayerWeights, moe *darch
 // the same shape as an mlp block's non-gated FFN, just parameterized by width
 // (routed experts and the shared expert differ) and evaluated per-expert. Only
 // expertWeights.up/.Down are populated for this family; .Gate is left unset.
-func (m *Engine) nemotronExpertFFN(ex *archparts.ExpertWeights, n []float32, inter, hidden int) []float32 {
+func (m *Engine) nemotronExpertFFN(ex *archparts.ExpertWeights, n []float32, inter, hidden int, cache *Cache, layer, expert int) []float32 {
 	up := make([]float32, inter)
 	Matmul(m.Be, &ex.Up, n, up, 1)
 	for i := range up {
 		up[i] = normact.ReLU2(up[i])
+	}
+	if cache != nil && cache.Interp != nil {
+		cache.applyNeuronClamps(layer, expert, up)
+		cache.recordNeurons(layer, expert, up)
 	}
 	out := make([]float32, hidden)
 	Matmul(m.Be, &ex.Down, up, out, 1)

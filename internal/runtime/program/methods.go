@@ -47,6 +47,43 @@ func (p *Program) SubCaptureUncovered() bool {
 	return false
 }
 
+// InterpSublayersUncovered reports whether a layer of p mutates the residual through an
+// operation that TraceSpec.Sublayers does not decompose (SenseNova MHC, Qwen4 multi-stream
+// layers, or an in-layer final-slot norm). Unlike SubCaptureUncovered, Gemma 4 PLE and
+// parallel dense+MoE blocks are covered.
+func (p *Program) InterpSublayersUncovered() bool {
+	if p.SenseNovaMHC {
+		return true
+	}
+	for _, ops := range p.Layers {
+		for i := range ops {
+			if ops[i].Kind == OpQwen4 || (ops[i].Kind == OpNorm && ops[i].Norm.Slot == SlotFinal) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// AttnLayerCount returns how many layers of p run a softmax attention operation
+// (excluding recurrent linear-attention / state-space mixers such as DeltaNet, Mamba-2, or KDA).
+func (p *Program) AttnLayerCount() int {
+	n := 0
+	for _, ops := range p.Layers {
+		hasAttn := false
+		for i := range ops {
+			switch ops[i].Kind {
+			case OpAttention, OpGatedAttn, OpGemma4Attn, OpMLA:
+				hasAttn = true
+			}
+		}
+		if hasAttn {
+			n++
+		}
+	}
+	return n
+}
+
 // Start is the first key position a query at pos attends: past the window, and inside the query's chunk.
 func (p AttentionParams) Start(pos int) int {
 	s := 0

@@ -38,5 +38,6 @@ func (m *Engine) qwen35AttentionWith(p *gatedAttnParams, n []float32, lw *darch.
 
 	// Output gate, then o_proj.
 	hybridattn.QGateContext(ctx, gate)
+	cache.applyHeadAblations(layer, ctx, nH, hd)
 	return MatvecWM(m.Be, &a.OProj, ctx)
 }

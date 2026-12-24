@@ -9,6 +9,7 @@ import (
 	"unsafe"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/decoder/interp"
 	"github.com/townsendmerino/goinfer/internal/runtime/normact"
 )
 
@@ -42,6 +43,10 @@ type gemma4MoEScratch struct {
 // norms follow addOne exactly like the dense layer's norms; the router's norm (rmsNormNoWeight below) is genuinely weightless. Its
 // buffers come from sc (nil: fresh ones), so the returned slice is sc's and valid until the next call with it.
 func gemma4MoEFFNWith(be Backend, hidden int, eps float64, addOne bool, h []float32, w *archparts.Gemma4MoEWeights, pager ExpertPager, sc *gemma4MoEScratch) []float32 {
+	return gemma4MoEFFNTrace(be, hidden, eps, addOne, h, w, pager, sc, nil, 0)
+}
+
+func gemma4MoEFFNTrace(be Backend, hidden int, eps float64, addOne bool, h []float32, w *archparts.Gemma4MoEWeights, pager ExpertPager, sc *gemma4MoEScratch, cache *Cache, layer int) []float32 {
 	if sc == nil {
 		sc = &gemma4MoEScratch{}
 	}
@@ -59,6 +64,7 @@ func gemma4MoEFFNWith(be Backend, hidden int, eps float64, addOne bool, h []floa
 	}
 	scores := scratchF32(&sc.scores, w.NE)
 	Matmul(be, &w.RouterProj, rn, scores, 1)
+	cache.applyExpertSuppression(layer, scores)
 	probs := SoftmaxF32(scores)
 	idx, topv := TopK(probs, w.TopK)
 	if RouterCapture { // DIAGNOSTIC (default-off, observe-only): record the selected experts; see routercapture.go
@@ -112,6 +118,9 @@ func gemma4MoEFFNWith(be Backend, hidden int, eps float64, addOne bool, h []floa
 	if RouterCapture {
 		RouterCaptureDo(func() { RouterWtsBuf = append(RouterWtsBuf, slices.Clone(wts)) })
 	}
+	if cache.wantRouter(layer) {
+		cache.recordRouter(layer, probs, idx, wts)
+	}
 
 	// dense branch: x1 = post_ffn_norm_1(mlp(pre_ffn_norm(h))), gelu-tanh GeGLU. It runs after the fills are issued and before they
 	// are waited on, so its compute overlaps the fill goroutine's I/O. It touches only dense weights (never paged) and sc's
@@ -125,6 +134,10 @@ func gemma4MoEFFNWith(be Backend, hidden int, eps float64, addOne bool, h []floa
 	Matmul(be, &w.MlpUp, xd, up, 1)
 	for i := range gate {
 		gate[i] = normact.GELUTanh(gate[i]) * up[i]
+	}
+	if cache != nil && cache.Interp != nil {
+		cache.applyNeuronClamps(layer, interp.ExpertDense, gate)
+		cache.recordNeurons(layer, interp.ExpertDense, gate)
 	}
 	x1 := scratchF32(&sc.x1, hidden)
 	Matmul(be, &w.MlpDown, gate, x1, 1)
@@ -151,6 +164,10 @@ func gemma4MoEFFNWith(be Backend, hidden int, eps float64, addOne bool, h []floa
 		Matmul(be, &w.ExpertsGateUp[e], xe, gu, 1)
 		for i := 0; i < w.MoeInter; i++ {
 			mid[i] = normact.GELUTanh(gu[i]) * gu[w.MoeInter+i]
+		}
+		if cache != nil && cache.Interp != nil {
+			cache.applyNeuronClamps(layer, e, mid)
+			cache.recordNeurons(layer, e, mid)
 		}
 		Matmul(be, &w.ExpertsDown[e], mid, edown, 1)
 		wj := wts[j]

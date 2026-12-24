@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/townsendmerino/goinfer/decoder/interp"
 )
 
 // Close's contract (docs/use-from-go.md, "Closing a model"): it may be called while a generation runs, ends it with ErrClosed, and returns
@@ -168,12 +170,20 @@ func TestClose_refusesTheWeightReadingCallsAfterClose(t *testing.T) {
 	ctx := context.Background()
 	dst := make([]float32, m.Config().HiddenDim)
 	calls := map[string]func() error{
-		"HiddenLast":         func() error { _, e := m.HiddenLast([]int{1, 2, 3}); return e },
-		"PromptHidden":       func() error { _, e := m.PromptHidden(ctx, []int{1, 2, 3}); return e },
-		"PromptHiddenAll":    func() error { _, e := m.PromptHiddenAll(ctx, []int{1, 2, 3}); return e },
-		"PromptHiddenMany":   func() error { _, e := m.PromptHiddenMany(ctx, [][]int{{1, 2}, {3, 4}}); return e },
-		"PromptLogitsMany":   func() error { _, e := m.PromptLogitsMany(ctx, [][]int{{1, 2}}); return e },
-		"ForwardCapture":     func() error { _, _, e := m.ForwardCapture(1, cache, []int{0}); return e },
+		"HiddenLast":       func() error { _, e := m.HiddenLast([]int{1, 2, 3}); return e },
+		"PromptHidden":     func() error { _, e := m.PromptHidden(ctx, []int{1, 2, 3}); return e },
+		"PromptHiddenAll":  func() error { _, e := m.PromptHiddenAll(ctx, []int{1, 2, 3}); return e },
+		"PromptHiddenMany": func() error { _, e := m.PromptHiddenMany(ctx, [][]int{{1, 2}, {3, 4}}); return e },
+		"PromptLogitsMany": func() error { _, e := m.PromptLogitsMany(ctx, [][]int{{1, 2}}); return e },
+		"ForwardCapture":   func() error { _, _, e := m.ForwardCapture(1, cache, []int{0}); return e },
+		"ForwardTrace":     func() error { _, _, e := m.ForwardTrace(1, cache, interp.TraceSpec{TopNeurons: 1}); return e },
+		"ReplayCounterfactual": func() error {
+			_, _, e := m.ReplayCounterfactual(1, cache, interp.AblationSpec{}, interp.TraceSpec{})
+			return e
+		},
+		"AttributeStep":      func() error { _, _, _, e := m.AttributeStep(1, cache, 1, 2, interp.AttributeOptions{}); return e },
+		"PromptLayerCapture": func() error { _, e := m.PromptLayerCapture(ctx, []int{1, 2}, []int{0}); return e },
+		"PromptLogitLens":    func() error { _, e := m.PromptLogitLens(ctx, []int{1, 2}, []int{0}, []int{1, 2}, 1, 2); return e },
 		"OutputEmbeddingRow": func() error { return m.OutputEmbeddingRow(1, dst) },
 		"LoadAdapter":        func() error { return m.LoadAdapter("a", t.TempDir()) },
 		"NewBlockSpec":       func() error { _, e := m.NewBlockSpec(nil, nil); return e },

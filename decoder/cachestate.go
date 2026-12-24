@@ -254,7 +254,7 @@ var kvCacheFieldState = map[string]cacheState{
 	"ImgBlocks": stateImageBlocks,
 	"MRopePos":  stateMRoPE, "MRopeDelta": stateMRoPE, "Deepstack": stateDeepstack,
 	"CaptureLayers": stateCapture, "Captured": stateCapture, "LayerInputs": stateCapture,
-	"SubCapture": stateCapture, "SubAttn": stateCapture, "SubMLP": stateCapture, "SubMLPPre": stateCapture, "SubCtx": stateCapture, "SubPLE": stateCapture,
+	"SubCapture": stateCapture, "SubAttn": stateCapture, "SubMLP": stateCapture, "SubMLPPre": stateCapture, "SubCtx": stateCapture, "SubPLE": stateCapture, "Interp": stateCapture,
 	"TreeRowPos": stateTree, "TreeMask": stateTree,
 	"LoRALayers": stateAdapter,
 }
@@ -312,7 +312,7 @@ func holdsCacheState(cc *cpuengine.Cache, lora *loraRuntime, s cacheState) bool 
 	case stateDeepstack:
 		return cc.Deepstack != nil
 	case stateCapture:
-		return cc.CaptureLayers != nil || cc.SubCapture || cc.LayerInputs != nil
+		return cc.CaptureLayers != nil || cc.SubCapture || cc.LayerInputs != nil || cc.Interp != nil
 	case stateTree:
 		return cc.TreeMask != nil || cc.TreeRowPos != nil
 	case stateAdapter:

@@ -57,6 +57,17 @@
       "why": "decoder/quant (Tier 3, docs/layout.md) parses safetensors checkpoint quantization configs and reconstructs FP8, GPTQ, AWQ, NVFP4 and MLX quantized weights behind Reconstructor/RowStreamReconstructor. It sits below decoder and imports no goinfer package, decoder included."
     },
     {
+      "name": "interp-leaf",
+      "from": [
+        "decoder/interp"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "why": "decoder/interp (Tier 3, docs/layout.md) holds the value types, sparse top-k tap extractors, and linearized norm math for interpretability traces, causal ablations, and direct logit attribution. It sits below decoder and cpuengine and imports no goinfer package, decoder included."
+    },
+    {
       "name": "ggufconfig-leaf",
       "from": [
         "internal/runtime/ggufconfig"
@@ -166,6 +177,7 @@
         "internal/runtime/cpuengine": [
           "decoder/arch",
           "decoder/config",
+          "decoder/interp",
           "internal/cost",
           "internal/runtime/archparts",
           "internal/runtime/f16",
@@ -1433,6 +1445,7 @@
       "decoder/arch",
       "decoder/config",
       "decoder/fit",
+      "decoder/interp",
       "decoder/resident",
       "internal/codec",
       "internal/cost",
@@ -1878,6 +1891,7 @@
     ],
     "internal/runtime/cpuengine": [
       "decoder/arch",
+      "decoder/interp",
       "internal/cost",
       "internal/runtime/archparts",
       "internal/runtime/hybridattn",
@@ -2254,6 +2268,7 @@
       "decoder/arch",
       "decoder/config",
       "decoder/fit",
+      "decoder/interp",
       "decoder/quant",
       "decoder/resident",
       "internal/audio",
