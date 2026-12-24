@@ -253,9 +253,9 @@ func bpvRunArm(cfg *bpConfig, active *bpActiveProc, opts bpvOpts, images []strin
 
 	res := bpvMeasureEndpoint(opts, engine, url, images, block, tCell, mem)
 	res.Mem = mem.Finish()
-	res.Swap = swap.Stop()
-	if why := swap.VoidReason(); why != "" && res.Error == "" {
-		res.Error = why
+	var void string
+	if res.Swap, void = bpStopSwapWatch(swap, res.Mem); void != "" && res.Error == "" {
+		res.Error = void
 	}
 	return res
 }

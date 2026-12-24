@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -803,7 +802,7 @@ func bpsWriteSummary(outDir, decodePath, prefillPath string, cfg *bpConfig, opts
 		"prefill_depths": opts.PrefillDepths, "decode_depths": opts.DecodeDepths,
 		"ncomp": opts.NComp, "runs": opts.Runs, "concurrency": opts.Concurrency,
 		"sampled_config": opts.SampledConfig, "idle_gate": cfg.IdleGate, "load_cap": cfg.LoadCap,
-		"swap_scope": cfg.SwapScope, "verify_nocache_once": opts.VerifyNoCacheOnce,
+		"swap_scope": bpSwapScope, "verify_nocache_once": opts.VerifyNoCacheOnce,
 	}
 	sb, _ := json.MarshalIndent(summary, "", "  ")
 	summaryPath := filepath.Join(outDir, "suite-summary.json")
@@ -985,10 +984,6 @@ func runBenchPeerSuite(args []string) int {
 	if isDarwin() {
 		defaultBackend = "metal"
 	}
-	defaultSwapScope := "system"
-	if runtime.GOOS == "linux" {
-		defaultSwapScope = "process"
-	}
 	modelsFlag := fs.String("models", "0.5B,1.5B", "comma-separated model keys")
 	enginesFlag := fs.String("engines", "goinfer,ollama,llamacpp", "comma-separated engines in run order")
 	backendFlag := fs.String("backend", defaultBackend, "cuda|cpu|metal|webgpu")
@@ -1011,7 +1006,7 @@ func runBenchPeerSuite(args []string) int {
 	requireScalingFlag := fs.Bool("require-scaling", true, "refuse if TTFT does not rise with depth")
 	idleGateFlag := fs.String("idle-gate", "instant", "idle gate: instant|load")
 	loadCapFlag := fs.Float64("load-cap", 0, "a session starts only at or under this 1-minute load average (0 = half the logical CPUs; set half the physical cores on a machine with SMT)")
-	swapScopeFlag := fs.String("swap-scope", defaultSwapScope, "swap void scope: process|system")
+	swapScopeFlag := fs.String("swap-scope", bpSwapScope, "what voids a cell on swap: process, the measured server's own swap (the only scope; system swap is recorded)")
 	continueOnVoidFlag := fs.Bool("continue-on-void", true, "record a voided cell and continue remaining cells")
 	ollamaNumGPUFlag := fs.Int("ollama-num-gpu", 0, "num_gpu sent to Ollama on GPU cells (0 leaves placement to Ollama)")
 	preflightOnlyFlag := fs.Bool("preflight-only", false, "validate config and run 1-token smoke check per (model, engine), then exit")
@@ -1052,8 +1047,8 @@ func runBenchPeerSuite(args []string) int {
 		fmt.Fprintf(os.Stderr, "-idle-gate: %q is not instant|load\n", *idleGateFlag)
 		return 2
 	}
-	if *swapScopeFlag != "process" && *swapScopeFlag != "system" {
-		fmt.Fprintf(os.Stderr, "-swap-scope: %q is not process|system\n", *swapScopeFlag)
+	if err := bpCheckSwapScope("-swap-scope", *swapScopeFlag); err != nil {
+		fmt.Fprintln(os.Stderr, err)
 		return 2
 	}
 	if *loadCapFlag < 0 {
@@ -1061,7 +1056,7 @@ func runBenchPeerSuite(args []string) int {
 		return 2
 	}
 	cfg.LoadCap = *loadCapFlag
-	cfg.IdleGate, cfg.SwapScope, cfg.ContinueOnVoid = *idleGateFlag, *swapScopeFlag, *continueOnVoidFlag
+	cfg.IdleGate, cfg.ContinueOnVoid = *idleGateFlag, *continueOnVoidFlag
 	cfg.CtxPin, cfg.NGen, cfg.NComp = *ctxFlag, *ngenFlag, *ncompFlag
 
 	models, err := bpPlanModels(*modelsFlag, cfg.Models)

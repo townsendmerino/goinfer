@@ -260,9 +260,10 @@ Cell validity (one definition, `scripts/void_rule.py`, Mac and nobara alike; **c
 **Changed 2026-12-23: only the measured server's own swap voids a cell, on every machine.** System swap growth and memory stalls are recorded
 beside the cell and void nothing. This replaces the system-swap terms of the definition above; its start conditions (memory for the load, the
 load cap) and its unreadable-reading rules stay. Reason: the system-wide term voided three passes over 0.02 to 4.1 MB while their server had swapped
-nothing. On Linux the reading is the server's `VmSwap`, and `repotool bench-peer-suite` already applies it (`-swap-scope process`). Two tools still print
-the old verdict: `repotool void-rule end`, and the suite on macOS, where it reads no per-process swap. A void that either prints for system swap
-alone is not a void.
+nothing. On Linux the reading is the server's `VmSwap`; on macOS it is `task_vm_info`'s `ledger_swapins`, what the server has read back from disk
+swap (macOS does not report pages swapped out and not read back). A server whose swap was not read voids its cell. `repotool bench-peer*` and
+`repotool void-rule end` apply this; a shell runner names its server with `void-rule watch --server-pid-file`. A void that an older build prints for
+system swap alone is not a void.
 Reused readings: <each unchanged arm's last readings, with record and commit>; that arm is not re-run.
 Fit check: <every load the job will make, checked before the run, and the result>; a job whose load would be refused is not run or queued.
 Never-swap: <the test process's VmHWM and peak VmSwap, read from /proc/<pid>/status, decide>; system swap in use is context only (CLAUDE.md, "Testing tiers").

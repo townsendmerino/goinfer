@@ -514,7 +514,7 @@ func runBenchPeerPrefill(args []string) int {
 	verifyNoCacheOnce := fs.Bool("verify-nocache-once", false, "run repeat-vs-fresh cache check only once per engine (on its first model and depth)")
 	cacheBar := fs.Float64("cache-bar", 0.80, "repeat/fresh threshold")
 	requireScaling := fs.Bool("require-scaling", true, "refuse if TTFT does not rise with depth")
-	swapScopeFlag := fs.String("swap-scope", "", "swap void scope: system|process (default: BENCH_SWAP_SCOPE or system)")
+	swapScopeFlag := fs.String("swap-scope", bpSwapScope, "what voids a cell on swap: process, the measured server's own swap (the only scope; system swap is recorded)")
 	continueOnVoid := fs.Bool("continue-on-void", false, "record a cell VOID and continue remaining cells instead of stopping the sweep")
 	flags := bpRegisterFlags(fs)
 	if err := fs.Parse(args); err != nil {
@@ -547,12 +547,9 @@ func runBenchPeerPrefill(args []string) int {
 		return 1
 	}
 	flags.apply(cfg)
-	if *swapScopeFlag != "" {
-		if *swapScopeFlag != "system" && *swapScopeFlag != "process" {
-			fmt.Fprintf(os.Stderr, "-swap-scope: %q is not system|process\n", *swapScopeFlag)
-			return 2
-		}
-		cfg.SwapScope = *swapScopeFlag
+	if err := bpCheckSwapScope("-swap-scope", *swapScopeFlag); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 2
 	}
 	if *continueOnVoid {
 		cfg.ContinueOnVoid = true

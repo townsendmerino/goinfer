@@ -42,7 +42,7 @@ func TestBPMemWatch_linuxSumsVmHWMOverTheTree(t *testing.T) {
 		HostKind: bpMemHostLinux,
 		Tree:     func(pid int) []bpProc { return bpLinuxTree(root, pid) },
 		HostPeak: func(pid int) (int64, int64, bool) { return bpLinuxHostPeak(root, pid) },
-		HasSwap:  true,
+		SwapKind: bpSwapLinux,
 	}
 	if got := bpLinuxTree(root, 100); !reflect.DeepEqual(got, []bpProc{{100, "ollama"}, {101, "ollama"}, {102, "helper"}}) {
 		t.Fatalf("tree of 100 = %v, want 100, 101 and 102", got)
@@ -75,7 +75,7 @@ func TestBPMemWatch_linuxTinyPeakRoundsToZero(t *testing.T) {
 		HostKind: bpMemHostLinux,
 		Tree:     func(pid int) []bpProc { return bpLinuxTree(root, pid) },
 		HostPeak: func(pid int) (int64, int64, bool) { return bpLinuxHostPeak(root, pid) },
-		HasSwap:  true,
+		SwapKind: bpSwapLinux,
 	}
 	rec := newBPMemWatch(src, 100).Finish()
 	procs, _ := rec["host_procs"].([]map[string]any)
@@ -113,6 +113,90 @@ func TestBPParsePsTree(t *testing.T) {
 	want := []bpProc{{500, "ollama"}, {501, "ollama"}, {502, "some helper"}}
 	if got := bpParsePsTree(text, 500); !reflect.DeepEqual(got, want) {
 		t.Errorf("tree of 500 = %v, want %v", got, want)
+	}
+}
+
+// TestBPMemWatch_serverSwap: the server's own swap is the most its tree held at one sample, unrounded, so one page is above
+// the zero bar. It is an error, never a zero, on a platform with no reading, when one process of the tree reported none, and
+// when the server was gone at the last read; a runner that exited keeps what it had swapped.
+func TestBPMemWatch_serverSwap(t *testing.T) {
+	type proc struct{ hostKB, swapKB int64 }
+	for _, tc := range []struct {
+		name    string
+		kind    string
+		samples []map[int]proc // the tree at each sample; the last is the final read
+		wantMiB any
+		wantErr string
+	}{
+		{"nothing swapped", "test", []map[int]proc{{10: {1024, 0}, 11: {4096, 0}}}, 0.0, ""},
+		{"one page", "test", []map[int]proc{{10: {1024, 0}, 11: {4096, 4}}}, 4.0 / 1024, ""},
+		{"swapped, then read back", "test", []map[int]proc{{10: {1024, 512}, 11: {4096, 1536}}, {10: {1024, 0}, 11: {4096, 0}}}, 2.0, ""},
+		{"a runner that swapped and exited", "test", []map[int]proc{{10: {1024, 0}, 11: {4096, 1024}}, {10: {1024, 0}}}, 1.0, ""},
+		{"one process unread", "test", []map[int]proc{{10: {1024, 0}, 11: {4096, -1}}}, nil, "process 11 (runner) reported no swap figure"},
+		{"the server gone", "test", []map[int]proc{{10: {1024, 0}}, {}}, nil, "gone before its swap was last read"},
+		{"no reading on this platform", "", []map[int]proc{{10: {1024, 0}}}, nil, "no per-process swap reading"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var now map[int]proc
+			names := map[int]string{10: "srv", 11: "runner"}
+			w := newBPMemWatch(bpMemSource{HostKind: "test", SwapKind: tc.kind,
+				Tree: func(int) []bpProc {
+					var out []bpProc
+					for _, pid := range []int{10, 11} {
+						if _, ok := now[pid]; ok {
+							out = append(out, bpProc{pid, names[pid]})
+						}
+					}
+					return out
+				},
+				HostPeak: func(pid int) (int64, int64, bool) { return now[pid].hostKB, now[pid].swapKB, true },
+			}, 10)
+			w.Measure()
+			for _, now = range tc.samples {
+				w.sample()
+			}
+			rec := w.Finish()
+			e, _ := rec["server_swap_error"].(string)
+			if rec["server_swap_peak_mib"] != tc.wantMiB || !strings.Contains(e, tc.wantErr) || (tc.wantErr == "") != (e == "") {
+				t.Errorf("server_swap_peak_mib %v, error %q; want %v and an error naming %q", rec["server_swap_peak_mib"], e, tc.wantMiB, tc.wantErr)
+			}
+			void := bpServerSwap(rec).Void()
+			if wantVoid := tc.wantMiB != 0.0; (void != "") != wantVoid {
+				t.Errorf("void %q, want a void: %v", void, wantVoid)
+			}
+		})
+	}
+	if why := bpServerSwap(nil).Void(); !strings.Contains(why, "no memory record") {
+		t.Errorf("a cell with no memory record: %q, want a void saying so", why)
+	}
+}
+
+// TestBPStopSwapWatch: a harness that ends its own cell takes the void from the server's swap or from the watch's kill, and
+// writes it where bench-peer-grade reads it; system swap growth alone leaves the cell standing.
+func TestBPStopSwapWatch(t *testing.T) {
+	grew := func(killMB string) *bpSwapWatch {
+		reads := 0
+		w := newBPSwapWatch(func() *float64 { reads++; v := float64(min(reads-1, 1)) * 500; return &v },
+			func() (*float64, *float64) { return nil, nil }, map[string]string{"BENCH_SWAP_KILL_MB": killMB})
+		w.pgid, w.killFn = 1, func(int) {}
+		return w
+	}
+	clean, swapped := map[string]any{"server_swap_peak_mib": 0.0}, map[string]any{"server_swap_peak_mib": 3.0}
+	for _, tc := range []struct {
+		name, killMB string
+		mem          map[string]any
+		want         string
+	}{
+		{"system swap grew", "", clean, ""},
+		{"server swapped", "", swapped, "the server swapped 3.0 MiB"},
+		{"server unread", "", nil, "server swap unreadable"},
+		{"watch killed the server", "100", clean, "server killed"},
+	} {
+		rec, void := bpStopSwapWatch(grew(tc.killMB), tc.mem)
+		stamped, _ := rec["swap_void"].(string)
+		if void != stamped || (tc.want == "") != (void == "") || !strings.Contains(void, tc.want) || rec["swap_growth_mb"] != 500.0 {
+			t.Errorf("%s: void %q, record %v; want a void naming %q and 500 MB of system growth recorded", tc.name, void, rec, tc.want)
+		}
 	}
 }
 

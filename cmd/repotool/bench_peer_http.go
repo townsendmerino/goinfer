@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -676,11 +677,12 @@ func (s *bpRSSSampler) Stop() *int {
 	return s.peakKB
 }
 
+// bpSwapWatch records system swap over one cell, as context: it voids nothing (vrServerSwap is the verdict). The one
+// exception is its kill, BENCH_SWAP_KILL_MB, which stops the server, so that cell has no result to keep.
 type bpSwapWatch struct {
 	readUsed   func() *float64
 	readIO     func() (*float64, *float64)
 	killFn     func(pgid int)
-	env        map[string]string
 	pollS      time.Duration
 	base       *float64
 	baseIn     *float64
@@ -693,9 +695,6 @@ type bpSwapWatch struct {
 	killed     string
 	pgid       int
 	killMB     *float64
-	// contextOnly keeps system swap as a recorded reading that voids nothing (process scope). A BENCH_SWAP_KILL_MB kill
-	// still voids.
-	contextOnly bool
 
 	mu      sync.Mutex
 	started bool
@@ -734,7 +733,6 @@ func newBPSwapWatch(readUsed func() *float64, readIO func() (*float64, *float64)
 		readUsed:   readUsed,
 		readIO:     readIO,
 		killFn:     func(pgid int) { bpKillPG(pgid, syscall.SIGKILL) },
-		env:        env,
 		pollS:      time.Second,
 		base:       base,
 		baseIn:     baseIn,
@@ -790,23 +788,18 @@ func (w *bpSwapWatch) Start(pid int) *bpSwapWatch {
 
 func (w *bpSwapWatch) VoidReason() string {
 	w.mu.Lock()
-	killed := w.killed
-	unreadable := w.unreadable
-	peak := w.peak
-	swapin := w.swapin
-	swapout := w.swapout
-	w.mu.Unlock()
-	if killed != "" {
-		return killed
+	defer w.mu.Unlock()
+	return w.killed
+}
+
+// bpStopSwapWatch ends a cell's swap watch and returns its record, with why the cell is void on swap, if it is, under
+// swap_void: the watch's kill, or the server's own swap in the cell's memory record mem.
+func bpStopSwapWatch(w *bpSwapWatch, mem map[string]any) (rec map[string]any, void string) {
+	rec = w.Stop()
+	if void = cmp.Or(w.VoidReason(), bpServerSwap(mem).Void()); void != "" {
+		rec["swap_void"] = void
 	}
-	if w.contextOnly {
-		return ""
-	}
-	var growthPtr *float64
-	if !unreadable {
-		growthPtr = &peak
-	}
-	return vrSwapVerdict(growthPtr, swapin, swapout, w.env)
+	return rec, void
 }
 
 func (w *bpSwapWatch) Stop() map[string]any {

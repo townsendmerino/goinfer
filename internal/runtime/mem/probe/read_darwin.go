@@ -102,7 +102,7 @@ const (
 
 // readTask reads pid's task_vm_info through its task name port (task_name_for_pid needs no entitlement for the user's own
 // processes, where task_for_pid does). The offsets are struct task_vm_info's: resident_size 16, internal 48, compressed 120,
-// compressed_peak 128, phys_footprint 144, ledger_phys_footprint_peak 168.
+// compressed_peak 128, phys_footprint 144, ledger_phys_footprint_peak 168, ledger_swapins 348.
 func readTask(pid int) (TaskVM, bool) {
 	h := machOnce()
 	var port uint32

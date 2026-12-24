@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"os"
 	"os/signal"
@@ -205,84 +206,96 @@ func vrFmtMB(x float64) string {
 	return fmt.Sprintf("%.4g", x)
 }
 
-func vrSwapVerdict(growthMB *float64, swapinMB, swapoutMB *float64, env map[string]string) string {
-	getEnv := func(k string) string {
-		if env != nil {
-			return strings.TrimSpace(env[k])
-		}
-		return strings.TrimSpace(os.Getenv(k))
-	}
-	lim := getEnv("BENCH_SWAP_VOID_MB")
-	inlim := getEnv("BENCH_SWAPIN_VOID_MB")
-	outlim := getEnv("BENCH_SWAPOUT_VOID_MB")
-	if growthMB == nil {
-		return "swap unreadable: void"
-	}
-	if lim == "" && inlim == "" && outlim == "" {
-		lim = "0"
-	}
-	if lim != "" {
-		if v, err := strconv.ParseFloat(lim, 64); err == nil && *growthMB > v {
-			return fmt.Sprintf("swap grew +%s MB during the cell (> %.0f MB): void", vrFmtMB(*growthMB), v)
-		}
-	}
-	if inlim != "" {
-		if swapinMB == nil {
-			return "swap-in count unreadable: void"
-		}
-		if v, err := strconv.ParseFloat(inlim, 64); err == nil && *swapinMB > v {
-			return fmt.Sprintf("swap-ins of %.2f MB during the cell (> %.0f MB): void", *swapinMB, v)
-		}
-	}
-	if outlim != "" {
-		if swapoutMB == nil {
-			return "swap-out count unreadable: void"
-		}
-		if v, err := strconv.ParseFloat(outlim, 64); err == nil && *swapoutMB > v {
-			return fmt.Sprintf("swap-outs of %.2f MB during the cell (> %.0f MB): void", *swapoutMB, v)
-		}
+// vrServerSwap is the measured server's own swap over one cell: the only swap reading that voids it
+// (docs/measurements/noise-registry.md §8). Kind says what was read, and Err why there is no reading.
+type vrServerSwap struct {
+	MiB       float64
+	Kind, Err string
+}
+
+// Void is the verdict: any swap of the server's own voids, and so does a reading that is missing.
+func (s vrServerSwap) Void() string {
+	switch {
+	case s.Err != "":
+		return "server swap unreadable (" + s.Err + "): void"
+	case s.MiB > 0:
+		return fmt.Sprintf("the server swapped %s MiB (%s): void", vrFmtMB(s.MiB), s.Kind)
 	}
 	return ""
 }
 
-func vrSwapVoid(start, end map[string]any, peakVal any, env map[string]string, peakRequired bool) string {
-	given := peakVal != nil
-	s, sOK := vrNum(start["swap_mb"])
-	e, eOK := vrNum(end["swap_mb"])
-	p, pOK := vrNum(peakVal)
-
-	var growth *float64
-	if sOK && eOK && !((peakRequired || given) && !pOK) {
-		g := math.Max(e-s, 0.0)
-		if pOK && p-s > g {
-			g = p - s
-		}
-		growth = &g
+func (s vrServerSwap) mibOrNil() any {
+	if s.Err != "" {
+		return nil
 	}
-	delta := func(k string) *float64 {
-		a, aOK := vrNum(start[k])
-		b, bOK := vrNum(end[k])
+	return s.MiB
+}
+
+// vrSystemContext is what the whole system did over a cell: swap growth to the larger of its end and the watcher's peak
+// peakVal, swap-ins, swap-outs and memory stalls. It is recorded and printed beside the verdict and is never part of it.
+// moved is false when every reading was taken and none rose.
+func vrSystemContext(start, end map[string]any, peakVal any) (rec map[string]any, line string, moved bool) {
+	delta := func(key string, scale float64) any {
+		a, aOK := vrNum(start[key])
+		b, bOK := vrNum(end[key])
 		if !aOK || !bOK {
 			return nil
 		}
-		d := b - a
-		return &d
+		return max(b-a, 0) * scale
 	}
-	return vrSwapVerdict(growth, delta("swapin_mb"), delta("swapout_mb"), env)
-}
-
-func vrEndVoid(start, end map[string]any, peakVal any, peakRequired bool, env map[string]string, allowUnreadableMem *bool, say func(string)) string {
-	if why := vrSwapVoid(start, end, peakVal, env, peakRequired); why != "" {
-		return why
+	growth := delta("swap_mb", 1)
+	if g, ok := vrNum(growth); ok {
+		if p, pOK := vrNum(peakVal); pOK {
+			base, _ := vrNum(start["swap_mb"])
+			growth = max(g, p-base)
+		}
+	}
+	rec = map[string]any{"system_swap_growth_mb": growth, "system_swapin_mb": delta("swapin_mb", 1), "system_swapout_mb": delta("swapout_mb", 1)}
+	show := func(v any, unit string) string {
+		f, ok := vrNum(v)
+		moved = moved || !ok || f > 0
+		if !ok {
+			return "unreadable"
+		}
+		return "+" + vrFmtMB(f) + unit
+	}
+	line = fmt.Sprintf("system swap (recorded, never a void): grew %s, swap-ins %s, swap-outs %s",
+		show(growth, " MB"), show(rec["system_swapin_mb"], " MB"), show(rec["system_swapout_mb"], " MB"))
+	for _, c := range []struct{ key, out, what string }{
+		{"psi_full_total_us", "memory_stall_ms", "memory stalls"},
+		{"cgroup_psi_full_total_us", "cgroup_memory_stall_ms", "cgroup memory stalls"},
+	} {
+		if d := delta(c.key, 1e-3); d != nil {
+			rec[c.out] = d
+			line += ", " + c.what + " " + show(d, " ms")
+		}
 	}
 	if lvl, _ := end["pressure_level"].(string); lvl == "critical" {
-		return "kernel memory pressure reached critical during the cell: void"
+		moved = true
+		line += ", kernel memory pressure critical at the end"
 	}
-	for _, c := range []struct{ key, what string }{{"psi_full_total_us", "memory"}, {"cgroup_psi_full_total_us", "cgroup memory"}} {
-		sFull, sOK := vrNum(start[c.key])
-		if eFull, eOK := vrNum(end[c.key]); sOK && eOK && eFull-sFull > 10_000 {
-			return fmt.Sprintf("Linux %s PSI full stall grew +%.1f ms during the cell (> 10 ms): void", c.what, (eFull-sFull)/1000)
+	return rec, line, moved
+}
+
+// vrIgnoredBars names the system-swap bars set in the environment, which no verdict reads; empty when none is set.
+func vrIgnoredBars() string {
+	var set []string
+	for _, k := range []string{"BENCH_SWAP_VOID_MB", "BENCH_SWAPIN_VOID_MB", "BENCH_SWAPOUT_VOID_MB"} {
+		if strings.TrimSpace(os.Getenv(k)) != "" {
+			set = append(set, k)
 		}
+	}
+	if len(set) == 0 {
+		return ""
+	}
+	return strings.Join(set, ", ") + " set and ignored: system swap never voids a cell, only the measured server's own swap does"
+}
+
+// vrEndVoid is why a finished cell is void, or empty: its server's own swap, or a load or available-memory reading that is
+// missing at its end.
+func vrEndVoid(start, end map[string]any, server vrServerSwap, env map[string]string, allowUnreadableMem *bool, say func(string)) string {
+	if why := server.Void(); why != "" {
+		return why
 	}
 	if nc, ok := vrNum(start["ncores"]); ok && nc > 0 {
 		if _, hasLoad := vrNum(end["load1"]); !hasLoad {
@@ -397,6 +410,7 @@ type vrSwapSampler struct {
 	stopCh     chan struct{}
 	doneCh     chan struct{}
 	started    bool
+	also       func() // runs beside every sample the thread takes
 }
 
 func newVRSwapSampler(read func() *float64, pollS float64, base *float64) *vrSwapSampler {
@@ -462,6 +476,9 @@ func (s *vrSwapSampler) StartThread() {
 				return
 			case <-ticker.C:
 				s.Sample()
+				if s.also != nil {
+					s.also()
+				}
 			}
 		}
 	}()
@@ -519,6 +536,77 @@ func (s *vrSwapSampler) Result() map[string]any {
 	}
 }
 
+// vrServerWatch reads the measured server's own swap for `void-rule watch`. The watcher starts before the server does, so
+// the pid comes from a file the runner writes once it has started the server. The file is read again at every sample, and a
+// new pid replaces the old one: a file left by an earlier cell names a process that is gone.
+type vrServerWatch struct {
+	pidFile string
+	src     bpMemSource
+
+	mu    sync.Mutex
+	pid   int
+	tree  *bpMemWatch
+	reads int
+}
+
+func (s *vrServerWatch) Sample() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.pidFile == "" {
+		return
+	}
+	if b, err := os.ReadFile(s.pidFile); err == nil {
+		if pid, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil && pid > 0 && pid != s.pid {
+			s.pid, s.tree, s.reads = pid, newBPMemWatch(s.src, pid), 0
+		}
+	}
+	if s.tree != nil {
+		if _, ok := s.tree.sample(); ok {
+			s.reads++
+		}
+	}
+}
+
+// Swap is the reading so far. A server that has exited since its last sample keeps it: a runner stops its server before
+// its watcher.
+func (s *vrServerWatch) Swap() vrServerSwap {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch {
+	case s.pidFile == "":
+		return vrServerSwap{Err: vrNoServerGiven}
+	case s.tree == nil:
+		return vrServerSwap{Err: "no server pid ever appeared in " + s.pidFile}
+	case s.reads == 0:
+		return vrServerSwap{Err: fmt.Sprintf("process %d was never read", s.pid)}
+	}
+	return s.tree.serverSwap()
+}
+
+const vrNoServerGiven = "the watcher was given no server: start `void-rule watch` with --server-pid-file"
+
+// vrWatchedServerSwap is the server's swap in a watcher's peak file, for a cell that started at t0.
+func vrWatchedServerSwap(peak map[string]any, t0 any) vrServerSwap {
+	server, given := peak["server"].(map[string]any)
+	switch {
+	case peak == nil:
+		return vrServerSwap{Err: "the watcher's peak file never parsed"}
+	case !vrPeakFileIsFinal(peak, t0):
+		return vrServerSwap{Err: "the watcher's peak file has no sample at or after the start, so it is an earlier attempt's"}
+	case !given:
+		return vrServerSwap{Err: vrNoServerGiven}
+	}
+	s := vrServerSwap{}
+	s.Kind, _ = server["kind"].(string)
+	s.Err, _ = server["error"].(string)
+	mib, ok := vrNum(server["swap_peak_mib"])
+	if !ok && s.Err == "" {
+		s.Err = "the watcher's peak file has no server figure"
+	}
+	s.MiB = mib
+	return s
+}
+
 func runVoidRule(args []string) int {
 	return runVoidRuleIO(args, os.Stdout, os.Stderr)
 }
@@ -562,6 +650,7 @@ func runVoidRuleIO(args []string, out, errOut io.Writer) int {
 		return 0
 	case "watch":
 		jsonOut, readyFile := "", ""
+		server := &vrServerWatch{src: bpHostMemSource("")}
 		pollS := 1.0
 		for i := 0; i < len(rest); i++ {
 			switch rest[i] {
@@ -574,6 +663,11 @@ func runVoidRuleIO(args []string, out, errOut io.Writer) int {
 				if i+1 < len(rest) {
 					i++
 					readyFile = rest[i]
+				}
+			case "--server-pid-file":
+				if i+1 < len(rest) {
+					i++
+					server.pidFile = rest[i]
 				}
 			case "--poll-s":
 				if i+1 < len(rest) {
@@ -589,10 +683,19 @@ func runVoidRuleIO(args []string, out, errOut io.Writer) int {
 		if readyFile != "" {
 			_ = vrWriteJSONAtomic(readyFile, map[string]any{"base_mb": vrFloatOrNil(sampler.base)})
 		}
+		sampler.also = server.Sample
 		sampler.StartThread()
 		<-sigCh
 		signal.Stop(sigCh)
-		_ = vrWriteJSONAtomic(jsonOut, sampler.Stop())
+		res := sampler.Stop()
+		server.Sample()
+		swap := server.Swap()
+		rec := map[string]any{"swap_peak_mib": swap.mibOrNil(), "kind": swap.Kind, "error": nil}
+		if swap.Err != "" {
+			rec["error"] = swap.Err
+		}
+		res["server"] = rec
+		_ = vrWriteJSONAtomic(jsonOut, res)
 		return 0
 	case "start":
 		return vrCmdStart(rest, out, errOut)
@@ -687,35 +790,28 @@ func vrCmdEnd(args []string, out, errOut io.Writer) int {
 	}
 	snap := vrSnapshot()
 	start := vrReadJSONRetry(startJSON, 20, 100*time.Millisecond, nil)
-	var peak any
-	peakWhy := ""
+	why := ""
 	if start == nil {
 		start = map[string]any{}
-		peakWhy = "the start file never parsed"
-	} else if peakJSON != "" {
+		why = "the start file never parsed: void"
+	}
+	server := vrServerSwap{Err: "no --peak-json from a `void-rule watch` that was given --server-pid-file"}
+	var peak any
+	if peakJSON != "" {
 		pk := vrReadJSONRetry(peakJSON, 20, 100*time.Millisecond, func(o map[string]any) bool {
 			return vrPeakFileIsFinal(o, start["t_epoch"])
 		})
-		if pk == nil {
-			peakWhy = "the watcher's peak file never parsed"
-		} else if unr, _ := pk["unreadable"].(bool); unr {
-			tw, twOK := vrNum(pk["t_written"])
-			t0, t0OK := vrNum(start["t_epoch"])
-			if twOK && t0OK && tw < t0 {
-				peakWhy = "the watcher's peak file is an earlier attempt's (it lost a swap reading)"
-			} else {
-				peakWhy = "the watcher lost a swap reading"
-			}
-		} else if p, ok := vrPeakSince(pk["samples"], start["t_epoch"]); ok {
+		server = vrWatchedServerSwap(pk, start["t_epoch"])
+		if p, ok := vrPeakSince(pk["samples"], start["t_epoch"]); ok {
 			peak = p
-		} else {
-			peakWhy = "the watcher's swap samples unusable (none at or after the start, or not numbers, or no start time)"
 		}
 	}
-	why := vrEndVoid(start, snap, peak, peakJSON != "", nil, nil, func(m string) { fmt.Fprintln(errOut, m) })
-	if why != "" && peakWhy != "" && strings.Contains(why, "swap unreadable") {
-		why = fmt.Sprintf("%s (%s)", why, peakWhy)
+	if why == "" {
+		why = vrEndVoid(start, snap, server, nil, nil, func(m string) { fmt.Fprintln(errOut, m) })
 	}
+	system, line, _ := vrSystemContext(start, snap, peak)
+	maps.Copy(snap, system)
+	snap["server_swap_mib"], snap["server_swap_kind"], snap["server_swap_error"] = server.mibOrNil(), server.Kind, server.Err
 	if why == "" {
 		snap["void"] = nil
 	} else {
@@ -728,6 +824,12 @@ func vrCmdEnd(args []string, out, errOut io.Writer) int {
 	fmt.Fprintln(out, string(b))
 	if why != "" {
 		fmt.Fprintln(errOut, "void: "+why)
+	}
+	fmt.Fprintln(errOut, line)
+	if bars := vrIgnoredBars(); bars != "" {
+		fmt.Fprintln(errOut, bars)
+	}
+	if why != "" {
 		return vrSwapVoidRC
 	}
 	return 0

@@ -70,7 +70,8 @@ func TestFromVMStats64_addsUpReclaimable(t *testing.T) {
 
 // TestDecodeTaskVM_fields lays out struct task_vm_info (mach/task_info.h) field by field with a distinct value in each, so a decoder
 // that read a field's neighbour (resident_size_peak for resident_size, compressed_lifetime for compressed_peak, max_address for
-// ledger_phys_footprint_peak) fails. A reply that stops at phys_footprint, as revision 1 of the struct does, reads no peak.
+// ledger_phys_footprint_peak, limit_bytes_remaining for ledger_swapins) fails. A reply that stops at phys_footprint, as revision 1
+// of the struct does, reads no peak, and one that stops before ledger_swapins says the swap-ins are not known.
 func TestDecodeTaskVM_fields(t *testing.T) {
 	fields := []string{"virtual_size", "region_count+page_size", "resident_size", "resident_size_peak", "device", "device_peak",
 		"internal", "internal_peak", "external", "external_peak", "reusable", "reusable_peak", "purgeable_volatile_pmap",
@@ -91,6 +92,26 @@ func TestDecodeTaskVM_fields(t *testing.T) {
 	if got := decodeTaskVM(b); got != want {
 		t.Fatalf("decoded %+v, want %+v", got, want)
 	}
+
+	// Revisions 3 to 5 follow: 20 more 8-byte ledgers, limit_bytes_remaining and the 4-byte decompressions, then revision 6's ledger_swapins.
+	rev6 := append([]byte(nil), b...)
+	for i := range 21 {
+		rev6 = binary.LittleEndian.AppendUint64(rev6, uint64(100+i)<<20)
+	}
+	rev6 = binary.LittleEndian.AppendUint32(rev6, 7777)
+	rev6 = binary.LittleEndian.AppendUint64(rev6, 48<<10)
+	if len(rev6) != taskVMInfoRev6Bytes {
+		t.Fatalf("layout is %d bytes, want %d (through ledger_swapins)", len(rev6), taskVMInfoRev6Bytes)
+	}
+	full := want
+	full.SwapIns, full.SwapInsKnown = 48<<10, true
+	if got := decodeTaskVM(rev6); got != full {
+		t.Fatalf("a revision 6 reply decoded %+v, want %+v", got, full)
+	}
+	if got := decodeTaskVM(rev6[:taskVMInfoRev6Bytes-8]); got != want {
+		t.Fatalf("a revision 5 reply decoded %+v, want %+v with the swap-ins not known", got, want)
+	}
+
 	want.PhysFootprintPeak = 0
 	if got := decodeTaskVM(b[:152]); got != want {
 		t.Fatalf("a reply through phys_footprint decoded %+v, want %+v", got, want)

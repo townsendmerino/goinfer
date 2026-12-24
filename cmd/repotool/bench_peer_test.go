@@ -184,7 +184,12 @@ func TestBenchPeer_PhasesAndPlans(t *testing.T) {
 // ---- Preflight & free-mem override (test_bench_peer_preflight.py & phases.py) -----------------
 
 func TestBenchPeer_PreflightAndFreeMem(t *testing.T) {
-	cfg := &bpConfig{IdleGate: "instant", BusyCap: 10, BusyWindowS: 1}
+	swapKind := "test"
+	cfg := &bpConfig{IdleGate: "instant", BusyCap: 10, BusyWindowS: 1, Probes: bpProbes{Mem: func(string) bpMemSource {
+		return bpMemSource{HostKind: "test", SwapKind: swapKind,
+			Tree:     func(root int) []bpProc { return []bpProc{{PID: root, Name: "self"}} },
+			HostPeak: func(int) (int64, int64, bool) { return 1024, 0, true }}
+	}}}
 	t.Setenv("BENCH_IDLE_WAIT", "5")
 	t.Setenv("BENCH_ALLOW_NO_FREE_MEM", "")
 
@@ -205,6 +210,17 @@ func TestBenchPeer_PreflightAndFreeMem(t *testing.T) {
 	if err != nil || calls != 2 {
 		t.Fatalf("preflight wait-then-pass: err=%v calls=%d", err, calls)
 	}
+
+	// A machine that cannot read a process's own swap is refused before any cell is timed.
+	swapKind = ""
+	quiet := 1.0
+	err = bpPreflight(cfg, nil, func() (*float64, []bpActiveWorkload) { return &quiet, nil },
+		func() []float64 { return []float64{0.1} }, func() *float64 { return &avail },
+		func() []string { return nil }, func(time.Duration) {}, &out)
+	if err == nil || !strings.Contains(err.Error(), "REFUSED: no per-process swap reading") {
+		t.Fatalf("no per-process swap reading: err=%v, want a refusal", err)
+	}
+	swapKind = "test"
 
 	// Timed workload blocks even at low busy.
 	t.Setenv("BENCH_IDLE_WAIT", "0")
@@ -347,7 +363,7 @@ func TestBenchPeer_HeavyAndSwapVoid(t *testing.T) {
 		t.Fatalf("startClean = %+v, err=%v", sc, err)
 	}
 
-	// SwapWatch records growth, fails closed on nil, and parses vm_stat.
+	// SwapWatch records system growth and voids nothing with it, and parses vm_stat.
 	readings := []*float64{ptrFloat(100.0), ptrFloat(100.016), ptrFloat(100.016)}
 	idx := 0
 	w := newBPSwapWatch(func() *float64 {
@@ -359,8 +375,8 @@ func TestBenchPeer_HeavyAndSwapVoid(t *testing.T) {
 	}, func() (*float64, *float64) { return ptrFloat(10), ptrFloat(20) }, map[string]string{})
 	w.PollOnce()
 	stats := w.Stop()
-	if stats["swap_void"] == nil {
-		t.Fatalf("expected single-page swap growth to void: %v", stats)
+	if stats["swap_void"] != nil || stats["swap_growth_mb"] != 0.016 {
+		t.Fatalf("system swap growth: %v; want 0.016 MB recorded and no void", stats)
 	}
 
 	vmText := "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nSwapins: 64.\nSwapouts: 128.\n"

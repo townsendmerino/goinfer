@@ -59,13 +59,20 @@ func macAvailable(s vmStats64, pageSize, physical int64) int64 {
 // taskVMInfoRev3Bytes covers struct task_vm_info through ledger_phys_footprint_peak, which revision 3 of the struct added.
 const taskVMInfoRev3Bytes = 176
 
+// taskVMInfoRev6Bytes covers struct task_vm_info through ledger_swapins, which revision 6 of the struct added. The struct is packed
+// to 4 bytes, and the 4-byte decompressions before it puts ledger_swapins at 348.
+const taskVMInfoRev6Bytes = 356
+
 // decodeTaskVM decodes the fields of struct task_vm_info (mach/task_info.h) that TaskVM reports. b holds the kernel's reply from
-// its first byte; PhysFootprintPeak is read only from a reply that reaches it.
+// its first byte; PhysFootprintPeak and SwapIns are read only from a reply that reaches them.
 func decodeTaskVM(b []byte) TaskVM {
 	u := func(off int) int64 { return int64(binary.LittleEndian.Uint64(b[off:])) }
 	t := TaskVM{Resident: u(16), Internal: u(48), Compressed: u(120), CompressedPeak: u(128), PhysFootprint: u(144)}
 	if len(b) >= taskVMInfoRev3Bytes {
 		t.PhysFootprintPeak = u(168)
+	}
+	if len(b) >= taskVMInfoRev6Bytes {
+		t.SwapIns, t.SwapInsKnown = u(taskVMInfoRev6Bytes-8), true
 	}
 	return t
 }

@@ -406,9 +406,9 @@ func bpeRunArm(cfg *bpConfig, active *bpActiveProc, opts bpeOpts, engine string,
 	client := &http.Client{Timeout: 120 * time.Second}
 	res := bpeMeasureEndpoint(client, opts, engine, url, block, tCell, mem)
 	res.Mem = mem.Finish()
-	res.Swap = swap.Stop()
-	if why := swap.VoidReason(); why != "" && res.Error == "" {
-		res.Error = why
+	var void string
+	if res.Swap, void = bpStopSwapWatch(swap, res.Mem); void != "" && res.Error == "" {
+		res.Error = void
 	}
 	return res
 }
