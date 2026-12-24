@@ -130,6 +130,8 @@ type prefillProjs struct {
 	// mropeAxis is an m-RoPE model's axis table for a head half (decoder.Model.MRopeAxisResident): which of a row's
 	// three positions each rotary pair reads. nil for any other model, and for a caller that has no such table.
 	MropeAxis func(half int) []int
+	// RowAttn keeps the per-row attention kernel for every pass of this model, whatever the adapter's default.
+	RowAttn bool
 }
 
 // gemma reports whether the model has anything of the Gemma shape, which a ModelW cannot carry.
@@ -632,11 +634,7 @@ func (pa *prefillPass) layerAttention(l prefillLayer, q, aGate *wgpu.Buffer) *wg
 				prefillBindEntry{buf: ctxv, off: uint32(r * qRow), n: uint32(qRow)}, whole(pa.sinks0), whole(rp), whole(pa.hs0)), uint32(nH), 1)
 		}
 	} else {
-		// ONE dispatch, grid (nH, M), against attnBatchedKernel's chosen kernel (the same tiled-vs-plain preference as
-		// attnKernel, attention.go); q/ctxv are read and written at each row's own offset inside the shader.
-		attnPl, attnLy := c.attnBatchedKernel(lhd, lkvDim, m.KVF16)
-		ap := pa.uni([]uint32{uint32(nH), uint32(lnKV), uint32(lhd), uint32(positions[0]), uint32(nH / lnKV), F32bits(scale), uint32(M), 0})
-		pa.disp(attnPl, pa.bind(attnLy, q, kCache, vCache, ctxv, ap), uint32(nH), uint32(M))
+		pa.attnFull(l, q, ctxv, positions[0], scale)
 	}
 	if aGate != nil {
 		pa.dispFlat(c.deltaAttnGatePipeline, c.deltaAttnGateLayout, M*qRow, ctxv, aGate)

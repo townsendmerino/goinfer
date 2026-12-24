@@ -33,40 +33,50 @@ func prefillInt4Run(t *testing.T, dir string, opts decoder.Options, n int, kind 
 	return prefillRowsRun(t, dir, opts, n, kind, nil)
 }
 
-// The batched pass with int4 sums in index order does not give the walk's bits. It stays near them on every fixture, at row
-// counts that reach either multi-row kernel. The bar allows an int8 activation that rounds the other way, which moves a logit
-// here by up to about 1%. TestPrefillFastFidelity grades the order on a real model, and TestW4InOrder the kernels.
+// The batched pass with int4 sums in index order, and with block attention on top of them, does not give the walk's bits. It
+// stays near them on every fixture, at row counts that reach either multi-row kernel. The bar allows an int8 activation that
+// rounds the other way, which moves a logit here by up to about 1%. TestPrefillFastFidelity grades both on a real model,
+// TestW4InOrder and TestAttnRowBlock_parity the kernels.
 func TestPrefillInOrder_nearWalk(t *testing.T) {
 	if _, err := New(); err != nil {
 		t.Skipf("no WebGPU adapter: %v", err)
 	}
 	for _, f := range prefillInt4Fixtures {
 		for _, n := range f.rows {
-			t.Run(fmt.Sprintf("%s/%d-rows", f.name, n), func(t *testing.T) {
-				opts := f.opts
-				opts.ResidentContext = 96
-				want, got := prefillRowsRun(t, filepath.Join("../../testdata", f.dir), opts, n, w4MultiAuto, func(m *decoder.Model, rng *rand.Rand, n int) [][]float32 {
-					*kernels.ContextW4InOrder(m.ResidentForwardForTest().(*residentDecoder).c) = true
-					_, _, _, _, _, _, vocab := m.Dims()
-					rows := make([][]float32, n)
-					for i := range rows {
-						rows[i] = m.EmbedResidentForTest(rng.Intn(vocab - 1))
+			for _, block := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s/%d-rows/block-attention=%v", f.name, n, block), func(t *testing.T) {
+					opts := f.opts
+					opts.ResidentContext = 96
+					var c *kernels.Context
+					var takes bool
+					want, got := prefillRowsRun(t, filepath.Join("../../testdata", f.dir), opts, n, w4MultiAuto, func(m *decoder.Model, rng *rand.Rand, n int) [][]float32 {
+						rd := m.ResidentForwardForTest().(*residentDecoder)
+						c, takes = rd.c, block && !rd.rm.KvF16 && rd.hd%16 == 0 && !takesMediaRows(m.BackendView().Weights().Arch)
+						*kernels.ContextW4InOrder(c), *kernels.ContextAttnRowBlock(c) = true, block
+						_, _, _, _, _, _, vocab := m.Dims()
+						rows := make([][]float32, n)
+						for i := range rows {
+							rows[i] = m.EmbedResidentForTest(rng.Intn(vocab - 1))
+						}
+						return rows
+					})
+					if ran := kernels.ContextAttnRowBlockRan(c); ran != takes {
+						t.Errorf("the block kernel ran: %v, want %v", ran, takes)
 					}
-					return rows
-				})
-				for s := range want {
-					var most, worst float64
-					for j, w := range want[s] {
-						most = math.Max(most, math.Abs(float64(w)))
-						if d := math.Abs(float64(w) - float64(got[s][j])); !(d <= worst) {
-							worst = d
+					for s := range want {
+						var most, worst float64
+						for j, w := range want[s] {
+							most = math.Max(most, math.Abs(float64(w)))
+							if d := math.Abs(float64(w) - float64(got[s][j])); !(d <= worst) {
+								worst = d
+							}
+						}
+						if t.Logf("reading %d: max |diff| is %.3g of the largest logit", s, worst/most); !(worst <= 0.02*most) {
+							t.Errorf("reading %d: max |diff| %.3g against a largest logit of %.3g", s, worst, most)
 						}
 					}
-					if t.Logf("reading %d: max |diff| is %.3g of the largest logit", s, worst/most); !(worst <= 0.02*most) {
-						t.Errorf("reading %d: max |diff| %.3g against a largest logit of %.3g", s, worst, most)
-					}
-				}
-			})
+				})
+			}
 		}
 	}
 }

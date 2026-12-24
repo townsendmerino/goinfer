@@ -1,0 +1,32 @@
+14:15:00 load average: 1.65, 2.55, 7.10 qwen2.5-coder-0.5b-instruct-q4_k_m 64,256,1052,2048,1@1024,16@1024,64@1024,1@6144,16@6144,64@6144
+AB backend vulkan, in order true, lane by default true
+AB        64 rows: off     17.1 ms, on     16.9 ms (16.7-19.7), 1.013x, won 10/10, differs 0.065 of the largest logit
+AB       256 rows: off     34.6 ms, on     29.1 ms (28.9-29.8), 1.189x, won 10/10, differs 0.071 of the largest logit
+AB      1052 rows: off    215.9 ms, on    125.0 ms (123.1-126.1), 1.728x, won 10/10, differs 0.086 of the largest logit
+AB      2048 rows: off    602.4 ms, on    250.3 ms (245.2-292.9), 2.432x, won 10/10, differs 0.11 of the largest logit
+AB    1@1024 rows: off     11.4 ms, on     11.8 ms (11.7-13.3), 0.971x, won 2/10, differs 0.04 of the largest logit
+AB   16@1024 rows: off     20.1 ms, on     19.2 ms (19.1-19.3), 1.044x, won 10/10, differs 0.056 of the largest logit
+AB   64@1024 rows: off     31.4 ms, on     22.0 ms (21.5-23.0), 1.446x, won 10/10, differs 0.055 of the largest logit
+AB    1@6144 rows: off     12.7 ms, on     23.9 ms (23.7-24.0), 0.533x, won 0/10, differs 0.074 of the largest logit
+AB   16@6144 rows: off     38.3 ms, on     32.4 ms (32.4-33.3), 1.181x, won 10/10, differs 0.059 of the largest logit
+AB   64@6144 rows: off    100.9 ms, on     41.8 ms (41.2-42.4), 2.413x, won 10/10, differs 0.069 of the largest logit
+14:15:37 load average: 1.20, 2.35, 6.86 qwen2.5-coder-1.5b-instruct-q4_k_m 64,256,1052,2048,1@1024,16@1024,64@1024,1@6144,16@6144,64@6144
+AB backend vulkan, in order true, lane by default true
+AB        64 rows: off     35.2 ms, on     34.9 ms (34.6-38.6), 1.010x, won 9/10, differs 0.056 of the largest logit
+AB       256 rows: off     94.2 ms, on     83.9 ms (82.9-84.4), 1.122x, won 10/10, differs 0.094 of the largest logit
+AB      1052 rows: off    548.7 ms, on    366.5 ms (360.4-534.5), 1.499x, won 10/10, differs 0.097 of the largest logit
+AB      2048 rows: off   1425.5 ms, on    715.6 ms (714.6-986.8), 1.990x, won 10/10, differs 0.083 of the largest logit
+AB    1@1024 rows: off     14.5 ms, on     17.2 ms (17.0-19.0), 0.845x, won 0/10, differs 0.07 of the largest logit
+AB   16@1024 rows: off     47.4 ms, on     44.7 ms (44.6-44.9), 1.059x, won 10/10, differs 0.076 of the largest logit
+AB   64@1024 rows: off     63.8 ms, on     42.8 ms (42.7-42.9), 1.490x, won 10/10, differs 0.073 of the largest logit
+AB    1@6144 rows: off     20.6 ms, on     37.2 ms (36.9-37.6), 0.554x, won 0/10, differs 0.067 of the largest logit
+AB   16@6144 rows: off     83.6 ms, on     66.0 ms (65.6-66.1), 1.269x, won 10/10, differs 0.064 of the largest logit
+AB   64@6144 rows: off    206.5 ms, on     76.7 ms (76.4-77.0), 2.692x, won 10/10, differs 0.074 of the largest logit
+14:16:55 load average: 0.47, 1.86, 6.32 qwen2.5-coder-7b-instruct-q4_k_m 256,1052
+AB backend vulkan, in order true, lane by default true
+AB       256 rows: off    342.0 ms, on    316.4 ms (315.4-317.0), 1.081x, won 6/6, differs 0.089 of the largest logit
+AB      1052 rows: off   1838.7 ms, on   1394.5 ms (1392.1-1505.9), 1.319x, won 6/6, differs 0.066 of the largest logit
+14:17:32 load average: 0.45, 1.70, 6.10 qwen2.5-coder-7b-instruct-q4_k_m 2048
+AB backend vulkan, in order true, lane by default true
+AB seq 2048 rows, lane true: 2786 2713 2715 2717 2715 2718 2718 2720 2719 2722 2721 2723 2722 2723
+Wed Dec 23 14:18:27 PST 2026

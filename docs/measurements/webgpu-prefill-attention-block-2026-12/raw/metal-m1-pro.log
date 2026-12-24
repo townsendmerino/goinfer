@@ -1,0 +1,29 @@
+15:48:38 load averages: 2.10 2.29 3.01 qwen2.5-coder-0.5b-instruct-q4_k_m 64,256,1052,2048
+AB backend metal, in order true, lane by default true
+AB        64 rows: off    130.5 ms, on    123.1 ms (118.9-128.1), 1.062x, won 9/10, differs 0.063 of the largest logit
+AB       256 rows: off    228.4 ms, on    206.7 ms (202.9-210.2), 1.110x, won 10/10, differs 0.081 of the largest logit
+AB      1052 rows: off   1028.1 ms, on    837.5 ms (834.1-851.5), 1.229x, won 10/10, differs 0.1 of the largest logit
+AB      2048 rows: off   2240.4 ms, on   1574.8 ms (1555.4-1587.3), 1.423x, won 10/10, differs 0.097 of the largest logit
+15:49:58 load averages: 1.66 2.15 2.89 qwen2.5-coder-0.5b-instruct-q4_k_m 1@1024,16@1024,64@1024,1@6144,16@6144,64@6144
+AB backend metal, in order true, lane by default true
+AB    1@1024 rows: off     96.4 ms, on     99.7 ms (90.3-120.4), 0.991x, won 3/10, differs 0 of the largest logit
+AB   16@1024 rows: off    117.2 ms, on    124.9 ms (118.3-129.9), 0.949x, won 1/10, differs 0.078 of the largest logit
+AB   64@1024 rows: off    149.5 ms, on    146.1 ms (139.1-150.3), 1.034x, won 8/10, differs 0.096 of the largest logit
+AB    1@6144 rows: off    102.0 ms, on    147.7 ms (140.7-152.6), 0.721x, won 0/10, differs 0.023 of the largest logit
+AB   16@6144 rows: off    153.5 ms, on    176.3 ms (167.7-180.1), 0.878x, won 0/10, differs 0.088 of the largest logit
+AB   64@6144 rows: off    298.6 ms, on    270.4 ms (266.1-276.5), 1.100x, won 10/10, differs 0.063 of the largest logit
+15:51:07 load averages: 1.16 1.89 2.73 qwen2.5-coder-1.5b-instruct-q4_k_m 64,256,1052,2048
+AB backend metal, in order true, lane by default true
+AB        64 rows: off    250.5 ms, on    248.8 ms (244.0-259.2), 1.013x, won 7/10, differs 0.062 of the largest logit
+AB       256 rows: off    560.5 ms, on    539.7 ms (534.7-544.8), 1.039x, won 10/10, differs 0.077 of the largest logit
+AB      1052 rows: off   2511.4 ms, on   2282.5 ms (2273.5-2290.3), 1.100x, won 10/10, differs 0.085 of the largest logit
+AB      2048 rows: off   5168.9 ms, on   4360.7 ms (4352.7-4370.5), 1.185x, won 10/10, differs 0.1 of the largest logit
+15:54:12 load averages: 0.88 1.55 2.43 qwen2.5-coder-1.5b-instruct-q4_k_m 1@1024,16@1024,64@1024,1@6144,16@6144,64@6144
+AB backend metal, in order true, lane by default true
+AB    1@1024 rows: off    155.6 ms, on    164.7 ms (154.1-173.3), 0.957x, won 0/10, differs 0.062 of the largest logit
+AB   16@1024 rows: off    234.1 ms, on    241.1 ms (236.2-244.5), 0.978x, won 0/10, differs 0.096 of the largest logit
+AB   64@1024 rows: off    288.5 ms, on    289.3 ms (284.1-291.0), 1.009x, won 6/10, differs 0.084 of the largest logit
+AB    1@6144 rows: off    159.5 ms, on    247.2 ms (241.5-256.3), 0.646x, won 0/10, differs 0.068 of the largest logit
+AB   16@6144 rows: off    292.3 ms, on    336.8 ms (333.0-341.9), 0.868x, won 0/10, differs 0.083 of the largest logit
+AB   64@6144 rows: off    522.9 ms, on    487.2 ms (483.6-494.7), 1.072x, won 10/10, differs 0.11 of the largest logit
+end Wed Dec 23 15:56:19 PST 2026

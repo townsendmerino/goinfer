@@ -1,0 +1,380 @@
+== pilot, planted defect
+=== RUN   TestPrefillFastFidelity
+13:33:24 [    1s] 200 prompts, prompt-set hash 4ac277dcac02fa147b384464d8098c24489f14c9e266dcad3e27b07197c12118, rows by cell map[deep:[3189 3143 3007 3292 3662 3504 3463 3827 3510 3459 3781 3899 3004 3636 3109 3867 3587 3292 3817 3347 3170 3774 3167 3761 3627 3356 3647 3197 3038 3851 3311 3069 3821 3652 3247 3421 3300 3291 3694 3525 3306 3066 3403 3027 3573 3402 3120 3397 3756 3473 3503 3662 3316 3622 3839 3457 3700 3434 3097 3848] long:[999 1011 979 995 1067 1091 1063 1069 1020 1035 1077 977 1064 1037 1063 990 1079 966 999 987 1073 1070 1070 1000 985 1043 1035 1052 1070 1008 1030 1058 1097 1055 1072 1098 1073 964 1081 1033 984 1090 1025 967 1092 984 1031 973 1003 1054 1077 1013 1094 1060 1002 1007 992 1040 1028 1048 963 1050 1018 1049 1086 1054 1096 1084 1085 1057] short:[388 411 369 399 380 390 389 384 384 366 376 407 398 382 419 434 419 422 407 382 436 384 378 361 426 400 360 397 363 409 362 368 436 415 367 434 403 375 365 376 384 403 432 384 412 372 385 410 424 405 390 435 414 384 386 405 370 420 374 390 429 419 401 365 395 379 369 373 435 361]]
+13:33:28 [    5s] backend metal, 8 prompts to grade, planted defect true, 0 already in ~/goinfer-work/wg1-logs/wg7-gate/defect/positions-live.jsonl
+13:33:41 [   18s] prompt 1 of 8 short|docs/measurements/bench-peer-v0.15.0-2026-08-22.md: 388 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:33:51 [   28s] prompt 2 of 8 short|docs/measurements/perf13-emb-upload-2026-11-23/README.md: 411 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:34:38 [   75s] prompt 3 of 8 short|backend/webgpu/internal/kernels/pairwise.go: 369 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:34:52 [   89s] prompt 4 of 8 short|docs/measurements/kv3-s1-2026-11/README.md: 399 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:34:58 [   95s] prompt 5 of 8 short|decoder/lifecycle.go: 380 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:35:06 [  103s] prompt 6 of 8 short|docs/measurements/metal-gemm-ceiling-2026-09-25.md: 390 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:35:14 [  111s] prompt 7 of 8 short|internal/runtime/cpuengine/forward_nemotron.go: 389 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:35:22 [  119s] prompt 8 of 8 short|docs/measurements/is-c1-vad-final-2026-12/RESULTS.md: 384 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:35:22 [  119s] in-order+block, short: 8 prompts, 256 positions; agreement 69.92% exact 78.12% (difference -8.20 pts, lower bound -12.43); mean KL 0.8977 exact 0.2593 (ratio 3.462, upper bound 4.003); hard flips 46 exact 25
+13:35:22 [  119s] in-order+block, pooled: 8 prompts, 256 positions; agreement 69.92% exact 78.12% (difference -8.20 pts, lower bound -12.43); mean KL 0.8977 exact 0.2593 (ratio 3.462, upper bound 4.003); hard flips 46 exact 25
+13:35:22 [  119s] in-order+block: hard flips pass false, agreement pass false, KL pass false, cells past the margin [short] hard flips 46 > exact 25 + 2√exact; agreement lower bound -12.43 pts < −2.00; KL ratio upper bound 4.003 > 1.100
+--- PASS: TestPrefillFastFidelity (119.19s)
+PASS
+ledger: 2 Context(s) closed in this run
+end Wed Dec 23 13:35:22 PST 2026
+== gate
+=== RUN   TestPrefillFastFidelity
+13:35:23 [    1s] 200 prompts, prompt-set hash 4ac277dcac02fa147b384464d8098c24489f14c9e266dcad3e27b07197c12118, rows by cell map[deep:[3189 3143 3007 3292 3662 3504 3463 3827 3510 3459 3781 3899 3004 3636 3109 3867 3587 3292 3817 3347 3170 3774 3167 3761 3627 3356 3647 3197 3038 3851 3311 3069 3821 3652 3247 3421 3300 3291 3694 3525 3306 3066 3403 3027 3573 3402 3120 3397 3756 3473 3503 3662 3316 3622 3839 3457 3700 3434 3097 3848] long:[999 1011 979 995 1067 1091 1063 1069 1020 1035 1077 977 1064 1037 1063 990 1079 966 999 987 1073 1070 1070 1000 985 1043 1035 1052 1070 1008 1030 1058 1097 1055 1072 1098 1073 964 1081 1033 984 1090 1025 967 1092 984 1031 973 1003 1054 1077 1013 1094 1060 1002 1007 992 1040 1028 1048 963 1050 1018 1049 1086 1054 1096 1084 1085 1057] short:[388 411 369 399 380 390 389 384 384 366 376 407 398 382 419 434 419 422 407 382 436 384 378 361 426 400 360 397 363 409 362 368 436 415 367 434 403 375 365 376 384 403 432 384 412 372 385 410 424 405 390 435 414 384 386 405 370 420 374 390 429 419 401 365 395 379 369 373 435 361]]
+13:35:25 [    3s] backend metal, 200 prompts to grade, planted defect false, 0 already in ~/goinfer-work/wg1-logs/wg7-gate/gate/positions-live.jsonl
+13:35:33 [   11s] prompt 1 of 200 short|docs/measurements/bench-peer-v0.15.0-2026-08-22.md: 388 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:35:41 [   19s] prompt 2 of 200 short|docs/measurements/perf13-emb-upload-2026-11-23/README.md: 411 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:35:49 [   26s] prompt 3 of 200 short|backend/webgpu/internal/kernels/pairwise.go: 369 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:35:57 [   34s] prompt 4 of 200 short|docs/measurements/kv3-s1-2026-11/README.md: 399 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:36:14 [   52s] prompt 5 of 200 short|decoder/lifecycle.go: 380 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:36:22 [   60s] prompt 6 of 200 short|docs/measurements/metal-gemm-ceiling-2026-09-25.md: 390 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:36:34 [   72s] prompt 7 of 200 short|internal/runtime/cpuengine/forward_nemotron.go: 389 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:36:43 [   80s] prompt 8 of 200 short|docs/measurements/is-c1-vad-final-2026-12/RESULTS.md: 384 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:36:53 [   91s] prompt 9 of 200 short|backend/metal/kernels/rope_test.go: 384 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:37:01 [   99s] prompt 10 of 200 short|docs/measurements/splitkv-aa-floor-2026-09-12.md: 366 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:37:10 [  108s] prompt 11 of 200 short|internal/runtime/families/ropeparams_test.go: 376 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:37:19 [  117s] prompt 12 of 200 short|internal/app/serveapp/scripted_serve_test.go: 407 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:37:26 [  123s] prompt 13 of 200 short|internal/guard/servecheck/cmd.go: 398 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:37:34 [  131s] prompt 14 of 200 short|docs/measurements/side-requests-2026-10/session-start-prefix-2026-10-16.md: 382 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:37:42 [  139s] prompt 15 of 200 short|docs/measurements/mem11-cuda-2026-11/README.md: 419 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:37:51 [  148s] prompt 16 of 200 short|docs/measurements/kv10-2026-11/fused-census.md: 434 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:37:58 [  156s] prompt 17 of 200 short|internal/guard/qualityscan/fixture_skip_scan_test.go: 419 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:38:14 [  172s] prompt 18 of 200 short|docs/measurements/kv-precision-2026-10/g3.md: 422 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:38:49 [  206s] prompt 19 of 200 short|decoder/config/config_muse_glimmer_test.go: 407 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:38:57 [  215s] prompt 20 of 200 short|docs/code-notes/internal-scheduler.md: 382 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:39:05 [  223s] prompt 21 of 200 short|constrain/tools_union.go: 436 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:39:13 [  231s] prompt 22 of 200 short|internal/app/serveapp/responses_audio_real_test.go: 384 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:39:21 [  239s] prompt 23 of 200 short|decoder/minicpm5_slice_test.go: 378 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:39:30 [  247s] prompt 24 of 200 short|backend/cuda/kvsnap_cold_test.go: 361 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:39:39 [  257s] prompt 25 of 200 short|multimodal/resample.go: 426 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:39:48 [  266s] prompt 26 of 200 short|decoder/gemma4_embed_test.go: 400 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:39:56 [  273s] prompt 27 of 200 short|docs/measurements/is-p52-asr-encoder-cuda-2026-12/RESULTS.md: 360 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:40:04 [  282s] prompt 28 of 200 short|docs/measurements/aikit-v1.17.1-decode-ab.md: 397 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:40:13 [  290s] prompt 29 of 200 short|docs/measurements/e2e-agents-2026-10-16/README.md: 363 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:40:21 [  299s] prompt 30 of 200 short|decoder/arch/residency.go: 409 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:40:29 [  307s] prompt 31 of 200 short|internal/app/serveapp/batchapi/pool.go: 362 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:40:40 [  317s] prompt 32 of 200 short|docs/measurements/mem12-scratch-2026-10/README.md: 368 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:40:49 [  327s] prompt 33 of 200 short|backend/webgpu/internal/towers/qwen25_vision.go: 436 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:40:58 [  335s] prompt 34 of 200 short|docs/measurements/release-check-v0.27.0-2026-12-22/README.md: 415 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:41:06 [  344s] prompt 35 of 200 short|docs/gpu-vendor-coverage.md: 367 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:41:15 [  353s] prompt 36 of 200 short|internal/app/serveapp/systemone_clairic_test.go: 434 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:41:24 [  361s] prompt 37 of 200 short|docs/measurements/constrain-whitespace-bound-2026-10-02.md: 403 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:41:33 [  370s] prompt 38 of 200 short|docs/completed/task-hardware-matrix.md: 375 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:41:40 [  378s] prompt 39 of 200 short|docs/measurements/w3-m26-rerun-2026-09-23.md: 365 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:41:47 [  385s] prompt 40 of 200 short|docs/measurements/demo-chat-gemma4e2b-blocked-2026-08-22.md: 376 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:41:55 [  393s] prompt 41 of 200 short|backend/cuda/resident_kv.go: 384 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:42:15 [  413s] prompt 42 of 200 short|backend/cuda/fastprefill_testhook.go: 403 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:42:26 [  423s] prompt 43 of 200 short|internal/runtime/cpuengine/mlp_fused_gateup_backend_test.go: 432 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:42:32 [  429s] prompt 44 of 200 short|docs/measurements/pf0-cuda-prefill-price-2026-12-09/README.md: 384 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:42:41 [  438s] prompt 45 of 200 short|docs/measurements/is-c1-whisper-words-2026-12/REGISTRATION.md: 412 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:42:49 [  447s] prompt 46 of 200 short|docs/measurements/mellum2-fullmodel-profile-PREREGISTERED.md: 372 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:42:56 [  453s] prompt 47 of 200 short|decoder/resident_slots_test.go: 385 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:43:05 [  462s] prompt 48 of 200 short|docs/measurements/post-tag-test-fixes-2026-11-05/README.md: 410 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:43:13 [  470s] prompt 49 of 200 short|docs/measurements/is-p50-whisper-cuda-2026-12/fix2-logmel.md: 424 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:43:20 [  478s] prompt 50 of 200 short|docs/measurements/is-c1-vad-new-material-2026-12/RESULTS.md: 405 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:43:28 [  485s] prompt 51 of 200 short|docs/measurements/kv2-2026-10-14/cuda-readings.md: 390 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:43:40 [  497s] prompt 52 of 200 short|internal/app/serveapp/anthropicapi/stream.go: 435 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:43:49 [  507s] prompt 53 of 200 short|docs/measurements/p20-expert-locality-2026-09-21.md: 414 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:43:58 [  516s] prompt 54 of 200 short|docs/measurements/c3-metal-consumer-window-v0.20.0.md: 384 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:44:07 [  525s] prompt 55 of 200 short|docs/measurements/dsh-tier0-decisions.md: 386 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:44:15 [  533s] prompt 56 of 200 short|decoder/llama4_test.go: 405 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:44:23 [  540s] prompt 57 of 200 short|docs/measurements/is-asrm-2026-12/RESULTS.md: 370 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:44:31 [  549s] prompt 58 of 200 short|backend/cuda/mla_resident_test.go: 420 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:44:39 [  557s] prompt 59 of 200 short|internal/app/serveapp/responses_tools_test.go: 374 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:44:47 [  564s] prompt 60 of 200 short|docs/measurements/mellum2-fullmodel-profile-RESULT.md: 390 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:44:55 [  572s] prompt 61 of 200 short|internal/runtime/mem/probe/cgroup.go: 429 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:45:03 [  580s] prompt 62 of 200 short|decoder/spec_adaptive_switch_test.go: 419 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:45:11 [  588s] prompt 63 of 200 short|backend/metal/internal/gpudev/metal_vit_fused_test.go: 401 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:45:19 [  596s] prompt 64 of 200 short|internal/guard/gatehygiene/mutation_test.go: 365 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:45:27 [  605s] prompt 65 of 200 short|backend/metal/kv2_classes_test.go: 395 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:45:35 [  613s] prompt 66 of 200 short|docs/measurements/sb2-dcensus-2026-10-30/README.md: 379 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:45:42 [  620s] prompt 67 of 200 short|docs/measurements/vsum-split-spike-2026-09-13.md: 369 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:45:50 [  627s] prompt 68 of 200 short|decoder/quant/fp8.go: 373 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:45:59 [  636s] prompt 69 of 200 short|cmd/repotool/doc_id_collisions.go: 435 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:46:07 [  644s] prompt 70 of 200 short|backend/metal/prefill_criticals_test.go: 361 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:46:24 [  661s] prompt 71 of 200 long|internal/app/serveapp/version_test.go: 999 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:46:40 [  678s] prompt 72 of 200 long|docs/measurements/prefill-l2l3-phase0-2026-09-05.md: 1011 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:46:56 [  694s] prompt 73 of 200 long|internal/chat/chatcore/jv.go: 979 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:47:10 [  707s] prompt 74 of 200 long|decoder/policy_census_test.go: 995 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:47:25 [  723s] prompt 75 of 200 long|docs/completed/task-capability-matrix.md: 1067 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:47:43 [  741s] prompt 76 of 200 long|tokenizer/pack.go: 1091 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:47:57 [  755s] prompt 77 of 200 long|docs/completed/task-olmo-hybrid-cuda-2026-11.md: 1063 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:48:14 [  771s] prompt 78 of 200 long|backend/webgpu/backend.go: 1069 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:48:28 [  785s] prompt 79 of 200 long|decoder/kvsnap_step2_test.go: 1020 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:48:41 [  798s] prompt 80 of 200 long|backend/webgpu/internal/kernels/mla.go: 1035 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:48:54 [  812s] prompt 81 of 200 long|docs/measurements/mm5b-scratch-read-2026-11-15/README.md: 1077 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:49:06 [  823s] prompt 82 of 200 long|internal/guard/gaterelease/parity_record_test.go: 977 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:49:17 [  835s] prompt 83 of 200 long|docs/measurements/e2e-agents-2026-10-16/claude-code-diagnosis-2026-10-16.md: 1064 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:49:30 [  847s] prompt 84 of 200 long|demo/chat/README.md: 1037 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:49:42 [  859s] prompt 85 of 200 long|backend/cuda/flash_decode_test.go: 1063 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:49:52 [  869s] prompt 86 of 200 long|internal/runtime/vlprep/vlprep_test.go: 990 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:50:03 [  880s] prompt 87 of 200 long|apps/site/different/03-tool-calls-that-cant-be-malformed.md: 1079 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:50:13 [  890s] prompt 88 of 200 long|backend/cuda/gemma_outlier_trace_test.go: 966 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:50:23 [  900s] prompt 89 of 200 long|docs/completed/task-decoder-config-2026-11.md: 999 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:50:33 [  910s] prompt 90 of 200 long|apps/sdktest/sdk_test.go: 987 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:50:43 [  921s] prompt 91 of 200 long|decoder/qwen25vl_layout_split_real_test.go: 1073 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:50:54 [  932s] prompt 92 of 200 long|backend/metal/g2r_split_test.go: 1070 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:51:06 [  943s] prompt 93 of 200 long|docs/completed/serve-developer-role.md: 1070 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:51:16 [  953s] prompt 94 of 200 long|backend/metal/gemv_s0_test.go: 1000 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:51:25 [  963s] prompt 95 of 200 long|backend/metal/mc3_fixture_test.go: 985 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:51:35 [  972s] prompt 96 of 200 long|decoder/gguf_weight_scale_test.go: 1043 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:51:45 [  982s] prompt 97 of 200 long|docs/measurements/sb2-derived-2026-10-29/README.md: 1035 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:51:55 [  993s] prompt 98 of 200 long|docs/releases/v0.19.0.md: 1052 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:52:05 [ 1003s] prompt 99 of 200 long|decoder/backend_view.go: 1070 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:52:15 [ 1012s] prompt 100 of 200 long|docs/measurements/ks16-x86-llamacpp-2026-12-05/README.md: 1008 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:52:25 [ 1022s] prompt 101 of 200 long|engine/local.go: 1030 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:52:34 [ 1032s] prompt 102 of 200 long|backend/webgpu/internal/kernels/kv_i8_parity_test.go: 1058 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:52:45 [ 1042s] prompt 103 of 200 long|docs/measurements/attn-prefetch-2026-11/README.md: 1097 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:52:55 [ 1052s] prompt 104 of 200 long|internal/runtime/cpuengine/forward_gptoss.go: 1055 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:53:05 [ 1063s] prompt 105 of 200 long|backend/cuda/internal/towers/audio_encoder_real_test.go: 1072 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:53:15 [ 1073s] prompt 106 of 200 long|docs/measurements/ax1-2026-10/README.md: 1098 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:53:25 [ 1083s] prompt 107 of 200 long|decoder/sidecar_cache_version_test.go: 1073 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:53:34 [ 1092s] prompt 108 of 200 long|docs/measurements/peer-sharedtrunc-cuda-2026-10-17/README.md: 964 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:53:46 [ 1103s] prompt 109 of 200 long|backend/metal/kernels/attn_kread_staged_probe_test.go: 1081 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:53:56 [ 1113s] prompt 110 of 200 long|docs/measurements/r9-s03-s04-shipped-measurement-2026-09-21.md: 1033 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:54:05 [ 1123s] prompt 111 of 200 long|docs/measurements/sb4-2026-10.md: 984 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:54:16 [ 1133s] prompt 112 of 200 long|apps/site/different/10-work-that-survives-a-disconnect.md: 1090 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:54:26 [ 1143s] prompt 113 of 200 long|docs/measurements/prefill-moe-m26-2026-09-04.md: 1025 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:54:35 [ 1153s] prompt 114 of 200 long|docs/measurements/prefill-batched-ttft-2026-09-13.md: 967 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:54:47 [ 1165s] prompt 115 of 200 long|docs/completed/task-coverage-all-modules.md: 1092 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:54:57 [ 1175s] prompt 116 of 200 long|internal/vision/tower_walk.go: 984 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:55:07 [ 1185s] prompt 117 of 200 long|docs/measurements/c3-metal-consumer-window-v0.18.0.md: 1031 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:55:17 [ 1194s] prompt 118 of 200 long|backend/cuda/internal/towers/qwenasr_encoder.go: 973 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:55:26 [ 1204s] prompt 119 of 200 long|docs/measurements/sb12-i1i2-2026-10-29.md: 1003 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:55:37 [ 1214s] prompt 120 of 200 long|docs/measurements/pf5b-cuda-expert-tile-2026-12-09/README.md: 1054 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:55:47 [ 1225s] prompt 121 of 200 long|docs/measurements/ks-a2-2026-10/README.md: 1077 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:55:57 [ 1234s] prompt 122 of 200 long|decoder/voxtral_test.go: 1013 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:56:07 [ 1245s] prompt 123 of 200 long|docs/releases/v0.23.0.md: 1094 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:56:17 [ 1255s] prompt 124 of 200 long|docs/completed/task-prequant-dir-streaming-2026-10.md: 1060 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:56:28 [ 1265s] prompt 125 of 200 long|internal/app/serveapp/liveness_test.go: 1002 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:56:38 [ 1276s] prompt 126 of 200 long|decoder/qwen35_gate2_test.go: 1007 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:56:48 [ 1286s] prompt 127 of 200 long|docs/just-before-1.0-parity-backfill.md: 992 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:56:59 [ 1296s] prompt 128 of 200 long|apps/site/different/18-starts-in-a-hundredth.md: 1040 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:57:08 [ 1306s] prompt 129 of 200 long|backend/metal/internal/towers/audio_encoder_test.go: 1028 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:57:18 [ 1316s] prompt 130 of 200 long|internal/app/loadflags/resolve_test.go: 1048 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:57:28 [ 1326s] prompt 131 of 200 long|decoder/fitguard_kvprice_test.go: 963 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:57:38 [ 1336s] prompt 132 of 200 long|docs/measurements/pf3-cuda-folded-exact-attention-2026-12-09/README.md: 1050 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:57:48 [ 1345s] prompt 133 of 200 long|docs/completed/mac-demo-finish.md: 1018 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:57:58 [ 1355s] prompt 134 of 200 long|decoder/knobs.go: 1049 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:58:08 [ 1365s] prompt 135 of 200 long|docs/measurements/pf10-steel-hd96-gate-2026-12-18/README.md: 1086 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:58:18 [ 1375s] prompt 136 of 200 long|docs/completed/task-audit-followups-2026-10-06.md: 1054 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:58:28 [ 1386s] prompt 137 of 200 long|docs/measurements/c3-logs-reading-2026-10-18.md: 1096 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:58:38 [ 1396s] prompt 138 of 200 long|backend/cuda/internal/towers/tower_walk_test.go: 1084 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:58:49 [ 1406s] prompt 139 of 200 long|docs/measurements/cpu-int4-golden-drift-2026-09-28.md: 1085 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:58:59 [ 1417s] prompt 140 of 200 long|internal/guard/gaterelease/grade_release_accepted_test.go: 1057 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:59:26 [ 1444s] prompt 141 of 200 deep|internal/runtime/giwcodec/serialize_reader.go: 3189 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+13:59:53 [ 1471s] prompt 142 of 200 deep|docs/measurements/cold-user-2026-12-12-mbp2.md: 3143 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:00:19 [ 1496s] prompt 143 of 200 deep|docs/completed/task-l01-hybrid-moe-cpu-gpu.md: 3007 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:00:47 [ 1525s] prompt 144 of 200 deep|decoder/program_test.go: 3292 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:01:20 [ 1557s] prompt 145 of 200 deep|pull/prune_test.go: 3662 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:01:51 [ 1588s] prompt 146 of 200 deep|docs/flags.md: 3504 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:02:20 [ 1618s] prompt 147 of 200 deep|backend/cuda/moe_rows_test.go: 3463 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:02:54 [ 1652s] prompt 148 of 200 deep|docs/measurements/pf8c-prefill-attn-units-2026-12-09/README.md: 3827 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:03:25 [ 1683s] prompt 149 of 200 deep|internal/app/serveapp/ids_carried_messages_test.go: 3510 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:03:56 [ 1713s] prompt 150 of 200 deep|internal/runtime/cpuengine/program_cpu_n.go: 3459 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:04:31 [ 1749s] prompt 151 of 200 deep|decoder/glm_ocr_test.go: 3781 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:05:15 [ 1792s] prompt 152 of 200 deep|CHANGELOG.md: 3899 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+panic: test timed out after 30m0s
+	running tests:
+		TestPrefillFastFidelity (30m0s)
+
+goroutine 970063 [running]:
+testing.(*M).startAlarm.func1()
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.2.darwin-arm64/src/testing/testing.go:2961 +0x2c4
+created by time.goFunc
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.2.darwin-arm64/src/time/sleep.go:182 +0x38
+
+goroutine 1 [chan receive, 30 minutes]:
+testing.(*T).Run(0x3d0003ac06c8, {0x102da4191?, 0x3d0003b1f9f8?}, 0x103d440c0)
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.2.darwin-arm64/src/testing/testing.go:2268 +0x3cc
+testing.runTests.func1(0x3d0003ac06c8)
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.2.darwin-arm64/src/testing/testing.go:2744 +0x38
+testing.tRunner(0x3d0003ac06c8, 0x3d0003b1fb28)
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.2.darwin-arm64/src/testing/testing.go:2195 +0xc4
+testing.runTests({0x102dc01f4, 0x30}, {0x102dc01f4, 0x30}, 0x3d000389a390, {0x103d8acb0, 0xd2, 0xd2}, {0x3d0003b1fc18?, 0x102205b90?, ...})
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.2.darwin-arm64/src/testing/testing.go:2742 +0x400
+testing.(*M).Run(0x3d0003af6320)
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.2.darwin-arm64/src/testing/testing.go:2602 +0x578
+github.com/townsendmerino/goinfer/backend/webgpu.TestMain(0x103d430f8?)
+	~/goinfer-work/wg7-attn/backend/webgpu/kv_slots_test.go:913 +0x48
+main.main()
+	_testmain.go:474 +0x88
+
+goroutine 8 [runnable]:
+github.com/townsendmerino/aikit/v2/linalg.packedFill({0x3d0134182000, 0x980000, 0x980000}, {0x3d00747b2000, 0x428000, 0x428000}, {0x3d00b883c000, 0x1c0000, 0x1c0000}, 0x800, ...)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/matmul_blocked.go:306 +0x6cc
+github.com/townsendmerino/aikit/v2/linalg.blockedFill({0x3d0134182000?, 0xdbb203f2f58c9d?, 0x2ef00?}, {0x3d00747b2000?, 0x3d00038ef008?, 0x3d00038c1eb8?}, {0x3d00b883c000?, 0x3d00038c1e78?, 0x102251818?}, 0x3d00038c1eb8?, ...)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/matmul_blocked.go:94 +0x90
+github.com/townsendmerino/aikit/v2/linalg.MatmulBT.func1(0x18?, 0x103cd5760?)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:157 +0x58
+github.com/townsendmerino/aikit/v2/linalg.parallelSpawnCols.func1(...)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:290
+github.com/townsendmerino/aikit/v2/linalg.parallelSpawnCols(0x380, 0x8?, 0x3d00e14e0930)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:302 +0x1ec
+github.com/townsendmerino/aikit/v2/linalg.MatmulBT({0x3d0134182000, 0x980000, 0x980000}, {0x3d00747b2000, 0x428000, 0x428000}, {0x3d00b883c000, 0x1c0000, 0x1c0000}, 0x800, ...)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:156 +0x1c8
+github.com/townsendmerino/goinfer/decoder.(*cpuBackend).MatmulBT(0x68?, {0x3d0134182000?, 0x3?, 0x3d00038d1008?}, {0x3d00747b2000?, 0x10?, 0x1?}, {0x3d00b883c000?, 0x3d00efd49f50?, 0x3d00efd49f40?}, ...)
+	~/goinfer-work/wg7-attn/decoder/backend.go:200 +0x58
+github.com/townsendmerino/goinfer/internal/runtime/cpuengine.MatmulWS({0x131875460, 0x103dbc2e0}, 0x3d0098b16840, 0x3d00058174c8, {0x3d0134182000, 0x980000, 0x980000}, {0x3d00b883c000, 0x1c0000, 0x1c0000}, ...)
+	~/goinfer-work/wg7-attn/internal/runtime/cpuengine/matmul.go:258 +0x520
+github.com/townsendmerino/goinfer/internal/runtime/cpuengine.(*Engine).ffnBatch(0x1c0000?, 0x3d0003cc3d98, {0x3d00b641c000, 0x1c0000, 0x1c0000}, {0x3d00b883c000, 0x1c0000, 0x1c0000}, 0x0?, 0x3d0005816bf8, ...)
+	~/goinfer-work/wg7-attn/internal/runtime/cpuengine/program_cpu_n.go:405 +0x79c
+github.com/townsendmerino/goinfer/internal/runtime/cpuengine.(*Engine).WalkBatch(0x3d0098b123f0, {0x103d42330, 0x103dbc2e0}, 0x3d000391e840, {0x3d00b5460000, 0x1c0000, 0x1c0000}, 0x3d00dd176808, 0x1, 0xbbc, ...)
+	~/goinfer-work/wg7-attn/internal/runtime/cpuengine/program_cpu_n.go:203 +0x1b64
+github.com/townsendmerino/goinfer/internal/runtime/cpuengine.(*Engine).RunLayersFromEmbedNFloor(0x3d0098b123f0, {0x103d42330, 0x103dbc2e0}, {0x3d00b5460000, 0x1c0000, 0x1c0000}, 0x3d00dd176808, 0x1, 0xbbc, 0x3d0098b16708)
+	~/goinfer-work/wg7-attn/internal/runtime/cpuengine/forwardn.go:195 +0x190
+github.com/townsendmerino/goinfer/internal/runtime/cpuengine.(*Engine).PrefillPassesN(0x3d0098b123f0, {0x103d42330, 0x103dbc2e0}, 0xbbc, 0x3d00dd176808, 0x3d00038c2de8, 0x0)
+	~/goinfer-work/wg7-attn/internal/runtime/cpuengine/forwardn.go:1151 +0x35c
+github.com/townsendmerino/goinfer/internal/runtime/cpuengine.(*Engine).PrefillLogits(0x3d0098b123f0, {0x103d42330, 0x103dbc2e0}, {0x3d0005e24000, 0xbbc, 0xc00?}, 0x3d00dd176808)
+	~/goinfer-work/wg7-attn/internal/runtime/cpuengine/forwardn.go:1095 +0xbc
+github.com/townsendmerino/goinfer/decoder.(*Model).prefillLogits(0x3d0003cda008, {0x103d42330, 0x103dbc2e0}, {0x3d0005e24000, 0xbbc, 0xc00}, 0x3d00dd176808)
+	~/goinfer-work/wg7-attn/decoder/forwardn.go:46 +0x174
+github.com/townsendmerino/goinfer/decoder.(*Model).PrefillLogitsForTest(...)
+	~/goinfer-work/wg7-attn/decoder/fidelity_testhook.go:55
+github.com/townsendmerino/goinfer/backend/webgpu.TestPrefillFastFidelity(0x3d0003ac0908)
+	~/goinfer-work/wg7-attn/backend/webgpu/attn_fidelity_test.go:1331 +0xe98
+testing.tRunner(0x3d0003ac0908, 0x103d440c0)
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.2.darwin-arm64/src/testing/testing.go:2195 +0xc4
+created by testing.(*T).Run in goroutine 1
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.2.darwin-arm64/src/testing/testing.go:2260 +0x3b8
+
+goroutine 969977 [runnable]:
+github.com/townsendmerino/aikit/v2/linalg.packedFill({0x3d0134182000, 0x980000, 0x980000}, {0x3d00747b2000, 0x428000, 0x428000}, {0x3d00b883c000, 0x1c0000, 0x1c0000}, 0x800, ...)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/matmul_blocked.go:306 +0x6cc
+github.com/townsendmerino/aikit/v2/linalg.blockedFill({0x3d0134182000?, 0x1c0000?, 0x1c0000?}, {0x3d00747b2000?, 0x428000?, 0x428000?}, {0x3d00b883c000?, 0x980000?, 0x980000?}, 0x800?, ...)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/matmul_blocked.go:94 +0x90
+github.com/townsendmerino/aikit/v2/linalg.MatmulBT.func1(0x3d012dfbff98?, 0x10228d0c8?)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:157 +0x58
+github.com/townsendmerino/aikit/v2/linalg.parallelSpawnCols.func1()
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:290 +0x48
+github.com/townsendmerino/aikit/v2/linalg.parallelSpawnCols.func2()
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:298 +0x48
+created by github.com/townsendmerino/aikit/v2/linalg.parallelSpawnCols in goroutine 8
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:296 +0x160
+
+goroutine 969981 [runnable]:
+github.com/townsendmerino/aikit/v2/linalg.packedFill({0x3d0134182000, 0x980000, 0x980000}, {0x3d00747b2000, 0x428000, 0x428000}, {0x3d00b883c000, 0x1c0000, 0x1c0000}, 0x800, ...)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/matmul_blocked.go:306 +0x6cc
+github.com/townsendmerino/aikit/v2/linalg.blockedFill({0x3d0134182000?, 0x1c0000?, 0x1c0000?}, {0x3d00747b2000?, 0xc4000?, 0xc4000?}, {0x3d00b883c000?, 0x1c0000?, 0x1c0000?}, 0x800?, ...)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/matmul_blocked.go:94 +0x90
+github.com/townsendmerino/aikit/v2/linalg.MatmulBT.func1(0x3d012dfc5f98?, 0x10228d0c8?)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:157 +0x58
+github.com/townsendmerino/aikit/v2/linalg.parallelSpawnCols.func1()
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:290 +0x48
+github.com/townsendmerino/aikit/v2/linalg.parallelSpawnCols.func2()
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:298 +0x48
+created by github.com/townsendmerino/aikit/v2/linalg.parallelSpawnCols in goroutine 8
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:296 +0x160
+
+goroutine 969976 [runnable]:
+github.com/townsendmerino/aikit/v2/linalg.packedFill({0x3d0134182000, 0x980000, 0x980000}, {0x3d00747b2000, 0x428000, 0x428000}, {0x3d00b883c000, 0x1c0000, 0x1c0000}, 0x800, ...)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/matmul_blocked.go:306 +0x6cc
+github.com/townsendmerino/aikit/v2/linalg.blockedFill({0x3d0134182000?, 0x3d010d8963f0?, 0x103d9f190?}, {0x3d00747b2000?, 0x3d011c3240a8?, 0x3d012de06f28?}, {0x3d00b883c000?, 0x46325?, 0x3d013883ea00?}, 0x0?, ...)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/matmul_blocked.go:94 +0x90
+github.com/townsendmerino/aikit/v2/linalg.MatmulBT.func1(0x3d012de06f98?, 0x10228d0c8?)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:157 +0x58
+github.com/townsendmerino/aikit/v2/linalg.parallelSpawnCols.func1()
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:290 +0x48
+github.com/townsendmerino/aikit/v2/linalg.parallelSpawnCols.func2()
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:298 +0x48
+created by github.com/townsendmerino/aikit/v2/linalg.parallelSpawnCols in goroutine 8
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:296 +0x160
+
+goroutine 969979 [runnable]:
+github.com/townsendmerino/aikit/v2/linalg.packedFill({0x3d0134182000, 0x980000, 0x980000}, {0x3d00747b2000, 0x428000, 0x428000}, {0x3d00b883c000, 0x1c0000, 0x1c0000}, 0x800, ...)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/matmul_blocked.go:306 +0x6cc
+github.com/townsendmerino/aikit/v2/linalg.blockedFill({0x3d0134182000?, 0x1c0000?, 0x1c0000?}, {0x3d00747b2000?, 0x380?, 0x380?}, {0x3d00b883c000?, 0x1c0000?, 0x6a3?}, 0x3d012e014768?, ...)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/matmul_blocked.go:94 +0x90
+github.com/townsendmerino/aikit/v2/linalg.MatmulBT.func1(0x3d012e014798?, 0x10228d0c8?)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:157 +0x58
+github.com/townsendmerino/aikit/v2/linalg.parallelSpawnCols.func1()
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:290 +0x48
+github.com/townsendmerino/aikit/v2/linalg.parallelSpawnCols.func2()
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:298 +0x48
+created by github.com/townsendmerino/aikit/v2/linalg.parallelSpawnCols in goroutine 8
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:296 +0x160
+
+goroutine 969980 [runnable]:
+github.com/townsendmerino/aikit/v2/linalg.packedFill({0x3d0134182000, 0x980000, 0x980000}, {0x3d00747b2000, 0x428000, 0x428000}, {0x3d00b883c000, 0x1c0000, 0x1c0000}, 0x800, ...)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/matmul_blocked.go:306 +0x6cc
+github.com/townsendmerino/aikit/v2/linalg.blockedFill({0x3d0134182000?, 0x1c0000?, 0x1c0000?}, {0x3d00747b2000?, 0x1c000?, 0x1c000?}, {0x3d00b883c000?, 0x3d012de1e718?, 0x1026638c8?}, 0x3d012de1e768?, ...)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/matmul_blocked.go:94 +0x90
+github.com/townsendmerino/aikit/v2/linalg.MatmulBT.func1(0x3d012de1e798?, 0x10228d0c8?)
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:157 +0x58
+github.com/townsendmerino/aikit/v2/linalg.parallelSpawnCols.func1()
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:290 +0x48
+github.com/townsendmerino/aikit/v2/linalg.parallelSpawnCols.func2()
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:298 +0x48
+created by github.com/townsendmerino/aikit/v2/linalg.parallelSpawnCols in goroutine 8
+	~/go/pkg/mod/github.com/townsendmerino/aikit/v2@v2.4.0/linalg/linalg.go:296 +0x160
+=== RUN   TestPrefillFastFidelity
+14:05:31 [    1s] 200 prompts, prompt-set hash 4ac277dcac02fa147b384464d8098c24489f14c9e266dcad3e27b07197c12118, rows by cell map[deep:[3189 3143 3007 3292 3662 3504 3463 3827 3510 3459 3781 3899 3004 3636 3109 3867 3587 3292 3817 3347 3170 3774 3167 3761 3627 3356 3647 3197 3038 3851 3311 3069 3821 3652 3247 3421 3300 3291 3694 3525 3306 3066 3403 3027 3573 3402 3120 3397 3756 3473 3503 3662 3316 3622 3839 3457 3700 3434 3097 3848] long:[999 1011 979 995 1067 1091 1063 1069 1020 1035 1077 977 1064 1037 1063 990 1079 966 999 987 1073 1070 1070 1000 985 1043 1035 1052 1070 1008 1030 1058 1097 1055 1072 1098 1073 964 1081 1033 984 1090 1025 967 1092 984 1031 973 1003 1054 1077 1013 1094 1060 1002 1007 992 1040 1028 1048 963 1050 1018 1049 1086 1054 1096 1084 1085 1057] short:[388 411 369 399 380 390 389 384 384 366 376 407 398 382 419 434 419 422 407 382 436 384 378 361 426 400 360 397 363 409 362 368 436 415 367 434 403 375 365 376 384 403 432 384 412 372 385 410 424 405 390 435 414 384 386 405 370 420 374 390 429 419 401 365 395 379 369 373 435 361]]
+14:05:34 [    4s] backend metal, 200 prompts to grade, planted defect false, 152 already in ~/goinfer-work/wg1-logs/wg7-gate/gate/positions-live.jsonl
+14:06:09 [   38s] prompt 153 of 200 deep|internal/app/serveapp/limits_test.go: 3004 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:06:47 [   76s] prompt 154 of 200 deep|docs/measurements/dsh-tier0-run-2026-08-25.md: 3636 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:07:49 [  138s] prompt 155 of 200 deep|docs/completed/task-memory-campaign-2026-10.md: 3109 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:10:14 [  283s] prompt 156 of 200 deep|docs/ARCHITECTURE.md: 3867 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:11:27 [  356s] prompt 157 of 200 deep|backend/cuda/kv4b_groups_test.go: 3587 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+=== RUN   TestPrefillFastFidelity
+14:18:23 [    1s] 200 prompts, prompt-set hash 4ac277dcac02fa147b384464d8098c24489f14c9e266dcad3e27b07197c12118, rows by cell map[deep:[3189 3143 3007 3292 3662 3504 3463 3827 3510 3459 3781 3899 3004 3636 3109 3867 3587 3292 3817 3347 3170 3774 3167 3761 3627 3356 3647 3197 3038 3851 3311 3069 3821 3652 3247 3421 3300 3291 3694 3525 3306 3066 3403 3027 3573 3402 3120 3397 3756 3473 3503 3662 3316 3622 3839 3457 3700 3434 3097 3848] long:[999 1011 979 995 1067 1091 1063 1069 1020 1035 1077 977 1064 1037 1063 990 1079 966 999 987 1073 1070 1070 1000 985 1043 1035 1052 1070 1008 1030 1058 1097 1055 1072 1098 1073 964 1081 1033 984 1090 1025 967 1092 984 1031 973 1003 1054 1077 1013 1094 1060 1002 1007 992 1040 1028 1048 963 1050 1018 1049 1086 1054 1096 1084 1085 1057] short:[388 411 369 399 380 390 389 384 384 366 376 407 398 382 419 434 419 422 407 382 436 384 378 361 426 400 360 397 363 409 362 368 436 415 367 434 403 375 365 376 384 403 432 384 412 372 385 410 424 405 390 435 414 384 386 405 370 420 374 390 429 419 401 365 395 379 369 373 435 361]]
+14:18:27 [    5s] backend metal, 200 prompts to grade, planted defect false, 157 already in ~/goinfer-work/wg1-logs/wg7-gate/gate/positions-live.jsonl
+14:19:03 [   41s] prompt 158 of 200 deep|cmd/repotool/touched.go: 3292 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+=== RUN   TestPrefillFastFidelity
+14:35:00 [    1s] 200 prompts, prompt-set hash 4ac277dcac02fa147b384464d8098c24489f14c9e266dcad3e27b07197c12118, rows by cell map[deep:[3189 3143 3007 3292 3662 3504 3463 3827 3510 3459 3781 3899 3004 3636 3109 3867 3587 3292 3817 3347 3170 3774 3167 3761 3627 3356 3647 3197 3038 3851 3311 3069 3821 3652 3247 3421 3300 3291 3694 3525 3306 3066 3403 3027 3573 3402 3120 3397 3756 3473 3503 3662 3316 3622 3839 3457 3700 3434 3097 3848] long:[999 1011 979 995 1067 1091 1063 1069 1020 1035 1077 977 1064 1037 1063 990 1079 966 999 987 1073 1070 1070 1000 985 1043 1035 1052 1070 1008 1030 1058 1097 1055 1072 1098 1073 964 1081 1033 984 1090 1025 967 1092 984 1031 973 1003 1054 1077 1013 1094 1060 1002 1007 992 1040 1028 1048 963 1050 1018 1049 1086 1054 1096 1084 1085 1057] short:[388 411 369 399 380 390 389 384 384 366 376 407 398 382 419 434 419 422 407 382 436 384 378 361 426 400 360 397 363 409 362 368 436 415 367 434 403 375 365 376 384 403 432 384 412 372 385 410 424 405 390 435 414 384 386 405 370 420 374 390 429 419 401 365 395 379 369 373 435 361]]
+14:35:04 [    4s] backend metal, 200 prompts to grade, planted defect false, 158 already in ~/goinfer-work/wg1-logs/wg7-gate/gate/positions-live.jsonl
+14:35:55 [   55s] prompt 159 of 200 deep|decoder/selftest_gpu_test.go: 3817 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:37:03 [  123s] prompt 160 of 200 deep|backend/metal/prefill_gemm_s2_test.go: 3347 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:37:47 [  167s] prompt 161 of 200 deep|docs/measurements/embeddinggemma2-2026-10-06/audio-gate0/spec.md: 3170 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:38:58 [  239s] prompt 162 of 200 deep|docs/completed/red-october.md: 3774 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:40:09 [  309s] prompt 163 of 200 deep|decoder/sidecar_stream_test.go: 3167 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:41:10 [  370s] prompt 164 of 200 deep|docs/completed/task-checkpoint-fetch-2026-09.md: 3761 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:42:15 [  435s] prompt 165 of 200 deep|docs/spec/experiments.md: 3627 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:43:17 [  497s] prompt 166 of 200 deep|docs/completed/task-cuda-windowed-kv-2026-10.md: 3356 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:44:07 [  548s] prompt 167 of 200 deep|docs/completed/task-metal-audit-2026-10.md: 3647 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:44:50 [  591s] prompt 168 of 200 deep|docs/releases/v0.25.0-plan.md: 3197 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:45:30 [  631s] prompt 169 of 200 deep|decoder/membufs_test.go: 3038 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:46:27 [  687s] prompt 170 of 200 deep|backend/metal/weights.go: 3851 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:47:00 [  720s] prompt 171 of 200 deep|docs/completed/task-webgpu-nogqa-decode-bug.md: 3311 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:47:27 [  747s] prompt 172 of 200 deep|backend/metal/s16_mrope_prefill_test.go: 3069 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:48:00 [  781s] prompt 173 of 200 deep|docs/completed/task-metal-cgofree-spike.md: 3821 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:48:33 [  813s] prompt 174 of 200 deep|internal/app/serveapp/openai.go: 3652 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:49:04 [  844s] prompt 175 of 200 deep|docs/spec/08-dspark-dflash.md: 3247 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:49:35 [  875s] prompt 176 of 200 deep|docs/measurements/sb1-kernel-tests-2026-10-26/README.md: 3421 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:50:02 [  903s] prompt 177 of 200 deep|internal/vision/encoder.go: 3300 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:50:30 [  931s] prompt 178 of 200 deep|docs/completed/task-zeno-compare.md: 3291 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:51:02 [  963s] prompt 179 of 200 deep|internal/diag/kernelprint/census_test.go: 3694 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:51:32 [  992s] prompt 180 of 200 deep|backend/cuda/drafter.go: 3525 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:51:59 [ 1020s] prompt 181 of 200 deep|internal/runtime/blockdraft/dflash2_test.go: 3306 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:52:24 [ 1045s] prompt 182 of 200 deep|docs/measurements/kv2-cuda-2026-10-15.md: 3066 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:53:02 [ 1082s] prompt 183 of 200 deep|decoder/optiongrid.go: 3403 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+14:53:31 [ 1111s] prompt 184 of 200 deep|docs/cuda-backend.md: 3027 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+=== RUN   TestPrefillFastFidelity
+15:27:09 [    1s] 200 prompts, prompt-set hash 4ac277dcac02fa147b384464d8098c24489f14c9e266dcad3e27b07197c12118, rows by cell map[deep:[3189 3143 3007 3292 3662 3504 3463 3827 3510 3459 3781 3899 3004 3636 3109 3867 3587 3292 3817 3347 3170 3774 3167 3761 3627 3356 3647 3197 3038 3851 3311 3069 3821 3652 3247 3421 3300 3291 3694 3525 3306 3066 3403 3027 3573 3402 3120 3397 3756 3473 3503 3662 3316 3622 3839 3457 3700 3434 3097 3848] long:[999 1011 979 995 1067 1091 1063 1069 1020 1035 1077 977 1064 1037 1063 990 1079 966 999 987 1073 1070 1070 1000 985 1043 1035 1052 1070 1008 1030 1058 1097 1055 1072 1098 1073 964 1081 1033 984 1090 1025 967 1092 984 1031 973 1003 1054 1077 1013 1094 1060 1002 1007 992 1040 1028 1048 963 1050 1018 1049 1086 1054 1096 1084 1085 1057] short:[388 411 369 399 380 390 389 384 384 366 376 407 398 382 419 434 419 422 407 382 436 384 378 361 426 400 360 397 363 409 362 368 436 415 367 434 403 375 365 376 384 403 432 384 412 372 385 410 424 405 390 435 414 384 386 405 370 420 374 390 429 419 401 365 395 379 369 373 435 361]]
+15:27:13 [    4s] backend metal, 200 prompts to grade, planted defect false, 184 already in ~/goinfer-work/wg1-logs/wg7-gate/gate/positions-live.jsonl
+15:27:38 [   30s] prompt 185 of 200 deep|docs/measurements/op1o2-fa-softcap-2026-11/README.md: 3573 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+15:28:01 [   53s] prompt 186 of 200 deep|constrain/schema_union_test.go: 3402 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+15:28:22 [   74s] prompt 187 of 200 deep|decoder/flint_parity_test.go: 3120 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+15:28:45 [   97s] prompt 188 of 200 deep|internal/guard/gatequick/quick_select.go: 3397 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+15:29:10 [  122s] prompt 189 of 200 deep|internal/runtime/wbuild/gguf.go: 3756 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+15:29:34 [  145s] prompt 190 of 200 deep|internal/runtime/residency/batcher.go: 3473 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+=== RUN   TestPrefillFastFidelity
+15:36:48 [    1s] 200 prompts, prompt-set hash 4ac277dcac02fa147b384464d8098c24489f14c9e266dcad3e27b07197c12118, rows by cell map[deep:[3189 3143 3007 3292 3662 3504 3463 3827 3510 3459 3781 3899 3004 3636 3109 3867 3587 3292 3817 3347 3170 3774 3167 3761 3627 3356 3647 3197 3038 3851 3311 3069 3821 3652 3247 3421 3300 3291 3694 3525 3306 3066 3403 3027 3573 3402 3120 3397 3756 3473 3503 3662 3316 3622 3839 3457 3700 3434 3097 3848] long:[999 1011 979 995 1067 1091 1063 1069 1020 1035 1077 977 1064 1037 1063 990 1079 966 999 987 1073 1070 1070 1000 985 1043 1035 1052 1070 1008 1030 1058 1097 1055 1072 1098 1073 964 1081 1033 984 1090 1025 967 1092 984 1031 973 1003 1054 1077 1013 1094 1060 1002 1007 992 1040 1028 1048 963 1050 1018 1049 1086 1054 1096 1084 1085 1057] short:[388 411 369 399 380 390 389 384 384 366 376 407 398 382 419 434 419 422 407 382 436 384 378 361 426 400 360 397 363 409 362 368 436 415 367 434 403 375 365 376 384 403 432 384 412 372 385 410 424 405 390 435 414 384 386 405 370 420 374 390 429 419 401 365 395 379 369 373 435 361]]
+15:36:51 [    4s] backend metal, 200 prompts to grade, planted defect false, 190 already in ~/goinfer-work/wg1-logs/wg7-gate/gate/positions-live.jsonl
+15:37:15 [   27s] prompt 191 of 200 deep|docs/measurements/kv4-cuda-2026-10-21.md: 3503 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+15:37:40 [   52s] prompt 192 of 200 deep|docs/measurements/integration-harness-2026-10/i3-night-2026-10-13.md: 3662 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+15:38:02 [   74s] prompt 193 of 200 deep|docs/completed/task-gemma4-moe.md: 3316 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+15:38:25 [   98s] prompt 194 of 200 deep|docs/measurements/sb12-2026-10.md: 3622 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+15:38:51 [  123s] prompt 195 of 200 deep|decoder/refforward_goldens_test.go: 3839 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+15:39:13 [  146s] prompt 196 of 200 deep|docs/audit-metal-2026-09-30.md: 3457 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+15:39:38 [  170s] prompt 197 of 200 deep|internal/runtime/cpuengine/scratch.go: 3700 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+15:40:00 [  193s] prompt 198 of 200 deep|docs/measurements/noise-registry.md: 3434 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+15:40:21 [  213s] prompt 199 of 200 deep|docs/completed/task-option-path-admission-2026-10.md: 3097 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+15:40:47 [  240s] prompt 200 of 200 deep|backend/cuda/kv8a_checkpoint_test.go: 3848 rows; the candidates' logits differ from the exact arm's at [32] of 32 positions
+15:40:47 [  240s] in-order+block, short: 70 prompts, 2240 positions; agreement 80.27% exact 80.62% (difference -0.36 pts, lower bound -1.06); mean KL 0.2286 exact 0.2287 (ratio 1.000, upper bound 1.017); hard flips 186 exact 181
+15:40:47 [  240s] in-order+block, long: 70 prompts, 2240 positions; agreement 78.53% exact 79.38% (difference -0.85 pts, lower bound -1.88); mean KL 0.2544 exact 0.2541 (ratio 1.001, upper bound 1.019); hard flips 202 exact 198
+15:40:47 [  240s] in-order+block, deep: 60 prompts, 1920 positions; agreement 77.60% exact 77.34% (difference +0.26 pts, lower bound -0.73); mean KL 0.2885 exact 0.2898 (ratio 0.995, upper bound 1.030); hard flips 202 exact 200
+15:40:47 [  240s] in-order+block, pooled: 200 prompts, 6400 positions; agreement 78.86% exact 79.20% (difference -0.34 pts, lower bound -0.87); mean KL 0.2556 exact 0.2559 (ratio 0.999, upper bound 1.013); hard flips 590 exact 579
+15:40:47 [  240s] in-order+block: hard flips pass true, agreement pass true, KL pass true, cells past the margin [] 
+--- PASS: TestPrefillFastFidelity (239.62s)
+PASS
+ledger: 2 Context(s) closed in this run
+end Wed Dec 23 15:40:52 PST 2026
