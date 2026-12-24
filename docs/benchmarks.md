@@ -1989,7 +1989,7 @@ What the numbers say, and what they do not:
 - The longest conversation that fits, from each server's banner: with its default f32 KV, WebGPU's cap is 16,384 positions; CUDA and Metal reach the models'
   32,768-position window. `--kv f16` and `--kv i8` raise WebGPU's cap to 32,768 and 65,536. On the 8 GB card the 7B plans 1 conversation on WebGPU
   where CUDA plans 4.
-- Not measured: this comparison on any other GPU. goinfer has no native GPU backend for Intel, so an Iris Plus 645 (Mesa 26.0.8, 16 GB shared) has only been
+- Not measured: this comparison on any other GPU. goinfer has no native GPU backend for Intel, so an Iris Plus 645 (Mesa 26.2.4, 16 GB shared) has only been
   timed against older WebGPU code: a 1,052-token prefill of the 1.5B at int4 takes 14.5 s where it took 24.3 s, and 5.8 s against 9.0 s on the 0.5B
   (in process, 6 of 6 pairs each, 2026-12-23; `measurements/webgpu-prefill-inorder-2026-12/README.md`). AMD and DX12 have not been run. No WebGPU-versus-peer comparison exists.
 
