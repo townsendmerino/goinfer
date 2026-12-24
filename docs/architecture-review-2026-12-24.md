@@ -5,7 +5,7 @@
 > **Status: open.** An independent review of the whole repository at commit `45d87bc2120f` (2026-12-24). Findings carry
 > IDs (D defect, S structural, M minor) so each can be dispositioned in place. No earlier audit or review was opened
 > while writing it. Section 1 says what was measured, what was executed and what was only read; section 9 says what
-> was not looked at.
+> was not looked at. D1 and D2 are fixed; each carries its disposition.
 
 ## Summary
 
@@ -179,6 +179,14 @@ errors. Add a test that sends every registered flag through both paths and compa
 and `decoder.Options` field by field, so a new flag cannot drift. Decide what an in-process handler assumes about its
 listener, since it cannot observe one.
 
+**Disposition (2026-12-24).** Fixed in `bf798326b2b0`. One step on the serve configuration derives the four settings
+for both entry points and returns its errors, and both start the idle demoter through one function, which the handler
+stops when it closes. The handler is read as a loopback bind, because the program that embeds it decides who reaches
+it: sharing stays on unless `-kv-share off` is passed, and the public doc comment says so. An embedding program's
+GPU-resident models now get the default `-kv-host-bytes auto` budget, which the fit check at load counts;
+`-kv-host-bytes 0` keeps the earlier behaviour. Not done: the test over every registered flag. The added test
+compares the two paths for the KV flags only, and the binary's other steps still run between its exits.
+
 ### D2. An unload that completes during an idle-demote sweep crashes the process (executed)
 
 `internal/app/serveapp/main.go:demoteLoop` takes a snapshot of the loaded models and, for each, calls
@@ -213,6 +221,16 @@ replayed with no race.
 so the drain waits for it, or do the native close and the nil assignment under the session lock and check for nil in
 the sweep. Give the server's background goroutines (the demote loop, the halt-file poller, the shutdown watcher) the
 recovery the drain already has. Replace the source scan with the replay.
+
+**Disposition (2026-12-24).** Fixed in `876346949ba3`. The drain saves and releases the sessions in one critical
+section under the session lock, before it closes anything, and the sweep skips a model whose sessions are gone, which
+closes both windows. The sweep was not made a liveness participant: the idle unload tests for idleness by trying the
+liveness lock, so a sweep holding it would make a model look busy. The shutdown checkpoint and the session restore
+that follows a load reach a model the same way and got the same check; a checkpoint that visited an unloaded model
+removed the snapshots the unload had just saved before failing on the nil store. The replay is now a test for all
+three, beside one that runs sweeps across a real unload and fails under the race detector if the release leaves the
+lock. The source scan stays. Not done: recovery for the background goroutines, which is a choice between ending the
+process on an unexpected panic and serving on.
 
 ### D3. The automatic weight-streaming retry loads outside the load-time swap guard (read)
 
