@@ -182,7 +182,7 @@ Each red below was read from the per-test JSON logs and run once more alone, in 
   `TestQwenASR_cudaLayersMatchTheCPU` and `TestAudioTurn_realLogits` name `qwen3-asr-0.6b` (the second also
   `voxtral-mini-3b-2507`), and `TestGGUFPagesDroppedAfterResidentUpload` names `qwen15`. No `heavyFamilies` row classifies
   those checkpoints (`cmd/gate/heavy_groups.go`). The same three tests make "heavy tier split does not reconcile" fail, as
-  "missing" from every process.
+  "missing" from every process. **These three tests ran in no heavy group at this record**, so it says nothing about what they check.
 
 ### Coverage gaps and skips
 
