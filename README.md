@@ -9,7 +9,7 @@ cross-compile it like anything else. No Python, no llama.cpp, no C toolchain, no
 - **Output your types guarantee** — constrain generation to a Go struct or a JSON Schema; an
   invalid token is unreachable, not retried.
 - **One static binary** — and, if you want, the model baked into it.
-- **72 model families** — 71 [validated on released weights](docs/capability-matrix.md) and 1 sharing DeepSeek-V3's forward, each behind a [logit-parity gate](docs/what-parity-gated-means.md) against a reference forward.
+- **72 model families** — 68 compared with a reference on released weights, 1 (Kimi K2) running DeepSeek-V3's code, and 3 (Muse Glimmer, Nanbeige, SenseNova Loop) compared on tiny random checkpoints only; each is behind a [logit-parity gate](docs/what-parity-gated-means.md) against a reference forward.
 - **CPU, CUDA and Metal**, cgo-free; **WebGPU** as an opt-in cgo build.
 - **Runs offline** — no telemetry, no update check, no account. The one thing that reaches the network is fetching a
   model when you ask for one, from HuggingFace: `pull`, an `hf:` or `demo:` model reference, or the web UI's search and
@@ -487,7 +487,7 @@ in-process. Longer form: [docs/positioning.md](docs/positioning.md).
 
 ## What it runs
 
-- **72 model families** (71 validated on released weights, 1 sharing DeepSeek-V3's forward) — Gemma 1/2/3/4 (and CodeGemma), the Qwen line (Qwen 1, Qwen2, Qwen2.5, Qwen3, Qwen3-MoE, Qwen3-Next, Qwen3.5-MoE, Qwen3.8, Qwen4-MoE, Qwen2.5-VL,
+- **72 model families** (68 compared with a reference on released weights, Kimi K2 running DeepSeek-V3's code, and Muse Glimmer, Nanbeige and SenseNova Loop compared on tiny random checkpoints only) — Gemma 1/2/3/4 (and CodeGemma), the Qwen line (Qwen 1, Qwen2, Qwen2.5, Qwen3, Qwen3-MoE, Qwen3-Next, Qwen3.5-MoE, Qwen3.8, Qwen4-MoE, Qwen2.5-VL,
   Qwen3-VL and its MoE, Qwen3-ASR), Llama, Mistral, Mixtral, Phi-3, DeepSeek/MLA,
   GLM, Kimi, Granite, Nemotron, Mellum, Olmo 3, Olmo Hybrid (on Metal at `int4` only; on WebGPU read only on the M1 Pro's adapter), Flint, Inkling-2-Mini (resident on CUDA, Metal and WebGPU) and more; one page each at
   [goinfer.dev/models](https://goinfer.dev/models/), generated from the `decoder` registry
