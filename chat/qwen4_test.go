@@ -216,8 +216,8 @@ func TestQwen4Chat_detect(t *testing.T) {
 }
 
 // TestQwen4Chat_detectReleasedTemplates separates two released templates that both write "Reasoning effort is set to":
-// Qwen3.8-27B's is ChatML and Qwen4-35B-A3B's is Qwen 4. The fixtures are the checkpoints' own files: Qwen/Qwen3.8-27B
-// chat_template.jinja at revision 1d4bf0f2ff60, Qwen/Qwen4-35B-A3B tokenizer-compat/chat_template.jinja at c93e56b88723.
+// Qwen3.8-27B's is ChatML and Qwen4-35B-A3B's is Qwen 4. The fixtures are the checkpoints' own files, line endings
+// normalized to LF: Qwen/Qwen3.8-27B's chat_template.jinja and Qwen/Qwen4-35B-A3B's tokenizer-compat/chat_template.jinja.
 func TestQwen4Chat_detectReleasedTemplates(t *testing.T) {
 	for _, c := range []struct {
 		file, want     string
