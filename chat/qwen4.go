@@ -77,11 +77,13 @@ func (q qwen4Encoding) SystemTurnsInPlace() bool { return true }
 
 // isQwen4Meta recognizes Qwen 4 on both load paths:
 //   - Safetensors (tiktoken.model): tokenizer_config.json declares tokenizer_class "Qwen4Tokenizer".
-//   - GGUF / compat Jinja: chat_template contains ChatML markers and Qwen 4's reasoning-effort header.
+//   - GGUF / compat Jinja: chat_template contains ChatML markers and Qwen 4's reasoning-effort header, whose effort is
+//     a variable. Qwen3.8's template has the same words with the effort spelled out ("... set to xhigh. Please think")
+//     and is plain ChatML, so the phrase alone does not identify Qwen 4.
 func isQwen4Meta(meta Meta) bool {
 	if meta.TokenizerClass == "Qwen4Tokenizer" {
 		return true
 	}
 	return strings.Contains(meta.ChatTemplate, "<|im_start|>") &&
-		strings.Contains(meta.ChatTemplate, "Reasoning effort is set to ")
+		strings.Contains(meta.ChatTemplate, "'Reasoning effort is set to ' + effort")
 }

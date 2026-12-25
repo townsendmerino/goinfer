@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -209,6 +210,43 @@ func TestQwen4Chat_detect(t *testing.T) {
 			}
 			if tm.Name() != c.want {
 				t.Errorf("Detect().Name() = %q, want %q", tm.Name(), c.want)
+			}
+		})
+	}
+}
+
+// TestQwen4Chat_detectReleasedTemplates separates two released templates that both write "Reasoning effort is set to":
+// Qwen3.8-27B's is ChatML and Qwen4-35B-A3B's is Qwen 4. The fixtures are the checkpoints' own files: Qwen/Qwen3.8-27B
+// chat_template.jinja at revision 1d4bf0f2ff60, Qwen/Qwen4-35B-A3B tokenizer-compat/chat_template.jinja at c93e56b88723.
+func TestQwen4Chat_detectReleasedTemplates(t *testing.T) {
+	for _, c := range []struct {
+		file, want     string
+		mediumRefused  bool
+		systemsInPlace bool
+	}{
+		{file: "qwen38_27b_template.jinja", want: "chatml"},
+		{file: "qwen4_35b_a3b_template.jinja", want: "qwen4", mediumRefused: true, systemsInPlace: true},
+	} {
+		t.Run(c.file, func(t *testing.T) {
+			raw, err := os.ReadFile(filepath.Join("testdata", c.file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(raw), "Reasoning effort is set to ") {
+				t.Fatal("the fixture no longer carries the phrase the two families share")
+			}
+			tm, err := Detect(Meta{ChatTemplate: string(raw)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tm.Name() != c.want {
+				t.Fatalf("Detect().Name() = %q, want %q", tm.Name(), c.want)
+			}
+			if err := tm.CheckReasoningEffort("medium"); (err != nil) != c.mediumRefused {
+				t.Errorf("CheckReasoningEffort(medium) = %v, want refused %v", err, c.mediumRefused)
+			}
+			if got := tm.SystemTurnsInPlace(); got != c.systemsInPlace {
+				t.Errorf("SystemTurnsInPlace() = %v, want %v", got, c.systemsInPlace)
 			}
 		})
 	}
