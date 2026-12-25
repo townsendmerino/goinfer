@@ -43,6 +43,22 @@
    "accepted_on": "2026-12-25"
   },
   {
+   "record": "cuda-20261225T050959Z-2675f6b7.json",
+   "item": "heavy tier partition verdict: 3 tests fit no group (TestQwenASR_cudaLayersMatchTheCPU, TestAudioTurn_realLogits and TestGGUFPagesDroppedAfterResidentUpload name checkpoints no heavyFamilies row in cmd/gate/heavy_groups.go classifies, so they ran in no heavy group)",
+   "class": "gate-definition",
+   "evidence": "docs/measurements/release-v0.28.0/candidate-2675f6b7d/gate-gpu-cuda.log",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  },
+  {
+   "record": "cuda-20261225T050959Z-2675f6b7.json",
+   "item": "heavy tier split verdict: the split does not reconcile (the same three tests are missing from every heavy process)",
+   "class": "gate-definition",
+   "evidence": "docs/measurements/release-v0.28.0/candidate-2675f6b7d/gate-gpu-cuda.log",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  },
+  {
    "record": "parity-20261225T192746Z-5c39e20e.json",
    "item": "TestLlama4Real_gate: not evaluated, its checkpoint (llama4-scout-gguf, 37 GB) is not on the machine's disk; it passed on this machine at v0.27.0",
    "class": "environment",

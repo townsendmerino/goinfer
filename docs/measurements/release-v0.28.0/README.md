@@ -14,7 +14,7 @@ An earlier candidate, `2322abd8d`, has no record here; `docs/releases/v0.28.0-ch
 |---|---|---|---|---|
 | Metal GPU gate | Apple M1 Pro | `2675f6b7d` | **PASS**: 10 pass, 2 skip, 0 fail | `docs/measurements/gpu-gate/metal-20261224T230413Z-2675f6b7.json` |
 | darwin deferred tests (`gate quick -full`) | Apple M1 Pro | `5c39e20e4` | **FAIL**, three reds, all accepted: 5,541 pass, 713 skip | `docs/measurements/quick-full/darwin-arm64-20261225T163743Z-5c39e20e.json` |
-| CUDA GPU gate | amd64 Linux, RTX 2070 SUPER | `2675f6b7d` | **FAIL**: 12 pass, 1 skip, 4 failed verdicts | `docs/measurements/gpu-gate/cuda-20261225T050959Z-2675f6b7.json` |
+| CUDA GPU gate | amd64 Linux, RTX 2070 SUPER | `2675f6b7d` | **FAIL**: 12 pass, 1 skip, 4 failed verdicts, all accepted | `docs/measurements/gpu-gate/cuda-20261225T050959Z-2675f6b7.json` |
 | linux deferred tests (`gate quick -full`) | amd64 Linux, RTX 2070 SUPER | the merge of #2106 | TO COME | TO COME |
 | §C1 parity sweep | amd64 Linux, RTX 2070 SUPER | `5c39e20e4` | **BLOCKERS**: 101 required gates, 5 blockers, all accepted: 4 checkpoints absent, 1 load refused for memory; 0 required gates failed; 2 coverage gaps | `docs/measurements/parity-sweep/parity-20261225T192746Z-5c39e20e.json` |
 | the CPU suites under Intel SDE (not a gate row) | amd64 Linux | `2675f6b7d` | one failure on each emulated CPU, a stale fixture file | none |
