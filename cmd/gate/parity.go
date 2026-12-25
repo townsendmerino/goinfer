@@ -542,12 +542,11 @@ var neverConfirmed = map[string]string{
 // made required. So they are first-run: their failures are ITEMS until a sweep produces a value a person
 // promotes. The date is required so an entry that quietly becomes permanent is visible as one.
 var awaitingFirstConfirmation = map[string]string{
-	"TestBailingHybridReal_gate": "2026-12-05: registered; passes on its own, not yet in a sweep",
-	"TestGlmOcrReal_gate":        "2026-12-18: registered; passes on its own (Apple M1 Pro, f32), not yet in a sweep",
-	"TestGPTBigCodeReal_gate":    "2026-12-21: registered; passes on its own (linux-amd64, f32), not yet in a sweep",
-	"TestQwen1Real_gate":         "2026-12-21: registered; passes on its own (linux-amd64, f32), not yet in a sweep",
-	"TestLlamaNSAReal_gate":      "2026-12-21: registered; passes on its own (linux-amd64, f32), not yet in a sweep",
-	"TestHeliumReal_gate":        "2026-12-21: registered; passes on its own (linux-amd64, f32), not yet in a sweep",
+	"TestGlmOcrReal_gate":     "2026-12-18: registered; passes on its own (Apple M1 Pro, f32), not yet in a sweep",
+	"TestGPTBigCodeReal_gate": "2026-12-21: registered; passes on its own (linux-amd64, f32), not yet in a sweep",
+	"TestQwen1Real_gate":      "2026-12-21: registered; passes on its own (linux-amd64, f32), not yet in a sweep",
+	"TestLlamaNSAReal_gate":   "2026-12-21: registered; passes on its own (linux-amd64, f32), not yet in a sweep",
+	"TestHeliumReal_gate":     "2026-12-21: registered; passes on its own (linux-amd64, f32), not yet in a sweep",
 }
 
 // realckptNotRequired names a gate-shaped test in a `//go:build realckpt` file that the sweep RUNS but does

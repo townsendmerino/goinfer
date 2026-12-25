@@ -10,6 +10,15 @@
       "value": "PASS"
     },
     {
+      "commit": "5c39e20e4",
+      "date": "2026-12-25",
+      "gate": "TestBailingHybridReal_gate",
+      "note": "promoted for the v0.28.0 release, which the maintainer (Francis) gave the go for on 2026-12-25 (07:25 PST). Passed in the parity sweep at 2675f6b7d and again in the sweep at 5c39e20e4 (record parity-20261225T192746Z-5c39e20e.json: TestBailingHybridReal_gate pass), both on linux-amd64",
+      "promoted_by": "claude",
+      "source_sha256": "8fd3b4a5e48a39c4",
+      "value": "PASS"
+    },
+    {
       "commit": "b7726cd",
       "date": "2026-09-13",
       "gate": "TestBailingHybrid_forwardParity",
