@@ -1,0 +1,15 @@
+== 2026-12-25 11:28:18 PST load 11.37 16.83 15.03 memavail 58.8 GB disk-free-home 42G thp rerun -count=1 start
+git rev-parse HEAD: 5c39e20e4c1d55c2a9f5be4d9448ded55269667b
+git status --short: (clean)
+go version go1.27.5 linux/amd64; driver 620.70.06; card in use 542 MiB; compute apps: /usr/bin/kwin_wayland, 117 MiB;
+desktop sessions (loginctl): 7
+$ go test -count=1 -timeout 10m -run '^TestSmall_keepsTheWindowsPagesOffHugePages$' -v ./internal/runtime/thp/
+=== RUN   TestSmall_keepsTheWindowsPagesOffHugePages
+--- PASS: TestSmall_keepsTheWindowsPagesOffHugePages (0.03s)
+PASS
+ok  	github.com/townsendmerino/goinfer/internal/runtime/thp	0.031s
+== 2026-12-25 11:28:18 PST load 11.37 16.83 15.03 memavail 58.8 GB disk-free-home 42G thp rerun -count=1 end rc=0
+git rev-parse HEAD: 5c39e20e4c1d55c2a9f5be4d9448ded55269667b
+git status --short: (clean)
+go version go1.27.5 linux/amd64; driver 620.70.06; card in use 542 MiB; compute apps: /usr/bin/kwin_wayland, 117 MiB;
+desktop sessions (loginctl): 7

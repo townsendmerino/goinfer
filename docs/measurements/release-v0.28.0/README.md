@@ -15,8 +15,8 @@ An earlier candidate, `2322abd8d`, has no record here; `docs/releases/v0.28.0-ch
 | Metal GPU gate | Apple M1 Pro | `2675f6b7d` | **PASS**: 10 pass, 2 skip, 0 fail | `docs/measurements/gpu-gate/metal-20261224T230413Z-2675f6b7.json` |
 | darwin deferred tests (`gate quick -full`) | Apple M1 Pro | `5c39e20e4` | **FAIL**, three reds, all accepted: 5,541 pass, 713 skip | `docs/measurements/quick-full/darwin-arm64-20261225T163743Z-5c39e20e.json` |
 | CUDA GPU gate | amd64 Linux, RTX 2070 SUPER | `2675f6b7d` | **FAIL**: 12 pass, 1 skip, 4 failed verdicts | `docs/measurements/gpu-gate/cuda-20261225T050959Z-2675f6b7.json` |
-| linux deferred tests (`gate quick -full`) | amd64 Linux, RTX 2070 SUPER | `5c39e20e4` | TO COME | TO COME |
-| §C1 parity sweep | amd64 Linux, RTX 2070 SUPER | `5c39e20e4` | TO COME | TO COME |
+| linux deferred tests (`gate quick -full`) | amd64 Linux, RTX 2070 SUPER | the merge of #2106 | TO COME | TO COME |
+| §C1 parity sweep | amd64 Linux, RTX 2070 SUPER | `5c39e20e4` | **BLOCKERS**: 101 required gates, 5 blockers, all accepted: 4 checkpoints absent, 1 load refused for memory; 0 required gates failed; 2 coverage gaps | `docs/measurements/parity-sweep/parity-20261225T192746Z-5c39e20e.json` |
 | the CPU suites under Intel SDE (not a gate row) | amd64 Linux | `2675f6b7d` | one failure on each emulated CPU, a stale fixture file | none |
 | the CUDA towers with the heavy tests on (not a gate row) | RTX 2070 SUPER | `2675f6b7d` | `ok`: 86 pass, 2 skip, 0 fail | none |
 | the Metal device suite (not a gate row) | Apple M1 Pro | `2675f6b7d` | the same three failing tests as the darwin row, nothing else | none |
@@ -70,7 +70,80 @@ row passed here.
   that this evidence shows; whether the new floor's output is right is what the MA8 records, not this run, decide. Nothing
   was regenerated or fixed here. Main CI does not run these device tests, which is why it was green.
 
-## The Linux CUDA box's rows at `2675f6b7d`
+## The Linux CUDA box's rows
+
+### Which record is from which commit
+
+The release candidate moved from `2675f6b7d` to `5c39e20e4` on 2026-12-25. `5c39e20e4` merges #2105, which differs from
+`2675f6b7d` only under `chat/` and `changelog.d/`: Qwen3.8's template is no longer detected as Qwen 4. Nothing under the
+backends, the decoder or aikit changed. `gate gpu-records` at `5c39e20e4` therefore still judges the GPU gate record from
+`2675f6b7d`, and the towers and SDE evidence carries over with it. The deferred tests and the parity sweep exercise `chat/`,
+so both were run again at `5c39e20e4`.
+
+| row | commit | record | status |
+|---|---|---|---|
+| CUDA GPU gate | `2675f6b7d` | `docs/measurements/gpu-gate/cuda-20261225T050959Z-2675f6b7.json` | current: carries over to `5c39e20e4` |
+| CUDA towers, heavy tests on (evidence) | `2675f6b7d` | none | current: carries over |
+| CPU suites under Intel SDE (evidence) | `2675f6b7d` | none | current: carries over |
+| linux deferred tests (`gate quick -full`) | `5c39e20e4` | `candidate-5c39e20e4/records/linux-amd64-20261225T165546Z-5c39e20e.json` | current |
+| §C1 parity sweep | `5c39e20e4` | `docs/measurements/parity-sweep/parity-20261225T192746Z-5c39e20e.json` | current |
+| linux deferred tests | `2675f6b7d` | `candidate-2675f6b7d/records/linux-amd64-20261225T000519Z-2675f6b7.json` | **superseded** by the `5c39e20e4` run; kept as written |
+| §C1 parity sweep | `2675f6b7d` | `candidate-2675f6b7d/records/parity-20261225T023809Z-2675f6b7.json` | **superseded** by the `5c39e20e4` run; kept as written |
+
+The logs of the `5c39e20e4` runs are in `candidate-5c39e20e4/`, and those of the `2675f6b7d` runs in `candidate-2675f6b7d/`.
+`candidate-2675f6b7d/SUPERSEDED.md` says which of the latter are superseded.
+
+### The reruns at `5c39e20e4`
+
+The reruns are from 2026-12-25 (PST), on the same machine, driver and toolchain as the runs at `2675f6b7d` (below). They used
+a fresh detached worktree at `5c39e20e4`, clean at each run's start and end, with fixtures placed the same way (218 copied, 28
+cloned, 6 symlinks). The two runs went one after the other in one exclusive hold of the timing lock (`chain-locked.sh`).
+
+**The Mixtral full-logits reference was regenerated in the worktree before the runs**, by the command the tree documents for it.
+The `mixtral-tiny` `//go:generate` line in `decoder/refforward_goldens_test.go` writes both the tracked golden and
+`-full-out ../testdata/mixtral_forward_full.json`.
+- The command, run in the worktree's `decoder/` at 07:46 PST: `GOWORK=off go generate -x -run 'refforward.*mixtral-tiny ' ./`.
+  It ran `refforward@v0.6.0 decode -ckpt ../testdata/mixtral-tiny … -full-out ../testdata/mixtral_forward_full.json`.
+- The old file: 2026-06-17 07:21 PDT, 11,010 bytes, sha256 `e22041fb…`. The new file: 10,508 bytes, sha256 `b1331aa2…`.
+- The tracked `testdata/mixtral_forward_golden.json` was rewritten byte for byte (sha256 `af313e45…` before and after), and
+  `git status --short` stayed empty.
+- `TestMixtral_forwardParity` alone afterward passed with cosine 0.9999999999999887.
+- The logs, the old file's `stat` and the check are in `candidate-5c39e20e4/mixtral-refresh/`.
+
+| row | at (PST) | result | record | log |
+|---|---|---|---|---|
+| linux deferred tests (`go run ./cmd/gate quick -full -base v0.27.0 -timeout 120m`) | 07:46:57 to 08:55:47 | **RED**: 5,613 pass, 684 skip, **3 fail**; 193 cells, 189 ran, none replayed from the test cache, 4 not runnable here; lint 23 of 23; goldens 89 passed, 3 skipped, 0 failed; clean tree | `candidate-5c39e20e4/records/linux-amd64-20261225T165546Z-5c39e20e.json` | `candidate-5c39e20e4/gate-quick-full-linux.log`, `.provenance.txt` |
+| §C1 parity sweep (`REALCKPT=1 go run ./cmd/gate parity`, not narrowed) | 08:55:47 to 11:27:47 | **BLOCKERS**: 101 required gates, **5 blockers, 0 failed** (4 not evaluated because the asset is absent, 1 failure outside every gate list), 2 coverage gaps. `./decoder/ ./tokenizer/`: 1,478 pass, 74 skip, 0 fail in 50 min; the real-checkpoint cell: 50 pass, 14 skip, 1 fail in 1 h 41 min; clean tree | `docs/measurements/parity-sweep/parity-20261225T192746Z-5c39e20e.json` | `candidate-5c39e20e4/parity-sweep.log`, `.provenance.txt` |
+| the new red alone, once and 20 times (evidence) | 11:28 to 11:29 | 1 of 1 and 20 of 20 pass | none | `candidate-5c39e20e4/reruns/` |
+
+**What was expected, and what happened.** All of it happened as expected except one new red in the deferred tests.
+- **Deferred tests.** Two reds are the same as at `2675f6b7d`: `TestPrefillLaunch_sequencesHoldTheGolden` and
+  `TestKernelLocalMemoryCensus`, with the same failure text and the same reading (below). `TestMixtral_forwardParity` passes,
+  as expected after the refresh.
+- **The new red is `TestSmall_keepsTheWindowsPagesOffHugePages` (`internal/runtime/thp`).**
+  - The failure text: "a buffer touched inside the window holds 2048 KiB of huge pages", exactly one 2 MiB transparent huge
+    page.
+  - It passed at `2675f6b7d` on this machine the day before. Its package has not changed since `a9e32e39b` (2026-11-27), and
+    `5c39e20e4` changes only `chat/`.
+  - Run alone it passed once, then 20 of 20 (`reruns/thp-count1.log`, `reruns/thp-count20.log`), with the host's settings
+    recorded beside them: transparent huge pages `[always]`, defrag `[defer+madvise]`, `khugepaged` defrag on.
+  - In the gate it ran in a cell beside other cells, not alone. The test reads the huge pages of the whole mapping that holds
+    the buffer.
+  - Reading: an intermittent, environment-dependent result of the host's huge-page state during the parallel run, not a
+    product change. It did not reproduce.
+- **Parity.** **`TestQwen38Real_gate` passes**. The sweep's line is `qwen3.8-dense TestQwen38Real_gate ✅ pass`, and the
+  test's own is `--- PASS: TestQwen38Real_gate (518.00s)`, after "qwen3.8-27b int4: 96 tokens, distinct-trigram 0.790".
+  `TestMixtral_forwardParity` and `TestBailingHybridReal_gate` pass. The five blockers are the ones expected:
+  - the host fit guard's refusal of `TestNemotron3NanoMoEReal_gate`, with the same text as before;
+  - the four gates whose checkpoints are absent from `~/models`: `TestLlama4Real_gate`, `TestCohereAyaReal_gate`,
+    `TestCohere2R7bReal_gate` and `TestQwen2MoeReal_oracle`.
+
+  The two coverage gaps are the same two.
+
+## The runs at `2675f6b7d`
+
+The deferred-tests row and the parity sweep below are **superseded** by the reruns at `5c39e20e4` above. The GPU gate, the
+towers run, the SDE run and the solo reruns carry over.
 
 One amd64 Linux machine: an AMD Ryzen 9 5900XT (16 cores, 32 threads), 62 GB of RAM, and an NVIDIA GeForce RTX 2070 SUPER
 (8 GB) on driver 620.70.06, the driver the CUDA device goldens are anchored to. The runs are from 2026-12-24 (PST). Every run
@@ -89,8 +162,8 @@ bundles were not rebuilt and there is no rebuild log.
 
 | row | at (PST) | result | record | log |
 |---|---|---|---|---|
-| linux deferred tests (`go run ./cmd/gate quick -full -base v0.27.0 -timeout 120m`) | 14:56:01 to 16:05:19 | **RED**: 5,611 pass, 684 skip, **3 fail**; 193 cells, 189 ran, none replayed from the test cache, 4 not runnable here (the Metal module); lint 23 of 23; goldens 88 passed, 3 skipped, 1 failed; clean tree | `candidate-2675f6b7d/records/linux-amd64-20261225T000519Z-2675f6b7.json` (superseded) | `gate-quick-full-linux.log`, `gate-quick-full-linux.provenance.txt` |
-| §C1 parity sweep (`go run ./cmd/gate parity`, `REALCKPT=1`, not narrowed by `GATE_RUN`) | 16:05:19 to 18:38:10 | **BLOCKERS**: 101 required gates, **7 blockers** (2 failed, 4 not evaluated because the asset is absent, 1 failure outside every gate list), 2 coverage gaps. `./decoder/ ./tokenizer/`: 1,477 pass, 74 skip, 1 fail in 50 min; the real-checkpoint cell: 49 pass, 14 skip, 2 fail in 1 h 42 min; clean tree | `candidate-2675f6b7d/records/parity-20261225T023809Z-2675f6b7.json` (superseded) | `parity-sweep.log`, `parity-sweep.provenance.txt` |
+| **superseded:** linux deferred tests (`go run ./cmd/gate quick -full -base v0.27.0 -timeout 120m`) | 14:56:01 to 16:05:19 | **RED**: 5,611 pass, 684 skip, **3 fail**; 193 cells, 189 ran, none replayed from the test cache, 4 not runnable here (the Metal module); lint 23 of 23; goldens 88 passed, 3 skipped, 1 failed; clean tree | `candidate-2675f6b7d/records/linux-amd64-20261225T000519Z-2675f6b7.json` | `candidate-2675f6b7d/gate-quick-full-linux.log`, `.provenance.txt` |
+| **superseded:** §C1 parity sweep (`go run ./cmd/gate parity`, `REALCKPT=1`, not narrowed by `GATE_RUN`) | 16:05:19 to 18:38:10 | **BLOCKERS**: 101 required gates, **7 blockers** (2 failed, 4 not evaluated because the asset is absent, 1 failure outside every gate list), 2 coverage gaps. `./decoder/ ./tokenizer/`: 1,477 pass, 74 skip, 1 fail in 50 min; the real-checkpoint cell: 49 pass, 14 skip, 2 fail in 1 h 42 min; clean tree | `candidate-2675f6b7d/records/parity-20261225T023809Z-2675f6b7.json` | `candidate-2675f6b7d/parity-sweep.log`, `.provenance.txt` |
 | CUDA GPU gate (`go run ./cmd/gate gpu`, heavy tier on, through `docs/measurements/gate-gpu-night-2026-10-06/run-gate-gpu.sh`) | 18:38:10 to 21:10:03 | **FAIL**: 10 groups declared and reported; 12 pass, 1 skip, **4 fail**; the heavy tier ran 998 tests and skipped 80; clean tree | `docs/measurements/gpu-gate/cuda-20261225T050959Z-2675f6b7.json` | `gate-gpu-cuda.log`, `gate-gpu-cuda.provenance.txt` |
 | the CUDA towers with the heavy tests on (evidence, not a gate row): `GOINFER_HEAVY_TESTS=1 go test -count=1 -tags 'cuda goinfer_testhooks' -v ./backend/cuda/internal/towers/` | 21:10:03 to 21:18:32 | `ok`: 86 pass, 2 skip, 0 fail, counting subtests (59, 2, 0 top-level) | none | `towers-heavy/towers-heavy.log`, `towers-heavy/provenance.txt` |
 | Pre-flight step 10, the CPU suites under Intel SDE 10.13.1 (evidence, not a gate row) | 21:18:32 to 21:46:58 | **one unexpected failure, the same on every emulated CPU**: `TestMixtral_forwardParity` (see below). Registered recipe: `linalg` 223 / 206 / 206 pass, 0 fail on hsw / icx / spr; decoder 179 / 178 / 178 pass, 1 fail each. The GGUF K-quant leg (`-run ^TestGGUF_`): decoder 17 pass on each, `linalg` as above; 0 fail and 0 timeouts | none (`gate release` has no SDE row) | `sde/` (`summary.txt`, `summary-kquant.txt`, the per-CPU logs, `provenance.txt`) |
@@ -106,7 +179,7 @@ others at the start of every run, and `loginctl` listed 7 or 8 sessions. In the 
 **`TestBailingHybridReal_gate` ran in the parity sweep and passed.** The gate still lists it as a first run with no confirmed
 prior result.
 
-### The reds
+### The reds at `2675f6b7d`
 
 Each red below was read from the per-test JSON logs and run once more alone, in the gate cell's own tags and environment
 (`reruns/`). Every one reproduced with the same failure text.
@@ -114,7 +187,8 @@ Each red below was read from the per-test JSON logs and run once more alone, in 
 - **`TestPrefillLaunch_sequencesHoldTheGolden` (`backend/cuda`; red in the deferred tests and in the GPU gate's resident-parity
   group): a stale golden.** The failure text: "the prefill launch sequences differ from
   testdata/cuda_prefill_launch.amd64.txt.gz in 77 line(s)". It also says "36 call(s) launch a pipeline that is no Pipeline field
-  of cudaResident, so the golden cannot name it". Every changed line is the tiny Inkling 2 GGUF fixture (inkling2-loop-tiny, not committed):
+  of cudaResident, so the golden cannot name it". Every changed line is the tiny Inkling 2 GGUF fixture
+  (inkling2-loop-tiny, not committed):
   where the golden reads "Inkling 2 visits run sequentially", this build reads "Inkling 2 batches text prompts only" or runs a
   batched pass. `9fac6ec9e` (IS11, 2026-12-23, "CUDA batched prefill and recurrent KV checkpointing for Inkling 2") changed
   that behavior. The golden last changed at `2a30c93cc` (2026-12-22), before it. CI has no GPU, so the test does not run there.
@@ -182,9 +256,10 @@ Each red below was read from the per-test JSON logs and run once more alone, in 
   `TestQwenASR_cudaLayersMatchTheCPU` and `TestAudioTurn_realLogits` name `qwen3-asr-0.6b` (the second also
   `voxtral-mini-3b-2507`), and `TestGGUFPagesDroppedAfterResidentUpload` names `qwen15`. No `heavyFamilies` row classifies
   those checkpoints (`cmd/gate/heavy_groups.go`). The same three tests make "heavy tier split does not reconcile" fail, as
-  "missing" from every process. **These three tests ran in no heavy group at this record**, so it says nothing about what they check.
+  "missing" from every process. **These three tests ran in no heavy group at this record**, so it says nothing
+  about what they check.
 
-### Coverage gaps and skips
+### Coverage gaps and skips at `2675f6b7d`
 
 - **The parity sweep's two coverage gaps** are the same two as at `v0.27.0`: `TestQwen3NextReal_oracle` and
   `TestNemotron35LightningReal_oracle`, required gates whose asset has never been built on this machine.

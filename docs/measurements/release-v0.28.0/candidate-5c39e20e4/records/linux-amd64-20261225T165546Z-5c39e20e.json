@@ -1,0 +1,22 @@
+{
+ "schema": 1,
+ "os": "linux",
+ "arch": "amd64",
+ "commit": "5c39e20e4c1d55c2a9f5be4d9448ded55269667b",
+ "date": "2026-12-25T16:55:46Z",
+ "verdict": "FAIL",
+ "dirty": false,
+ "full": true,
+ "pass": 5613,
+ "skip": 684,
+ "fail": 3,
+ "cells": 193,
+ "ran": 189,
+ "cached": 0,
+ "not_run": [
+  "backend/metal",
+  "backend/metal/internal/gpudev",
+  "backend/metal/internal/towers",
+  "backend/metal/kernels"
+ ]
+}
