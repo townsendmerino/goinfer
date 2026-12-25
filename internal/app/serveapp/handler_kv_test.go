@@ -64,8 +64,10 @@ func TestNewHandler_kvFlagsReachTheModels(t *testing.T) {
 	}
 }
 
-// demoteLoopIDs is the ids of the goroutines running the idle demoter, read from the stack dump.
-func demoteLoopIDs() map[string]bool {
+// idleDemoters is the goroutines startIdleDemoter launched, by id, read from the stack dump; the value is whether
+// demoteLoop is on the stack yet. A goroutine the scheduler has not run has no demoteLoop frame, only the go statement's
+// wrapper, but its "created by" line is there from the moment the go statement returns.
+func idleDemoters() map[string]bool {
 	buf := make([]byte, 1<<20)
 	for {
 		n := runtime.Stack(buf, true)
@@ -75,46 +77,56 @@ func demoteLoopIDs() map[string]bool {
 		}
 		buf = make([]byte, 2*len(buf))
 	}
-	ids := map[string]bool{}
+	demoters := map[string]bool{}
 	for g := range strings.SplitSeq(string(buf), "\n\n") {
-		if strings.Contains(g, "serveapp.demoteLoop(") {
+		_, creator, _ := strings.Cut(g, "\ncreated by ")
+		if strings.Contains(creator, "serveapp.(*server).startIdleDemoter in goroutine ") {
 			id, _, _ := strings.Cut(strings.TrimPrefix(g, "goroutine "), " ")
-			ids[id] = true
+			demoters[id] = strings.Contains(g, "serveapp.demoteLoop(")
 		}
 	}
-	return ids
+	return demoters
 }
 
 // -kv-idle-demote runs the idle demoter for the handler's life: NewHandler starts one and Close stops that one.
-// Without the flag NewHandler starts none.
+// Without the flag NewHandler starts none. The counts need no wait: idleDemoters sees a demoter that has not run yet.
 func TestNewHandler_runsTheIdleDemoter(t *testing.T) {
 	startedSince := func(before map[string]bool) (ids []string) {
-		for id := range demoteLoopIDs() {
-			if !before[id] {
+		for id := range idleDemoters() {
+			if _, ok := before[id]; !ok {
 				ids = append(ids, id)
 			}
 		}
 		return ids
 	}
 
-	before := demoteLoopIDs()
+	before := idleDemoters()
 	_, plain := inprocHandler(t)
 	if ids := startedSince(before); len(ids) != 0 {
 		t.Errorf("without -kv-idle-demote the handler started %d idle demoter(s)", len(ids))
 	}
 	plain.Close()
 
-	before = demoteLoopIDs()
+	before = idleDemoters()
 	_, closer := inprocHandler(t, "-session-dir", t.TempDir(), "-kv-idle-demote", "10m")
 	ids := startedSince(before)
 	if len(ids) != 1 {
 		closer.Close()
 		t.Fatalf("with -kv-idle-demote the handler started %d idle demoter(s), want 1", len(ids))
 	}
+	for deadline := time.Now().Add(5 * time.Second); !idleDemoters()[ids[0]]; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			closer.Close()
+			t.Fatal("the goroutine -kv-idle-demote started is not running demoteLoop")
+		}
+	}
 	if err := closer.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
-	for deadline := time.Now().Add(5 * time.Second); demoteLoopIDs()[ids[0]]; time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if _, alive := idleDemoters()[ids[0]]; !alive {
+			break
+		}
 		if time.Now().After(deadline) {
 			t.Fatal("Close left the handler's idle demoter running")
 		}
