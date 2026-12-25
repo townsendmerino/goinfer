@@ -41,6 +41,46 @@
    "evidence": "docs/measurements/release-v0.28.0/README.md",
    "accepted_by": "Francis",
    "accepted_on": "2026-12-25"
+  },
+  {
+   "record": "parity-20261225T192746Z-5c39e20e.json",
+   "item": "TestLlama4Real_gate: not evaluated, its checkpoint (llama4-scout-gguf, 37 GB) is not on the machine's disk; it passed on this machine at v0.27.0",
+   "class": "environment",
+   "evidence": "docs/measurements/release-v0.28.0/candidate-5c39e20e4/parity-sweep.log",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  },
+  {
+   "record": "parity-20261225T192746Z-5c39e20e.json",
+   "item": "TestCohereAyaReal_gate: not evaluated, its checkpoint (aya-expanse-8b, 15 GB) is not on the machine's disk; it passed on this machine at v0.27.0",
+   "class": "environment",
+   "evidence": "docs/measurements/release-v0.28.0/candidate-5c39e20e4/parity-sweep.log",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  },
+  {
+   "record": "parity-20261225T192746Z-5c39e20e.json",
+   "item": "TestCohere2R7bReal_gate: not evaluated, its checkpoint (command-r7b, 15 GB) is not on the machine's disk; it passed on this machine at v0.27.0",
+   "class": "environment",
+   "evidence": "docs/measurements/release-v0.28.0/candidate-5c39e20e4/parity-sweep.log",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  },
+  {
+   "record": "parity-20261225T192746Z-5c39e20e.json",
+   "item": "TestQwen2MoeReal_oracle: not evaluated, its checkpoint (qwen15-moe-a27b, 27 GB) is not on the machine's disk; it passed on this machine at v0.27.0",
+   "class": "environment",
+   "evidence": "docs/measurements/release-v0.28.0/candidate-5c39e20e4/parity-sweep.log",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  },
+  {
+   "record": "parity-20261225T192746Z-5c39e20e.json",
+   "item": "TestNemotron3NanoMoEReal_gate: the host fit guard refused the load (about 29.87 GiB resident at int8, 12.00 GiB of KV and 20.22 GiB of the checkpoint mapped, on a 62 GB machine); the test fails where it should skip. Its checkpoint was not on the machine at v0.27.0",
+   "class": "environment",
+   "evidence": "docs/measurements/release-v0.28.0/candidate-5c39e20e4/parity-sweep.log",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
   }
  ]
 }
