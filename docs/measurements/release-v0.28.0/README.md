@@ -16,9 +16,9 @@ tagged.
 | row | machine | made at | result | record |
 |---|---|---|---|---|
 | Metal GPU gate | Apple M1 Pro | `2675f6b7d` | **PASS**: 10 pass, 2 skip, 0 fail | `docs/measurements/gpu-gate/metal-20261224T230413Z-2675f6b7.json` |
-| darwin deferred tests (`gate quick -full`) | Apple M1 Pro | `56a31680b` | TO COME | TO COME |
+| darwin deferred tests (`gate quick -full`) | Apple M1 Pro | `56a31680b` | **FAIL**, three reds, all accepted: 5,541 pass, 713 skip | `docs/measurements/quick-full/darwin-arm64-20261225T213655Z-56a31680.json` |
 | CUDA GPU gate | amd64 Linux, RTX 2070 SUPER | `2675f6b7d` | **FAIL**: 12 pass, 1 skip, 4 failed verdicts, all accepted | `docs/measurements/gpu-gate/cuda-20261225T050959Z-2675f6b7.json` |
-| linux deferred tests (`gate quick -full`) | amd64 Linux, RTX 2070 SUPER | `56a31680b` | TO COME | TO COME |
+| linux deferred tests (`gate quick -full`) | amd64 Linux, RTX 2070 SUPER | `56a31680b` | **FAIL**, two reds, both accepted: 5,614 pass, 684 skip | `docs/measurements/quick-full/linux-amd64-20261225T215215Z-56a31680.json` |
 | §C1 parity sweep | amd64 Linux, RTX 2070 SUPER | `5c39e20e4` | **BLOCKERS**: 101 required gates, 5 blockers, all accepted: 4 checkpoints absent, 1 load refused for memory; 0 required gates failed; 2 coverage gaps | `docs/measurements/parity-sweep/parity-20261225T192746Z-5c39e20e.json` |
 | the CPU suites under Intel SDE (not a gate row) | amd64 Linux | `2675f6b7d` | one failure on each emulated CPU, a stale fixture file | none |
 | the CUDA towers with the heavy tests on (not a gate row) | RTX 2070 SUPER | `2675f6b7d` | `ok`: 86 pass, 2 skip, 0 fail | none |
@@ -26,9 +26,10 @@ tagged.
 
 ## The Mac's rows
 
-One Apple M1 Pro with 16 GB (macOS 26.7.3), 2026-12-24 and 2026-12-25 (PST). The release candidate is `5c39e20e4`. It differs from `2675f6b7d` in `chat/` and a changelog
-entry only (Qwen3.8 is no longer detected as Qwen 4), so the Metal GPU gate record at `2675f6b7d` carries over
-(`gate gpu-records` still counts it), and only the deferred-tests row was run again, because a non-docs change had landed.
+One Apple M1 Pro with 16 GB (macOS 26.7.3), 2026-12-24 and 2026-12-25 (PST). The release candidate is `56a31680b`. It differs
+from `2675f6b7d` in `chat/`, a changelog entry, the gate ledger and one `cmd/gate` map line, and a `serveapp` test; nothing
+under a backend or `decoder/`. So the Metal GPU gate record at `2675f6b7d` carries over, and only the deferred-tests row was
+run again each time a non-docs change landed (at `5c39e20e4`, then at `56a31680b`).
 Every run used a fresh
 detached worktree at its own commit (`git rev-parse HEAD` is that commit and `git status --short` is empty, recorded in each
 provenance file) with the gitignored fixtures placed by `scripts/worktree_fixtures.sh`, go1.27.5 (`GOTOOLCHAIN` pinned to
@@ -39,14 +40,15 @@ records for this release.
 | row | at (PST) | result | record | log |
 |---|---|---|---|---|
 | Metal GPU gate (`go run ./cmd/gate gpu`, the heavy tier on) | 14:54:21 to 15:04:13 | **PASS**: 9 groups declared and reported; 10 pass, 2 skip, 0 fail; clean tree, heavy tier run | `docs/measurements/gpu-gate/metal-20261224T230413Z-2675f6b7.json` | `gate-gpu-metal.log`, `gate-gpu-metal.provenance.txt` |
-| darwin deferred tests (`go run ./cmd/gate quick -full -base v0.27.0`), at `5c39e20e4`, 2026-12-25 | 07:46:02 to 08:37:43 | **RED**: 5,541 pass, 713 skip, **3 fail**; lint 23 of 23; goldens 71 passed, 21 skipped; clean tree | `candidate-5c39e20e4/records/darwin-arm64-20261225T163743Z-5c39e20e.json` | `candidate-5c39e20e4/`: `gate-quick-full.log`, `gate-quick-full.provenance.txt`, `cells/test_backend_metal.log.gz` |
+| darwin deferred tests (`go run ./cmd/gate quick -full -base v0.27.0`), at `56a31680b`, 2026-12-25 | 12:43:14 to 13:36:55 | **RED**: 5,541 pass, 713 skip, **3 fail**; lint 23 of 23; goldens 71 passed, 21 skipped; clean tree | `docs/measurements/quick-full/darwin-arm64-20261225T213655Z-56a31680.json` | `candidate-56a31680b/`: `gate-quick-full.log`, `gate-quick-full.provenance.txt`, `cells/test_backend_metal.log.gz` |
+| *superseded:* darwin deferred tests at `5c39e20e4`, 2026-12-25 | 07:46:02 to 08:37:43 | **RED**: 5,541 pass, 713 skip, **3 fail**; lint 23 of 23; goldens 71 passed, 21 skipped; clean tree | `candidate-5c39e20e4/records/darwin-arm64-20261225T163743Z-5c39e20e.json` | `candidate-5c39e20e4/`: `gate-quick-full.log`, `gate-quick-full.provenance.txt`, `cells/test_backend_metal.log.gz` |
 | *superseded:* darwin deferred tests at `2675f6b7d`, 2026-12-24 | 15:04:21 to 15:56:55 | **RED**: 5,539 pass, 713 skip, **3 fail**; lint 23 of 23; goldens 71 passed, 21 skipped; clean tree | `candidate-2675f6b7d/records/darwin-arm64-20261224T235654Z-2675f6b7.json` | `gate-quick-full.log`, `gate-quick-full.provenance.txt`, `cells/test_backend_metal.log.gz` |
 | Metal device suite (evidence, not a gate row) | 15:57:03 to 16:21:31 | **RED**: 1,648 pass, 6 fail (the same three tests, counting subtests), 0 device skips, 297 other skips | none | `metal-device-suite/verdict.log`, `metal-device-suite/provenance.txt` |
 | the three failing tests alone, once each | 16:21:34 to 16:22:17 | all three fail again, with the same text | none | `rerun-metal-reds.log` (launcher: `rerun-metal-reds.sh`) |
 
 Log names without a folder in the other rows are under `candidate-2675f6b7d/`.
 
-In both runs the deferred-tests row selected 186 cells: 179 ran, none replayed from the test cache, and 7 are the CUDA module's, which
+In all three runs the deferred-tests row selected 186 cells: 179 ran, none replayed from the test cache, and 7 are the CUDA module's, which
 does not build on darwin. Every test in three affected cells skipped (`apps/examples/chat`, `constrain [checkpoint]`,
 `internal/runtime/whisper [checkpoint]`); a skip is not a pass. The Metal gate's two skips are the clean-GPU check (no
 `nvidia-smi`; Activity Monitor was not checked by hand) and the 34 Linux-only CI hygiene steps. `chain.sh` ran the three
@@ -54,8 +56,8 @@ launchers, `run-relgate-gpu-mac.sh`, `qf-mac.sh` and `run-device-suite-mac.sh`, 
 
 ### The three reds: stale expectations after MA8 (a stale golden and two stale tests)
 
-The deferred-tests row at `5c39e20e4` has the same three reds as the one at `2675f6b7d`, with the same failure text, and no
-other; they were not rerun alone again. All three are in `backend/metal`, fail in the deferred-tests row and the device suite, and fail again on every
+The deferred-tests rows at `5c39e20e4` and `56a31680b` have the same three reds as the one at `2675f6b7d`, with the same
+failure text, and no other; they were not rerun alone again. All three are in `backend/metal`, fail in the deferred-tests row and the device suite, and fail again on every
 single-test rerun, so none is intermittent. The failing test `TestMetalNativeMoEKernels_allFormats/mxfp4` of the v0.27.0
 row passed here.
 
@@ -73,30 +75,68 @@ row passed here.
   that this evidence shows; whether the new floor's output is right is what the MA8 records, not this run, decide. Nothing
   was regenerated or fixed here. Main CI does not run these device tests, which is why it was green.
 
+**Load during the run at `56a31680b`.** A dry run of `gate release`, with lints and small tests, ran beside it on the same machine for
+about two minutes near its start. The result is the same three reds with the same text, and no other test failed.
+
 ## The Linux CUDA box's rows
 
 ### Which record is from which commit
 
-The release candidate moved from `2675f6b7d` to `5c39e20e4` on 2026-12-25. `5c39e20e4` merges #2105, which differs from
-`2675f6b7d` only under `chat/` and `changelog.d/`: Qwen3.8's template is no longer detected as Qwen 4. Nothing under the
-backends, the decoder or aikit changed. `gate gpu-records` at `5c39e20e4` therefore still judges the GPU gate record from
-`2675f6b7d`, and the towers and SDE evidence carries over with it. The deferred tests and the parity sweep exercise `chat/`,
-so both were run again at `5c39e20e4`.
+The release candidate moved twice on 2026-12-25: from `2675f6b7d` to `5c39e20e4`, then to `56a31680b`.
+
+- `5c39e20e4` merges #2105, which differs from `2675f6b7d` only under `chat/` and `changelog.d/`: Qwen3.8's template is no
+  longer detected as Qwen 4. The deferred tests and the parity sweep exercise `chat/`, so both were run again there.
+- `56a31680b` merges #2106 and #2107, which differ from `5c39e20e4` only in `cmd/gate/parity.go` and
+  `testdata/gate_ledger.json` (gate bookkeeping for `TestBailingHybridReal_gate`) and in
+  `internal/app/serveapp/handler_kv_test.go` (a test-only fix for the intermittent `TestNewHandler_runsTheIdleDemoter`). The
+  deferred tests were run again at `56a31680b`.
+- Nothing under the backends, the decoder or aikit changed after `2675f6b7d`, and no parity-hashed file changed after
+  `5c39e20e4`. So `gate gpu-records` at `56a31680b` still judges the GPU gate record from `2675f6b7d`, with the towers and SDE
+  evidence beside it, and the parity sweep at `5c39e20e4` carries over.
 
 | row | commit | record | status |
 |---|---|---|---|
-| CUDA GPU gate | `2675f6b7d` | `docs/measurements/gpu-gate/cuda-20261225T050959Z-2675f6b7.json` | current: carries over to `5c39e20e4` |
+| CUDA GPU gate | `2675f6b7d` | `docs/measurements/gpu-gate/cuda-20261225T050959Z-2675f6b7.json` | current: carries over to `56a31680b` |
 | CUDA towers, heavy tests on (evidence) | `2675f6b7d` | none | current: carries over |
 | CPU suites under Intel SDE (evidence) | `2675f6b7d` | none | current: carries over |
-| linux deferred tests (`gate quick -full`) | `5c39e20e4` | `candidate-5c39e20e4/records/linux-amd64-20261225T165546Z-5c39e20e.json` | current |
-| §C1 parity sweep | `5c39e20e4` | `docs/measurements/parity-sweep/parity-20261225T192746Z-5c39e20e.json` | current |
-| linux deferred tests | `2675f6b7d` | `candidate-2675f6b7d/records/linux-amd64-20261225T000519Z-2675f6b7.json` | **superseded** by the `5c39e20e4` run; kept as written |
+| §C1 parity sweep | `5c39e20e4` | `docs/measurements/parity-sweep/parity-20261225T192746Z-5c39e20e.json` | current: carries over to `56a31680b` |
+| linux deferred tests (`gate quick -full`) | `56a31680b` | `docs/measurements/quick-full/linux-amd64-20261225T215215Z-56a31680.json` | current |
+| linux deferred tests | `5c39e20e4` | `candidate-5c39e20e4/records/linux-amd64-20261225T165546Z-5c39e20e.json` | **superseded** by the `56a31680b` run; kept as written |
+| linux deferred tests | `2675f6b7d` | `candidate-2675f6b7d/records/linux-amd64-20261225T000519Z-2675f6b7.json` | **superseded**; kept as written |
 | §C1 parity sweep | `2675f6b7d` | `candidate-2675f6b7d/records/parity-20261225T023809Z-2675f6b7.json` | **superseded** by the `5c39e20e4` run; kept as written |
 
-The logs of the `5c39e20e4` runs are in `candidate-5c39e20e4/`, and those of the `2675f6b7d` runs in `candidate-2675f6b7d/`.
-`candidate-2675f6b7d/SUPERSEDED.md` says which of the latter are superseded.
+Each candidate's logs are in its own folder: `candidate-56a31680b/`, `candidate-5c39e20e4/` and `candidate-2675f6b7d/`. A
+`SUPERSEDED.md` in each of the last two says which of its logs are superseded.
+
+### The rerun at `56a31680b`
+
+The rerun is from 2026-12-25 (PST), on the same machine, driver and toolchain. It used a fresh detached worktree at
+`56a31680b`, clean at its start and end, with the fixtures placed the same way (218 copied, 28 cloned, 6 symlinks), and ran
+alone under an exclusive hold of the timing lock (`chain-locked.sh`).
+
+**The fixture script placed the main checkout's stale Mixtral reference, so it was regenerated before the run**, the documented
+way.
+- The placed copy was dated 2026-06-17 07:21 PDT, 11,010 bytes, sha256 `e22041fb…`.
+- The command, run in the worktree's `decoder/` at 12:43 PST, was the same as at `5c39e20e4`:
+  `GOWORK=off go generate -x -run 'refforward.*mixtral-tiny ' ./`.
+- The result is 10,508 bytes, sha256 `b1331aa2…`, the same file as at `5c39e20e4`. The tracked golden was rewritten byte for
+  byte, and `git status --short` stayed empty.
+- `TestMixtral_forwardParity` alone passed with cosine 0.9999999999999887, and passed in the run.
+- The logs are in `candidate-56a31680b/mixtral-refresh/`.
+
+| row | at (PST) | result | record | log |
+|---|---|---|---|---|
+| linux deferred tests (`go run ./cmd/gate quick -full -base v0.27.0 -timeout 120m`) | 12:43:50 to 13:52:15 | **RED**: 5,614 pass, 684 skip, **2 fail**; 193 cells, 189 ran, none replayed from the test cache, 4 not runnable here; lint 23 of 23; goldens 89 passed, 3 skipped, 0 failed; clean tree | `docs/measurements/quick-full/linux-amd64-20261225T215215Z-56a31680.json` | `candidate-56a31680b/gate-quick-full-linux.log`, `.provenance.txt` |
+
+**That is what was expected.** The two reds are `TestPrefillLaunch_sequencesHoldTheGolden` and
+`TestKernelLocalMemoryCensus`, with the same failure text and the same reading as at `2675f6b7d` (below).
+`TestSmall_keepsTheWindowsPagesOffHugePages`, red once at `5c39e20e4` and then 21 of 21 passes alone, passed (0.10 s). The
+maintainer had accepted it on 2026-12-25 on the condition that it passed alone; the judged record does not need that acceptance. `TestNewHandler_runsTheIdleDemoter`
+and `TestMixtral_forwardParity` passed.
 
 ### The reruns at `5c39e20e4`
+
+The deferred-tests row below is **superseded** by the rerun at `56a31680b` above; the parity sweep carries over.
 
 The reruns are from 2026-12-25 (PST), on the same machine, driver and toolchain as the runs at `2675f6b7d` (below). They used
 a fresh detached worktree at `5c39e20e4`, clean at each run's start and end, with fixtures placed the same way (218 copied, 28
@@ -115,7 +155,7 @@ The `mixtral-tiny` `//go:generate` line in `decoder/refforward_goldens_test.go` 
 
 | row | at (PST) | result | record | log |
 |---|---|---|---|---|
-| linux deferred tests (`go run ./cmd/gate quick -full -base v0.27.0 -timeout 120m`) | 07:46:57 to 08:55:47 | **RED**: 5,613 pass, 684 skip, **3 fail**; 193 cells, 189 ran, none replayed from the test cache, 4 not runnable here; lint 23 of 23; goldens 89 passed, 3 skipped, 0 failed; clean tree | `candidate-5c39e20e4/records/linux-amd64-20261225T165546Z-5c39e20e.json` | `candidate-5c39e20e4/gate-quick-full-linux.log`, `.provenance.txt` |
+| **superseded:** linux deferred tests (`go run ./cmd/gate quick -full -base v0.27.0 -timeout 120m`) | 07:46:57 to 08:55:47 | **RED**: 5,613 pass, 684 skip, **3 fail**; 193 cells, 189 ran, none replayed from the test cache, 4 not runnable here; lint 23 of 23; goldens 89 passed, 3 skipped, 0 failed; clean tree | `candidate-5c39e20e4/records/linux-amd64-20261225T165546Z-5c39e20e.json` | `candidate-5c39e20e4/gate-quick-full-linux.log`, `.provenance.txt` |
 | §C1 parity sweep (`REALCKPT=1 go run ./cmd/gate parity`, not narrowed) | 08:55:47 to 11:27:47 | **BLOCKERS**: 101 required gates, **5 blockers, 0 failed** (4 not evaluated because the asset is absent, 1 failure outside every gate list), 2 coverage gaps. `./decoder/ ./tokenizer/`: 1,478 pass, 74 skip, 0 fail in 50 min; the real-checkpoint cell: 50 pass, 14 skip, 1 fail in 1 h 41 min; clean tree | `docs/measurements/parity-sweep/parity-20261225T192746Z-5c39e20e.json` | `candidate-5c39e20e4/parity-sweep.log`, `.provenance.txt` |
 | the new red alone, once and 20 times (evidence) | 11:28 to 11:29 | 1 of 1 and 20 of 20 pass | none | `candidate-5c39e20e4/reruns/` |
 
@@ -145,7 +185,7 @@ The `mixtral-tiny` `//go:generate` line in `decoder/refforward_goldens_test.go` 
 
 ## The runs at `2675f6b7d`
 
-The deferred-tests row and the parity sweep below are **superseded** by the reruns at `5c39e20e4` above. The GPU gate, the
+The deferred-tests row and the parity sweep below are **superseded** by the reruns above. The GPU gate, the
 towers run, the SDE run and the solo reruns carry over.
 
 One amd64 Linux machine: an AMD Ryzen 9 5900XT (16 cores, 32 threads), 62 GB of RAM, and an NVIDIA GeForce RTX 2070 SUPER
@@ -208,7 +248,7 @@ Each red below was read from the per-test JSON logs and run once more alone, in 
   - The tracked `testdata/mixtral-tiny` checkpoint and its golden were re-pinned at `b9453ffa4` (PT5d, 2026-12-15:
     `num_key_value_heads` 8 → 2), so the old full-logits dump describes a different model.
   - When the file is absent, as in CI, the test computes no cosine and asserts nothing about it.
-  - The file was not touched for these runs. It was regenerated for the reruns at `5c39e20e4`.
+  - The file was not touched for these runs. It was regenerated for the reruns at the later commits.
 - **`TestQwen38Real_gate` (the parity sweep's real-checkpoint cell): a product defect: Qwen3.8 was taken for Qwen 4.**
   The failure text: `chat template detected as "qwen4", want chatml`. The model's 96 generated tokens are coherent
   (distinct-trigram 0.790), and the prompt-id assertion passes.

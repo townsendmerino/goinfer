@@ -1,0 +1,5 @@
+=== RUN   TestMixtral_forwardParity
+    mixtral_test.go:111: mixtral: 8x top-2 | argmax=322 (want 322) | maxSampleΔ=0.00000 | cosine=0.9999999999999887
+--- PASS: TestMixtral_forwardParity (0.01s)
+PASS
+ok  	github.com/townsendmerino/goinfer/decoder	0.010s
