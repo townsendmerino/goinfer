@@ -1,0 +1,51 @@
+{
+ "schema": 1,
+ "backend": "metal",
+ "commit": "2675f6b7d4552ab06b6083ca1b8333a955d5f6ef",
+ "date": "2026-12-24T23:04:13Z",
+ "host": "Darwin arm64",
+ "gpu": "Apple M1 Pro",
+ "verdict": "PASS",
+ "dirty": false,
+ "heavy_skipped": false,
+ "groups": {
+  "declared": 9,
+  "reported": 9,
+  "pass": 10,
+  "skip": 2,
+  "fail": 0,
+  "ran": 8
+ },
+ "trees": {
+  "backend/cuda": "b16757657232df9ddb95d3fa411fad9e2c1fbfb7",
+  "backend/metal": "c37f7e2323cea410ec075234b6823d80433d478a",
+  "backend/webgpu": "615ec9bdd2325691a468ececaf744d1cddf27e81",
+  "decoder": "8c4b140e2975efaafed99f37cd02e290988dcd31"
+ },
+ "expect": [
+  "cleangpu",
+  "seam",
+  "suite",
+  "parity",
+  "cgofree",
+  "lifecycle",
+  "prefill",
+  "webgpu",
+  "repo"
+ ],
+ "emitted": [
+  "cgofree",
+  "cleangpu",
+  "lifecycle",
+  "parity",
+  "prefill",
+  "repo",
+  "seam",
+  "suite",
+  "webgpu"
+ ],
+ "notes": [
+  "SKIPPED: clean-GPU check (no nvidia-smi; on Metal check Activity Monitor by hand)",
+  "SKIPPED: 34 linux-only CI hygiene step(s) — wrong platform for this host"
+ ]
+}

@@ -1,0 +1,21 @@
+== 2026-12-24 22:17:29 PST load 1.17 1.40 2.97 memavail 58.5 GB disk-free-home 43G rerun nemotron3nano start: test TestNemotron3NanoMoEReal_gate pkg ./decoder/ tags 'realckpt' env: GOINFER_HEAVY_TESTS=1 GOINFER_NEMOTRON3NANO_GGUF=/home/francis/models/nemotron3nano-gguf/nvidia_Nemotron-3-Nano-30B-A3B-Q4_K_M.gguf
+git rev-parse HEAD: 2675f6b7d4552ab06b6083ca1b8333a955d5f6ef
+git status --short: (clean)
+go version go1.27.5 linux/amd64; driver 620.70.06; card in use 542 MiB; compute apps: /usr/bin/kwin_wayland, 117 MiB;
+desktop sessions (loginctl): 8
+$ env GOINFER_HEAVY_TESTS=1 GOINFER_NEMOTRON3NANO_GGUF=/home/francis/models/nemotron3nano-gguf/nvidia_Nemotron-3-Nano-30B-A3B-Q4_K_M.gguf go test -count=1 -timeout 20m -tags 'realckpt' -run '^TestNemotron3NanoMoEReal_gate$' -v ./decoder/
+=== RUN   TestNemotron3NanoMoEReal_gate
+    nemotron_moe_real_test.go:38: Load(/home/francis/models/nemotron3nano-gguf/nvidia_Nemotron-3-Nano-30B-A3B-Q4_K_M.gguf): decoder: nvidia_Nemotron-3-Nano-30B-A3B-Q4_K_M.gguf needs ~29.87 GiB resident at quant int8 + 12.00 GiB KV + 20.22 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.30 GiB heap beside it = 62.39 GiB; this machine currently has 58.44 GiB of memory available (budget 40.91 GiB = 70% of that).
+          Loading it would page to swap rather than run, so it was NOT loaded.
+          -stream-weights will not help: this is a mixture-of-experts model decoding on the CPU, whose experts would be read from disk for every token, so the loader does not retry it that way. On a GPU backend its experts are held or cached on the device instead.
+          Or run a smaller model, or --quant int4, which is smaller on this machine.
+          Set GOINFER_NO_FIT_GUARD=1 to load anyway if this machine really fits it
+--- FAIL: TestNemotron3NanoMoEReal_gate (0.09s)
+FAIL
+FAIL	github.com/townsendmerino/goinfer/decoder	0.094s
+FAIL
+== 2026-12-24 22:17:30 PST load 1.17 1.40 2.97 memavail 58.5 GB disk-free-home 43G rerun nemotron3nano end rc=1
+git rev-parse HEAD: 2675f6b7d4552ab06b6083ca1b8333a955d5f6ef
+git status --short: (clean)
+go version go1.27.5 linux/amd64; driver 620.70.06; card in use 542 MiB; compute apps: /usr/bin/kwin_wayland, 117 MiB;
+desktop sessions (loginctl): 8

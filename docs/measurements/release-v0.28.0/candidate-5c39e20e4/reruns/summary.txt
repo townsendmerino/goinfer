@@ -1,0 +1,2 @@
+count=1: 1 pass, 0 fail, 0 skip, rc=0
+count=20: 20 pass, 0 fail, 0 skip, rc=0

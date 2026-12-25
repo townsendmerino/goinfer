@@ -1,0 +1,87 @@
+== 2026-12-24 22:11:59 PST load 1.12 1.92 3.77 memavail 58.7 GB disk-free-home 43G rerun kv8-fastprefill0 start: test TestKV8Real_cutEqualsUninterrupted pkg ./backend/cuda/ tags 'cuda goinfer_testhooks' env: CGO_ENABLED=0 GOINFER_HEAVY_TESTS=1 GOINFER_ISOLATE_DEFER=1 GOINFER_CUDA_FAST_PREFILL=0
+git rev-parse HEAD: 2675f6b7d4552ab06b6083ca1b8333a955d5f6ef
+git status --short: (clean)
+go version go1.27.5 linux/amd64; driver 620.70.06; card in use 542 MiB; compute apps: /usr/bin/kwin_wayland, 117 MiB;
+desktop sessions (loginctl): 7
+$ env CGO_ENABLED=0 GOINFER_HEAVY_TESTS=1 GOINFER_ISOLATE_DEFER=1 GOINFER_CUDA_FAST_PREFILL=0 go test -count=1 -timeout 30m -tags 'cuda goinfer_testhooks' -run '^TestKV8Real_cutEqualsUninterrupted$' -v ./backend/cuda/
+=== RUN   TestKV8Real_cutEqualsUninterrupted
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 6973 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6973 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 6973 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6841 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (19 MiB of scratch; 6973 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows
+cuda: recurrent checkpoint: 19.3 MiB on the device (36 buffers, KV8a)
+cuda: prefill width 2048 rows (413 MiB of scratch; 6301 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    b35_split_prefill_test.go:341: /home/francis/models/qwen3.5-0.8b: 3000 ids, passes of 2048 rows, 1 slots
+    b35_split_prefill_test.go:368:   plant: state zeroed between the calls: last-row logits: 248320 words differ, max |diff| 1.69
+    b35_split_prefill_test.go:368:   plant: state zeroed between the calls: decode-step logits: 1986560 words differ, max |diff| 20.4
+    b35_split_prefill_test.go:368:   plant: state zeroed between the calls: conv rings: 313343 words differ, max |diff| 1.54
+    b35_split_prefill_test.go:368:   plant: state zeroed between the calls: recurrent states: 4632185 words differ, max |diff| 5.9
+    b35_split_prefill_test.go:368:   plant: state zeroed between the calls: K/V rows: 11354110 words differ, max |diff| 18.4
+    b35_split_prefill_test.go:378:   plant: state zeroed between the calls: the arg-max differs at row 7: 20172 against 1860
+    b35_split_prefill_test.go:393: cut [64]: bit-identical to U1: true (gated true)
+    b35_split_prefill_test.go:393: restore at 64 (cut [64]): bit-identical to U1: true (gated true)
+    b35_split_prefill_test.go:368:   plant: restore at 64 (cut [64]) without the state: last-row logits: 248320 words differ, max |diff| 2.81
+    b35_split_prefill_test.go:368:   plant: restore at 64 (cut [64]) without the state: decode-step logits: 1986560 words differ, max |diff| 21
+    b35_split_prefill_test.go:368:   plant: restore at 64 (cut [64]) without the state: conv rings: 313344 words differ, max |diff| 4.19
+    b35_split_prefill_test.go:368:   plant: restore at 64 (cut [64]) without the state: recurrent states: 4629305 words differ, max |diff| 2.07
+    b35_split_prefill_test.go:368:   plant: restore at 64 (cut [64]) without the state: K/V rows: 18038779 words differ, max |diff| 8.41
+    b35_split_prefill_test.go:378:   plant: restore at 64 (cut [64]) without the state: the arg-max differs at row 7: 20172 against 1860
+    b35_split_prefill_test.go:393: cut [960]: bit-identical to U1: true (gated true)
+    b35_split_prefill_test.go:393: restore at 960 (cut [960]): bit-identical to U1: true (gated true)
+    b35_split_prefill_test.go:368:   plant: restore at 960 (cut [960]) without the state: last-row logits: 248320 words differ, max |diff| 2
+    b35_split_prefill_test.go:368:   plant: restore at 960 (cut [960]) without the state: decode-step logits: 1986558 words differ, max |diff| 23.1
+    b35_split_prefill_test.go:368:   plant: restore at 960 (cut [960]) without the state: conv rings: 313344 words differ, max |diff| 2
+    b35_split_prefill_test.go:368:   plant: restore at 960 (cut [960]) without the state: recurrent states: 4631502 words differ, max |diff| 2.7
+    b35_split_prefill_test.go:368:   plant: restore at 960 (cut [960]) without the state: K/V rows: 12533759 words differ, max |diff| 9.14
+    b35_split_prefill_test.go:378:   plant: restore at 960 (cut [960]) without the state: the arg-max differs at row 7: 20172 against 34
+    b35_split_prefill_test.go:393: cut [1152]: bit-identical to U1: true (gated true)
+    b35_split_prefill_test.go:393: restore at 1152 (cut [1152]): bit-identical to U1: true (gated true)
+    b35_split_prefill_test.go:368:   plant: restore at 1152 (cut [1152]) without the state: last-row logits: 248320 words differ, max |diff| 2.25
+    b35_split_prefill_test.go:368:   plant: restore at 1152 (cut [1152]) without the state: decode-step logits: 1986559 words differ, max |diff| 2.49
+    b35_split_prefill_test.go:368:   plant: restore at 1152 (cut [1152]) without the state: conv rings: 313343 words differ, max |diff| 1.99
+    b35_split_prefill_test.go:368:   plant: restore at 1152 (cut [1152]) without the state: recurrent states: 4632258 words differ, max |diff| 2.78
+    b35_split_prefill_test.go:368:   plant: restore at 1152 (cut [1152]) without the state: K/V rows: 11354109 words differ, max |diff| 9.32
+    b35_split_prefill_test.go:393: cut [2048]: bit-identical to U1: true (gated true)
+    b35_split_prefill_test.go:393: restore at 2048 (cut [2048]): bit-identical to U1: true (gated true)
+    b35_split_prefill_test.go:368:   plant: restore at 2048 (cut [2048]) without the state: last-row logits: 248320 words differ, max |diff| 2.16
+    b35_split_prefill_test.go:368:   plant: restore at 2048 (cut [2048]) without the state: decode-step logits: 1986559 words differ, max |diff| 3.39
+    b35_split_prefill_test.go:368:   plant: restore at 2048 (cut [2048]) without the state: conv rings: 313344 words differ, max |diff| 2.8
+    b35_split_prefill_test.go:368:   plant: restore at 2048 (cut [2048]) without the state: recurrent states: 4633661 words differ, max |diff| 3.01
+    b35_split_prefill_test.go:368:   plant: restore at 2048 (cut [2048]) without the state: K/V rows: 5849085 words differ, max |diff| 8.51
+    b35_split_prefill_test.go:393: cut [2368]: bit-identical to U1: true (gated true)
+    b35_split_prefill_test.go:393: restore at 2368 (cut [2368]): bit-identical to U1: true (gated true)
+    b35_split_prefill_test.go:368:   plant: restore at 2368 (cut [2368]) without the state: last-row logits: 248320 words differ, max |diff| 1.79
+    b35_split_prefill_test.go:368:   plant: restore at 2368 (cut [2368]) without the state: decode-step logits: 1986559 words differ, max |diff| 18.6
+    b35_split_prefill_test.go:368:   plant: restore at 2368 (cut [2368]) without the state: conv rings: 313344 words differ, max |diff| 3.36
+    b35_split_prefill_test.go:368:   plant: restore at 2368 (cut [2368]) without the state: recurrent states: 4634764 words differ, max |diff| 2.97
+    b35_split_prefill_test.go:368:   plant: restore at 2368 (cut [2368]) without the state: K/V rows: 3883007 words differ, max |diff| 7.91
+    b35_split_prefill_test.go:378:   plant: restore at 2368 (cut [2368]) without the state: the arg-max differs at row 5: 16137 against 681
+    b35_split_prefill_test.go:393: cut [960 2368]: bit-identical to U1: true (gated true)
+    b35_split_prefill_test.go:393: restore at 2368 (cut [960 2368]): bit-identical to U1: true (gated true)
+    b35_split_prefill_test.go:368:   plant: restore at 2368 (cut [960 2368]) without the state: last-row logits: 248320 words differ, max |diff| 1.79
+    b35_split_prefill_test.go:368:   plant: restore at 2368 (cut [960 2368]) without the state: decode-step logits: 1986559 words differ, max |diff| 18.6
+    b35_split_prefill_test.go:368:   plant: restore at 2368 (cut [960 2368]) without the state: conv rings: 313344 words differ, max |diff| 3.36
+    b35_split_prefill_test.go:368:   plant: restore at 2368 (cut [960 2368]) without the state: recurrent states: 4634764 words differ, max |diff| 2.97
+    b35_split_prefill_test.go:368:   plant: restore at 2368 (cut [960 2368]) without the state: K/V rows: 3883007 words differ, max |diff| 7.91
+    b35_split_prefill_test.go:378:   plant: restore at 2368 (cut [960 2368]) without the state: the arg-max differs at row 5: 16137 against 681
+    b35_split_prefill_test.go:393: cut [64 1152 2368]: bit-identical to U1: true (gated true)
+    b35_split_prefill_test.go:393: restore at 2368 (cut [64 1152 2368]): bit-identical to U1: true (gated true)
+    b35_split_prefill_test.go:368:   plant: restore at 2368 (cut [64 1152 2368]) without the state: last-row logits: 248320 words differ, max |diff| 1.79
+    b35_split_prefill_test.go:368:   plant: restore at 2368 (cut [64 1152 2368]) without the state: decode-step logits: 1986559 words differ, max |diff| 18.6
+    b35_split_prefill_test.go:368:   plant: restore at 2368 (cut [64 1152 2368]) without the state: conv rings: 313344 words differ, max |diff| 3.36
+    b35_split_prefill_test.go:368:   plant: restore at 2368 (cut [64 1152 2368]) without the state: recurrent states: 4634764 words differ, max |diff| 2.97
+    b35_split_prefill_test.go:368:   plant: restore at 2368 (cut [64 1152 2368]) without the state: K/V rows: 3883007 words differ, max |diff| 7.91
+    b35_split_prefill_test.go:378:   plant: restore at 2368 (cut [64 1152 2368]) without the state: the arg-max differs at row 5: 16137 against 681
+    b35_split_prefill_test.go:476: PASS: every gated cut and restore is bit-identical to the uninterrupted prefill
+--- PASS: TestKV8Real_cutEqualsUninterrupted (20.42s)
+PASS
+ledger: 7 device(s) released in this run
+ok  	github.com/townsendmerino/goinfer/backend/cuda	20.463s
+== 2026-12-24 22:12:20 PST load 1.09 1.86 3.71 memavail 58.7 GB disk-free-home 43G rerun kv8-fastprefill0 end rc=0
+git rev-parse HEAD: 2675f6b7d4552ab06b6083ca1b8333a955d5f6ef
+git status --short: (clean)
+go version go1.27.5 linux/amd64; driver 620.70.06; card in use 542 MiB; compute apps: /usr/bin/kwin_wayland, 117 MiB;
+desktop sessions (loginctl): 7

@@ -1,0 +1,3 @@
+2026-06-17 07:21:20.777001961 -0700 11010 bytes
+e22041fb7321536e75406c1526915473185dfba5fad266a73ee0a651f9111815  /home/francis/goinfer-bench/rel-v0.28.0-5c39e20e4/wt/testdata/mixtral_forward_full.json
+af313e455107f1b57a5883828375b69562df6da939975168b82fffa67ccbdde2  /home/francis/goinfer-bench/rel-v0.28.0-5c39e20e4/wt/testdata/mixtral_forward_golden.json

@@ -1,0 +1,118 @@
+{
+ "schema": 1,
+ "release": "v0.28.0",
+ "accepted": [
+  {
+   "record": "darwin-arm64-20261225T213655Z-56a31680.json",
+   "item": "backend/metal: TestOptionPathMetal_prefillChunk (requires a kernel floor of 32 tokens; b46cd7db4 lowered the native-int8 batched floor to 16 on 2026-12-23 and left this test as it was)",
+   "class": "test-bug",
+   "evidence": "docs/measurements/release-v0.28.0/candidate-56a31680b/cells/test_backend_metal.log.gz",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  },
+  {
+   "record": "darwin-arm64-20261225T213655Z-56a31680.json",
+   "item": "backend/metal: TestKV2_recordedClassIsTheClassThatRan (row 0 recorded \"fast\", want \"exact\": its 30-token prompt was written to sit under the old 32-token floor; same commit)",
+   "class": "test-bug",
+   "evidence": "docs/measurements/release-v0.28.0/candidate-56a31680b/cells/test_backend_metal.log.gz",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  },
+  {
+   "record": "darwin-arm64-20261225T213655Z-56a31680.json",
+   "item": "backend/metal: TestPrefillDispatch_sequencesHoldTheGolden (60 lines differ: int8int8 prompts of 16 to 31 tokens now take the batched pass; b46cd7db4 did not re-record the golden)",
+   "class": "stale-golden",
+   "evidence": "docs/measurements/release-v0.28.0/candidate-56a31680b/cells/test_backend_metal.log.gz",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  },
+  {
+   "record": "linux-amd64-20261225T215215Z-56a31680.json",
+   "item": "backend/cuda: TestPrefillLaunch_sequencesHoldTheGolden (77 lines differ, all inkling2-loop-tiny: 9fac6ec9e added Inkling 2's batched prefill on 2026-12-23 and did not re-record the golden)",
+   "class": "stale-golden",
+   "evidence": "docs/measurements/release-v0.28.0/candidate-56a31680b/quick-red-cells/test_backend_cuda.log.gz",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  },
+  {
+   "record": "linux-amd64-20261225T215215Z-56a31680.json",
+   "item": "backend/cuda: TestKernelLocalMemoryCensus (ink2_conv_win_update, added by the same commit, is not in the pinned set)",
+   "class": "stale-golden",
+   "evidence": "docs/measurements/release-v0.28.0/candidate-56a31680b/quick-red-cells/test_backend_cuda.log.gz",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  },
+  {
+   "record": "cuda-20261225T050959Z-2675f6b7.json",
+   "item": "resident parity group: TestPrefillLaunch_sequencesHoldTheGolden (77 lines, all inkling2-loop-tiny) and TestKernelLocalMemoryCensus (ink2_conv_win_update is not in the pinned set); 9fac6ec9e added Inkling 2's batched prefill on 2026-12-23 and updated neither",
+   "class": "stale-golden",
+   "evidence": "docs/measurements/release-v0.28.0/README.md",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  },
+  {
+   "record": "cuda-20261225T050959Z-2675f6b7.json",
+   "item": "heavy tier (real models) group: TestKV8Real_cutEqualsUninterrupted and TestOP6C_q4kPassBitIdentity (bit-identity bars older than the fast prefill defaults of b993ee02c and fe68d26a7; both pass with GOINFER_CUDA_FAST_PREFILL=0) and TestKSO1C_sidecarCarriesNative (expects the sidecar where a24c6e54e loads the .gguf directly)",
+   "class": "test-bug",
+   "evidence": "docs/measurements/release-v0.28.0/README.md",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  },
+  {
+   "record": "cuda-20261225T050959Z-2675f6b7.json",
+   "item": "heavy tier partition verdict: 3 tests fit no group (TestQwenASR_cudaLayersMatchTheCPU, TestAudioTurn_realLogits and TestGGUFPagesDroppedAfterResidentUpload name checkpoints no heavyFamilies row in cmd/gate/heavy_groups.go classifies, so they ran in no heavy group)",
+   "class": "gate-definition",
+   "evidence": "docs/measurements/release-v0.28.0/candidate-2675f6b7d/gate-gpu-cuda.log",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  },
+  {
+   "record": "cuda-20261225T050959Z-2675f6b7.json",
+   "item": "heavy tier split verdict: the split does not reconcile (the same three tests are missing from every heavy process)",
+   "class": "gate-definition",
+   "evidence": "docs/measurements/release-v0.28.0/candidate-2675f6b7d/gate-gpu-cuda.log",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  },
+  {
+   "record": "parity-20261225T192746Z-5c39e20e.json",
+   "item": "TestLlama4Real_gate: not evaluated, its checkpoint (llama4-scout-gguf, 37 GB) is not on the machine's disk; it passed on this machine at v0.27.0",
+   "class": "environment",
+   "evidence": "docs/measurements/release-v0.28.0/candidate-5c39e20e4/parity-sweep.log",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  },
+  {
+   "record": "parity-20261225T192746Z-5c39e20e.json",
+   "item": "TestCohereAyaReal_gate: not evaluated, its checkpoint (aya-expanse-8b, 15 GB) is not on the machine's disk; it passed on this machine at v0.27.0",
+   "class": "environment",
+   "evidence": "docs/measurements/release-v0.28.0/candidate-5c39e20e4/parity-sweep.log",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  },
+  {
+   "record": "parity-20261225T192746Z-5c39e20e.json",
+   "item": "TestCohere2R7bReal_gate: not evaluated, its checkpoint (command-r7b, 15 GB) is not on the machine's disk; it passed on this machine at v0.27.0",
+   "class": "environment",
+   "evidence": "docs/measurements/release-v0.28.0/candidate-5c39e20e4/parity-sweep.log",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  },
+  {
+   "record": "parity-20261225T192746Z-5c39e20e.json",
+   "item": "TestQwen2MoeReal_oracle: not evaluated, its checkpoint (qwen15-moe-a27b, 27 GB) is not on the machine's disk; it passed on this machine at v0.27.0",
+   "class": "environment",
+   "evidence": "docs/measurements/release-v0.28.0/candidate-5c39e20e4/parity-sweep.log",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  },
+  {
+   "record": "parity-20261225T192746Z-5c39e20e.json",
+   "item": "TestNemotron3NanoMoEReal_gate: the host fit guard refused the load (about 29.87 GiB resident at int8, 12.00 GiB of KV and 20.22 GiB of the checkpoint mapped, on a 62 GB machine); the test fails where it should skip. Its checkpoint was not on the machine at v0.27.0",
+   "class": "environment",
+   "evidence": "docs/measurements/release-v0.28.0/candidate-5c39e20e4/parity-sweep.log",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-25"
+  }
+ ]
+}

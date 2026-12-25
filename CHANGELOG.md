@@ -17,6 +17,947 @@ any surface may still change.
 
 Each unreleased change is a file in [`changelog.d/`](changelog.d/), collected into the release's section when it is tagged (`scripts/changelog.py release`).
 
+## [v0.28.0] — 2026-12-25
+
+- **v0.28.0: four new model families, faster prompts on CUDA, faster decoding on Metal and WebGPU, speech on the GPU, video
+  as frames, and `infer`, a small package for Go programs.** goinfer loads 72 families, up from 68: 68 are checked against a
+  reference on released weights, Kimi K2 runs through DeepSeek-V3's code, and Muse Glimmer, Nanbeige and SenseNova Loop match
+  a reference on tiny checkpoints only. On an RTX 2070 SUPER (8 GB), an `int4` prompt under 512 tokens is read about 2.5 to 3
+  times faster and a longer one 1.5 to 1.7 times, with the same output; Phi-3 mini at `q4k` reads a 512-token prompt 6.82
+  times faster on kernels that change the low bits. On an Apple M1 Pro, dense `int4` models decode 1.18 to 1.29 times faster.
+  On WebGPU, a token of Qwen2.5-Coder 1.5B at 2,048 tokens of context takes 8.0 ms instead of 23.1 ms on the RTX 2070 SUPER and
+  24.7 ms instead of 49.5 ms on the M1 Pro. Whisper runs whole on CUDA and on Metal; transcription takes MP3 and FLAC, streams,
+  gives word times, translates to English and can skip silence. Qwen2.5-VL, Qwen3-VL, Qwen3.5 and later, and Gemma 4 take a
+  clip as a list of frames or an animated GIF; goinfer decodes no video file. `infer` opens a model and answers a chat turn or
+  fills in a Go struct in a few lines; it is Experimental. aikit moves to v2.4.0, from v2.2.1.
+  **Some defaults changed, and a setting restores most of them.** On CUDA: `q4k` models and models with 256-wide attention
+  heads read prompts of 512 tokens or more on the fast kernels (`--exact-prefill`); a `Q4_K` `.gguf` of a plain dense family
+  loads directly at `q4k` (`--quant int4`); and a mixture-of-experts model whose experts do not fit uses the expert cache
+  (`--moe-cache-experts=false`). On Metal, dense `int4` models decode on a new lane (`GOINFER_METAL_DECODE_LANE=w4a8`) and on
+  a new attention kernel below 1,024 tokens (`GOINFER_METAL_ATTN_FA=0`). Phi-3-mini-4k and Phi-3-medium-4k now apply the
+  2,047-token window they were trained with, also when the file does not declare it. Replies can therefore differ from
+  v0.27.0's. Two things got slower: on the M1 Pro's CPU, Phi-3-mini-4k's first token after about 520 prompt tokens takes 4.71 s
+  where it took 3.80 s; and on WebGPU, a turn that adds only a few tokens to a cached conversation waits longer, once a request.
+- **A new model family, SenseNova Loop (`sensenova_loop`): SenseNova-Loop-9B-Preview.** A dense hybrid of Gated DeltaNet
+  and full-attention layers, three to one, whose core layers run in a loop with their own cache state on each visit and
+  two or four residual streams mixed by Sinkhorn-normalized hyper-connections. It loads from safetensors and runs on the
+  CPU; WebGPU, CUDA and Metal decline it.
+  Its logits match a reference forward pass on a tiny random checkpoint (the capability matrix's `full-oracle`); it has not
+  been compared with a reference on the released weights.
+- **Qwen3.8 checkpoints get their ChatML prompt again.** Since the Qwen 4 chat encoding was added, a Qwen3.8 model
+  (safetensors or GGUF) was taken for Qwen 4, because both chat templates contain "Reasoning effort is set to"; its
+  prompts carried Qwen 4's effort line and `reasoning_effort: "medium"` was refused with a 400. A template with one of
+  Qwen3.8's own effort instructions is now ChatML, with the prompts v0.27.0 wrote; any other template that was detected
+  as Qwen 4 still is.
+- **A new model family, Nanbeige (`nanbeige`): Nanbeige4.3-3B, a looped Llama-style decoder.** Its 22 layers run twice
+  on shared weights, 44 layer visits with a cache slot each, with the final norm applied between the two passes when the
+  config asks for it. It loads from safetensors and from a GGUF whose `general.architecture` is `nanbeige`, and a `.giw`
+  stores the 22 layers once. It runs on the CPU and resident on Metal; CUDA and WebGPU decline it and the CPU runs it.
+  Its logits match a float64 reference forward pass on a tiny random checkpoint (the capability matrix's `full-oracle`).
+  On the released weights the check is goinfer against itself: the Q8_0 GGUF and the safetensors gave the same next token at
+  95.7% of 326 positions. No reference has been run on the released weights.
+- **`server.NewHandler` honours the KV flags.** A handler served in process parsed `--kv-share off`, `--kv-host-bytes`
+  and `--kv-disk-bytes` and ignored them, and never ran the background demotion `--kv-idle-demote` asks for. It now
+  derives these settings as `goinfer-serve` does and runs the demoter until `Close`. For a program that embeds the
+  handler, a GPU-resident model therefore gets the default `--kv-host-bytes auto` budget where it had none: it keeps
+  prefix snapshots in host memory, and the fit check at load counts that budget (`--kv-host-bytes 0` keeps the earlier
+  behaviour). The handler has no listener to judge, so there only `--kv-share off` turns sharing off.
+- **Embedded web UI (`-web`), `goinfer-serve connect`, and `goinfer-serve check` usability fixes.** `connect claude-code`
+  now defaults to project-local .claude/settings.local.json (matching `connect opencode`), with `-global` selecting
+  `~/.claude/settings.json`; restore records and backups live under the user cache directory instead of leaving
+  `.goinfer-backup` and `.goinfer-restore.json` files in working trees (legacy sibling restore files remain readable),
+  and `-undo` restores or removes only the keys `connect` touched so later edits to unrelated settings are kept.
+  `connect` also accepts flags before `<agent>`, defaults `-api-key` to `GOINFER_API_KEY`, exits `0` on `-h` / `--help`,
+  and explains how to load a model when probing an empty server. `goinfer-serve check` now filters `/v1/models` default
+  target discovery to generative models so mixed `--model` + `--embed-model` servers never pick an embedding encoder
+  ahead of a chat model (`--embed-model`-only servers cleanly skip generative rows), accepts flags after `[url]`, exits
+  `0` on `-h` / `--help`, and removes internal shorthand from usage and failure lines. In `-web`, loading a pulled
+  multimodal safetensors checkpoint directory now discovers and attaches its vision or audio tower (`vision: true`),
+  list/search/pull requests forward any server-configured HuggingFace token, background title generation targets
+  `fast_model` with thinking disabled and `X-Goinfer-KV-Read-Only: 1`, `GET /v1/jobs/{id}` returns split
+  `reasoning_content` so `resumeJob` preserves `<think>` blocks, Temperature may be left blank for the model default,
+  Max tokens defaults to `2048`, streaming stops hijacking scroll position when reading upward, dormant resident models
+  show a `dormant` badge, zero-model servers show an empty-state prompt, and tablist ARIA roles plus `#repo` keyboard
+  navigation are wired.
+- **WebGPU decodes long contexts faster on NVIDIA and Metal; the low bits of their output change.** From 2,048 tokens of
+  context, attention spreads each head's cached keys over 32 workgroups instead of one. On Qwen2.5-Coder
+  1.5B at int4, a token takes 5.7 ms instead of 7.1 ms at 2,048 (1.25×) and 8.6 ms instead of 14.6 ms at 8,192
+  (1.69×) on an RTX 2070 SUPER, and 22.9 ms instead of 24.5 ms (1.07×) and 27.4 ms instead of 35.2 ms (1.28×) on an
+  M1 Pro. Same-process interleaved pairs, every pair won, 2026-12-22/23. The new sum rounds differently, so it was
+  graded against the float32 model on 144 long prompts: within its 2-point limit on both.
+  It uses about 200 KB more GPU memory for each conversation slot on that model. Contexts under 2,048 tokens, `--kv f16`,
+  and Intel, AMD and other adapters are unchanged. No optional WebGPU feature is needed.
+- **WebGPU int4 prefill is faster on NVIDIA and on Apple GPUs, most of all for long prompts.** Prefill attention serves up to 16
+  prompt tokens at a time, so one read of the KV cache does for all of them. A 1,052-token prefill of Qwen2.5-Coder at int4 is
+  1.73× as fast on the 0.5B, 1.50× on the 1.5B and 1.32× on the 7B on an RTX 2070 SUPER, and 1.23× and 1.10× on the 0.5B and the
+  1.5B on an M1 Pro. Same-process interleaved pairs, every pair won, 2026-12-23. Logits differ slightly from before; both adapters
+  passed the accuracy gate against the float32 model on 200 prompts. Adding a few tokens to a long cached conversation is slower:
+  one token after 6,144 on the 1.5B takes 17 ms longer on the RTX 2070 SUPER and 88 ms longer on the M1 Pro. `--kv f16`, `--kv i8`,
+  sliding-window models such as Gemma, and models that take images or audio are unchanged.
+- **WebGPU int4 prompts process faster on Intel GPUs over Vulkan; the low bits of their output change.** Intel now sums
+  int4 prefill in index order, as NVIDIA and Metal do, which lets it run the faster matrix product. On an Iris Plus 645
+  a 1,052-token prompt takes 14.5 s instead of 24.3 s on Qwen2.5-Coder 1.5B at int4 (1.67×) and 5.8 s instead of 9.0 s
+  on the 0.5B (1.55×); same-process interleaved pairs, 6 of 6 each, 2026-12-23. It passed the same accuracy test against
+  the float32 model. A turn that adds only a token to a cached conversation is slower, once a request: 472 ms instead of
+  119 ms on the 1.5B.
+- **WebGPU int4 prefill is faster on Metal and NVIDIA, with identical output.** The tiled int4 matrix product converts
+  each operand once, as it is staged into workgroup memory, instead of at every use. A 1,052-token prefill of
+  Qwen2.5-Coder 1.5B at int4 takes 2.5 s instead of 4.1 s on an M1 Pro (1.60×), and 524 ms instead of 568 ms on an RTX
+  2070 SUPER (1.08×). Same-process interleaved pairs, 10 of 10 on each, 2026-12-23. Intel runs it with index-order sums
+  (its own entry). No optional WebGPU feature is needed.
+- **WebGPU: two generations at once on one model:** a generation could end early with `gpu: DecodeRunner map failed:` when a second one ran beside it on the same GPU-resident model, and the next generation then aborted the process with `Buffer with '' label is still mapped`. Each GPU readback now waits for its own completion, whichever goroutine's poll collected it. This affected programs that call `Generate` concurrently on one WebGPU model, and `serve` with `--adapter` when the base model and an adapter, or two adapters, answered at the same time.
+- **`goinfer-serve` opt-in `--cors-origins`, multi-turn vision prefix reuse, SDK error envelopes and CLI parity.**
+  `--cors-origins` enables `OPTIONS` preflights and CORS headers for listed browser origins on `/v1/*` and `/health`
+  (or `*` when `--api-key` is configured), while cross-origin browser access stays off by default on loopback and
+  `/web/*` remains same-origin only. Text follow-ups after an image turn on `/v1/chat/completions`, `/v1/messages`
+  and `/v1/responses` keep the image in its original turn so chronological history and prompt-prefix KV reuse hold.
+  `goinfer-serve` now accepts `min_p` on request bodies, applies checkpoint `repetition_penalty` defaults, formats
+  middleware and halt `503` responses as SDK-compatible OpenAI and Anthropic error envelopes, guards cross-encoder
+  rerankers and cross-modality model names cleanly across endpoints, answers `GET /` with a status summary when
+  `--web` is off, forwards ambient `HF_TOKEN` credentials on `hf:` model loads, and adds `models`, `cache` and `fit`
+  subcommands alongside `-h` / `--help` on standard output.
+- **MoE, Gemma 4 and other families run on the GPU again on CUDA when no `--quant` is given.** A `.gguf` with Q4_K layers had
+  started to load at `--quant q4k` whatever the model, and CUDA runs only plain dense families at that setting, so Gemma 4 26B
+  and Qwen3.5 9B decoded on the CPU. Families CUDA cannot run at `q4k` (MoE, Gemma 4, Gated DeltaNet and short-convolution
+  hybrids, MLA, and LayerNorm, post-norm-only and parallel-block models) now load at int4 through the sidecar `.giw`, as in
+  v0.27.0, and a note says why. Plain dense models such as Llama, Qwen2.5, Phi-3 and Gemma 3 keep the direct `q4k` load.
+- **Changes output for int4 prompts of 24 to 31 tokens. Metal runs them on the batched prefill pass, up to 1.5x faster.** They ran as
+  exact decode rows, which the pass now beats from 24 tokens: 1.07x at 24 tokens and 1.38x at 31 on Qwen2.5-Coder-1.5B int4, 1.18x and
+  1.52x on the 0.5B (Apple M1 Pro 16 GB, in process, 10 of 10 interleaved pairs each). The pass passed its fidelity gate down to 16
+  tokens, and prompts under 24 are unchanged. `q4k` models keep the old bound of 32.
+- **Metal prefills long prompts faster.** The last layer computes only the prompt's last block of up to 32 rows once every row's keys and
+  values are stored, since only the last row's logits are read, and the prefill attention kernel for head dims 64 to 128 stages its keys
+  already transposed. Output is bit-identical, and no buffer grows. A prefill ran 1.03x faster at 512 tokens and 1.06x at 3,900 on
+  Qwen2.5-Coder-1.5B int4, and 1.03x and 1.04x on the 0.5B (Apple M1 Pro 16 GB, in process, 10 of 10 interleaved pairs each).
+- **Metal's n-gram speculation is tuned to the `W4F16` lane, and past 1,024 tokens it now gives plain decode's tokens.** The table that
+  decides how many drafted tokens to check still held the older lane's costs, which made a check look dearer than it is. With the
+  measured costs, edits of existing code ran 1.26x and 1.39x faster on Qwen2.5-Coder-1.5B int4 and 1.22x and 1.56x on the 0.5B; a plain
+  copy ran 1% slower and a short summary 3% and 8% slower (Apple M1 Pro 16 GB, in process, 6 interleaved pairs each).
+  Greedy n-gram speculation also held a mode that switched off the fast deep-context attention kernel for every sequence on the
+  model, and could make its output differ from plain decode's. It no longer needs that mode: on an edit of 1,871 tokens on the 1.5B it
+  went from 0.80x of plain decode's speed to 1.72x.
+- **Fixed: with the opt-in MoE batched step on, a repeated prompt of 16 to 31 tokens now matches its first run on Metal.** The first run
+  used the batched prefill pass; the repeat, which reuses every position but the last, ran that last token on decode's kernels, so its
+  logits could differ. Both take the pass now.
+- **Changes output for int8 prompts of 16 to 31 tokens. Metal runs them on the batched prefill pass, 2x to 3.7x faster.** They ran as
+  exact decode rows, which the pass beats by 2.41x at 16 tokens and 3.23x at 31 on Qwen2.5-Coder-0.5B `int8int8`, 2.90x and 3.71x on the
+  1.5B (Apple M1 Pro 16 GB, in process, 10 of 10 interleaved pairs each). Over 80 prompts on each model the pass was also closer to a CPU
+  reference with f32 activations, because decode's int8 lane quantizes activations and the pass does not. `q4k` and `int4mix` models keep
+  the old bound of 32.
+- **Metal prefill on int8 weights runs about 1% faster from 64 to 2,048 tokens.** Every prefill matrix kernel now writes its result
+  straight from registers, as the int4 path already did, instead of through a scratch copy. Measured on Qwen2.5-Coder 0.5B and 1.5B
+  (Apple M1 Pro 16 GB, in process, at least 9 of 10 interleaved pairs each); `q4k` gains under 1% and int4 is unchanged. Output is
+  bit-identical.
+- **Changes output. Metal decodes faster below 1,024 tokens of context, with a new attention kernel, `attention_shallow`.** It serves dense
+  models with head dim 64 or 128 (Qwen2.5, Qwen3, Llama), in single-token decode, batched steps and speculative verify alike, and it is
+  not bit-identical to the kernel it replaces: it sums the same terms in another order, with about half the error against float64. A
+  decode token ran 1.05x faster at 16 tokens of context, 1.18x at 512 and 1.31x at 1,000 on Qwen2.5-Coder-1.5B int4, and 1.08x,
+  1.27x and 1.44x on the 0.5B (Apple M1 Pro 16 GB, in process, 10 of 10 interleaved pairs each). It allocates no new buffer.
+  `GOINFER_METAL_ATTN_FA=0` goes back to the old kernel, and turns off `attention_fa` with it.
+- **Metal reads a prompt in batches with a LoRA adapter bound (`serve --adapter`), 9x to 40x faster.** It ran such a prompt one
+  token at a time. With a rank-16 adapter on all seven projections, 128 tokens on Qwen2.5-Coder-1.5B int4 take 0.14 s instead of
+  3.5 s, and on Qwen2.5-0.5B int4 0.05 s instead of 2.1 s (Apple M1 Pro 16 GB, in process, made-up adapter weights); at 16 tokens the
+  gain is 9.1x and 11.9x (10 of 10 interleaved pairs each). An adapter adds 1 to 4% to the pass when it targets only the query and
+  value projections, and 8 to 33% when it targets all seven, by rank and prompt length. Output can change for prompts of 16 tokens or
+  more, as it does between the batched pass and single tokens without an adapter. Decode with an adapter is unchanged, and so are
+  `q4k`, MoE and recurrent models, and CUDA and WebGPU, whose adapter prompts still run token by token.
+- **Go library usability fixes across `infer`, `decoder`, `tokenizer`, `constrain` and `backend/metal`.**
+  `backend/metal` now compiles as a no-op package off `darwin`, so Go programs can blank-import
+  `_ "github.com/townsendmerino/goinfer/backend/metal"` without platform build tags; `decoder.Load` with
+  `decoder.DefaultOptions()` now resolves `NativeExpertsDefault` before choosing the `.giw` sidecar route, turns
+  `EmbedInt4Default` off on Metal, skips parent-directory `generation_config.json` files for bare `.gguf` paths, and
+  honours `RequireBackend` when `Backend: "auto"` resolves to `"cpu"`. `tokenizer.Load` sniffs `.giw` bundles and
+  extracts only the embedded tokenizer section without reading the weights. `constrain.GrammarFromStruct` now accepts
+  JSON `null` for Go pointer fields `*T`. `infer` adds `Model.EmbedQuery`, `Model.RecommendedSampling` (with
+  `decoder.SamplingParamsFor`), `Options.ReasoningBudget` (auto-capped by default, and skipping empty-answer truncated
+  reasoning turns in `Session.StreamChat`), always-thinking prompt closure in `GenerateStruct`, `WithDirectLoad`,
+  `WithContext`, `WithModifyOptions`, and `Turn`, `ThinkMode` and `Assistant` conveniences.
+- **Container image, onboarding docs and goinfer.dev site refresh:** `Dockerfile` now sets `CMD ["-web"]` so a zero-argument
+  `docker run` with `GOINFER_API_KEY` boots straight into the web UI instead of exiting `2`. Updated `README.md`, `goinfer.dev`
+  (`apps/site/`) and `docs/` so `go get github.com/townsendmerino/goinfer/infer@latest` and a self-contained `infer.Open` +
+  `infer.GenerateStruct` program lead the library path, removed retired safetensors-pull and Qwen3-VL image gap notices on model
+  pages, rendered `goinfer-serve-webgpu-*` as a download section with `checksums-webgpu.txt`, added `docs/integrations/codex.md`
+  for `goinfer-serve connect codex`, and synced CUDA default expert-cache, direct `q4k` GGUF loading, Whisper GPU/MP3/FLAC, and
+  Muse Glimmer tool-call coverage across the docs and site writeups.
+- **CLI, REPL, `pull`/`fit`/`cache`, and short-name `--model` usability.** `--model` (including `--image`/`--audio`) and
+  `infer.Open` now accept curated registry short names from `models` (resolving an existing local path on disk first,
+  then the cache or `pull`), suggest `hf:<spec>` on missing `owner/repo:quant` arguments, throttle non-TTY download
+  progress to newline lines, and attach ambient `HF_TOKEN` credentials in `goinfer-chat`. One-shot `-p` and piped stdin
+  runs omit the interactive REPL's coding system prompt unless `--system` is given, piped stdin reads to EOF as a single
+  prompt (combining with `-p` when both are given), and the REPL passes `//` comments and file paths through as prompts,
+  supports ```` ``` ```` / `"""` fences and trailing `\` continuations, adds `/clear`, `/undo`, `/top-k`, `/top-p` and
+  `/thinking`, and rolls back cancelled or errored user turns. `goinfer-chat` prints short help on errors and writes
+  `-h`/`--help`/`help` to stdout; `pull`, `fit`, `cache`, `decide`, `decisions-calibrate` and `check` accept flags in
+  any order and exit 0 on `-h`; `fit` accepts `--kv` and fails fast on missing paths; `cache rm` removes cached models
+  and sidecars while `cache` counts safetensors directory sidecars; `staleNotice` warns on >1 GiB of old sidecars
+  outside the pull cache too; and `--stream-weights` builds and pages `.giw` sidecars for safetensors directories.
+- **WebGPU int4 prompts process faster on NVIDIA and Metal; the low bits of their output change.** A prefill pass adds a
+  row's group sums in index order instead of the decode kernel's order. On Qwen2.5-Coder 1.5B at int4, a 1,052-token
+  prompt takes 0.56 s instead of 1.47 s on an RTX 2070 SUPER (2.6×), a 4,096-token one 4.7 s instead of 8.0 s (1.7×),
+  and the 1,052-token one 4.0 s instead of 4.5 s on an M1 Pro (1.13×). Same-process interleaved pairs, every pair won,
+  2026-12-22. Prefill no longer matches row-by-row decoding bit for bit there, so it was graded against the float32
+  model instead, on text and image prompts: within its 2-point limit. A turn that adds fewer than 8 tokens now takes a
+  prefill pass too; one added token costs 14 ms instead of 6 ms on the RTX 2070 SUPER and 132 ms instead of 22 ms on the
+  M1 Pro, once a request. Intel follows in its own entry; AMD and other adapters are unchanged. No optional WebGPU
+  feature is needed.
+- **WebGPU int4 prefill is faster on Metal and on Intel, with identical output.** The tiled int4 matrix product computes
+  each weight group's dot products in f32, which is exact at that size, and on Intel keeps its partial sums in named
+  variables instead of an array. A 512-token prefill of Qwen2.5-Coder 1.5B at int4 takes 2.1 s instead of 3.5 s on an M1
+  Pro (1.66×), and a 128-token prefill of the 0.5B takes 2.1 s instead of 3.5 s on an Intel Iris Plus 645 (1.65×).
+  Same-process interleaved pairs, 10 of 10 on each, 2026-12-22. Other adapters keep the integer kernel. No optional WebGPU
+  feature is needed.
+- **WebGPU Inkling 2 residency:** Implemented GPU-resident `FeatInkling2` / `OpInkling2` decode in `backend/webgpu` (attention-residual depth mixing, cross-pass message controllers, L2 head clipping and full-layer log position scaling, static and dynamic causal short convolutions, relative-bias attention with per-token sinks across f32/f16/i8 KV caches, SITU softcapped SwiGLU MoE, and final logit softcapping), enabling Inkling 2 Mini (`inkling2_loop`) to run GPU-resident on WebGPU. With `--kv f16` the cache rounds to the nearest half on every adapter, so its output matches the CPU's f16 cache on an RTX 2070 SUPER as it does on an M1 Pro.
+- **WebGPU text decode is faster on NVIDIA, with identical output.** wgpu adds an iteration counter to every shader loop; on
+  Vulkan with an NVIDIA card our own shaders now compile without it, and every other runtime check stays on. A decode token
+  of Qwen2.5-Coder 1.5B at int4 takes 4.7 ms instead of 5.7 ms at depth 128 (1.20×) and 7.0 ms instead of 8.1 ms at depth
+  2,048 (1.15×); the 0.5B gains 1.16× and 1.13×. RTX 2070 SUPER, same-process interleaved runs, 2026-12-22. Prefill changes by
+  1% or less. Other adapters keep the counters.
+- **WebGPU decode is faster as the context grows, with identical output.** The key-split attention shaders' two inner
+  loops are unrolled. On Qwen2.5-Coder 1.5B at int4, a token at depth 2,048 takes 8.0 ms instead of 23.1 ms on an RTX 2070
+  SUPER (2.9×) and 24.7 ms instead of 49.5 ms on an M1 Pro (2.0×); at depth 128 it is 1.17× and 1.10× faster. The 0.5B on an
+  Intel Iris Plus 645 gains 1.06× at depth 2,048 and nothing at 128. Same-process interleaved pairs, 2026-12-22. The
+  batched prefill's attention gets the same change. No optional WebGPU feature is needed.
+- **Muse Glimmer 1.5 reasoning budgets and DFlash-2 host drafter support.** `chat.MuseGlimmer()` now implements
+  `thinkingEncoding` and builds a channel-transition reasoning budget that watches ` to=self<|message|>` and forces
+  `<|eom|><|start|>assistant to=user<|message|>` when `-reasoning-budget` or Anthropic `thinking.budget_tokens` expires.
+  `internal/runtime/blockdraft` now parses and executes `DFlash2DraftModel` checkpoints (grouped dynamic causal
+  convolutions, sliding-window bidirectional block attention, and low-rank bilinear candidate path selection) on the host
+  via `LoadDFlash` / `LoadDFlashDrafter` while keeping resident GPU streaming (`OpenDFlash`) guarded until device kernels
+  land.
+- **Muse Glimmer 1.5 safetensors checkpoints (`MIXED_PRECISION` NVFP4 and fractional-offset 4-bit QAT) and scaled GGUF
+  `NVFP4` dense projections under `--native-dense` now load directly.** `decoder/quant` admits NVIDIA ModelOpt
+  `quant_algo: "MIXED_PRECISION"` checkpoints whose `quantized_layers` entries use `NVFP4` or `W4A16_NVFP4` with group
+  size 16 (including NVFP4-quantized `embed_tokens` and `lm_head`), and adds per-tensor reconstruction and row streaming
+  for fractional-offset 4-bit `.weight_packed` / `.weight_scale` / `.weight_offset` checkpoints (with matching
+  `SafetensorsWeightBytes` pricing and `model.language_model.*` prefix detection when `embed_tokens` is stored as
+  `.weight_packed`). On GGUF checkpoints loaded with `--native-dense`, dense low-bit projections carrying a 1-element F32
+  `.scale` companion tensor (such as GGUF `NVFP4`) now stay native with their output scale applied rather than falling
+  back to re-quantization.
+- **Metal's `W4F16` decode lane shares each weight read between the rows of a batched step.** A step that serves several clients, a
+  prompt under 32 tokens or a speculative verify now reads the weights once for up to 4 rows, where the lane read them once per row.
+  Output is bit-identical to single-token decode, and it allocates no new buffer. Against the same lane reading once per row, a step
+  ran 1.45x faster at 2 rows, 1.74x at 4 and 1.89x at 8, and a 16-token prompt 2.08x faster (Qwen2.5-Coder-1.5B int4, Apple M1 Pro
+  16 GB, in process, 10 of 10 interleaved pairs each).
+- **Changes output. Metal decodes dense int4 models faster, on the `W4F16` lane.** Dense layers now multiply 4-bit weights by
+  half-precision activations, where they quantized the activations to int8 first (`W4A8`). Decode ran 1.29x faster on
+  Qwen2.5-Coder-1.5B, 1.27x on the 0.5B, 1.23x on Hunyuan 0.5B and 1.18x on Qwen3 1.7B (Apple M1 Pro 16 GB, in process, 10 of 10
+  interleaved pairs each). All four passed the non-inferiority gate against `W4A8`, with a lower KL divergence from the reference,
+  and it allocates no extra memory. MoE, recurrent, sandwich-norm (Gemma), `q4k` and int8 models keep their lanes.
+  `GOINFER_METAL_DECODE_LANE=w4a8` goes back.
+- **Metal native `Q8_0` and dense `NVFP4`/`MXFP4` GPU kernels:** Added native Metal `Q8_0` decode, batched-step, and MMA prefill kernels (`gemv_q8_0_f32*`, `mc3_gemv_q8_0_f32_rows*`, `gemm_kq_q8_0_*`) with zero-copy `MAP_SHARED` weight aliasing via `weightAlias`, and added dense `NVFP4` and `MXFP4` f32-activation GEMV kernels (`gemv_nvfp4_f32*`, `gemv_mxfp4_f32*` with scalar `outScale`) wired into Metal's `q4k` lane so dense `Q8_0`, `NVFP4`, and `MXFP4` projections execute directly on Apple Silicon GPUs without requantizing to `int4`.
+- **Metal `--native-dense` admission for `NVFP4` and `MXFP4` GGUFs:** Allowed `Options.NativeDense` on Metal (explicit `--backend metal` and `--backend auto`) so dense `NVFP4` (including scalar `.scale` companions) and `MXFP4` GGUF projections run natively on Apple Silicon GPUs via Metal's f32-activation `q4k` lane with zero-copy `MAP_SHARED` aliasing and per-head QK-norm support (`llama` and `qwen3` shapes), while cleanly declining unsupported native low-bit kinds (`Q2_0`, `IQ1_S`, `IQ2_XXS`, `IQ2_XS`, `IQ2_S`) to CPU and keeping explicit refusals for CUDA and WebGPU.
+- Metal `--native-dense` now runs all twelve native low-bit GGUF formats (`Q2_0`, `MXFP4`, `NVFP4`, `IQ1_S`, `IQ1_M`, `IQ2_XXS`, `IQ2_XS`, `IQ2_S`, `IQ3_XXS`, `IQ3_S`, `IQ4_NL`, `IQ4_XS`) natively on GPU with zero-copy `MAP_SHARED` aliasing and mixed-format layer support.
+- **Metal native GPU kernels for `IQ1_M`, `IQ3_XXS`, `IQ3_S`, `IQ4_NL`, and `IQ4_XS`:** Extended
+  `internal/runtime/nativetab` with `MetalBlob()` and `MetalKernels` (preserving CUDA's `Blob()` and `Kernels`
+  unchanged) and added Metal MoE expert (`_moe`, `_moe_wacc`) and dense f32-activation (`_f32`, `_f32_resid`,
+  `_f32_bias` with scalar `outScale`) GEMV kernels for all five GSQ-RCO low-bit GGUF formats, wired into Metal's
+  `NativeExperts` path.
+- Added Hugging Face safetensors loading and streaming `.giw` sidecar transcode support for `inkling2_loop` / `inkling2_loop_text` (Inkling 2 Mini), covering BF16/F16/F32 checkpoints, standard ModelOpt NVFP4 (`model.*` and `model.language_model.*` prefixes), padded `lm_head.weight` tables, and Thinking Machines' native `model.llm.*` layout with stacked NVFP4 (`amax`/`outer_scale_denominator`) and MXFP8 experts.
+- **CUDA decodes `q4k` models faster, with the same output.** Qwen2.5-Coder-1.5B from a plain `Q4_K` `.gguf` gets back the speed
+  it lost against `int4`. The kernels that read `Q4_K` rows unpack two groups' scales at once, and the per-32 kernels launch as
+  many blocks as the card runs at a time instead of one for every few rows. On an RTX 2070 SUPER (8 GB), median of ten
+  interleaved pairs, each won: Qwen2.5-Coder-1.5B 1.18x at depth 128 (230.3 to 273.0 tok/s) and 1.15x at 3,900,
+  Qwen2.5-Coder-0.5B 1.07x and 1.06x, Phi-3-mini-4k 1.02x and 1.01x. A 7B, which waits on memory, does not change. Memory use
+  does not change.
+- CUDA now supports `--native-dense` (`Options.NativeDense`) across all twelve native low-bit GGUF formats (`Q2_0`, `MXFP4`, `NVFP4` with scalar `.scale`, `IQ1_S`, `IQ1_M`, `IQ2_XXS`, `IQ2_XS`, `IQ2_S`, `IQ3_XXS`, `IQ3_S`, `IQ4_NL`, `IQ4_XS`), including mixed native + quantized layers under `--quant int8int8`, `int4`, and `q4k`.
+- **CUDA reads prompts about four to seven times faster on `q4k` models whose row width Q4_K does not fit, with the same
+  output.** A tensor whose width is no multiple of 256, as most are in Qwen2.5-Coder-0.5B and Gemma 3 1B, loads as int8 under
+  `q4k`, and the prompt read those rows without a tensor-core matrix product. On an RTX 2070 SUPER (8 GB), median of ten
+  interleaved pairs, each won: Qwen2.5-Coder-0.5B 3.81x at 128 tokens and 6.51x at 3,900, Gemma 3 1B 3.70x at 128 and 6.57x at
+  512. Memory use does not change.
+- **CUDA reads `int4` prompts under 512 tokens about 2.5 to 3 times faster, with the same output.** They ran without a tensor-core
+  matrix product; now `int4` rows have one whose every output equals the decode kernel's bit for bit. It also serves
+  `--exact-prefill`, speculative verify and recurrent models, from 6 rows. On an RTX 2070 SUPER (8 GB), median of ten interleaved
+  pairs, each won: Qwen2.5-Coder-0.5B 2.88x at 128 tokens and 2.93x at 511, Qwen2.5-Coder-1.5B 2.72x and 2.48x, Qwen2.5-7B 2.75x
+  and 2.56x. Memory use does not change.
+- CUDA native low-bit kernels (`native_moe.cu` / `native_moe.ptx`) and `nativetab` now cover all twelve low-bit GGUF formats (`Q2_0`, `MXFP4`, `NVFP4`, `IQ1_S`, `IQ1_M`, `IQ2_XXS`, `IQ2_XS`, `IQ2_S`, `IQ3_XXS`, `IQ3_S`, `IQ4_NL`, `IQ4_XS`) for both MoE experts (`--native-experts`) and dense GEMV entries (`_f32`, `_f32_resid`, `_f32_bias`), enabling GSQ-RCO `--native-experts` by default on CUDA and Metal.
+- **CUDA reads prompts of 512 tokens or more 1.5 to 1.7 times faster at `int4`, and 1.05 to 1.12 times faster at `q4k`, with the
+  same output.** The tensor-core matrix products those prompts run on now load the next step's weights while they multiply the
+  current ones. On an RTX 2070 SUPER (8 GB), median of interleaved pairs, each won: at `int4`, Qwen2.5-Coder-1.5B 1.70x at 512
+  tokens and 1.54x at 3,900, Qwen2.5-7B 1.66x and 1.61x; at `q4k`, Qwen2.5-Coder-1.5B 1.12x and 1.08x, Phi-3-mini-4k 1.07x and
+  1.05x. Model memory does not change.
+- **CUDA reads short prompts about three times faster on `q4k` models, and prompts of any length much faster on `int8int8`
+  ones, with the same output.** A `q4k` prompt under 512 tokens and every `int8int8` prompt ran without a tensor-core matrix
+  product; now `Q4_K`, `Q5_K`, `Q6_K` and int8 rows have one whose every output equals the decode kernel's bit for bit. It also
+  serves `--exact-prefill`, speculative verify and recurrent models. On an RTX 2070 SUPER (8 GB), median of ten interleaved
+  pairs, each won: Qwen2.5-Coder-1.5B `q4k` 3.03x at 128 tokens and 3.28x at 511, Phi-3-mini-4k `q4k` 2.68x and 2.67x,
+  Qwen2.5-Coder-0.5B `int8int8` 9.17x at 128 and 15.13x at 3,900. Memory use does not change.
+- **CPU decode is faster on sliding-window models with the f16 KV cache, and int4 decode on amd64 recovers; aikit is v2.3.2.**
+  A sliding-window layer over an f16 cache is now read at its stored precision instead of being widened to f32 in full on
+  every token, with no extra memory. This undoes the CPU slowdown that Phi-3-mini-4k's 2,047-token window brought: on a
+  Ryzen 9 5900XT, `q4k` decode goes from 8.77 to 10.69 tok/s on a short prompt at the default thread count, and at 12
+  threads from 4.34 to 8.66 tok/s after 1,825 prompt tokens and from 4.01 to 5.80 tok/s past the window. The pin moves to
+  `github.com/townsendmerino/aikit/v2 v2.3.2` in every module that requires it, which keeps v2.3.1's CPU thread schedule
+  on Apple silicon only: at 12 threads on the same CPU, Qwen2.5-Coder `int4` decode goes from 72.24 to 76.13 tok/s (0.5B)
+  and from 25.42 to 26.25 tok/s (1.5B). Outputs are bit-identical.
+- **CPU decode on x86 is faster at long contexts for models with 2, 4 or 8 query heads per key/value head, and long
+  exact prompts are faster too; aikit is v2.3.3.** Those heads now read their shared keys and values once instead of
+  once each, which 6 and 7 heads per group already did. On a Ryzen 9 5900XT at 12 threads, a token at 3,900 tokens of
+  context takes 11% less time on Qwen3 1.7B, 9% less on Llama 3.2 1B and 10% less on Mellum 2.1 12B; at 512 tokens the
+  first two take 3% less, and at 160 there is no difference. `GOINFER_ATTN_GROUPED=0` still restores the per-head
+  path. The pin moves to `github.com/townsendmerino/aikit/v2 v2.3.3` in every module that requires it, which also
+  takes 15-17% off a 2,048-token prompt with exact attention (`--cpu-exact-prefill`) on Qwen2.5-Coder 0.5B and 1.5B.
+  aikit's int8 products over 512 or more prompt rows are faster as well, by 18-27% in kernel timings on that CPU.
+  Outputs are bit-identical.
+- **Bumped `aikit/v2` to `v2.4.0` and extended `--native-experts` and `--native-dense` to `IQ1_M`, `IQ3_XXS`, `IQ3_S`, `IQ4_NL`, and `IQ4_XS`:** All 12 native GGUF low-bit block formats now alias the `.gguf` mapping directly on CPU (zero-copy, fit-priced at stored bytes) without re-quantizing to `--quant`. Default `--native-experts` resolution on Inkling 2 keeps CPU-only kinds off GPU backends unless explicitly requested, and CUDA/Metal resident builds cleanly decline unsupported native expert and dense kinds to CPU.
+- **Unloading a served model returns freed Go and CUDA-driver host memory to the OS.** When the last registry entry
+  holding a model finishes draining (`POST /admin/models/unload`, the web UI, or `--keep-alive`), `goinfer-serve` stops
+  any idle timer, drops the entry's tokenizer and session caches, and returns freed Go heap spans to the OS; on Linux
+  CUDA, tearing down a device context that loaded kernels also calls glibc `malloc_trim(0)` so per-thread arenas used by
+  `libcuda`'s PTX compiler do not accumulate across OS threads. Across a 20-cycle dual-model CUDA unload/reload soak on
+  an RTX 2070 SUPER (`Qwen2.5-Coder-1.5B` and `Llama-3.2-1B`), unloaded host anonymous RSS fell from 1.41–1.95 GiB to
+  58–146 MiB and peak `VmHWM` fell from 4.14 GiB to 2.57 GiB
+  (`docs/measurements/cuda-agent-and-drain-2026-12-20/README.md`).
+- **Structured output (`response_format` JSON Schema and JSON object) and `infer.GenerateStruct` suppress reasoning on
+  thinking models whose prompts do not open a think block, including Qwen3 and `gpt-oss` (Harmony).** Previously only
+  templates whose generation prompt already ended inside an open `<think>` block switched to thinking-off rendering
+  under a token-0 grammar, so models that open `<think>` at token 0 (such as Qwen3, GLM-4.5 and Inkling 2) or emit an
+  analysis channel first (`gpt-oss` / Harmony) had their opening reasoning tokens masked out by the JSON grammar and
+  produced malformed answers. Thinking templates now render their thinking-off prompt form (`<think>\n\n</think>\n\n`,
+  `/nothink` or closed thought scaffold), and Harmony opens `<|channel|>final<|message|>` directly for structured
+  output while keeping `<|start|>assistant` for grammar-forced tool calls. Verified with `goinfer-serve check` on
+  `Qwen3-8B-Q4_K_M.gguf` and `gpt-oss-20b-MXFP4.gguf` (`{"type":"integer"}` → `366` on both).
+- **Startup GPU self-test:** fixture probes that decline residency (for example Gated-DeltaNet fixtures during an `int8int8` Metal probe) still record their decline in the self-test report (`check --hardware`) without printing `[resident] BuildResident declined` warnings on stderr ahead of the caller's own model load.
+- **68 of the 72 model families are now checked against a reference on released weights, and none is listed as experimental.**
+  Of the other four, Kimi K2 runs through DeepSeek-V3's code, and Muse Glimmer, Nanbeige and SenseNova Loop match a reference
+  on tiny random checkpoints only. Thirteen of the 68 are checked on a slice of the released model's layers.
+  Added full-model `full-forward-oracle` parity gates on released checkpoints for `gpt_bigcode`
+  (`bigcode/gpt_bigcode-santacoder`), `qwen` (`Qwen/Qwen-1_8B`), `llama-nsa` (`zen-E/NSA-1B`), and `helium`
+  (`kyutai/helium-1-preview-2b`), each matching `refforward` float64 at `cosine=1.000000` and 8/8 greedy continuation
+  tokens. Promoted `layer-slice` (a real-weight multi-layer slice covering every distinct mixer, FFN, and MoE block type
+  plus embeddings, final norm, and `lm_head` when full-depth co-residency exceeds 62 GiB host capacity) to a T3
+  validation method, validating `dots1`, `flint`, `glm`, `glm4_moe`, `hunyuan_v1_moe`, `inkling2_loop`, `llama4_text`,
+  `minicpm5_moe`, `mixtral`, `olmoe`, `qwen3_vl_moe`, `qwen4_moe`, and `seed_oss`.
+- **`arm64` CPU `Q5_K`/`Q6_K` NEON SDOT kernels, `f16` & `G=7` grouped decode attention, `W4A8` `row4` batching, and P-core decode fan-out.**
+  Bumps `github.com/townsendmerino/aikit/v2` to `v2.3.1`, adding bit-identical `arm64` NEON SDOT 4-row decode and `4×2`
+  L1d-paneled prefill tile kernels for `Q5_K` and `Q6_K`, `arm64` grouped `acc64` decode attention for `f16` KV caches and
+  `G = 7` query-to-KV head groups, zero-allocation `MatmulBTBatchInto` fusion across `Q4_K`/`Q5_K`/`Q6_K`/`Q8_0` and
+  repacked-only `LayoutRow4` `int4` `(q, k, v)` and `(gate, up)` projections (with `dotW4A8SplitHalf4RowFoldF16` at `M = 1`
+  and `256 KiB` L2 activation paneling at `M > 1`), caller-participating `parallelSpawnCols` dynamic column grains, and a
+  physical performance-core worker cap for single-token decode matmuls on heterogeneous `darwin/arm64`. On an Apple M1 Pro
+  (16 GiB, CPU only) against `llama.cpp v1.1.1` in the same session, `Phi-3-mini-4k` (`--quant q4k`) time to first token
+  is `0.902–0.981×` at `K = 256..512` and decode is `20.0–21.0 tok/s` (`0.595–0.597×`) at `0.30×` of `llama.cpp`'s peak memory.
+  Against v0.27.0 on the same machine, its first token after about 520 prompt tokens is slower, `0.81×` as fast (3.80 to 4.71 s),
+  while decode is `1.03×` as fast and the weights take 2.29 GiB instead of 2.62 GiB
+  (`docs/measurements/release-check-v0.27.0-2026-12-22/README.md`). In the same comparison with `llama.cpp`, `Qwen2.5-Coder-0.5B` (`int4`, `f16` KV) decode rises
+  from `0.827×` to `0.935×` (`71.8 tok/s`) at depth `3,900` and from `0.798×` to `0.880×` (`143.9 tok/s`) at depth `128`, and
+  `Qwen2.5-Coder-1.5B` (`int4`, `f16` KV) time to first token clears `0.90×` across `K = 256..3,900` (`0.904×` at `256`,
+  `1.076×` at `512`, `0.957×` at `3,900`) while decode rises from `0.687×` to `0.787×` at `0.47×` of `llama.cpp`'s peak
+  physical footprint (`docs/measurements/arm64-cpu-peer-2026-12-21/README.md`).
+- **Muse Glimmer runs resident on CUDA and Metal.** Both backends declined the family for its second norm epsilon
+  (`missing: post-norm-eps`) and ran it on the CPU. They now use it for the post-attention and post-MLP norms, and divide
+  the logits by the model's output multiplier before the final softcap, as the CPU does. CUDA keeps its KV cache in f32
+  for this family; Metal's default is f16. Checked against the CPU on tiny fixtures only: no released checkpoint has been
+  run on either GPU.
+- **Qwen3.5+ MoE image turns decode on the GPU on CUDA.** An image turn on `qwen3_5_moe` (Qwen3.6-35B-A3B) prefilled and
+  decoded on the CPU under CUDA. CUDA's resident now runs the turn's m-RoPE prefill, which builds the Gated-DeltaNet state,
+  and the decode that follows, with every expert resident or through `--moe-cache-experts`. On an RTX 2070 SUPER (8 GB),
+  Qwen3.6-35B-A3B Q4_K_M with the expert cache answered an image question in 3.3 s and an invoice in 6.0 s, against 13.1 s
+  and 70.0 s before (one request each, not a timed comparison). Metal and WebGPU still decode these turns on the CPU.
+- **Nemotron 3 Nano runs resident on CUDA.** CUDA declined the MoE block of Nemotron 3 Nano and 3.5 Lightning (non-gated
+  relu² experts with an ungated shared expert) and ran the model on the CPU. It now runs it on the card, with every expert
+  resident or through `--moe-cache-experts`. The fit guard now prices the
+  expert cache's pinned host copy of a Nemotron MoE model by its MoE layers and two matrices per expert: it had counted every
+  layer with three, and refused Nemotron 3 Nano 30B-A3B on a 62 GiB machine for a 52 GiB copy that is 15 GiB. On an RTX 2070
+  SUPER (8 GB), Nemotron 3 Nano 30B-A3B Q4_K_M loads with the expert cache (39 slots a layer, 6.7 GiB of VRAM), and its
+  greedy replies to two prompts match the CPU's token for token.
+- **A `.gguf` loaded directly on CUDA no longer holds the file in host memory after its weights reach the GPU.** Once the
+  resident build has uploaded them, the load drops its own resident pages of the file's quantized tensors; the file stays
+  mapped (a CPU fallback reads it back from the page cache) and the page cache is left warm for a reload. On an RTX 2070 SUPER
+  the server's resident host memory fell from 1.84 to 0.93 GiB for Qwen2.5-Coder-1.5B Q4_K_M and from 6.31 to 2.24 GiB for
+  Qwen2.5-7B-Instruct Q4_K_M, with the same replies and the same GPU memory
+  (`docs/measurements/gap-cuda-gguf-rss-2026-12-20/README.md`). The peak during the load is unchanged.
+- **A `--spec ngram` that a model cannot use no longer costs anything.** It used to hold a GPU-resident model to one generation at a
+  time and to turn the reasoning budget off, even where no request speculated. `serve` now decides once, at load, whether the model uses
+  n-gram speculation, and where it does not it batches, plans memory and limits reasoning exactly as without the flag; `goinfer-chat`
+  keeps its reasoning budget the same way. Sliding-window models whose decode the backend batches gain the most: the int4 and int8
+  dense ones on CUDA (Gemma 2, 3 and 4, Phi-3-mini-4k and others) and the dense Gemma 4 models on Metal. A model that does speculate,
+  and one with a `--drafter`, run as before.
+- **`serve` and `goinfer-chat` now say when `--spec ngram` will not be used.** A model that cannot speculate printed "speculative:
+  n-gram" at startup and then decoded every request plainly. The features line now reads, for example, "speculative: n-gram asked for,
+  not used (a sliding attention window cannot be rolled back)". It covers every load that declines: models with a sliding window
+  (Phi-3-mini-4k, Gemma 2 and 3, and others) or recurrent state, and loads where checking a draft costs as much as decoding it (a
+  model on a WebGPU device, a mixture-of-experts model paged on Metal). `serve` with both `--spec ngram` and `--drafter` says the
+  drafter is the one in use, and `goinfer-chat --draft` gets the same message. Only the messages change.
+- **Phi-3-mini-4k runs on f16 KV by default on CUDA again; replies can differ from an f32-KV run.** With no `--kv` (or `--kv auto`),
+  Phi-3-mini-4k with its 2,047-token window keeps its KV cache in f16. Giving the model its window had moved it to f32. This is a decision of 2026-12-19, made over a quality gate that came out ambiguous, not passed: f16's mean KL is 1.071x
+  f32's on a follow-up at 2,560 tokens (1.05x to 1.10x is the ambiguous band), and 0.732x and 0.963x at 1,900 and 3,900. In return an
+  RTX 2070 SUPER (8 GB) keeps 4 conversations of 4,096 tokens instead of 2, and decodes 1.08x as fast at 3,890 tokens. `--kv f32` restores the
+  previous cache. Every other sliding-window model keeps the default it had, Phi-3-medium-4k's f32 among them; Metal, the CPU and WebGPU are unchanged.
+- **A Muse Glimmer GGUF now loads with its query and key rows in the right order.** llama.cpp's converter stores them
+  interleaved and goinfer read them as stored, so the layers that rotate positions computed wrong attention: short prompts
+  still read as fluent text. Safetensors loads were not affected. Muse Glimmer has not been in a release; a `.giw` sidecar
+  that an earlier build of `main` wrote from such a GGUF holds the wrong rows and should be deleted.
+- **Muse Glimmer 1.5 is served with its own chat template.** A native `muse_glimmer` renderer writes the released 1.5
+  prompt, the reply's `self` channel comes back as `reasoning_content`, its ATEM tool calls come back as tool calls with
+  each parameter typed by the tool's schema, and `reasoning_effort` takes `low`, `medium`, `high` or `xhigh` (the
+  default). Before this, a Muse Glimmer checkpoint (1.0 or 1.5) was taken for gpt-oss and prompted in gpt-oss's format;
+  Muse Glimmer 1.0 now runs its own template through the Jinja engine. Calls are parsed, not grammar-constrained: a
+  forced `tool_choice` is checked after generation. Image and video input are not supported.
+- **Metal reads the model's own token table instead of copying it.** For a model with a separate output head, the first request put a
+  second copy of the int8 token table on the GPU and kept it. It now uses the one already loaded.
+- **The memory check prices a Q4_K `.gguf` loaded directly on Metal by what it uses.** It counted the Q4_K weights twice, once as
+  weights and once as part of the file they are read from in place, and left out the weights Metal copies into its own buffers.
+  Both are corrected, and the memory Metal takes while it reads a long prompt is now counted. The share of available memory a load may take is unchanged. A file with few Q4_K tensors can be priced higher
+  than before, because its copies and the prompt memory now count.
+- **On the CPU, a conversation past a model's sliding window is no longer read again from the start each turn.** It affects
+  gpt-oss, Gemma 2 and 3, Phi-3-mini-4k, Command R7B, OLMo 3, Mellum 2, Flint and Mistral models with a window. Their windowed layers kept only the last window
+  of tokens, so a turn that did not repeat the previous reply word for word (gpt-oss's template drops the reply's reasoning every
+  turn) read its whole prompt again. The server now keeps the rows needed to go back to the end of the last prompt, whatever the
+  reply's length, and reads only what follows; replies are the same as a full read's. A prompt sent again with a line added
+  reuses its first part too. Editing an earlier message past the window still reads the prompt again. Each conversation keeps
+  at most one more window for this: up to 6 MiB for gpt-oss 20B, 116 MiB for Gemma 3 4B, and 767 MiB for Phi-3-mini-4k with
+  a full context. The rows are kept only when they fit in free memory, and are dropped before a request would be refused
+  for memory. The start-up `session reuse` line now says how far back the loaded model can go and what that can take.
+- **The log-mel front end of Whisper, Voxtral and Qwen3-ASR is over 40 times as fast on a short clip and over 10 times on a full 30 s one**
+  (Ryzen 9 5900XT), with the same bits out: it skips silent padding and the mel filters' zero weights, and uses up to eight cores.
+- **Whisper large-v3-turbo and large-v3 run in float16 on compute 7.5 cards (RTX 20 series) too.** Under `--backend cuda` the encoder and the decoder keep and compute in float16 when the
+  checkpoint's file stores float16, as these two do. On an RTX 2070 SUPER turbo transcribes about 1.9 times faster and takes 1.6 GB less device memory, and large-v3's decoder, which did not fit beside its
+  encoder in 8 GB, now runs on the GPU. Word errors are unchanged for turbo, and for large-v3 one of 409 test transcripts differs, with fewer errors. whisper-small and Voxtral stay in float32 on these
+  cards, and nothing changes on newer ones. The load line says `f16` or `f32` for each half.
+- **The Whisper encoder's norms, biases and attention copies use every CPU core.** They ran on one. On a Ryzen 9 5900XT, large-v3-turbo transcribes 1.5x
+  faster on the CPU at the default settings, and Whisper small gains 3%, with the same text out. Voxtral's encoder has the same change.
+- **`chunking_strategy` no longer loses speech after a long pause.** With voice activity detection on, two stretches of
+  speech a long pause apart were joined into one Whisper window, and when the model stopped after the first, the second was
+  never transcribed. Now 2 s or more of cut pause starts a new window. The language is still detected once, and the prompt
+  and earlier text still carry over. `seek` in `verbose_json` is now the position in the clip, not in the joined speech.
+  Without `chunking_strategy` nothing changes.
+- **`chunking_strategy` keeps hard-to-hear speech.** Whisper drops a window it thinks is silent, even where voice activity
+  detection had found speech in it. With `chunking_strategy` on, a window with more than 1 s of detected speech is now
+  decoded again at the next temperature instead. Without `chunking_strategy` nothing changes.
+- **`chunking_strategy` goes on when Whisper stops early.** Whisper can end its text while more speech follows in the same
+  30 s window, and the rest of the window was then passed over. With voice activity detection on, more than 3 s of speech
+  left in the window now starts the next one where the text stopped. Without `chunking_strategy` nothing changes.
+- **`chunking_strategy=auto` uses the settings that were checked, and cutting a clip no longer changes its language.**
+  - `auto` now keeps 300 ms on each side of speech (it was 30 ms) and up to 1 s of the silence between two stretches (it kept
+    none). `server_vad` is unchanged.
+  - With no `language` in the request, it is detected from the whole clip before it is cut, so `chunking_strategy` no longer
+    turns an English clip into another language. This is true of `auto` and `server_vad`.
+  - `POST /v1/audio/translations` takes `chunking_strategy` too; OpenAI does not document it there.
+  - Without `chunking_strategy` nothing changes.
+- **The audio and vision encoders' float32 matrix products on CUDA run in tiles twice as wide each way,** about 1.9 times as fast at a
+  Whisper encoder's shapes on an RTX 2070 SUPER, with the same bits out.
+- **On Linux, the serving swap guard no longer counts swap to zram as disk swap.** On a machine with zram beside a swap
+  partition, another process swapping to zram (compressed RAM) made a healthy server refuse every request for about a
+  minute. The guard now reads the swap partitions' own I/O counters and use, and its startup line names them. Memory
+  pressure (PSI) still trips it, and every threshold is unchanged. A swap file beside zram cannot be told apart, so its
+  I/O rates still include zram.
+- **The serving swap guard no longer trips on disk swap-in alone.** Swap-in over 32 MiB in 10 s now trips a running server
+  only when something is also being written to swap in the same 10 s or the kernel reports memory pressure at WARN or
+  above, and only swap-in over that limit at WARN keeps a tripped server shut; a trickle does not. On macOS, other processes reading their own pages back
+  after a memory-hungry app exits tripped the guard at normal pressure and held every request at 503. The other trips
+  and every threshold are unchanged, and a model load still aborts on swap-in alone. While the guard is tripped,
+  `/health` and `/admin/status` now say `halted: true` with the guard's reason in `halt_reason` (and `halt_at`), and
+  the 503 gives what tripped it instead of "swap grew past the guard threshold".
+- **`serve check` now tests whether a model picks the right tool, not only whether it can call one.** The new `tools, selection` row
+  gives four coding jobs (an edit, a file range, a search, a command) that name no tool, among 11 tools, and fails unless each gets
+  the right call with arguments that fit its schema. It says what came back instead: a call to a tool that was not offered, a call
+  written as a markdown-fenced block, the wrong tool, or no call. The new `tools, forced call` row sends `tool_choice: "required"`
+  and reports the model's `forced_tool_call` (`grammar`, `post-check` or `off`). A model that passed the check before can fail it
+  now: Qwen2.5-Coder-1.5B `q4_k_m` does, as it did under a real agent.
+- **Qwen3-ASR loads its output head at int8 by default on CUDA.** With its encoder on the card, the int4 head cost the CUDA decoder word
+  errors that the int8 one does not. `--embed-int4` still picks int4, and no other model or backend changes.
+- **Qwen3-ASR's whole audio encoder runs on the GPU with CUDA.** Its convolutions and projector used to run on the CPU and took
+  most of the time. On an RTX 2070 SUPER with `--ctx 4096`, 15 short clips now take 2.5 s instead of 9.3 s. It uses about
+  156 MB more GPU memory, and falls back to the CPU when that is not free. At the default flags an 8 GB card has no room left
+  for the encoder, so it still runs on the CPU there. Transcripts can differ in a few words.
+- **Qwen3-ASR's speech encoder uses every CPU core.** Several of its steps ran on one. Transcribing on a Ryzen 9 5900XT took 1.5x less time at the
+  default settings and 1.8x less at `GOMAXPROCS=12`, with the same text out.
+- **A direct CPU `q4k` load uses a `.gguf`'s Q8_0 projections in place; aikit is v2.3.0.** With `--direct-load --quant q4k`
+  the file's own blocks, one scale per 32 weights, are read from its mapping instead of being converted to int8 on the heap.
+  On a 16-core Zen 3 CPU with Q8_0 files of Gemma 2 2B and Qwen3 1.7B, private memory fell from 2.7 to 0.75 GB and from 1.8
+  to 0.43 GB (the rest is file pages the system can drop; the two together are about 5% larger), output was closer to f32
+  (KL divergence over one 384-token passage: 0.0065 to 0.0055 and 0.0054 to 0.0017), and decoding was 7 to 8% slower.
+  `--quant int8int8` keeps the int8 form. Loads through the `.giw` cache and on a GPU are unchanged. The pin moves to
+  `github.com/townsendmerino/aikit/v2 v2.3.0` in every module that requires it.
+- **A CPU q4k load keeps q and k in place for a Llama-family `.gguf` of mixed types too.** One `Q8_0` (or other non-K-quant) `attn_q`
+  or `attn_k` used to make the load copy every layer's. Now the `Q4_K`, `Q5_K` and `Q6_K` ones stay slices of the file's mapping,
+  and only the odd one is converted, to int8. Logits were bit-identical to the copying load's. `Q8_0` tensors are still converted
+  to int8: no CPU kernel reads their blocks directly yet.
+- **A Q4_K `.gguf` too large to load directly uses its sidecar again instead of being refused.** On CUDA, and on
+  Metal for Phi-3 and Phi-4, such a file loads as stored by default, which needs more memory than loading it through a sidecar `.giw`, so a model that used to load could
+  be refused with no mention of the way that worked. When the memory check would refuse the direct load and the sidecar passes it,
+  the load now takes the sidecar (building it once if needed) and prints a note. Where the direct load fits, nothing changes.
+- **Phi-3-mini-4k and Phi-3-medium-4k GGUFs no longer break down on long prompts.** These models were trained with a 2,047-token
+  attention window, and some GGUF files of them do not say so, so goinfer ran them with full attention and a prompt past about 2,250
+  tokens could get blank lines or gibberish back. goinfer now applies the released window and prints one line saying it did. A cached
+  `.giw` file is corrected too, with no rebuild. A Phi-3 GGUF that does declare a window now has it honored; before, the key was
+  ignored. The 128k Phi-3 models, Phi-3.5 and Phi-4 are unchanged. Cost: on Metal a windowed model serves one conversation at a time
+  (two at once: 25.3 tokens per second together, was 27.1, on an Apple M1 Pro), and `--spec ngram` falls back to plain decoding for it. Past 2,047
+  tokens replies differ from the last release, and conversations it saved for these files start cold
+  (`docs/measurements/pf11-phi3-window-2026-12-18`).
+- **`--native-dense` keeps a GGUF's low-bit dense tensors as stored, on the CPU.** Attention and MLP tensors in `Q2_0`, `MXFP4`,
+  `NVFP4`, `IQ1_S` or `IQ2_*` run from the file's own blocks, mapped in place, instead of being re-quantized to `--quant`. That
+  takes less memory and keeps the file's exact weights, but decodes slower, so it is off by default (`Options.NativeDense` in Go).
+  Writing a `.giw` from a load that holds native GGUF blocks is now refused; it wrote empty tensors before.
+- **On Metal, Whisper's decoder is no longer kept off the GPU by its own encoder's memory.** When free memory, not the
+  fixed share of RAM, was the limit, the memory guard counted an audio encoder already on the GPU twice, so the decoder
+  could stay on the CPU with room to spare. No memory limit changed.
+- **Phi-3-mini reads prompts faster on Metal.** Models with an attention head dim of 96 now run the prompt pass on the
+  same fast attention kernel as head dims 64 and 128: on an Apple M1 Pro, Phi-3-mini at `--quant q4k` gives its first
+  token after a 512-token prompt in 1.46 s instead of 1.70 s. Output can differ slightly from the last release, because
+  the kernel adds in another order; it passed a registered fidelity gate against the old kernel
+  (`docs/measurements/pf10-steel-vs-fused-gate-2026-12-18`). `--exact-prefill` still gives the exact path.
+- **On Metal, a model whose weights are copied to the GPU no longer has them counted twice when memory is short.** A
+  hybrid model (Qwen3-Next, Nemotron-H) keeps its prompt checkpoint when it fits, and a long prompt can be read in larger
+  blocks. Loads from a converted sidecar file are unchanged, and so is every memory limit.
+- **The memory check counts Metal's own copy of an `int4` model's output head.** A GGUF loaded directly with `--backend metal` at
+  `int4` keeps its int8 head in memory and uploads a second one, but the check priced it below that, 7 to 14% under what the load
+  held on two small models. A model that only just fitted may now get a shorter context or be refused.
+- **An `int8int8` model on Metal reads all its layer weights from its `.giw`, with no second copy.** The attention q/k/v and the
+  MLP gate/up, about half the model, were copied into GPU buffers at load. A `.giw` written from now on lays them out so Metal
+  reads them in place, as it does at `int4`. An existing Metal `int8int8` `.giw` still loads, with the copy: delete it and the next
+  load writes the new one.
+- **Metal binds contiguous `Q5_K` `.gguf` projections in place from the page cache.** On Apple Silicon, direct `q4k` `.gguf` loads that carry un-permuted `Q5_K` tensors (such as Phi-3's fused `attn_qkv` and `Q5_K_M` checkpoints) now wrap their super-blocks in no-copy Metal buffers (`newBufferWithBytesNoCopy`) alongside `Q4_K`.
+- **Metal binds direct `q4k` `.gguf` projections in place from the page cache.** On Apple Silicon, a direct `q4k` `.gguf` load (`-direct-load -quant q4k`) maps single-file checkpoints `MAP_SHARED` (`VM_INHERIT_NONE`) and wraps 16-byte-aligned `Q4_K` tensors in no-copy Metal buffers (`newBufferWithBytesNoCopy`) instead of copying them into anonymous device buffers.
+- **The memory check prices an `int4mix` model's attention at int8, as it loads.** It priced every layer at int4, so it came in 5 to
+  19% under what the model holds. An `int4mix` GGUF that only just fitted may now get a shorter context or be refused.
+- **Package `infer` holds a conversation, embeds and reranks.** `Model.NewSession` keeps the turns and their KV, so each turn
+  runs only its new tokens; `Reply.Reused` says how many were not run again. `Model.Embed` returns unit vectors from a decoder
+  trained as an embedder or from an encoder checkpoint, which `infer.Open` now takes. `Model.Rerank` orders documents by a
+  query with the scoring behind `POST /v1/rerank`. Experimental. See `docs/use-from-go.md`.
+- **GLM-OCR is validated on its released checkpoint.** The text decoder of `zai-org/GLM-OCR` now matches a float64
+  reference on the released weights (logit cosine 1.000000, the same 8 greedy tokens), so the capability matrix lists it as
+  `full-oracle` instead of `experimental: tiny-oracle`.
+- **The memory check prices a GGUF's embedding and output head at the precision they load at.** At `int4` and `int4mix` they are
+  held at int8, but the check priced them at int4, so it came in up to 17% under what an `int4` model holds. A model that only just
+  fitted may now get a shorter context or be refused. An int4 head (`--embed-int4`) is priced at int4, as it loads.
+- **A Q4_K `.gguf` loads directly on CUDA.** With no `--quant`, a `.gguf` whose layers hold Q4_K tensors now loads as stored
+  at `--quant q4k` instead of first building an int4 sidecar `.giw`: no extra file on disk (1.1 GB for a 1.5B model) and a
+  3x faster start. Decode keeps int4's speed on Qwen2.5-Coder-1.5B (271 against 268 tok/s, served, on an RTX 2070 SUPER, 8 GB).
+  It is slower on a model whose row widths are no multiple of 256, which Q4_K blocks do not fit: 0.79x on Qwen2.5-Coder-0.5B
+  and 0.83x on Gemma 3 1B. `--quant int4` keeps the sidecar and v0.27.0's speed. On Metal a Phi-3 or Phi-4 `.gguf`, whose
+  default already is `q4k`, also loads directly; every other one keeps its int4 sidecar, which decodes faster there.
+  The CPU, safetensors directories, `--stream-weights` and an explicit `--quant` are unchanged.
+- **Constrained tool calls on Gemma 4, gpt-oss and Llama 4.** On Gemma 4 and gpt-oss a named `tool_choice` was a 400 and
+  `required` / `any` was only checked after the reply. Both are now held by a grammar from the first token to a call to an
+  offered tool with arguments its schema admits, and `auto` is held from the call's opener; `/v1/models` reports
+  `forced_tool_call: grammar`. A forced gpt-oss call is written without an analysis message first. Llama 4's first released
+  template, whose calls are JSON, is now rendered natively (`--chat-template llama4`) with constrained calls; the later
+  template's `[name(key="value")]` calls are still returned as text. On families with their own call markup (these two,
+  DeepSeek-V3, Ministral 3, Phi-4-mini), `auto` with a single tool no longer forces a call. In Go:
+  `constrain.BareKeyToolCallsGrammar`, `chat.Llama4`, and more than one wrap for `constrain.NamedToolCallsGrammar`.
+- **A `Dockerfile` for the CPU server.** It builds static `goinfer-serve` and `goinfer-chat`, runs as an unprivileged user, keeps
+  pulled models in the `/models` volume and reports `/health` to Docker. `docs/server.md`, "Running in a container", has the
+  commands.
+- **Short prompts on the CPU reach their first token sooner.** Attention on a prompt under 512 tokens now gives work to every
+  worker whatever the model's head count, and skips the keys that come after the tokens being read. Replies are bit-identical.
+  On an Intel Core i5-8257U (4 cores, 8 threads) the first token came 1.11× sooner at 384 tokens and 1.07× at 256 on
+  Qwen2.5-Coder 0.5B (`int4`), and 1.09× and 1.05× on the 1.5B. On phi3-mini (`q4k`), where attention is a smaller share, the
+  gain at 128 and 256 tokens is within the noise.
+- **A container image with each release:** `ghcr.io/townsendmerino/goinfer:<tag>`, the CPU `goinfer-serve` and `goinfer-chat` for
+  linux on amd64 and arm64, built from the repository's `Dockerfile` (`docs/server.md`, "Running in a container").
+- **Qwen3-ASR and Voxtral write their transcripts on the GPU.** With the decoder resident (`--backend cuda`), an audio turn on
+  `/v1/chat/completions` or `/v1/responses` now prefills and decodes there; before, it ran on the CPU whatever `--backend` said.
+  A clip sent again at the same place in the prompt is read from the KV. The server logs which side ran: `audio: decoded N
+  tokens on the resident path (prefill resident)`. Metal and WebGPU take the same path, checked on tiny fixtures only. The GPU
+  context now bounds a clip plus its transcript, so a long clip under a small `--ctx` can finish with `length`.
+- **Word timestamps on `POST /v1/audio/transcriptions`.** `timestamp_granularities[]=word` with `response_format=verbose_json`
+  now returns OpenAI's `words: [{word, start, end}]`, timed from the checkpoint's alignment heads as transformers'
+  `return_token_timestamps` does (cross-attention, median filter, dynamic time warping, punctuation merged into its word),
+  over long-form clips too. Asking for `word` alone leaves out `segments`, as OpenAI's example does; ask for both to get
+  both. A word timing costs one extra decoder pass a 30 s window on the CPU; a checkpoint with no `alignment_heads` refuses
+  `word`.
+- **`POST /v1/audio/translations`: English text from speech in another language.** A Whisper `--model` now answers OpenAI's
+  translation route as well as transcriptions, with Whisper's own translate task: the same `json`, `text`, `srt`, `vtt` and
+  `verbose_json` formats (`"task": "translate"`), `prompt` and `temperature`. `language`, `stream` and
+  `timestamp_granularities[]` are refused by name, as is an English-only checkpoint, which cannot translate. `GET /v1/models`
+  lists `audio.translations` among a Whisper model's capabilities.
+- **`POST /v1/audio/transcriptions` streams with `stream=true`.** A Whisper model sends OpenAI's server-sent events:
+  a `transcript.text.delta` as each 30 s window's text is decoded, then `transcript.text.done` with the whole text. Only
+  `response_format` `json` and `text` stream; the others, and `stream` on `/v1/audio/translations`, are refused. A client
+  that disconnects stops the decode.
+- **The images-and-audio support table has a Whisper row.** The README's and `docs/multimodal.md`'s table now say where
+  Whisper's encoder and decoder run on each backend (both on the GPU under `--backend cuda`, the CPU elsewhere), computed
+  from the build's Whisper device registrations like the other rows, so the table changes when a backend gains or drops one.
+- **Whisper large-v3-turbo is checked against transformers, and a checkpoint's own `language` is used when a request names none.**
+  `openai/whisper-large-v3-turbo` transcribes the 73 LibriSpeech test clips byte-equal to transformers in float32 (3.91% word error
+  rate on both sides), on the CPU and with the encoder and decoder on CUDA. A checkpoint whose `generation_config.json` sets a
+  `language`, as distil-large-v3's sets English, now uses it for a request without `language`, as transformers does, instead of detecting one.
+- **Whisper large-v3 and distil-large-v3 are checked against transformers.** `openai/whisper-large-v3` and
+  `distil-whisper/distil-large-v3` each transcribe the 73 LibriSpeech test clips byte-equal to transformers in float32 on the
+  CPU (4.00% and 5.57% word error rate, the same on both sides).
+- **Images: WebP and GIF input.** Every image path (serve's chat image parts and image embeddings, and each vision family's
+  preprocessing) now takes WebP and GIF as well as PNG and JPEG; a GIF contributes its first frame only. The pixel-area
+  limit is read from the WebP or GIF header and checked before decoding, as it already was for PNG and JPEG. An image in
+  any other format is refused with an error naming the four accepted ones. New dependency: `golang.org/x/image` v0.45.0
+  (BSD-3-Clause), for the WebP decoder.
+- **Video input as frames, and animated GIF as video, for Qwen2.5-VL, Qwen3-VL, Qwen3.5+ and Gemma 4.**
+  `/v1/chat/completions` takes a `video` content part, the shape Alibaba's OpenAI-compatible Qwen-VL API documents for a
+  clip sent as frames: `{"type": "video", "video": ["data:image/jpeg;base64,...", ...], "fps": 2}` (at most 64 frames
+  of one size; `fps` above 0 and at most 60, default 2). Every frame is used, as transformers' video processors do. On
+  Qwen2.5-VL the frame groups take the family's m-RoPE time positions; on Qwen3-VL and Qwen3.5+ each frame pair is its
+  own timestamped block; on Gemma 4 each frame is its own `MM:SS` image block at 70 soft tokens. An animated GIF in an
+  `image_url` part becomes a video too, sampled to 2 fps by its frame delays. goinfer decodes no video file: a
+  `video_url` part is a 400 naming the frames shape. Other families refuse the part and keep a GIF's first frame.
+  Checked against transformers 5.15 on Qwen2.5-VL-3B, Qwen3-VL-2B, Qwen3.5-0.8B and Gemma 4 E2B: preprocessing, the
+  tower on the clip, and the full model's logits.
+- **A load says when old `.giw` sidecars are taking up the pull cache.** When goinfer-serve or goinfer-chat has just written a sidecar there
+  and those in older formats hold more than 1 GiB, it logs how much, and the `goinfer-chat cache prune-sidecars` commands
+  that list and delete them. It deletes nothing itself, since an older build may still use them, and it says nothing about
+  models outside the pull cache.
+- **`--speech-concurrent N`: several transcriptions per Whisper model.** On the CPU, one Whisper model can run N
+  transcriptions and translations at once, each costing about 240 MB more for whisper-small. The default stays 1, today's
+  behaviour; a Whisper on a GPU always runs one. Four more requests may wait, and past that a request gets a 429.
+- **Voice activity detection before Whisper: `chunking_strategy` on `POST /v1/audio/transcriptions`.** OpenAI's field is
+  now accepted: `"auto"`, or `{"type": "server_vad", "threshold", "prefix_padding_ms", "silence_duration_ms"}`, runs
+  Silero VAD v5 (MIT, ported to pure Go, its 1 MB of weights embedded) over the clip and transcribes only the speech it
+  finds, every time mapped back to the clip's. It removes the text Whisper invents over a long quiet stretch that the
+  existing silence guard lets through. Unset, nothing changes: the whole clip is transcribed as before.
+- **`POST /v1/rerank` orders documents by how well they answer a query.** It takes the request Cohere, Jina and vLLM share and
+  scores each document with the generative model being served: its probability of "yes" against "no", from one prefill per
+  document with the query's part shared, and no decode. Experimental. See `docs/server.md`.
+- **`goinfer-serve --keep-alive 10m` unloads an idle model and loads it again on the next request.** The model's memory is freed
+  once no request has used it for that long; it stays in `/v1/models`, marked `"dormant": true`, and a request for it waits for
+  the reload. A chat request's `keep_alive` (`"5m"`, or seconds) sets the time for that model. Off by default. See
+  `docs/server.md`.
+- **`serve check` says what its tools rows sent, and a new row sends a request built from an agent's source.** The `tools, harness-scale`
+  and `tools, harness, Messages` rows' ok lines now say the request was short and named the tool: on 2026-12-12
+  Qwen2.5-Coder-1.5B passed them on a server started with `-lenient-tool-calls` and gave opencode v2.5.1 no tool call.
+  The new `tools, agent request` row sends a request built from opencode v2.5.1's source (its system prompt and tool
+  list, with a task that names no tool; not a recording, and shorter than the request opencode was measured sending) and passes only on a
+  well-formed call to a tool that works on the task; no call is a failure. Before sending it the row counts the
+  request's tokens and times a short prefill, and where reading the prompt would take longer than the new `serve check`
+  flag `-agent-budget` (default 1m) it is skipped with the estimate; `-agent-budget 0` always runs it. `goinfer-chat
+  models` now lists the demo tiers, with the 1.5B's recorded tools results.
+- **`/v1/responses` takes audio.** An `input_audio` content part goes through the same audio path as chat completions'
+  `input_audio`, on Gemma 4 E2B/E4B, Qwen3-ASR and Voxtral, with the same refusals (a model with no audio tower, a
+  format other than WAV). Both shapes OpenAI documents are read: `input_audio: {data, format}` and a flat `audio_url`
+  base64 `data:` URI with an optional `format`. An `input_audio` by `file_id` is refused, as `input_image` by `file_id`
+  is. Before, the part was dropped and the model answered the text alone.
+- **A CPU q4k load of a Llama-family `.gguf` no longer copies `attn_q` and `attn_k` either.** With `DirectLoad`
+  (`--direct-load`) and the backend named as `cpu`, the two projections stay in the order llama.cpp stores them, as slices
+  of the file's mapping, and the model rotates adjacent pairs instead of half-split ones. Logits were bit-identical to the
+  copied load's in every comparison made, the opt-in fast attention aside. A `.giw` or a session snapshot written from
+  such a model is the same as before. GPU loads still copy the two.
+- **A q4k load of a `.gguf` from its path no longer copies its K-quant weights.** With `DirectLoad` (`--direct-load`),
+  each projection the file stores as Q4_K (or as Q5_K / Q6_K where they are kept natively) in file order is used in
+  place, as a read-only slice of the file's mapping, instead of a heap copy; RoPE-permuted q/k projections are still
+  copied. Outputs are bit-identical. The mapping stays open until the model is closed.
+- **`goinfer-chat pull` reaches gated and private HuggingFace repos.** `--hf-token` or `--hf-token-file` (else
+  `HF_TOKEN`, `HUGGING_FACE_HUB_TOKEN`, or the token file `huggingface-cli login` writes) supplies an access token. It
+  is sent as `Authorization: Bearer` only over HTTPS to `huggingface.co` and is dropped on every redirect to another
+  host or port, such as the download CDN. In Go: `pull.WithHFToken` and `pull.HFToken`.
+- **Tool calls for Ministral 3 and Phi-4-mini, and phi-4's own chat template.** A checkpoint carrying Ministral 3's or
+  Phi-4-mini's released chat template now takes tools, rendered as the template writes them. Calls are parsed and
+  constrained: a `required` or named `tool_choice` holds the call to an offered tool's name and its arguments schema from
+  the first token, and `auto` from the call marker. `microsoft/phi-4` is now rendered with its own template instead of as
+  ChatML, which put a newline where the model expects `<|im_sep|>` and offered tools the model has no format for; it takes
+  no tools. Consecutive user or assistant messages to Ministral 3 are joined with a blank line, as its template does.
+- **A Phi-3 or Phi-4 GGUF at int4 on the CPU holds one copy of its attention and gate/up weights.** On a CPU that uses
+  the row4 int4 layout, a direct load of such a file kept the q, k, v, gate and up projections twice, in the file order
+  and in row4; it now keeps row4 alone, as every other family's load does, with bit-identical output.
+- **`--native-experts=true` takes any MoE family's GGUF on the CPU.** A GGUF whose stacked experts are stored as `Q2_0`,
+  `MXFP4`, `NVFP4`, `IQ1_S`, `IQ2_XXS`, `IQ2_XS` or `IQ2_S` can keep them as the file's own blocks instead of re-quantized to
+  `--quant`; before, only Inkling 2 could. It is opt-in: the default still applies to Inkling 2 alone, and every other load is
+  unchanged. CUDA, Metal and WebGPU have no kernels for these experts outside Inkling 2, so such a load says so and runs on
+  the CPU.
+- **Audio: MP3 and FLAC input; M4A, Ogg and WebM refused by name.** `/v1/audio/transcriptions`, chat `input_audio` parts
+  and `/v1/embeddings` audio now take MP3 and FLAC (16- or 24-bit, any channel count) as well as 16-bit PCM WAV, sniffed
+  from the bytes. `input_audio`'s `format` may be `wav`, `mp3` or `flac`. A clip's length is read from its headers
+  (WAV data chunk, FLAC STREAMINFO, MP3 frame headers) and checked against the route's existing limit before anything is
+  decoded. M4A/AAC, Ogg (Opus, Vorbis) and WebM/Matroska are a 400 naming the format with an `ffmpeg` line to convert it.
+  `/v1/embeddings` audio is now averaged to mono and resampled to 16 kHz like the other routes, where it refused any WAV
+  but 16 kHz mono. New dependencies: `github.com/hajimehoshi/go-mp3` v0.3.4 (Apache-2.0) and `github.com/mewkiz/flac`
+  v1.0.14 (Unlicense).
+- **serve: the Whisper encoder runs on Metal.** With `--backend metal`, the audio encoder of a Whisper checkpoint, and of
+  Voxtral, runs on the GPU in float32 (0.35 GB of weights for whisper-small). `whisper-small` transcribes the 73 LibriSpeech
+  clips to the same texts as transformers, 73 of 73. An encoder over the Mac's memory
+  budget stays on the CPU, and `--vision-device cpu` keeps it there too.
+- **serve: Whisper's decoder runs on Metal.** With `--backend metal`, a Whisper checkpoint's decoder joins its encoder on the
+  GPU in float32. A decoder over the Mac's memory budget stays on the CPU, and `--vision-device cpu` keeps both halves there.
+- **serve: Qwen3-ASR's audio encoder runs its layer stack on Metal.** With `--backend metal`, the layers run on the GPU in
+  float32 (0.69 GB of weights for Qwen3-ASR-0.6B, loaded on the first clip); the convolutional front end and the projector
+  stay on the CPU. Against the CPU encoder the worst audio-token cosine is 0.999999996, and a test clip transcribes to the
+  same tokens. Layers over the Mac's memory budget stay on the CPU, and `--vision-device cpu` keeps them there too.
+- **`infer`: a chat turn or a filled-in Go struct in a few lines.** `infer.Open` loads a model's weights, tokenizer and
+  chat template together, from a GGUF, a `.giw`, a safetensors directory or an `hf:` reference, with
+  `decoder.DefaultOptions()`. `Model.Chat` and `Model.StreamChat` answer a conversation as `goinfer-serve` encodes it,
+  with a thinking model's reasoning kept apart, and `infer.GenerateStruct[T]` returns a `T` whose shape the decoder was
+  held to. The package is Experimental (`docs/api-tiers.md`); `apps/examples/chat` and `docs/use-from-go.md` show it.
+- **`--help` points at `-h`.** `goinfer-chat --help` and `goinfer-serve --help` now open with a line naming `-h`, the
+  short help with the flags a first run needs; a test keeps tracker ids, commit ids and task docs out of
+  goinfer-chat's help text.
+- **`decoder.DefaultOptions()` and a root `goinfer` package.** `decoder.DefaultOptions()` returns the `decoder.Options`
+  `goinfer-serve` and `goinfer-chat` load with when no flag is given (int4 weights, the per-family KV cache, `Backend:
+  "auto"` and the rest of `docs/use-from-go.md`'s table), so a library program answers as the server does without
+  copying the table; the embed example starts from it. `go get github.com/townsendmerino/goinfer@latest` now resolves a
+  documented root package that points at `decoder`, `tokenizer`, `chat`, `constrain` and `server`. `decoder.DefaultOptions`
+  and `constrain.JSONSchema` are in the Hard API tier (`docs/api-tiers.md`).
+- **DeepSeek-V3 and GLM-4.5 chat templates, with tool calls.** A checkpoint carrying DeepSeek-V3's (or V2.5's) or
+  GLM-4.5's released chat template is now recognized and rendered natively, byte for byte as the template renders it.
+  DeepSeek-V3's tool calls are parsed and constrained: a `required` or named `tool_choice` holds the call to an offered
+  tool's name and its arguments schema from the first token, and `auto` from the call marker. GLM-4.5's XML calls
+  (`<tool_call>` with `<arg_key>` / `<arg_value>` pairs) are parsed, its `<think>` reasoning is split off, and
+  thinking can be turned off; its calls are not constrained, as its argument values are not JSON.
+- **The CUDA backend cross-compiles for `windows/amd64`.** `CGO_ENABLED=0 go build -tags cuda ./cmd/serve ./cmd/chat` in
+  `backend/cuda` builds with `GOOS=windows`, loading `nvcuda.dll`, and CI keeps it compiling. It has not been run on a
+  Windows machine with an NVIDIA GPU, and the released Windows binaries are unchanged (CPU). `-moe-experts-unpinned` is
+  Linux-only where it needs a packed-experts file.
+- serve: Qwen3-ASR's audio encoder runs its layer stack on CUDA under `--backend cuda`. The convolutional front end and the projector stay on the CPU. The layers hold 0.69 GB of float32 weights for Qwen3-ASR-0.6B, loaded on the first clip. Measured against the CPU encoder: worst audio-token cosine 0.99999998, and the same tokens when transcribing. If the card cannot hold the layers, the encoder stays on the CPU; `--vision-device cpu` also keeps it there.
+- **serve: Gemma 4 E2B and E4B audio runs its conformer blocks on CUDA.** With `--backend cuda`, the audio tower's twelve blocks
+  run on the GPU in float32 (1.16 GB of weights, loaded with the tower on the first clip) instead of the CPU, matching the CPU
+  tower at soft-token cosine 1.000000000 on the real checkpoints and transcribing a test clip to the same tokens. A card that
+  cannot hold the weights keeps the CPU tower, and `--vision-device cpu` keeps it there too.
+- **An image conversation on the CPU reuses its prefix.** With no GPU backend, a Qwen image turn (Qwen2.5-VL, Qwen3-VL,
+  Qwen3.5) now runs on a cached session that knows which image each placeholder run holds: a resend or a later turn reuses
+  the rows through the image instead of re-reading the whole prompt, and runs the vision tower only for an image past them
+  (`usage.prefill_reused_tokens` reports it). On the Gated-DeltaNet hybrids (Qwen3.5) the session keeps a copy of the
+  recurrent state where the next turn will part from the prompt, or at its end with that row's logits, so a byte-identical
+  resend prefills nothing. In `goinfer-serve` a follow-up that leaves the image in an earlier message still reads
+  the prompt again from the image on: the server places the image in the newest user turn, so its rows move.
+- **More image models reuse their prefix on the CPU.** Gemma 3, Pixtral (Ministral 3) and LFM2-VL image turns now run on a
+  cached session too, as the Qwen ones do: a resend or a later turn reuses the rows through each image whose content it
+  holds, and runs the vision tower only for an image past them. LFM2-VL also keeps a copy of its conv windows at the
+  prompt's end, so a byte-identical resend prefills nothing.
+- **Gemma 4 image turns reuse their prefix on the CPU.** E2B/E4B and the bidirectional 26B/31B image turns now run on a cached
+  session as the other image models do: a resend or a later turn reuses the rows it holds through each image whose content
+  matches, and runs the vision tower only for an image past them.
+- **`constrain`: integer bounds, string length and `pattern`, and larger objects and enums.** A JSON Schema may now give
+  an integer `minimum`, `maximum`, `exclusiveMinimum` and `exclusiveMaximum`, and a string `minLength`, `maxLength` and a
+  `pattern` (RE2 syntax, matched anywhere unless anchored), on every route that takes a schema and in tool arguments;
+  each was a 400 before. `GrammarFromStruct` bounds an `int8`/`int16`/`int32` and `uint8`/`uint16`/`uint32` field to
+  its range, so `json.Unmarshal` cannot overflow it. An object may declare 256 properties (was 64) and an enum list
+  1,024 values (was 64). A string held to a length or pattern is written as valid UTF-8 with the short escapes only, and
+  a pattern whose automaton passes 1,024 states is refused.
+- **`constrain`: `allOf`, `not`, and bounds on a `number`.** A JSON Schema may now use `allOf` (its branches, `$ref`s
+  included, are merged when the schema is compiled, and branches that contradict each other are refused with the reason),
+  `not` around a type, an `enum` or a `const`, and `minimum`, `maximum`, `exclusiveMinimum` and `exclusiveMaximum` on a
+  `number`, on every route that takes a schema; each was a 400 before. A bounded number is written as a plain decimal of
+  at most 15 digits. A `number` with `minimum: 0` beside a `maximum` was compiled with the maximum dropped; both now hold.
+  Tool arguments are held as before: these keywords are left to the tool there.
+- **`--chat-template` for `goinfer-serve` and `goinfer-chat`, a Jinja fallback, and no Hermes tools on LFM2.** By
+  default (`auto`) a checkpoint whose chat template no native renderer recognizes is now prompted through its own Jinja
+  template, with goinfer's Jinja engine, instead of falling back to raw completion; the banner says `[chat: jinja]`.
+  `--chat-template` (per served model: `chat-template=`) chooses instead: `native`, `jinja` (the checkpoint's own
+  template even where a native renderer matches, with `--thinking on`/`off` setting its `enable_thinking`), a family
+  name, `@FILE` for a Jinja template file, or `raw`; in Go, `chat.ResolveTemplate` does the same. LFM2 and LFM2.5, whose
+  templates have ChatML turns but write tool calls as `<|tool_call_start|>[pythonic calls]<|tool_call_end|>`, no longer
+  advertise tools: goinfer renders their turns and no longer prompts, parses or constrains a Hermes JSON call form the
+  model was not trained to write.
+- **`goinfer-chat --image` works on every vision family, and the new `goinfer-chat --audio` takes a WAV clip.**
+  `--image` was GLM-OCR only. It now takes any checkpoint directory goinfer-serve takes images for (Gemma 3, Gemma 4,
+  Qwen2.5-VL, Qwen3.5/3.6, Qwen3-VL, GLM-OCR, Pixtral, LFM2-VL). `--audio <file.wav>` answers about a clip on Gemma 4
+  E2B/E4B, Qwen3-ASR and Voxtral; with no `-p`, it transcribes. Both go through the same tower loader, prompt assembly
+  and generator as the server. GLM-OCR keeps its text-recognition default and `--schema` extraction. A model without the
+  tower is refused before it loads, with the families the flag takes. With no `-p`, another vision family is asked to
+  describe the image. Unless given, `--temp` defaults to 0 and `--max` to 2048 for both flags.
+- **`chat.CompileJinja`: any Hugging Face chat template, in pure Go.** A zero-dependency interpreter for the Jinja2 subset
+  chat templates use (`internal/chat/jinja`: whitespace control, `for`/`loop.*`, `if`, `set` and `namespace()`, macros,
+  slices, tests, `raise_exception`, `tojson`, `strftime_now`, and the string, list and dict methods templates call)
+  renders a checkpoint's own template to a `chat.Template`. It matches Hugging Face byte for byte on every committed chat
+  golden, the thinking goldens and the SmolLM3, Olmo 3, DeepSeek-V3 and GLM-4.5 templates. Only the vocabulary's control
+  tokens that the template itself writes become special segments, so a marker typed into a message, a system prompt or a
+  tool declaration stays text. A template's `raise_exception` refuses the conversation through `CheckTurns`
+  (`chat.ErrRefused`). Evaluation has step, depth and output limits.
+- **serve: a long conversation's next turn no longer waits on the reply cache.** Matching the turn against cached replies allocated a
+  buffer the size of the reply at every start it tried; on a 60K-token tool-calling conversation that grew to tens of seconds of
+  allocation and garbage collection before prefill began, with the GPU idle. The buffer now grows with the match.
+- **The memory check no longer doubles the price of an int4 model on an arm64 CPU.** A `--backend cpu` load keeps one copy of each
+  int4 matrix, but the check priced two, so on Apple Silicon and other arm64 machines it could refuse, or cap the context of, a
+  model that fits. It now prices the one copy. Loads for another backend are priced as before.
+- **serve: transcription no longer repeats earlier text, or invents it, where a clip goes quiet.** large-v3-turbo could write a line from the
+  loud part over and over in place of a speaker 30 dB or more under it, or over a fan. A window that quiet is now decoded without the earlier
+  text, and the quietest are dropped when they hold little sound or few words for it. A lone "Thank you." over breathing or a fan can remain.
+- **The CUDA startup self-test now reaches the fast prefill kernels.** Its longest prompt was 264 tokens, below the 512-token
+  floor from which CUDA's batched prefill runs its fused attention and tensor-core projections, so the self-test checked only
+  the exact kernels while a user's long prompts ran the fast ones. A fifth tiny checkpoint, a dense Llama with head dim 64, is
+  now probed over a 512-token prompt on every GPU backend, and a test holds the longest probe at the floor. On the CPU side it
+  adds about 0.1 s to the self-test's first load.
+- **A Qwen 4 reply that writes a tool call as JSON keeps the call, and a call quoted inside an argument is no longer run.** A
+  complete `<tool_call>` block holding `{"name": ..., "arguments": {...}}`, the ChatML form, is now read beside Qwen 4's own
+  XML form; before, it was dropped. A block now ends where its call does: a file being written that contained `<tool_call>`
+  text used to lose the write and give the quoted calls instead. Arguments that are not an object, and text after the JSON, give
+  no call.
+- **On Linux, a load is aborted for memory pressure only when the stall is sustained.** The load-time guard now judges
+  the kernel's pressure stall over the last 30 seconds since it armed, not 10, at the same thresholds. A trip now needs
+  3 seconds of full stall within 30 seconds after the guard armed. A burst of a second or two during the build no longer
+  aborts the load: the CUDA expert cache's pinned allocation for `gemma-4-26b-a4b` on an 8 GB card caused one with nothing
+  swapped. The swap trips are unchanged. This was the maintainer's decision of 2026-12-16.
+- **On Linux, memory pressure from before a load started no longer aborts it.** The load-time memory guard read the kernel's
+  10-second pressure average. That average still holds the stall from whatever ran just before the guard armed, such as
+  the page-cache pre-read of the model's own sidecar. So a load could be aborted at its first reading while nothing swapped:
+  measured on `gemma-4-26b-a4b` on an 8 GB CUDA card. The guard now counts only the stall accumulated since it armed, at
+  the same thresholds. The swap trips and the serving guard are unchanged. On CUDA, the MoE expert cache now fills its pinned copy by reading each expert
+  from the model's `.giw` file with `pread` rather than through its memory mapping. Load time did not change measurably.
+  These two changes were the maintainer's decision of 2026-12-16.
+- **CUDA turns the expert cache on for a mixture-of-experts model whose experts do not fit the GPU.** With
+  `--moe-cache-experts` left at its default, a CUDA load (including `--backend auto`) whose routed experts do not all fit
+  in free VRAM now keeps them in host memory and caches the hottest on the GPU, as Metal already did, and says so in one line;
+  before, it uploaded every expert until the driver ran out of memory, printed a goroutine stack and fell back to the CPU.
+  `fit`'s CUDA row prices the experts and reports the expert cache when the build will use it. With
+  `--moe-cache-experts=false`, or experts the cache cannot take, the load declines before any upload with a reason naming
+  what to change. An out-of-memory decline no longer prints a stack, and a `--stream-weights` load no longer attempts a
+  CUDA resident build. The default change was approved by the maintainer on 2026-12-16.
+- **Qwen 4 prompts are rendered by a port of the checkpoint's own chat encoder, `encoding_qwen4.py`.** A Qwen 4 checkpoint,
+  safetensors (`tiktoken.model`, detected by its `tokenizer_class`) or GGUF, now gets the reference's prompt and token ids:
+  the reasoning-effort system turn, `<think>` handling, tools and tool calls in Qwen's XML form, tool results reordered to
+  their calls, and every system or developer message as its own system turn where it stands (served requests included;
+  other families still merge leading system messages and turn a later one into a user turn). Tool-call arguments and tool
+  definitions are written as the reference writes them, numbers in Python's form and the client's function object kept
+  whole (an empty `description`, `strict`); text in a message that spells `<|fim_prefix|>` or another added token stays
+  text on the safetensors load, as `tiktoken` keeps it. Where the reference raises, goinfer answers 400: tool-call arguments that are
+  not a JSON object or a list of objects, and `reasoning_effort` `medium`, which Qwen 4 does not take. `reasoning_effort`
+  `xhigh` and `off` now reach the families that take them from `serve`, `goinfer-chat --reasoning-effort`, `/effort` and
+  `--batch`; on Inkling 2 an `xhigh` request now gets effort 0.99, where it used to be dropped and get the default 0.9.
+  New public API: `chat.Qwen4`, `chat.Meta.TokenizerClass`, `chat.Tool.Definition`, `chat.RequestEffort`,
+  `chat.ErrRefused`, and `Template.CheckTurns`, `CheckReasoningEffort` and `SystemTurnsInPlace`.
+- **The swap guard trips on memory pressure and disk swap activity, and reopens by itself.** It used to trip on the
+  server's compressed pages on macOS and on `VmSwap` under zram on Linux, both of which grow with no disk swap at all, and
+  a server that tripped answered 503 until it was restarted. Serving now refuses new requests on critical kernel pressure
+  (PSI on Linux), active disk swap I/O, a nearly full swap device that is still filling, or system swap growing 4 GB, and
+  reopens after 30 s with none of those. A macOS load aborts on the same signals; a Linux load on a box with disk swap
+  aborts when its own `VmSwap` grows 512 MB or PSI is critical. `GOINFER_SWAP_GUARD=N` sets the swap limit in MB. The
+  fit guard's macOS available memory no longer counts active app memory: it is reclaimable memory plus half of inactive
+  app memory, less 500 MiB. On Linux it honors cgroup v2 memory limits.
+- **Inkling 2 keeps its CPU KV cache in f16 by default.** With no `--kv` (or `--kv auto`), the `inkling2_loop` family's CPU cache
+  is now f16, as it already is for the other families whose CPU attention reads an f16 cache; `--kv f16` asks for it explicitly and
+  `--kv f32` restores the f32 cache. At the released Inkling-2-Mini configuration the cache holds 192 KiB a position instead of
+  384 KiB (0.75 GiB instead of 1.5 GiB at 4,096 positions). The f16 cache is exact against an f32 cache whose rows are rounded to f16
+  (0 differing bits, `TestKVF16_F1Exactness`); against an unrounded f32 cache the tiny test fixture's logits move by at most 0.006
+  with the same top token at 24 of 24 positions. It has not been fidelity-checked on a real Inkling 2 checkpoint: the tiny fixture
+  is the evidence. A maintainer decision of 2026-12-15: half the CPU cache, exact against the f16-rounded reference. CUDA, Metal and
+  WebGPU are unchanged.
+- **Command R7B keeps the CPU f16 KV cache under `--kv auto`; its fidelity check against an f32 cache parked rather than
+  passed.** On ten prompts at 3,900 tokens (int4) its mean KL is 1.087x the f32 cache's, inside the 1.05x to 1.10x band
+  where the default is kept, with hard flips and agreement passing; a maintainer decision of 2026-12-15 keeps f16 for its
+  halved cache, and `--kv f32` restores the f32 cache. Record: `docs/measurements/cpu-kv-f16-more-families-2026-12-12`.
+- **aikit is v2.2.4: int4 prompts on amd64 CPUs and Inkling 2's low-bit experts on CPU run faster.** The pin moves to
+  `github.com/townsendmerino/aikit/v2 v2.2.4` in every module that requires it. Outputs are bit-identical and nothing more
+  is allocated.
+  - **The int4 prompt tile takes eight rows at a time on amd64.** On AVX2 cores without AVX-512 VNNI, the int4 prompt
+    (prefill) matmul now runs eight activation rows per unpacked weight row, with its activation panel rounded up to a
+    multiple of eight rows. Timed kernel-only on layer 14's gate and down projections of a Qwen2.5 1.5B int4 checkpoint
+    (10 pairs a cell, M 32 and 512): 1.056× to 1.117× on gate and 1.075× to 1.242× on down on a Ryzen 9 5900XT at 1, 8
+    and 16 workers, and 1.011× to 1.045× on an Intel Core i5-8257U at its default 8 workers (1.045× to 1.100× at one
+    worker). No end-to-end time to first token was measured. Record: `docs/measurements/ks3d-amd64-tile8-2026-12-15`.
+  - **The native low-bit GGUF formats have AVX2 and NEON kernels.** `IQ2_S`, `IQ2_XXS`, `IQ2_XS`, `IQ1_S`, `NVFP4`,
+    `MXFP4` and `Q2_0` matmuls, and the `dotLanes8` they feed, replace the scalar path on amd64 (AVX2 + F16C) and arm64
+    (NEON). Kernel-only on the seven expert matrices of `Inkling-2-Mini-UD-Q2_K_XL.gguf`, one-row (decode) calls are
+    6.31× to 10.84× faster at one worker on a Ryzen 9 5900XT and 3.64× to 6.79× on an Apple M1 Pro; 32-row (prompt) calls
+    are 3.27× to 3.86× and 1.69× to 1.89×. Record: `docs/measurements/pt15-inkling2-lowbit-cpu-2026-12-15`. Whole-model, on
+    the Ryzen at `GOMAXPROCS=32`, CPU decode of that GGUF with `--native-experts` went from 1,634 ms a token at v0.27.0 to
+    220 ms in this release (about 7.4×, one model per process, the two releases timed in turn rather than interleaved),
+    now within 5% of the same model re-quantized with `--native-experts=false` (210 ms a token, unchanged). That compares
+    the two releases, not these kernels alone. No whole-model run was taken on the M1 Pro. Record:
+    `docs/measurements/pt8-inkling2-native-experts-cpu-2026-12-16`, results at commit `f70c19dbb`.
+- **Multi-turn agent sessions now retain reusable KV and recurrent prefix anchors across compactions and interior edits.**
+  Warm in-place continuations no longer drop planned KV8 message-boundary and keep snapshots (or first-time attention
+  snapshots after a short turn 1), a message-boundary anchor that coincides with the previous turn's keep point is
+  preserved instead of overwritten, end-of-prompt preamble snapshots within rollback slack are marked as preamble anchors,
+  and host-budget eviction drops non-preamble turn snapshots before evicting preamble anchors.
+- **CUDA fast prefill gains `Q4_K`/`Q5_K`/`Q6_K` tensor-core GEMMs and `hd=96` attention; the `q4k` lane takes them only
+  on `GOINFER_CUDA_FAST_PREFILL=q4k`.** Added `sm_75` `mma.sync.aligned.m8n8k16` tensor-core GEMMs (`gemm_g32_mma.cu`)
+  for per-32 activation quantization (`actG32`, the `q4k` lane) and an `hd=96` instantiation of `attn_fused.cu`
+  (`attn_fused_hd96`). With the knob unset (or `1`, `attn`, `gemm`) a `q4k` model's prefill stays on the exact kernels,
+  bit-identical to sequential decode, as before; the new `--fast-prefill-q4k` flag (chat and serve) or
+  `GOINFER_CUDA_FAST_PREFILL=q4k` opts it in above `fastPrefillFloor` (512 tokens), and `--exact-prefill` wins over both. The levers' fidelity evidence on this lane is one checkpoint and no registered gate. `hd=96` int4
+  models take `attn_fused_hd96` by default, like `hd=64`/`128`. On an RTX 2070 SUPER (8 GB, driver `620.70.06`),
+  `Phi-3-mini-4k-instruct-q4.gguf` (`q4k`, `hd=96`) prefill with the opt-in drops from 1,341 ms to 196.8 ms at 512
+  tokens (6.82x, 10/10 matched A B B A pairs faster) and from 37.33 s to 2.19 s at 3900 tokens (17.07x, 2/2 pairs
+  faster), with 7/7 prompt-final argmax agreement, min logits cosine 0.999754, and 101/160 (`K=512`, 5 prompts) / 59/64
+  (`K=3900`, 2 prompts) 32-token free-running greedy decode agreement against the exact path.
+- **CUDA prompt prefill runs the fast tensor-core kernels for `q4k` models by default.** A `q4k` model (per-32
+  activations) now prefills a prompt of 512 tokens or more on `attn_fused` and the `Q4_K`/`Q5_K`/`Q6_K` MMA GEMMs
+  (`gemm_g32_mma`), as other models already did, instead of the exact path. On an RTX 2070 SUPER,
+  `Phi-3-mini-4k-instruct` `q4` prefill measured 6.82x faster at 512 tokens (10/10 matched pairs faster) and 17.07x at
+  3,900 tokens, with no added prefill scratch. Its prompt logits are no longer bit-identical to sequential decode: the
+  fidelity gate (last-row logits cosine at least 0.999 and the same argmax against the exact path, on every prompt) passed
+  at every depth on Phi-3-mini, Qwen2.5-Coder-1.5B-Instruct and Qwen2.5-7B-Instruct (`Q4_K_M`, up to 16,352 tokens on the
+  Qwen models). It is on by the maintainer's decision (`docs/measurements/pf7-cuda-q4k-prefill-2026-12-14/README.md`,
+  `docs/measurements/pf7-q4k-fidelity-2026-12-14/README.md`). `--exact-prefill` or `GOINFER_CUDA_FAST_PREFILL=0` turns
+  it off, and `=attn` / `=gemm` select one lever for these models as for others. `--fast-prefill-q4k` and
+  `GOINFER_CUDA_FAST_PREFILL=q4k` are still accepted and now change nothing.
+- **CUDA prompt prefill runs the fused tensor-core attention at head dim 256 by default.** Models with 256-wide
+  attention heads and no attention softcap (a Gated-DeltaNet hybrid's attention layers included, whose GEMMs stay exact;
+  not the Gemma 4 E models) used the exact attention for every prefill pass; above the 512-token floor they now take
+  `attn_fused_hd256`, which carries Q and the softmax weights in two f16 halves each. On Qwen3.6-35B-A3B (RTX 2070
+  SUPER) a 2,048-token append at 24,576 tokens of context is 1.46x faster and an 8,192-token append onto 16,384 is 1.34x
+  faster. Its fidelity gate, scored against the text's own next tokens, read ambiguous (top-1 agreement −0.78 points,
+  mean negative log-likelihood +0.64%, neither resolved at 24 prompts), and it is on by the maintainer's decision;
+  `GOINFER_CUDA_FAST_PREFILL=0` or `=gemm`, or `serve --exact-prefill`, turns it off. An int8 KV cache keeps the exact
+  attention. `GOINFER_CUDA_FAST_PREFILL=hd256` is now the same as the default.
+- **CUDA's expert-major prompt prefill for Gemma-4 MoE models is up to 4× faster with bit-identical outputs.**
+  Gemma-4's parallel dense-and-MoE FFN prefill now batches the dense branch (using exact register-blocked GEMVs),
+  the pure-f32 router (`rmsnorm_nw_rows`, `gemv_f32_f32_rows`, `moe_route_rows`, and flat `scale_wgt_by_expert`), the
+  MoE input norm, and the Phase 4 post-norm/residual/scalar join across all rows of a chunk, while ordering expert
+  admission for cache locality, overlapping expert DMA with compute, and running grouped expert GEMVs
+  (`gemv_w4a8_moe_rows` + `glu_quant_rows`). Every logit is bit-identical to the per-row path, and peak live device
+  scratch is unchanged by reusing the pass's idle sandwich and FFN norm buffers. On Gemma-4-26B-A4B int4 on an RTX
+  2070 SUPER (8 GB, driver 620.70.06), cold prefill speeds up 3.975× at 512 tokens (~3.94 s → ~0.99 s, 10/10 pairs)
+  and 2.853× at 2048 tokens (~17.80 s → ~6.24 s, 10/10 pairs).
+- **An interrupted first load no longer leaves a model-sized temporary file behind.** Ctrl-C or SIGTERM while `chat` or
+  `serve` converts a `.gguf` into its `.giw` sidecar now stops the conversion and removes its temporary file, where before
+  the file stayed on disk until the same load ran again; a second Ctrl-C still exits at once. `cache prune-sidecars` lists
+  any such file left by a build that is no longer running, with its size. `fit -profile` now prices the load `fit`'s cpu
+  line prices (through the sidecar a `.gguf` builds first, and the direct build with `-direct-load`), so the two agree;
+  `fit -measure` without `-ctx` on the CPU loads at the context the load would take instead of being refused at the
+  model's whole window.
+- **`decoder.EnsureCachedGIW` and the `decoder.SidecarRefusal` alias are removed** (both Experimental). `decoder.Load` builds
+  a `.gguf`'s sidecar itself by default; a caller that wants the file without loading it calls `decoder.SidecarPathIfFresh`,
+  then `decoder.TranscodeGIW` to `decoder.SidecarPath` when it is not fresh. No behavior changed.
+- **CUDA's exact prompt attention is faster on models with six query heads a KV head.** The exact prompt attention that reads each
+  KV head once for the query heads sharing it now serves that grouping too, beside two, four and eight. Every output is
+  the same float as before. It applies where the other groupings already took these kernels: a causal layer with no
+  sliding window, past 12,160 keys on every model, and at every depth on a model the fused attention does not serve (a
+  head size other than 64 or 128, or a recurrent model such as Qwen3.8-27B). On those models a prompt under 12,160 keys
+  now allocates up to 64 MiB for the attention scores, and the load plan counts it.
+- **The Gated-DeltaNet recurrence runs faster when CUDA decodes, with the same output.** It reads its state through shared
+  memory, once a token instead of twice. Timed alone on an RTX 5060 Ti, the kernel is 4.0 to 7.1 times as fast at the state
+  shapes of Qwen3.5, 3.6 and 3.8, Qwen3-Next and Olmo Hybrid. Whole decode steps were timed on two models, at int4:
+  Qwen3.5-0.8B takes 2.84 ms instead of 3.32 (1.17 times as fast) and Qwen3.5-4B 8.51 ms instead of 9.09 (1.07 times).
+  A Gated-DeltaNet model whose key head dim is not a multiple of 4, or needs more than 48 KB of shared memory a block, no
+  longer runs on CUDA; no model named here is near either limit.
+- **`pull` says when the model it fetched would be refused here, and a safetensors directory is checked before its sidecar
+  is written.** When the default load of a fetched model would be refused on this machine before it writes its sidecar,
+  `pull` prints the refusal and `fit <path>` in place of a run command that would fail. A safetensors directory's load
+  now runs the same memory check from its `config.json` that a `.gguf`'s runs from its header, and a refusal there ends
+  the load instead of building the sidecar or falling back to the direct load (its expert working set is still priced
+  only after the build). A CPU mixture-of-experts model that does not fit is no longer told to retry with
+  `-stream-weights`, which does not help it. The sidecar build's log lines start `sidecar:`, not `stream-weights:`, and
+  `fit -h` lists its flags, with what `-ctx` plans when it is not given.
+- **A default load of a `.gguf` runs its checks before it writes its sidecar, and `fit` prices that load.** On darwin and
+  linux a `.gguf` loads through a sidecar `.giw` written beside it on first use. The checks that load makes (KV and
+  scratch against available memory, and a CPU MoE's predicted decode rate against the 2 tok/s floor) ran only once the
+  model-sized file was on disk; they now run first, on the `.gguf`'s header, so a load they refuse is refused before
+  anything is written, with the same refusal. Four loads can still be refused after the write: a GPU load that falls
+  back to the CPU, a safetensors directory, a load whose available memory falls during the build, and a CPU MoE
+  predicted just under the floor (the header's rate is an upper bound of the one computed on the built file, priced at
+  the width each quant stores). A CPU load whose mapped weights are larger than available memory prints
+  one warning with both figures before the build starts, then loads. The "transcoding" line states the projected size
+  of the file instead of "~model-size". The swap guard watches the sidecar build as it watches the load, at the same
+  thresholds, and a trip cancels the build and removes the partial file; `goinfer-chat` with a baked-in model prints
+  that the guard is not armed for that load. `--accept-slow` now builds the sidecar of a MoE under the floor: the
+  build's self-check used to make the refusal the flag waives. `fit`'s `cpu` line for a `.gguf` with no sidecar is the
+  load a default `--model` makes, read from the header without loading (it used to price the direct build, which could
+  refuse a model the default load takes, or admit one it refuses); the new `fit -direct-load` prices the direct build.
+  `fit`'s first line says when its context is its own default. An existing sidecar of a MoE under the floor is no
+  longer taken for one that does not load and rebuilt, and a sidecar built for a GPU backend is no longer held to the
+  CPU floor by its self-check. A swap-guard trip while a safetensors directory's sidecar is built
+  ends the load; it does not fall back to the direct load. No threshold or default changed.
+- **serve: transcription writes no text for silence.** Whisper invents speech on silent audio at a confident score, so neither
+  reference threshold skips it. A window whose audio holds no sound is now skipped before the encoder, and no segment is timed after
+  the clip's end. `TranscribeOptions.SkipSilence`; off by default, where transcription still follows transformers token for token.
+- **`POST /v1/audio/transcriptions` takes `prompt`.** The text goes before the clip's first window and then counts as earlier text, as transformers'
+  `prompt_ids` does with `prompt_condition_type="first-segment"`; it used to be refused with a 400.
+- **Whisper's encoder runs in float16 on the GPU's tensor cores under `--backend cuda`, when float16 holds the checkpoint's weights exactly.**
+  large-v3-turbo is published in it. The weights take half the memory, and the projections' and the attention's activations are rounded to float16.
+  Other checkpoints keep float32.
+- **Whisper's decoder keeps its weights in float16 on the GPU under `--backend cuda`, when float16 holds them exactly, and the log-mel features are
+  computed on every core.** The weights take half the memory. A token's own step gives float32's bits; the cross-attention keys and a long prompt are
+  computed from activations rounded to float16, so the logits can differ slightly.
+- **Whisper's decoder runs on the GPU under `--backend cuda`.** It was the CPU's, with only the encoder on the card. It stays on the CPU if the
+  weights, or the buffers of the largest request, do not fit when the model loads.
+- **Hunyuan-V1 Dense and Hunyuan-V1 MoE apply the rotary scaling their released configs set.** Every released
+  `hunyuan_v1_dense` and `hunyuan_v1_moe` config carries a `dynamic` rotary scaling with an `alpha` (1000; 100000 in the
+  Hunyuan-MT configs) that rescales the RoPE base to `rope_theta * alpha^(head_dim / (head_dim - 2))`. goinfer read the
+  object and ignored `alpha`, so a released safetensors checkpoint loaded without an error and answered wrongly from the
+  second token on, more so the longer the prompt. On `tencent/Hunyuan-0.5B-Instruct` in f32 on the CPU the logits now
+  match Hugging Face `transformers` at every position of a 172-token prompt (worst cosine 1.000000, 172 of 172 next
+  tokens; before the fix 0.329864 and 53 of 172), and Hunyuan-V1 Dense is validated on released weights. Hunyuan-V1 MoE
+  gets the same fix and is checked on its tiny checkpoint only. A GGUF written by llama.cpp carries the rescaled base in
+  `rope.freq_base` and loads as before.
+
 ## [v0.27.0] — 2026-12-12
 
 - **v0.27.0: 23 new model families, prompts read much faster on the CPU, large mixture-of-experts models on an 8 GB card and a

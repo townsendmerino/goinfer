@@ -1,0 +1,14 @@
+rev:      2675f6b7d4552ab06b6083ca1b8333a955d5f6ef (2675f6b7d4552ab06b6083ca1b8333a955d5f6ef)
+started:  2026-12-24 14:54:21 PST
+fixtures: fixtures from /Users/francistownsend-merino/tmcode/goinfer: 21 copied (103 MB, entries <= 64 MB), 3 cloned (5036 MB, larger), 0 linked (larger, could not clone), 1 symlinks kept as symlinks; worktree git status: 0 entries
+go:       go version go1.27.5 darwin/arm64
+gpu:      
+heavy:    on
+record(s) under /Users/francistownsend-merino/goinfer-logs/relgate-2026-12-24/gate-gpu/records: /Users/francistownsend-merino/goinfer-logs/relgate-2026-12-24/gate-gpu/records/metal-20261224T230413Z-2675f6b7.json 
+finished: 2026-12-24 15:04:13 PST rc=0
+git rev-parse HEAD:  2675f6b7d4552ab06b6083ca1b8333a955d5f6ef
+git status --short:  (clean)
+machine:  Apple M1 Pro, 16 GB, macOS 26.7.3
+toolchain: GOTOOLCHAIN=go1.27.5 (go.mod)
+load:     2.08 2.53 2.47 at launch
+launcher: rc=0

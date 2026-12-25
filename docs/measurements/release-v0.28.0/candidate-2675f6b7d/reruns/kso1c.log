@@ -1,0 +1,23 @@
+== 2026-12-24 22:17:26 PST load 1.19 1.41 2.98 memavail 58.6 GB disk-free-home 43G rerun kso1c start: test TestKSO1C_sidecarCarriesNative pkg ./backend/cuda/ tags 'cuda goinfer_testhooks' env: CGO_ENABLED=0 GOINFER_HEAVY_TESTS=1 GOINFER_ISOLATE_DEFER=1
+git rev-parse HEAD: 2675f6b7d4552ab06b6083ca1b8333a955d5f6ef
+git status --short: (clean)
+go version go1.27.5 linux/amd64; driver 620.70.06; card in use 542 MiB; compute apps: /usr/bin/kwin_wayland, 117 MiB;
+desktop sessions (loginctl): 8
+$ env CGO_ENABLED=0 GOINFER_HEAVY_TESTS=1 GOINFER_ISOLATE_DEFER=1 go test -count=1 -timeout 20m -tags 'cuda goinfer_testhooks' -run '^TestKSO1C_sidecarCarriesNative$' -v ./backend/cuda/
+=== RUN   TestKSO1C_sidecarCarriesNative
+cuda: prefill width 2048 rows (16 MiB of scratch; 6971 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (123 MiB of scratch; 6513 MiB free beyond the 173 MiB kept beside a pass); passes take up to 512 rows
+note: loading qwen2.5-coder-0.5b-instruct-q4_k_m.gguf directly at --quant q4k (its Q4_K tensors as stored, no sidecar .giw); --quant int4 builds and loads the int4 sidecar instead
+cuda: prefill width 2048 rows (123 MiB of scratch; 6513 MiB free beyond the 173 MiB kept beside a pass); passes take up to 512 rows
+    kso1c_resident_test.go:248: serve's load opened /home/francis/goinfer-bench/rel-v0.28.0-2675f6b7d/tmp/TestKSO1C_sidecarCarriesNative1031610208/001/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf; want the .k56 cuda sidecar, never /home/francis/goinfer-bench/rel-v0.28.0-2675f6b7d/tmp/TestKSO1C_sidecarCarriesNative1031610208/001/qwen2.5-coder-0.5b-instruct-q4_k_m.q4k.cuda.v19.giw
+sidecar-native qwen2.5-coder-0.5b-instruct-q4_k_m.gguf: 12 native weights, device weight bytes 463421952 both ways, 8 positions bit-identical, loaded qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+--- FAIL: TestKSO1C_sidecarCarriesNative (2.16s)
+FAIL
+ledger: 3 device(s) released in this run
+FAIL	github.com/townsendmerino/goinfer/backend/cuda	2.217s
+FAIL
+== 2026-12-24 22:17:29 PST load 1.17 1.40 2.97 memavail 58.5 GB disk-free-home 43G rerun kso1c end rc=1
+git rev-parse HEAD: 2675f6b7d4552ab06b6083ca1b8333a955d5f6ef
+git status --short: (clean)
+go version go1.27.5 linux/amd64; driver 620.70.06; card in use 542 MiB; compute apps: /usr/bin/kwin_wayland, 117 MiB;
+desktop sessions (loginctl): 8

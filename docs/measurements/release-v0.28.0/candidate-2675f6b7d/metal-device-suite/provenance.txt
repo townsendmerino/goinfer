@@ -1,0 +1,8 @@
+rev:      2675f6b7d4552ab06b6083ca1b8333a955d5f6ef (2675f6b7d4552ab06b6083ca1b8333a955d5f6ef)
+started:  2026-12-24 15:57:03 PST
+fixtures: fixtures from /Users/francistownsend-merino/tmcode/goinfer: 21 copied (103 MB, entries <= 64 MB), 3 cloned (5036 MB, larger), 0 linked (larger, could not clone), 1 symlinks kept as symlinks; worktree git status: 0 entries
+go:       go version go1.27.5 darwin/arm64
+machine:  Apple M1 Pro 26.7.3
+finished: 2026-12-24 16:21:31 PST rc=1
+git rev-parse HEAD:  2675f6b7d4552ab06b6083ca1b8333a955d5f6ef
+git status --short:  (clean)

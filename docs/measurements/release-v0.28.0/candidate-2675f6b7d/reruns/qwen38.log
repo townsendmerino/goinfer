@@ -1,0 +1,19 @@
+== 2026-12-24 22:17:30 PST load 1.17 1.40 2.97 memavail 58.5 GB disk-free-home 43G rerun qwen38 start: test TestQwen38Real_gate pkg ./decoder/ tags 'realckpt' env: GOINFER_HEAVY_TESTS=1 GOINFER_QWEN38=/home/francis/models/qwen3.8-27b
+git rev-parse HEAD: 2675f6b7d4552ab06b6083ca1b8333a955d5f6ef
+git status --short: (clean)
+go version go1.27.5 linux/amd64; driver 620.70.06; card in use 542 MiB; compute apps: /usr/bin/kwin_wayland, 117 MiB;
+desktop sessions (loginctl): 8
+$ env GOINFER_HEAVY_TESTS=1 GOINFER_QWEN38=/home/francis/models/qwen3.8-27b go test -count=1 -timeout 40m -tags 'realckpt' -run '^TestQwen38Real_gate$' -v ./decoder/
+=== RUN   TestQwen38Real_gate
+decoder: context capped at 206758 (model allows 262144) so that KV fits: weights 15.63 GiB + KV 25.24 GiB of budget 40.87 GiB — pass -ctx to choose, or -stream-weights to lift
+    qwen3_5_realckpt_test.go:196: chat template detected as "qwen4", want chatml
+    qwen3_5_realckpt_test.go:209: qwen3.8-27b int4: 96 tokens, distinct-trigram 0.790: "Here are three famous landmarks in Paris:\n\n1. **The Eiffel Tower**: An iconic wrought-iron lattice tower located on the Champ de Mars, it is one of the most recognizable structures in the world.\n2. **The Louvre Museum**: The world's largest art museum and a historic monument, housing an extensive collection of art and historical artifacts, including the *Mona Lisa*.\n3. **Notre-Dame Cathedral**: A masterpiece of French Gothic architecture"
+--- FAIL: TestQwen38Real_gate (519.50s)
+FAIL
+FAIL	github.com/townsendmerino/goinfer/decoder	520.725s
+FAIL
+== 2026-12-24 22:26:12 PST load 20.07 14.16 8.47 memavail 58.8 GB disk-free-home 43G rerun qwen38 end rc=1
+git rev-parse HEAD: 2675f6b7d4552ab06b6083ca1b8333a955d5f6ef
+git status --short: (clean)
+go version go1.27.5 linux/amd64; driver 620.70.06; card in use 542 MiB; compute apps: /usr/bin/kwin_wayland, 117 MiB;
+desktop sessions (loginctl): 7

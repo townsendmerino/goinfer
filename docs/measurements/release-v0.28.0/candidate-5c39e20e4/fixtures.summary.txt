@@ -1,0 +1,1 @@
+fixtures from /home/francis/mycode/goinfer: 218 copied (263 MB, entries <= 64 MB), 28 cloned (74615 MB, larger), 0 linked (larger, could not clone), 6 symlinks kept as symlinks; worktree git status: 0 entries

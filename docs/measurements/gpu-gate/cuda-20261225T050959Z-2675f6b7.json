@@ -1,0 +1,235 @@
+{
+ "schema": 1,
+ "backend": "cuda",
+ "commit": "2675f6b7d4552ab06b6083ca1b8333a955d5f6ef",
+ "date": "2026-12-25T05:09:59Z",
+ "host": "Linux x86_64",
+ "gpu": "NVIDIA GeForce RTX 2070 SUPER, 620.70.06, 8192 MiB",
+ "verdict": "FAIL",
+ "dirty": false,
+ "heavy_skipped": false,
+ "groups": {
+  "declared": 10,
+  "reported": 10,
+  "pass": 12,
+  "skip": 1,
+  "fail": 4,
+  "ran": 9
+ },
+ "trees": {
+  "backend/cuda": "b16757657232df9ddb95d3fa411fad9e2c1fbfb7",
+  "backend/metal": "c37f7e2323cea410ec075234b6823d80433d478a",
+  "backend/webgpu": "615ec9bdd2325691a468ececaf744d1cddf27e81",
+  "decoder": "8c4b140e2975efaafed99f37cd02e290988dcd31"
+ },
+ "heavy_processes": [
+  {
+   "group": "gemma4-26b",
+   "tests": 17,
+   "wall_s": 506,
+   "samples": 1012,
+   "vmhwm_mb": 58586,
+   "vmswap_peak_mb": 603
+  },
+  {
+   "group": "qwen3.6-35b",
+   "tests": 12,
+   "wall_s": 518,
+   "samples": 1033,
+   "vmhwm_mb": 37046
+  },
+  {
+   "group": "qwen4-35b",
+   "tests": 1,
+   "wall_s": 319,
+   "samples": 637,
+   "vmhwm_mb": 37132
+  },
+  {
+   "group": "gpt-oss-20b",
+   "tests": 1,
+   "wall_s": 37,
+   "samples": 67,
+   "vmhwm_mb": 36547
+  },
+  {
+   "group": "qwen1.5-moe",
+   "tests": 1,
+   "wall_s": 2,
+   "samples": 0
+  },
+  {
+   "group": "deepseek-v2-lite",
+   "tests": 1,
+   "wall_s": 2,
+   "samples": 0
+  },
+  {
+   "group": "qwen3.5-9b",
+   "tests": 4,
+   "wall_s": 3,
+   "samples": 0
+  },
+  {
+   "group": "flint",
+   "tests": 1,
+   "wall_s": 3,
+   "samples": 0
+  },
+  {
+   "group": "7b-8b",
+   "tests": 30,
+   "wall_s": 512,
+   "samples": 1017,
+   "vmhwm_mb": 18570
+  },
+  {
+   "group": "nemotron-h",
+   "tests": 2,
+   "wall_s": 203,
+   "samples": 405,
+   "vmhwm_mb": 29153
+  },
+  {
+   "group": "mellum2.1",
+   "tests": 1,
+   "wall_s": 53,
+   "samples": 105,
+   "vmhwm_mb": 12865
+  },
+  {
+   "group": "gemma4-e4b",
+   "tests": 4,
+   "wall_s": 186,
+   "samples": 372,
+   "vmhwm_mb": 11276
+  },
+  {
+   "group": "gemma3-4b",
+   "tests": 20,
+   "wall_s": 489,
+   "samples": 978,
+   "vmhwm_mb": 35368,
+   "vmswap_peak_mb": 194
+  },
+  {
+   "group": "qwen3-4b",
+   "tests": 29,
+   "wall_s": 452,
+   "samples": 902,
+   "vmhwm_mb": 17380
+  },
+  {
+   "group": "qwen3-vl-2b",
+   "tests": 6,
+   "wall_s": 696,
+   "samples": 1391,
+   "vmhwm_mb": 11016
+  },
+  {
+   "group": "qwen25vl-3b",
+   "tests": 6,
+   "wall_s": 95,
+   "samples": 190,
+   "vmhwm_mb": 16656
+  },
+  {
+   "group": "glm-ocr",
+   "tests": 6,
+   "wall_s": 325,
+   "samples": 650,
+   "vmhwm_mb": 5448
+  },
+  {
+   "group": "gemma2-2b",
+   "tests": 1,
+   "wall_s": 41,
+   "samples": 81,
+   "vmhwm_mb": 2462
+  },
+  {
+   "group": "gemma4-e2b",
+   "tests": 3,
+   "wall_s": 145,
+   "samples": 289,
+   "vmhwm_mb": 11417
+  },
+  {
+   "group": "whisper",
+   "tests": 1,
+   "wall_s": 24,
+   "samples": 47,
+   "vmhwm_mb": 5756
+  },
+  {
+   "group": "kv10",
+   "tests": 1,
+   "wall_s": 51,
+   "samples": 102,
+   "vmhwm_mb": 3795,
+   "readings": [
+    "KV10 depth 3900: min cosine 0.992860, argmax agrees on 15 of 16 rows (13 of 13 with a margin of 0.5+), mean KL 1.303e-02 nats (control 1.303e-02), NaN/Inf false: DEGRADES; 7 s",
+    "KV10 depth 65536: min cosine 0.988369, argmax agrees on 16 of 16 rows (13 of 13 with a margin of 0.5+), mean KL 8.593e-03 nats (control 1.303e-02), NaN/Inf false: FAILS; 43 s"
+   ],
+   "notices": [
+    "KV10 depth 3900 moved from the frozen text's recorded reading: min cosine 0.992860 (recorded 0.993464), mean KL 1.303e-02 (recorded 1.491e-02): a code change (docs/measurements/kv10-2026-11/README.md, \"Reading on the frozen text\")",
+    "KV10 depth 65536 moved from the frozen text's recorded reading: min cosine 0.988369 (recorded 0.985323), mean KL 8.593e-03 (recorded 1.241e-02): a code change (docs/measurements/kv10-2026-11/README.md, \"Reading on the frozen text\")"
+   ]
+  },
+  {
+   "group": "small",
+   "tests": 109,
+   "wall_s": 2539,
+   "samples": 5077,
+   "vmhwm_mb": 21410,
+   "vmswap_peak_mb": 10
+  },
+  {
+   "group": "kernels",
+   "tests": 116,
+   "wall_s": 101,
+   "samples": 202,
+   "vmhwm_mb": 43707,
+   "vmswap_peak_mb": 738
+  }
+ ],
+ "expect": [
+  "cleangpu",
+  "seam",
+  "suite",
+  "parity",
+  "heavy",
+  "graphsforced",
+  "cgofree",
+  "ptx",
+  "webgpu",
+  "repo"
+ ],
+ "emitted": [
+  "cgofree",
+  "cleangpu",
+  "graphsforced",
+  "heavy",
+  "parity",
+  "ptx",
+  "repo",
+  "seam",
+  "suite",
+  "webgpu"
+ ],
+ "notes": [
+  "heavy tier partition: 3 test(s) fit no group; add a heavyFamilies row (cmd/gate/heavy_groups.go)",
+  "heavy group qwen1.5-moe: all 1 test(s) skipped",
+  "heavy group deepseek-v2-lite: all 1 test(s) skipped",
+  "heavy group qwen3.5-9b: all 4 test(s) skipped",
+  "heavy group flint: all 1 test(s) skipped",
+  "main-tier split mismatch: missing [TestQwenASR_cudaLayersMatchTheCPU TestAudioTurn_realLogits TestGGUFPagesDroppedAfterResidentUpload], in two processes []",
+  "heavy tier skipped 80 test(s) — see the 2c census for which",
+  "graphs are FORCED in 2d (GOINFER_CUDA_GRAPHS_UNSAFE): this proves the capture/replay CODE, not that graphs are admitted in production — admitGraphs still declines here (DEFAULT compute mode, no MPS).",
+  "SKIPPED: 28 darwin-only CI hygiene step(s) — wrong platform for this host"
+ ],
+ "notices": [
+  "KV10 depth 3900 moved from the frozen text's recorded reading: min cosine 0.992860 (recorded 0.993464), mean KL 1.303e-02 (recorded 1.491e-02): a code change (docs/measurements/kv10-2026-11/README.md, \"Reading on the frozen text\")",
+  "KV10 depth 65536 moved from the frozen text's recorded reading: min cosine 0.988369 (recorded 0.985323), mean KL 8.593e-03 (recorded 1.241e-02): a code change (docs/measurements/kv10-2026-11/README.md, \"Reading on the frozen text\")"
+ ]
+}

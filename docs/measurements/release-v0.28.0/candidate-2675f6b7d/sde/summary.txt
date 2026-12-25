@@ -1,0 +1,14 @@
+SDE goldens 2026-12-24T21:18:34-08:00; decoder bin /home/francis/goinfer-bench/rel-v0.28.0-2675f6b7d/logs/sde/bin/decoder-sde-2675f6b7d.test; linalg bin /home/francis/goinfer-bench/rel-v0.28.0-2675f6b7d/logs/sde/bin/linalg-sde-v2.4.0.test; run=Golden|Parity|Int4|Int8|W4A8|Quant skip=LongPrompt|^TestParityManifest_(coreClosed|loadersClosed)$
+hsw linalg: pass=223 skip=16 fail=0 timeout=0
+hsw decoder: pass=179 skip=31 fail=1 timeout=0
+    --- FAIL: TestMixtral_forwardParity (0.01s)
+hsw exit codes: linalg=0 decoder=1
+icx linalg: pass=206 skip=33 fail=0 timeout=0
+icx decoder: pass=178 skip=32 fail=1 timeout=0
+    --- FAIL: TestMixtral_forwardParity (0.01s)
+icx exit codes: linalg=0 decoder=1
+spr linalg: pass=206 skip=33 fail=0 timeout=0
+spr decoder: pass=178 skip=32 fail=1 timeout=0
+    --- FAIL: TestMixtral_forwardParity (0.01s)
+spr exit codes: linalg=0 decoder=1
+overall: UNEXPECTED FAILURE, TIMEOUT, OR MISSING LOG: read the per-CPU logs

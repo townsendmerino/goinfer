@@ -1,0 +1,9 @@
+/sys/kernel/mm/transparent_hugepage/enabled:[always] madvise never
+/sys/kernel/mm/transparent_hugepage/defrag:always defer [defer+madvise] madvise never
+/sys/kernel/mm/transparent_hugepage/khugepaged/defrag:1
+MemAvailable:   61700188 kB
+AnonHugePages:    270336 kB
+HugePages_Total:       0
+HugePages_Free:        0
+HugePages_Rsvd:        0
+HugePages_Surp:        0

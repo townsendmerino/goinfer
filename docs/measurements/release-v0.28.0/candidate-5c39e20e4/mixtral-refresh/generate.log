@@ -1,0 +1,6 @@
+$ cd decoder && GOWORK=off go generate -x -run 'refforward.*mixtral-tiny ' ./ (at 5c39e20e4c1d55c2a9f5be4d9448ded55269667b, 2026-12-25 07:46:14 PST)
+go run github.com/townsendmerino/refforward/cmd/refforward@v0.6.0 decode -ckpt ../testdata/mixtral-tiny -inputs ../testdata/mixtral_forward_inputs.json -out ../testdata/mixtral_forward_golden.json -emit argmax=argmax,vocab_size=vocab_size,stats=stats,top_k=top_k,sample=sample -ids-field ids -top-k 32 -full-out ../testdata/mixtral_forward_full.json
+go: downloading github.com/townsendmerino/refforward v0.6.0
+step 1 of 1  seq=6  0.00s
+wrote ../testdata/mixtral_forward_golden.json and ../testdata/mixtral_forward_full.json  argmax=322
+rc=0

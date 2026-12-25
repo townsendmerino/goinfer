@@ -1,0 +1,18 @@
+== 2026-12-24 18:38:10 PST load 16.15 16.09 13.62 memavail 58.9 GB disk-free-home 43G GPU gate start; desktop sessions 8
+git rev-parse HEAD: 2675f6b7d4552ab06b6083ca1b8333a955d5f6ef
+git status --short: (clean)
+go version go1.27.5 linux/amd64; driver 620.70.06; card in use 542 MiB; compute apps: /usr/bin/kwin_wayland, 117 MiB;
+desktop sessions (loginctl): 8
+== 2026-12-24 21:10:03 PST load 3.71 3.36 5.90 memavail 58.8 GB disk-free-home 43G GPU gate end rc=1
+git rev-parse HEAD: 2675f6b7d4552ab06b6083ca1b8333a955d5f6ef
+git status --short: (clean)
+go version go1.27.5 linux/amd64; driver 620.70.06; card in use 542 MiB; compute apps: /usr/bin/kwin_wayland, 117 MiB;
+desktop sessions (loginctl): 7
+rev:      2675f6b7d4552ab06b6083ca1b8333a955d5f6ef (2675f6b7d4552ab06b6083ca1b8333a955d5f6ef)
+started:  2026-12-24 18:38:18 PST
+fixtures: fixtures from /home/francis/goinfer-bench/rel-v0.28.0-2675f6b7d/wt: 218 copied (263 MB, entries <= 64 MB), 28 cloned (74959 MB, larger), 0 linked (larger, could not clone), 6 symlinks kept as symlinks; worktree git status: 0 entries
+go:       go version go1.27.5 linux/amd64
+gpu:      NVIDIA GeForce RTX 2070 SUPER, 620.70.06, 542 MiB
+heavy:    on
+record(s) under /home/francis/goinfer-bench/rel-v0.28.0-2675f6b7d/logs/gate-gpu/records: /home/francis/goinfer-bench/rel-v0.28.0-2675f6b7d/logs/gate-gpu/records/cuda-20261225T050959Z-2675f6b7.json 
+finished: 2026-12-24 21:09:59 PST rc=1
