@@ -1,0 +1,43 @@
+... metal-device-suite: 60s elapsed, 187 tests finished, last: TestAttention_ShippedKernelShapes
+... metal-device-suite: 120s elapsed, 535 tests finished, last: TestKSC1_gemvTiming
+... metal-device-suite: 180s elapsed, 586 tests finished, last: TestKSO1_speed
+--- FAIL: github.com/townsendmerino/goinfer/backend/metal.TestKV2_recordedClassIsTheClassThatRan
+... metal-device-suite: 240s elapsed, 669 tests finished, last: TestKVDeliveredBytes_Metal
+... metal-device-suite: 300s elapsed, 704 tests finished, last: TestKVPages_chainEndsAtTheLastTokenTaken
+... metal-device-suite: 360s elapsed, 705 tests finished, last: TestKVPages_windowGroup
+... metal-device-suite: 420s elapsed, 705 tests finished, last: TestKVPages_windowGroup
+... metal-device-suite: 480s elapsed, 706 tests finished, last: TestKVWindow_retentionIsBitIdentical
+... metal-device-suite: 540s elapsed, 706 tests finished, last: TestKVWindow_retentionIsBitIdentical
+... metal-device-suite: 600s elapsed, 706 tests finished, last: TestKVWindow_retentionIsBitIdentical
+... metal-device-suite: 660s elapsed, 706 tests finished, last: TestKVWindow_retentionIsBitIdentical
+... metal-device-suite: 720s elapsed, 706 tests finished, last: TestKVWindow_retentionIsBitIdentical
+... metal-device-suite: 780s elapsed, 706 tests finished, last: TestKVWindow_retentionIsBitIdentical
+... metal-device-suite: 840s elapsed, 706 tests finished, last: TestKVWindow_retentionIsBitIdentical
+... metal-device-suite: 900s elapsed, 706 tests finished, last: TestKVWindow_retentionIsBitIdentical
+... metal-device-suite: 960s elapsed, 707 tests finished, last: TestKVWindow_retention9000
+... metal-device-suite: 1020s elapsed, 898 tests finished, last: TestKVPages_uploadKVThroughTheTable
+--- FAIL: github.com/townsendmerino/goinfer/backend/metal.TestOptionPathMetal_prefillChunk/chunk_8
+--- FAIL: github.com/townsendmerino/goinfer/backend/metal.TestOptionPathMetal_prefillChunk/chunk_16
+--- FAIL: github.com/townsendmerino/goinfer/backend/metal.TestOptionPathMetal_prefillChunk/chunk_32
+--- FAIL: github.com/townsendmerino/goinfer/backend/metal.TestOptionPathMetal_prefillChunk
+... metal-device-suite: 1080s elapsed, 1243 tests finished, last: TestQ4KStep_plantIsRed
+... metal-device-suite: 1140s elapsed, 1448 tests finished, last: TestFFNWalk_plantsGoRed
+... metal-device-suite: 1200s elapsed, 1464 tests finished, last: TestMultiSeqWalk_plantsGoRed
+--- FAIL: github.com/townsendmerino/goinfer/backend/metal.TestPrefillDispatch_sequencesHoldTheGolden
+... metal-device-suite: 1260s elapsed, 1713 tests finished, last: TestAttnFABlk96_tableAndWindowPlantsGoRed/edge_without_the_table
+... metal-device-suite: 1320s elapsed, 1751 tests finished, last: TestPrefillGemmW4
+... metal-device-suite: 1380s elapsed, 1840 tests finished, last: TestMLAKernels_rope
+... metal-device-suite: 1440s elapsed, 1911 tests finished, last: TestProfileKernels
+finished in 1467s
+metal-device-suite: 1648 passed, 6 failed, 0 device skips, 297 other skips, 1 failed package(s)
+FAILED TESTS (6):
+  github.com/townsendmerino/goinfer/backend/metal.TestKV2_recordedClassIsTheClassThatRan
+  github.com/townsendmerino/goinfer/backend/metal.TestOptionPathMetal_prefillChunk
+  github.com/townsendmerino/goinfer/backend/metal.TestOptionPathMetal_prefillChunk/chunk_16
+  github.com/townsendmerino/goinfer/backend/metal.TestOptionPathMetal_prefillChunk/chunk_32
+  github.com/townsendmerino/goinfer/backend/metal.TestOptionPathMetal_prefillChunk/chunk_8
+  github.com/townsendmerino/goinfer/backend/metal.TestPrefillDispatch_sequencesHoldTheGolden
+FAILED PACKAGES (1):
+  github.com/townsendmerino/goinfer/backend/metal
+VERDICT: RED
+exit status 1

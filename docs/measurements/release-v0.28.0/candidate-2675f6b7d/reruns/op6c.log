@@ -1,0 +1,90 @@
+== 2026-12-24 22:12:20 PST load 1.09 1.86 3.71 memavail 58.7 GB disk-free-home 43G rerun op6c start: test TestOP6C_q4kPassBitIdentity pkg ./backend/cuda/ tags 'cuda goinfer_testhooks' env: CGO_ENABLED=0 GOINFER_HEAVY_TESTS=1 GOINFER_ISOLATE_DEFER=1
+git rev-parse HEAD: 2675f6b7d4552ab06b6083ca1b8333a955d5f6ef
+git status --short: (clean)
+go version go1.27.5 linux/amd64; driver 620.70.06; card in use 542 MiB; compute apps: /usr/bin/kwin_wayland, 117 MiB;
+desktop sessions (loginctl): 7
+$ env CGO_ENABLED=0 GOINFER_HEAVY_TESTS=1 GOINFER_ISOLATE_DEFER=1 go test -count=1 -timeout 30m -tags 'cuda goinfer_testhooks' -run '^TestOP6C_q4kPassBitIdentity$' -v ./backend/cuda/
+=== RUN   TestOP6C_q4kPassBitIdentity
+phi3: this file does not declare the 2,047-token sliding window its model was trained with; using 2,047, as the released config does
+cuda: prefill width 2048 rows (16 MiB of scratch; 6971 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (290 MiB of scratch; 3205 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[op6c gate2] K=128 prompt 1/3: sequential arm (elapsed 0s)
+[op6c gate2] K=128 prompt 1/3: batched arm (elapsed 1s)
+OP6C_IDENTITY model=Phi-3-mini-4k-instruct-q4.gguf K=128 prompt=0 steps=17 differing_steps_so_far=0
+[op6c gate2] K=128 prompt 2/3: sequential arm (elapsed 1s)
+[op6c gate2] K=128 prompt 2/3: batched arm (elapsed 2s)
+OP6C_IDENTITY model=Phi-3-mini-4k-instruct-q4.gguf K=128 prompt=1 steps=17 differing_steps_so_far=0
+[op6c gate2] K=128 prompt 3/3: sequential arm (elapsed 2s)
+[op6c gate2] K=128 prompt 3/3: batched arm (elapsed 3s)
+OP6C_IDENTITY model=Phi-3-mini-4k-instruct-q4.gguf K=128 prompt=2 steps=17 differing_steps_so_far=0
+[op6c gate2] K=3900 prompt 1/3: sequential arm (elapsed 4s)
+[op6c gate2] K=3900 prompt 1/3: batched arm (elapsed 42s)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 0 step 0: logit 0 sequential 5.7958136, batched 5.868374 (argmax 29897 vs 29897)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 0 step 1: logit 0 sequential 7.9926767, batched 8.041002 (argmax 13 vs 13)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 0 step 2: logit 0 sequential 6.692383, batched 6.7008147 (argmax 13 vs 13)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 0 step 3: logit 0 sequential 7.11948, batched 7.103155 (argmax 5634 vs 5634)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 0 step 4: logit 0 sequential 5.557234, batched 5.5703416 (argmax 13 vs 13)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 0 step 5: logit 0 sequential 5.976305, batched 5.9794946 (argmax 2277 vs 2277)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 0 step 6: logit 0 sequential 5.982519, batched 6.0376425 (argmax 16683 vs 16683)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 0 step 7: logit 0 sequential 3.7461116, batched 3.7981365 (argmax 29906 vs 29906)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 0 step 8: logit 0 sequential 3.482008, batched 3.5970254 (argmax 813 vs 813)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 0 step 9: logit 0 sequential 7.728721, batched 7.769316 (argmax 11019 vs 11019)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 0 step 10: logit 0 sequential 5.9000826, batched 5.962722 (argmax 13 vs 13)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 0 step 11: logit 0 sequential 5.2403345, batched 5.213496 (argmax 13 vs 13)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 0 step 12: logit 0 sequential 6.519904, batched 6.4846287 (argmax 2277 vs 2277)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 0 step 13: logit 0 sequential 4.8154564, batched 4.871187 (argmax 29937 vs 29937)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 0 step 14: logit 0 sequential 7.37467, batched 7.36984 (argmax 315 vs 315)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 0 step 15: logit 0 sequential 4.4868593, batched 4.533497 (argmax 29899 vs 29899)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 0 step 16: logit 0 sequential 4.229438, batched 4.198145 (argmax 29900 vs 29900)
+OP6C_IDENTITY model=Phi-3-mini-4k-instruct-q4.gguf K=3900 prompt=0 steps=17 differing_steps_so_far=17
+[op6c gate2] K=3900 prompt 2/3: sequential arm (elapsed 44s)
+[op6c gate2] K=3900 prompt 2/3: batched arm (elapsed 1m23s)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 1 step 0: logit 0 sequential 6.1052623, batched 6.0975304 (argmax 263 vs 263)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 1 step 1: logit 0 sequential 4.162077, batched 4.118065 (argmax 2323 vs 2323)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 1 step 2: logit 0 sequential 4.659252, batched 4.6601963 (argmax 13 vs 13)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 1 step 3: logit 0 sequential 3.4908185, batched 3.4724736 (argmax 17514 vs 17514)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 1 step 4: logit 0 sequential 4.0573506, batched 4.0592203 (argmax 421 vs 421)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 1 step 5: logit 0 sequential 5.441986, batched 5.5089364 (argmax 3195 vs 3195)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 1 step 6: logit 0 sequential 3.001576, batched 2.9511209 (argmax 29889 vs 29889)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 1 step 7: logit 0 sequential 6.798074, batched 6.782493 (argmax 3757 vs 3757)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 1 step 8: logit 0 sequential 2.8553052, batched 2.8324797 (argmax 1264 vs 1264)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 1 step 9: logit 0 sequential 2.6698356, batched 2.6411057 (argmax 2792 vs 2792)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 1 step 10: logit 0 sequential 2.6212697, batched 2.620446 (argmax 1412 vs 1412)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 1 step 11: logit 0 sequential 8.263165, batched 8.298561 (argmax 13 vs 13)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 1 step 12: logit 0 sequential 6.865981, batched 6.7756176 (argmax 13 vs 13)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 1 step 13: logit 0 sequential 5.7844925, batched 5.8054495 (argmax 1068 vs 1068)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 1 step 14: logit 0 sequential 5.005273, batched 5.007273 (argmax 1576 vs 1576)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 1 step 15: logit 0 sequential 5.996706, batched 6.0222993 (argmax 2329 vs 2329)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 1 step 16: logit 0 sequential 6.106585, batched 6.045035 (argmax 338 vs 338)
+OP6C_IDENTITY model=Phi-3-mini-4k-instruct-q4.gguf K=3900 prompt=1 steps=17 differing_steps_so_far=34
+[op6c gate2] K=3900 prompt 3/3: sequential arm (elapsed 1m25s)
+[op6c gate2] K=3900 prompt 3/3: batched arm (elapsed 2m4s)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 2 step 0: logit 0 sequential 7.2169724, batched 7.1991215 (argmax 13 vs 13)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 2 step 1: logit 0 sequential 4.9384327, batched 4.95592 (argmax 29989 vs 29989)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 2 step 2: logit 0 sequential 7.6400805, batched 7.605966 (argmax 3579 vs 3579)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 2 step 3: logit 0 sequential 5.8673253, batched 5.8883686 (argmax 1745 vs 1745)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 2 step 4: logit 0 sequential 3.4814005, batched 3.5326972 (argmax 7584 vs 7584)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 2 step 5: logit 0 sequential 7.751341, batched 7.768553 (argmax 29892 vs 29892)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 2 step 6: logit 0 sequential 7.3121367, batched 7.3055363 (argmax 443 vs 443)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 2 step 7: logit 0 sequential 4.6873627, batched 4.6854978 (argmax 1004 vs 1004)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 2 step 8: logit 0 sequential 5.737862, batched 5.78755 (argmax 294 vs 294)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 2 step 9: logit 0 sequential 6.132753, batched 6.1911616 (argmax 2955 vs 2955)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 2 step 10: logit 0 sequential 6.003373, batched 5.9946356 (argmax 1068 vs 1068)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 2 step 11: logit 0 sequential 8.243998, batched 8.231286 (argmax 891 vs 891)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 2 step 12: logit 0 sequential 8.928362, batched 8.9730835 (argmax 3579 vs 3579)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 2 step 13: logit 0 sequential 6.4191885, batched 6.4127836 (argmax 29940 vs 29940)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 2 step 14: logit 0 sequential 4.7779794, batched 4.7605886 (argmax 1164 vs 1164)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 2 step 15: logit 0 sequential 7.154052, batched 7.1346755 (argmax 29899 vs 29899)
+    actgroup_phi3_resident_test.go:935: K=3900 prompt 2 step 16: logit 0 sequential 8.032484, batched 8.009864 (argmax 29933 vs 29933)
+OP6C_IDENTITY model=Phi-3-mini-4k-instruct-q4.gguf K=3900 prompt=2 steps=17 differing_steps_so_far=51
+    actgroup_phi3_resident_test.go:941: OP6C gate 2: 3270528 logits compared over 3 prompts x [128 3900] depths x 17 rows; 51 rows differ (elapsed 2m6s)
+--- FAIL: TestOP6C_q4kPassBitIdentity (129.34s)
+FAIL
+ledger: 2 device(s) released in this run
+FAIL	github.com/townsendmerino/goinfer/backend/cuda	129.386s
+FAIL
+== 2026-12-24 22:14:30 PST load 1.06 1.60 3.37 memavail 58.6 GB disk-free-home 43G rerun op6c end rc=1
+git rev-parse HEAD: 2675f6b7d4552ab06b6083ca1b8333a955d5f6ef
+git status --short: (clean)
+go version go1.27.5 linux/amd64; driver 620.70.06; card in use 542 MiB; compute apps: /usr/bin/kwin_wayland, 117 MiB;
+desktop sessions (loginctl): 7

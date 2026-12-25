@@ -1,0 +1,10 @@
+rev:      5c39e20e4c1d55c2a9f5be4d9448ded55269667b
+base:     v0.27.0
+started:  2026-12-25 07:46:02 PST
+go:       go version go1.27.5 darwin/arm64 (GOTOOLCHAIN=go1.27.5, go.mod's toolchain line; the workspace's own go line is 1.27.2)
+machine:  Apple M1 Pro, 16 GB, macOS 26.7.3
+fixtures: fixtures from /Users/francistownsend-merino/tmcode/goinfer: 21 copied (103 MB, entries <= 64 MB), 3 cloned (5036 MB, larger), 0 linked (larger, could not clone), 1 symlinks kept as symlinks; worktree git status: 0 entries
+load:     1.58 1.53 1.41
+git rev-parse HEAD:  5c39e20e4c1d55c2a9f5be4d9448ded55269667b
+git status --short:  (clean)  (after the fixtures; before them: (clean))
+finished: 2026-12-25 08:37:43 PST rc=1

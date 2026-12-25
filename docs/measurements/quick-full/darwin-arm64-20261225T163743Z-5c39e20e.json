@@ -1,0 +1,25 @@
+{
+ "schema": 1,
+ "os": "darwin",
+ "arch": "arm64",
+ "commit": "5c39e20e4c1d55c2a9f5be4d9448ded55269667b",
+ "date": "2026-12-25T16:37:43Z",
+ "verdict": "FAIL",
+ "dirty": false,
+ "full": true,
+ "pass": 5541,
+ "skip": 713,
+ "fail": 3,
+ "cells": 186,
+ "ran": 179,
+ "cached": 0,
+ "not_run": [
+  "backend/cuda",
+  "backend/cuda/internal/fitdecide",
+  "backend/cuda/internal/gpudev",
+  "backend/cuda/internal/launchgeom",
+  "backend/cuda/internal/towers",
+  "backend/cuda/internal/wpack",
+  "backend/cuda/kernels"
+ ]
+}

@@ -1,0 +1,55 @@
+=== TestKV2_recordedClassIsTheClassThatRan 2026-12-24 16:21:34 PST
+=== RUN   TestKV2_recordedClassIsTheClassThatRan
+metal: recurrent checkpoint: 0.0 MiB (6 buffers)
+metal: recurrent checkpoint: 0.0 MiB (6 buffers)
+    kv2_classes_test.go:119: row 0 recorded "fast", want "exact"
+--- FAIL: TestKV2_recordedClassIsTheClassThatRan (1.08s)
+FAIL
+ledger: 6 device(s) released in this run
+FAIL	github.com/townsendmerino/goinfer/backend/metal	1.706s
+FAIL
+rc=1
+=== TestOptionPathMetal_prefillChunk 2026-12-24 16:21:37 PST
+=== RUN   TestOptionPathMetal_prefillChunk
+=== RUN   TestOptionPathMetal_prefillChunk/chunk_8
+    optiongrid_metal_test.go:419: the resident does not report its 32-token kernel floor (caps {ContextCap:4096 HasFastPrefill:false FastPrefillFloor:0 HasKernelFloor:true KernelFloor:16 TailMinRows:0 Quant:int8int8 ContextNote:the default BatchGreedyDraw:true PrefillAppliesAdapter:true})
+=== RUN   TestOptionPathMetal_prefillChunk/chunk_16
+    optiongrid_metal_test.go:419: the resident does not report its 32-token kernel floor (caps {ContextCap:4096 HasFastPrefill:false FastPrefillFloor:0 HasKernelFloor:true KernelFloor:16 TailMinRows:0 Quant:int8int8 ContextNote:the default BatchGreedyDraw:true PrefillAppliesAdapter:true})
+=== RUN   TestOptionPathMetal_prefillChunk/chunk_32
+    optiongrid_metal_test.go:419: the resident does not report its 32-token kernel floor (caps {ContextCap:4096 HasFastPrefill:false FastPrefillFloor:0 HasKernelFloor:true KernelFloor:16 TailMinRows:0 Quant:int8int8 ContextNote:the default BatchGreedyDraw:true PrefillAppliesAdapter:true})
+--- FAIL: TestOptionPathMetal_prefillChunk (0.83s)
+    --- FAIL: TestOptionPathMetal_prefillChunk/chunk_8 (0.79s)
+    --- FAIL: TestOptionPathMetal_prefillChunk/chunk_16 (0.02s)
+    --- FAIL: TestOptionPathMetal_prefillChunk/chunk_32 (0.02s)
+FAIL
+ledger: 8 device(s) released in this run
+FAIL	github.com/townsendmerino/goinfer/backend/metal	1.305s
+FAIL
+rc=1
+=== TestPrefillDispatch_sequencesHoldTheGolden 2026-12-24 16:21:39 PST
+          was: testdata/seed-oss-tiny int4/ssm default-floor begin=3 commit=3 dispatch=87 wait=3 sha=6b2a58300bcc218a
+          now: testdata/seed-oss-tiny int4/ssm default-floor alloc=31 begin=1 commit=1 dispatch=24 free=31 wait=1 pf.=23 sha=070bc50d836131d2
+        changed: testdata/seed-oss-tiny int8int8 default-floor
+          was: testdata/seed-oss-tiny int8int8 default-floor begin=3 commit=3 dispatch=69 wait=3 sha=fbbe186cfae5619d
+          now: testdata/seed-oss-tiny int8int8 default-floor alloc=31 begin=1 commit=1 dispatch=24 free=31 wait=1 pf.=15 sha=6fa56d0eaa6810b8
+        changed: testdata/smollm3-tiny int4 default-floor
+          was: testdata/smollm3-tiny int4 default-floor begin=3 commit=3 dispatch=171 wait=3 sha=f36130fde1a94c45
+          now: testdata/smollm3-tiny int4 default-floor alloc=31 begin=1 commit=1 dispatch=46 free=31 wait=1 pf.=45 sha=374a84f34dcb4a02
+        changed: testdata/smollm3-tiny int4/kv-f16 default-floor
+          was: testdata/smollm3-tiny int4/kv-f16 default-floor begin=3 commit=3 dispatch=171 wait=3 sha=f36130fde1a94c45
+          now: testdata/smollm3-tiny int4/kv-f16 default-floor alloc=31 begin=1 commit=1 dispatch=46 free=31 wait=1 pf.=45 sha=374a84f34dcb4a02
+        changed: testdata/smollm3-tiny int4/kv-i8 default-floor
+          was: testdata/smollm3-tiny int4/kv-i8 default-floor begin=3 commit=3 dispatch=171 wait=3 sha=f36130fde1a94c45
+          now: testdata/smollm3-tiny int4/kv-i8 default-floor alloc=31 begin=1 commit=1 dispatch=46 free=31 wait=1 pf.=45 sha=374a84f34dcb4a02
+        changed: testdata/smollm3-tiny int4/ssm default-floor
+          was: testdata/smollm3-tiny int4/ssm default-floor begin=3 commit=3 dispatch=171 wait=3 sha=f36130fde1a94c45
+          now: testdata/smollm3-tiny int4/ssm default-floor alloc=31 begin=1 commit=1 dispatch=46 free=31 wait=1 pf.=45 sha=374a84f34dcb4a02
+        changed: testdata/smollm3-tiny int8int8 default-floor
+          was: testdata/smollm3-tiny int8int8 default-floor begin=3 commit=3 dispatch=135 wait=3 sha=7f0d2bcf772ec01a
+          now: testdata/smollm3-tiny int8int8 default-floor alloc=31 begin=1 commit=1 dispatch=46 free=31 wait=1 pf.=29 sha=158e94e677004915
+--- FAIL: TestPrefillDispatch_sequencesHoldTheGolden (37.93s)
+FAIL
+ledger: 511 device(s) released in this run
+FAIL	github.com/townsendmerino/goinfer/backend/metal	38.398s
+FAIL
+rc=1
