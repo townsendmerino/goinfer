@@ -10,6 +10,15 @@
       "value": "PASS"
     },
     {
+      "commit": "2675f6b7d",
+      "date": "2026-12-25",
+      "gate": "TestBailingHybridReal_gate",
+      "note": "v0.28.0 parity sweep at 2675f6b7d on linux-amd64 (record parity-20261225T023809Z-2675f6b7.json): bailing-hybrid-real pass",
+      "promoted_by": "Francis",
+      "source_sha256": "8fd3b4a5e48a39c4",
+      "value": "PASS"
+    },
+    {
       "commit": "b7726cd",
       "date": "2026-09-13",
       "gate": "TestBailingHybrid_forwardParity",
