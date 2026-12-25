@@ -1,4 +1,6 @@
-- **All 71 registered model families are now validated against released weights (`71/71` validated, zero experimental).**
+- **68 of the 72 model families are now checked against a reference on released weights, and none is listed as experimental.**
+  Of the other four, Kimi K2 runs through DeepSeek-V3's code, and Muse Glimmer, Nanbeige and SenseNova Loop match a reference
+  on tiny random checkpoints only. Thirteen of the 68 are checked on a slice of the released model's layers.
   Added full-model `full-forward-oracle` parity gates on released checkpoints for `gpt_bigcode`
   (`bigcode/gpt_bigcode-santacoder`), `qwen` (`Qwen/Qwen-1_8B`), `llama-nsa` (`zen-E/NSA-1B`), and `helium`
   (`kyutai/helium-1-preview-2b`), each matching `refforward` float64 at `cosine=1.000000` and 8/8 greedy continuation
