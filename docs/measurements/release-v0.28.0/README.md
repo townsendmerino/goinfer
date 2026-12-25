@@ -59,7 +59,7 @@ row passed here.
 - **`TestOptionPathMetal_prefillChunk` (chunk 8, 16 and 32):** `optiongrid_metal_test.go` fails with "the resident does not
   report its 32-token kernel floor (caps {... KernelFloor:16 ...})". The test requires `KernelFloor == 32`; the int8int8
   resident now reports 16.
-- **`TestKV2_recordedClassIsTheClassThatRan`:** `kv2_classes_test.go:119`: row 0 recorded "fast", want "exact". Its
+- **`TestKV2_recordedClassIsTheClassThatRan`:** row 0 recorded "fast", want "exact". Its
   30-token prompt was written to sit under a 32-token floor; under a floor of 16 it takes the batched pass.
 - **`TestPrefillDispatch_sequencesHoldTheGolden`:** 60 lines differ from `testdata/metal_prefill_dispatch.arm64.txt.gz`.
   The changed entries are int8int8 default-floor rows, for example `smollm3-tiny int8int8 default-floor` from
