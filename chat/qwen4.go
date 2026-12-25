@@ -77,13 +77,24 @@ func (q qwen4Encoding) SystemTurnsInPlace() bool { return true }
 
 // isQwen4Meta recognizes Qwen 4 on both load paths:
 //   - Safetensors (tiktoken.model): tokenizer_config.json declares tokenizer_class "Qwen4Tokenizer".
-//   - GGUF / compat Jinja: chat_template contains ChatML markers and Qwen 4's reasoning-effort header, whose effort is
-//     a variable. Qwen3.8's template has the same words with the effort spelled out ("... set to xhigh. Please think")
-//     and is plain ChatML, so the phrase alone does not identify Qwen 4.
+//   - GGUF / compat Jinja: chat_template contains ChatML markers and Qwen 4's reasoning-effort header, and is not
+//     Qwen3.8's.
+//
+// The header is matched by its words, never by the Jinja around them: a repack that changes quotes, operators or
+// variable names must stay Qwen 4.
 func isQwen4Meta(meta Meta) bool {
 	if meta.TokenizerClass == "Qwen4Tokenizer" {
 		return true
 	}
 	return strings.Contains(meta.ChatTemplate, "<|im_start|>") &&
-		strings.Contains(meta.ChatTemplate, "'Reasoning effort is set to ' + effort")
+		strings.Contains(meta.ChatTemplate, "Reasoning effort is set to ") &&
+		!hasQwen38EffortSentence(meta.ChatTemplate)
+}
+
+// hasQwen38EffortSentence reports whether a chat template writes one of Qwen3.8's fixed effort instructions. Qwen3.8 is
+// plain ChatML and shares Qwen 4's header words. The instruction text is part of the match because Qwen 4's header ends
+// at the effort: a Qwen 4 template that spells its efforts out still does not match.
+func hasQwen38EffortSentence(tmpl string) bool {
+	return strings.Contains(tmpl, "Reasoning effort is set to xhigh. Please think carefully") ||
+		strings.Contains(tmpl, "Reasoning effort is set to low. Keep your thinking brief")
 }
