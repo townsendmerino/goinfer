@@ -114,7 +114,7 @@ Each red below was read from the per-test JSON logs and run once more alone, in 
 - **`TestPrefillLaunch_sequencesHoldTheGolden` (`backend/cuda`; red in the deferred tests and in the GPU gate's resident-parity
   group): a stale golden.** The failure text: "the prefill launch sequences differ from
   testdata/cuda_prefill_launch.amd64.txt.gz in 77 line(s)". It also says "36 call(s) launch a pipeline that is no Pipeline field
-  of cudaResident, so the golden cannot name it". Every changed line is `testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf`:
+  of cudaResident, so the golden cannot name it". Every changed line is the tiny Inkling 2 GGUF fixture (inkling2-loop-tiny, not committed):
   where the golden reads "Inkling 2 visits run sequentially", this build reads "Inkling 2 batches text prompts only" or runs a
   batched pass. `9fac6ec9e` (IS11, 2026-12-23, "CUDA batched prefill and recurrent KV checkpointing for Inkling 2") changed
   that behavior. The golden last changed at `2a30c93cc` (2026-12-22), before it. CI has no GPU, so the test does not run there.
@@ -126,7 +126,7 @@ Each red below was read from the per-test JSON logs and run once more alone, in 
   three CPUs): a stale gitignored fixture on this machine, not the product.** The failure text: "full cosine = 0.13662306,
   want ≥ 0.99990000". On the same run the argmax (322), the sampled logits and the top-k logits all match the committed golden
   (largest difference 0.00000).
-  - The cosine is taken against `testdata/mixtral_forward_full.json`, which is gitignored. The copy the fixture script placed
+  - The cosine is taken against a full-logits dump, mixtral_forward_full.json, which is a local file and not committed. The copy the fixture script placed
     from this machine's main checkout dates from 2026-06-17.
   - The tracked `testdata/mixtral-tiny` checkpoint and its golden were re-pinned at `b9453ffa4` (PT5d, 2026-12-15:
     `num_key_value_heads` 8 → 2), so the old full-logits dump describes a different model.
