@@ -1,21 +1,24 @@
-# v0.28.0: the release gate's records at the candidate `5c39e20e4`
+# v0.28.0: the release gate's records at the candidate `56a31680b`
 
 The records and logs for `RELEASING.md` step 8, Pre-flight step 10 and the §C1 parity sweep for v0.28.0. The candidate is
-`5c39e20e4`, the head of `main` on 2026-12-25; the previous tag is `v0.27.0`. Nothing is tagged. Logs are in
-`candidate-2675f6b7d/` and `candidate-5c39e20e4/`, named by the commit each run was made at.
+`56a31680b`, the head of `main` on 2026-12-25; the previous tag is `v0.27.0`. Nothing is tagged. Logs are in
+`candidate-2675f6b7d/`, `candidate-5c39e20e4/` and `candidate-56a31680b/`, named by the commit each run was made at.
 
-**Two commits, one set of records.** The gates first ran at `2675f6b7d`. The parity sweep there found Qwen3.8 detected as
-Qwen 4, and #2105 fixed it. `5c39e20e4` differs from `2675f6b7d` in `chat/` and one changelog entry. The GPU gates cover
-`decoder/` and the three backends, which did not change, so their records carry over. The deferred tests and the parity
-sweep were run again. The records they replace are in `candidate-2675f6b7d/records/`, out of the folders the gate reads.
-An earlier candidate, `2322abd8d`, has no record here; `docs/releases/v0.28.0-checklist.md` § 5 says why neither was tagged.
+**Three commits, one set of records.** The gates first ran at `2675f6b7d`. The parity sweep there found Qwen3.8 detected as
+Qwen 4, and #2105 fixed it: `5c39e20e4` differs in `chat/` and one changelog entry. The GPU gates cover `decoder/` and the
+three backends, which did not change, so their records carry over. The deferred tests and the parity sweep were run again.
+Then #2106 confirmed a pending gate and #2107 fixed an intermittent test: `56a31680b` differs from `5c39e20e4` in
+`cmd/gate/parity.go`, `testdata/gate_ledger.json` and one test file. The parity record covers none of those and carries over.
+The deferred tests were run once more. Superseded records are in each commit's `records/`, out of the folders the gate reads.
+An earlier candidate, `2322abd8d`, has no record here; `docs/releases/v0.28.0-checklist.md` § 5 says why none of the three was
+tagged.
 
 | row | machine | made at | result | record |
 |---|---|---|---|---|
 | Metal GPU gate | Apple M1 Pro | `2675f6b7d` | **PASS**: 10 pass, 2 skip, 0 fail | `docs/measurements/gpu-gate/metal-20261224T230413Z-2675f6b7.json` |
-| darwin deferred tests (`gate quick -full`) | Apple M1 Pro | `5c39e20e4` | **FAIL**, three reds, all accepted: 5,541 pass, 713 skip | `docs/measurements/quick-full/darwin-arm64-20261225T163743Z-5c39e20e.json` |
+| darwin deferred tests (`gate quick -full`) | Apple M1 Pro | `56a31680b` | TO COME | TO COME |
 | CUDA GPU gate | amd64 Linux, RTX 2070 SUPER | `2675f6b7d` | **FAIL**: 12 pass, 1 skip, 4 failed verdicts, all accepted | `docs/measurements/gpu-gate/cuda-20261225T050959Z-2675f6b7.json` |
-| linux deferred tests (`gate quick -full`) | amd64 Linux, RTX 2070 SUPER | the merge of #2106 | TO COME | TO COME |
+| linux deferred tests (`gate quick -full`) | amd64 Linux, RTX 2070 SUPER | `56a31680b` | TO COME | TO COME |
 | §C1 parity sweep | amd64 Linux, RTX 2070 SUPER | `5c39e20e4` | **BLOCKERS**: 101 required gates, 5 blockers, all accepted: 4 checkpoints absent, 1 load refused for memory; 0 required gates failed; 2 coverage gaps | `docs/measurements/parity-sweep/parity-20261225T192746Z-5c39e20e.json` |
 | the CPU suites under Intel SDE (not a gate row) | amd64 Linux | `2675f6b7d` | one failure on each emulated CPU, a stale fixture file | none |
 | the CUDA towers with the heavy tests on (not a gate row) | RTX 2070 SUPER | `2675f6b7d` | `ok`: 86 pass, 2 skip, 0 fail | none |
@@ -36,7 +39,7 @@ records for this release.
 | row | at (PST) | result | record | log |
 |---|---|---|---|---|
 | Metal GPU gate (`go run ./cmd/gate gpu`, the heavy tier on) | 14:54:21 to 15:04:13 | **PASS**: 9 groups declared and reported; 10 pass, 2 skip, 0 fail; clean tree, heavy tier run | `docs/measurements/gpu-gate/metal-20261224T230413Z-2675f6b7.json` | `gate-gpu-metal.log`, `gate-gpu-metal.provenance.txt` |
-| darwin deferred tests (`go run ./cmd/gate quick -full -base v0.27.0`), at `5c39e20e4`, 2026-12-25 | 07:46:02 to 08:37:43 | **RED**: 5,541 pass, 713 skip, **3 fail**; lint 23 of 23; goldens 71 passed, 21 skipped; clean tree | `docs/measurements/quick-full/darwin-arm64-20261225T163743Z-5c39e20e.json` | `candidate-5c39e20e4/`: `gate-quick-full.log`, `gate-quick-full.provenance.txt`, `cells/test_backend_metal.log.gz` |
+| darwin deferred tests (`go run ./cmd/gate quick -full -base v0.27.0`), at `5c39e20e4`, 2026-12-25 | 07:46:02 to 08:37:43 | **RED**: 5,541 pass, 713 skip, **3 fail**; lint 23 of 23; goldens 71 passed, 21 skipped; clean tree | `candidate-5c39e20e4/records/darwin-arm64-20261225T163743Z-5c39e20e.json` | `candidate-5c39e20e4/`: `gate-quick-full.log`, `gate-quick-full.provenance.txt`, `cells/test_backend_metal.log.gz` |
 | *superseded:* darwin deferred tests at `2675f6b7d`, 2026-12-24 | 15:04:21 to 15:56:55 | **RED**: 5,539 pass, 713 skip, **3 fail**; lint 23 of 23; goldens 71 passed, 21 skipped; clean tree | `candidate-2675f6b7d/records/darwin-arm64-20261224T235654Z-2675f6b7.json` | `gate-quick-full.log`, `gate-quick-full.provenance.txt`, `cells/test_backend_metal.log.gz` |
 | Metal device suite (evidence, not a gate row) | 15:57:03 to 16:21:31 | **RED**: 1,648 pass, 6 fail (the same three tests, counting subtests), 0 device skips, 297 other skips | none | `metal-device-suite/verdict.log`, `metal-device-suite/provenance.txt` |
 | the three failing tests alone, once each | 16:21:34 to 16:22:17 | all three fail again, with the same text | none | `rerun-metal-reds.log` (launcher: `rerun-metal-reds.sh`) |
