@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -183,6 +184,36 @@ func TestQwen4Chat_detect(t *testing.T) {
 			want: "qwen4",
 		},
 		{
+			name: "qwen4_double_quotes",
+			meta: Meta{ChatTemplate: `{{- "<|im_start|>system\n" + "Reasoning effort is set to " + effort + "." -}}`},
+			want: "qwen4",
+		},
+		{
+			name: "qwen4_tilde_other_variable",
+			meta: Meta{ChatTemplate: `{{- '<|im_start|>system\n' ~ 'Reasoning effort is set to '~reasoning_effort~'.' -}}`},
+			want: "qwen4",
+		},
+		{
+			name: "qwen4_inline_expression",
+			meta: Meta{ChatTemplate: "<|im_start|>system\nReasoning effort is set to {{ effort }}.<|im_end|>"},
+			want: "qwen4",
+		},
+		{
+			name: "qwen4_efforts_spelled_out",
+			meta: Meta{ChatTemplate: "<|im_start|>system\n{% if e == 'low' %}Reasoning effort is set to low.{% else %}Reasoning effort is set to xhigh.{% endif %}<|im_end|>"},
+			want: "qwen4",
+		},
+		{
+			name: "qwen38_xhigh_sentence",
+			meta: Meta{ChatTemplate: `{% set r = "Reasoning effort is set to xhigh. Please think carefully through the task." %}{{ "<|im_start|>system\n" ~ r }}`},
+			want: "chatml",
+		},
+		{
+			name: "qwen38_low_sentence",
+			meta: Meta{ChatTemplate: `{% set r = 'Reasoning effort is set to low. Keep your thinking brief and focused.' %}{{ '<|im_start|>system\n' + r }}`},
+			want: "chatml",
+		},
+		{
 			name: "tokenizer_class_only",
 			meta: Meta{TokenizerClass: "Qwen4Tokenizer"},
 			want: "qwen4",
@@ -211,6 +242,97 @@ func TestQwen4Chat_detect(t *testing.T) {
 				t.Errorf("Detect().Name() = %q, want %q", tm.Name(), c.want)
 			}
 		})
+	}
+}
+
+// TestQwen4Chat_detectReleasedTemplates separates released templates that both write "Reasoning effort is set to":
+// Qwen3.8-27B's is ChatML and Qwen4-35B-A3B's is Qwen 4. The fixtures are the checkpoints' own files, line endings
+// normalized to LF: Qwen/Qwen3.8-27B's chat_template.jinja, the template inside Unsloth's Qwen3.8-27B
+// UD-Q4_K_M GGUF, and Qwen/Qwen4-35B-A3B's tokenizer-compat/chat_template.jinja.
+func TestQwen4Chat_detectReleasedTemplates(t *testing.T) {
+	for _, c := range []struct {
+		file, want     string
+		mediumRefused  bool
+		systemsInPlace bool
+	}{
+		{file: "qwen38_27b_template.jinja", want: "chatml"},
+		{file: "qwen38_27b_gguf_template.jinja", want: "chatml"},
+		{file: "qwen4_35b_a3b_template.jinja", want: "qwen4", mediumRefused: true, systemsInPlace: true},
+	} {
+		t.Run(c.file, func(t *testing.T) {
+			raw, err := os.ReadFile(filepath.Join("testdata", c.file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(raw), "Reasoning effort is set to ") {
+				t.Fatal("the fixture no longer carries the phrase the two families share")
+			}
+			tm, err := Detect(Meta{ChatTemplate: string(raw)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tm.Name() != c.want {
+				t.Fatalf("Detect().Name() = %q, want %q", tm.Name(), c.want)
+			}
+			if err := tm.CheckReasoningEffort("medium"); (err != nil) != c.mediumRefused {
+				t.Errorf("CheckReasoningEffort(medium) = %v, want refused %v", err, c.mediumRefused)
+			}
+			if got := tm.SystemTurnsInPlace(); got != c.systemsInPlace {
+				t.Errorf("SystemTurnsInPlace() = %v, want %v", got, c.systemsInPlace)
+			}
+		})
+	}
+}
+
+// TestQwen38Chat_rendersChatML holds Qwen3.8's prompts, for both released templates, to testdata/qwen38_chatml_golden.json:
+// the ChatML text goinfer v0.27.0 wrote, by thinking mode. No reasoning effort changes it.
+func TestQwen38Chat_rendersChatML(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "qwen38_chatml_golden.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var golden map[string]struct {
+		Render           string `json:"render"`
+		RenderTools      string `json:"render_tools"`
+		ThinkingPossible bool   `json:"thinking_possible"`
+	}
+	if err := json.Unmarshal(raw, &golden); err != nil {
+		t.Fatal(err)
+	}
+	tools := []Tool{{Name: "w", Description: "d", Parameters: json.RawMessage(`{"type":"object","properties":{"a":{"type":"string"}}}`)}}
+	turns := []Turn{
+		{Role: "user", Content: "u"},
+		{Role: "assistant", Content: "a", Reasoning: "r"},
+		{Role: "system", Content: "late"},
+		{Role: "user", Content: "v"},
+	}
+	for _, file := range []string{"qwen38_27b_template.jinja", "qwen38_27b_gguf_template.jinja"} {
+		src, err := os.ReadFile(filepath.Join("testdata", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		tm, err := Detect(Meta{ChatTemplate: string(src)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, mode := range []ThinkMode{ThinkTemplate, ThinkOn, ThinkOff} {
+			want, ok := golden[mode.String()]
+			if !ok {
+				t.Fatalf("no golden for thinking mode %v", mode)
+			}
+			for _, effort := range []string{"", "low", "medium", "high", "xhigh", "off"} {
+				x := tm.WithReasoningEffort(effort).WithThinking(mode)
+				if got := x.Render("s", turns); got != want.Render {
+					t.Errorf("%s effort %q thinking %v: Render\n got %q\nwant %q", file, effort, mode, got, want.Render)
+				}
+				if got := x.RenderTools("s", turns, tools); got != want.RenderTools {
+					t.Errorf("%s effort %q thinking %v: RenderTools\n got %q\nwant %q", file, effort, mode, got, want.RenderTools)
+				}
+				if got := x.ThinkingPossible(); got != want.ThinkingPossible {
+					t.Errorf("%s effort %q thinking %v: ThinkingPossible = %v", file, effort, mode, got)
+				}
+			}
+		}
 	}
 }
 
