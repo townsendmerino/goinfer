@@ -74,7 +74,7 @@ jobs:
             --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label org.opencontainers.image.version="$VERSION" \
             --label org.opencontainers.image.revision="$(git rev-parse HEAD)" \
-            --label org.opencontainers.image.licenses=MIT .
+            --label org.opencontainers.image.licenses=Apache-2.0 .
       - name: it is the right architecture and version, and it serves
         run: |
           set -euo pipefail

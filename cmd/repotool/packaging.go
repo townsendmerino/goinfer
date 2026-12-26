@@ -151,7 +151,7 @@ class Goinfer < Formula
   desc "{{.Desc}}"
   homepage "{{.Repo}}"
   version "{{.Version}}"
-  license "MIT"
+  license "Apache-2.0"
 {{define "platform"}}      url "{{url (print "goinfer-serve-" .)}}"
       sha256 "{{sha256 (print "goinfer-serve-" .)}}"
 
@@ -226,7 +226,7 @@ Publisher: townsendmerino
 PublisherUrl: https://github.com/townsendmerino
 PackageName: goinfer
 PackageUrl: {{.Repo}}
-License: MIT
+License: Apache-2.0
 LicenseUrl: {{.Repo}}/blob/{{.Tag}}/LICENSE
 ShortDescription: "{{.Desc}}"
 Moniker: goinfer

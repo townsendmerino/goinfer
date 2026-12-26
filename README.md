@@ -600,4 +600,4 @@ signed off 2026-08-18).
 
 ## License
 
-MIT — see [LICENSE](LICENSE). To report a vulnerability, see [SECURITY.md](SECURITY.md).
+Apache-2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE). To report a vulnerability, see [SECURITY.md](SECURITY.md).
