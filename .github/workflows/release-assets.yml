@@ -284,7 +284,9 @@ jobs:
           # actually happened (cold run finding #2): the README grew a command name that the
           # release does not ship, and 21 assets contained no binary matching it. A fixed list
           # cannot notice that, because the thing that changed was the README.
-          named=$(grep -ohE '\bgoinfer-[a-z]+' README.md | sort -u)
+          # A `-v goinfer-<name>:` in a `docker run` line is a Docker volume, not a binary: v0.28.0's README names the
+          # volume goinfer-models, and this step failed the tag's run asking for a goinfer-models asset.
+          named=$(sed -E 's/-v goinfer-[a-z]+://g' README.md | grep -ohE '\bgoinfer-[a-z]+' | sort -u)
           echo "binaries the README names: $(echo $named)"
           for b in $named; do
             if ! ls dist/ | grep -q "^${b}-"; then
