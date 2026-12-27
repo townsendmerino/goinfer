@@ -1,6 +1,7 @@
 package carriedids
 
 import (
+	"encoding/json"
 	"slices"
 	"testing"
 
@@ -123,5 +124,68 @@ func TestAlignedStrictVsReplySpan(t *testing.T) {
 	crossTurnStart := []piece{{special: false, text: "<|im_start|>assistant\n<tool_call>ab"}}
 	if pl.alignedReply(0, turnStart, turnEnd, crossTurnStart) {
 		t.Errorf("alignedReply accepted ordinary tokens covering turn-boundary <|im_start|> before turnStart")
+	}
+}
+
+func TestReplyCache_formattedToolCallAndOffsets(t *testing.T) {
+	tk, tm := loadTiny(t)
+	fm := NewFormat(tm)
+	tools := []chat.Tool{{Name: "write", Parameters: json.RawMessage(`{"type":"object"}`)}}
+
+	turn1 := []chat.Turn{{Role: "user", Content: "hi"}}
+	p1, _, err := EncodePrompt(tk, tm, "", turn1, tools, nil, noFallback)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Model generates prose + "\n\n<tool_call>" + spaced JSON with unescaped <, >, & inside the string.
+	genText := "Hello\n\n<tool_call>\n{\"name\": \"write\", \"arguments\": {\"code\": \"a < b && c > d\"}}\n</tool_call>"
+	genIDs, err := tk.EncodeSegments([]chat.Segment{{Text: genText, Special: false}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cache := NewReplyCache(8)
+	cache.RecordFormatted(tk, fm, "ns1", p1, genIDs)
+	if cache.Empty() {
+		t.Fatal("RecordFormatted did not cache a tool-call reply")
+	}
+
+	// Client echoes compacted, HTML-escaped JSON (as Go's json.Marshal produces on json.RawMessage).
+	turn2 := []chat.Turn{
+		{Role: "user", Content: "hi"},
+		{
+			Role:    "assistant",
+			Content: "Hello",
+			ToolCalls: []chat.ToolCall{{
+				Name:      "write",
+				Arguments: json.RawMessage(`{"code":"a \u003c b \u0026\u0026 c \u003e d"}`),
+			}},
+		},
+		{Role: "tool", ToolName: "write", Content: "ok"},
+	}
+	enc, err := EncodePromptCached(tk, tm, "", turn2, tools, nil, "ns1", cache, noFallback)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slot1 := slices.Concat(p1, genIDs)
+	if len(enc.IDs) < len(slot1) || !slices.Equal(enc.IDs[:len(slot1)], slot1) {
+		t.Fatalf("EncodePromptCached did not preserve p1 + genIDs across prose newline + HTML escapes")
+	}
+
+	// TokenOffsets must map every token monotonically within [0, len(renderedText)].
+	spans, text, err := enc.TokenOffsets(tk, tm, "", turn2, tools)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(spans) != len(enc.IDs) {
+		t.Fatalf("TokenOffsets returned %d spans for %d tokens", len(spans), len(enc.IDs))
+	}
+	prev := 0
+	for i, sp := range spans {
+		if sp[0] < prev || sp[1] < sp[0] || sp[1] > len(text) {
+			t.Fatalf("span[%d] = %v out of monotonic range [prev=%d, len=%d]", i, sp, prev, len(text))
+		}
+		prev = sp[0]
 	}
 }

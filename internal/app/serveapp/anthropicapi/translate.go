@@ -1,6 +1,7 @@
 package anthropicapi
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -468,17 +469,21 @@ func TextBlock(text string) map[string]any {
 	return map[string]any{"type": "text", "text": text}
 }
 
-// ToolUseBlock formats a parsed chat.ToolCall as an Anthropic tool_use content block.
+// ToolUseBlock formats a parsed chat.ToolCall as an Anthropic tool_use content block, preserving valid JSON object key order.
 func ToolUseBlock(c chat.ToolCall) map[string]any {
 	id := c.ID
 	if id == "" {
 		id = "toolu_" + stores.MintID()
 	}
 	var input any = map[string]any{}
-	if len(c.Arguments) > 0 {
-		var v any
-		if json.Unmarshal(c.Arguments, &v) == nil {
-			input = v
+	if trimmed := bytes.TrimSpace(c.Arguments); len(trimmed) > 0 {
+		if trimmed[0] == '{' && json.Valid(trimmed) {
+			input = json.RawMessage(trimmed)
+		} else {
+			var v any
+			if json.Unmarshal(trimmed, &v) == nil {
+				input = v
+			}
 		}
 	}
 	return map[string]any{"type": "tool_use", "id": id, "name": c.Name, "input": input}

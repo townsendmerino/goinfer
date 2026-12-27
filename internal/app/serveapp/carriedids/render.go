@@ -246,11 +246,14 @@ type piece struct {
 }
 
 // region is a byte range of the rendered text whose tokens are carried ids. formatted marks a range whose rendered bytes
-// differ from the ids' text in template-owned formatting only (Format).
+// differ from the ids' text in template-owned formatting only (Format), carrying text and at so TokenOffsets maps each
+// token's decoded bytes monotonically into the rendered prompt.
 type region struct {
 	a, b      int
 	ids       []int
 	formatted bool
+	text      string
+	at        []int
 }
 
 // pieces splits ids at their marker ids (tokenizer.IsMarker: the added ids a content segment never produces) and decodes
@@ -368,41 +371,57 @@ func matchCachedReply(tk *tokenizer.Tokenizer, pl *segPlan, fm Format, p, sfx, s
 		if len(D) == 0 || len(D) > len(T)-pos {
 			continue
 		}
-		// Exact text matches ending at or past turnEnd (within turn k's diff range).
-		startFrom := max(pos, p-len(D)+1)
-		maxStart := min(turnEnd-1, len(T)-len(D))
-		for from := startFrom; from <= maxStart; {
-			i := strings.Index(T[from:], D)
-			if i < 0 {
-				break
-			}
-			a := from + i
-			if a > maxStart {
-				break
-			}
-			end := a + len(D)
-			if end >= turnEnd && pl.alignedReply(a, segMin, segMax, e.ps) {
-				ok, segIDs, reg, err := tryCandidate(a, end, e)
-				if err != nil || ok {
-					return ok, segIDs, reg, err
+		// Exact text matches ending at or past turnEnd apply only to entries with spelled-out special tokens;
+		// un-spelled entries whose bytes match the template verbatim keep ordinary BPE splits under -carry-ids.
+		if e.spelled {
+			startFrom := max(pos, p-len(D)+1)
+			maxStart := min(turnEnd-1, len(T)-len(D))
+			for from := startFrom; from <= maxStart; {
+				i := strings.Index(T[from:], D)
+				if i < 0 {
+					break
 				}
+				a := from + i
+				if a > maxStart {
+					break
+				}
+				end := a + len(D)
+				if end >= turnEnd && pl.alignedReply(a, segMin, segMax, e.ps) {
+					ok, segIDs, reg, err := tryCandidate(a, end, e)
+					if err != nil || ok {
+						return ok, segIDs, reg, err
+					}
+				}
+				from = a + 1
 			}
-			from = a + 1
 		}
-		// Template-owned formatting alignment (JSON whitespace in tool calls, newlines next to think tags).
+		// Template-owned formatting alignment (JSON whitespace/HTML escapes in tool calls, newlines next to delimiters).
 		for a := min(turnEnd-1, len(T)); a >= max(pos, p-len(D)); a-- {
 			end, at, differs, ok := fm.Align(D, T[a:])
 			if !ok || !differs {
 				continue
 			}
 			end += a
+			if end < turnEnd {
+				continue
+			}
 			for i := range at {
 				at[i] += a
 			}
-			if end >= turnEnd && pl.alignedReplyAt(at, segMin, segMax, e.ps) {
+			aligned := false
+			if e.spelled {
+				aligned = pl.alignedReplyAt(at, segMin, segMax, e.ps)
+			} else {
+				aligned = pl.alignedAt(at, e.ps)
+			}
+			if aligned {
 				hit, segIDs, reg, err := tryCandidate(a, end, e)
-				if err != nil || hit {
-					return hit, segIDs, reg, err
+				if err != nil {
+					return false, nil, region{}, err
+				}
+				if hit {
+					reg.formatted, reg.text, reg.at = true, D, at
+					return true, segIDs, reg, nil
 				}
 			}
 		}
@@ -498,7 +517,7 @@ func turnRegion(tk *tokenizer.Tokenizer, ck *Check, c *Carrier, k int, turns []c
 		if covers {
 			fmtHit = true
 			if pl.alignedAt(at, ps) {
-				found, n = region{a: a, b: end, ids: b.IDs, formatted: true}, n+1
+				found, n = region{a: a, b: end, ids: b.IDs, formatted: true, text: D, at: at}, n+1
 			}
 		}
 	}

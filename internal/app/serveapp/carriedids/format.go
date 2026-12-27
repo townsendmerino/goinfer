@@ -10,12 +10,15 @@ import (
 // template-owned formatting, not content. A carried turn whose bytes differ from the render only by these keeps its ids, the
 // model's bytes taking the place of the template's for that span; any other difference falls back.
 //
-//  1. A run of newlines next to a reasoning delimiter (the template writes "\n" inside the block and strips the reasoning's own).
+//  1. A run of newlines next to a reasoning or tool-call delimiter (the template writes its own newlines around
+//     reasoning tags and before or after tool-call blocks, stripping the reply's own).
 //  2. JSON whitespace inside a tool-call block, outside string literals and next to a structural character ({}[]:,): the
 //     template writes its own separators around the call object.
+//  3. Equivalent JSON string escapes for HTML/Jinja characters (<, >, &, ' versus \u003c, \u003e, \u0026, \u0027) inside
+//     a tool-call string literal: standard Go json.Marshal and Jinja htmlsafe_json_dumps escape these characters on echo.
 //
-// Each side's run may be empty. Whitespace inside a JSON string, inside the reasoning or answer text, or anywhere else is
-// content. Evidence: ids-carried-2026-10-15.md, "G-ids-3: graded".
+// Each whitespace run may be empty. Whitespace inside a JSON string, inside the reasoning or answer text, or anywhere
+// else is content. Evidence: ids-carried-2026-10-15.md, "G-ids-3: graded".
 type Format struct {
 	ROpen, RClose string // the reasoning delimiters, "" when the template has none
 	COpen, CClose string // the tool-call block's markers, "" when the family has no JSON call form
@@ -23,6 +26,9 @@ type Format struct {
 
 // NewFormat extracts the template's reasoning and tool-call formatting delimiters.
 func NewFormat(tm *chat.Template) Format {
+	if tm == nil {
+		return Format{}
+	}
 	var f Format
 	if r := tm.Reasoning(); r != nil {
 		f.ROpen, f.RClose = r.Open(), r.Close()
@@ -31,6 +37,16 @@ func NewFormat(tm *chat.Template) Format {
 		f.COpen, f.CClose = strings.TrimSpace(pre), strings.TrimSpace(suf)
 	}
 	return f
+}
+
+// HasDelimiter reports whether s contains at least one non-empty reasoning or tool-call delimiter of f.
+func (f Format) HasDelimiter(s string) bool {
+	for _, tag := range []string{f.ROpen, f.RClose, f.COpen, f.CClose} {
+		if tag != "" && strings.Contains(s, tag) {
+			return true
+		}
+	}
+	return false
 }
 
 // Align walks d (the reply's bytes) against t from t's start. ok reports that d is consumed with every difference on the closed
@@ -71,14 +87,19 @@ func (f Format) Align(d, t string) (end int, at []int, differs, ok bool) {
 		}
 		var wd, wt int
 		switch {
+		case inCall && inStr && !esc:
+			var ok bool
+			if wd, wt, ok = jsonHTMLEscapePair(d[i:], t[j:]); !ok {
+				return 0, nil, false, false
+			}
 		case inCall && !inStr:
 			wd, wt = wsRun(d, i, " \t\r\n"), wsRun(t, j, " \t\r\n")
 			if (wd == 0 && wt == 0) || !(jsonStructural(prevNonWS(d, i)) || jsonStructural(nextByte(d, i+wd))) {
 				return 0, nil, false, false
 			}
-		case !inStr && f.ROpen != "":
+		case !inStr && (f.ROpen != "" || f.COpen != ""):
 			wd, wt = wsRun(d, i, "\n"), wsRun(t, j, "\n")
-			if (wd == 0 && wt == 0) || !f.nearReasoningTag(d, i, wd) || !f.nearReasoningTag(t, j, wt) {
+			if (wd == 0 && wt == 0) || !f.nearDelimiter(d, i, wd) || !f.nearDelimiter(t, j, wt) {
 				return 0, nil, false, false
 			}
 		default:
@@ -92,17 +113,44 @@ func (f Format) Align(d, t string) (end int, at []int, differs, ok bool) {
 	return j, append(at, j), differs, true
 }
 
-// nearReasoningTag reports whether the newline run s[i:i+w], with the newlines just before it, touches a reasoning delimiter.
-func (f Format) nearReasoningTag(s string, i, w int) bool {
+// nearDelimiter reports whether the newline run s[i:i+w], with the newlines just before it, touches a non-empty delimiter of f.
+func (f Format) nearDelimiter(s string, i, w int) bool {
 	lo := i
 	for lo > 0 && s[lo-1] == '\n' {
 		lo--
 	}
 	before, after := s[:lo], s[i+w:]
-	for _, tag := range []string{f.ROpen, f.RClose} {
-		if strings.HasSuffix(before, tag) || strings.HasPrefix(after, tag) {
+	for _, tag := range []string{f.ROpen, f.RClose, f.COpen, f.CClose} {
+		if tag != "" && (strings.HasSuffix(before, tag) || strings.HasPrefix(after, tag)) {
 			return true
 		}
+	}
+	return false
+}
+
+func jsonHTMLEscapePair(d, t string) (wd, wt int, ok bool) {
+	if len(d) > 0 && hasHTMLHexEscape(t, d[0]) {
+		return 1, 6, true
+	}
+	if len(t) > 0 && hasHTMLHexEscape(d, t[0]) {
+		return 6, 1, true
+	}
+	return 0, 0, false
+}
+
+func hasHTMLHexEscape(s string, c byte) bool {
+	if len(s) < 6 || s[0] != '\\' || s[1] != 'u' || s[2] != '0' || s[3] != '0' {
+		return false
+	}
+	switch c {
+	case '<':
+		return s[4] == '3' && (s[5] == 'c' || s[5] == 'C')
+	case '>':
+		return s[4] == '3' && (s[5] == 'e' || s[5] == 'E')
+	case '&':
+		return s[4] == '2' && s[5] == '6'
+	case '\'':
+		return s[4] == '2' && s[5] == '7'
 	}
 	return false
 }

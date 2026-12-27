@@ -70,12 +70,13 @@ func (lm *loadedModel) replyCache() *carriedids.ReplyCache {
 	return lm.caches.replies
 }
 
-// recordReply records a completed generation's reply when it spelled an added/special token out as plain text.
+// recordReply records a completed generation's reply when it spelled an added/special token out as plain text or
+// contains reasoning/tool-call delimiters whose template re-rendering can alter formatting bytes.
 func (lm *loadedModel) recordReply(ns string, promptIDs, genIDs []int) {
 	if lm.tk == nil || len(promptIDs) == 0 || len(genIDs) == 0 {
 		return
 	}
-	lm.replyCache().Record(lm.tk, ns, promptIDs, genIDs)
+	lm.replyCache().RecordFormatted(lm.tk, carriedids.NewFormat(lm.tmpl), ns, promptIDs, genIDs)
 }
 
 // encodePrompt renders and tokenizes a prompt as the generation routes do, substituting verified carried token ids
