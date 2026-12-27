@@ -649,3 +649,150 @@ func TestSpelledSpecial_messagesAndResponsesRoutes(t *testing.T) {
 		}
 	})
 }
+
+// TestFormattedToolReply_messagesThinkingOffRecurrentReuse reproduces tack's /v1/messages flow on a recurrent
+// Qwen3.5/Qwen3.6 model with thinking disabled (no wire carrier):
+//  1. Turn 1 step 1 emits prose + "\n\n<tool_call>" (using the special <tool_call> token) + spaced JSON arguments
+//     containing literal '<', '>', and '&', which Go's json.Marshal compacts and HTML-escapes on echo;
+//  2. Turn 1 step 2 reuses 100% of step 1's prompt + generated tokens (not falling back to checkpoint len(p1))
+//     and ends the turn in prose;
+//  3. Turn 2 appends a new user message ("stand-alone exercise") and reuses 100% of Turn 1's accumulated slot;
+//  4. Editing an argument value still invalidates the cached reply IDs.
+func TestFormattedToolReply_messagesThinkingOffRecurrentReuse(t *testing.T) {
+	h := newSpelledHarness(t, "qwen3.5-9b", true, true)
+
+	writeSchema := json.RawMessage(`{"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"}},"required":["path","content"]}`)
+	tools := []map[string]any{{
+		"name":         "write",
+		"description":  "Write a file",
+		"input_schema": writeSchema,
+	}}
+	thinkingOff := map[string]any{"type": "disabled"}
+
+	// Step 1: model uses the real <tool_call> special token, two newlines after prose, spaces in JSON, and < > & in Go code.
+	reply1 := h.setScriptedSegments(t, []chat.Segment{
+		{Text: "Now the encoder — the heart of the exercise.\n\n", Special: false},
+		{Text: "<tool_call>", Special: true},
+		{Text: "\n{\"name\": \"write\", \"arguments\": {\"path\": \"internal/lz4/encode.go\", \"content\": \"if s < len(src) && matchLen >= 4 { return }\"}}\n", Special: false},
+		{Text: "</tool_call>", Special: true},
+	})
+
+	msgs := []map[string]any{
+		{"role": "user", "content": []map[string]any{{"type": "text", "text": "Build an LZ4 compressor."}}},
+	}
+	req1Body, err := json.Marshal(map[string]any{
+		"model":      "m",
+		"max_tokens": 256,
+		"thinking":   thinkingOff,
+		"tools":      tools,
+		"messages":   msgs,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp1, err := http.Post(h.ts.URL+"/v1/messages", "application/json", bytes.NewReader(req1Body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp1.Body.Close()
+	if resp1.StatusCode != http.StatusOK {
+		t.Fatalf("step 1 status = %d", resp1.StatusCode)
+	}
+	type wireBlock struct {
+		Type  string          `json:"type"`
+		Text  string          `json:"text,omitempty"`
+		ID    string          `json:"id,omitempty"`
+		Name  string          `json:"name,omitempty"`
+		Input json.RawMessage `json:"input,omitempty"`
+	}
+	var parsedResp1 struct {
+		Content []wireBlock `json:"content"`
+	}
+	if err := json.NewDecoder(resp1.Body).Decode(&parsedResp1); err != nil {
+		t.Fatal(err)
+	}
+	echoedBlocks1 := parsedResp1.Content
+	if len(echoedBlocks1) != 2 || echoedBlocks1[0].Type != "text" || echoedBlocks1[1].Type != "tool_use" {
+		t.Fatalf("step 1 blocks = %+v, want [text, tool_use]", echoedBlocks1)
+	}
+	p1 := (*h.prompts)[0]
+	slot1 := slices.Concat(p1, reply1)
+
+	slots := kvmgr.NewSlots(1)
+	root := kvmgr.Root{Model: "qwen3.6"}
+	slots.Acquired(0, 0, p1)
+	slots.Commit(0, root, slot1, nil, len(p1), kvmgr.ClassMap{})
+	slots.SetCheckpoint(0, len(p1), nil)
+
+	// Step 2: tool_result appended inside Turn 1; model answers with end_turn prose.
+	reply2 := h.setScriptedPlain(t, "Should this be integrated or a stand-alone exercise?")
+	msgs = append(msgs,
+		map[string]any{"role": "assistant", "content": echoedBlocks1},
+		map[string]any{"role": "user", "content": []map[string]any{{
+			"type":        "tool_result",
+			"tool_use_id": echoedBlocks1[1].ID,
+			"content":     "wrote internal/lz4/encode.go",
+		}}},
+	)
+	postScripted(t, h.ts.URL+"/v1/messages", map[string]any{
+		"model":      "m",
+		"max_tokens": 256,
+		"thinking":   thinkingOff,
+		"tools":      tools,
+		"messages":   msgs,
+	})
+	p2 := (*h.prompts)[1]
+	sc2 := (*h.scopes)[1]
+	if got := slots.Score(0, kvmgr.Request{Root: root, Tokens: p2, Checkpoint: true}, true); got != len(slot1) {
+		t.Fatalf("step 2 recurrent score = %d, want full slot1 %d (fell back to checkpoint %d)", got, len(slot1), len(p1))
+	}
+	if sc2.MsgBoundary <= len(slot1) || sc2.MsgBoundary >= len(p2) {
+		t.Errorf("step 2 MsgBoundary = %d, want in (%d, %d)", sc2.MsgBoundary, len(slot1), len(p2))
+	}
+
+	slot2 := slices.Concat(p2, reply2)
+	slots.Acquired(0, len(slot1), p2)
+	slots.Commit(0, root, slot2, nil, len(p2), kvmgr.ClassMap{})
+	slots.SetCheckpoint(0, len(p2), nil)
+
+	// Step 3 (Turn 2): new user message appended ("stand-alone exercise"); must extend slot2 without losing Turn 1.
+	h.setScriptedPlain(t, "Great, building it as a stand-alone package.")
+	msgs = append(msgs,
+		map[string]any{"role": "assistant", "content": []map[string]any{{"type": "text", "text": "Should this be integrated or a stand-alone exercise?"}}},
+		map[string]any{"role": "user", "content": []map[string]any{{"type": "text", "text": "stand-alone exercise"}}},
+	)
+	postScripted(t, h.ts.URL+"/v1/messages", map[string]any{
+		"model":      "m",
+		"max_tokens": 256,
+		"thinking":   thinkingOff,
+		"tools":      tools,
+		"messages":   msgs,
+	})
+	p3 := (*h.prompts)[2]
+	if got := slots.Score(0, kvmgr.Request{Root: root, Tokens: p3, Checkpoint: true}, true); got != len(slot2) {
+		t.Fatalf("turn 2 new user message recurrent score = %d, want full slot2 %d", got, len(slot2))
+	}
+
+	// Negative check: editing the tool argument content must NOT reuse reply1's cached IDs.
+	editedBlocks := slices.Clone(echoedBlocks1)
+	editedBlocks[1].Input = json.RawMessage(`{"path":"internal/lz4/encode.go","content":"if s < len(src) && matchLen >= 8 { return }"}`)
+	postScripted(t, h.ts.URL+"/v1/messages", map[string]any{
+		"model":      "m",
+		"max_tokens": 256,
+		"thinking":   thinkingOff,
+		"tools":      tools,
+		"messages": []map[string]any{
+			{"role": "user", "content": []map[string]any{{"type": "text", "text": "Build an LZ4 compressor."}}},
+			{"role": "assistant", "content": editedBlocks},
+			{"role": "user", "content": []map[string]any{{
+				"type":        "tool_result",
+				"tool_use_id": editedBlocks[1].ID,
+				"content":     "wrote internal/lz4/encode.go",
+			}}},
+		},
+	})
+	pEdited := (*h.prompts)[3]
+	if len(pEdited) >= len(slot1) && slices.Equal(pEdited[:len(slot1)], slot1) {
+		t.Fatalf("edited tool argument falsely reused cached reply1 IDs")
+	}
+}

@@ -11,11 +11,12 @@ import (
 	"github.com/townsendmerino/goinfer/tokenizer"
 )
 
-const defaultReplyCacheCap = 128
+const defaultReplyCacheCap = 512
 
-// ReplyCache is a bounded in-memory LRU of recent generated replies that spelled an added/special token out as plain
-// text. Each entry is keyed by namespace and the SHA-256 of the prompt token IDs that produced it, so a later turn in
-// the same conversation substitutes the model's own generated IDs without affecting any other conversation.
+// ReplyCache is a bounded in-memory LRU of recent generated replies that either spelled an added/special token out as
+// plain text or carry reasoning/tool-call delimiters whose template re-rendering can alter formatting bytes. Each entry
+// is keyed by namespace and the SHA-256 of the prompt token IDs that produced it, so a later turn in the same
+// conversation substitutes the model's own generated IDs without affecting any other conversation.
 type ReplyCache struct {
 	mu      sync.Mutex
 	cap     int
@@ -29,9 +30,10 @@ type cachedReply struct {
 	text       string
 	ps         []piece
 	ids        []int
+	spelled    bool
 }
 
-// NewReplyCache returns a ReplyCache holding up to capacity entries (default 128 when capacity <= 0).
+// NewReplyCache returns a ReplyCache holding up to capacity entries (default 512 when capacity <= 0).
 func NewReplyCache(capacity int) *ReplyCache {
 	if capacity <= 0 {
 		capacity = defaultReplyCacheCap
@@ -47,10 +49,14 @@ func (c *ReplyCache) Empty() bool {
 // Record stores genIDs under (ns, sha256(promptIDs)) when genIDs contain a spelled-out added/special token.
 // Canonical replies and ordinary BPE splits without spelled-out added tokens are ignored.
 func (c *ReplyCache) Record(tk *tokenizer.Tokenizer, ns string, promptIDs, genIDs []int) {
+	c.RecordFormatted(tk, Format{}, ns, promptIDs, genIDs)
+}
+
+// RecordFormatted stores genIDs under (ns, sha256(promptIDs)) when genIDs either spell an added/special token out as
+// plain text or contain a delimiter of fm whose template re-rendering can alter formatting bytes. Plain text replies
+// and ordinary BPE splits without spelled-out added tokens or formatting delimiters are ignored.
+func (c *ReplyCache) RecordFormatted(tk *tokenizer.Tokenizer, fm Format, ns string, promptIDs, genIDs []int) {
 	if c == nil || tk == nil || len(promptIDs) == 0 || len(genIDs) == 0 {
-		return
-	}
-	if !HasSpelledMarker(tk, genIDs) {
 		return
 	}
 	ps, ok := pieces(tk, genIDs)
@@ -65,6 +71,10 @@ func (c *ReplyCache) Record(tk *tokenizer.Tokenizer, ns string, promptIDs, genID
 	if text == "" {
 		return
 	}
+	spelled := HasSpelledMarker(tk, genIDs)
+	if !spelled && !fm.HasDelimiter(text) {
+		return
+	}
 	h := sumIDs(promptIDs, nil)
 	entry := cachedReply{
 		ns:         ns,
@@ -72,6 +82,7 @@ func (c *ReplyCache) Record(tk *tokenizer.Tokenizer, ns string, promptIDs, genID
 		text:       text,
 		ps:         ps,
 		ids:        slices.Clone(genIDs),
+		spelled:    spelled,
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()

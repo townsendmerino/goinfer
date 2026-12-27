@@ -33,7 +33,18 @@ func (e *PromptEncoding) TokenOffsets(tk *tokenizer.Tokenizer, tm *chat.Template
 			return nil, "", err
 		}
 		spans = append(spans, stSpans...)
-		regSpans := tk.AlignIDsToText(r.ids, pl.text[r.a:r.b], r.a, r.a == 0)
+		var regSpans [][2]int
+		if len(r.at) == len(r.text)+1 && r.text != "" {
+			rawSpans := tk.AlignIDsToText(r.ids, r.text, 0, r.a == 0)
+			regSpans = make([][2]int, len(rawSpans))
+			for i, sp := range rawSpans {
+				lo := r.at[min(max(sp[0], 0), len(r.text))]
+				hi := r.at[min(max(sp[1], 0), len(r.text))]
+				regSpans[i] = [2]int{lo, max(lo, hi)}
+			}
+		} else {
+			regSpans = tk.AlignIDsToText(r.ids, pl.text[r.a:r.b], r.a, r.a == 0)
+		}
 		spans = append(spans, regSpans...)
 		pos, lead = r.b, nextLead(tk, pl, r)
 	}

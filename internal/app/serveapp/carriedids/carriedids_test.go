@@ -97,12 +97,23 @@ func TestFormat_align(t *testing.T) {
 		{"a newline the template drops after the opening delimiter", "<think>\n\nNow\n</think>", "<think>\nNow\n</think>", true},
 		{"the template's space after a call's key", call(`{"name": "f", "arguments":{"cmd":"a b"}}`), call(`{"name": "f", "arguments": {"cmd":"a b"}}`), true},
 		{"separators re-spaced throughout a call", call(`{"name":"f","arguments":{"a":[1,2]}}`), call(`{"name": "f", "arguments": {"a": [1, 2]}}`), true},
+		{"extra newline between prose and tool call", "Now the encoder.\n\n" + call(`{"name":"write","arguments":{"path":"a.go"}}`), "Now the encoder.\n" + call(`{"name": "write", "arguments": {"path":"a.go"}}`), true},
+		{"extra newline between consecutive tool calls", call(`{"name":"a"}`) + "\n\n" + call(`{"name":"b"}`), call(`{"name":"a"}`) + "\n" + call(`{"name":"b"}`), true},
+		{"trailing newline after closing tool call", call(`{"name":"a"}`) + "\n", call(`{"name":"a"}`), true},
+		{"Go json.Marshal HTML escapes inside call string", call(`{"name":"write","arguments":{"code":"if a < b && c > d { return 'x' }"}}`), call(`{"name": "write", "arguments": {"code":"if a \u003c b \u0026\u0026 c \u003E d { return \u0027x\u0027 }"}}`), true},
+		{"reverse HTML escapes from model to literal", call(`{"name":"write","arguments":{"code":"a \u003c b \u0026 c \u003e d"}}`), call(`{"name":"write","arguments":{"code":"a < b & c > d"}}`), true},
+		{"escaped backslash before HTML escape inside call string", call(`{"name":"write","arguments":{"code":"\\<"}}`), call(`{"name":"write","arguments":{"code":"\\\u003c"}}`), true},
 		{"identical", "<think>\nx\n</think>", "<think>\nx\n</think>", true},
 
 		{"a space inside an argument string", call(`{"arguments":{"cmd":"a b"}}`), call(`{"arguments":{"cmd":"a  b"}}`), false},
 		{"a newline inside an argument string", call(`{"arguments":{"cmd":"ab"}}`), call(`{"arguments":{"cmd":"a\nb"}}`), false},
 		{"a number split by a space", call(`{"arguments":{"n":12}}`), call(`{"arguments":{"n":1 2}}`), false},
 		{"a space, not a newline, before the closing delimiter", "<think>\nNow</think>", "<think>\nNow </think>", false},
+		{"a space, not a newline, before the tool call opener", "Now " + call(`{"name":"a"}`), "Now\n" + call(`{"name":"a"}`), false},
+		{"a newline inside prose, away from the tool call opener", "Now\nhere\n" + call(`{"name":"a"}`), "Now here\n" + call(`{"name":"a"}`), false},
+		{"HTML escape outside a tool call", `a < b`, `a \u003c b`, false},
+		{"non-HTML unicode escape inside call string", call(`{"arguments":{"s":"A"}}`), call(`{"arguments":{"s":"\u0041"}}`), false},
+		{"double backslash literal u003c vs single backslash lt", call(`{"arguments":{"s":"\\\\u003c"}}`), call(`{"arguments":{"s":"\\<"}}`), false},
 		{"a newline inside the reasoning, away from the delimiters", "<think>\na b\n</think>", "<think>\na\nb\n</think>", false},
 		{"JSON spacing outside a call", `{"a":1}`, `{"a": 1}`, false},
 		{"JSON spacing after a call has closed", call(`{"a":1}`) + `{"b":2}`, call(`{"a":1}`) + `{"b": 2}`, false},
@@ -120,10 +131,21 @@ func TestFormat_align(t *testing.T) {
 		if end != len(tc.t) || differs != (tc.d != tc.t) || len(at) != len(tc.d)+1 || at[len(tc.d)] != end {
 			t.Errorf("%s: end %d of %d, differs %v, at %d entries", tc.name, end, len(tc.t), differs, len(at))
 		}
-		for i := range len(tc.d) { // every byte stands for an equal byte of t, or for a skipped whitespace run
-			if c := tc.d[i]; tc.t[at[i]] != c && c != ' ' && c != '\n' {
-				t.Errorf("%s: d[%d]=%q stands for t[%d]=%q", tc.name, i, c, at[i], tc.t[at[i]])
+		for i := range len(tc.d) { // every byte stands for an equal byte of t, a skipped whitespace run, or an HTML JSON escape
+			c := tc.d[i]
+			if at[i] == len(tc.t) && (c == ' ' || c == '\n') {
+				continue
 			}
+			if at[i] < len(tc.t) && (tc.t[at[i]] == c || c == ' ' || c == '\n' ||
+				((c == '<' || c == '>' || c == '&' || c == '\'') && tc.t[at[i]] == '\\') ||
+				((tc.t[at[i]] == '<' || tc.t[at[i]] == '>' || tc.t[at[i]] == '&' || tc.t[at[i]] == '\'') && strings.ContainsRune(`\<>&'u03267cCeE`, rune(c)))) {
+				continue
+			}
+			var tb byte
+			if at[i] < len(tc.t) {
+				tb = tc.t[at[i]]
+			}
+			t.Errorf("%s: d[%d]=%q stands for t[%d]=%q", tc.name, i, c, at[i], tb)
 		}
 	}
 }
@@ -163,14 +185,19 @@ func (f Format) alignBefore(d, t string) (end int, at []int, differs, ok bool) {
 		}
 		var wd, wt int
 		switch {
+		case inCall && inStr && !esc:
+			var ok bool
+			if wd, wt, ok = jsonHTMLEscapePair(d[i:], t[j:]); !ok {
+				return 0, nil, false, false
+			}
 		case inCall && !inStr:
 			wd, wt = wsRun(d, i, " \t\r\n"), wsRun(t, j, " \t\r\n")
 			if (wd == 0 && wt == 0) || !(jsonStructural(prevNonWS(d, i)) || jsonStructural(nextByte(d, i+wd))) {
 				return 0, nil, false, false
 			}
-		case !inStr && f.ROpen != "":
+		case !inStr && (f.ROpen != "" || f.COpen != ""):
 			wd, wt = wsRun(d, i, "\n"), wsRun(t, j, "\n")
-			if (wd == 0 && wt == 0) || !f.nearReasoningTag(d, i, wd) || !f.nearReasoningTag(t, j, wt) {
+			if (wd == 0 && wt == 0) || !f.nearDelimiter(d, i, wd) || !f.nearDelimiter(t, j, wt) {
 				return 0, nil, false, false
 			}
 		default:
