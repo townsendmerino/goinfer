@@ -295,3 +295,26 @@ var CUDAStep = func() *Support {
 	}
 	return &s
 }()
+
+// WebGPU is the WebGPU resident's table. Its runner implements the generic GQA/MoE stack, MLA, Mamba-2, Gated-DeltaNet,
+// short convolution, gated attention, Gemma 4, Inkling 2 and Qwen4-MoE, without attention-logit softcapping or per-slot
+// recurrent state.
+var WebGPU = &Support{
+	Backend: "webgpu",
+	Kinds: []OpKind{OpNorm, OpProjQKV, OpQKNorm, OpRope, OpAttnTemp, OpAttention, OpOutGate, OpProjO, OpFFN, OpResidual, OpMLA, OpMamba2,
+		OpDeltaNet, OpShortConv, OpGatedAttn, OpGemma4Attn, OpGemma4MoE, OpPLE, OpLayerScale, OpInkling2, OpQwen4},
+	FFN: map[FFNForm][]ActKind{
+		FfnGated:       {ActSiLU, ActGeluTanh, ActGelu},
+		FfnNonGated:    {ActReLU2, ActGeluTanh},
+		FfnMoE:         {ActSiLU},
+		FfnGptOss:      {ActSiLU},
+		FfnNemotronMoE: {ActReLU2},
+		FfnGemma4Dense: {ActGeluTanh},
+	},
+	QKNorms:      []QKNormForm{QKRMS},
+	Ropes:        []RopeKernel{RopeAtKernel},
+	PairwiseRope: true, OutGateSigmoid: true,
+	AttnWindow: true, QKNormWhole: true,
+	SandwichNorm: true, PostOnlyNorm: true, ParallelBlock: true, LayerNorm: true, OutBias: true, LearnedPos: true, ResidualScale: true,
+	DeltaNegEigval: true, DeltaONormEps: true,
+}

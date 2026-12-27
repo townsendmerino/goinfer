@@ -77,16 +77,26 @@ func (m *Engine) DecodeMultiStep(ids []int, caches []*Cache) ([][]float32, error
 	prog := m.Program()
 	hidden, vocab := m.W.Arch.HiddenDim, m.W.Arch.VocabSize
 	h := make([]float32, len(ids)*hidden)
+	emb := prog.Embed
 	for b, id := range ids {
 		hb := h[b*hidden : (b+1)*hidden]
 		m.W.Embed.Row(id, hb)
-		if s := prog.Embed.Scale; s != 0 && s != 1 {
+		if emb.PreScaleNormEps != 0 {
+			if m.W.Arch.Inkling2Head == nil {
+				return nil, fmt.Errorf("decoder: pre-scale embedding norm without Inkling 2 head weights")
+			}
+			normact.RMS(hb, m.W.Arch.Inkling2Head.EmbedNorm, 1, hidden, emb.PreScaleNormEps, false)
+		}
+		if s := emb.Scale; s != 0 && s != 1 {
 			for j := range hb {
 				hb[j] *= float32(s)
 			}
 		}
-		if len(m.W.Arch.EmbedNorm) > 0 {
-			normact.RMS(hb, m.W.Arch.EmbedNorm, 1, hidden, m.W.Arch.EmbedNormEps, false)
+		if emb.NormEps != 0 {
+			if len(m.W.Arch.EmbedNorm) == 0 {
+				return nil, fmt.Errorf("decoder: post-scale embedding norm without EmbedNorm weights")
+			}
+			normact.RMS(hb, m.W.Arch.EmbedNorm, 1, hidden, emb.NormEps, false)
 		}
 	}
 	h, err := m.WalkMulti(prog, h, caches)

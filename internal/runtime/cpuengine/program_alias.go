@@ -6,20 +6,22 @@ package cpuengine
 import "github.com/townsendmerino/goinfer/internal/runtime/program"
 
 type (
-	layerProgram     = program.Program
-	opReg            = program.Reg
-	op               = program.Op
-	normParams       = program.NormParams
-	projParams       = program.ProjParams
-	qkNormParams     = program.QKNormParams
-	ropeParams       = program.RopeParams
-	attentionParams  = program.AttentionParams
-	mlaOpParams      = program.MLAOpParams
-	ffnParams        = program.FFNParams
-	deltaNetOpParams = program.DeltaNetOpParams
-	gatedAttnParams  = program.GatedAttnParams
-	gemma4AttnParams = program.Gemma4AttnParams
-	normEpsParams    = program.NormEpsParams
+	layerProgram         = program.Program
+	opReg                = program.Reg
+	op                   = program.Op
+	normParams           = program.NormParams
+	projParams           = program.ProjParams
+	qkNormParams         = program.QKNormParams
+	ropeParams           = program.RopeParams
+	attentionParams      = program.AttentionParams
+	mlaOpParams          = program.MLAOpParams
+	ffnParams            = program.FFNParams
+	deltaNetOpParams     = program.DeltaNetOpParams
+	gatedAttnParams      = program.GatedAttnParams
+	gemma4AttnParams     = program.Gemma4AttnParams
+	normEpsParams        = program.NormEpsParams
+	nsaOpParams          = program.NSAOpParams
+	senseNovaVisitParams = program.SenseNovaVisitParams
 )
 
 const (

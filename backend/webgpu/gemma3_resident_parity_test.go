@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
 
 // gemma3ParityPrompt mirrors metal/gemma4_twogeom_test.go's twoGeomPrompt — an arbitrary fixed
@@ -41,8 +42,8 @@ func TestGemma3ResidentParityWebGPU(t *testing.T) {
 	} else {
 		c.Close()
 	}
-	if !decoder.ResidentBackendFeatures("webgpu")[decoder.FeatSandwichNorm] {
-		t.Skip("webgpu does not declare FeatSandwichNorm yet")
+	if !program.WebGPU.SandwichNorm {
+		t.Skip("webgpu does not declare SandwichNorm yet")
 	}
 
 	mg, err := decoder.Load(dir, decoder.Options{Backend: "webgpu", Quant: "int4"})

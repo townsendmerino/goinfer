@@ -85,7 +85,7 @@ func (m *Model) checkpointPrefix(ctx context.Context, prefix []int) (*prefixChec
 	if len(prefix) < 2 || !m.qwen35BatchN(len(prefix), cache) {
 		return nil, fmt.Errorf("decoder: the prefix cannot take the batched Qwen3.5 path")
 	}
-	if _, err := m.runLayersQwen35N(ctx, m.embedN(prefix), cache); err != nil {
+	if _, err := m.walkBatchExact(ctx, m.embedN(prefix), cache); err != nil {
 		return nil, err
 	}
 	return &prefixCheckpoint{cache: cache, n: len(prefix)}, nil
@@ -103,7 +103,7 @@ func (m *Model) resumeHidden(ctx context.Context, cp *prefixCheckpoint, suffix [
 		return nil, err
 	}
 	if len(suffix) > 1 && m.qwen35BatchN(len(suffix), cache) {
-		hN, err := m.runLayersQwen35N(ctx, m.embedN(suffix), cache)
+		hN, err := m.walkBatchExact(ctx, m.embedN(suffix), cache)
 		if err != nil {
 			return nil, err
 		}

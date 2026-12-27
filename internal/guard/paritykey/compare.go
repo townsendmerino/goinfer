@@ -51,7 +51,7 @@ func LoadSide(src Source) (Side, error) {
 		Loaders: map[string][]string{}, Dropped: map[string][]string{}, LoaderFixture: map[string]string{},
 		LoaderEntries: map[string]map[string]string{}}
 	for name, fam := range m.Families {
-		if s.Today[name], err = TodayKey(src, m, fam, def, tail, progs); err != nil {
+		if s.Today[name], err = TodayKeyWithLoaders(src, m, fam, def, tail, progs, loaders); err != nil {
 			return Side{}, fmt.Errorf("%s: %w", name, err)
 		}
 		if s.Shadow[name], err = ShadowKey(src, m, fam, tail, progs, loaders); err != nil {
@@ -138,8 +138,12 @@ func Compare(before, after Side) []Verdict {
 			// Under the builder rule on both sides, a family with programs has its builders in neither key: one that moved neither
 			// explains nor refutes the verdict, and something else must explain it.
 			hasPrograms := len(after.Programs[name]) > 0
-			builderRule := before.Definition == DefinitionPrograms && after.Definition == DefinitionPrograms
+			hasLoaders := len(after.Loaders[name]) > 0
+			builderRule := (before.Definition == DefinitionPrograms || before.Definition == DefinitionLoaders) &&
+				(after.Definition == DefinitionPrograms || after.Definition == DefinitionLoaders)
+			loaderRule := before.Definition == DefinitionLoaders && after.Definition == DefinitionLoaders
 			builders := hasPrograms && !builderRule
+			loadersExplain := hasLoaders && !loaderRule
 			defChanged, others := false, []string(nil)
 			v.Explained = true
 			for _, m := range v.Moved {
@@ -147,7 +151,8 @@ func Compare(before, after Side) []Verdict {
 				case m == "key definition":
 					defChanged = true
 				case hasPrograms && builderRule && BuilderFile(m):
-				case builders && BuilderFile(m), slices.Contains(after.Dropped[name], m):
+				case hasLoaders && loaderRule && slices.Contains(after.Dropped[name], m):
+				case (builders && BuilderFile(m)) || (loadersExplain && slices.Contains(after.Dropped[name], m)):
 					others = append(others, m)
 				default:
 					v.Explained = false
@@ -240,8 +245,12 @@ func loaderListShrank(before, after Side, name string) bool {
 // dependency path, today's tail, the program and loader lists, and the fingerprints or loader identity of a fixture listed on both sides.
 func moved(before, after Side, name string) []string {
 	var out []string
-	if before.Definition != after.Definition && (len(before.Programs[name]) > 0 || len(after.Programs[name]) > 0) {
-		out = append(out, "key definition") // it changes only the key of a family with programs
+	if before.Definition != after.Definition {
+		affectsPrograms := before.Definition == DefinitionFiles || after.Definition == DefinitionFiles
+		if (affectsPrograms && (len(before.Programs[name]) > 0 || len(after.Programs[name]) > 0)) ||
+			(!affectsPrograms && (len(before.Loaders[name]) > 0 || len(after.Loaders[name]) > 0)) {
+			out = append(out, "key definition")
+		}
 	}
 	if strings.Join(before.Files[name], "\x00") != strings.Join(after.Files[name], "\x00") {
 		out = append(out, "file list")

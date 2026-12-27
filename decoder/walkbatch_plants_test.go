@@ -75,7 +75,7 @@ func TestWalkBatchPlant_qwen35ConvWindowDropped(t *testing.T) {
 		var out []float32
 		from := 0
 		for _, to := range append(cuts, n) {
-			hN, err := m.runLayersQwen35N(context.Background(), m.embedN(ids[from:to]), cache)
+			hN, err := m.walkBatchExact(context.Background(), m.embedN(ids[from:to]), cache)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -203,7 +203,7 @@ func (m *Model) promptHidden(ctx context.Context, prompt []int) ([]float32, erro
 	a := m.w.Arch
 	cache := m.NewCache(len(prompt))
 	if m.qwen35BatchN(len(prompt), cache) {
-		hN, err := m.runLayersQwen35N(ctx, m.embedN(prompt), cache)
+		hN, err := m.walkBatchExact(ctx, m.embedN(prompt), cache)
 		if err != nil {
 			return nil, err
 		}

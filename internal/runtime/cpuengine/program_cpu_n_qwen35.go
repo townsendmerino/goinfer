@@ -70,7 +70,7 @@ func (m *Engine) deltaNetBatch(p deltaNetOpParams, x, out []float32, lw *darch.L
 // f64 accumulation (AttendBatchedHeads, bit-identical to the per-token attendQueryP); the sigmoid gate; o_proj at M=K.
 // q, k, v and ctx are the walker's [K*qDim], [K*kvDim], [K*kvDim] and [K*qDim] buffers; alk/alv its dequantised-keys buffers
 // for a widened cache.
-func (m *Engine) gatedAttnBatch(p *gatedAttnParams, x, out []float32, lw *darch.LayerWeights, cache *Cache, l, startPos, K int,
+func (m *Engine) gatedAttnBatch(p *gatedAttnParams, x, out []float32, lw *darch.LayerWeights, cache *Cache, l, firstGatedAttn, startPos, K int,
 	q, k, v, ctx, alk, alv []float32, pool []HeadWorkerScratch, hq *W4A8Act, s *qwen35PassScratch) {
 	arch, be := m.W.Arch, m.Be
 	nH, nKV, hd := arch.NumHeads, arch.NumKVHeads, arch.HeadDim
@@ -93,21 +93,23 @@ func (m *Engine) gatedAttnBatch(p *gatedAttnParams, x, out []float32, lw *darch.
 	}
 	if cache.Quant.widened() {
 		nKeys := cache.DequantGlobalLayer(l, kvDim, alk, alv)
-		AttendBatchedHeads(q, ctx, alk[:nKeys*kvDim], alv[:nKeys*kvDim], 0, cache, l, startPos, K, true, arch, true, pool)
+		AttendBatchedHeadsP(q, ctx, alk[:nKeys*kvDim], alv[:nKeys*kvDim], 0, cache, l, startPos, K, p.Attn, arch, true, pool)
 	} else {
-		AttendBatchedHeads(q, ctx, cache.Keys(l), cache.Vals(l), 0, cache, l, startPos, K, true, arch, true, pool)
+		AttendBatchedHeadsP(q, ctx, cache.Keys(l), cache.Vals(l), 0, cache, l, startPos, K, p.Attn, arch, true, pool)
 	}
-	if cache.Seams.WalkBatchPlant != PlantBatchNoAttnGate || l != firstNonLinearLayer(arch) {
+	if cache.Seams.WalkBatchPlant != PlantBatchNoAttnGate || l != firstGatedAttn {
 		hybridattn.QGateContext(ctx, s.gate)
 	}
 	Matmul(be, &a.OProj, ctx, out, K)
 }
 
-// firstNonLinearLayer is the first layer of a that is not a linear (DeltaNet) layer, or -1; PlantBatchNoAttnGate's target.
-func firstNonLinearLayer(a *darch.Architecture) int {
-	for l := range a.NumLayers {
-		if !a.IsLinearLayer(l) {
-			return l
+// firstGatedAttnLayer is the first layer of prog carrying opGatedAttn, or -1; PlantBatchNoAttnGate's target.
+func firstGatedAttnLayer(prog *layerProgram) int {
+	for l, ops := range prog.Layers {
+		for i := range ops {
+			if ops[i].Kind == opGatedAttn {
+				return l
+			}
 		}
 	}
 	return -1

@@ -13,12 +13,29 @@ var buildProgramCalls atomic.Int64
 // (first_k_dense_replace) do not, and only the weights say so.
 func buildProgram(a *darch.Architecture, experts func(l int) bool) *layerProgram {
 	buildProgramCalls.Add(1)
+	ple := a.Gemma4 != nil && a.Gemma4.HiddenSizePerLayerInput > 0
+	var plePad int
+	if ple {
+		plePad = a.Gemma4.PadTokenID
+	}
+	var preScaleNormEps float64
+	if a.Inkling2 != nil {
+		preScaleNormEps = a.NormEps
+	}
 	p := &layerProgram{
-		Embed: embedParams{Scale: a.EffectiveEmbedScale(), LearnedPos: a.LearnedPosEmbed, PLE: a.Gemma4 != nil && a.Gemma4.HiddenSizePerLayerInput > 0},
+		Embed: embedParams{
+			PreScaleNormEps: preScaleNormEps,
+			Scale:           a.EffectiveEmbedScale(),
+			NormEps:         a.EmbedNormEps,
+			LearnedPos:      a.LearnedPosEmbed,
+			PLE:             ple,
+			PLEPadID:        plePad,
+		},
 		Head: headParams{Norm: normParams{Slot: slotFinal, Form: a.NormForm(), Eps: a.NormEps, AddOne: a.RMSAddOne, Bias: true},
 			Tied: a.TiedLMHead, Softcap: a.FinalLogitSoftcap, LogitScale: a.LogitScale,
 		},
-		SenseNovaMHC: a.SenseNovaLoop != nil,
+		SenseNovaMHC:    a.SenseNovaLoop != nil,
+		SenseNovaVisits: a.SenseNovaVisits(),
 	}
 	p.Layers = make([][]op, a.NumLayers)
 	for l := range a.NumLayers {

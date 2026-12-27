@@ -24,7 +24,7 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 	if m.LayerPager != nil {
 		defer m.LayerPager.FinishLayers()
 	}
-	pos, ink, snTok := cache.Pos(), inkling2.NewToken(arch), newSenseNovaToken(arch)
+	pos, ink, snTok := cache.Pos(), inkling2.NewToken(arch), newSenseNovaToken(prog)
 	var t attnTimer
 	var g4 *gemma4Token // Gemma 4's per-token state: its PLE inputs are computed from the embedding, before layer 0
 	if arch.Gemma4 != nil {
@@ -97,7 +97,7 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 					q[j] *= scale
 				}
 			case opAttention:
-				if err := m.walkTokenAttention(o.Attn, arch, lw, l, pos, m.reg(regX, h, scr), q, k, v, ctx, cache, scr); err != nil {
+				if err := m.walkTokenAttention(o.Attn, o.NSA, arch, lw, l, pos, m.reg(regX, h, scr), q, k, v, ctx, cache, scr); err != nil {
 					return nil, err
 				}
 			case opOutGate:

@@ -51,6 +51,11 @@ func MixerOf(ops []Op) (mixer Mixer, ffn bool) {
 	return mixer, ffn
 }
 
+// Recurrent reports whether the mixer keeps per-sequence recurrent state.
+func (x Mixer) Recurrent() bool {
+	return x == MixerDeltaNet || x == MixerKDA || x == MixerMamba || x == MixerShortConv || x == MixerQwen4
+}
+
 // Resident reports whether MixerOf's legacy resident-mixer set includes x (MixerAttention through MixerInkling2,
 // plus MixerQwen4). KDA has no resident backend; short-convolution admission is governed by program.CUDA and program.Metal.
 func (x Mixer) Resident() bool { return x <= MixerInkling2 || x == MixerQwen4 }

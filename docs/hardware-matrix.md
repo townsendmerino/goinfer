@@ -128,16 +128,17 @@ admission runs.
 
 | Family | CPU on | Why |
 |---|---|---|
-| Gemma 2 | WebGPU | missing: `attn-logit-softcap` |
+| Gemma 2 | WebGPU | layer 0: operation 3 (attention): webgpu does not implement an attention softcap (50) |
 | Granite-4.0-H | WebGPU, CUDA, Metal | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset) |
-| Laguna | WebGPU | missing: `attn-output-gate-softplus`, `per-layer-query-heads` |
+| Laguna | WebGPU | layer 0: operation 5 (out-gate): webgpu does not implement this attention output gate; missing: `per-layer-query-heads` |
 | Laguna | CUDA | layer 0: operation 5 (out-gate): cuda does not implement this attention output gate; missing: `per-layer-query-heads` |
-| Ling 3.0 | WebGPU | missing: `kda` |
+| Ling 3.0 | WebGPU | layer 0: operation 1 (kda): webgpu has no step for it |
 | Ling 3.0 | CUDA | layer 0: operation 1 (kda): cuda has no step for it |
-| Llama 4 | WebGPU, Metal | runner shape: own forward, not bridged |
+| Llama 4 | WebGPU | runner shape: own forward, not bridged; layer 0: operation 2 (rope): webgpu does not implement the de-interleaving (mlaRope) rotation; layer 0: operation 3 (qk-norm): webgpu does not implement the parameter-free L2 QK-norm; layer 1: operation 8 (ffn): webgpu has no block for the FFN form Llama 4 MoE |
 | Llama 4 | CUDA | runner shape: own forward, not bridged; layer 0: operation 2 (rope): cuda does not implement the de-interleaving (mlaRope) rotation; layer 0: operation 3 (qk-norm): cuda does not implement the parameter-free L2 QK-norm; layer 1: operation 8 (ffn): cuda has no block for the FFN form Llama 4 MoE |
+| Llama 4 | Metal | runner shape: own forward, not bridged |
 | Llama-NSA / MoBA | WebGPU, CUDA, Metal | runner shape: own forward, not bridged; missing: `nsa` |
-| Nanbeige | WebGPU | missing: `looped-layers` |
+| Nanbeige | WebGPU | layer 1: operation 9 (norm): webgpu has no step for it; missing: `looped-layers` |
 | Nanbeige | CUDA | layer 1: operation 9 (norm): cuda has no step for it; missing: `looped-layers` |
 | Phi-3 / Phi-4 | WebGPU, CUDA, Metal | activation hazard: int8 activations, per row (see the note) |
 | SenseNova Loop | WebGPU, CUDA, Metal | missing: `sensenova-mhc` |

@@ -2,7 +2,6 @@ package decoder
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -88,10 +87,9 @@ const (
 // refusal says nothing about the rest: a family that lacks one feature may also exceed the router's capacity. prog is a's program
 // when the caller has it built; nil builds it here.
 func residentGateReasons(a *darch.Architecture, prog *layerProgram, backend string, actSafe bool) []residentGate {
-	impl, ok := residentBackendFeatures[backend]
 	table := residentBackendTables[backend]
-	if !ok && table == nil {
-		return []residentGate{{Kind: residentGateBackend, Reason: fmt.Sprintf("backend %q declares no resident feature set", backend)}}
+	if table == nil {
+		return []residentGate{{Kind: residentGateBackend, Reason: fmt.Sprintf("backend %q declares no resident support table", backend)}}
 	}
 	var out []residentGate
 	// Resident W4A8/W8A8 GPU projections quantize activations to int8, so a hazard family declines unless actSafe clears it
@@ -100,18 +98,13 @@ func residentGateReasons(a *darch.Architecture, prog *layerProgram, backend stri
 		out = append(out, residentGate{Kind: residentGateActHazard,
 			Reason: "every resident " + backend + " projection quantizes activations to int8, and " + why})
 	}
-	if table != nil {
-		if prog == nil {
-			prog = buildProgram(a, configExperts(a))
-		}
-		if gaps := table.Gaps(prog); len(gaps) > 0 {
-			out = append(out, residentGate{Kind: residentGateOperations, Reason: strings.Join(gaps, "; ")})
-		}
-		if missing := slices.DeleteFunc(a.FeaturesOutsideProgram(), func(f darch.ResidentFeature) bool { return tableExtra(table, f) }); len(missing) > 0 {
-			out = append(out, residentGate{Kind: residentGateFeatures, Missing: missing,
-				Reason: fmt.Sprintf("%s does not implement %v, which this model needs", backend, missing)})
-		}
-	} else if missing := missingFeatures(a.ResidentFeatures(), impl); len(missing) > 0 {
+	if prog == nil {
+		prog = buildProgram(a, configExperts(a))
+	}
+	if gaps := table.Gaps(prog); len(gaps) > 0 {
+		out = append(out, residentGate{Kind: residentGateOperations, Reason: strings.Join(gaps, "; ")})
+	}
+	if missing := slices.DeleteFunc(a.FeaturesOutsideProgram(), func(f darch.ResidentFeature) bool { return tableExtra(table, f) }); len(missing) > 0 {
 		out = append(out, residentGate{Kind: residentGateFeatures, Missing: missing,
 			Reason: fmt.Sprintf("%s does not implement %v, which this model needs", backend, missing)})
 	}
@@ -133,14 +126,13 @@ func residentGateReasons(a *darch.Architecture, prog *layerProgram, backend stri
 	return out
 }
 
-// residentBackendTables names the backends whose admission reads an operation-and-parameter table instead of a feature set.
-// The backend's walker checks the same table at build.
-var residentBackendTables = map[string]*program.Support{"metal": program.Metal, "cuda": program.CUDA}
+// residentBackendTables names every resident GPU backend's operation-and-parameter support table.
+// Each backend's build checks the same table.
+var residentBackendTables = map[string]*program.Support{"metal": program.Metal, "cuda": program.CUDA, "webgpu": program.WebGPU}
 
-// residentDeclared reports whether backend declares what its resident implements: a feature set or a table.
+// residentDeclared reports whether backend declares a resident support table.
 func residentDeclared(backend string) bool {
-	_, features := residentBackendFeatures[backend]
-	return features || residentBackendTables[backend] != nil
+	return residentBackendTables[backend] != nil
 }
 
 // tableExtra reports whether t implements a feature outside the operation program.
@@ -150,13 +142,14 @@ func tableExtra(t *program.Support, f darch.ResidentFeature) bool {
 
 // residentCovers reports whether backend implements everything a needs (prog is a's program, nil to build it).
 func residentCovers(a *darch.Architecture, prog *layerProgram, backend string) bool {
-	if t := residentBackendTables[backend]; t != nil {
-		if prog == nil {
-			prog = buildProgram(a, configExperts(a))
-		}
-		return t.Check(prog) == nil && len(slices.DeleteFunc(a.FeaturesOutsideProgram(), func(f darch.ResidentFeature) bool { return tableExtra(t, f) })) == 0
+	t := residentBackendTables[backend]
+	if t == nil {
+		return false
 	}
-	return len(missingFeatures(a.ResidentFeatures(), residentBackendFeatures[backend])) == 0
+	if prog == nil {
+		prog = buildProgram(a, configExperts(a))
+	}
+	return t.Check(prog) == nil && len(slices.DeleteFunc(a.FeaturesOutsideProgram(), func(f darch.ResidentFeature) bool { return tableExtra(t, f) })) == 0
 }
 
 // FeaturesOutsideProgram is the features m needs that its program does not express (featuresOutsideProgram). A backend whose
@@ -241,78 +234,4 @@ func (m *Model) Gemma4MoEOK(backend string) bool { return residentGemma4MoEOK(m.
 func (m *Model) HasPerLayerGeometry() bool {
 	a := m.w.Arch
 	return a.Gemma4 != nil && a.Gemma4.GlobalHeadDim > 0 && a.Gemma4.GlobalHeadDim != a.HeadDim
-}
-
-// ResidentBackendFeatures returns a copy of the feature set a resident backend implements (nil if the backend is unknown). The copy keeps
-// the source map read-only from outside the package: a caller or third-party init() cannot add a feature claim its kernels do not
-// implement, nor trigger a concurrent map write during a Load. The package's own admission path reads the unexported map.
-func ResidentBackendFeatures(backend string) map[darch.ResidentFeature]bool {
-	return maps.Clone(residentBackendFeatures[backend])
-}
-
-// residentBackendFeatures declares what each resident backend's decode path implements. It lives here, not in the backends, for one
-// source of truth (hand-maintained copies are how the silent-wrong-output bug recurs) and for testability: the backends are build-tagged,
-// so a test that could see their sets could not run in CI, while the registry-driven admission gate (features_test.go) checks every
-// (arch × backend) pair with no GPU present.
-//
-// A backend adds an entry only when it ships the kernel that implements it, and only with an end-to-end gate on the real path:
-// overclaiming here is exactly the lie the gate exists to catch. Per-entry history: docs/code-notes/decoder.md#residentBackendFeatures and the sections named after it.
-var residentBackendFeatures = map[string]map[darch.ResidentFeature]bool{
-	// WebGPU (gpu/): the richest runner — the levers in docs/gpu-residency-coverage.md.
-	"webgpu": {
-		darch.FeatQKNorm:         true, // per-head QK-norm before RoPE
-		darch.FeatPartialRotary:  true, // rotary_dim < head_dim
-		darch.FeatSlidingWindow:  true, // per-layer windowed start
-		darch.FeatPerLayerRoPE:   true, // differing invFreq per layer type
-		darch.FeatRopeMscale:     true, // YaRN attention_factor
-		darch.FeatMoE:            true, // router / stacked experts / shared expert
-		darch.FeatMoEGatedShared: true, // sharedGatedCombine — sigmoid-gated shared expert (gpu/moe.go)
-		darch.FeatMLA:            true, // latent-KV attention
-		darch.FeatSSM:            true, // Mamba-2 engine (Granite-4.0-H, Nemotron-H)
-		darch.FeatDeltaNet:       true, // Gated-DeltaNet engine + fused attn output gate (gpu/deltanet.go)
-		darch.FeatNonGatedMLP:    true, // relu2Quant (Nemotron-H squared-ReLU)
-		darch.FeatNonGatedReLU2:  true, // relu2Quant is the only non-gated activation kernel
-		darch.FeatLogitScale:     true, // Granite logits_scaling — folded into the lm_head weight scale at BuildResident, not a host-side postcap
-		darch.FeatRMSAddOne:      true, // (1+w) RMS offset
-		// The Gemma3/Gemma4/gpt-oss set. FeatEmbedScale needs no gpu/ code: embedResident applies √hidden host-side for every backend before
-		// resident.Forward.
-		darch.FeatEmbedScale: true,
-		// FeatFinalLogitSoftcap: applySoftcap in gpu/softcap.go, host-side after readback.
-		darch.FeatFinalLogitSoftcap: true,
-		// FeatSandwichNorm reuses the rmsnormF32 closure; it defeats the fused gemvAdd residual epilogue at the o-proj and MLP down-proj sites.
-		darch.FeatSandwichNorm: true,
-		// FeatGatedGELU: the gegluShaderWGSL/gegluQuantWGSL kernel pair (gpu/layer.go, gpu/decodefuse.go). It clamps the tanh argument to ±15
-		// before calling tanh, as Metal's does: without the clamp tanh overflows.
-		darch.FeatGatedGELU: true,
-		// FeatOutBias: gpt-oss's o_proj bias, composed from a bare gemv then biasAdd (the general vec[i] += other[i] kernel); no new kernel.
-		darch.FeatOutBias: true,
-		// FeatGemma4EModel: shared-KV layers bind their source's cache and project Q only, each layer's FFN runs at its own width, and the
-		// per-layer-embedding branch is composed from the gated-product and gemv kernels (gpu/decoderunner.go, runLayer.kvShared and
-		// pleGate). The resident row is [hidden ‖ layers·pleDim] and DecodeRunner.writeInputs refuses any other length.
-		darch.FeatGemma4EModel: true,
-		// FeatAttnSink: the learned sink threaded through every attention pipeline (attn, attn-keys, attn-f16, attn-i8 and the wide variants),
-		// the clamped interleaved-SwiGLU expert (gptossGluQuantWGSL) and a router whose bias reaches the mixing weight (routeGptOssWGSL;
-		// moeRouteWGSL's contract is wrong for this family). The sink needs its own per-layer uniform (HS in gpu/attention.go): hasSink is a
-		// per-layer property that the geometry-cached P uniform's geomFor dedup cannot carry. Declared after a real gpt-oss forward ran
-		// resident end to end (TestGptOssResidentParityWebGPU).
-		darch.FeatAttnSink: true,
-		// Declared after each ran resident against the CPU, with a plant on each red (TestOlmoHybridResidentParityWebGPU).
-		darch.FeatNoPE:         true,
-		darch.FeatPostOnlyNorm: true,
-		darch.FeatQKNormWhole:  true,
-		// FeatAttnTemp: the decode runner folds the query temperature into each token's attention score scale, and the batched
-		// prefill declines to row-by-row decode (TestMinistral3ResidentParityWebGPU).
-		darch.FeatAttnTemp: true,
-		// FeatPairwiseRoPE: the decode rope kernels' pairwise twins (gpu/pairwise.go), bound in place of the NeoX ones. FeatPairwiseMRoPE:
-		// the batched prefill, the image turn's m-RoPE pass included, declines on a pairwise model, so an image prompt takes the CPU
-		// prefill and its upload, and decode past it rotates at ForwardMRoPE's position through the same twins
-		// (TestGlmOcrResidentParityWebGPU).
-		darch.FeatPairwiseRoPE:     true,
-		darch.FeatPairwiseMRoPE:    true,
-		darch.FeatLayerNorm:        true, // LayerNormQuantWGSL / LayerNormBiasQuantWGSL
-		darch.FeatParallelBlock:    true,
-		darch.FeatNonGatedGELUTanh: true,                                                                                                                                                                               // GeluTanhQuantWGSL + optional UpBias/DownBias
-		darch.FeatLearnedPos:       true,                                                                                                                                                                               // host-side PosEmbed[pos] add
-		darch.FeatQKNormPostRoPE:   true, darch.FeatShortConv: true, darch.FeatAttnOutputGateSigmoid: true, darch.FeatGatedGELUErf: true, darch.FeatPostNormEps: true, darch.FeatQwen4: true, darch.FeatInkling2: true, // post-RoPE QK-norm; short-conv; sigmoid g_proj gate; exact-erf gated GELU; post-norm eps; Qwen4-MoE (gpu/qwen4.go); Inkling 2 (gpu/inkling2.go)
-	},
 }

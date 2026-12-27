@@ -38,9 +38,13 @@ func (m *Engine) RunLayers(id int, cache *Cache) ([]float32, error) {
 	hidden := arch.HiddenDim
 	h := scr.h // residual stream (reused per stream; fully overwritten below)
 	t0 := CostStart(cache)
-	m.W.Embed.Row(id, h)                    // f32 copy, or int8 dequant when quantized
-	if hw := arch.Inkling2Head; hw != nil { // Inkling 2 normalizes a token's embedding (an image row skips it)
-		normact.RMS(h, hw.EmbedNorm, 1, hidden, arch.NormEps, false)
+	emb := m.Program().Embed
+	m.W.Embed.Row(id, h)          // f32 copy, or int8 dequant when quantized
+	if emb.PreScaleNormEps != 0 { // Inkling 2 normalizes a token's embedding (an image row skips it)
+		if arch.Inkling2Head == nil {
+			return nil, fmt.Errorf("decoder: pre-scale embedding norm without Inkling 2 head weights")
+		}
+		normact.RMS(h, arch.Inkling2Head.EmbedNorm, 1, hidden, emb.PreScaleNormEps, false)
 	}
 	// Embedding scale (Gemma = √hidden; 0/1 = none). NOTE: HF computes this
 	// normalizer as sqrt(hidden) cast to the model's dtype — bf16 for a bf16
@@ -49,15 +53,17 @@ func (m *Engine) RunLayers(id int, cache *Cache) ([]float32, error) {
 	// RMSNorm) divides out a global scalar, so the difference only survives in
 	// the residual and stays well under the ≥1−1e-4 cosine bar. If that bar is
 	// ever tightened past ~1e-5, round the scale to bf16.
-	emb := m.Program().Embed
 	if emb.Scale != 0 && emb.Scale != 1 {
 		scale := float32(emb.Scale)
 		for i := range h {
 			h[i] *= scale
 		}
 	}
-	if len(arch.EmbedNorm) > 0 {
-		normact.RMS(h, arch.EmbedNorm, 1, hidden, arch.EmbedNormEps, false)
+	if emb.NormEps != 0 {
+		if len(arch.EmbedNorm) == 0 {
+			return nil, fmt.Errorf("decoder: post-scale embedding norm without EmbedNorm weights")
+		}
+		normact.RMS(h, arch.EmbedNorm, 1, hidden, emb.NormEps, false)
 	}
 	// Learned absolute position embedding (GPT-2): add wpe[pos], where pos is
 	// this token's absolute position (the cache advances on Append inside
@@ -87,8 +93,8 @@ func (m *Engine) RunLayers(id int, cache *Cache) ([]float32, error) {
 // runLayers and grow the same seam when those families go multimodal).
 func (m *Engine) RunLayersFromEmbed(h []float32, cache *Cache) ([]float32, error) {
 	pad := -1
-	if g := m.W.Arch.Gemma4; g != nil {
-		pad = g.PadTokenID // a row with no token behind it takes the pad id's PLE, as HF's multimodal forward does
+	if emb := m.Program().Embed; emb.PLE {
+		pad = emb.PLEPadID // a row with no token behind it takes the pad id's PLE, as HF's multimodal forward does
 	}
 	return m.RunLayersFromEmbedPLE(h, pad, cache)
 }

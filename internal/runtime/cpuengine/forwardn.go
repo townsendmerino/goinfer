@@ -159,14 +159,24 @@ func (m *Engine) EmbedNInto(h []float32, ids []int) []float32 {
 	for i, id := range ids {
 		m.W.Embed.Row(id, h[i*hidden:i*hidden+hidden])
 	}
-	if emb := m.Program().Embed; emb.Scale != 0 && emb.Scale != 1 {
+	emb := m.Program().Embed
+	if emb.PreScaleNormEps != 0 {
+		if m.W.Arch.Inkling2Head == nil {
+			panic("decoder: pre-scale embedding norm without Inkling 2 head weights")
+		}
+		normact.RMS(h, m.W.Arch.Inkling2Head.EmbedNorm, len(ids), hidden, emb.PreScaleNormEps, false)
+	}
+	if emb.Scale != 0 && emb.Scale != 1 {
 		s := float32(emb.Scale)
 		for i := range h {
 			h[i] *= s
 		}
 	}
-	if len(m.W.Arch.EmbedNorm) > 0 {
-		normact.RMS(h, m.W.Arch.EmbedNorm, len(ids), hidden, m.W.Arch.EmbedNormEps, false)
+	if emb.NormEps != 0 {
+		if len(m.W.Arch.EmbedNorm) == 0 {
+			panic("decoder: post-scale embedding norm without EmbedNorm weights")
+		}
+		normact.RMS(h, m.W.Arch.EmbedNorm, len(ids), hidden, emb.NormEps, false)
 	}
 	return h
 }

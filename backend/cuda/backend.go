@@ -404,22 +404,10 @@ func (b *cudaBackend) Close() error {
 func cudaMixerOf(ops []program.Op) (mixer decoder.ResidentMixer, ffn, ok bool) {
 	x, ffn := program.MixerOf(ops)
 	switch x {
-	case program.MixerAttention:
-		return decoder.MixerAttention, ffn, true
-	case program.MixerDeltaNet:
-		return decoder.MixerDeltaNet, ffn, true
-	case program.MixerShortConv:
-		return decoder.MixerShortConv, ffn, true
-	case program.MixerMamba:
-		return decoder.MixerMamba, ffn, true
-	case program.MixerNone:
-		return decoder.MixerNone, ffn, true
-	case program.MixerMLA:
-		return decoder.MixerMLA, ffn, true
-	case program.MixerInkling2:
-		return decoder.MixerInkling2, false, true
-	case program.MixerQwen4:
-		return decoder.MixerQwen4, false, true
+	case program.MixerAttention, program.MixerDeltaNet, program.MixerShortConv, program.MixerMamba, program.MixerNone, program.MixerMLA:
+		return x, ffn, true
+	case program.MixerInkling2, program.MixerQwen4:
+		return x, false, true
 	}
 	return 0, ffn, false
 }

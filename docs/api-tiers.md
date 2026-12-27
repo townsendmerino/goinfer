@@ -130,7 +130,7 @@ patch. Pin a version if you depend on them. Each graduates when it settles.
 - **The backend/residency seam.** `decoder.Backend`, `RegisterBackend`, `QuantBackend`,
   `QuantBatchBackend`, `ResidencyBackend`, `Prefiller`, `ResidentForward`,
   `ResidentCapped`, `ResidentDrafterHost`, `ResidentBlockDrafter`,
-  `ResidentFeature`, `ResidentEligible`, `ResidentBackendFeatures`, and **every `*Resident*`
+  `ResidentFeature`, `ResidentEligible`, and **every `*Resident*`
   method on `Model`**. This is the seam the `backend/webgpu/`, `backend/cuda/` and `backend/metal/` submodules bind to; it
   moves whenever a family is ported.
 - **The KV geometry.** `decoder.KVGeometry`, `KVGroup`, `KVState`, `KVRetention` and its values,

@@ -17,6 +17,10 @@ func TestCUDATable_plantedGapGoesRed(t *testing.T) {
 	checkTablePlantedGapGoesRed(t, "cuda", program.CUDA)
 }
 
+func TestWebGPUTable_plantedGapGoesRed(t *testing.T) {
+	checkTablePlantedGapGoesRed(t, "webgpu", program.WebGPU)
+}
+
 // checkTablePlantedGapGoesRed puts a copy of table without GELU-tanh on the gated FFN form in place for backend: every admitted Gemma
 // row must decline, and a SiLU row must stay admitted.
 func checkTablePlantedGapGoesRed(t *testing.T, backend string, table *program.Support) {

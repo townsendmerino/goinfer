@@ -151,11 +151,13 @@ func staticResidentDecline(m residentModel) error {
 	if !m.DecodeRunnerEligible() && !granOK && !nemoOK {
 		return decoder.DeclineResident("arch is not eligible for the webgpu resident decode runner")
 	}
-	// Admission: refuse any arch needing a feature this runner does not implement, rather than dropping it silently and
-	// emitting wrong logits (the bug class in docs/metal-model-coverage.md). The taxonomy is shared (decoder/features.go) so
-	// CUDA, WebGPU and Metal cannot drift apart; an arch that arrives with a feature nobody implemented declines here.
-	if missing := m.MissingResidentFeatures(decoder.ResidentBackendFeatures("webgpu")); len(missing) > 0 {
+	// Admission: refuse any arch needing a feature outside the program or an operation/parameter this runner's table does not
+	// implement (program.WebGPU), rather than dropping it silently and emitting wrong logits.
+	if missing := m.FeaturesOutsideProgram(); len(missing) > 0 {
 		return decoder.DeclineResident("webgpu does not implement %v, which this model needs", missing)
+	}
+	if err := program.WebGPU.Check(m.Program()); err != nil {
+		return decoder.DeclineResident("%s", err)
 	}
 	// Per-layer attention geometry (a local/global head_dim split, as in dense Gemma 4) is not a ResidentFeature, so
 	// MissingResidentFeatures cannot catch a backend without the seam; decoder.Model.PerLayerGeomOK checks it directly. The

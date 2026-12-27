@@ -175,7 +175,7 @@ var walkerModes = []walkerMode{modeToken, modeBatch, modeMulti}
 func (mode walkerMode) eligible(m *Model, n int) bool {
 	switch mode {
 	case modeBatch:
-		return m.canBatchN(n)
+		return m.canBatchN(n) || m.qwen35BatchNAnyPos(n, m.NewCache(n))
 	case modeMulti:
 		return m.cpuBatchModelEligible() == nil && cpuBatchCacheEligible(m.NewCache(n)) == nil
 	}
@@ -204,7 +204,16 @@ func runProgram(m *Model, prog *layerProgram, ids []int, mode walkerMode) (logit
 	}
 	switch mode {
 	case modeBatch:
-		rows, ferr := mm.forwardN(context.Background(), ids, newCache())
+		c := newCache()
+		if !mm.canBatchN(len(ids)) && mm.qwen35BatchNAnyPos(len(ids), c) {
+			all, ferr := mm.walkBatchExact(context.Background(), mm.embedN(ids), c)
+			if ferr != nil {
+				return nil, ferr
+			}
+			hidden := mm.w.Arch.HiddenDim
+			return slices.Clone(mm.logitsFromNormed(all[(len(ids)-1)*hidden:], c)), nil
+		}
+		rows, ferr := mm.forwardN(context.Background(), ids, c)
 		if ferr != nil {
 			return nil, ferr
 		}
@@ -247,6 +256,7 @@ func outcome(ref []float32, got []float32, err error) string {
 // cloneProgram copies p deeply enough that a test may change any operation's parameters.
 func cloneProgram(p *layerProgram) *layerProgram {
 	c := *p
+	c.SenseNovaVisits = slices.Clone(p.SenseNovaVisits)
 	c.Layers = make([][]op, len(p.Layers))
 	for l, ops := range p.Layers {
 		c.Layers[l] = slices.Clone(ops)
@@ -430,6 +440,7 @@ func indexesOf(ops []op, k opKind) []int {
 // passes a pair only when it changes some fixture's logits, or is listed here; a listed pair that does change is stale.
 var programParamUnreached = map[string]string{
 	"attention.Sinks":        "the walker sets it at the call from the layer's weights (LayerWeights.AttnSinks); the builder leaves it nil, so a changed program value is overwritten",
+	"embed.PLEPadID":         "RunLayersFromEmbed's multimodal PLE pad id for a pre-embedded row with no token id; text forwards pass the token's own id",
 	"gated-attn.Attn.Sinks":  "gated attention runs attendQuery, which takes no sink term, and the builder leaves it nil",
 	"ffn.Limit":              "gpt-oss's clamp bound: the tiny fixture's gate and up values never reach 7, so a doubled bound clamps nothing either",
 	"ffn.MoE.PerExpertScale": "Gemma 4's router extra in MoEConfig: its MoE block (opGemma4MoE) reads the router from its weights, and no other MoE reads it",

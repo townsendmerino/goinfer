@@ -5,27 +5,29 @@ import (
 )
 
 type (
-	opReg            = program.Reg
-	op               = program.Op
-	normSlot         = program.NormSlot
-	normForm         = program.NormForm
-	normParams       = program.NormParams
-	projParams       = program.ProjParams
-	qkNormParams     = program.QKNormParams
-	ropeParams       = program.RopeParams
-	attnTempParams   = program.AttnTempParams
-	attnOrder        = program.AttnOrder
-	attentionParams  = program.AttentionParams
-	outGateParams    = program.OutGateParams
-	mlaOpParams      = program.MLAOpParams
-	kdaOpParams      = program.KDAOpParams
-	ffnParams        = program.FFNParams
-	residualParams   = program.ResidualParams
-	deltaNetOpParams = program.DeltaNetOpParams
-	gatedAttnParams  = program.GatedAttnParams
-	gemma4AttnParams = program.Gemma4AttnParams
-	normEpsParams    = program.NormEpsParams
-	mamba2OpParams   = program.Mamba2OpParams
+	opReg                = program.Reg
+	op                   = program.Op
+	normSlot             = program.NormSlot
+	normForm             = program.NormForm
+	normParams           = program.NormParams
+	projParams           = program.ProjParams
+	qkNormParams         = program.QKNormParams
+	ropeParams           = program.RopeParams
+	attnTempParams       = program.AttnTempParams
+	attnOrder            = program.AttnOrder
+	attentionParams      = program.AttentionParams
+	outGateParams        = program.OutGateParams
+	mlaOpParams          = program.MLAOpParams
+	kdaOpParams          = program.KDAOpParams
+	ffnParams            = program.FFNParams
+	residualParams       = program.ResidualParams
+	deltaNetOpParams     = program.DeltaNetOpParams
+	gatedAttnParams      = program.GatedAttnParams
+	gemma4AttnParams     = program.Gemma4AttnParams
+	normEpsParams        = program.NormEpsParams
+	mamba2OpParams       = program.Mamba2OpParams
+	nsaOpParams          = program.NSAOpParams
+	senseNovaVisitParams = program.SenseNovaVisitParams
 )
 
 const (

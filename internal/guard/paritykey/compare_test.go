@@ -175,6 +175,33 @@ func TestCompare_classes(t *testing.T) {
 			s.Definition = DefinitionPrograms
 			return s
 		}(), OldOnly, false},
+		{"the key's definition switched from programs to loaders for a loader-covered family", func() Side {
+			s := loaderSide("t1", "s1", "w1", "l1")
+			s.Definition = DefinitionPrograms
+			return s
+		}(), func() Side {
+			s := loaderSide("s1", "s1", "w1", "l1")
+			s.Definition = DefinitionLoaders
+			return s
+		}(), OldOnly, true},
+		{"the key's definition switched from programs to loaders for a config-only family", func() Side {
+			s := side("t1", "t1", "a1", "x1", "p1", "fx")
+			s.Definition = DefinitionPrograms
+			return s
+		}(), func() Side {
+			s := side("t2", "t1", "a1", "x1", "p1", "fx")
+			s.Definition = DefinitionLoaders
+			return s
+		}(), OldOnly, false},
+		{"under the loader rule, a dropped loader file moved and today's key moved, the shadow key did not", func() Side {
+			s := loaderSide("s1", "s1", "w1", "l1")
+			s.Definition = DefinitionLoaders
+			return s
+		}(), func() Side {
+			s := loaderSide("s2", "s1", "w2", "l1")
+			s.Definition = DefinitionLoaders
+			return s
+		}(), OldOnly, false},
 	}
 	// reasons is each case's Reason: its start, or "" for a verdict that carries none.
 	reasons := map[string]string{
@@ -210,6 +237,9 @@ func TestCompare_classes(t *testing.T) {
 		"under the builder rule, a loader file and a builder moved, no identity or program did":                "only builder or loader files moved",
 		"under the builder rule, a loader file moved, no identity did":                                         "only builder or loader files moved",
 		"the key's definition changed for a family with no programs":                                           "today's key moved on an input the shadow key also reads",
+		"the key's definition switched from programs to loaders for a loader-covered family":                   "the key's definition changed (programs -> loaders); no input it reads moved",
+		"the key's definition switched from programs to loaders for a config-only family":                      "today's key moved on an input the shadow key also reads",
+		"under the loader rule, a dropped loader file moved and today's key moved, the shadow key did not":     "today's key moved on an input the shadow key also reads",
 	}
 	for _, c := range cases {
 		v := Compare(c.before, c.after)
@@ -235,12 +265,13 @@ func TestCompare_classes(t *testing.T) {
 
 // TestBuilderFile names the builders and keeps every other file in the key.
 func TestBuilderFile(t *testing.T) {
-	for _, p := range []string{"decoder/program.go", "decoder/blockspec.go", "decoder/arch.go", "decoder/config.go", "decoder/config/config.go", "decoder/registry.go", "decoder/arch_llama.go", "decoder/gemma12.go", "decoder/config/config_flint.go"} {
+	for _, p := range []string{"decoder/program.go", "decoder/blockspec.go", "decoder/arch.go", "decoder/config.go", "decoder/config/config.go", "decoder/registry.go", "decoder/arch_llama.go", "decoder/gemma12.go", "decoder/config/config_flint.go",
+		"decoder/arch/program.go", "decoder/arch/program_alias.go", "decoder/arch/registry.go", "decoder/arch/features.go", "decoder/arch/residency.go", "decoder/arch/zz_config_alias.go"} {
 		if !BuilderFile(p) {
 			t.Errorf("%s is a builder", p)
 		}
 	}
-	for _, p := range []string{"decoder/program_cpu.go", "decoder/attention.go", "decoder/arch_llama_test.go", "decoder/weights.go", "decoder/lfm2.go", "scripts/arch_x.go", "decoder/config/sampling.go", "decoder/config/config_test.go", "decoder/config/config_flint_test.go"} {
+	for _, p := range []string{"decoder/program_cpu.go", "decoder/arch/program_cpu.go", "decoder/arch/arch.go", "decoder/arch/kvgeometry.go", "decoder/attention.go", "decoder/arch_llama_test.go", "decoder/weights.go", "decoder/lfm2.go", "scripts/arch_x.go", "decoder/config/sampling.go", "decoder/config/config_test.go", "decoder/config/config_flint_test.go"} {
 		if BuilderFile(p) {
 			t.Errorf("%s is not a builder", p)
 		}
@@ -299,18 +330,17 @@ func TestKey_onTheTree(t *testing.T) {
 	if !strings.HasPrefix(s.Tail, KernelTailPrefix) {
 		t.Errorf("today's tail %q: the tree's key is not on its kernel table", s.Tail)
 	}
-	if s.Definition != DefinitionPrograms {
-		t.Errorf("the tree's key definition is %q, want %q", s.Definition, DefinitionPrograms)
+	if s.Definition != DefinitionLoaders {
+		t.Errorf("the tree's key definition is %q, want %q", s.Definition, DefinitionLoaders)
 	}
-	// Today's key takes the builder rule, so only the loader rule separates the two keys.
+	// Under DefinitionLoaders today's key includes both the builder rule and the loader rule, so today's key equals the shadow key for every family.
 	ruled := 0
 	for name := range s.Today {
-		under := len(s.Loaders[name]) > 0
-		if under {
+		if len(s.Loaders[name]) > 0 {
 			ruled++
 		}
-		if same := s.Today[name] == s.Shadow[name]; same == under {
-			t.Errorf("%s: %d loader fixtures, and today's key equal to the shadow key is %v", name, len(s.Loaders[name]), same)
+		if s.Today[name] != s.Shadow[name] {
+			t.Errorf("%s: today's key %s != shadow key %s under %q", name, s.Today[name], s.Shadow[name], s.Definition)
 		}
 	}
 	if ruled == 0 {
@@ -480,6 +510,80 @@ func TestTodayKey_builderRule(t *testing.T) {
 	write(KeyDefinitionPath, `{"today": "program"}`)
 	if def, err := TodayDefinition(Dir(dir)); err == nil {
 		t.Errorf("a marker naming %q read as %q, want an error", "program", def)
+	}
+}
+
+// TestTodayKey_loaderRule verifies DefinitionLoaders: a family under LoaderRule drops decoder/weights.go (and decoder/gguf.go
+// when a GGUF fixture is present) in favour of LoaderDigest, matching ShadowKey.
+func TestTodayKey_loaderRule(t *testing.T) {
+	dir := t.TempDir()
+	write := func(path, body string) {
+		t.Helper()
+		p := filepath.Join(dir, path)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(SharedSetsFile, `{"core": ["decoder/attention.go", "decoder/arch/program.go", "decoder/weights.go", "decoder/gguf.go"]}`)
+	write(RecordsDir+"/g.json", `{"uses": ["core"], "own": [], "programs": ["testdata/g-tiny"], "deps_hash": "", "status": "validated"}`)
+	write(RecordsDir+"/d.json", `{"uses": ["core"], "own": [], "programs": ["testdata/d-tiny"], "deps_hash": "", "status": "validated"}`)
+	write(RecordsDir+"/m.json", `{"uses": ["core"], "own": [], "programs": ["testdata/m-config"], "deps_hash": "", "status": "validated"}`)
+	write("decoder/attention.go", "package decoder\n\nvar x = 1\n")
+	write("decoder/arch/program.go", "package arch\n\nvar p = 1\n")
+	write("decoder/weights.go", "package decoder\n\nvar w = 1\n")
+	write("decoder/gguf.go", "package decoder\n\nvar gg = 1\n")
+	write(KernelTablePath, `{"amd64[avx2]": {"k": "sha256:aa"}}`)
+	write(ProgramTablePath, `{"amd64": {"testdata/g-tiny": "sha256:pg", "testdata/d-tiny": "sha256:pd", "testdata/m-config": "sha256:pm"}}`)
+	write(LoaderTablePath, `{"amd64": {"testdata/g-tiny": {"f32": "1"}, "testdata/g-tiny.gguf": {"f32": "2"}, "testdata/d-tiny": {"f32": "3"}}}`)
+	write(KeyDefinitionPath, `{"today": "loaders"}`)
+
+	src := Dir(dir)
+	readKeys := func() (g, d, m string) {
+		t.Helper()
+		s, err := LoadSide(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, k := range []string{"g", "d", "m"} {
+			if s.Today[k] != s.Shadow[k] {
+				t.Fatalf("%s: today %s != shadow %s", k, s.Today[k], s.Shadow[k])
+			}
+		}
+		return s.Today["g"], s.Today["d"], s.Today["m"]
+	}
+
+	g1, d1, m1 := readKeys()
+	// Builder edit in decoder/arch/program.go leaves all three program families unchanged.
+	write("decoder/arch/program.go", "package arch\n\nvar p = 2\n")
+	if g2, d2, m2 := readKeys(); g2 != g1 || d2 != d1 || m2 != m1 {
+		t.Errorf("builder edit moved keys: g=%v d=%v m=%v", g2 != g1, d2 != d1, m2 != m1)
+	}
+	// Editing decoder/weights.go leaves g and d (both in LoaderRule) unchanged, and moves m (config-only).
+	write("decoder/weights.go", "package decoder\n\nvar w = 2\n")
+	g3, d3, m3 := readKeys()
+	if g3 != g1 || d3 != d1 {
+		t.Errorf("weights.go edit moved loader-covered family: g=%v d=%v", g3 != g1, d3 != d1)
+	}
+	if m3 == m1 {
+		t.Error("weights.go edit left config-only family m unchanged")
+	}
+	// Editing decoder/gguf.go leaves g (has .gguf fixture) unchanged, and moves d and m.
+	write("decoder/gguf.go", "package decoder\n\nvar gg = 2\n")
+	g4, d4, m4 := readKeys()
+	if g4 != g3 {
+		t.Error("gguf.go edit moved GGUF-covered family g")
+	}
+	if d4 == d3 || m4 == m3 {
+		t.Errorf("gguf.go edit left non-GGUF family unchanged: d=%v m=%v", d4 == d3, m4 == m3)
+	}
+	// Moving g's loader identity moves g alone.
+	write(LoaderTablePath, `{"amd64": {"testdata/g-tiny": {"f32": "1"}, "testdata/g-tiny.gguf": {"f32": "9"}, "testdata/d-tiny": {"f32": "3"}}}`)
+	g5, d5, m5 := readKeys()
+	if g5 == g4 || d5 != d4 || m5 != m4 {
+		t.Errorf("g.gguf loader identity edit: gMoved=%v dMoved=%v mMoved=%v", g5 != g4, d5 != d4, m5 != m4)
 	}
 }
 

@@ -168,7 +168,11 @@ func (a *Architecture) AttentionOps(l int) []op {
 	if !a.IsGlobalLayer(l) {
 		window = a.SlidingWindow
 	}
-	ops = append(ops, op{Kind: opAttention, Attn: attentionParams{Window: window, Scale: a.AttnScale, Softcap: a.AttnLogitSoftcap, Order: a.AttnOrder()}})
+	var nsa nsaOpParams
+	if a.NSA != nil {
+		nsa = nsaOpParams{BlockSize: a.NSA.BlockSize, BlockCounts: a.NSA.BlockCounts, WindowSize: a.NSA.WindowSize}
+	}
+	ops = append(ops, op{Kind: opAttention, Attn: attentionParams{Window: window, Scale: a.AttnScale, Softcap: a.AttnLogitSoftcap, Order: a.AttnOrder()}, NSA: nsa})
 	if a.hasAttnOutputGate() {
 		ops = append(ops, op{Kind: opOutGate, In: regX, Gate: outGateParams{Sigmoid: a.AttnGate == GateSigmoid}})
 	}
@@ -338,4 +342,28 @@ func (a *Architecture) inkling2LayerOps(l int) []op {
 		ink.Window, ink.Extent = a.SlidingWindow, a.SlidingWindow
 	}
 	return []op{{Kind: opInkling2, FFN: ffnParams{Form: ffnMoE, Act: a.Act, MoE: *a.MoE}, Ink: ink}}
+}
+
+// SenseNovaVisits returns one mHC visit descriptor per execution visit when SenseNova-Loop mHC is enabled, else nil.
+func (a *Architecture) SenseNovaVisits() []senseNovaVisitParams {
+	sn := a.SenseNovaLoop
+	if sn == nil || !sn.MHCEnabled {
+		return nil
+	}
+	visits := sn.Visits()
+	out := make([]senseNovaVisitParams, len(visits))
+	for l, v := range visits {
+		if !sn.HasMHC(v.Phys) {
+			continue
+		}
+		out[l] = senseNovaVisitParams{
+			Streams:       sn.MHCStreams,
+			Iterations:    sn.MHCIterations,
+			PreScale:      sn.MHCPreScale,
+			FixedIdentity: sn.MHCFixedIdentity,
+			Start:         v.Phys == sn.MHCStart,
+			End:           v.Phys == sn.MHCEnd-1,
+		}
+	}
+	return out
 }
