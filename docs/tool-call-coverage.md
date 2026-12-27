@@ -12,7 +12,8 @@ into one of its renderers, and the renderer decides tools:
 
 | renderer | tools | call form | `required` / named | `auto` |
 |---|---|---|---|---|
-| chatml, mellum2, qwen4 | yes | `<tool_call>{…}</tool_call>` | constrained from token 1 | constrained from the opener |
+| chatml, mellum2 | yes | `<tool_call>{…}</tool_call>` | constrained from token 1 | constrained from the opener |
+| qwen4 | yes | `<tool_call><function=NAME><parameter=KEY>…</parameter></function></tool_call>` by default (`--tool-format hermes`: `<tool_call>{…}</tool_call>`) | default: unconstrained, checked after generation (`--tool-format hermes`: constrained from token 1) | default: parsed only (`--tool-format hermes`: constrained from the opener) |
 | mistral (v0.3) | yes | `[TOOL_CALLS] [{…}]` | constrained from token 1 | constrained from the opener |
 | llama3 | yes | bare `{…}` | constrained from token 1 | constrained when the reply begins `{"name": "`; a call after prose is parsed only |
 | llama4 (Llama 4, the first release's template) | yes | bare `{"name", "parameters"}`, after optional `<\|python_start\|>` / `<\|python_end\|>` markers | constrained from token 1 | as llama3 |
@@ -78,13 +79,16 @@ pruned copies without their released template, the row says so instead of guessi
 | Mistral | mistral-7b-instruct-v0.1 Q4_K_M | none | none | v0.1 has no tool form; v0.3 (`[TOOL_CALLS]`) would be constrained — no v0.3 checkpoint here |
 | DeepSeek-V3, Kimi K2, Ling 3.0, GPT-2, InternLM2, Qwen3-VL, Spark-X2.5, Mixtral | — | not checked | — | no local checkpoint with a loadable tokenizer.json/GGUF template |
 
-**What can be claimed.** A tool call cannot be malformed or name an unsupplied tool on the **Qwen families** (Qwen2 through Qwen4,
-MoE and VL variants), **Nemotron-3-Nano**, **Mellum2**, **Granite 4.2**, **Mistral v0.3**, **Ministral 3**, **Gemma 4**, **gpt-oss**
+**What can be claimed.** A tool call cannot be malformed or name an unsupplied tool on the **Qwen families** (Qwen2 through Qwen3.8,
+MoE and VL variants, plus Qwen4 under `--tool-format hermes`), **Nemotron-3-Nano**, **Mellum2**, **Granite 4.2**, **Mistral v0.3**, **Ministral 3**, **Gemma 4**, **gpt-oss**
 (Harmony), **DeepSeek-V2.5 / DeepSeek-V3** and **Phi-4-mini**, under `required`/named choice and from the call opener under `auto`; and
 on **Llama 3.x** and **Llama 4** (its first-release JSON template) under `required`/named choice and under `auto` when the reply begins
-as a call. **GLM-4.5**, **Muse Glimmer 1.5**, **Flint**, **Inkling 2**, and ChatML under `-tool-format template` are **parsed only** (no
-call grammar; forced choices are checked after generation). Live call-failure rates were measured on Qwen and Llama 3.x checkpoints;
-the newer family grammars are verified against their released templates and parsers (`chat/call_grammar_test.go`,
+as a call. **Qwen4** (at its default `--tool-format auto` XML form), **GLM-4.5**, **Muse Glimmer 1.5**, **Flint**, **Inkling 2**, and ChatML under `-tool-format template` are **parsed only** (no
+call grammar; forced choices are checked after generation). Live call-arming, schema-validity and abstention rates are measured across
+Qwen2.5/Qwen3/Qwen3.5/Qwen3.6/Qwen4, Gemma 4, gpt-oss, Mellum2.1, Granite 4.2, Nemotron-3-Nano, Llama 3.2, Inkling 2 (`Q8_0` and
+`UD-Q2_K_XL`) and Muse Glimmer 1.5 ([`tool-union-2026-09-24.md`](measurements/tool-union-2026-09-24.md),
+[`tool-renderer-live-2026-12-27.md`](measurements/tool-renderer-live-2026-12-27.md)); DeepSeek-V3, Ministral 3, Phi-4-mini and Llama 4
+have no local checkpoint run and remain verified against their released templates and parsers (`chat/call_grammar_test.go`,
 `chat/ministral3_phi4_test.go`).
 
 ## Findings
@@ -137,5 +141,21 @@ the newer family grammars are verified against their released templates and pars
      `--chat-template llama4` renders such a checkpoint with the first template, and so constrains its calls. Meta's own
      repository is gated; the copies above were not compared with it.
 
-   No checkpoint was run for this: the Llama 4 renderer is held to the released template under the Jinja engine, and each grammar
-   to the family's own parser (`chat/call_grammar_test.go`). How often each model writes a usable call is not measured.
+   No checkpoint was run for Llama 4: the Llama 4 renderer is held to the released template under the Jinja engine, and each grammar
+   to the family's own parser (`chat/call_grammar_test.go`). Gemma 4 and gpt-oss were subsequently measured live in finding 8.
+8. **Live renderer coverage probe across 14 checkpoints (2026-12-27).** [`tool-renderer-live-2026-12-27.md`](measurements/tool-renderer-live-2026-12-27.md)
+   (`cmd/repotool/tool_call_probe.go:runToolCallProbe`, 20 greedy single-turn coding-agent prompts — 18 tool tasks across `grep`, `glob`,
+   `read` and `write_note` with typed integer/boolean/enum fields plus 2 explicit `NoTool` abstentions — run under both `auto` and
+   `required` on an RTX 2070 SUPER, 8 GB):
+   - **Zero schema violations across every constrained cell:** `0 / 180` `schema_invalid` calls under `required` and `0 / 145` among
+     attempted `auto` calls across `gemma4` (E2B and E4B `Q4_0`: both `18/18` on-target `auto` & `required`, `2/2` abstain), `harmony`
+     (`gpt-oss-20b` `MXFP4`: `18/18` schema-valid, `16/18` on-target `auto` & `required`, `2/2` abstain), `mellum2` (`Mellum2.1-12B-A2.5B`
+     `Q4_K_M`: `18/18` schema-valid, `17/18` on-target `auto` & `required`, `2/2` abstain), `chatml` (`Qwen3-8B` `18/18`, `Qwen3.5-9B`
+     `15/18` on-target / `18/18` schema-valid, `Qwen3.6-35B-A3B` `17/18` `auto` & `18/18` `required`, `Nemotron-3-Nano-30B-A3B` `18/18`
+     on-target with `0/2` `auto` abstention, `Granite-4.2-3B` `3/18` attempted under `auto` vs `18/18` schema-valid under `required`),
+     and `llama3` (`Llama-3.2-1B`: `0/18` parsed under `auto` with a system prompt due to `16/18` prose-prefixed or non-`name`-first
+     JSON replies, vs `18/18` schema-valid under `required`).
+   - **Parsed-only (`post-check`) checkpoints:** `Qwen4-35B-A3B` `Q4_K_M` (`qwen4` default XML form, `chat/qwen4.go:Qwen4`),
+     `Muse-Glimmer-1.5-30B` `INT4-Q4_K` (`muse_glimmer`), and `Inkling-2-Mini` `Q8_0` (`inkling2`) each produced `18/18` schema-valid
+     calls (`17/18` on-target) under both `auto` and `required` with `2/2` abstention; 2-bit `Inkling-2-Mini` `UD-Q2_K_XL` (`1.34 GiB`
+     resident dense + native 2-bit experts vs `14.15 GiB` for `Q8_0`) kept `18/18` schema-valid and `2/2` abstention (`16/18` on-target).
