@@ -23,6 +23,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/mem/probe"
 )
 
 const (
@@ -63,7 +65,7 @@ type toolProbeHostSnap struct {
 	SystemSwapMB   int64   `json:"system_swap_mb,omitempty"`
 	VRAMUsedMiB    int64   `json:"vram_used_mib,omitempty"`
 	VRAMFreeMiB    int64   `json:"vram_free_mib,omitempty"`
-	ProcVmHWMMB    int64   `json:"proc_vm_hwm_mb,omitempty"`
+	ProcVmRSSMB    int64   `json:"proc_vm_rss_mb,omitempty"`
 	ProcVmSwapMB   int64   `json:"proc_vm_swap_mb,omitempty"`
 	VoidLoadReason string  `json:"void_load_reason,omitempty"`
 }
@@ -974,22 +976,9 @@ func readToolProbeHostSnap(maxLoad float64) toolProbeHostSnap {
 			snap.LoadAvg1m, _ = strconv.ParseFloat(fields[0], 64)
 		}
 	}
-	if b, err := os.ReadFile("/proc/meminfo"); err == nil {
-		var swapTotal, swapFree int64
-		for _, line := range strings.Split(string(b), "\n") {
-			switch {
-			case strings.HasPrefix(line, "MemAvailable:"):
-				snap.MemAvailMB = parseProcKBLineMB(line)
-			case strings.HasPrefix(line, "SwapTotal:"):
-				swapTotal = parseProcKBLineMB(line)
-			case strings.HasPrefix(line, "SwapFree:"):
-				swapFree = parseProcKBLineMB(line)
-			}
-		}
-		if swapTotal >= swapFree {
-			snap.SystemSwapMB = swapTotal - swapFree
-		}
-	}
+	swapBytes, availBytes := probe.ReadMeminfoSwapAndAvail("/proc")
+	snap.SystemSwapMB = swapBytes >> 20
+	snap.MemAvailMB = availBytes >> 20
 	if out, err := exec.Command("nvidia-smi", "--query-gpu=memory.used,memory.free", "--format=csv,noheader,nounits").Output(); err == nil {
 		line := strings.TrimSpace(strings.Split(string(out), "\n")[0])
 		parts := strings.Split(line, ",")
@@ -1008,27 +997,9 @@ func readProcMemLinux(pid int, host *toolProbeHostSnap) {
 	if host == nil || pid <= 0 {
 		return
 	}
-	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/status", pid))
-	if err != nil {
-		return
-	}
-	for _, line := range strings.Split(string(b), "\n") {
-		switch {
-		case strings.HasPrefix(line, "VmHWM:"):
-			host.ProcVmHWMMB = parseProcKBLineMB(line)
-		case strings.HasPrefix(line, "VmSwap:"):
-			host.ProcVmSwapMB = parseProcKBLineMB(line)
-		}
-	}
-}
-
-func parseProcKBLineMB(line string) int64 {
-	fields := strings.Fields(line)
-	if len(fields) < 2 {
-		return 0
-	}
-	kb, _ := strconv.ParseInt(fields[1], 10, 64)
-	return kb / 1024
+	f := probe.ReadProcMemFields("/proc", pid)
+	host.ProcVmRSSMB = f.VmRSS >> 20
+	host.ProcVmSwapMB = f.VmSwap >> 20
 }
 
 func pickFreeLoopbackPort() (int, error) {
