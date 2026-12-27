@@ -317,7 +317,7 @@ var admissionGolden = map[string][]string{
 	// Dense Granite 4.2: empty feature profile (see archFeatureProfile's note), so it is
 	// admitted everywhere llama is — same backends, same reason.
 	"granite":     {"cuda", "metal", "webgpu"},
-	"llama4_text": {"metal", "webgpu"}, // Metal implements mlaRope, L2 QK-norm, chunked attention, and Llama 4 MoE; CUDA does not yet
+	"llama4_text": {"metal"}, // Metal implements mlaRope, L2 QK-norm, chunked attention, and Llama 4 MoE; CUDA and WebGPU do not yet
 	// mellum reaches cuda and metal by the SAME coupling with VERY DIFFERENT evidence, so the two rows are not
 	// interchangeable. cuda: FeatRopeMscale (declared for gpt-oss's YaRN) was the fifth of mellumArchitecture's required
 	// features {MoE, PerLayerRoPE, QKNorm, RopeMscale, SlidingWindow}, so it admitted Mellum for free; that coupling was
@@ -372,24 +372,18 @@ func TestResidentAdmission_matrix(t *testing.T) {
 		req := archFeatureProfile[name]
 		var admits []string
 		for _, be := range backends {
-			if residentBackendTables[be] != nil {
-				// A table backend's admission reads the program, so it is asked of the registry's representative arch.
-				a, _, err := resolveArchitecture(representativeConfig(name))
-				if err != nil {
-					t.Fatalf("%s: %v", name, err)
-				}
-				if residentCovers(a, nil, be) {
-					admits = append(admits, be)
-				}
-				continue
+			tb := residentBackendTables[be]
+			if tb == nil {
+				t.Fatalf("backend %q has no declared support table", be)
 			}
-			impl, ok := residentBackendFeatures[be]
-			if !ok {
-				t.Fatalf("backend %q has no declared feature set", be)
+			a, _, err := resolveArchitecture(representativeConfig(name))
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
 			}
-			if len(missingFeatures(req, impl)) == 0 {
+			if residentCovers(a, nil, be) {
 				admits = append(admits, be)
 			}
+			_ = req
 		}
 		slices.Sort(admits)
 		t.Logf("%-20s → admitted by %v", name, admits) // the candidate row, for regenerating the golden
@@ -475,80 +469,61 @@ func TestMetalTable_noOverclaim(t *testing.T) {
 	if residentBackendTables["metal"] != m {
 		t.Errorf("Metal's admission does not read program.Metal")
 	}
-	if _, ok := residentBackendFeatures["metal"]; ok {
-		t.Errorf("metal declares a feature set beside its table; one vocabulary decides its admission")
-	}
 }
 
-// TestResidentBackendFeatures_noOverclaim pins each backend's declared coverage. A backend
-// adding a claim here without shipping the kernel is exactly the lie the admission gate exists
-// to catch, so widening a set must be a deliberate, reviewed edit — not a drive-by.
-func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
-	want := map[string][]darch.ResidentFeature{
-		// WebGPU: FeatGatedGELU is a genuinely new kernel pair and FeatAttnSink threads the sink through every attention
-		// kernel plus gpu/moe.go's MoE kernels; the others reuse existing kernels or host-side wiring.
-		"webgpu": {
-			darch.FeatQKNorm, darch.FeatPartialRotary, darch.FeatSlidingWindow, darch.FeatPerLayerRoPE, darch.FeatRopeMscale,
-			darch.FeatMoE, darch.FeatMoEGatedShared, darch.FeatMLA, darch.FeatSSM, darch.FeatDeltaNet, darch.FeatNonGatedMLP, darch.FeatNonGatedReLU2, darch.FeatLogitScale,
-			darch.FeatRMSAddOne,
-			darch.FeatEmbedScale, darch.FeatFinalLogitSoftcap, darch.FeatSandwichNorm, darch.FeatGatedGELU, darch.FeatOutBias, darch.FeatAttnSink,
-			darch.FeatGemma4EModel,                                        // gpu's TestGemma4EModel_webgpuResidentParity and its planted defects
-			darch.FeatNoPE, darch.FeatPostOnlyNorm, darch.FeatQKNormWhole, // Olmo Hybrid / Olmo 3 / SmolLM3 (gpu.TestOlmoHybridResidentParityWebGPU)
-			darch.FeatAttnTemp,                              // folded into the attention score scale (gpu.TestMinistral3ResidentParityWebGPU)
-			darch.FeatPairwiseRoPE, darch.FeatPairwiseMRoPE, // the pairwise rope twins (gpu.TestGlmOcrResidentParityWebGPU, kernels.TestPairwiseTwins_matchGPTJ)
-			darch.FeatLayerNorm, darch.FeatParallelBlock, // LayerNormQuantWGSL/LayerNormBiasQuantWGSL and shared MLP input (gpu.TestCohereResidentParityWebGPU)
-			darch.FeatNonGatedGELUTanh, darch.FeatLearnedPos, // GeluTanhQuantWGSL, MLP biases, and host-side PosEmbed[pos] (gpu.TestNonGatedGeluResidentParityWebGPU)
-			darch.FeatQKNormPostRoPE,        // per-head QK-norm after RoPE (gpu.TestHunyuanResidentParityWebGPU)
-			darch.FeatShortConv,             // gated depthwise causal short-conv mixer (gpu.TestLFM2ResidentParityWebGPU)
-			darch.FeatAttnOutputGateSigmoid, // separate sigmoid g_proj before o_proj (gpu.TestAttnOutputGateResidentParityWebGPU, kernels.TestAttnGateInPlace_perElementAndPerHead)
-			darch.FeatGatedGELUErf,          // exact-erf gated GELU MLP: kernels.TestGegluErfUp_matchesErf tells erf from tanh; gpu.TestSpark25ResidentParityWebGPU sees SiLU
-			darch.FeatPostNormEps,           // separate epsilon on post-attention / post-MLP sandwich norms (gpu.TestMuseGlimmerResidentParityWebGPU, kernels.TestPostNormEps_decodeAndPrefill)
-			darch.FeatQwen4,                 // Qwen4-MoE: 4-stream HC, GDN + QSA sparse attention, PLE, MoE (webgpu.TestQwen4_webgpuResidentParity)
-			darch.FeatInkling2,              // Inkling 2 / Inkling 2 Loop: AttnRes depth mix, cross-pass controllers, convs, rel-bias+sink attention, SITU MoE (webgpu.TestInkling2_webgpuResidentParity)
-		},
+// TestCUDAAndWebGPUTables_noOverclaim pins CUDA's and WebGPU's operation tables (program.CUDA and program.WebGPU) so widening
+// either table's op kinds, FFN forms/activations, or parameter flags is a deliberate, reviewed edit.
+func TestCUDAAndWebGPUTables_noOverclaim(t *testing.T) {
+	kinds := []program.OpKind{program.OpNorm, program.OpProjQKV, program.OpQKNorm, program.OpRope, program.OpAttnTemp,
+		program.OpAttention, program.OpOutGate, program.OpProjO, program.OpFFN, program.OpResidual, program.OpMLA, program.OpMamba2,
+		program.OpDeltaNet, program.OpShortConv, program.OpGatedAttn, program.OpGemma4Attn, program.OpGemma4MoE, program.OpPLE, program.OpLayerScale, program.OpInkling2, program.OpQwen4}
+	ffn := map[program.FFNForm][]program.ActKind{
+		program.FfnGated:       {program.ActSiLU, program.ActGeluTanh, program.ActGelu},
+		program.FfnNonGated:    {program.ActReLU2, program.ActGeluTanh},
+		program.FfnMoE:         {program.ActSiLU},
+		program.FfnGptOss:      {program.ActSiLU},
+		program.FfnNemotronMoE: {program.ActReLU2},
+		program.FfnGemma4Dense: {program.ActGeluTanh},
 	}
-	// CUDA's admission reads its operation table; the evidence each
-	// feature was declared on is docs/code-notes/decoder.md#residentBackendFeatures.cuda.entry.
-	if residentBackendTables["cuda"] != program.CUDA {
-		t.Errorf("CUDA's admission does not read program.CUDA")
-	}
-	if _, ok := residentBackendFeatures["cuda"]; ok {
-		t.Errorf("cuda declares a feature set beside its table; one vocabulary decides its admission")
-	}
-	for be, exp := range want {
-		got := residentBackendFeatures[be]
-		if len(got) != len(exp) {
-			t.Errorf("%s declares %d features, expected %d — if a kernel really landed, update this "+
-				"test deliberately; %v", be, len(got), len(exp), got)
+	for _, tc := range []struct {
+		name        string
+		tb          *program.Support
+		wantSoftcap bool
+		wantSlots   []program.OpKind
+	}{
+		{"cuda", program.CUDA, true, []program.OpKind{program.OpDeltaNet, program.OpMamba2, program.OpShortConv, program.OpInkling2}},
+		{"webgpu", program.WebGPU, false, nil},
+	} {
+		if residentBackendTables[tc.name] != tc.tb {
+			t.Errorf("%s admission does not read its support table", tc.name)
 		}
-		for _, f := range exp {
-			if !got[f] {
-				t.Errorf("%s no longer declares %q", be, f)
+		if !slices.Equal(tc.tb.Kinds, kinds) {
+			t.Errorf("%s kinds are %v, want %v", tc.name, tc.tb.Kinds, kinds)
+		}
+		if len(tc.tb.FFN) != len(ffn) {
+			t.Errorf("%s has %d FFN forms, want %d: %v", tc.name, len(tc.tb.FFN), len(ffn), tc.tb.FFN)
+		}
+		for f, acts := range ffn {
+			if !slices.Equal(tc.tb.FFN[f], acts) {
+				t.Errorf("%s %v activations are %v, want %v", tc.name, f, tc.tb.FFN[f], acts)
 			}
 		}
-	}
-	// Every declared feature must exist in the taxonomy (catches a typo'd string constant).
-	known := map[darch.ResidentFeature]bool{
-		darch.FeatQKNorm: true, darch.FeatSlidingWindow: true, darch.FeatPartialRotary: true, darch.FeatPerLayerRoPE: true,
-		darch.FeatRopeMscale: true, darch.FeatRMSAddOne: true, darch.FeatEmbedScale: true,
-		darch.FeatAttnLogitSoftcap: true, darch.FeatFinalLogitSoftcap: true,
-		darch.FeatSandwichNorm: true, darch.FeatGatedGELU: true, darch.FeatNonGatedMLP: true, darch.FeatLearnedPos: true,
-		darch.FeatOutBias: true, darch.FeatLogitScale: true, darch.FeatMoE: true, darch.FeatMoEGatedShared: true,
-		darch.FeatMLA: true, darch.FeatSSM: true, darch.FeatLayerNorm: true, darch.FeatParallelBlock: true, darch.FeatNoPE: true,
-		darch.FeatAttnSink: true, darch.FeatGemma4EModel: true, darch.FeatDeltaNet: true, // N-12: were omitted, so declaring either failed with a misleading "unknown feature"
-		// Every feature added to the taxonomy must be added here too, or this test goes red on the declaring backend (N-12).
-		darch.FeatAttnTemp: true, darch.FeatPostOnlyNorm: true, darch.FeatQKNormWhole: true, darch.FeatQKNormPostRoPE: true,
-		darch.FeatPairwiseRoPE: true, darch.FeatPairwiseMRoPE: true,
-		darch.FeatGatedGELUErf: true, darch.FeatNonGatedGELUErf: true, // FeatGatedActUnknown is left out on purpose: it names no kernel
-		darch.FeatNonGatedGELUTanh: true, darch.FeatNonGatedSiLU: true, darch.FeatNonGatedReLU2: true, // FeatNonGatedActUnknown likewise
-		darch.FeatAttnOutputGateSoftplus: true, darch.FeatAttnOutputGateSigmoid: true, darch.FeatPerLayerQueryHeads: true,
-		darch.FeatInkling2: true, darch.FeatShortConv: true, darch.FeatPostNormEps: true, darch.FeatQwen4: true,
-	}
-	for be, set := range residentBackendFeatures {
-		for f := range set {
-			if !known[f] {
-				t.Errorf("%s declares unknown feature %q", be, f)
-			}
+		if !slices.Equal(tc.tb.QKNorms, []program.QKNormForm{program.QKRMS}) || !slices.Equal(tc.tb.Ropes, []program.RopeKernel{program.RopeAtKernel}) {
+			t.Errorf("%s QK-norm forms %v and rotation kernels %v, want RMS and ropeAt", tc.name, tc.tb.QKNorms, tc.tb.Ropes)
+		}
+		if tc.tb.AttnSoftcap != tc.wantSoftcap {
+			t.Errorf("%s AttnSoftcap = %v, want %v", tc.name, tc.tb.AttnSoftcap, tc.wantSoftcap)
+		}
+		if tc.tb.AttnChunk || tc.tb.OutGateSoftplus || tc.tb.PerLayerQueryHeads || tc.tb.MoEGroupMax || tc.tb.LoopedLayers {
+			t.Errorf("%s claims an unimplemented parameter: %+v", tc.name, *tc.tb)
+		}
+		if !(tc.tb.PairwiseRope && tc.tb.OutGateSigmoid && tc.tb.AttnWindow && tc.tb.QKNormWhole &&
+			tc.tb.SandwichNorm && tc.tb.PostOnlyNorm && tc.tb.ParallelBlock && tc.tb.LayerNorm &&
+			tc.tb.OutBias && tc.tb.LearnedPos && tc.tb.ResidualScale && tc.tb.DeltaNegEigval && tc.tb.DeltaONormEps) {
+			t.Errorf("%s no longer claims a placement or parameter its kernels run: %+v", tc.name, *tc.tb)
+		}
+		if !slices.Equal(tc.tb.RecurrentSlots, tc.wantSlots) {
+			t.Errorf("%s RecurrentSlots = %v, want %v", tc.name, tc.tb.RecurrentSlots, tc.wantSlots)
 		}
 	}
 }
@@ -725,9 +700,9 @@ func TestResidentMoECapacity_routerCap(t *testing.T) {
 			"gate is vacuous (see the C6/Mellum representativeConfig-accuracy lesson)", arch.MoE.NumExperts)
 	}
 
-	// The decline must be the CAP, not a missing feature: WebGPU implements everything kimi needs.
-	if miss := missingFeatures(arch.ResidentFeatures(), residentBackendFeatures["webgpu"]); len(miss) != 0 {
-		t.Fatalf("kimi_k2 is missing WebGPU features %v — this test can no longer isolate the router cap", miss)
+	// The decline must be the CAP, not an unimplemented operation: WebGPU's table covers everything kimi needs.
+	if !residentCovers(arch, nil, "webgpu") {
+		t.Fatalf("kimi_k2 is not covered by WebGPU's support table — this test can no longer isolate the router cap")
 	}
 	// The cap is 512 (MOE_MAX_E / MAXE) on all three backends whose router scratch was widened, so Kimi-K2's 384 is
 	// ADMITTED everywhere: K2 is the shipped family a 256 cap would decline.

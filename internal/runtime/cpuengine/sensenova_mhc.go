@@ -53,8 +53,8 @@ func sinkhornLogSpaceF64(logits []float64, s, iters int) []float64 {
 
 // senseNovaMHCRoute computes branch input [hidden], post gates [streams], and Sinkhorn
 // mixing matrix [streams*streams] from the multi-stream residual [streams][hidden].
-func senseNovaMHCRoute(res [][]float32, rw archparts.MHCRouterWeights, sn *archparts.SenseNovaLoopParams) (branch []float32, post, mix []float32) {
-	s := sn.MHCStreams
+func senseNovaMHCRoute(res [][]float32, rw archparts.MHCRouterWeights, vp *senseNovaVisitParams) (branch []float32, post, mix []float32) {
+	s := vp.Streams
 	d := len(res[0])
 	inSize := s * d
 
@@ -88,19 +88,19 @@ func senseNovaMHCRoute(res [][]float32, rw archparts.MHCRouterWeights, sn *archp
 		post[si] = float32(2.0 / (1.0 + math.Exp(-logits[s+si])))
 	}
 	mix = make([]float32, s*s)
-	if sn.MHCFixedIdentity {
+	if vp.FixedIdentity {
 		for si := range s {
 			mix[si*s+si] = 1
 		}
 	} else {
-		m64 := sinkhornLogSpaceF64(logits[2*s:], s, sn.MHCIterations)
+		m64 := sinkhornLogSpaceF64(logits[2*s:], s, vp.Iterations)
 		for i, v := range m64 {
 			mix[i] = float32(v)
 		}
 	}
 
 	branch = make([]float32, d)
-	preScale := float32(sn.MHCPreScale)
+	preScale := float32(vp.PreScale)
 	for si := range s {
 		p := pre[si] * preScale
 		for j := range d {
@@ -133,15 +133,15 @@ func senseNovaMHCMerge(res [][]float32, branch, post, mix []float32) {
 }
 
 type senseNovaToken struct {
-	visits []archparts.SenseNovaVisit
+	visits []senseNovaVisitParams
 	mhcRes [][]float32
 }
 
-func newSenseNovaToken(arch *darch.Architecture) *senseNovaToken {
-	if arch.SenseNovaLoop == nil || !arch.SenseNovaLoop.MHCEnabled {
+func newSenseNovaToken(prog *layerProgram) *senseNovaToken {
+	if len(prog.SenseNovaVisits) == 0 {
 		return nil
 	}
-	return &senseNovaToken{visits: arch.SenseNovaLoop.Visits()}
+	return &senseNovaToken{visits: prog.SenseNovaVisits}
 }
 
 // walkSenseNovaVisit handles one SenseNova-Loop visit inside WalkToken when the visit's
@@ -159,13 +159,12 @@ func (m *Engine) walkSenseNovaVisit(
 	if snTok == nil || l >= len(snTok.visits) {
 		return false, nil
 	}
-	sn := arch.SenseNovaLoop
-	phys := snTok.visits[l].Phys
-	if !sn.HasMHC(phys) {
+	vp := &snTok.visits[l]
+	if vp.Streams == 0 {
 		return false, nil
 	}
-	if phys == sn.MHCStart {
-		res := make([][]float32, sn.MHCStreams)
+	if vp.Start {
+		res := make([][]float32, vp.Streams)
 		for s := range res {
 			row := make([]float32, arch.HiddenDim)
 			copy(row, h)
@@ -173,14 +172,14 @@ func (m *Engine) walkSenseNovaVisit(
 		}
 		snTok.mhcRes = res
 	}
-	if err := m.walkSenseNovaMHCLayer(arch, lw, ops, snTok.mhcRes, l, pos, cache, scr); err != nil {
+	if err := m.walkSenseNovaMHCLayer(arch, lw, ops, vp, snTok.mhcRes, l, pos, cache, scr); err != nil {
 		return true, err
 	}
-	if phys == sn.MHCEnd-1 {
-		invS := float32(1.0 / float64(sn.MHCStreams))
+	if vp.End {
+		invS := float32(1.0 / float64(vp.Streams))
 		for j := range arch.HiddenDim {
 			var sum float32
-			for s := range sn.MHCStreams {
+			for s := range vp.Streams {
 				sum += snTok.mhcRes[s][j]
 			}
 			h[j] = sum * invS
@@ -198,6 +197,7 @@ func (m *Engine) walkSenseNovaMHCLayer(
 	arch *darch.Architecture,
 	lw *darch.LayerWeights,
 	ops []op,
+	vp *senseNovaVisitParams,
 	mhcRes [][]float32,
 	l, pos int,
 	cache *Cache,
@@ -206,13 +206,12 @@ func (m *Engine) walkSenseNovaMHCLayer(
 	if lw.SenseNovaMHC == nil {
 		return fmt.Errorf("decoder(sensenova_loop): visit %d missing SenseNovaMHC router weights", l)
 	}
-	sn := arch.SenseNovaLoop
 	hd := arch.HiddenDim
 	xBuf := m.reg(regX, nil, scr)
 	aBuf := m.reg(regA, nil, scr)
 
 	// 1. Attention / Gated-DeltaNet sublayer wrapped by mhc_attn.
-	branchIn, post, mix := senseNovaMHCRoute(mhcRes, lw.SenseNovaMHC.Attn, sn)
+	branchIn, post, mix := senseNovaMHCRoute(mhcRes, lw.SenseNovaMHC.Attn, vp)
 	var attnOut []float32
 	for i := range ops {
 		o := &ops[i]
@@ -233,7 +232,7 @@ func (m *Engine) walkSenseNovaMHCLayer(
 	senseNovaMHCMerge(mhcRes, attnOut, post, mix)
 
 	// 2. FFN sublayer wrapped by mhc_ffn.
-	branchIn, post, mix = senseNovaMHCRoute(mhcRes, lw.SenseNovaMHC.FFN, sn)
+	branchIn, post, mix = senseNovaMHCRoute(mhcRes, lw.SenseNovaMHC.FFN, vp)
 	for i := range ops {
 		o := &ops[i]
 		switch o.Kind {

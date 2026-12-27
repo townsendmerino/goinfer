@@ -11,10 +11,11 @@ package program
 // changes the forward (gate L). Shapes (head counts, head and hidden widths) are not parameters: the weights fix them, and the
 // implementations read them from the Architecture. The fp tags are the field names decoder's program fingerprint hashes.
 type Program struct {
-	Embed        EmbedParams `fp:"embed"`
-	Layers       [][]Op      `fp:"layers"`
-	Head         HeadParams  `fp:"head"`
-	SenseNovaMHC bool        `fp:"senseNovaMHC,omitzero"`
+	Embed           EmbedParams            `fp:"embed"`
+	Layers          [][]Op                 `fp:"layers"`
+	Head            HeadParams             `fp:"head"`
+	SenseNovaMHC    bool                   `fp:"senseNovaMHC,omitzero"`
+	SenseNovaVisits []SenseNovaVisitParams `fp:"senseNovaVisits,omitzero"`
 }
 
 // OpKind is one kind of operation. The set is closed: a walker returns an error for a kind it does not implement.
@@ -45,6 +46,7 @@ type Op struct {
 	G4     Gemma4AttnParams `fp:"g4"`
 	Norms  NormEpsParams    `fp:"norms"` // opGemma4MoE and opPLE
 	Ink    Inkling2Params   `fp:"ink,omitzero"`
+	NSA    NSAOpParams      `fp:"nsa,omitzero"`
 }
 
 // NormSlot selects which of a layer's norm weights an opNorm applies.
@@ -203,9 +205,30 @@ type Mamba2OpParams struct {
 }
 
 type EmbedParams struct {
-	Scale      float64 // 0 or 1 = none
-	LearnedPos bool
-	PLE        bool // Gemma 4: per-layer embedding inputs from the token id (gemma4PLEInputs), read by the layers' opPLE
+	PreScaleNormEps float64 `fp:"preScaleNormEps,omitzero"` // 0 = none; >0 RMS-normalises a token's embedding before scaling (Inkling 2)
+	Scale           float64 // 0 or 1 = none
+	NormEps         float64 `fp:"normEps,omitzero"` // 0 = none; >0 RMS-normalises a token's embedding after scaling (olmicro, Muse Glimmer)
+	LearnedPos      bool
+	PLE             bool // Gemma 4: per-layer embedding inputs from the token id (gemma4PLEInputs), read by the layers' opPLE
+	PLEPadID        int  `fp:"plePadID,omitzero"` // Gemma 4 PLE pad token id for a pre-embedded row with no token id
+}
+
+// NSAOpParams are Native Sparse Attention / MoBA's block-compression, top-K block-selection and optional sliding-window
+// parameters on an opAttention (BlockSize == 0 on every non-NSA attention).
+type NSAOpParams struct {
+	BlockSize   int
+	BlockCounts int
+	WindowSize  int
+}
+
+// SenseNovaVisitParams are one SenseNova-Loop visit's Manifold-Constrained Hyper-Connection (mHC) parameters; Streams == 0 on
+// a visit outside the mHC physical layer range.
+type SenseNovaVisitParams struct {
+	Streams       int
+	Iterations    int
+	PreScale      float64
+	FixedIdentity bool
+	Start, End    bool
 }
 
 type HeadParams struct {

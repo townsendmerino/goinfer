@@ -17,6 +17,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/normact"
 	"github.com/townsendmerino/goinfer/internal/runtime/paging"
+	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
 
 // isWebGPUBackend reports whether a Backend.Name() string names the webgpu backend. NOT a plain
@@ -1015,24 +1016,20 @@ func (m *Model) embedResidentScratch(id int, dst, pleScratch []float32) []float3
 	return row
 }
 
-type ResidentMixer uint8 // sequence-mixing operation of one layer in a resident's layer walk
+// ResidentMixer aliases program.Mixer so decoder and every resident backend share one mixer enumeration.
+type ResidentMixer = program.Mixer
 
 const (
-	MixerAttention ResidentMixer = iota // softmax attention over a KV cache
-	MixerDeltaNet                       // the Gated-DeltaNet recurrence (Qwen3.5/3.6, Qwen3-Next, Olmo Hybrid)
-	MixerMamba                          // the Mamba-2 recurrence (Nemotron-H, Granite-4.0-H)
-	MixerNone                           // no mixer: a feed-forward-only block (Nemotron-H's MLP and MoE blocks)
-	MixerMLA                            // multi-head latent attention over a latent cache (DeepSeek-V2/V3, Kimi K2)
-	MixerInkling2                       // Inkling 2 layer visit (relative-bias attention, short convs, SITU MoE)
-	MixerShortConv                      // LFM2/LFM3 gated short-convolution mixer
-	MixerKDA                            // Bailing Hybrid (Ling 3.0) Kimi Delta Attention mixer
-	MixerQwen4                          // Qwen4-MoE 4-stream gated residual layer (PLE, GDN/QSA, SparseMoE)
+	MixerAttention = program.MixerAttention
+	MixerDeltaNet  = program.MixerDeltaNet
+	MixerMamba     = program.MixerMamba
+	MixerNone      = program.MixerNone
+	MixerMLA       = program.MixerMLA
+	MixerInkling2  = program.MixerInkling2
+	MixerShortConv = program.MixerShortConv
+	MixerKDA       = program.MixerKDA
+	MixerQwen4     = program.MixerQwen4
 )
-
-// Recurrent reports whether the mixer keeps per-sequence recurrent state.
-func (x ResidentMixer) Recurrent() bool {
-	return x == MixerDeltaNet || x == MixerKDA || x == MixerMamba || x == MixerShortConv || x == MixerQwen4
-}
 
 // BackendReport renders the load banner's backend field with int4LayoutSummary when non-empty.
 func (m *Model) BackendReport() string {

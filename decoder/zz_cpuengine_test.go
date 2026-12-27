@@ -245,7 +245,7 @@ func (m *Model) qwen35BatchNAnyPos(K int, cache *KVCache) bool {
 
 func (m *Model) runLayersGemma4FromEmbedN(reqCtx context.Context, h []float32, pleIDs []int, spans []ImageSpan, cache *KVCache) ([]float32, error) {
 	e := m.cpuEngine()
-	return e.RunLayersGemma4FromEmbedN(reqCtx, h, pleIDs, spans, m.cpuCache(cache))
+	return e.WalkBatchLastRow(reqCtx, h, pleIDs, spans, m.cpuCache(cache))
 }
 
 func (m *Model) runLayersFromEmbed(h []float32, cache *KVCache) ([]float32, error) {

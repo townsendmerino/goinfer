@@ -231,19 +231,21 @@ const (
 	KernelTailPrefix = "kernel_fingerprints="
 )
 
-// KeyDefinitionPath marks a tree whose today key takes the builders out and the program fingerprints in. Its one field,
-// "today", is DefinitionPrograms; a tree without the file keys every dependency file (DefinitionFiles). The marker is
-// read from the tree, not assumed by this code, so gate shadow keys a push from before the switch as it was keyed then.
+// KeyDefinitionPath marks a tree whose today key takes the builders (and, under DefinitionLoaders, the covered loader
+// files) out in favour of committed program fingerprints and loader identities. A tree without the file keys every
+// dependency file (DefinitionFiles). The marker is read from the tree, not assumed by this code, so gate shadow keys a
+// push from before a switch as it was keyed then.
 const KeyDefinitionPath = "testdata/parity_key.json"
 
-// The two definitions of today's key's file set.
+// The three definitions of today's key's file set.
 const (
 	DefinitionFiles    = "files"
 	DefinitionPrograms = "programs"
+	DefinitionLoaders  = "loaders"
 )
 
-// TodayDefinition is src's definition of today's key: DefinitionPrograms under the marker, DefinitionFiles without it.
-// Any other value is an error, so a typo cannot quietly put the builders back.
+// TodayDefinition is src's definition of today's key: DefinitionPrograms or DefinitionLoaders under the marker,
+// DefinitionFiles without it. Any other value is an error, so a typo cannot quietly put dropped files back.
 func TodayDefinition(src Source) (string, error) {
 	b, err := src.ReadFile(KeyDefinitionPath)
 	if errors.Is(err, os.ErrNotExist) {
@@ -258,27 +260,45 @@ func TodayDefinition(src Source) (string, error) {
 	if err := json.Unmarshal(b, &v); err != nil {
 		return "", fmt.Errorf("%s: %w", KeyDefinitionPath, err)
 	}
-	if v.Today != DefinitionPrograms {
-		return "", fmt.Errorf("%s: today is %q, want %q", KeyDefinitionPath, v.Today, DefinitionPrograms)
+	if v.Today != DefinitionPrograms && v.Today != DefinitionLoaders {
+		return "", fmt.Errorf("%s: today is %q, want %q or %q", KeyDefinitionPath, v.Today, DefinitionPrograms, DefinitionLoaders)
 	}
 	return v.Today, nil
 }
 
-// TodayKey is the family's key as the staleness gate computes it under def (TodayDefinition): under DefinitionPrograms a
-// family with programs hashes its files less the builders, then "programs=<ProgramsDigest>", then tail; otherwise Key. Any
-// other def is an error.
+// TodayKey is the family's key as the staleness gate computes it under def (TodayDefinition): under DefinitionLoaders it
+// equals ShadowKey; under DefinitionPrograms a family with programs hashes its files less the builders, then
+// "programs=<ProgramsDigest>", then tail; under DefinitionFiles it hashes every dependency file. Any other def is an error.
 func TodayKey(src Source, m *Manifest, fam Family, def, tail string, programs map[string]map[string]string) (string, error) {
-	if def != DefinitionFiles && def != DefinitionPrograms {
+	var loaders map[string]map[string]map[string]string
+	if def == DefinitionLoaders && len(fam.Programs) > 0 {
+		var err error
+		if loaders, err = ReadLoaderTable(src); err != nil {
+			return "", err
+		}
+	}
+	return TodayKeyWithLoaders(src, m, fam, def, tail, programs, loaders)
+}
+
+// TodayKeyWithLoaders is TodayKey over an already-read loader table.
+func TodayKeyWithLoaders(src Source, m *Manifest, fam Family, def, tail string, programs map[string]map[string]string, loaders map[string]map[string]map[string]string) (string, error) {
+	switch def {
+	case DefinitionFiles:
+		return Key(src, m, fam, tail)
+	case DefinitionPrograms:
+		if len(fam.Programs) == 0 {
+			return Key(src, m, fam, tail)
+		}
+		d, err := ProgramsDigest(fam.Programs, programs)
+		if err != nil {
+			return "", err
+		}
+		return hashFiles(src, ShadowFiles(m, fam, nil), "programs="+d+"\n"+tail)
+	case DefinitionLoaders:
+		return ShadowKey(src, m, fam, tail, programs, loaders)
+	default:
 		return "", fmt.Errorf("today's key: unknown definition %q", def)
 	}
-	if def != DefinitionPrograms || len(fam.Programs) == 0 {
-		return Key(src, m, fam, tail)
-	}
-	d, err := ProgramsDigest(fam.Programs, programs)
-	if err != nil {
-		return "", err
-	}
-	return hashFiles(src, ShadowFiles(m, fam, nil), "programs="+d+"\n"+tail)
 }
 
 // ProgramTablePath is the committed program fingerprint table: GOARCH -> fixture directory -> fingerprint. decoder's
@@ -295,6 +315,8 @@ func BuilderFile(path string) bool {
 	switch path {
 	case "decoder/program.go", "decoder/blockspec.go", "decoder/arch.go", "decoder/config.go", "decoder/config/config.go", "decoder/registry.go",
 		"decoder/gemma12.go", "internal/runtime/families/registry.go", "internal/runtime/families/gemma12.go",
+		"decoder/arch/program.go", "decoder/arch/program_alias.go", "decoder/arch/registry.go",
+		"decoder/arch/features.go", "decoder/arch/residency.go", "decoder/arch/zz_config_alias.go",
 		ProgramTypesFile:
 		return true
 	}

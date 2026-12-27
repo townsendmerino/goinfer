@@ -231,7 +231,7 @@ func TestSupport_noTableImplementsGroupMaxScore(t *testing.T) {
 	moe := func(nGroup int) *Program {
 		return layer(Op{Kind: OpFFN, FFN: FFNParams{Form: FfnMoE, Act: ActSiLU, MoE: MoEConfig{NGroup: nGroup, TopkGroup: 1, GroupMaxScore: true}}})
 	}
-	for _, s := range []*Support{Metal, MetalStep, MetalStepMoE, MetalStepRecurrentMoE, CUDA, CUDAStep} {
+	for _, s := range []*Support{Metal, MetalStep, MetalStepMoE, MetalStepRecurrentMoE, CUDA, CUDAStep, WebGPU} {
 		if _, ok := s.FFN[FfnMoE]; !ok {
 			continue // no MoE block: refused for that before its router
 		}

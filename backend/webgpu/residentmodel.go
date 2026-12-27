@@ -22,11 +22,11 @@ type residentModel interface {
 	BackendView() decoder.BackendModelView
 	Config() *decoder.Config
 	DecodeRunnerEligible() bool
+	FeaturesOutsideProgram() []darch.ResidentFeature
 	Gemma4MoEOK(backend string) bool
 	KVDeliveredFor(backend string) string
 	LayerBuffers(l int) []program.Buf
 	MLALayerInt8(l int) (qA, qB, q, kvA, o *linalg.WeightMat)
-	MissingResidentFeatures(implemented map[darch.ResidentFeature]bool) []darch.ResidentFeature
 	NormEps() float32
 	PerLayerGeomOK(backend string) bool
 	Program() *program.Program

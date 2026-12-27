@@ -17,8 +17,7 @@
 // module's implementation is absent and `"webgpu"` falls back to CPU with a note.
 //
 // This is a full resident decode runner, not a single offloaded matmul.
-// decoder/features.go's "webgpu" ResidentBackendFeatures entry is the enforced list of
-// what it runs (the map a model is admitted against), and the gpu/ test suite
-// (-tags gpu) holds the end-to-end parity coverage per family; do not restate a
+// internal/runtime/program's program.WebGPU table (wired in decoder/features.go) is the enforced declaration of
+// what it runs, and the gpu/ test suite (-tags gpu) holds the end-to-end parity coverage per family; do not restate a
 // snapshot of either here. History: docs/code-notes/gpu.md#Package gpu: status paragraph.
 package webgpu

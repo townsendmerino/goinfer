@@ -66,7 +66,7 @@ func SplicedFill(eng *cpuengine.Engine, ids []int, spans []ImageSpan, feats []fl
 // for a single row.
 func PrefillQwenVLAt(ctx context.Context, eng *cpuengine.Engine, forcePerToken bool, n int, fill func(dst []float32, lo, hi int), cache *cpuengine.Cache) ([]float32, error) {
 	if eng.W.Arch.Qwen35 != nil {
-		if eng.W.Arch.Qwen4 == nil && !forcePerToken && eng.Qwen35BatchNAnyPos(n, cache) {
+		if !forcePerToken && eng.Qwen35BatchNAnyPos(n, cache) {
 			return prefillQwen35Batched(ctx, eng, n, fill, cache)
 		}
 		return prefillPerToken(ctx, eng, n, fill, cache)
@@ -131,7 +131,7 @@ func prefillQwen35BatchedHidden(ctx context.Context, eng *cpuengine.Engine, n in
 		fill(h, c0, c1)
 		atomic.AddInt64(&cpuengine.PrefillPasses, 1)
 		var err error
-		if hn, err = eng.RunLayersQwen35N(ctx, h, cache); err != nil {
+		if hn, err = eng.WalkBatchExact(ctx, h, cache); err != nil {
 			return nil, err
 		}
 		if all {

@@ -51,9 +51,9 @@ func (m *Model) qwen35BatchN(K int, cache *KVCache) bool {
 	return e.Qwen35BatchN(K, m.cpuCache(cache))
 }
 
-func (m *Model) runLayersQwen35N(reqCtx context.Context, h []float32, cache *KVCache) ([]float32, error) {
+func (m *Model) walkBatchExact(reqCtx context.Context, h []float32, cache *KVCache) ([]float32, error) {
 	e := m.cpuEngine()
-	return e.RunLayersQwen35N(reqCtx, h, m.cpuCache(cache))
+	return e.WalkBatchExact(reqCtx, h, m.cpuCache(cache))
 }
 
 func (m *Model) prefillLogitsVL(ctx context.Context, ids []int, imageEmbeds []float32, imgPos, imgLen int, cache *KVCache) ([]float32, error) {

@@ -67,7 +67,7 @@ func TestGemma4Admission_unconditional(t *testing.T) {
 	e.Gemma4.HiddenSizePerLayerInput = 256 // turn the dense arch into an E-model shape
 	for _, be := range []string{"metal", "cuda", "webgpu"} {
 		if !ResidentEligible(e, be) {
-			t.Errorf("%s declines a Gemma-4 E-model although it declares FeatGemma4EModel (missing %v)", be, missingFeatures(e.ResidentFeatures(), residentBackendFeatures[be]))
+			t.Errorf("%s declines a Gemma-4 E-model although its table implements OpPLE (%s)", be, residentGateReason(e, be))
 		}
 	}
 	if missing := missingFeatures(e.ResidentFeatures(), map[darch.ResidentFeature]bool{}); !slices.Contains(missing, darch.FeatGemma4EModel) {

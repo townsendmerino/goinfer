@@ -20,24 +20,37 @@ import (
 // notices such a loop being born; the second half checks that every registered model type builds a program whose every
 // operation the per-token walker implements.
 func TestProgram_noFamilyLoopAndEveryFamilyWalks(t *testing.T) {
-	files, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
+	genericLoops := map[string]bool{
+		"runLayers": true, "runLayersFromEmbed": true, "runLayersFromEmbedPLE": true, "runLayersFromEmbedN": true, "runLayersFromEmbedNFloor": true,
+		"RunLayers": true, "RunLayersFromEmbed": true, "RunLayersFromEmbedPLE": true, "RunLayersFromEmbedN": true, "RunLayersFromEmbedNFloor": true,
 	}
-	slices.Sort(files)
-	re := regexp.MustCompile(`(?m)^func \(m \*Model\) (runLayers[A-Z][A-Za-z0-9]*)\(id int, cache \*KVCache\) \(\[\]float32, error\) \{`)
+	re := regexp.MustCompile(`(?m)^func \([a-zA-Z0-9_]+ \*(?:Model|Engine)\) ((?:runLayers|RunLayers)[A-Za-z0-9_]*)\(`)
 	scanned := 0
-	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") {
-			continue
-		}
-		b, err := os.ReadFile(f)
+	for _, pat := range []string{"*.go", "../internal/runtime/cpuengine/*.go"} {
+		files, err := filepath.Glob(pat)
 		if err != nil {
-			continue
+			t.Fatal(err)
 		}
-		scanned++
-		for _, m := range re.FindAllStringSubmatch(string(b), -1) {
-			t.Errorf("%s (%s) is a family layer loop outside the program: whatever dispatches to it is a second list of families", m[1], f)
+		slices.Sort(files)
+		pkgCount := 0
+		for _, f := range files {
+			if strings.HasSuffix(f, "_test.go") {
+				continue
+			}
+			b, err := os.ReadFile(f)
+			if err != nil {
+				continue
+			}
+			pkgCount++
+			scanned++
+			for _, m := range re.FindAllStringSubmatch(string(b), -1) {
+				if !genericLoops[m[1]] {
+					t.Errorf("%s (%s) is a family-named layer loop outside the generic entry points: route it through WalkToken or WalkBatch", m[1], f)
+				}
+			}
+		}
+		if pkgCount == 0 {
+			t.Fatalf("the scan read no source file matching %q — the check is broken, not the tree", pat)
 		}
 	}
 	if scanned == 0 {
@@ -66,6 +79,29 @@ func TestProgram_noFamilyLoopAndEveryFamilyWalks(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestHybridBatchEligible_derivedFromProgram(t *testing.T) {
+	admitted := 0
+	for _, mt := range modelTypes(t) {
+		arch, _, err := resolveArchitecture(representativeConfig(mt))
+		if err != nil {
+			t.Fatalf("%s: %v", mt, err)
+		}
+		p := buildProgram(arch, configExperts(arch))
+		want := arch.Qwen35 != nil && arch.Qwen4 == nil && !arch.Qwen35.PlainFullAttn && arch.NormPlacementLinear == nil &&
+			arch.NormPlacement == darch.NormPre2 && arch.SlidingWindow == 0 && arch.SenseNovaLoop == nil &&
+			(arch.MoE != nil || arch.Act == darch.ActSiLU)
+		if got := p.HybridBatchEligible(); got != want {
+			t.Errorf("%s: Program.HybridBatchEligible() = %v, want %v", mt, got, want)
+		}
+		if want {
+			admitted++
+		}
+	}
+	if admitted == 0 {
+		t.Fatal("HybridBatchEligible admitted no registered model type")
 	}
 }
 

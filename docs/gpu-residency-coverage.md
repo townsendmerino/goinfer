@@ -74,7 +74,7 @@ one feature or geometry seam). For each, the predicate that declines it and one 
   deliberate "show the off-by-default state" choice `hardware-matrix.md`'s own footnote makes
   for Nemotron-H's int4-vs-int8 policy, just not footnoted for Granite the same way. Both
   Granite-4.0-H and Nemotron-H need `FeatSSM`, which only WebGPU declares
-  (`decoder/features.go:residentBackendFeatures`); with the flag set, the same arch-level gate that admits
+  (`decoder/features.go:residentBackendTables`); with the flag set, the same arch-level gate that admits
   Nemotron-H's Mamba-2 engine on WebGPU should admit Granite-4.0-H's too — not independently
   verified here beyond the arch gate itself, flagged rather than asserted. Not a code finding:
   the generator is working as designed, showing the real default state.
@@ -83,10 +83,10 @@ one feature or geometry seam). For each, the predicate that declines it and one 
 
 - **MLA family** — DeepSeek-V2, DeepSeek-V3, Kimi K2: resident on WebGPU, CPU on CUDA and Metal.
   Both decline on the same missing feature, `FeatMLA`, declared only for webgpu
-  (`decoder/features.go:residentBackendFeatures`). Named reuse path already scoped:
+  (`decoder/features.go:residentBackendTables`). Named reuse path already scoped:
   [docs/completed/task-mla-cuda-residency.md](completed/task-mla-cuda-residency.md).
 - **Nemotron-H** — resident on WebGPU (default-on, int4), CPU on CUDA and Metal. Declines there
-  on the same missing feature as Granite-4.0-H above, `FeatSSM` (`decoder/features.go:residentBackendFeatures`, webgpu
+  on the same missing feature as Granite-4.0-H above, `FeatSSM` (`decoder/features.go:residentBackendTables`, webgpu
   only) — the Mamba-2 scan a CUDA/Metal port would need already exists on WebGPU
   (`backend/webgpu/mamba2.go`), so this is a port, not a new design.
   > **Correction 2026-11-09:** Nemotron-H's dense layers are now resident on CUDA and Metal too (`docs/hardware-matrix.md`).
@@ -124,7 +124,7 @@ one feature or geometry seam). For each, the predicate that declines it and one 
   pairwise kernels (`backend/cuda/rope_pairwise.cu`) and declares `FeatPairwiseRoPE`; Metal and WebGPU do not, so
   Metal now declines these families to the CPU path with a reason naming the feature. The record is
   `docs/measurements/cuda-pairwise-rope-2026-10-01.md`. Original text, for the feature list it describes: resident on CUDA and Metal, CPU on WebGPU. Missing
-  `FeatLayerNorm` (declared `decoder/features.go:residentBackendFeatures` for cuda, `decoder/features.go:residentBackendFeatures` for
+  `FeatLayerNorm` (declared `decoder/features.go:residentBackendTables` for cuda, `decoder/features.go:residentBackendTables` for
   metal, absent from webgpu's map) — a genuinely new kernel there (mean-centered LayerNorm, no
   learned bias), plus `FeatParallelBlock` and `FeatLogitScale`, both sequencing/host-side changes
   once the norm exists.
@@ -146,14 +146,14 @@ one feature or geometry seam). For each, the predicate that declines it and one 
   sequential loop, since the batched pass takes no post-only or whole-vector QK-norm model; SmolLM3's take the pass, whose last row
   equals the sequential decode's. None has a real-checkpoint reading on WebGPU yet.
 - **Ministral 3** — resident on CUDA and Metal, CPU on WebGPU. Missing `FeatAttnTemp` (declared
-  `decoder/features.go:residentBackendFeatures` for cuda, `decoder/features.go:residentBackendFeatures` for metal, absent from webgpu) —
+  `decoder/features.go:residentBackendTables` for cuda, `decoder/features.go:residentBackendTables` for metal, absent from webgpu) —
   a post-RoPE query scale, one scalar per position, folded into the existing rope launch on the
   backends that have it.
 - **GPT-2** — resident on Metal ONLY, CPU on both WebGPU and CUDA (not just WebGPU — the one
   family here where the gap isn't purely "WebGPU is behind"). Needs `FeatLayerNorm`,
   `FeatNonGatedMLP`, `FeatLearnedPos`, `FeatOutBias`. Metal declares all four
-  (`decoder/features.go:residentBackendFeatures`). CUDA declares `FeatLayerNorm` (`decoder/features.go:residentBackendFeatures`,
-  added for Command-R) and `FeatOutBias` (`decoder/features.go:residentBackendFeatures`, added for gpt-oss) but not
+  (`decoder/features.go:residentBackendTables`). CUDA declares `FeatLayerNorm` (`decoder/features.go:residentBackendTables`,
+  added for Command-R) and `FeatOutBias` (`decoder/features.go:residentBackendTables`, added for gpt-oss) but not
   `FeatNonGatedMLP` or `FeatLearnedPos` anywhere. WebGPU declares none of the four.
 - **Qwen2.5-VL / Qwen3-VL on Metal support full multimodal resident decode via `decoder.ResidentMRoPE`
   and `UploadKV`.** Metal resident implements `ForwardMRoPE` (`backend/metal/backend.go`, `backend/metal/model.go`)

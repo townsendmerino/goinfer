@@ -74,7 +74,7 @@ func TestConvWin_qwen35BitIdentical(t *testing.T) {
 		if cache.c.Scr == nil {
 			cache.c.Scr = newDecodeScratch(m.w.Arch, cache.c.Knobs)
 		}
-		hn, err := m.runLayersQwen35N(context.Background(), m.embedN(ids), cache)
+		hn, err := m.walkBatchExact(context.Background(), m.embedN(ids), cache)
 		if err != nil {
 			t.Fatal(err)
 		}

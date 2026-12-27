@@ -160,6 +160,45 @@ func (p *Program) BatchEligible() bool {
 	return true
 }
 
+// HybridBatchEligible reports whether p runs on WalkBatch's DeltaNet + gated-attention hybrid path: a pre-norm layer
+// program with no learned positions or multi-stream mHC, at least one DeltaNet or gated-attention mixer, unwindowed
+// gated attention, unit unscaled single-stream residuals, and a SiLU gated or MoE FFN on every layer.
+func (p *Program) HybridBatchEligible() bool {
+	if len(p.Layers) == 0 || p.Embed.LearnedPos || p.SenseNovaMHC {
+		return false
+	}
+	hasHybrid := false
+	for _, ops := range p.Layers {
+		for i := range ops {
+			o := &ops[i]
+			switch o.Kind {
+			case OpNorm:
+				if o.Norm.Form == NormCopy || o.Norm.Slot == SlotPostAttn || o.Norm.Slot == SlotPostMLP || o.Norm.Slot == SlotFinal {
+					return false
+				}
+			case OpDeltaNet:
+				hasHybrid = true
+			case OpGatedAttn:
+				if o.Gated.Attn.Window != 0 {
+					return false
+				}
+				hasHybrid = true
+			case OpFFN:
+				if (o.FFN.Form != FfnGated && o.FFN.Form != FfnMoE) || o.FFN.Act != ActSiLU {
+					return false
+				}
+			case OpResidual:
+				if o.Res.Two || (o.Res.Scale != 0 && o.Res.Scale != 1) {
+					return false
+				}
+			default:
+				return false
+			}
+		}
+	}
+	return hasHybrid
+}
+
 // AnyOp reports whether any operation in p satisfies f.
 func (p *Program) AnyOp(f func(o *Op) bool) bool {
 	for _, ops := range p.Layers {

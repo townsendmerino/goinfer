@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
 
 // gptOssParityPrompt is an arbitrary fixed token sequence, not tied to the fixture's tokenizer —
@@ -31,8 +32,8 @@ func TestGptOssResidentParityWebGPU(t *testing.T) {
 	if _, err := os.Stat(dir); err != nil {
 		t.Skipf("no fixture (%s)", dir)
 	}
-	if !decoder.ResidentBackendFeatures("webgpu")[decoder.FeatAttnSink] {
-		t.Skip("webgpu does not declare FeatAttnSink yet")
+	if _, ok := program.WebGPU.FFN[program.FfnGptOss]; !ok {
+		t.Skip("webgpu does not declare FfnGptOss yet")
 	}
 
 	mg, err := decoder.Load(dir, decoder.Options{Backend: "webgpu", Quant: "int4"})

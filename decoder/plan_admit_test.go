@@ -100,9 +100,9 @@ func TestPlanAgreesWithAdmission(t *testing.T) {
 	}
 	t.Logf("%d cells: Plan and the load's admission agree (%d with no CPU model, compared as declined)", cells, noModel*3)
 
-	// The plant: the arch-only verdict Plan read before (features, then ResidentEligible).
+	// The plant: the arch-only verdict Plan read before (ResidentEligible, ignoring backend shape overrides).
 	old, _, _ := planAgreement(t, func(m *Model, be string) bool {
-		return len(m.MissingResidentFeatures(ResidentBackendFeatures(be))) > 0 || !ResidentEligible(m.w.Arch, be)
+		return !ResidentEligible(m.w.Arch, be)
 	})
 	if len(old) == 0 {
 		t.Fatal("the old arch-only verdict agrees everywhere: the comparison cannot go red")
