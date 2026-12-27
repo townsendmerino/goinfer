@@ -269,9 +269,31 @@ func goCodeTokens(name string, src []byte) ([]byte, error) {
 // its tail starts "programs=" and its fixtures' program fingerprints for every GOARCH (familyProgramsDigest), which stand
 // for them; every family's tail ends with the kernel fingerprint table's digest.
 func freshDepsHash(m *parityManifest, fam familyParity) (string, error) {
+	src := paritykey.Dir(repoPath("."))
+	def, err := paritykey.TodayDefinition(src)
+	if err != nil {
+		return "", err
+	}
+	var loaderFx []string
+	var loaderTab map[string]map[string]map[string]string
+	dropWeights, dropGGUF := false, false
+	if def == paritykey.DefinitionLoaders && len(fam.Programs) > 0 {
+		loaderTab, err = paritykey.ReadLoaderTable(src)
+		if err != nil {
+			return "", err
+		}
+		if len(loaderTab) == 0 {
+			return "", fmt.Errorf("%s is missing or empty, so it cannot stand for the loaders", paritykey.LoaderTablePath)
+		}
+		loaderFx = weekThreeLoaderFixtures(fam.Programs, loaderTab)
+		dropWeights = len(loaderFx) > 0
+		for _, f := range loaderFx {
+			dropGGUF = dropGGUF || strings.HasSuffix(f, ".gguf")
+		}
+	}
 	h := sha256.New()
 	for _, p := range familyDepFiles(m, fam) {
-		if len(fam.Programs) > 0 && isBuilder(p) {
+		if len(fam.Programs) > 0 && (isBuilder(p) || (dropWeights && p == "decoder/weights.go") || (dropGGUF && p == "decoder/gguf.go")) {
 			continue
 		}
 		b, err := os.ReadFile(repoPath(p))
@@ -294,8 +316,21 @@ func freshDepsHash(m *parityManifest, fam familyParity) (string, error) {
 			return "", err
 		}
 		h.Write([]byte("programs=" + d + "\n"))
+		if dropWeights {
+			slices.Sort(loaderFx)
+			ld := sha256.New()
+			for _, a := range sortedStringKeys(loaderTab) {
+				ld.Write([]byte(a + "\n"))
+				for _, f := range loaderFx {
+					for _, mode := range sortedStringKeys(loaderTab[a][f]) {
+						ld.Write([]byte(f + " " + mode + "=" + loaderTab[a][f][mode] + "\n"))
+					}
+				}
+			}
+			h.Write([]byte("loaders=" + hex.EncodeToString(ld.Sum(nil)) + "\n"))
+		}
 	}
-	tab, err := paritykey.ReadKernelTable(paritykey.Dir(repoPath(".")))
+	tab, err := paritykey.ReadKernelTable(src)
 	if err != nil {
 		return "", err
 	}

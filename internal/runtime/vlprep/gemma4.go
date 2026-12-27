@@ -165,7 +165,7 @@ func PrefillGemma4At(ctx context.Context, eng *cpuengine.Engine, bidirectional b
 		SpliceRange(h, spans, imageEmbeds, hidden, a+c0, a+c1)
 		atomic.AddInt64(&cpuengine.PrefillPasses, 1)
 		var err error
-		if hLast, err = eng.RunLayersGemma4FromEmbedN(ctx, h, ids[a+c0:a+c1], spans, cache); err != nil {
+		if hLast, err = eng.WalkBatchLastRow(ctx, h, ids[a+c0:a+c1], spans, cache); err != nil {
 			return nil, err
 		}
 		if cpuengine.PrefillChunkDone != nil {

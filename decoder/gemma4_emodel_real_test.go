@@ -6,8 +6,6 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
-
-	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
@@ -53,29 +51,20 @@ func TestGemma4EModel_realDeclinesResident(t *testing.T) {
 	if err := program.Metal.Check(m.Program()); err != nil {
 		t.Errorf("metal's table declines the E-model shape although it lists the PLE operation: %v", err)
 	}
-	// CUDA's admission reads its operation table too (residentBackendFeatures holds WebGPU alone): without the PLE operation it declines the
-	// E-model, and with it it admits.
-	noPLECUDA := *program.CUDA
-	noPLECUDA.Kinds = slices.DeleteFunc(slices.Clone(program.CUDA.Kinds), func(k program.OpKind) bool { return k == program.OpPLE })
-	if noPLECUDA.Check(m.Program()) == nil {
-		t.Errorf("cuda without the PLE operation: real E2B is NOT declined for the E-model shape — it would be admitted and mis-run")
-	}
-	if err := program.CUDA.Check(m.Program()); err != nil {
-		t.Errorf("cuda's table declines the E-model shape although it lists the PLE operation: %v", err)
-	}
-	for _, be := range []string{"webgpu"} {
-		without := map[darch.ResidentFeature]bool{}
-		for f, ok := range residentBackendFeatures[be] {
-			without[f] = ok && f != darch.FeatGemma4EModel
+	for _, tc := range []struct {
+		name string
+		tb   *program.Support
+	}{
+		{"cuda", program.CUDA},
+		{"webgpu", program.WebGPU},
+	} {
+		noPLE := *tc.tb
+		noPLE.Kinds = slices.DeleteFunc(slices.Clone(tc.tb.Kinds), func(k program.OpKind) bool { return k == program.OpPLE })
+		if noPLE.Check(m.Program()) == nil {
+			t.Errorf("%s without the PLE operation: real E2B is NOT declined for the E-model shape — it would be admitted and mis-run", tc.name)
 		}
-		missing := m.MissingResidentFeatures(without)
-		if !slices.Contains(missing, darch.FeatGemma4EModel) {
-			t.Errorf("%s without the E-model feature: real E2B is NOT declined for the E-model shape (missing=%v) — it would be admitted and mis-run", be, missing)
-		}
-	}
-	for _, be := range []string{"webgpu"} {
-		if missing := m.MissingResidentFeatures(residentBackendFeatures[be]); slices.Contains(missing, darch.FeatGemma4EModel) {
-			t.Errorf("%s reports the E-model shape missing (missing=%v) although it declares FeatGemma4EModel", be, missing)
+		if err := tc.tb.Check(m.Program()); err != nil {
+			t.Errorf("%s's table declines the E-model shape although it lists the PLE operation: %v", tc.name, err)
 		}
 	}
 }

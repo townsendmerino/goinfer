@@ -302,7 +302,7 @@ func TestPlan_unrecognisedBackendDeclinesEvenForAFeatureFreeArch(t *testing.T) {
 // declines before pricing (an eligibility decline) derives none. Decoder's default build demand reports stand in for cuda's and
 // metal's in an untagged binary. webgpu warms first, so facts kept without their backend would reach cuda and metal. A model's
 // first probes build at most its two programs, none for
-// webgpu, which has no operation table, and later probes build none. Not parallel: buildProgramCalls counts the whole process,
+// cpu, which has no operation table, and later probes build none. Not parallel: buildProgramCalls counts the whole process,
 // and a test that is not parallel runs alone.
 func TestPlan_derivesTheModelsOwnFactsOnce(t *testing.T) {
 	backends := []string{"cuda", "metal", "webgpu"}
@@ -349,9 +349,9 @@ func TestPlan_derivesTheModelsOwnFactsOnce(t *testing.T) {
 
 		m.fitOf = new(fitMemo)
 		before := buildProgramCalls.Load()
-		m.Plan("webgpu", 1<<30, reqs[0])
+		m.Plan("cpu", 1<<30, reqs[0])
 		if n := buildProgramCalls.Load() - before; n != 0 {
-			t.Errorf("%s: a webgpu probe built %d programs", path, n)
+			t.Errorf("%s: a cpu probe built %d programs", path, n)
 		}
 		for _, be := range backends {
 			m.Plan(be, 1<<30, reqs[0])

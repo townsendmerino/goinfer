@@ -69,6 +69,8 @@ func TestParityKey_matchesFreshDepsHash(t *testing.T) {
 func isBuilder(p string) bool {
 	switch p {
 	case "decoder/program.go", "decoder/blockspec.go", "decoder/arch.go", "decoder/config.go", "decoder/config/config.go", "decoder/registry.go", "decoder/gemma12.go", "internal/runtime/families/registry.go", "internal/runtime/families/gemma12.go",
+		"decoder/arch/program.go", "decoder/arch/program_alias.go", "decoder/arch/registry.go",
+		"decoder/arch/features.go", "decoder/arch/residency.go", "decoder/arch/zz_config_alias.go",
 		"internal/runtime/program/program.go":
 		return true
 	}

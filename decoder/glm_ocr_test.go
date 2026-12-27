@@ -52,11 +52,8 @@ func TestGlmOcr_residentDeclined(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, backend := range residentBackends {
-		feats := residentBackendFeatures[backend]
-		wantAdmit := feats[darch.FeatPairwiseRoPE] && feats[darch.FeatPairwiseMRoPE]
-		if tb := residentBackendTables[backend]; tb != nil {
-			wantAdmit = tb.PairwiseRope // a table states pairwise rotation, m-RoPE sections included, as a rope parameter
-		}
+		tb := residentBackendTables[backend]
+		wantAdmit := tb != nil && tb.PairwiseRope // a table states pairwise rotation, m-RoPE sections included, as a rope parameter
 		pairwiseBackend := backend == "cuda" || backend == "metal" || backend == "webgpu"
 		if pairwiseBackend && !wantAdmit {
 			t.Errorf("%s must declare both pairwise features (its pairwise rope kernels)", backend)

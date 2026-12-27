@@ -38,12 +38,12 @@ func TestGptOss_webgpuDecline(t *testing.T) {
 	// A backend that ships AND DISPATCHES the kernels must actually admit, not stay declined by a stale check, which is the
 	// failure this test was written to catch in the other direction.
 	for _, be := range []string{"metal", "cuda", "webgpu"} {
-		if tb := residentBackendTables[be]; tb != nil {
-			if _, ok := tb.FFN[program.FfnGptOss]; !ok {
-				t.Errorf("backend %q's table no longer lists gpt-oss's MoE block, so its gpt-oss parity gate now fails on the decline; update this test if the kernels were intentionally reverted", be)
-			}
-		} else if !residentBackendFeatures[be][darch.FeatAttnSink] {
-			t.Errorf("backend %q no longer declares FeatAttnSink — its gpt-oss parity gate should have started skipping; update this test if the kernels were intentionally reverted", be)
+		tb := residentBackendTables[be]
+		if tb == nil {
+			t.Fatalf("backend %q has no support table", be)
+		}
+		if _, ok := tb.FFN[program.FfnGptOss]; !ok {
+			t.Errorf("backend %q's table no longer lists gpt-oss's MoE block, so its gpt-oss parity gate now fails on the decline; update this test if the kernels were intentionally reverted", be)
 		}
 		if !ResidentEligible(arch, be) {
 			t.Errorf("backend %q declares FeatAttnSink but does not admit gpt-oss (ResidentEligible=false) — check decodeRunnerEligible's gptoss case and residentMoECapacityOK", be)

@@ -107,6 +107,7 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
 	if m.LayerPager != nil {
 		defer m.LayerPager.FinishLayers()
 	}
+	firstGatedAttn := firstGatedAttnLayer(prog)
 	for l, ops := range prog.Layers {
 		// Checked per layer: an abandoned client must not keep a prefill running (TestPrefillCancelMidFlight).
 		if err := reqCtx.Err(); err != nil {
@@ -167,7 +168,7 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
 				}
 			case opAttention:
 				var aerr error
-				if gbuf, aerr = walkBatchAttention(be, ws, o.Attn, arch, lw, l, startPos, K, kvDim, qDim, reg(regX), q, k, v, ctx, alk, alv, cache, gbuf, useAcc64, attnPool); aerr != nil {
+				if gbuf, aerr = walkBatchAttention(be, ws, o.Attn, o.NSA, arch, lw, l, startPos, K, kvDim, qDim, reg(regX), q, k, v, ctx, alk, alv, cache, gbuf, useAcc64, attnPool); aerr != nil {
 					return nil, aerr
 				}
 			case opOutGate:
@@ -224,7 +225,7 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
 				if o.Gated.Attn.Order != attnQuery {
 					return nil, fmt.Errorf("decoder: layer %d: gated attention runs AttendQuery's order only, not order %d", l, o.Gated.Attn.Order)
 				}
-				m.gatedAttnBatch(&o.Gated, reg(o.In), reg(o.Out), lw, cache, l, startPos, K, q, k, v, ctx, alk, alv, attnPool, hq, ps.q35())
+				m.gatedAttnBatch(&o.Gated, reg(o.In), reg(o.Out), lw, cache, l, firstGatedAttn, startPos, K, q, k, v, ctx, alk, alv, attnPool, hq, ps.q35())
 			case opResidual:
 				// h, att and mlpOut are K rows of hidden each; the adds are elementwise, so a split by rows is the same add.
 				// AddScaled stays whole: its multiply-add may be fused, and nothing says the fusion is the same in its tail loop.
@@ -544,7 +545,7 @@ func (m *Engine) WalkMulti(prog *layerProgram, h []float32, caches []*Cache) ([]
 					}
 				}
 			case opAttention:
-				if arch.NSA != nil {
+				if o.NSA.BlockSize > 0 {
 					gRows := lw.GProj.Rows()
 					gb := make([]float32, len(caches)*gRows)
 					MatmulWS(be, &ws, &lw.GProj, reg(regX), gb, len(caches))
@@ -556,7 +557,7 @@ func (m *Engine) WalkMulti(prog *layerProgram, h []float32, caches []*Cache) ([]
 						}
 						c.Append(l, kb, vb)
 						pos := c.StoredRows(l, kvDim) - 1
-						AttendNSAToken(arch, l, pos, row(q, b, qDim), row(gb, b, gRows), row(ctx, b, qDim), c, nil)
+						AttendNSAToken(o.NSA, o.Attn.Scale, arch, l, pos, row(q, b, qDim), row(gb, b, gRows), row(ctx, b, qDim), c, nil)
 					}
 					break
 				}

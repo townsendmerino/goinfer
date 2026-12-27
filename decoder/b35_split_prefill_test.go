@@ -41,7 +41,7 @@ func TestQwen35SplitPrefill_bitIdentical(t *testing.T) {
 			if !m.qwen35BatchN(to-from, cache) {
 				t.Fatalf("[%d,%d) cannot take the batched Qwen3.5 path", from, to)
 			}
-			hN, err := m.runLayersQwen35N(context.Background(), m.embedN(ids[from:to]), cache)
+			hN, err := m.walkBatchExact(context.Background(), m.embedN(ids[from:to]), cache)
 			if err != nil {
 				t.Fatalf("runLayersQwen35N [%d,%d): %v", from, to, err)
 			}

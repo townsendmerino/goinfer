@@ -38,9 +38,9 @@ func (s *NSABlockScout) ScoutBlocks(layer, _ int) []int32 {
 	return slices.Clone(s.selected[layer])
 }
 
-func (m *Engine) walkTokenAttention(ap attentionParams, arch *darch.Architecture, lw *darch.LayerWeights, l, pos int, normX, q, k, v, ctx []float32, cache *Cache, scr *DecodeScratch) error {
-	if arch.NSA != nil {
-		m.walkTokenNSA(arch, lw, l, pos, normX, q, k, v, ctx, cache, scr)
+func (m *Engine) walkTokenAttention(ap attentionParams, nsa nsaOpParams, arch *darch.Architecture, lw *darch.LayerWeights, l, pos int, normX, q, k, v, ctx []float32, cache *Cache, scr *DecodeScratch) error {
+	if nsa.BlockSize > 0 {
+		m.walkTokenNSA(nsa, ap.Scale, arch, lw, l, pos, normX, q, k, v, ctx, cache, scr)
 		return nil
 	}
 	switch ap.Order {
@@ -57,9 +57,9 @@ func (m *Engine) walkTokenAttention(ap attentionParams, arch *darch.Architecture
 	}
 }
 
-func walkBatchAttention(be Backend, ws *linalg.Workspace, ap attentionParams, arch *darch.Architecture, lw *darch.LayerWeights, l, startPos, K, kvDim, qDim int, normX, q, k, v, ctx, alk, alv []float32, cache *Cache, gbuf []float32, useAcc64 bool, attnPool []HeadWorkerScratch) ([]float32, error) {
-	if arch.NSA != nil {
-		return walkBatchNSA(be, ws, arch, lw, l, startPos, K, kvDim, qDim, normX, q, k, v, ctx, cache, gbuf), nil
+func walkBatchAttention(be Backend, ws *linalg.Workspace, ap attentionParams, nsa nsaOpParams, arch *darch.Architecture, lw *darch.LayerWeights, l, startPos, K, kvDim, qDim int, normX, q, k, v, ctx, alk, alv []float32, cache *Cache, gbuf []float32, useAcc64 bool, attnPool []HeadWorkerScratch) ([]float32, error) {
+	if nsa.BlockSize > 0 {
+		return walkBatchNSA(be, ws, nsa, ap.Scale, arch, lw, l, startPos, K, kvDim, qDim, normX, q, k, v, ctx, cache, gbuf), nil
 	}
 	if ap.Order != attnBatchedAcc64 {
 		return gbuf, fmt.Errorf("decoder: layer %d: attention order %d is not implemented on the CPU's batched walker", l, ap.Order)
@@ -90,14 +90,14 @@ func walkBatchAttention(be Backend, ws *linalg.Workspace, ap attentionParams, ar
 	return gbuf, nil
 }
 
-func (m *Engine) walkTokenNSA(arch *darch.Architecture, lw *darch.LayerWeights, l, pos int, normX, q, k, v, ctx []float32, cache *Cache, scr *DecodeScratch) {
+func (m *Engine) walkTokenNSA(nsa nsaOpParams, scale float64, arch *darch.Architecture, lw *darch.LayerWeights, l, pos int, normX, q, k, v, ctx []float32, cache *Cache, scr *DecodeScratch) {
 	cache.Append(l, k, v)
 	gates := scr.gateBuf(lw.GProj.Rows())
 	MatmulInto(scr.WS, m.Be, &lw.GProj, normX, gates, 1)
-	AttendNSAToken(arch, l, pos, q, gates, ctx, cache, nil)
+	AttendNSAToken(nsa, scale, arch, l, pos, q, gates, ctx, cache, nil)
 }
 
-func walkBatchNSA(be Backend, ws *linalg.Workspace, arch *darch.Architecture, lw *darch.LayerWeights, l, startPos, K, kvDim, qDim int, normX, q, k, v, ctx []float32, cache *Cache, gbuf []float32) []float32 {
+func walkBatchNSA(be Backend, ws *linalg.Workspace, nsa nsaOpParams, scale float64, arch *darch.Architecture, lw *darch.LayerWeights, l, startPos, K, kvDim, qDim int, normX, q, k, v, ctx []float32, cache *Cache, gbuf []float32) []float32 {
 	for i := range K {
 		ki, vi := k[i*kvDim:(i+1)*kvDim], v[i*kvDim:(i+1)*kvDim]
 		if cache.Seams.KVRoundF16 {
@@ -113,20 +113,18 @@ func walkBatchNSA(be Backend, ws *linalg.Workspace, arch *darch.Architecture, lw
 	gb := gbuf[:K*gRows]
 	MatmulWS(be, ws, &lw.GProj, normX, gb, K)
 	for i := range K {
-		AttendNSAToken(arch, l, startPos+i, q[i*qDim:(i+1)*qDim], gb[i*gRows:(i+1)*gRows], ctx[i*qDim:(i+1)*qDim], cache, nil)
+		AttendNSAToken(nsa, scale, arch, l, startPos+i, q[i*qDim:(i+1)*qDim], gb[i*gRows:(i+1)*gRows], ctx[i*qDim:(i+1)*qDim], cache, nil)
 	}
 	return gbuf
 }
 
 // AttendNSAToken computes Native Sparse Attention / MoBA for one query position pos against cache's
 // stored rows [0..pos] in layer l, writing [nH*hd] into ctx.
-func AttendNSAToken(arch *darch.Architecture, l, pos int, q, gates, ctx []float32, cache *Cache, scout *NSABlockScout) {
-	p := arch.NSA
+func AttendNSAToken(p nsaOpParams, scale float64, arch *darch.Architecture, l, pos int, q, gates, ctx []float32, cache *Cache, scout *NSABlockScout) {
 	nH := arch.HeadsAt(l)
 	nKV := arch.NumKVHeads
 	hd := arch.HeadDim
 	kvDim := nKV * hd
-	scale := arch.AttnScale
 	if scale == 0 {
 		scale = 1.0 / math.Sqrt(float64(hd))
 	}

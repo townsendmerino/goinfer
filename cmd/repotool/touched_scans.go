@@ -132,6 +132,7 @@ func tsBuildScans() []tsScan {
 		), tsNT("internal/runtime/mem", "internal/runtime/memprice"))},
 		{"decoder", "TestOptionStateGrid_fresh", tsJoin(tsNT("decoder"), tsF("decoder/optiongrid_test.go", "docs/option-state-grid.md"))},
 		{"decoder", "TestMM5_noFamilySwitchInPricing", tsJoin(tsF("decoder/residentneed.go", "decoder/statebytes.go", "decoder/arch.go", "decoder/fitplan.go"), tsNT("internal/runtime/memprice"))},
+		{"decoder", "TestPlan_derivesTheModelsOwnFactsOnce", tsF("decoder/admit.go", "decoder/builddemand.go", "decoder/fitplan.go")},
 		{"decoder", "TestMM5b_decodeScratchNamesNoFamily", tsF("decoder/metal_scratch.go", "internal/runtime/memprice/metal.go")},
 		{"internal/runtime/memprice", "TestNoFamilySwitchInPricing", tsNT("internal/runtime/memprice")},
 		{"internal/runtime/memprice", "TestDecodeScratchNamesNoFamily", tsF("internal/runtime/memprice/metal.go")},

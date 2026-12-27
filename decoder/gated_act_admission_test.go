@@ -30,24 +30,14 @@ func TestGatedAct_onlyTanhAndSiLUAdmitted(t *testing.T) {
 		m := &Model{w: &darch.Weights{Arch: a}}
 		for _, be := range gatedActBackends {
 			admitted := ResidentEligible(a, be)
-			if residentBackendTables[be] != nil {
-				// A table backend's build checks the table, not a feature set (metal/backend.go's residentPreBuild).
-				if covered := residentCovers(a, nil, be); admitted != covered {
-					t.Errorf("act %d on %s: ResidentEligible=%v but the table covers it %v", act, be, admitted, covered)
-				}
-			} else if missing := m.MissingResidentFeatures(ResidentBackendFeatures(be)); admitted != (len(missing) == 0) {
-				t.Errorf("act %d on %s: ResidentEligible=%v but MissingResidentFeatures=%v", act, be, admitted, missing)
+			if covered := residentCovers(a, nil, be); admitted != covered {
+				t.Errorf("act %d on %s: ResidentEligible=%v but the table covers it %v", act, be, admitted, covered)
 			}
 			kernelKnows := act == darch.ActGeluTanh || act == darch.ActSiLU || act == darch.ActGelu
 			if admitted != kernelKnows {
 				t.Errorf("act %d (%v) on %s: admitted=%v, want %v (GatedAct=%d)",
 					act, act, be, admitted, kernelKnows, m.BackendView().GatedAct())
 			}
-		}
-	}
-	for be, set := range residentBackendFeatures {
-		if set[darch.FeatGatedActUnknown] {
-			t.Errorf("%s declares %q, which names no kernel", be, darch.FeatGatedActUnknown)
 		}
 	}
 }
@@ -130,12 +120,8 @@ func TestGatedGELUErf_sparkNamesIt(t *testing.T) {
 		if why := residentGateReason(a, be); why != "" {
 			t.Errorf("%s: residentGateReason = %q, want admitted", be, why)
 		}
-		if tb := residentBackendTables[be]; tb != nil {
-			if gaps := tb.Gaps(m.Program()); len(gaps) != 0 {
-				t.Errorf("%s: the loaded spark2-5-tiny's gaps %v, want none", be, gaps)
-			}
-		} else if missing := m.MissingResidentFeatures(ResidentBackendFeatures(be)); len(missing) != 0 {
-			t.Errorf("%s: the loaded spark2-5-tiny is missing %v, want none", be, missing)
+		if gaps := residentBackendTables[be].Gaps(m.Program()); len(gaps) != 0 {
+			t.Errorf("%s: the loaded spark2-5-tiny's gaps %v, want none", be, gaps)
 		}
 	}
 }
