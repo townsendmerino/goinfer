@@ -226,17 +226,25 @@ func get(ctx context.Context, url string) (*http.Response, error) {
 }
 
 // getRange issues the GET, asking to resume from `from` when it is non-zero.
-func getRange(ctx context.Context, url string, from int64) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+func getRange(ctx context.Context, rawURL string, from int64) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, err
+	}
+	c := clientFrom(ctx)
+	var proxy func(*http.Request) (*url.URL, error)
+	if tr, ok := c.Transport.(*http.Transport); ok {
+		proxy = tr.Proxy
+	}
+	if !reqUsesProxy(proxy, req) && !literalInternalHost(req.URL.Hostname()) {
+		req = req.WithContext(withPublicDial(ctx, true))
 	}
 	req.Header.Set("User-Agent", userAgent)
 	setAuth(req)
 	if from > 0 {
 		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", from))
 	}
-	return clientFrom(ctx).Do(req)
+	return c.Do(req)
 }
 
 // maxPullMetaBytes caps a metadata response (repo info, tree listing, search results) read into memory; decodeMeta
@@ -277,15 +285,83 @@ func clientFrom(ctx context.Context) *http.Client {
 // defaultHTTPClient is the client every pull request uses unless the context carries another. It is never reassigned.
 var defaultHTTPClient = newHTTPClient()
 
+type ipLookup func(ctx context.Context, host string) ([]netip.Addr, error)
+
+type dialFunc func(ctx context.Context, network, addr string) (net.Conn, error)
+
+type publicDialKey struct{}
+
+func withPublicDial(ctx context.Context, publicOnly bool) context.Context {
+	return context.WithValue(ctx, publicDialKey{}, publicOnly)
+}
+
+func isPublicDialOnly(ctx context.Context) bool {
+	v, _ := ctx.Value(publicDialKey{}).(bool)
+	return v
+}
+
+func reqUsesProxy(proxy func(*http.Request) (*url.URL, error), req *http.Request) bool {
+	if proxy == nil {
+		return false
+	}
+	u, err := proxy(req)
+	return err == nil && u != nil
+}
+
+func literalInternalHost(host string) bool {
+	a, err := netip.ParseAddr(host)
+	return err == nil && addrIsInternal(a)
+}
+
+func defaultLookupNetIP(ctx context.Context, host string) ([]netip.Addr, error) {
+	return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+}
+
 // newHTTPClient builds pull's client: the default transport's proxy and pooling settings with bounded dial, TLS
-// handshake and response-header waits, and redirectPolicy. It sets no overall Timeout, because a body is a multi-GB
-// transfer that the caller's context bounds.
+// handshake and response-header waits, public-unicast dial enforcement, and redirectPolicy. It sets no overall
+// Timeout, because a body is a multi-GB transfer that the caller's context bounds.
 func newHTTPClient() *http.Client {
+	d := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
+	return newHTTPClientFor(defaultLookupNetIP, d.DialContext)
+}
+
+func newHTTPClientFor(lookup ipLookup, rawDial dialFunc) *http.Client {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
-	tr.DialContext = (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext
+	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if !isPublicDialOnly(ctx) {
+			return rawDial(ctx, network, addr)
+		}
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, err
+		}
+		var addrs []netip.Addr
+		if ip, err := netip.ParseAddr(host); err == nil {
+			addrs = []netip.Addr{ip}
+		} else {
+			addrs, err = lookup(ctx, host)
+			if err != nil || len(addrs) == 0 {
+				return nil, fmt.Errorf("dial %s: the host does not resolve", addr)
+			}
+		}
+		if slices.ContainsFunc(addrs, addrIsInternal) {
+			return nil, fmt.Errorf("refusing dial to internal address %s", addr)
+		}
+		var firstErr error
+		for _, ip := range addrs {
+			conn, err := rawDial(ctx, network, net.JoinHostPort(ip.Unmap().String(), port))
+			if err == nil {
+				return conn, nil
+			}
+			if firstErr == nil {
+				firstErr = err
+			}
+		}
+		return nil, firstErr
+	}
 	tr.TLSHandshakeTimeout = 15 * time.Second
 	tr.ResponseHeaderTimeout = 30 * time.Second
-	return &http.Client{Transport: tr, CheckRedirect: redirectPolicy(tr.Proxy)}
+	return &http.Client{Transport: tr, CheckRedirect: redirectPolicyWith(tr.Proxy, lookup)}
 }
 
 // redirectPolicy returns the client's CheckRedirect for a transport whose proxy function is proxy (nil: no proxy).
@@ -294,12 +370,16 @@ func newHTTPClient() *http.Client {
 // network. The hop judged is the one immediately before req, so a public hop anywhere in the chain is caught; an
 // internal origin (an httptest server, a local mirror) may still redirect internally.
 //
-// A hostname is judged by resolving it here, and the dial resolves it again, so a name that changes answer between
-// the two lookups is not caught. A source that does not resolve is judged public, so a DNS failure never waives the
-// check. A target name that does not resolve is refused, unless proxy routes req through a proxy: then the proxy, not
-// this host, resolves and dials it, so the local answer says nothing about where the request goes, and only a
-// literal address or a locally internal name is refused.
+// When no proxy routes req, redirectPolicy marks req's context so the transport's dialer resolves the target once,
+// refuses any internal address at connect time, and dials the verified IP literal directly. A source that does not
+// resolve is judged public, so a DNS failure never waives the check. A target name that does not resolve is refused,
+// unless proxy routes req through a proxy: then the proxy, not this host, resolves and dials it, and only a literal
+// address or a locally internal name is refused.
 func redirectPolicy(proxy func(*http.Request) (*url.URL, error)) func(*http.Request, []*http.Request) error {
+	return redirectPolicyWith(proxy, defaultLookupNetIP)
+}
+
+func redirectPolicyWith(proxy func(*http.Request) (*url.URL, error), lookup ipLookup) func(*http.Request, []*http.Request) error {
 	return func(req *http.Request, via []*http.Request) error {
 		if len(via) >= maxRedirects {
 			return fmt.Errorf("stopped after %d redirects", maxRedirects)
@@ -313,18 +393,18 @@ func redirectPolicy(proxy func(*http.Request) (*url.URL, error)) func(*http.Requ
 			return fmt.Errorf("refusing redirect from %s to %s: HTTPS downgrade", prev.Host, req.URL.Redacted())
 		}
 		ctx := req.Context()
-		if internal, _ := hostIsInternal(ctx, prev.Hostname()); internal {
+		if internal, _ := hostIsInternalWith(ctx, lookup, prev.Hostname()); internal {
 			return nil
 		}
-		internal, resolved := hostIsInternal(ctx, req.URL.Hostname())
+		proxied := reqUsesProxy(proxy, req)
+		*req = *req.WithContext(withPublicDial(ctx, !proxied))
+		internal, resolved := hostIsInternalWith(req.Context(), lookup, req.URL.Hostname())
 		if internal {
 			return fmt.Errorf("refusing redirect from %s to internal address %s", prev.Host, req.URL.Host)
 		}
 		if !resolved {
-			if proxy != nil {
-				if u, err := proxy(req); err == nil && u != nil {
-					return nil
-				}
+			if proxied {
+				return nil
 			}
 			return fmt.Errorf("refusing redirect from %s to %s: the host does not resolve", prev.Host, req.URL.Host)
 		}
@@ -332,14 +412,14 @@ func redirectPolicy(proxy func(*http.Request) (*url.URL, error)) func(*http.Requ
 	}
 }
 
-// hostIsInternal reports whether host (a literal IP or a name) is, or resolves to any, internal address
+// hostIsInternalWith reports whether host (a literal IP or a name) is, or resolves to any, internal address
 // (addrIsInternal). resolved is false for a name that does not resolve, and internal is then false too: the caller
 // decides what an unknown host means.
-func hostIsInternal(ctx context.Context, host string) (internal, resolved bool) {
+func hostIsInternalWith(ctx context.Context, lookup ipLookup, host string) (internal, resolved bool) {
 	if a, err := netip.ParseAddr(host); err == nil {
 		return addrIsInternal(a), true
 	}
-	addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	addrs, err := lookup(ctx, host)
 	if err != nil || len(addrs) == 0 {
 		return false, false
 	}
