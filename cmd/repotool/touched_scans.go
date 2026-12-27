@@ -372,6 +372,9 @@ func tsBuildExtraScans() []tsScan {
 		tsScan{"cmd/repotool", "TestCUDADeviceSuite", tsF("internal/testgate/testgate.go")},
 		tsScan{"cmd/repotool", "TestBenchPeerGrade_reproducesNovemberRows", tsF(
 			"docs/measurements/peer-reanchor-2026-11-19/results/*.jsonl", "docs/measurements/peer-reanchor-2026-11-19/results/*/*.json")},
+		tsScan{"cmd/repotool", "TestBenchmarksTLDR_fresh", tsJoin(
+			tsF("docs/benchmarks.md", "docs/benchmarks-tldr.json"),
+			tsNamedIn("docs/benchmarks-tldr.json"))},
 		// cmd/lint
 		tsScan{"cmd/lint", "TestTargets_matchCI", tsF(".github/workflows/ci.yml")},
 		tsScan{"cmd/lint", "TestPinnedVersion", tsF(".github/actions/staticcheck/go.mod")},

@@ -31,6 +31,7 @@
 > | *moved 2026-09-05:* §B4 — the driver `595.58.03` record (16.98 tok/s @ 38 slots, 2026-08-02) | measured-but-unsafe, not retracted; the configuration is no longer grantable | §B4.1 / §B4.2 |
 > | *moved 2026-09-05:* four paragraphs stranded under §B4 on the live page when §B was retired — the resident-serve caveat, the 2026-07-14 WebGPU re-measure, the 7B-int4 footprint bullets, the provenance gap | they were §B's; the serve caveat is also **no longer true** (resident prefix reuse shipped 2026-09-02, `benchmarks.md` §B10) | §B8's backend table; §B10 for warm TTFT |
 > | *moved 2026-12-23:* the TL;DR's CUDA and Apple Silicon peer rows, its int8-head note, one-line reading and lane sentences | superseded: older peers (Ollama 0.32.5 to 0.40.22), older drivers, and int4 as the CUDA default | `benchmarks.md` §B16, §B17 and §B18 |
+> | *moved 2026-12-27:* the TL;DR's remaining re-anchor chronology, x86 CPU pre-2026-12-19 readings, November prefill comparison sentence and initial ASR reading | superseded when the TL;DR peer table became generated from committed grader records (`docs/benchmarks-tldr.json`) | `benchmarks.md` TL;DR generated table, §B12, §B14, §B16 and §B18 |
 > | *moved 2026-09-05:* the retired entries of the Sources list | provenance for rows that are themselves here | `benchmarks.md` Sources |
 >
 > **One correction made in the move, and only one.** §B9's own box says it is kept because its
@@ -1595,3 +1596,32 @@ sweep: 10 of 12 CUDA cells level or ahead, and behind on Apple Silicon at depth.
 > 2026-08-26 reading, before flash-decode.)* *An earlier draft of this paragraph said `0.5B ~1.7×` and `parity
 > at 1.5B`, from the 476-vs-268 pairing whose goinfer half was retired as a methodology mismatch —
 > both figures are withdrawn; §B8 measured 332.7 vs 268.7 server-to-server.*
+
+---
+
+## The TL;DR's remaining re-anchor, x86 CPU, prefill and ASR chronology, moved 2026-12-27
+
+Moved verbatim when `benchmarks.md`'s TL;DR peer rows switched to `repotool benchmarks-tldr` reading stored grader outputs (`docs/benchmarks-tldr.json`).
+
+**From the TL;DR: the re-anchor history paragraph.**
+
+**Re-anchored, with two stated exceptions.** Every row the 2026-08-25 re-anchor scoped — the
+peer comparisons in §B2/§B4/§B5/§B6/§B7 — has been re-measured on the current stack (RTX 2070
+SUPER, driver `595.91.07`, Nobara 44 / kernel 7.2.0, CUDA 13.2) against **Ollama v0.32.5**, or
+deliberately withdrawn. **The nobara CUDA and x86 CPU peer rows were re-anchored again on 2026-11-19/20, after the driver moved to `595.112.07` (kernel 7.3.0)** ([`measurements/peer-reanchor-2026-11-19/README.md`](measurements/peer-reanchor-2026-11-19/README.md)). Mac CPU decode was last measured 2026-08-24 until the 2026-09-17 dense
+re-run below updated it (§ "Re-run 2026-09-17 — MacBook"); Mac Metal decode picked up two new
+cells (0.5B, phi3-mini) the same night and re-confirmed the existing 1.5B/7B anchor unchanged; the phi3-mini one is superseded (2026-12-18, §B13).
+**Peer prefill has a harness since 2026-09-01** (now `go run ./cmd/repotool bench-peer-prefill`): the CUDA and Metal time-to-first-token
+rows in the table come from it. *(Until 2026-10-05 this sentence said peer prefill had no harness.)* **Not covered, and it
+says so in place:** the Mellum2 MoE prefill row is a Linux row from June the re-anchor never scoped; it is marked stale
+and sits in `legacy-benchmarks.md` §A. The SigLIP vision-prefill row was the same kind of stale
+row but **is current again as of 2026-09-08** (§A, "Vision tower CPU prefill") — re-measured,
+not re-anchored against a peer (no vision peer harness exists either).
+
+**From the TL;DR: the x86 CPU row's pre-2026-12-19 history and sources.**
+
+| | verdict | source |
+|---|---|---|
+| **x86 CPU decode and time to first token** (earlier readings) | *Earlier, with the memory at 3,600 MT/s and older peers, so not comparable with the row above:* **Measured 2026-12-03 on the new CPU (pre-registered, two passes, goinfer `2fe047e5d`, llama.cpp `a37cc46`, Ollama 0.32.5, GPU hidden; CPU boost off, a 3.3 GHz ceiling; goinfer 32 threads, the peers 16). Decode at depth 128, against Ollama / llama.cpp: 0.5B 0.89× / 0.72×, 1.5B 0.82× / 0.74×, 7B 0.92× / 0.90×, phi3-mini 0.73× / 0.70×, gpt-oss 20B 0.90× / 0.86×, all BEHIND. At 3,900: 0.5B 0.74× / 0.64×, 1.5B 0.69× / 0.63×. Time to first token, goinfer's speed ÷ Ollama's at 128 / 512 / 3,900: 0.5B 1.29× (AHEAD) / 0.73× / 0.27×, 1.5B 0.78× / 0.68× / 0.43×, 7B 0.63× / 0.64× / not run, phi3-mini 0.22× (AMBIGUOUS) / 0.23× / 0.27×; against llama.cpp every row is 0.17–0.62× (phi3-mini at 128 AMBIGUOUS on spread, the rest BEHIND).** *Earlier, on the Ryzen 7 3700X (16 threads) this machine had until 2026-11-30:* **Re-measured 2026-11-22 at the v0.25.0 release binary (pre-registered, cells e and v, depth 128, Ollama CPU-forced): the 0.5B LEVEL 1.02× (58.3 vs 56.9 tok/s; it was BEHIND 0.87× at `e29da447`), against llama.cpp `a37cc46` 0.90× (BEHIND); phi3-mini BEHIND 0.83× (8.9 vs 10.7); gpt-oss 20B BEHIND 0.96× (9.8 vs 10.2 tok/s, both corrected for the three harmony header tokens neither engine streams; the ratio is the same uncorrected). Re-anchored 2026-11-19/20 (cells e, v; depth 128, Ollama CPU-forced, the same weights both sides for the vetted two): at the int8-head default (re-measured 2026-11-20, `48d15271c`) the 1.5B **BEHIND 0.93×** (22.2 vs 23.9 tok/s) and the 7B **LEVEL 0.99×** (5.9 vs 6.0), against llama.cpp 0.81× / 0.93× (with `--embed-int4=true`: 1.5B LEVEL 1.01×, 7B AHEAD 1.04×); phi3-mini BEHIND 0.763 (8.2 vs 10.7); gpt-oss 20B BEHIND 0.923 (9.9 vs 10.7, goinfer at its default, now `int4`; was 0.696 at `int4mix`), both superseded by 2026-11-22's readings above. Against llama.cpp `a37cc46`: 0.77× / 0.89× / 0.98× (BEHIND / BEHIND / LEVEL; the 0.5B's 0.77× is superseded by 2026-11-22's 0.90×).** *Earlier:* **Of the three Qwen anchors, goinfer is behind on the 0.5B only** — pre-registered, re-run 2026-09-29 (cell e, depth 128): 0.5B **BEHIND 0.91×** (52.0 vs 57.4 tok/s; 09-25: 0.80×), 1.5B **LEVEL 1.01×** (24.3 vs 24.0), 7B **AHEAD 1.04×** (6.2 vs 6.0), the last two valid for the first time (09-25 voided both on early stops). llama.cpp is still ahead: goinfer 0.81× / 0.91× / 0.98×. **Two vetted checkpoints are behind** (pre-registered, 2026-10-07, depth 128, same weights both sides, Ollama CPU-forced): phi3-mini at `--quant q4k` **BEHIND 0.763** (8.2 vs 10.8 tok/s; it supersedes the different-weights phi3-mini CPU cell in §B5.1's greedy backends table) and gpt-oss 20B at int4mix **BEHIND 0.696** (7.5 vs 10.7) | [`measurements/ks10-x86-peers-2026-12-03/README.md`](measurements/ks10-x86-peers-2026-12-03/README.md); earlier: [`measurements/peer-cpu-v0.25.0-2026-11-22/README.md`](measurements/peer-cpu-v0.25.0-2026-11-22/README.md) (the 0.5B); [`measurements/peer-reanchor-2026-11-19/README.md`](measurements/peer-reanchor-2026-11-19/README.md) cells e, v; earlier: [`measurements/peer-sweep-2026-09-29.md`](measurements/peer-sweep-2026-09-29.md) cell e; §B8 backend table; [`measurements/peer-vetted-2026-10-07-nobara-pc.md`](measurements/peer-vetted-2026-10-07-nobara-pc.md) cells 1a, 1b |
+| **Prefill** (November comparison note) | The 4.69× at 512 tokens that this row carried from November was against Ollama 0.32.5; it does not hold against current releases, and v0.27.0 at int4 already read 0.77× there, with no graded claim (2026-12-13, §B16) | §B16 |
+| **Speech recognition, served** (initial 2026-12-17/18 reading) | **First measured 2026-12-17/18 (pre-registered, goinfer `1e7eb2e20`, 73 LibriSpeech clips, greedy, goinfer's speed ÷ the peer's): BEHIND in all six graded cells.** | [`measurements/is-asrm-2026-12/RESULTS.md`](measurements/is-asrm-2026-12/RESULTS.md), [`measurements/is-b6-audio-peers-2026-12/RESULTS.md`](measurements/is-b6-audio-peers-2026-12/RESULTS.md); §B12 |
