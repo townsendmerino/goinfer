@@ -3,8 +3,10 @@ package pull
 import (
 	"context"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -133,6 +135,137 @@ func TestDownload_redirectDowngradeRefused(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "m.gguf")); err == nil {
 		t.Fatal("a file was published from a downgraded redirect")
+	}
+}
+
+// TestDownload_redirectDNSRebindRefusedAtDial verifies that a redirect target whose name resolves to a public IP during
+// CheckRedirect and then flips to an internal IP when dialed (or returns a mixed public+internal answer) is refused
+// before any socket reaches the internal host, while dialing verified public IPs by literal address and permitting an
+// explicit loopback HTTP proxy.
+func TestDownload_redirectDNSRebindRefusedAtDial(t *testing.T) {
+	var victimHits atomic.Int32
+	victim := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		victimHits.Add(1)
+		_, _ = w.Write([]byte("payload"))
+	}))
+	defer victim.Close()
+	victimURL, err := url.Parse(victim.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, victimPort, err := net.SplitHostPort(victimURL.Host)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		target := r.URL.Query().Get("to")
+		if target == "" {
+			target = "http://cdn.rebind.invalid:" + victimPort + "/m.gguf"
+		}
+		http.Redirect(w, r, target, http.StatusFound)
+	}))
+	defer hub.Close()
+	hubURL, err := url.Parse(hub.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	publicHub := netip.MustParseAddr("203.0.113.10")
+	publicCDN := netip.MustParseAddr("203.0.113.11")
+	loopback := netip.MustParseAddr("127.0.0.1")
+
+	orig := hfCDN
+	hfCDN = "http://hub.public.invalid:80"
+	t.Cleanup(func() { hfCDN = orig })
+
+	for _, tc := range []struct {
+		name     string
+		dialIPs  []netip.Addr
+		wantFail bool
+	}{
+		{"flip_to_loopback", []netip.Addr{loopback}, true},
+		{"flip_to_cgnat", []netip.Addr{netip.MustParseAddr("100.100.1.1")}, true},
+		{"mixed_public_and_loopback", []netip.Addr{publicCDN, loopback}, true},
+		{"consistent_public", []netip.Addr{publicCDN}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var cdnLookups atomic.Int32
+			lookup := func(_ context.Context, host string) ([]netip.Addr, error) {
+				switch host {
+				case "hub.public.invalid":
+					return []netip.Addr{publicHub}, nil
+				case "cdn.rebind.invalid":
+					if cdnLookups.Add(1) == 1 {
+						return []netip.Addr{publicCDN}, nil
+					}
+					return tc.dialIPs, nil
+				default:
+					return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
+				}
+			}
+			var dialedAddrs []string
+			rawDial := func(ctx context.Context, network, addr string) (net.Conn, error) {
+				dialedAddrs = append(dialedAddrs, addr)
+				host, _, splitErr := net.SplitHostPort(addr)
+				if splitErr != nil {
+					return nil, splitErr
+				}
+				if _, parseErr := netip.ParseAddr(host); parseErr != nil {
+					t.Errorf("rawDial received unverified hostname %q instead of a literal IP", addr)
+				}
+				if host == publicHub.String() {
+					return (&net.Dialer{}).DialContext(ctx, network, hubURL.Host)
+				}
+				return (&net.Dialer{}).DialContext(ctx, network, victimURL.Host)
+			}
+			victimHits.Store(0)
+			c := newHTTPClientFor(lookup, rawDial)
+			ctx := WithHTTPClient(context.Background(), c)
+			dir := t.TempDir()
+			_, dlErr := Download(ctx, "o/r", File{Path: "m.gguf", Size: 7}, dir, nil)
+			if tc.wantFail {
+				if dlErr == nil {
+					t.Fatalf("Download succeeded against %v; dialed %v", tc.dialIPs, dialedAddrs)
+				}
+				if n := victimHits.Load(); n != 0 {
+					t.Fatalf("internal server received %d hit(s) on %s", n, tc.name)
+				}
+				if _, statErr := os.Stat(filepath.Join(dir, "m.gguf")); statErr == nil {
+					t.Fatal("a file was published from a rebound internal address")
+				}
+				return
+			}
+			if dlErr != nil {
+				t.Fatalf("consistent public download failed: %v", dlErr)
+			}
+			if n := victimHits.Load(); n != 1 {
+				t.Fatalf("public CDN server got %d hit(s), want 1", n)
+			}
+		})
+	}
+
+	// An explicit loopback HTTP proxy still receives proxied requests even when the origin URL is public.
+	var proxyHits atomic.Int32
+	proxySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proxyHits.Add(1)
+		_, _ = w.Write([]byte("proxied"))
+	}))
+	defer proxySrv.Close()
+	proxyURL, err := url.Parse(proxySrv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := newHTTPClientFor(func(_ context.Context, host string) ([]netip.Addr, error) {
+		return nil, &net.DNSError{Err: "unresolvable locally", Name: host, IsNotFound: true}
+	}, (&net.Dialer{}).DialContext)
+	c.Transport.(*http.Transport).Proxy = http.ProxyURL(proxyURL)
+	dir := t.TempDir()
+	if _, err := Download(WithHTTPClient(context.Background(), c), "o/r", File{Path: "m.gguf", Size: 7}, dir, nil); err != nil {
+		t.Fatalf("download via explicit loopback proxy failed: %v", err)
+	}
+	if n := proxyHits.Load(); n != 1 {
+		t.Fatalf("loopback proxy got %d hit(s), want 1", n)
 	}
 }
 

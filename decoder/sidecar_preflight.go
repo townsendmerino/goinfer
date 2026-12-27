@@ -75,17 +75,17 @@ func preflightSidecarAt(src string, opts Options, read func() int64) SidecarPref
 			return unpriced(err)
 		}
 		defer g.Close()
-		for _, name := range g.Names() { // resolves each tensor's extent in the file; reads no tensor data
-			if _, _, err := g.RowDequantizer(name); err != nil {
-				return unpriced(fmt.Errorf("decoder: %s: %w", filepath.Base(src), err))
-			}
-		}
-		// The transcode's own order: the config, its dimension bounds, then the architecture.
+		// The transcode's own order: the config, its dimension bounds, the tensor extents, then the architecture.
 		if cfg, err = ggufConfig(g); err != nil {
 			return unpriced(err)
 		}
 		if err := ggufconfig.ValidateDims(cfg); err != nil {
 			return unpriced(err)
+		}
+		for _, name := range g.Names() { // resolves each tensor's extent in the file; reads no tensor data
+			if _, _, err := g.RowDequantizer(name); err != nil {
+				return unpriced(fmt.Errorf("decoder: %s: %w", filepath.Base(src), err))
+			}
 		}
 		p.SidecarBytes, _ = sidecar.ProjectedGGUFSidecarBytes(g, opts.Quant)
 		experts = func(arch *darch.Architecture) paging.ExpertBounds {
