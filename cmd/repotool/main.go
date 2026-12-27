@@ -92,6 +92,8 @@ func main() {
 		code = runTaskDocs(args)
 	case "timing-lock":
 		code = runTimingLock(args)
+	case "tool-call-probe":
+		code = runToolCallProbe(args)
 	case "touched":
 		code = runTouched(args)
 	case "void-rule":
@@ -105,5 +107,5 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: repotool <asset-registry|bench-peer|bench-peer-audio|bench-peer-embed|bench-peer-grade|bench-peer-prefill|bench-peer-suite|bench-peer-vision|bench-prompts-calibrate|benchmarks-tldr|book-link-lint|book-pager|build-search-index|changelog|ci-checks|ci-flakes|ci-pr-covered|ci-test-summary|citation-lint|comment-census|comment-diet|cuda-device-suite|cuda-device-suite-issue|device-suite-heartbeat|doc-id-collisions|doc-review-staleness|gguf-same-weights|mem-darwin|migrate-citations|night|packaging|power|shard-checkpoint|site-release-data|slice-checkpoint-layers|slice-gguf-layers|task-docs|timing-lock|touched|void-rule> [args...]")
+	fmt.Fprintln(os.Stderr, "usage: repotool <asset-registry|bench-peer|bench-peer-audio|bench-peer-embed|bench-peer-grade|bench-peer-prefill|bench-peer-suite|bench-peer-vision|bench-prompts-calibrate|benchmarks-tldr|book-link-lint|book-pager|build-search-index|changelog|ci-checks|ci-flakes|ci-pr-covered|ci-test-summary|citation-lint|comment-census|comment-diet|cuda-device-suite|cuda-device-suite-issue|device-suite-heartbeat|doc-id-collisions|doc-review-staleness|gguf-same-weights|mem-darwin|migrate-citations|night|packaging|power|shard-checkpoint|site-release-data|slice-checkpoint-layers|slice-gguf-layers|task-docs|timing-lock|tool-call-probe|touched|void-rule> [args...]")
 }
