@@ -6,8 +6,9 @@
 > [`docs/capability-matrix.md`](capability-matrix.md) (families, generated from the registry) and
 > [`docs/hardware-matrix.md`](hardware-matrix.md) (which backend runs each resident, generated from
 > the admission predicate) are the truth. This doc is for *which family next, and why*.
-> Field checks: 2026-10-15, 2026-10-26, 2026-11-03, 2026-12-01 and 2026-12-19.
-> Current status and ranking: "Status and next up — 2026-12-19", the first section below.
+> Field checks: 2026-10-15, 2026-10-26, 2026-11-03, 2026-12-01, 2026-12-19 and 2027-01-01.
+> Current status and ranking: "Status and next up — 2026-12-19"; the families llama.cpp v1.3.0 added are in
+> "Field check — 2027-01-01", the first section below.
 
 ## Where the 2026-08-17 list ended up (status 2026-09-12)
 
@@ -26,6 +27,193 @@ verify the weights for first. **Qwen3.8** (the dense 27B) landed. From Tier B, *
 SmolLM3, Olmo 3, Olmo Hybrid — where Metal is int4 only and WebGPU is read only on the M1 Pro's adapter — and Ling 3.0), none came from this doc's tiers — they came from
 `docs/completed/task-families-2026-09.md` and the G-series. That is the actual finding of the period: this doc
 stopped being where families came from once the axes were covered, which is what it predicted.
+
+## Field check — 2027-01-01 (the families in llama.cpp v1.3.0)
+
+> Scoping only; nothing here is built. llama.cpp v1.3.0 (2026-12-31) added NemoChonk Nano/Flash, GLM-5.4, BitNet
+> b1.58 2B4T, Quark, MiniCPM-o 5.5, Muse Glimmer 1.5 and Granite Docling V2, plus DFly2 drafting for HY4 Flash.
+> This section asks of each one the questions an entry here always asks: license, size, what is new against the
+> families goinfer already has, which reference could serve the oracle gate, and a cost.
+> - Read from each release's posted `config.json` / `params.json`, its model card and the llama.cpp v1.3.0 source
+>   (`f1abd29b`).
+> - BitNet's Gate 0 was answered on the real checkpoint, on the CPU of the Intel Linux laptop (i5, 16 GB).
+> - GLM-5.4 is out by rule 2 (about 780 GB of weights).
+>
+> **Summary.**
+> - **CHEAP:** BitNet b1.58 2B4T for a first forward. Its Gate 0 passes, but it needs goinfer's first ternary format and
+>   a per-token int8 activation quantizer as part of the model.
+> - **Already served or already ranked:** Granite Docling V2 (landed) and Muse Glimmer 1.5 (ranked first on 2026-12-19;
+>   its config is now diffed against 1.0).
+> - **MEDIUM:** Quark, three new primitives on a 150M model.
+> - **CHEAP for text, if taken on the Linux box:** MiniCPM-o 5.5's text tower, which is `qwen3_5_moe_text`.
+> - **Still no oracle:** NemoChonk. Its trigger fired for llama.cpp but not for transformers, so it stays on watch.
+
+### 1. BitNet b1.58 2B4T (Microsoft, MIT) — Gate 0 PASSES on the 2B checkpoint; CHEAP to a first forward
+
+- **Repos:** `microsoft/bitnet-b1.58-2B-4T`:
+  - packed `model.safetensors`, 1.18 GB (sha256 `8143ae11…73975b`);
+  - a `-bf16` master, 4.83 GB;
+  - a `-gguf` in bitnet.cpp's `i2_s`, 1.19 GB.
+- **Config:** `model_type: bitnet`, `BitNetForCausalLM`. 30 layers, hidden 2,560, intermediate 6,912, 20 query / 5 KV
+  heads, the Llama 3 tokenizer (vocab 128,256), RoPE θ 5e5, 4,096 context, tied embeddings,
+  `quantization_config.quant_method: bitnet` (`autobitlinear`, `offline`).
+- **New against goinfer:**
+  1. **Ternary weights.** Every projection is U8 with four values per byte: 210 tensors. The packing is done along the
+     output rows: byte row r of band i holds output row `i·(N/4)+r` in bits `2i..2i+1`, value minus 1. Each projection
+     carries one BF16 `weight_scale`, and the output is multiplied by it. goinfer has no ternary format today; the GGUF
+     `TQ1_0`/`TQ2_0` names appear only in the tensor-quant test's table.
+  2. **Per-token absmax int8 activation quantization is part of the model.** `ActQuant` quantizes every projection's
+     input (scale 127/max|x| per token, round, clamp) and dequantizes it again. The model was trained W1.58A8. A
+     float-activation forward is not the reference, so the quantizer belongs to the family, not to a precision choice.
+  3. **Sub-norms.** An RMSNorm on the attention output before `o_proj` (`attn_sub_norm`), and one on the gated product
+     before `down_proj` (`ffn_sub_norm`).
+  4. **A gated relu².** `down(subnorm(relu²(gate·x) ⊙ up·x))`. `ActReLU2` exists in `internal/runtime/program` for
+     non-gated MLPs only.
+- **Gate 0 — loadable and diffable** (the question of `completed/task-ternary-weights.md`, asked of this checkpoint):
+  **passes on all three counts.**
+  - **Loadable:** stock safetensors, BF16 and U8, with nothing custom.
+  - **Layout documented well enough to transcribe:** yes. transformers' BitNet `unpack_weights`
+    specifies it in its docstring and code. An independent numpy unpack written from that description agrees with it
+    bit for bit on `layers.0.mlp.down_proj` (2,560 × 6,912; values {−1, 0, 1}; 38.2% zeros). There is no rotation and
+    no vendor-only kernel: this is the difference from the Bonsai format that failed on 2026-09-21.
+  - **Reference forward:** yes, in stock transformers. `BitNetForCausalLM` is in transformers 5.11, with no
+    `trust_remote_code`. On CPU it answered "What is the capital of France?" greedily with "The capital of France is
+    Paris." then `<|eot_id|>`, at 5.9 GB peak RSS and 15 s wall, on the 16 GB Intel laptop.
+  - **Two loader caveats in transformers 5.11, for whoever writes the golden:**
+    1. `from_pretrained` leaves the packed U8 weights unconverted on CPU and fails in the first matmul. Its other path
+       ran out of memory at 12.6 GB RSS, because `AutoBitLinear` builds f32 weights.
+    2. The working route builds the model on the meta device, applies `replace_with_bitnet_linear` (keeping `lm_head`
+       unconverted), casts to BF16, loads the state dict so that `AutoBitLinear.load_hook` unpacks, and rebuilds the
+       rotary buffer.
+    
+    BitNet's `post_quant_process` is `torch.compile`d, so set `TORCHDYNAMO_DISABLE=1` where Python headers are absent.
+  - **llama.cpp mainline** has `LLM_ARCH_BITNET`, a second implementation (not the oracle).
+- **Gate 1 (retention)** does not apply in the Bonsai sense. This checkpoint is trained ternary, not compressed from a
+  float model, so there is no retention claim to check. Its quality is the model's own.
+- **Cost:** **CHEAP to a first CPU forward**: a ternary weight kind that dequantizes at load, the `ActQuant` step,
+  sub-norms, and a gated relu². A native ternary kernel (the point of the format: 1.18 GB for 2.4B parameters) is
+  separate and **MEDIUM** work for aikit, judged by the usual speed bars.
+- **Fit:** every box.
+- **Why take it:** it is the cheapest way to own a ternary path, with an oracle that the Bonsai line never had.
+
+### 2. Muse Glimmer 1.5 (Meta, Apache-2.0) — already ranked first (2026-12-19); two facts added
+
+- **Identical to 1.0 on the text side.** A flattened diff of `meta-models/Muse-Glimmer-1.5-30B` against
+  `meta-models/Muse-Glimmer-30B` `config.json` differs in four keys only:
+  - `text_config.max_position_embeddings`: 131,072 → 1,048,576;
+  - `text_config.pad_token_id`: null → 200,018;
+  - `vision_config.use_ij_pos_encoding` (new);
+  - `vision_config.video_compression_ratio` (new).
+  
+  BF16 is 59.58 GB, the same parameter count as 1.0. llama.cpp v1.3.0's changes for it are all vision, video, chat and
+  tool parsers, and DFlash-2 plumbing (#35153, #35170, #35195, #35283, #35590, #35795, #35226, #35371, #35642); none
+  touches the text graph.
+- **The INT4 checkpoint's format is specified** (`-INT4`, 16.05 GB):
+  - `quant_method: fractional_q4`, group 256, over the 418 language-model modules including embeddings and `lm_head`;
+  - tensors `weight_packed` U8 [N, K/2] (low nibble = even column), `weight_scale` and `weight_offset` F16 [N, K/256];
+  - dequant `(q + offset)·scale`, with q/k rows in HF `rotate_half` order.
+  
+  That is a loader transcription, not new arithmetic. Only the intended runtime is new: W4 with dynamic per-token int8
+  activations, and int4 g32 global KV.
+  
+  The `-NVFP4` checkpoint (17.43 GB) is ModelOpt `MIXED_PRECISION`:
+  - MLP W4A4 with static input scales;
+  - attention, embeddings and `lm_head` W4A16;
+  - vision MXFP8.
+- **Reference:** `muse_glimmer` is in upstream transformers (the 1.5 config was written by 5.15.0.dev0), not in the
+  5.11 on the laptop.
+- **Cost unchanged: CHEAP** for the text weights through the existing adapter, plus the `fractional_q4` read.
+
+### 3. Granite Docling V2 (IBM, Apache-2.0) — already served
+
+The text backbone (`granite_docling` → `granite`) and the vision tower landed and were verified on 2026-12-20 (see
+"Status and next up — 2026-12-19", item 5). llama.cpp v1.3.0 reaching the same model adds nothing to do here.
+
+### 4. Quark 150M (empero-ai, Apache-2.0) — MEDIUM; three new primitives on a tiny model
+
+- **Repos:** `empero-ai/Quark-150M-*`: 32K, 128K and 1M context; Raw, Base, Zero, SFT and RL; VL and OCR variants.
+  165M parameters, F32 safetensors, 0.66 GB.
+- **Config:** `model_type: quark`, via `auto_map`. 16 layers: 12 `hybrid_sliding` and 4 `full_attention`, every
+  fourth. Hidden 768, 12 heads of 64, 4 KV heads global and 12 local (`num_local_key_value_heads`), window 256, conv
+  kernel 4, vocab 32,896, tied. RoPE 1e4 local and 4e6 global, with YaRN ×8 to 1M; `value_residual_lambda` 0.5.
+- **New against goinfer** (read from llama.cpp's `src/models/quark.cpp`):
+  1. **Blended local mixer.** A local layer lerps, per channel (`local_mix`), between SWA attention with per-head sinks
+     and an LFM2-style gated short conv. Both halves exist (sinks; `arch_lfm2`'s short conv); the blend is new.
+  2. **A value residual from layer 1 on:** `v' = 2σ(z_g)·v + Σ_h (tanh(z_mix)+λ)·v0[h]`, with `z = W_z·x/√d`. This is a
+     different form from Ripple's (2026-11-03, MEDIUM), so it is not one primitive shared by both.
+  3. **Depth-scaled residual adds:** `x·√((n−1)/n) + y/√n`, with n = 2·layer+2 for the mixer and 2·layer+3 for the
+     MLP. Plus an embedding norm, q/k RMSNorm, pre and post norms, and a gated relu² MLP.
+- **Reference:** `trust_remote_code` only (`modeling_quark.py` in the repo); not in transformers. llama.cpp PR
+  #34041 reports logits matching PyTorch F32 to about 1e-4. A remote-code reference is acceptable for the oracle gate
+  under `parity-coverage-policy.md`, with its revision pinned.
+- **Fit:** trivial on every box; the full 16-layer oracle runs on CPU in seconds.
+- **Why it ranks low anyway:** a 150M model from a small org. Its value to goinfer is the value residual, if a larger
+  family adopts this form. Park behind BitNet.
+
+### 5. MiniCPM-o 5.5 (OpenBMB, Apache-2.0) — text tower CHEAP on the Linux box; omni parts out of first scope
+
+- **Repos:** `openbmb/MiniCPM-o-5_5`: 35.94B parameters, BF16 71.89 GB. `-gguf`: LLM Q8_0 36.9 GB, Q4_K_M 21.2 GB,
+  mix_q3 15.5 GB; vision 1.11 GB, audio 0.63 GB, TTS 0.84 GB, token2wav about 0.9 GB. AWQ, GPTQ and int4 repos exist.
+- **Config:** outer `model_type: minicpmo` (`trust_remote_code`) with `text_model_type: qwen3_5_moe_text`. That is the
+  35B-A3B shape: 40 layers at 3 linear to 1 full, hidden 2,048, 256 experts top-8 plus a shared expert, attention output
+  gate, partial rotary 0.25, interleaved M-RoPE [11, 11, 10]. The other towers:
+  - vision `minicpmv4_7_vision` (SigLIP, 27 × 1,152, window attention);
+  - a Whisper-medium audio encoder;
+  - a 20-layer Llama-style TTS model and a CosyVoice-style token2wav.
+  
+  The config declares one MTP layer; llama.cpp PR #35686 says the checkpoint has no MTP weights.
+- **New against goinfer:** none for text, if an outer-key unwrap to the registered Qwen 3.5 MoE text family is all it
+  takes (as `minicpm_ocr` → `qwen3_5` was on 2026-12-20). The vision route needs "canvas" M-RoPE (`mrope_canvas.py`;
+  llama.cpp sets section order `zyxt`) and a new projector. Audio in and speech out are a different product surface.
+  llama.cpp v1.3.0 covers text and vision only.
+- **Reference:** the wrapper is remote code; the text tower is stock `qwen3_5_moe` in transformers 5.11.
+- **Fit:** the Linux box at Q4 or Q8 (62 GB RAM), through the expert cache. Not the 16 GB Mac or the laptop.
+- **Cost:** **CHEAP** for text: an unwrap, a tensor-prefix map, and a layer slice against stock `qwen3_5_moe`.
+  **MEDIUM** for vision. Audio and TTS are out of scope.
+
+### 6. NemoChonk Nano / Flash (Mistral, Mistral 5 Ecosystem Open-Weight License) — stays on watch; trigger half-fired
+
+- **Repos:** `mistralai/NemoChonk-Nano-95B-A7B-Preview` (95.2B, 6.7B active) and `-Flash-422B-A24B-Preview`.
+  - Both are posted in **Mistral-native format only**: `consolidated-*.safetensors` plus `params.json` and
+    `tekken.json`. There is no HF `config.json` and no BF16 release.
+  - Routed experts are MXFP4. Nano's other weights are FP8 e4m3, block 1×32, with UE8M0 scales.
+  - Sizes: Nano 63.3 GB native; ggml-org's GGUF is MXFP4 53.4 GB and Q2_K 44.2 GB, with a 3.5 GB MTP head.
+- **The trigger** ("revisit when transformers or mainline llama.cpp supports it"):
+  - **Fired for llama.cpp.** PR #35028 (2026-12-17) added `src/models/nemochonk.cpp`, then MTP (#35052) and recurrent
+    rollback (#35206).
+  - **Not fired for transformers.** PR #52217 is an open draft (last updated 2026-12-25) and 5.11 has no `nemochonk`.
+  - The model's own reference is Mistral's vLLM fork. llama.cpp's graph is a second implementation with no logit-parity
+    report (#35028 reports only vision NMSE), so it is not yet an oracle under `parity-coverage-policy.md`.
+- **What is new, from llama.cpp's graph:**
+  1. a Gated Delta**Product** mixer: 3 Householder delta substeps per token, decay on the first, readout on the last,
+     v zero-padded to a square state;
+  2. 3-stream hyper-connection residuals, with a 3×3 mix per sublayer;
+  3. MQA (1 KV head, NoPE) with a DeepSeek-style lightning indexer and top-2,048 sparse attention past 2,048 tokens;
+  4. a latent-space MoE: routed experts in a 768-wide latent, squared-ReLU without a gate and a tanh clamp at 16,
+     sigmoid-normalized routing with bias and scale 3.16, a separate router stream and a shared expert;
+  5. FP8 UE8M0 block weights;
+  6. the Mistral consolidated format.
+  
+  Six primitives, where `qwen3_5` needed one.
+- **Fit:** Nano MXFP4 53.4 GB only on the Linux box, tight in 62 GB RAM. Flash fits nowhere (out by rule 2).
+- **Cost: EXPENSIVE** (weeks), for a preview model.
+- **Revisit** when transformers merges #52217, which gives a stock reference, or when Mistral posts an HF-format
+  checkpoint.
+
+### Not families
+
+- **DFly2 for HY4 Flash:** a 3.12B block drafter, `AngelSlim/Hy4-flash-DFly2-B6`. Its GGUF is 0.9 GB because it shares
+  the target's embeddings and head. It is bound to HY4 Flash, which goinfer does not serve. The PR author reports 2.0×
+  at one slot, and greedy output that matched target-only decoding on only 6 to 12 of 12 completions. Out of scope
+  until the target is.
+- **GLM-5.4:** out by rule 2.
+
+**For the maintainer (`LC7`):** which of these to build, and in which release:
+- BitNet (cheap; goinfer's first ternary path);
+- the MiniCPM-o 5.5 text tower (cheap, Linux box);
+- Quark (medium, low reach).
+
+NemoChonk stays on watch.
 
 ## Status and next up — 2026-12-19
 
@@ -149,7 +337,8 @@ stopped being where families came from once the axes were covered, which is what
   Open-Weight License): co-pretrained with NVIDIA; per its card, 72 sublayers in a "GDP linear-attention hybrid" with
   sparse-MQA attention, 512 routed experts top-10 plus a shared expert ("shortcut MoE"), and MTP. MXFP4 weights only,
   served by Mistral's own vLLM fork; no transformers reference, so it fails the oracle gate today. Revisit when
-  transformers or mainline llama.cpp supports it.
+  transformers or mainline llama.cpp supports it. (2027-01-01: mainline llama.cpp does; transformers does not yet. See "Field check —
+  2027-01-01", item 6.)
 - **Out by rule 2:** Mistral 5 Flash Preview (422B-A24B), DeepSeek-V4.1-Flash-1214 (552B), Ling 3.2 Flash (560B-A25B),
   Kimi K3.1 Pro.
 - **Already served (fine-tunes of shipped families):** SmolSwarm-9B (Qwen3.5-9B), SLM4ALL-v1 (134.5M, llama), Inkling
