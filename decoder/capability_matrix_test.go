@@ -224,6 +224,12 @@ func representativeConfig(modelType string) *Config {
 			ModelType: "qwen", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
 			IntermediateDim: 64, LayerNormEpsilon: 1e-6, RoPEGlobalBase: 10000, MaxPositions: 64,
 		}
+	case "bitnet":
+		return &Config{
+			ModelType: "bitnet", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, RMSNormEps: 1e-5, RoPEGlobalBase: 500000,
+			HiddenAct: "relu2",
+		}
 	case "arcee":
 		return &Config{
 			ModelType: "arcee", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
@@ -783,6 +789,7 @@ var familyDocs = map[string]familyDoc{
 	"granitemoe":          {"Granite-MoE", "IBM Granite 3.0/3.1 MoE (1B/3B): GQA + routed SwiGLU MoE + Granite scalar multipliers (no Mamba, no shared expert)", "safetensors, GGUF", "text"},
 	"gpt_bigcode":         {"StarCoder / GPTBigCode", "BigCode StarCoder 1 / SantaCoder / SQLCoder: LayerNorm, learned pos, MQA fused c_attn, non-gated GELU-tanh MLP", "safetensors", "text"},
 	"qwen":                {"Qwen 1", "Alibaba Qwen 1 (1.8B-72B): RMSNorm, MHA fused c_attn with bias, NeoX RoPE, SwiGLU (w2 gate, w1 up)", "safetensors", "text"},
+	"bitnet":              {"BitNet b1.58", "BitNet b1.58 2B: packed ternary weights with int8 inputs, RMSNorm with a norm before each output projection, GQA, NeoX RoPE, ReLU²-gated MLP; one weight precision, no --quant", "safetensors", "text"},
 	"arcee":               {"Arcee AFM", "Arcee AFM (4.5B): RMSNorm, GQA, NeoX RoPE, non-gated ReLU² MLP", "safetensors, GGUF", "text"},
 	"seed_oss":            {"Seed-OSS", "ByteDance Seed-OSS (36B): RMSNorm, GQA with QKV biases, NeoX RoPE, SwiGLU MLP", "safetensors, GGUF", "text"},
 	"ernie4_5":            {"ERNIE 4.5", "Baidu ERNIE-4.5 dense (0.3B): RMSNorm, GQA, pairwise RoPE, SwiGLU MLP", "safetensors, GGUF", "text"},
@@ -907,6 +914,7 @@ var siteDocs = map[string]siteDoc{
 	"granitemoe":       {"IBM's Granite 3.0 and 3.1 mixture-of-experts, 1B and 3B.", []string{"chat"}},
 	"gpt_bigcode":      {"BigCode's StarCoder 1, SantaCoder, and SQLCoder.", []string{"code"}},
 	"qwen":             {"Alibaba's Qwen 1 dense models, 1.8B through 72B.", []string{"chat"}},
+	"bitnet":           {"Microsoft's BitNet b1.58 ternary-weight model, 2B.", []string{"chat"}},
 	"arcee":            {"Arcee's AFM dense models (AFM-4.5B) with non-gated ReLU² MLP.", []string{"chat"}},
 	"seed_oss":         {"ByteDance's Seed-OSS dense models (36B).", []string{"chat"}},
 	"ernie4_5":         {"Baidu's ERNIE 4.5 dense models (0.3B).", []string{"chat"}},

@@ -30,6 +30,7 @@ type TensorSchema struct {
 	PreAttnNorm, PostAttnNorm  string
 	GateProj, UpProj, DownProj string
 	PreMLPNorm, PostMLPNorm    string
+	AttnSubNorm, FFNSubNorm    string // "" = none; BitNet's norms on the inputs of OProj and DownProj
 	// WeightlessQKNorm gives a family with QKNorm and no QNorm/KNorm tensors unit QK-norm weights (Muse Glimmer).
 	WeightlessQKNorm bool
 	// CenteredLayerNorms marks the four per-layer norms as stored w and applied as (1+w); the loader folds the +1 in.

@@ -51,6 +51,7 @@ var Registry = map[string]Adapter{
 	"olmo3":               olmo3Architecture,          // Olmo 3 (7B/32B): NormPostOnly (no pre-norm at all) + whole-vector QK-norm + sliding/full 3:1 + YaRN
 	"exaone4":             exaone4Architecture,        // EXAONE 4.0 (1.2B/32B): NormPostOnly + per-head QK-norm + optional 3:1 sliding/NoPE-full hybrid
 	"glm4":                glm4Architecture,           // GLM-4 dense (9B/32B-0414): Sandwich4 RMSNorm + fused gate_up_proj + QKV bias + partial pairwise RoPE
+	"bitnet":              bitnetArchitecture,         // Microsoft BitNet b1.58 (2B): ternary projections with int8 inputs, ReLU²-gated MLP, and an RMSNorm before o_proj and down_proj
 	"arcee":               arceeArchitecture,          // Arcee AFM (4.5B): RMSNorm + GQA + NeoX RoPE + non-gated ReLU² MLP
 	"seed_oss":            seedOssArchitecture,        // ByteDance Seed-OSS (36B): RMSNorm + GQA with QKV biases + NeoX RoPE + SwiGLU MLP
 	"ernie4_5":            ernie45Architecture,        // Baidu ERNIE-4.5 dense (0.3B): RMSNorm + GQA + pairwise RoPE + SwiGLU MLP

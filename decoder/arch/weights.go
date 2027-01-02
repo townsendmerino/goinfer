@@ -37,7 +37,7 @@ type LayerWeights struct {
 	KNorm           []float32 // [HeadDim] QK-norm on keys (Gemma 3)
 	PreAttnNorm     []float32 // [HiddenDim] input norm
 	PreAttnNormBias []float32 // [HiddenDim] LayerNorm bias (GPT-2 ln_1)
-	PostAttnNorm    []float32 // [HiddenDim] norm after attention, before residual add
+	PostAttnNorm    []float32 // [HiddenDim] norm after attention, before residual add; with Architecture.SubNorm, [NumHeads*HeadDim] on OProj's input
 
 	// MLP: projections quantizable, norms f32. UpBias/DownBias are set only for
 	// the non-gated MLP (GPT-2 c_fc/c_proj); gated families leave them nil.
@@ -48,7 +48,7 @@ type LayerWeights struct {
 	DownBias       []float32        // [HiddenDim] (GPT-2 c_proj bias)
 	PreMLPNorm     []float32        // [HiddenDim]
 	PreMLPNormBias []float32        // [HiddenDim] LayerNorm bias (GPT-2 ln_2)
-	PostMLPNorm    []float32        // [HiddenDim]
+	PostMLPNorm    []float32        // [HiddenDim]; with Architecture.SubNorm, [IntermediateDim] on DownProj's input
 
 	// Mixture-of-experts FFN (Mixtral; set only when arch.MoE != nil). Router
 	// scores experts; each expert is a gated (SwiGLU) MLP. The dense GateProj/

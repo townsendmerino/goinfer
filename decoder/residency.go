@@ -831,7 +831,7 @@ func (m *Model) DecodePath() string {
 			s += " [" + layout + "]"
 		}
 		return s
-	case !isWebGPUBackend(be):
+	case !isWebGPUBackend(be) || stagedOnHost(m.w):
 		// The cuda and metal staged paths never reach the device: both backends' MatmulBT are bare CPU calls and neither
 		// implements QuantBackend, so int4, int8 and f32 all run the same CPU kernels. There is no real "cuda-staged" or
 		// "metal-staged" path, so report it the way BackendSummary reports a backend that failed to build: requested vs.

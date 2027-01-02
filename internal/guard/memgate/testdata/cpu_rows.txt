@@ -56,6 +56,8 @@ testdata/bailing_hybrid-tiny int4
 testdata/bailing_hybrid-tiny int4/g32
 testdata/bailing_hybrid-tiny int8int8
 testdata/bailing_hybrid-tiny int8int8/g32
+testdata/bitnet-tiny f32
+testdata/bitnet-tiny f32/g32
 testdata/cohere-tiny f32
 testdata/cohere-tiny f32/g32
 testdata/cohere-tiny int4

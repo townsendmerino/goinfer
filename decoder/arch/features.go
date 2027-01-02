@@ -121,6 +121,9 @@ const (
 	// FeatBidirectional marks a non-causal (is_causal=false) bidirectional encoder/decision model
 	// (e.g. Nemotron 3.5 Decision 8B on ministral3). No causal GPU resident implements it, so it runs on the CPU.
 	FeatBidirectional ResidentFeature = "bidirectional"
+	// FeatSubNorm marks an RMSNorm inside each sublayer, on the input of o_proj and of down_proj (Architecture.SubNorm,
+	// BitNet). No backend implements it, so it runs on the CPU.
+	FeatSubNorm ResidentFeature = "sub-norm"
 	// FeatSenseNovaMHC marks a SenseNova-Loop decoder (looped qwen3_5 core + 2/4-stream mHC). CPU-only for now.
 	FeatSenseNovaMHC ResidentFeature = "sensenova-mhc"
 )
@@ -163,6 +166,7 @@ func (a *Architecture) ResidentFeatures() []ResidentFeature {
 	add(a.NormPlacement == NormSandwich4, FeatSandwichNorm)
 	add(a.PostNormEps > 0 && a.PostNormEps != a.NormEps, FeatPostNormEps)
 	add(a.NormPlacement == NormPostOnly, FeatPostOnlyNorm)
+	add(a.SubNorm, FeatSubNorm)
 	add(a.QKNormWhole, FeatQKNormWhole)
 	add(a.QKNorm && a.QKNormPostRoPE, FeatQKNormPostRoPE)
 	add(a.NormPlacement == NormParallel, FeatParallelBlock)

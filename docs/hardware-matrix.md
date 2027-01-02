@@ -13,6 +13,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 |---|---|---|---|---|
 | Aion 1.0 Instruct | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Arcee AFM | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| BitNet b1.58 | ✅ | CPU | CPU | CPU |
 | Command-R | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Command-R7B | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | DeepSeek-V2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -128,6 +129,9 @@ admission runs.
 
 | Family | CPU on | Why |
 |---|---|---|
+| BitNet b1.58 | WebGPU | layer 0: operation 4 (proj-o): webgpu does not implement a norm on the attention context before the output projection; layer 0: operation 7 (ffn): webgpu has no ReLU² activation in its gated block; layer 0: operation 7 (ffn): webgpu does not implement a norm on the gated product before the down projection |
+| BitNet b1.58 | CUDA | layer 0: operation 4 (proj-o): cuda does not implement a norm on the attention context before the output projection; layer 0: operation 7 (ffn): cuda has no ReLU² activation in its gated block; layer 0: operation 7 (ffn): cuda does not implement a norm on the gated product before the down projection |
+| BitNet b1.58 | Metal | layer 0: operation 4 (proj-o): metal does not implement a norm on the attention context before the output projection; layer 0: operation 7 (ffn): metal has no ReLU² activation in its gated block; layer 0: operation 7 (ffn): metal does not implement a norm on the gated product before the down projection |
 | Gemma 2 | WebGPU | layer 0: operation 3 (attention): webgpu does not implement an attention softcap (50) |
 | Granite-4.0-H | WebGPU, CUDA, Metal | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset) |
 | Laguna | WebGPU | layer 0: operation 5 (out-gate): webgpu does not implement this attention output gate; missing: `per-layer-query-heads` |

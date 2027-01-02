@@ -12,6 +12,7 @@ import (
 // (config.json model_type "phi3"), so this runs without a real checkpoint.
 func TestActivationSafeQuant(t *testing.T) {
 	const phi3 = "../../../testdata/phi3-tiny"
+	const bitnet = "../../../decoder/testdata/bitnet-tiny"
 	for _, c := range []struct {
 		src, quant, explicit string
 		wantQ                string
@@ -23,6 +24,11 @@ func TestActivationSafeQuant(t *testing.T) {
 		{phi3, "int4", "int4", "int4", 0, "warning: --quant int4"},
 		{phi3, "int8", "", "int8", 0, ""},
 		{phi3, "f32", "", "f32", 0, ""},
+		{bitnet, "int4", "", "", 0, "note: loading at the checkpoint's own precision instead of the default int4"},
+		{bitnet, "int4", "int4", "int4", 0, ""}, // the loader refuses it
+		{bitnet, "", "", "", 0, ""},
+		{bitnet, "f32", "", "", 0, "note: loading at the checkpoint's own precision instead of the default f32"},
+		{bitnet, "f32", "f32", "f32", 0, ""}, // the loader refuses it
 		{"../../../testdata/nonexistent-model-dir", "int4", "", "int4", 0, ""},
 	} {
 		q, g, msg := activationSafeQuant(c.src, c.quant, 0, c.explicit, "cpu")
