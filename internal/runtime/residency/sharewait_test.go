@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
@@ -116,38 +117,88 @@ func TestAwaitPrefill(t *testing.T) {
 // TestPrefillFlights_wait: a wait ends with its prefill, with its context, or when the prefill stops making progress, and not
 // while it makes some.
 func TestPrefillFlights_wait(t *testing.T) {
-	f := &PrefillFlights{Stall: 60 * time.Millisecond}
-	p := f.Begin(0, kvmgr.Root{}, seqTokens(64, 1), 0)
-	t0 := time.Now()
-	if err := f.Wait(context.Background(), p); err != nil || time.Since(t0) < f.Stall {
-		t.Errorf("a stalled prefill: %v after %v", err, time.Since(t0))
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if err := f.Wait(ctx, p); !errors.Is(err, context.Canceled) {
-		t.Errorf("a cancelled wait returned %v", err)
-	}
-	go func() {
-		for i := range 10 {
-			time.Sleep(20 * time.Millisecond)
-			p.Advance(i + 1)
+	synctest.Test(t, func(t *testing.T) { // the bubble's clock moves only while everything in it is blocked
+		f := &PrefillFlights{Stall: 60 * time.Millisecond}
+		p := f.Begin(0, kvmgr.Root{}, seqTokens(64, 1), 0)
+		t0 := time.Now()
+		if err := f.Wait(context.Background(), p); err != nil || time.Since(t0) != f.Stall {
+			t.Errorf("a stalled prefill: %v after %v", err, time.Since(t0))
 		}
-		f.End(p)
-		f.End(p) // a second End does nothing
-	}()
-	t0 = time.Now()
-	if err := f.Wait(context.Background(), p); err != nil || time.Since(t0) < 150*time.Millisecond {
-		t.Errorf("a prefill making progress: %v after %v", err, time.Since(t0))
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		if err := f.Wait(ctx, p); !errors.Is(err, context.Canceled) {
+			t.Errorf("a cancelled wait returned %v", err)
+		}
+		go func() {
+			for i := range 10 {
+				time.Sleep(20 * time.Millisecond)
+				p.Advance(i + 1)
+			}
+			f.End(p)
+			f.End(p) // a second End does nothing
+		}()
+		t0 = time.Now()
+		if err := f.Wait(context.Background(), p); err != nil || time.Since(t0) != 200*time.Millisecond {
+			t.Errorf("a prefill making progress: %v after %v", err, time.Since(t0))
+		}
+		if err := f.Wait(context.Background(), p); err != nil || len(f.snapshot()) != 0 || f.Waits() != 4 {
+			t.Errorf("after the end: %v, %d in flight, %d waits", err, len(f.snapshot()), f.Waits())
+		}
+		stalled := f.Begin(0, kvmgr.Root{}, seqTokens(64, 1), 0)
+		if err := f.Wait(endedContext{context.Background()}, stalled); !errors.Is(err, context.Canceled) {
+			t.Errorf("a stalled wait whose context has ended returned %v", err)
+		}
+		(*PrefillFlight)(nil).Advance(3)
+		f.End(nil)
+	})
+}
+
+// TestAcquirePrompt_waitedIsNeverZeroAfterAWait: Waited is positive exactly when the request waited, also when the clock did not move
+// during the wait (a coarse clock's tick is longer than a short wait) and when the wait ended in cancellation.
+func TestAcquirePrompt_waitedIsNeverZeroAfterAWait(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		cancel bool
+		took   time.Duration
+		want   time.Duration
+	}{{"no tick", false, 0, 1}, {"no tick, cancelled", true, 0, 1}, {"a second", false, time.Second, time.Second}} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				res := newPagedFakeResident(3, 64)
+				h, _ := makeHost(res)
+				b := NewBatcher(res, 3, 3, 2, 2, nil, nil)
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				donor, err := b.AcquirePrompt(ctx, h, append(seqTokens(600, 1), 7), 0, KVScope{}, true)
+				if err != nil || donor.Flight == nil || donor.Waited != 0 {
+					t.Fatalf("the donor: flight %v, waited %v, %v", donor.Flight != nil, donor.Waited, err)
+				}
+				var got BatchedPrompt
+				done := make(chan error, 1)
+				go func() {
+					var err error
+					got, err = b.AcquirePrompt(ctx, h, append(seqTokens(600, 1), 8), 0, KVScope{}, true)
+					done <- err
+				}()
+				synctest.Wait()
+				if b.Flights.Waits() != 1 {
+					t.Fatal("the request did not wait")
+				}
+				time.Sleep(tc.took)
+				if tc.cancel {
+					cancel()
+				} else {
+					b.ReleasePrompt(donor)
+				}
+				if err := <-done; errors.Is(err, context.Canceled) != tc.cancel {
+					t.Errorf("the request returned %v", err)
+				}
+				if got.Waited != tc.want {
+					t.Errorf("Waited = %v, want %v", got.Waited, tc.want)
+				}
+			})
+		})
 	}
-	if err := f.Wait(context.Background(), p); err != nil || len(f.snapshot()) != 0 || f.Waits() != 4 {
-		t.Errorf("after the end: %v, %d in flight, %d waits", err, len(f.snapshot()), f.Waits())
-	}
-	stalled := f.Begin(0, kvmgr.Root{}, seqTokens(64, 1), 0)
-	if err := f.Wait(endedContext{context.Background()}, stalled); !errors.Is(err, context.Canceled) {
-		t.Errorf("a stalled wait whose context has ended returned %v", err)
-	}
-	(*PrefillFlight)(nil).Advance(3)
-	f.End(nil)
 }
 
 // endedContext has an error and a Done that never fires, so only Wait's stall path can see that it has ended.

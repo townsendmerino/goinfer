@@ -190,7 +190,7 @@ func (h *Host) heldRows(req kvmgr.Request, cold []kvmgr.ClassRun, busy []bool) i
 }
 
 // BatchedPrompt is what AcquirePrompt did for one batched generation: the slot it took and its reuse (Slot -1: none), its own
-// prefill in flight (nil where no request may wait for it), and how long it waited for another's.
+// prefill in flight (nil where no request may wait for it), and how long it waited for another's (0 exactly when it did not).
 type BatchedPrompt struct {
 	KVAcquired
 	Flight *PrefillFlight
@@ -230,10 +230,11 @@ func (b *Batcher) AcquirePrompt(ctx context.Context, h *Host, prompt []int, adap
 	await, err := try(wait && h.mayShareFlight(adapterID, sc))
 	if await != nil {
 		t0 := time.Now()
-		if err = b.Flights.Wait(ctx, await); err != nil {
+		err = b.Flights.Wait(ctx, await)
+		t.Waited = max(time.Since(t0), 1) // a clock whose tick is longer than the wait reads 0, which means no wait
+		if err != nil {
 			return t, err
 		}
-		t.Waited = time.Since(t0)
 		_, err = try(false)
 	}
 	return t, err

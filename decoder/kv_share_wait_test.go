@@ -287,8 +287,8 @@ func TestKVShareWait_waiterCancelled(t *testing.T) {
 	gb := r.mustWait(t, ctx, b, maxTok)
 	cancel()
 	got := <-gb // with the donor still held
-	if !errors.Is(got.gen.Err(), context.Canceled) || len(got.ids) != 0 {
-		t.Errorf("the cancelled waiter emitted %v with error %v", got.ids, got.gen.Err())
+	if !errors.Is(got.gen.Err(), context.Canceled) || len(got.ids) != 0 || got.gen.KVShareWait <= 0 {
+		t.Errorf("the cancelled waiter emitted %v with error %v after waiting %v", got.ids, got.gen.Err(), got.gen.KVShareWait)
 	}
 	open()
 	donor := <-ga

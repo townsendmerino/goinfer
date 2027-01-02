@@ -1121,8 +1121,8 @@ type Generation struct {
 	// (KVCopierAvailable); KVCopy is that copy's wall time, and KVCopyDeclined why a copy the index offered was not
 	// made ("" when none was declined). Diagnostics for the sharing gate (docs/measurements/kv2-2026-10-14.md).
 	PrefillShared int
-	// KVShareWait is how long the request waited for another slot's prefill of a prefix it shares (Options.KVShareWait), 0 when
-	// it did not wait. The rows it then copied are in PrefillShared; a prefill that failed leaves none.
+	// KVShareWait is how long the request waited for another slot's prefill of a prefix it shares (Options.KVShareWait), 0
+	// exactly when it did not wait. The rows it then copied are in PrefillShared; a prefill that failed leaves none.
 	KVShareWait    time.Duration
 	KVCopy         time.Duration
 	KVCopyDeclined string
