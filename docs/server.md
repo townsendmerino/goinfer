@@ -902,15 +902,16 @@ of another conversation can learn from its time to first token how far its guess
 conversation it cannot already reproduce up to that tail. API keys do not remove this limit: a continuation is
 recognised by its tokens, not by who sent it. The design is a private task doc.
 
-**Waiting for a prefix in flight** (`--kv-share-wait`, off by default). A conversation's rows can be reused once its whole
+**Waiting for a prefix in flight** (`--kv-share-wait`, on by default). A conversation's rows can be reused once its whole
 prompt is prefilled, and while another conversation is decoding that prefill runs in chunks. A second request that shares
-its prefix and arrives in between therefore finds nothing to copy and prefills the shared part again. With this flag it
-waits for the prefill in flight and copies the rows:
+its prefix and arrives in between therefore finds nothing to copy. Instead of prefilling the shared part again, it waits for
+the prefill in flight and copies the rows:
 - it waits only where that saves it at least 256 tokens of prefill, so a short request never waits out a much longer prompt;
 - it holds no KV slot while it waits, but it does hold one of the `--max-concurrent` places, for up to about twice the time
   its own prefill would take (2 minutes if the prefill it waits for stops making progress). A burst of requests on one
   prefix can therefore queue unrelated requests while KV slots are free;
 - if the prefill fails or its client disconnects, the waiting request goes on at once and prefills its own prompt;
+- `--kv-share-wait=false` turns it off: every request then starts its own prefill at once;
 - it never waits under `--kv-share off`, outside its sharing scope, or for recurrent state, which cannot be copied.
 
 Replies are the same with and without it. The log names each wait (`kv share: waited ... ms`).

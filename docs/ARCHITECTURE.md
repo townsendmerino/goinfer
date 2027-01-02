@@ -587,8 +587,8 @@ backends").
   conversation rolling back its own history, and continues in place whatever it gives up
   (`kvmgr.Slots.FirstPrompt`, `kvmgr.PickSlotFor`).
 - **A prefix in flight.** A prompt's blocks are published when its whole prefill has finished. Under
-  `decoder.Options.KVShareWait` a batched request that shares a long prefix with a prefill still running waits for it, once and
-  before it takes a slot, and then copies as above (`internal/runtime/residency/sharewait.go:Host.AwaitPrefill` is the rule).
+  `decoder.Options.KVShareWait` (on in serve unless `--kv-share-wait=false`) a batched request that shares a long prefix
+  with a prefill still running waits for it, once and before it takes a slot, and then copies as above (`internal/runtime/residency/sharewait.go:Host.AwaitPrefill` is the rule).
 - **Sharing scope.** The namespace in the root keeps requests in different scopes apart. serve has one scope, and
   turns sharing off (`decoder.Options.KVShareOff`) under `--kv-share off` and when it answers the network without
   an API key; a request then reuses only its own conversation's rows. `docs/server.md` states the timing limit that
