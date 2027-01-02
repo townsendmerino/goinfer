@@ -38,6 +38,7 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 | `KVPrecision` | n/a | n/a | n/a | tested: `TestOptionPathMetal_kvPrecision`; CUDA f16 tested: `TestKV16_everyAttentionPathStaysCloseToF32`; CUDA i8 tested: `TestKV8_G2exact_readersMatchTheCPUOnOneCache` | tested: `TestPrefill_int8KVOnThePass`; CUDA f16 tested: `TestKV16_everyAttentionPathStaysCloseToF32`; CUDA i8 tested: `TestKV8_G2exact_readersMatchTheCPUOnOneCache` | tested: `TestOptionPathMetal_kvPrecision`; CUDA i8 tested: `TestKV8_verifyIsSequentialDecode` | tested: `TestOptionPathMetal_kvPrecision`; CUDA f16 tested: `TestKV7_restoreFull`; CUDA i8 tested: `TestKV7_restoreFull` |
 | `KVQuant` | tested: `TestOptionPath_cpuBatchedPrefill` | tested: `TestOptionPath_cpuBatchedPrefill` | tested: `TestOptionPath_cpuBatchedDecode` | n/a | n/a | tested: `TestOptionPath_specVerify` | tested: `TestKVI8_snapshotRoundtrip` |
 | `KVShareOff` | n/a | n/a | n/a | n/a | tested: `TestKV2_optionKVShareOff_resident` | n/a | tested: `TestSessionLRU_sharesAPreamble` |
+| `KVShareWait` | n/a | n/a | n/a | n/a | tested: `TestKVShareWait_sharesPrefixInFlight` | n/a | n/a |
 | `Knobs` | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 | `MoECPUMisses` | n/a | n/a | n/a | tested: `TestMoECPUMisses_tinyMatchesTheCard` | n/a | n/a | n/a |
 | `MoECacheExperts` | n/a | n/a | n/a | tested: `TestMoECacheExperts_bitExactMetal` | tested: `TestMoECacheExperts_bitExactMetal` | tested: `TestMoECacheExperts_specAndSessionMetal` | tested: `TestMoECacheExperts_specAndSessionMetal` |
@@ -98,6 +99,10 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 - `KVShareOff`: sharing chooses the rows a request starts from as it takes its session; the forward that follows is unchanged
 - `KVShareOff`: a copy happens once, as a request takes its slot and before its prompt is prefilled; decode extends the slot's own rows
 - `KVShareOff`: sharing acts as a request takes its slot, before any speculative step
+- `KVShareWait`: the wait is the batched resident decode's, before a request takes its slot; a CPU session never waits for another's prefill
+- `KVShareWait`: the wait ends before the request takes its slot and prefills; decode extends the slot's own rows
+- `KVShareWait`: a speculative generation neither waits nor is waited for
+- `KVShareWait`: a session's own KV is the CPU path's; this is the resident slot's
 - `Knobs`: routes per-model operator knobs by name to the code that reads each (knobs.go); each knob is an environment read listed in testdata/env_reads.txt and owned there
 - `MoECPUMisses`: a CUDA expert-cache option (with MoECacheExperts); the CPU's expert paging is StreamWeights
 - `MoECPUMisses`: a batched prefill takes the expert-major path, on the card; the per-row loop it replaces runs decode's own steps

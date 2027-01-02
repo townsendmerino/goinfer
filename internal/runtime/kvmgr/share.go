@@ -50,6 +50,11 @@ func (m *Manager) requestChain(root Root, tokens []int, images []ImageSpan, cold
 	if len(tokens) > 0 {
 		limit = (len(tokens) - 1) / BlockRows
 	}
+	return m.chain(root, tokens, images, cold, limit)
+}
+
+// chain is requestChain over the first limit blocks of tokens.
+func (m *Manager) chain(root Root, tokens []int, images []ImageSpan, cold []ClassRun, limit int) []Hash {
 	var out []Hash
 	prev := rootHash(root, m.parts)
 	for i := 0; i < limit; i++ {
@@ -99,6 +104,30 @@ func (a *Slots) Hits(req Request, cold []ClassRun) []int {
 		}
 	}
 	return out
+}
+
+// PrefillHit is Hits for a slot whose generation is still prefilling: how many leading rows of req its published blocks will
+// hold once the prompt announced there (Acquired) is prefilled under root and published (Prefilled), text only. It reads the
+// announcement and changes nothing; 0 when the slot holds no announcement of that prompt.
+func (a *Slots) PrefillHit(slot int, root Root, prompt []int, cm ClassMap, req Request, cold []ClassRun) int {
+	if root != req.Root || slot < 0 || slot >= len(a.pend) {
+		return 0
+	}
+	classes := a.pend[slot].turnClasses(prompt, len(prompt), cm)
+	if classes == nil {
+		return 0
+	}
+	want := a.m.requestChain(req.Root, req.Tokens, req.Images, cold)
+	have := a.m.chain(root, prompt, nil, classes, min(len(prompt)/BlockRows, len(want)))
+	k := 0
+	for k < len(have) && have[k] == want[k] {
+		k++
+	}
+	hit := offImages(req.Images, k) * BlockRows
+	if hit < a.floors[slot] {
+		return 0
+	}
+	return hit
 }
 
 // Copied records that the backend copied rows [start, rows) of src's sequence into dst, whose rows below start already were that

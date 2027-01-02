@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,6 +21,7 @@ type copyFake struct {
 	plant          string
 	copies         int
 	declinePrefill bool
+	poolFull       atomic.Int32 // how many of the next batched prefills are refused with ErrKVPoolFull
 }
 
 func (f *copyFake) ResidentSubsystems() ResidentSubsystems { return selfSubsystems(f) }
@@ -29,6 +31,10 @@ func (f *copyFake) KVCopierAvailable() bool                { return true }
 func (f *copyFake) PrefillLast(ctx context.Context, embs [][]float32, startPos int) ([]float32, error) {
 	if f.declinePrefill {
 		return nil, fmt.Errorf("copyFake: batched prefill declined")
+	}
+	if f.poolFull.Load() > 0 {
+		f.poolFull.Add(-1)
+		return nil, ErrKVPoolFull
 	}
 	return f.mc3Fake.PrefillLast(ctx, embs, startPos)
 }

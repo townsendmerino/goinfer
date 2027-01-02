@@ -974,26 +974,13 @@ func (m *Model) generateInto(ctx context.Context, out chan<- int, g *Generation,
 		var acq kvAcquired
 		scope := kvScopeOf(r.ctx)
 		if r.mc3 != nil {
-			// Batched decode: choose a slot no other running generation holds, and prefill into it, with the resident to
-			// ourselves (between the other generations' steps).
-			r.mc3.Exclusive(func() {
-				acq = m.resHost().AcquireIn(r.prompt, nil, kvAdapterID(r.lora), r.mc3.BusySlots(), scope)
-				r.mc3Slot = acq.Slot
-				if r.mc3Slot < 0 {
-					r.err = residency.AcquireSlotErr(acq)
-					return
-				}
-				r.mc3.MarkSlot(r.mc3Slot, true)
-				m.resHost().ForgetIDs()
-				if acq.Reuse <= 0 {
-					m.resHost().WritesFromZero()
-				}
-			})
-			if r.mc3Slot >= 0 {
-				defer r.mc3.MarkSlot(r.mc3Slot, false) // after the commit below: the slot is free again once it holds our ids
-			}
+			// Batched decode: prefill into a slot no other running generation holds, between the other generations' steps.
+			var turn residency.BatchedPrompt
+			turn, r.err = r.mc3.AcquirePrompt(r.ctx, m.resHost(), r.prompt, kvAdapterID(r.lora), scope, m.opts.KVShareWait)
+			defer r.mc3.ReleasePrompt(turn) // after the commit below: the slot is free again once it holds our ids
+			acq, r.mc3Slot, r.g.KVShareWait = turn.KVAcquired, turn.Slot, turn.Waited
 			if r.err == nil {
-				r.logits, r.err = m.mc3Prefill(r.ctx, r.mc3, r.mc3Slot, r.prompt, acq.Reuse)
+				r.logits, r.err = m.mc3Prefill(r.ctx, r.mc3, r.mc3Slot, r.prompt, acq.Reuse, turn.Flight)
 			}
 			if r.err = residency.PrefillPoolErr(scope, r.err); kvPoolFullEnds(r.g, r.err, 0) {
 				return
@@ -1002,12 +989,9 @@ func (m *Model) generateInto(ctx context.Context, out chan<- int, g *Generation,
 				r.g.err = r.err
 				return
 			}
-			// The prompt's rows are final: publish them for a request that arrives while this one decodes. A generation
-			// that ends without its commit forgets them, as it would anything it wrote (before markSlot frees the slot).
-			r.mc3.Exclusive(func() {
-				m.resHost().PublishPrompt(r.mc3Slot, r.prompt, kvAdapterID(r.lora))
-				m.resHost().SnapshotPrompt(r.mc3Slot, r.prompt, kvAdapterID(r.lora), scope, acq)
-			})
+			// A generation that ends without its commit forgets the prompt it published, as it would anything it wrote (before
+			// ReleasePrompt frees the slot).
+			r.mc3.PublishPrompt(m.resHost(), turn, r.prompt, kvAdapterID(r.lora), scope)
 			defer func() {
 				if !r.mc3Committed {
 					r.mc3.Exclusive(func() { m.resHost().KVSlots().Forget(r.mc3Slot) })
@@ -1136,7 +1120,10 @@ type Generation struct {
 	// PrefillShared is how many of the PrefillReused rows were copied from another conversation's KV slot
 	// (KVCopierAvailable); KVCopy is that copy's wall time, and KVCopyDeclined why a copy the index offered was not
 	// made ("" when none was declined). Diagnostics for the sharing gate (docs/measurements/kv2-2026-10-14.md).
-	PrefillShared  int
+	PrefillShared int
+	// KVShareWait is how long the request waited for another slot's prefill of a prefix it shares (Options.KVShareWait), 0
+	// exactly when it did not wait. The rows it then copied are in PrefillShared; a prefill that failed leaves none.
+	KVShareWait    time.Duration
 	KVCopy         time.Duration
 	KVCopyDeclined string
 	// KVSnapRestored is how many of the PrefillReused rows a host snapshot restored (Options.KVHostBytes), and KVSnapRestore that

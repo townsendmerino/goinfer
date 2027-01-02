@@ -26,6 +26,7 @@ type pagedFakeResident struct {
 	tick        uint64
 	evictions   []int
 	canCopy     bool
+	snapshots   bool
 	noEvictSet  int
 	noEvictClr  int
 	onDisarm    func(slot int)
@@ -61,8 +62,10 @@ func (f *pagedFakeResident) ResidentSubsystems() residentSubsystems {
 	return sub
 }
 
-func (f *pagedFakeResident) KVSlotterAvailable() bool { return f.slots > 1 }
-func (f *pagedFakeResident) KVSlots() int             { return f.slots }
+func (f *pagedFakeResident) KVSlotterAvailable() bool     { return f.slots > 1 }
+func (f *pagedFakeResident) KVSnapshotterAvailable() bool { return f.snapshots }
+
+func (f *pagedFakeResident) KVSlots() int { return f.slots }
 func (f *pagedFakeResident) UseKVSlot(i int) error {
 	f.bound = i
 	return nil

@@ -454,3 +454,42 @@ func TestCapInPlace(t *testing.T) {
 		}
 	}
 }
+
+// TestPrefillHit: asked while the slot's generation prefills, PrefillHit is what Hits finds in that slot once the prompt is
+// published, for each class rule, reuse of the slot's own rows, and shared length.
+func TestPrefillHit(t *testing.T) {
+	root := Root{Model: "m", Precision: "f16"}
+	most := 0
+	for _, cm := range []ClassMap{{}, metalClasses, {Floor: 64, MinRows: 16}, {Floor: 512, MinRows: 16}, {Floor: 64, MinRows: 16, Windowed: true}} {
+		for _, shared := range []int{0, 63, 64, 300, 320, 448} {
+			for _, own := range []int{0, 1, 30, 64} { // 0: the whole donor is a prefix of the request, at 320 and 448 in whole blocks
+				for _, reuse := range []int{0, 40, 128} {
+					donor := append(seqOf(shared, 1), seqOf(own, 2)...)
+					if reuse >= len(donor) {
+						continue
+					}
+					a := NewSlots(2)
+					if reuse > 0 {
+						commitPrompt(a, 0, root, slices.Clone(donor[:reuse]), nil, cm)
+					}
+					a.Acquired(0, reuse, donor)
+					a.Forget(0)
+					req := Request{Root: root, Tokens: append(seqOf(shared, 1), seqOf(70, 3)...)}
+					cold := cm.ColdClasses(len(req.Tokens))
+					got := a.PrefillHit(0, root, donor, cm, req, cold)
+					if other := (Root{Model: "m", Precision: "f16", Namespace: "x"}); a.PrefillHit(0, root, donor, cm, Request{Root: other, Tokens: req.Tokens}, cold) != 0 {
+						t.Fatal("a request under another root has a hit")
+					}
+					a.Prefilled(0, root, donor, nil, cm)
+					if want := a.Hits(req, cold)[0]; got != want {
+						t.Errorf("%+v, %d shared, %d own, %d reused: PrefillHit %d, published %d", cm, shared, own, reuse, got, want)
+					}
+					most = max(most, got)
+				}
+			}
+		}
+	}
+	if most != 448 {
+		t.Errorf("the longest hit was %d, want the 448 shared rows", most)
+	}
+}
