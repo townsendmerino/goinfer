@@ -907,8 +907,9 @@ prompt is prefilled, and while another conversation is decoding that prefill run
 its prefix and arrives in between therefore finds nothing to copy and prefills the shared part again. With this flag it
 waits for the prefill in flight and copies the rows:
 - it waits only where that saves it at least 256 tokens of prefill, so a short request never waits out a much longer prompt;
-- it holds no KV slot while it waits, so other requests are not held up, though it counts against `--max-concurrent` as
-  any running request does;
+- it holds no KV slot while it waits, but it does hold one of the `--max-concurrent` places, for up to about twice the time
+  its own prefill would take (2 minutes if the prefill it waits for stops making progress). A burst of requests on one
+  prefix can therefore queue unrelated requests while KV slots are free;
 - if the prefill fails or its client disconnects, the waiting request goes on at once and prefills its own prompt;
 - it never waits under `--kv-share off`, outside its sharing scope, or for recurrent state, which cannot be copied.
 

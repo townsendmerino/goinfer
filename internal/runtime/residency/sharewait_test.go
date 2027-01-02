@@ -8,10 +8,19 @@ import (
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
+	"github.com/townsendmerino/goinfer/internal/runtime/kvsnap"
 )
 
 // zeroOf is a new zero value of the type p points to, which this package may not name.
 func zeroOf[T any](*T) *T { return new(T) }
+
+// fakeSnap is a host snapshot of rows rows that restores no fewer than floor.
+type fakeSnap struct{ rows, floor int }
+
+func (s fakeSnap) Rows() int           { return s.rows }
+func (s fakeSnap) Bytes() int64        { return int64(s.rows) }
+func (s fakeSnap) Serves(end int) bool { return end >= s.floor && end <= s.rows }
+func (fakeSnap) Release()              {}
 
 // TestAwaitPrefill: when a request waits for the prefill in flight in slot 0, and when it does not.
 func TestAwaitPrefill(t *testing.T) {
@@ -27,6 +36,8 @@ func TestAwaitPrefill(t *testing.T) {
 		parkedDone int   // its prompt's length
 		sc         KVScope
 		recurrent  bool
+		snap       []int // a host snapshot's rows
+		snapFloor  int   // the fewest rows it can restore
 		want       bool
 	}{
 		{name: "a long shared prefix", donor: join(4096, 70, 2), at: 512, req: join(4096, 70, 3), want: true},
@@ -47,11 +58,20 @@ func TestAwaitPrefill(t *testing.T) {
 		{name: "NoEvict", donor: join(4096, 70, 2), req: join(4096, 70, 3), sc: KVScope{NoEvict: true}},
 		{name: "read-only", donor: join(4096, 70, 2), req: join(4096, 70, 3), sc: KVScope{ReadOnly: true}, want: true},
 		{name: "sharing off", donor: join(4096, 70, 2), req: join(4096, 70, 3), sc: KVScope{Off: true}},
+		{name: "a host snapshot holds the prefix", donor: join(4096, 70, 2), req: join(4096, 70, 3), snap: seqTokens(4096, 1)},
+		{name: "a host snapshot that cannot serve it", donor: join(4096, 70, 2), req: join(4096, 70, 3), snap: join(4096, 640, 4), snapFloor: 4480, want: true},
+		{name: "a host snapshot of another prompt", donor: join(4096, 70, 2), req: join(4096, 70, 3), snap: seqTokens(4096, 5), want: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			res := newPagedFakeResident(3, 1024)
 			res.canCopy = !tc.noCopy
 			h, _ := makeHost(res)
+			if tc.snap != nil {
+				res.snapshots = true
+				store := kvsnap.NewStore(1 << 30)
+				h.KVSnaps = &store
+				store.Add(&kvsnap.Entry{Root: h.KVRootIn(0, ""), IDs: tc.snap, Handle: fakeSnap{len(tc.snap) / kvmgr.BlockRows * kvmgr.BlockRows, tc.snapFloor}}, nil, 0, 0)
+			}
 			h.RecurrentSlotsOK = true
 			if tc.window > 0 {
 				h.Arch = &darch.Architecture{SlidingWindow: tc.window}
@@ -122,6 +142,62 @@ func TestPrefillFlights_wait(t *testing.T) {
 	if err := f.Wait(context.Background(), p); err != nil || len(f.snapshot()) != 0 || f.Waits() != 4 {
 		t.Errorf("after the end: %v, %d in flight, %d waits", err, len(f.snapshot()), f.Waits())
 	}
+	stalled := f.Begin(0, kvmgr.Root{}, seqTokens(64, 1), 0)
+	if err := f.Wait(endedContext{context.Background()}, stalled); !errors.Is(err, context.Canceled) {
+		t.Errorf("a stalled wait whose context has ended returned %v", err)
+	}
 	(*PrefillFlight)(nil).Advance(3)
 	f.End(nil)
+}
+
+// endedContext has an error and a Done that never fires, so only Wait's stall path can see that it has ended.
+type endedContext struct{ context.Context }
+
+func (endedContext) Err() error { return context.Canceled }
+
+// TestAcquirePrompt_registersOnlyWhatCanBeShared: a prefill is offered to waiters only where a request could take its rows.
+func TestAcquirePrompt_registersOnlyWhatCanBeShared(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		slots   int
+		noWait  bool
+		adapter uint64
+		sc      KVScope
+		set     func(*Host, *pagedFakeResident)
+		want    bool
+	}{
+		{name: "a plain request", slots: 3, want: true},
+		{name: "read-only", slots: 3, sc: KVScope{ReadOnly: true}, want: true},
+		{name: "the option off", slots: 3, noWait: true},
+		{name: "sharing off for the request", slots: 3, sc: KVScope{Off: true}},
+		{name: "sharing off for the model", slots: 3, set: func(h *Host, _ *pagedFakeResident) { h.ShareOff = true }},
+		{name: "an adapter", slots: 3, adapter: 7},
+		{name: "one slot", slots: 1},
+		{name: "a resident that cannot copy", slots: 3, set: func(_ *Host, r *pagedFakeResident) { r.canCopy = false }},
+		{name: "recurrent state", slots: 3, set: func(h *Host, _ *pagedFakeResident) {
+			h.RecurrentSlotsOK = true
+			h.Arch = &darch.Architecture{NumLayers: 1, LayerIsMamba: func(int) bool { return true }, MoE: &darch.MoEConfig{}}
+			h.Arch.Granite = zeroOf(h.Arch.Granite)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			res := newPagedFakeResident(tc.slots, 64)
+			h, _ := makeHost(res)
+			if tc.set != nil {
+				tc.set(h, res)
+			}
+			b := NewBatcher(res, tc.slots, tc.slots, 2, 2, nil, nil)
+			got, err := b.AcquirePrompt(context.Background(), h, seqTokens(600, 1), tc.adapter, tc.sc, !tc.noWait)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n := len(b.Flights.snapshot()); (got.Flight != nil) != tc.want || (n == 1) != tc.want {
+				t.Errorf("flight %v, %d registered; want one: %v", got.Flight != nil, n, tc.want)
+			}
+			b.ReleasePrompt(got)
+			if len(b.Flights.snapshot()) != 0 {
+				t.Error("a flight outlived its generation")
+			}
+		})
+	}
 }

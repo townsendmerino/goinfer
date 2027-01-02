@@ -79,6 +79,8 @@ type Batcher struct {
 
 	// Flights are the prefills other requests may wait for (Options.KVShareWait).
 	Flights PrefillFlights
+	// ChunkHookForTest, when a test sets it before any generation starts, runs at each of NextChunk's boundaries and may block there.
+	ChunkHookForTest func(prompt []int, from int)
 }
 
 // BatchStats counts what the resident batcher did (Model.BatchStats): runs, the tokens batched steps served

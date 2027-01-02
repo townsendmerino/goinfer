@@ -97,7 +97,7 @@ func (f *PrefillFlights) Wait(ctx context.Context, p *PrefillFlight) error {
 		case <-t.C:
 			now := p.at.Load()
 			if now == at {
-				return nil
+				return ctx.Err()
 			}
 			at = now
 			t.Reset(stall)
@@ -118,6 +118,12 @@ func (f *PrefillFlights) snapshot() []*PrefillFlight {
 	return slices.Clone(f.list)
 }
 
+// mayShareFlight reports whether a request under sc takes part in waiting, as the one that waits or the one waited for: a text
+// request with the base weights, on a resident with another slot to copy to, where sc and the model allow sharing.
+func (h *Host) mayShareFlight(adapterID uint64, sc KVScope) bool {
+	return adapterID == 0 && h.canShare(sc) && h.SlotCount() > 1
+}
+
 // AwaitPrefill returns the prefill in flight that a text request for prompt, with the base weights, should let finish before
 // it acquires a slot, or nil to acquire now. It changes nothing; call it in the exclusive section that would acquire.
 //
@@ -129,7 +135,7 @@ func (f *PrefillFlights) snapshot() []*PrefillFlight {
 // It asks only where Share could copy, and a NoEvict request never waits: it takes what is free now or is refused.
 func (h *Host) AwaitPrefill(f *PrefillFlights, prompt []int, busy []bool, sc KVScope) *PrefillFlight {
 	flights := f.snapshot()
-	if len(flights) == 0 || sc.NoEvict || !h.canShare(sc) || h.SlotCount() <= 1 {
+	if len(flights) == 0 || sc.NoEvict || !h.mayShareFlight(0, sc) {
 		return nil
 	}
 	a, cm := h.KVSlots(), h.KVClassMap()
@@ -184,7 +190,7 @@ func (h *Host) heldRows(req kvmgr.Request, cold []kvmgr.ClassRun, busy []bool) i
 }
 
 // BatchedPrompt is what AcquirePrompt did for one batched generation: the slot it took and its reuse (Slot -1: none), its own
-// prefill in flight (nil without the wait option), and how long it waited for another's.
+// prefill in flight (nil where no request may wait for it), and how long it waited for another's.
 type BatchedPrompt struct {
 	KVAcquired
 	Flight *PrefillFlight
@@ -215,13 +221,13 @@ func (b *Batcher) AcquirePrompt(ctx context.Context, h *Host, prompt []int, adap
 			if t.Reuse <= 0 {
 				h.WritesFromZero()
 			}
-			if wait {
+			if wait && h.mayShareFlight(adapterID, sc) {
 				t.Flight = b.Flights.Begin(t.Slot, h.KVRootIn(adapterID, sc.Namespace), prompt, t.Reuse)
 			}
 		})
 		return await, err
 	}
-	await, err := try(wait && adapterID == 0)
+	await, err := try(wait && h.mayShareFlight(adapterID, sc))
 	if await != nil {
 		t0 := time.Now()
 		if err = b.Flights.Wait(ctx, await); err != nil {
@@ -231,6 +237,14 @@ func (b *Batcher) AcquirePrompt(ctx context.Context, h *Host, prompt []int, adap
 		_, err = try(false)
 	}
 	return t, err
+}
+
+// NextChunk is ctx's error at the boundary before the chunk of prompt that starts at row from, outside any exclusive section.
+func (b *Batcher) NextChunk(ctx context.Context, prompt []int, from int) error {
+	if b.ChunkHookForTest != nil {
+		b.ChunkHookForTest(prompt, from)
+	}
+	return ctx.Err()
 }
 
 // PublishPrompt publishes prompt's rows, which are final once its prefill has ended, for a request that arrives while the

@@ -257,7 +257,7 @@ func (m *Model) mc3Prefill(ctx context.Context, mc3 *residentBatcher, slot int, 
 	// not the batched prefill's) and at most C + prefillTailMinRows - 1 — never the up-to-2C tail the first candidate
 	// left, which was its longest pass (docs/measurements/chunked-prefill-2026-09-27.md).
 	for chunk && len(prompt)-from >= C+m.prefillTailMinRows() && mc3.Decoding() > 0 {
-		if err = ctx.Err(); err != nil {
+		if err = mc3.NextChunk(ctx, prompt, from); err != nil {
 			return nil, err
 		}
 		end := from + C

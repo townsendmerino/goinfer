@@ -462,7 +462,7 @@ func TestPrefillHit(t *testing.T) {
 	most := 0
 	for _, cm := range []ClassMap{{}, metalClasses, {Floor: 64, MinRows: 16}, {Floor: 512, MinRows: 16}, {Floor: 64, MinRows: 16, Windowed: true}} {
 		for _, shared := range []int{0, 63, 64, 300, 320, 448} {
-			for _, own := range []int{1, 30, 64} {
+			for _, own := range []int{0, 1, 30, 64} { // 0: the whole donor is a prefix of the request, at 320 and 448 in whole blocks
 				for _, reuse := range []int{0, 40, 128} {
 					donor := append(seqOf(shared, 1), seqOf(own, 2)...)
 					if reuse >= len(donor) {
