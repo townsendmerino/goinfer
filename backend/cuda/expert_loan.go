@@ -39,7 +39,7 @@ func (c expertSlots) Slots() int { return c.r.cacheSlots }
 // Resize sizes the cache to slots, or to the most that fit in free VRAM above the allocation floor.
 func (c expertSlots) Resize(slots int) (int, error) {
 	r := c.r
-	free, _, err := r.dev.Context().MemInfo()
+	free, err := cudaFreeVRAM(r)
 	if err != nil {
 		return r.cacheSlots, err
 	}

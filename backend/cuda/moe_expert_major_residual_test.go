@@ -489,7 +489,8 @@ func TestExpertLoan_bitExactTiny(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				prefillPassDoneForTest, prefillScratchSeenForTest = nil, nil
+				testgate.SetForTest(t, &prefillPassDoneForTest, nil)
+				testgate.SetForTest(t, &prefillScratchSeenForTest, nil)
 				out = append(out, slices.Clone(lg))
 				if r.cacheSlots != 4 || r.loan.ledger.Rows() != 0 {
 					t.Fatalf("after the prompt: %d slots, a loan of %d rows", r.cacheSlots, r.loan.ledger.Rows())
@@ -566,20 +567,21 @@ func TestExpertLoan_endsOnEveryPath(t *testing.T) {
 	if r.cacheSlots != 4 || r.loan.ledger.Rows() != 0 {
 		t.Errorf("after a cancelled prompt: %d slots, a loan of %d rows", r.cacheSlots, r.loan.ledger.Rows())
 	}
-	prefillPassDoneForTest = nil
+	testgate.SetForTest(t, &prefillPassDoneForTest, nil)
 	r.Reset()
 	want, err := r.PrefillLast(context.Background(), rows, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	passes := 0
-	prefillPassDoneForTest = func() {
+	testgate.SetForTest(t, &prefillPassDoneForTest, func() {
 		if passes++; passes == 1 {
 			if n, err := m.ResizeExpertCache(0); err != nil || n != 4 {
 				t.Errorf("a resize during the loan: %d slots, %v; want the whole cache", n, err)
 			}
 		}
-	}
+	})
+
 	r.Reset()
 	got, err := r.PrefillLast(context.Background(), rows, 0)
 	if err != nil {
