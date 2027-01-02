@@ -1,0 +1,52 @@
+0.00.001.682 I srv  llama_server: initializing ...
+0.00.043.919 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.079.550 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.083.174 I srv    load_model: loading model '~/models/qwen3.6-35b-a3b-q4_k_m.gguf'
+0.01.362.582 I common_moe_cache_fit: MoE cache arguments, 18600 MiB of experts in the CPU:
+0.01.362.586 I common_moe_cache_fit:   experts in the CPU     : all, as -cmoe (the model needs 20914 MiB, the devices have 7089 MiB free)
+0.01.362.586 I common_moe_cache_fit:   --ubatch-size          : 4096, with --batch-size 4096 (1090 MiB of compute buffers on the devices, the cache keeps 1066 MiB of experts in them during generation)
+0.01.362.587 I common_moe_cache_fit:   --load-mode            : none (18872 MiB of host weights in pinned memory, 61333 MiB of RAM available)
+0.01.362.587 I common_moe_cache_fit:   --moe-cache-cpu-share  : 0.00 (not measured on this machine)
+0.01.362.587 I common_moe_cache_fit:   --threads              : 16, batch 16 (not changed)
+0.01.362.587 I common_moe_cache_fit:   --moe-cache-mib        : 2708 (7089 free - 1302 model - 891 context - 1090 compute - 1024 margin - 72, at most the 18872 MiB of host weights)
+0.01.362.587 I common_moe_cache_fit:   --moe-cache-host-mib   : 0 (the host experts are in pinned memory)
+0.01.362.591 I common_moe_cache_fit: same as: -cmoe --moe-cache-mib 2708 --moe-cache-host-mib 0 --moe-cache-cpu-share 0.00 -lm none -t 16 -tb 16 -ub 4096 -b 4096
+0.01.362.593 I common_moe_cache_fit: the cache holds 20% of the experts in the CPU: --moe-cache-cpu-share may be faster on this machine, scripts/moe-cache-tune.py measures it (see docs/moe-cache.md)
+0.01.684.763 W model has unused tensor blk.40.attn_norm.weight (size = 8192 bytes) -- ignoring
+0.01.684.774 W model has unused tensor blk.40.post_attention_norm.weight (size = 8192 bytes) -- ignoring
+0.01.684.790 W model has unused tensor blk.40.attn_q.weight (size = 9437184 bytes) -- ignoring
+0.01.684.802 W model has unused tensor blk.40.attn_k.weight (size = 589824 bytes) -- ignoring
+0.01.684.814 W model has unused tensor blk.40.attn_v.weight (size = 860160 bytes) -- ignoring
+0.01.684.830 W model has unused tensor blk.40.attn_output.weight (size = 4718592 bytes) -- ignoring
+0.01.684.843 W model has unused tensor blk.40.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.01.684.845 W model has unused tensor blk.40.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.01.684.847 W model has unused tensor blk.40.ffn_gate_inp.weight (size = 1048576 bytes) -- ignoring
+0.01.684.860 W model has unused tensor blk.40.ffn_down_exps.weight (size = 220200960 bytes) -- ignoring
+0.01.684.884 W model has unused tensor blk.40.ffn_gate_exps.weight (size = 150994944 bytes) -- ignoring
+0.01.684.897 W model has unused tensor blk.40.ffn_up_exps.weight (size = 150994944 bytes) -- ignoring
+0.01.684.909 W model has unused tensor blk.40.ffn_gate_inp_shexp.weight (size = 4096 bytes) -- ignoring
+0.01.684.922 W model has unused tensor blk.40.ffn_gate_shexp.weight (size = 589824 bytes) -- ignoring
+0.01.684.935 W model has unused tensor blk.40.ffn_up_shexp.weight (size = 589824 bytes) -- ignoring
+0.01.684.947 W model has unused tensor blk.40.ffn_down_shexp.weight (size = 860160 bytes) -- ignoring
+0.01.684.960 W model has unused tensor blk.40.nextn.eh_proj.weight (size = 4718592 bytes) -- ignoring
+0.01.684.973 W model has unused tensor blk.40.nextn.enorm.weight (size = 8192 bytes) -- ignoring
+0.01.684.976 W model has unused tensor blk.40.nextn.hnorm.weight (size = 8192 bytes) -- ignoring
+0.01.684.993 W model has unused tensor blk.40.nextn.shared_head_norm.weight (size = 8192 bytes) -- ignoring
+0.12.057.216 I cmn          init: llama threadpool init, n_threads = 16
+0.12.315.721 I srv    load_model: initializing, n_slots = 4, n_ctx_slot = 32768, kv_unified = 'true'
+0.12.315.756 I srv    load_model: prompt sharing between slots is enabled (copy at the end of the shared tokens only)
+0.12.318.475 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.12.318.515 I srv  server_run_i: model loaded
+0.12.319.479 I srv  server_on_li: listening on http://localhost:18088
+0.14.486.477 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.14.486.533 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.20.362.681 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   8192, progress = 0.50, t =   5.88 s / 1394.13 tokens per second
+0.23.659.716 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  12278, progress = 0.75, t =   9.17 s / 1338.48 tokens per second
+0.27.063.391 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  16370, progress = 1.00, t =  12.58 s / 1301.60 tokens per second
+0.27.234.472 I slot print_timing: id  0 | task 0 | prompt eval time =   12747.90 ms / 16374 tokens (    0.78 ms per token,  1284.45 tokens per second)
+0.27.234.475 I slot print_timing: id  0 | task 0 |        eval time =       0.00 ms /     1 tokens (    0.00 ms per token,     0.00 tokens per second)
+0.27.234.475 I slot print_timing: id  0 | task 0 |       total time =   12747.91 ms / 16375 tokens
+0.27.234.478 I slot print_timing: id  0 | task 0 |    graphs reused =          1
+0.27.234.478 I slot print_timing: id  0 | task 0 |   graph reallocs =          3    /     0        (same size) / (changed size)
+0.27.234.964 I slot      release: id  0 | task 0 | stop processing: n_tokens = 16374, truncated = 0
+0.27.235.738 I srv    operator(): operator(): cleaning up before exit...

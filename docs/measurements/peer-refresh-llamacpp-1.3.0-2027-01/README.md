@@ -6,9 +6,10 @@ and [`grade_lc.py`](grade_lc.py) for the conversation), by the bands registered 
 
 **In short:**
 
-- **Larger than the card, llama.cpp's new expert cache changes the picture.** On the 35B's long conversation goinfer is 1.44 to 1.80× as fast as llama.cpp at its defaults on
+- **Larger than the card, llama.cpp's `--moe-cache-fit` changes the picture.** On the 35B's long conversation goinfer is 1.44 to 1.80× as fast as llama.cpp at its defaults on
   the first three requests. With `--moe-cache-fit`, which is off by default, llama.cpp is ahead of goinfer on all four: goinfer reads 0.41, 0.44, 0.56 and 0.62× of it.
-  So goinfer is **not** ahead of llama.cpp on that model; it is ahead of the default arm only.
+  So goinfer is **not** ahead of llama.cpp on that model; it is ahead of the default arm only. The flag turns on a new expert cache and also raises the prompt batch from 512 to
+  4,096 tokens. A [diagnostic reading](../llamacpp-1.3-batch-vs-cache-2027-01/README.md) later that day puts nearly all of the first request's gain in the batch.
 - **The 26B:** decode is 1.57× Ollama and 1.56× llama.cpp at its defaults. Against llama.cpp `--moe-cache-fit` it reads 1.26×, every pair ahead, with no claim because
   llama.cpp's runs spread 5.4%. The first token is behind all three (0.67 to 0.76×).
 - **Small dense models after a short prompt, defaults (`q4k`):** decode is still ahead of Ollama on all five (1.03 to 1.12×). Against llama.cpp it is ahead on the 1.5B, 7B and
@@ -62,6 +63,7 @@ Seconds a request, two passes each, in the order A B C C B A. goinfer loads at i
 
 - **Settings the fit chose:** `-cmoe --moe-cache-mib 2708 --moe-cache-host-mib 0 --moe-cache-cpu-share 0.00 -lm none -t 16 -tb 16 -ub 4096 -b 4096`, a cache of 20% of the
   experts. It also raises the prompt batch to 4,096 tokens, so this run does not say how much of the gain is the cache and how much the batch.
+  The later [diagnostic reading](../llamacpp-1.3-batch-vs-cache-2027-01/README.md) does, for r1: 55.6 s at the defaults, 14.5 s with the batch alone, 12.8 s with the flag.
 - **goinfer's expert cache** held 52 slots a layer and hit 21 to 25% of the time on r1 to r3, 67% on r4.
 - **Peak memory, host and card, MiB:** goinfer 28,506 and 6,986; llama.cpp 20,396 and 6,100; llama.cpp `--moe-cache-fit` 20,353 and 6,164. No server swapped.
 - **r4's tokens:** goinfer wrote 64, llama.cpp 61 and the fit arm 60, so the peers did slightly less work. goinfer's text matches its earlier reference on r1 to r3 and not on

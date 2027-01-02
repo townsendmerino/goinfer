@@ -2430,6 +2430,9 @@ Medians, with the ratios read as in §B14: under 1 is behind, and the range over
 | 2,070 tokens added, one token out | 4.91, 4.92 | 7.15, 7.06 | 1.45 **AHEAD** | 2.74, 2.75 | 0.56 **BEHIND** |
 | the same prompt again, 64 tokens out | 2.58, 2.57 | 1.95, 1.79 | 0.73 **BEHIND** | 1.60, 1.60 | 0.62 **BEHIND** |
 
+The flag also raises llama.cpp's prompt batch from 512 to 4,096 tokens. An ungraded diagnostic reading puts nearly all of the first request's gain in the batch, not the cache
+([`measurements/llamacpp-1.3-batch-vs-cache-2027-01/README.md`](measurements/llamacpp-1.3-batch-vs-cache-2027-01/README.md)).
+
 **Gemma 4 26B-A4B against llama.cpp `--moe-cache-fit`** (its other peers are in the next table): decode at 128 tokens 47.9 against 38.0 tok/s, 1.26 (1.259–1.302), no graded claim because llama.cpp's
 runs spread 5.4%; first token at 512 tokens 1,752 against 1,174 ms, 0.67 (0.652–0.684) **BEHIND**.
 

@@ -1,0 +1,89 @@
+//go:build cuda && goinfer_testhooks
+
+package cuda
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/townsendmerino/goinfer/tokenizer"
+)
+
+// TestLC4c: LC4C_SLOTS and GOINFER_PREFILL_CHUNK choose the configuration. Part one times r1's real prompt by category
+// (runDecompRounds); part two (LC4C_DECODE=1) decodes r4's 64 tokens twice, plain and profiled.
+func TestLC4c(t *testing.T) {
+	m := modelPath("qwen3.6-35b-a3b-q4_k_m.gguf")
+	flags := []string{"-backend", "cuda", "-quant", "int4", "-moe-cache-experts", "-ctx", "32768"}
+	if s := os.Getenv("LC4C_SLOTS"); s != "" {
+		flags = append(flags, "-moe-cache-slots", s)
+	}
+	mc, err := loadLikeServe(t, m, flags...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mc.Close()
+	r := mc.ResidentForwardForTest().(*cudaResident)
+	tk, err := tokenizer.LoadGGUF(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := func(f string) []int {
+		b, err := os.ReadFile(filepath.Join(os.Getenv("LC4B_PROMPTS"), f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, err := tk.Encode(string(b), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	embs := func(v []int) [][]float32 {
+		e := make([][]float32, len(v))
+		for i, id := range v {
+			e[i] = slices.Clone(mc.EmbedResidentForTest(id))
+		}
+		return e
+	}
+	fmt.Fprintf(os.Stderr, "[lc4c] pass rows %d, %d slots, scratch of a pass: 1024 %d, 2048 %d, 4096 %d, 8192 %d MiB (%s)\n", r.prefillPassRows(), r.cacheSlots,
+		r.PrefillScratchBytes(1024)>>20, r.PrefillScratchBytes(2048)>>20, r.PrefillScratchBytes(4096)>>20, r.PrefillScratchBytes(8192)>>20, boxState())
+	r.ResetDecodeProfForTest()
+	if os.Getenv("LC4C_DECODE") == "" {
+		p := embs(ids("p16384.txt"))
+		runDecompRounds(t, r, "r1", p, nil, 0, 1)
+		return
+	}
+	full := ids("p26624.txt")
+	p := embs(full)
+	for _, prof := range []bool{false, true} {
+		r.SetCacheProfForTest(false)
+		r.Reset()
+		lg, err := r.PrefillLast(context.Background(), p, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tok := hostArgmax(lg)
+		r.SetCacheProfForTest(prof)
+		r.ResetDecodeProfForTest()
+		h0, m0 := r.CacheStatsForTest()
+		t0 := time.Now()
+		for k := range 64 {
+			if tok, err = r.ForwardArgmax(slices.Clone(mc.EmbedResidentForTest(tok)), len(full)+k); err != nil {
+				t.Fatal(err)
+			}
+		}
+		d := time.Since(t0)
+		h1, m1 := r.CacheStatsForTest()
+		ms := func(x time.Duration) float64 { return x.Seconds() * 1000 / 64 }
+		stall, host, dma, calls := r.CacheProfForTest()
+		pre, rt, routed, shared, head := r.RoutedClassProfForTest()
+		fmt.Fprintf(os.Stderr, "[lc4c] decode prof=%v: %.2f ms/token; %d hits %d misses; stall %.2f host %.2f dma %.2f (%d calls); pre %.2f roundtrip %.2f routed %.2f shared %.2f head %.2f; uploaded %.1f MiB/token; %s\n",
+			prof, ms(d), h1-h0, m1-m0, ms(stall), ms(host), ms(dma), calls, ms(pre), ms(rt), ms(routed), ms(shared), ms(head), float64(r.profWBytes+r.profSBytes)/64/(1<<20), boxState())
+	}
+	r.SetCacheProfForTest(false)
+}

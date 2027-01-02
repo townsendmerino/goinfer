@@ -1,0 +1,24 @@
+=== RUN   TestLC4c
+decoder: fit is tight — qwen3.6-35b-a3b-q4_k_m.gguf needs ~37.72 GiB of host memory while building the CUDA expert cache (19.85 GiB weights + 17.87 GiB pinned copy of the experts and packing); this machine currently has 60.08 GiB of memory available (budget 42.06 GiB = 70% of that) (90% of budget). Re-run with -stream-weights (decoder.Options.StreamWeights): it caches the model as a sidecar .giw once, then pages weights out of it on demand instead of holding them all resident.
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 6910 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6912 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 6912 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6778 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6912 MiB free beyond the 173 MiB kept beside a pass); passes take up to 528 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.04 GiB free — capping to 52 (3.52 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 366 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+[lc4c] pass rows 1024, 52 slots, scratch of a pass: 1024 232, 2048 465, 4096 930, 8192 1860 MiB (loadavg 3.15 2.12 2.32, MemAvailable 24952080 kB, VRAM free 539 MiB)
+=== RUN   TestLC4c/r1_trace
+=== NAME  TestLC4c
+    lc4c_test.go:58: r1 ops: launches=1118343 (fastAttn=160 exactAttn=0 splitAttnGroups=0 folded=0) asyncUp=462280(195024.38MiB) moeHits=33170 moeMisses=115570 peakLive=368.25MiB logits=de8247d47961c257
+[round] r1 round=1 kind=U load=2.70 availGiB=21.3 wall=30.616
+[round] r1 round=1 kind=C load=2.65 availGiB=20.1 wall=30.846 gemv=2.706 attn=2.770 rec=1.149 glue=0.154 moe=23.857 catSum=30.636
+[round] r1 round=1 kind=F load=2.40 availGiB=19.1 wall=42.571 gemv=2.685 attn=2.745 rec=1.139 glue=0.154 moe=35.645 catSum=42.367 route=2.845 admit=18.164 expert=12.178 fold=0.348 shared=1.834
+    lc4c_test.go:58: r1 rounds done: logits de8247d47961c257 in every pass; VmHWM=41849.7MiB VmSwap=0.0MiB
+--- PASS: TestLC4c (189.71s)
+    --- PASS: TestLC4c/r1_trace (30.63s)
+PASS
+ledger: 8 device(s) released in this run
