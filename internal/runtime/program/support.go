@@ -37,6 +37,7 @@ type Support struct {
 	LayerNorm     bool // a norm of form NormLayer, the head's included
 	OutBias       bool // an output projection with a bias
 	LearnedPos    bool // learned position embeddings
+	SubNorms      bool // an RMSNorm inside a sublayer, on the input of its output projection (BitNet)
 	LoopedLayers  bool // looped decoder layers + optional inter-loop FinalNorm (Nanbeige)
 
 	// RecurrentSlots is the recurrent operation kinds (OpKind.Recurrent) whose state the backend keeps once per KV slot.
@@ -161,6 +162,8 @@ func (s *Support) gaps(o *Op) []string {
 	add(o.Kind == OpOutGate && ((o.Gate.Sigmoid && !s.OutGateSigmoid) || (!o.Gate.Sigmoid && !s.OutGateSoftplus)), "does not implement this attention output gate")
 	add(o.Kind == OpFFN && o.FFN.MoE.NGroup > 1 && o.FFN.MoE.GroupMaxScore && !s.MoEGroupMax,
 		"does not implement a router that scores an expert group by its best expert (DeepSeek-V2 group_limited_greedy)")
+	add(o.Kind == OpProjO && o.Proj.SubNormEps != 0 && !s.SubNorms, "does not implement a norm on the attention context before the output projection")
+	add(o.Kind == OpFFN && o.FFN.SubNormEps != 0 && !s.SubNorms, "does not implement a norm on the gated product before the down projection")
 	return out
 }
 

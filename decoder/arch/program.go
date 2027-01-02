@@ -28,6 +28,14 @@ func (a *Architecture) NormForm() normForm {
 	return normRMS
 }
 
+// subNormEps is the sub-norms' epsilon, 0 for an architecture without them.
+func (a *Architecture) subNormEps() float64 {
+	if !a.SubNorm {
+		return 0
+	}
+	return a.NormEps
+}
+
 // LayerOps is one generic layer: the placement decides the order of norms, sublayers and residual adds.
 func (a *Architecture) LayerOps(l int, hasExperts bool) []op {
 	placement := a.normPlacementAt(l)
@@ -47,7 +55,7 @@ func (a *Architecture) LayerOps(l int, hasExperts bool) []op {
 		return op{Kind: opNorm, In: regA, Out: regA, Norm: normParams{Slot: slot, Form: a.NormForm(), Eps: postEps, AddOne: a.RMSAddOne}}
 	}
 	ffn := func(out opReg) op {
-		f := ffnParams{Form: ffnGated, Act: a.Act}
+		f := ffnParams{Form: ffnGated, Act: a.Act, SubNormEps: a.subNormEps()}
 		switch {
 		case a.GPTOSS != nil:
 			f.Form, f.MoE, f.Alpha, f.Limit = ffnGptOss, *a.MoE, a.GPTOSS.SwigluAlpha, a.GPTOSS.SwigluLimit
@@ -176,7 +184,7 @@ func (a *Architecture) AttentionOps(l int) []op {
 	if a.hasAttnOutputGate() {
 		ops = append(ops, op{Kind: opOutGate, In: regX, Gate: outGateParams{Sigmoid: a.AttnGate == GateSigmoid}})
 	}
-	return append(ops, op{Kind: opProjO, Out: regA, Proj: projParams{Bias: a.OutBias}})
+	return append(ops, op{Kind: opProjO, Out: regA, Proj: projParams{Bias: a.OutBias, SubNormEps: a.subNormEps()}})
 }
 
 // Recurrent reports whether a layer carries state mutated in place per token (a conv window, an SSM state, a linear-attention

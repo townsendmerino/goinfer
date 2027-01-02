@@ -488,19 +488,16 @@ func aliasesF32(s []float32, blob []byte) bool {
 
 // TestCanSerialize_refusesUnrepresentable is the C2 gate: a family whose per-layer state the .giw writer silently
 // drops must be REFUSED by canSerialize, else it produces a CRC-valid bundle that nil-derefs at the first forward.
-// Table-driven per registered arch; hardware-free. The `refused` table is empty today (see below), so what the body
-// asserts is that canSerialize refuses no registered family; the refusal branch runs only when a family is added to it.
+// Table-driven per registered arch; hardware-free. It holds canSerialize to refusing the families in `refused` and no other.
 func TestCanSerialize_refusesUnrepresentable(t *testing.T) {
-	// Empty as of .giw v6: every registered family is representable, so nothing should
-	// be refused. The map stays because the mechanism stays — a future family with per-layer state
-	// the writer has no field for MUST be refused, and this is where that gets recorded.
+	// A family with per-layer state the writer has no field for MUST be refused, and this is where that gets recorded.
 	//
 	// It is worth remembering what this table used to do wrong. It listed MLA / Mamba-2 / Llama-4
 	// and asserted (second branch below) that ANYTHING ELSE must be accepted — so when gpt-oss began
 	// silently dropping its attention sinks and Laguna began emitting unloadable bundles, this gate
 	// was actively enforcing the claim that they were fine. A blocklist checked against a blocklist
 	// proves nothing; the real guard is TestSerializeCensus_noSilentFieldDrop, which asks the struct.
-	refused := map[string]string{}
+	refused := map[string]string{"bitnet": "attn_sub_norm and ffn_sub_norm"}
 	for name := range archFeatureProfile {
 		cfg := representativeConfig(name)
 		if cfg == nil {

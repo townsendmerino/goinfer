@@ -231,6 +231,10 @@ func BuildWeightsFromSafetensorsTo(cfg *config.Config, arch *darch.Architecture,
 		return nil, err
 	}
 
+	if err := checkBitNetLoad(arch, qc, quant, lora != nil); err != nil {
+		return nil, err
+	}
+
 	// loadMatQ loads a matmul weight and quantizes it immediately (the streaming-quant memory win), for tensors that are not
 	// LoRA targets (MoE experts, router); the LoRA-mergeable projections go through loadProj. With skipRow4, experts, router
 	// and everything loadQwen35Attn and loadBailingKDA route through this (as mkQ) skip the arm64 row4 side-copy.
@@ -248,6 +252,9 @@ func BuildWeightsFromSafetensorsTo(cfg *config.Config, arch *darch.Architecture,
 	// quantizeWM, so it may build repacked-only int4 when this load's backend allows it. See that function for the safety
 	// argument and why o_proj/down_proj are not marked this way.
 	loadProj := func(name string, out, in int, batched bool) (linalg.WeightMat, error) {
+		if arch.Name == "bitnet" {
+			return loadBitNetProj(st, name, out, in)
+		}
 		data, fresh, derr := reconstructSafetensorsMat2D(st, qc, name, out, in)
 		if derr != nil {
 			return linalg.WeightMat{}, derr

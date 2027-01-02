@@ -506,6 +506,16 @@ func (b *stBuild) loadBlockNorms(i int, l *darch.LayerWeights) error {
 	if l.PostMLPNorm, err = b.optNorm(i, postMLP); err != nil {
 		return err
 	}
+	if s.AttnSubNorm != "" {
+		if l.PostAttnNorm, err = b.st.TensorF32(b.tn(i, s.AttnSubNorm), b.qDim); err != nil {
+			return err
+		}
+	}
+	if s.FFNSubNorm != "" {
+		if l.PostMLPNorm, err = b.st.TensorF32(b.tn(i, s.FFNSubNorm), arch.IntermediateDim); err != nil {
+			return err
+		}
+	}
 	if b.s.CenteredLayerNorms {
 		// Copy out of the mmap and fold the +1, so the forward applies a standard w.
 		addOne := func(src []float32) []float32 {

@@ -143,6 +143,8 @@ var censusList = []string{
 	"testdata/qwen1-tiny",
 	// Wave 4 modern dense families: arcee (non-gated ReLU²), seed_oss (QKV bias), ernie4_5 & helium (pairwise RoPE).
 	"testdata/arcee-tiny",
+	// bitnet-tiny: refused by CanSerialize (its sub-norms have no field in the format).
+	"testdata/bitnet-tiny",
 	"testdata/seed-oss-tiny",
 	"testdata/ernie4-5-tiny",
 	"testdata/helium-tiny",

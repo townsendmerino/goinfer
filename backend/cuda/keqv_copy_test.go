@@ -25,8 +25,8 @@ import (
 // every other launch of the segment). Dropping a projection must change no bit, and this gate says so: for each fixture it hashes every decode logit and every greedy token, and the
 // batched-prefill logits, with CUDA graphs off and on, and compares them with the hashes recorded from the code BEFORE the change (testdata/keqv_copy_baseline.json).
 //
-// The baseline is a device-specific bit pattern (the PTX is JIT-compiled to the card's own SASS), so it is compared only on the device and driver that recorded it, and the
-// device-independent half always runs: graphs on equals graphs off, and every fixture must have a K=V layer, or the gate would pass without touching the branch it is about.
+// The baseline is a device-specific bit pattern (the PTX is JIT-compiled to the card's own SASS), so on another device or driver the test fails until it is re-anchored
+// (checkBaselineAnchor), and the device-independent half always runs: graphs on equals graphs off, and every fixture must have a K=V layer, or the gate would pass without touching the branch it is about.
 //
 //	go test -tags 'cuda goinfer_testhooks' -run TestKEqVCopy -v ./cuda/
 //	GOINFER_KEQV_RECORD=1 go test ...   # (re)writes the baseline: do it only from code whose K=V path is the reference
@@ -58,6 +58,26 @@ func gpuIdentity(t *testing.T) (name, driver string) {
 		return "unknown", "unknown"
 	}
 	return strings.TrimSpace(f[0]), strings.TrimSpace(f[1])
+}
+
+// checkBaselineAnchor ends a baseline comparison: it fails when this GPU or driver is not the one path names, whatever the
+// hashes did, so a driver update cannot quietly end the comparison. compared and differ count the hashes read and those that moved.
+func checkBaselineAnchor(t *testing.T, path, baseDev, baseDrv, dev, drv, commit string, compared, differ int) {
+	t.Helper()
+	switch {
+	case compared == 0:
+		t.Errorf("%s: nothing was compared", path)
+	case baseDev == dev && baseDrv == drv && differ == 0:
+		t.Logf("compared %d outputs with the baseline recorded at %s: bit-identical", compared, commit)
+	case baseDev == dev && baseDrv == drv:
+		t.Errorf("%d of %d outputs differ from the baseline recorded at %s", differ, compared, commit)
+	case differ == 0:
+		t.Errorf("%s is anchored to %s, driver %s; this is %s, driver %s. All %d outputs reproduce: re-anchor by changing only the device and driver lines, and keep the hashes",
+			path, baseDev, baseDrv, dev, drv, compared)
+	default:
+		t.Errorf("%s is anchored to %s, driver %s; this is %s, driver %s, and %d of %d outputs differ. That is a finding, not a re-anchor: find the cause before recording anything",
+			path, baseDev, baseDrv, dev, drv, differ, compared)
+	}
 }
 
 func hashLogits(h interface{ Write([]byte) (int, error) }, l []float32) {
@@ -190,7 +210,7 @@ func TestKEqVCopy_bitIdenticalToTheDoubleProjection(t *testing.T) {
 	if c, err := exec.Command("git", "rev-parse", "--short", "HEAD").Output(); err == nil {
 		out.Commit = strings.TrimSpace(string(c))
 	}
-	compared, ran := 0, 0
+	compared, differ, ran := 0, 0, 0
 	for _, fx := range fixtures {
 		results := map[string]keqvRun{}
 		for _, graphs := range []bool{false, true} {
@@ -213,7 +233,7 @@ func TestKEqVCopy_bitIdenticalToTheDoubleProjection(t *testing.T) {
 			}
 		}
 		out.Fixture[fx] = results
-		if haveBase && base.Device == dev && base.Driver == drv {
+		if haveBase {
 			for name, got := range results {
 				want, has := base.Fixture[fx][name]
 				if !has {
@@ -222,6 +242,7 @@ func TestKEqVCopy_bitIdenticalToTheDoubleProjection(t *testing.T) {
 				}
 				compared++
 				if got.Decode != want.Decode || got.Prefill != want.Prefill || fmt.Sprint(got.Tokens) != fmt.Sprint(want.Tokens) || fmt.Sprint(got.PTokens) != fmt.Sprint(want.PTokens) {
+					differ++
 					t.Errorf("%s %s DIFFERS from the pre-change baseline recorded at %s:\n  decode  %s vs %s\n  prefill %s vs %s\n  tokens  %v vs %v / %v vs %v",
 						fx, name, base.Commit, got.Decode, want.Decode, got.Prefill, want.Prefill, got.Tokens, want.Tokens, got.PTokens, want.PTokens)
 				}
@@ -240,11 +261,7 @@ func TestKEqVCopy_bitIdenticalToTheDoubleProjection(t *testing.T) {
 		t.Logf("recorded %s on %s, driver %s", keqvBaselinePath, dev, drv)
 	case !haveBase:
 		t.Errorf("no %s: record it from the pre-change code with GOINFER_KEQV_RECORD=1", keqvBaselinePath)
-	case base.Device != dev || base.Driver != drv:
-		t.Logf("baseline is for %s / %s, this is %s / %s: the bit comparison was NOT made (only graphs on == graphs off was)", base.Device, base.Driver, dev, drv)
-	case compared == 0:
-		t.Fatal("the baseline matched this device but nothing was compared")
 	default:
-		t.Logf("compared %d runs with the baseline recorded at %s: bit-identical", compared, base.Commit)
+		checkBaselineAnchor(t, keqvBaselinePath, base.Device, base.Driver, dev, drv, base.Commit, compared, differ)
 	}
 }

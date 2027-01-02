@@ -31,8 +31,8 @@ import (
 // residual back to the host; the argmax and all-logits heads read it on the device, and the last-row tails upload one
 // row. This gate hashes the output of EVERY tail mode the resident exposes, per fixture, and compares it with the hashes
 // recorded from the code before the residual download was dropped (testdata/prefill_tails_baseline.json). It is
-// device-specific for the same reason keqv_copy_baseline.json is (the PTX is JIT-compiled to the card's own SASS), so the
-// baseline is compared only on the device and driver that recorded it.
+// device-specific for the same reason keqv_copy_baseline.json is (the PTX is JIT-compiled to the card's own SASS), so on
+// another device or driver the test fails until it is re-anchored (checkBaselineAnchor).
 //
 //	go test -tags 'cuda goinfer_testhooks' -run TestPrefillTails -v ./cuda/
 //	GOINFER_TAILS_RECORD=1 go test ...   # (re)writes the baseline: only from code whose tails are the reference
@@ -166,7 +166,7 @@ func TestPrefillTails_bitIdenticalToTheRecordedBaseline(t *testing.T) {
 	if c, err := exec.Command("git", "rev-parse", "--short", "HEAD").Output(); err == nil {
 		out.Commit = strings.TrimSpace(string(c))
 	}
-	ran, compared := 0, 0
+	ran, compared, differ := 0, 0, 0
 	for _, fx := range fixtures {
 		got, ok := tailsRun(t, "../../testdata/"+fx.dir, fx.moeCache)
 		if !ok {
@@ -178,7 +178,7 @@ func TestPrefillTails_bitIdenticalToTheRecordedBaseline(t *testing.T) {
 		for tail, hsh := range got {
 			t.Logf("%s %-20s %.16s", fx.dir, tail, hsh)
 		}
-		if haveBase && base.Device == dev && base.Driver == drv {
+		if haveBase {
 			for tail, hsh := range got {
 				want, has := base.Fixture[fx.dir][tail]
 				if !has {
@@ -187,6 +187,7 @@ func TestPrefillTails_bitIdenticalToTheRecordedBaseline(t *testing.T) {
 				}
 				compared++
 				if hsh != want {
+					differ++
 					t.Errorf("%s %s DIFFERS from the pre-change baseline recorded at %s: %s vs %s", fx.dir, tail, base.Commit, hsh, want)
 				}
 			}
@@ -204,12 +205,8 @@ func TestPrefillTails_bitIdenticalToTheRecordedBaseline(t *testing.T) {
 		t.Logf("recorded %s on %s, driver %s, from %d fixtures", tailsBaselinePath, dev, drv, ran)
 	case !haveBase:
 		t.Errorf("no %s: record it from the pre-change code with GOINFER_TAILS_RECORD=1", tailsBaselinePath)
-	case base.Device != dev || base.Driver != drv:
-		t.Logf("baseline is for %s / %s, this is %s / %s: the bit comparison was NOT made", base.Device, base.Driver, dev, drv)
-	case compared == 0:
-		t.Fatal("the baseline matched this device but nothing was compared")
 	default:
-		t.Logf("compared %d tail outputs with the baseline recorded at %s: bit-identical", compared, base.Commit)
+		checkBaselineAnchor(t, tailsBaselinePath, base.Device, base.Driver, dev, drv, base.Commit, compared, differ)
 	}
 }
 

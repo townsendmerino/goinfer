@@ -105,7 +105,11 @@ func runCell(s spec, c cellSpec) (m cellMeta) {
 	}
 	defer f.Close()
 	t0 := time.Now()
-	model, err := decoder.Load(c.Path, decoder.Options{Quant: c.Quant, Backend: s.Backend, DirectLoad: c.DirectLoad})
+	quant := c.Quant
+	if quant == "f32" {
+		quant = "" // the same mode, and the only one a single-precision family (BitNet) loads at
+	}
+	model, err := decoder.Load(c.Path, decoder.Options{Quant: quant, Backend: s.Backend, DirectLoad: c.DirectLoad})
 	m.LoadMS = time.Since(t0).Milliseconds()
 	if err != nil {
 		m.Err = "load: " + err.Error()

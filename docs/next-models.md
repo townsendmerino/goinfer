@@ -30,7 +30,7 @@ stopped being where families came from once the axes were covered, which is what
 
 ## Field check — 2027-01-01 (the families in llama.cpp v1.3.0)
 
-> Scoping only; nothing here is built. llama.cpp v1.3.0 (2026-12-31) added NemoChonk Nano/Flash, GLM-5.4, BitNet
+> Scoping only, except BitNet, whose first CPU forward was built the same day (entry 1). llama.cpp v1.3.0 (2026-12-31) added NemoChonk Nano/Flash, GLM-5.4, BitNet
 > b1.58 2B4T, Quark, MiniCPM-o 5.5, Muse Glimmer 1.5 and Granite Docling V2, plus DFly2 drafting for HY4 Flash.
 > This section asks of each one the questions an entry here always asks: license, size, what is new against the
 > families goinfer already has, which reference could serve the oracle gate, and a cost.
@@ -49,6 +49,12 @@ stopped being where families came from once the axes were covered, which is what
 > - **Still no oracle:** NemoChonk. Its trigger fired for llama.cpp but not for transformers, so it stays on watch.
 
 ### 1. BitNet b1.58 2B4T (Microsoft, MIT) — Gate 0 PASSES on the 2B checkpoint; CHEAP to a first forward
+
+> **First CPU forward built, 2027-01-01** (`internal/runtime/families/arch_bitnet.go`, family `bitnet`). The packed codes
+> load as int8 weights with one scale, so the int8 matmul goinfer already had runs them; there is no ternary kernel. On the
+> released 2B checkpoint the argmax matches transformers at all 44 teacher-forced positions and the 24-token greedy
+> continuation matches (`decoder/bitnet_real_test.go`). Not built: a native ternary kernel, any GPU backend, the `i2_s`
+> GGUF, a `.giw` bundle, any `--quant` choice. The notes below are the scoping as it was written.
 
 - **Repos:** `microsoft/bitnet-b1.58-2B-4T`:
   - packed `model.safetensors`, 1.18 GB (sha256 `8143ae11…73975b`);
