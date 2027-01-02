@@ -24,7 +24,7 @@ and [`grade_lc.py`](grade_lc.py) for the conversation), by the bands registered 
 
 - Ryzen 9 5900XT, 62 GiB at 2,133 MT/s, Linux 7.3.8, processor boost on, governor `powersave`. Timed 17:08 to 17:39 PST under the exclusive timing lock, every checkpoint on
   local NVMe.
-- **It had stopped uncleanly at 14:47 PST that day** and came back at 16:19; the cause is not known. The kernel log showed no GPU, memory, processor, thermal or disk error
+- **It had stopped uncleanly at 14:47 PST that day** and came back at 16:19. The maintainer said on 2027-01-01 that it was a power cut. The kernel log showed no GPU, memory, processor, thermal or disk error
   before, between or after the parts.
 - **The home filesystem was 99% full** (26 GB free).
 - **The driver is 620.85.02;** it was 620.70.06 on 2026-12-23. The kernel, the goinfer commit and both peers' versions differ too, so the 2026-12-23 column is that day's ratio
@@ -223,7 +223,9 @@ graded. The void session is kept in `results-cuda-2027-01-01/moe-fit-void1`. Not
 ## x86 CPU
 
 Not run. The registered check read a 3,900-token prompt with llama.cpp at its default threads. Over 77 samples with 16 or more processors busy the clock's median was 800 MHz and its
-lowest 569, under the registered 2.0 GHz floor. The maintainer decides what happens next.
+lowest 569, under the registered 2.0 GHz floor.
+
+**2027-01-01:** the maintainer decided to keep the 2026-12-19 x86 rows until the clock fault is fixed.
 
 ## Files
 
