@@ -507,12 +507,12 @@ func (b *stBuild) loadBlockNorms(i int, l *darch.LayerWeights) error {
 		return err
 	}
 	if s.AttnSubNorm != "" {
-		if l.AttnSubNorm, err = b.st.TensorF32(b.tn(i, s.AttnSubNorm), b.qDim); err != nil {
+		if l.PostAttnNorm, err = b.st.TensorF32(b.tn(i, s.AttnSubNorm), b.qDim); err != nil {
 			return err
 		}
 	}
 	if s.FFNSubNorm != "" {
-		if l.FFNSubNorm, err = b.st.TensorF32(b.tn(i, s.FFNSubNorm), arch.IntermediateDim); err != nil {
+		if l.PostMLPNorm, err = b.st.TensorF32(b.tn(i, s.FFNSubNorm), arch.IntermediateDim); err != nil {
 			return err
 		}
 	}

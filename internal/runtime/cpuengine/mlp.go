@@ -633,7 +633,7 @@ func gatedMLPActTrace(h, out []float32, lw *darch.LayerWeights, act darch.ActKin
 			cache.recordNeurons(layer, interp.ExpertDense, gate[:n])
 		}
 		if subNormEps != 0 {
-			normact.RMS(gate, lw.FFNSubNorm, 1, lw.GateProj.Rows(), subNormEps, false)
+			normact.RMS(gate, lw.PostMLPNorm, 1, lw.GateProj.Rows(), subNormEps, false)
 		}
 		MatmulInto(scr.WS, be, &lw.DownProj, gate, out, 1)
 		return nil
@@ -686,7 +686,7 @@ func gatedMLPActTrace(h, out []float32, lw *darch.LayerWeights, act darch.ActKin
 		cache.recordNeurons(layer, interp.ExpertDense, gate[:n])
 	}
 	if subNormEps != 0 {
-		normact.RMS(gate, lw.FFNSubNorm, 1, lw.GateProj.Rows(), subNormEps, false)
+		normact.RMS(gate, lw.PostMLPNorm, 1, lw.GateProj.Rows(), subNormEps, false)
 	}
 	MatmulInto(scr.WS, be, &lw.DownProj, gate, out, 1) // [1,hidden] = mid · DownProjᵀ (gate now holds the activated mid)
 	if lora != nil {

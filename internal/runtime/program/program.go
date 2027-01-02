@@ -67,7 +67,7 @@ type NormParams struct {
 
 type ProjParams struct {
 	Bias bool
-	// SubNormEps, when not 0, is the epsilon of an RMSNorm on an opProjO's input (LayerWeights.AttnSubNorm).
+	// SubNormEps, when not 0, is the epsilon of an RMSNorm on an opProjO's input (LayerWeights.PostAttnNorm).
 	SubNormEps float64 `fp:"SubNormEps,omitzero"`
 }
 
@@ -142,7 +142,7 @@ type FFNParams struct {
 	Act          ActKind
 	MoE          MoEConfig // ffnMoE and ffnGptOss
 	Alpha, Limit float64   // ffnGptOss: the gate's sigmoid gain and the clamp bound
-	// SubNormEps, when not 0, is the epsilon of an RMSNorm on the gated product before DownProj (LayerWeights.FFNSubNorm);
+	// SubNormEps, when not 0, is the epsilon of an RMSNorm on the gated product before DownProj (LayerWeights.PostMLPNorm);
 	// ffnGated only.
 	SubNormEps float64 `fp:"SubNormEps,omitzero"`
 }

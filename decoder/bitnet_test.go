@@ -127,7 +127,7 @@ func TestBitNet_refusals(t *testing.T) {
 	}
 }
 
-// TestBitNet_noGIW: the .giw format has no field for the sub-norms, so the writer refuses the family and a directory load
+// TestBitNet_noGIW: the .giw format has no form for the sub-norms, so the writer refuses the family and a directory load
 // never tries to build a sidecar for it.
 func TestBitNet_noGIW(t *testing.T) {
 	m, err := Load(bitnetTiny, Options{Backend: "cpu"})
@@ -164,5 +164,64 @@ func TestBitNet_priceMatchesLoad(t *testing.T) {
 	// 2 layers of q, o [64,64], k, v [32,64], gate, up [96,64] and down [64,96], and the [256,64] embedding.
 	if want := int64(2*(2*64*64+2*32*64+3*96*64) + 256*64); estimateSafetensorsParams(bitnetTiny) < want || estimateSafetensorsParams(bitnetTiny) > want+want/20 {
 		t.Errorf("parameter count %d, want about %d", estimateSafetensorsParams(bitnetTiny), want)
+	}
+}
+
+// countingWebGPU is a webgpu backend that counts the matmuls it is handed and computes the float ones on the CPU.
+type countingWebGPU struct {
+	cpuBackend
+	calls *int
+}
+
+func (*countingWebGPU) Name() string { return "webgpu" }
+func (b *countingWebGPU) MatmulBT(a, bb, dst []float32, M, K, N int) {
+	*b.calls++
+	b.cpuBackend.MatmulBT(a, bb, dst, M, K, N)
+}
+func (b *countingWebGPU) MatmulW8A8([]float32, []int8, []float32, []float32, int, int, int) bool {
+	*b.calls++
+	return false
+}
+
+// TestBitNet_webgpuStaysOnTheHost: a WebGPU request declines by name and hands the device no matmul, through the per-token and
+// the batched walker. The control family shows the counter sees the staged path.
+func TestBitNet_webgpuStaysOnTheHost(t *testing.T) {
+	for _, tc := range []struct {
+		dir, quant string
+		staged     bool
+	}{{bitnetTiny, "", false}, {"testdata/arcee-tiny", "int8int8", true}} {
+		m, err := Load(tc.dir, Options{Backend: "cpu", Quant: tc.quant, DirectLoad: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer m.Close()
+		ids := []int{1, 7, 13, 42, 99}
+		run := func() [][]float32 {
+			rows, err := m.forwardN(t.Context(), ids, m.NewCache(8))
+			if err != nil {
+				t.Fatal(err)
+			}
+			last, err := m.forward(3, m.NewCache(8))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return append(rows, last)
+		}
+		want, calls := run(), 0
+		m.be = &countingWebGPU{calls: &calls}
+		got := run()
+		if (calls > 0) != tc.staged {
+			t.Errorf("%s: %d matmuls offered to webgpu, want some: %v", tc.dir, calls, tc.staged)
+		}
+		for i := range want {
+			if !tc.staged && !slices.Equal(got[i], want[i]) {
+				t.Errorf("%s: row %d differs from the cpu backend's", tc.dir, i)
+			}
+		}
+		_, why := m.residencyGate()
+		m.resDecline = why
+		if p := m.DecodePath(); strings.HasPrefix(p, "webgpu-staged") != tc.staged {
+			t.Errorf("%s: decode path %q, want staged: %v", tc.dir, p, tc.staged)
+		}
 	}
 }

@@ -210,7 +210,7 @@ func (m *Engine) walkTokenProjO(o *op, l, nH, hd int, ctx, h []float32, scr *Dec
 	out := m.reg(o.Out, h, scr)
 	t.oStart()
 	if eps := o.Proj.SubNormEps; eps != 0 {
-		normact.RMS(ctx, lw.AttnSubNorm, 1, len(ctx), eps, false)
+		normact.RMS(ctx, lw.PostAttnNorm, 1, len(ctx), eps, false)
 	}
 	MatmulInto(scr.WS, m.Be, &lw.OProj, ctx, out, 1)
 	t.o()

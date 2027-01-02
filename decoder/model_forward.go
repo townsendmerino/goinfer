@@ -73,6 +73,9 @@ func (m *Model) cpuEngine() cpuengine.Engine {
 		ks = m.knobs
 	}
 	var be cpuengine.Backend = m.be
+	if m.be != nil && stagedOnHost(m.be.Name(), m.w.Arch) {
+		be = &cpuBackend{}
+	}
 	if m.seams.int4FloatAct {
 		be = cpuengine.FloatActBackend{Backend: be}
 	}

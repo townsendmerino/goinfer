@@ -28,7 +28,8 @@ type Architecture struct {
 	PostNormEps   float64       // optional epsilon for post-attention / post-MLP norms (muse_glimmer); 0 = NormEps
 	NormPlacement NormPlacement // Pre2 (Llama) | Sandwich4 (Gemma)
 	// SubNorm puts an RMSNorm (NormEps) inside each sublayer, on the input of its output projection: the attention context
-	// before o_proj and the gated product before down_proj (BitNet; LayerWeights.AttnSubNorm and FFNSubNorm).
+	// before o_proj and the gated product before down_proj (BitNet). Their weights are LayerWeights.PostAttnNorm and
+	// PostMLPNorm, which NormPre2, the one placement it goes with, leaves free.
 	SubNorm bool
 	// NormPlacementLinear, when non-nil, overrides NormPlacement on layers where isLinearLayer(i) is true: Olmo Hybrid's
 	// DeltaNet layers use NormPre2 while its full-attention layers use NormPostOnly, two placements in one model. nil means
