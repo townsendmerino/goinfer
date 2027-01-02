@@ -1,0 +1,8 @@
+4b8f2b638ddb8cba26b2286cc2c178762eb24fb6de6341f2628b1c15b7a07aec  ./bin/libggml-base.so.1.4.0
+a8eb3d69b48e8052f214e76bf68fa20faf7c6c1de503dd4091bdf16d6757b965  ./bin/libggml-cpu.so.1.4.0
+468d598cc54374a7b6f36f13823755ebf2ba6e4fe9be1374302e4c7f2547ecfb  ./bin/libggml-cuda.so.1.4.0
+07f73cc510c70188de76b4ad25ac92bf97cef095987e9536fde057403fec8804  ./bin/libggml.so.1.4.0
+353c406e3ea3f6b7cd220d5aac39852d6cf9469e0ac9c71a8f87a3cf52771e99  ./bin/libllama-common.so.1.3.0
+e0c05c58277249fa6079f5d62da5a0f6f3a7eea96b3ed96e51583b1428790ddd  ./bin/libllama-server-impl.so
+e8d6e7b25760005ff273904622ecaf7e6e436d9b7f95763078b1778b0c13cf13  ./bin/libllama.so.1.3.0
+551a5e920edad072ff0f3c9aa6124ffc300dbce4211c86674e239da36475e5b8  ./bin/libmtmd.so.1.3.0

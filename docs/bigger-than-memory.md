@@ -57,8 +57,8 @@ only `-stream-weights` (above, RAM-side) or the CPU. **A MoE does**, and that is
 token actually routes to streams host→VRAM per token on demand, so the whole model never needs
 to fit VRAM. Measured on this project's own most-benchmarked checkpoint at this size,
 `gemma-4-26b-a4b` (26B-A4B, 128 experts top-8; [`docs/benchmarks.md`](benchmarks.md) §B4/§B4.1),
-on an RTX 2070 SUPER 8 GB: **48.1 tok/s** at ctx 2048 (2026-12-23,
-[`docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md)), with every expert run on the GPU
+on an RTX 2070 SUPER 8 GB: **48.0 tok/s** at ctx 2048 (2027-01-01,
+[`docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md)), with every expert run on the GPU
 (50.2 on 2026-11-20, on an older driver, with the expert cache at 41 slots a layer;
 [`docs/measurements/peer-reanchor-2026-11-19/README.md`](measurements/peer-reanchor-2026-11-19/README.md) cell c) — capacity-bound
 (PCIe host→VRAM streaming), not a kernel or MoE deficiency:

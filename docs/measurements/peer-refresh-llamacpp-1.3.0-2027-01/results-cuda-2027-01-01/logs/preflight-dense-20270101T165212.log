@@ -1,0 +1,19 @@
+1798851178 # preflight OK: gate instant · loadavg [2.04 5.9 4.38] · gpu map[driver:620.85.02 mem_total_mib:8192 mem_used_mib:604 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2304, 15 MiB]
+1798851178 # dry-run preflight: verifying 1-token response for every (model, engine)
+1798851183 #   preflight OK: 0.5B       goinfer    cold_start=2034 ms decode_path=cuda-resident (q4k)
+1798851189 #   preflight OK: 0.5B       goinfer_old cold_start=3553 ms decode_path=cuda-resident (int4)
+1798851270 #   preflight OK: 0.5B       ollama     cold_start=76953 ms decode_path=-
+1798851274 #   preflight OK: 0.5B       llamacpp   cold_start=1029 ms decode_path=-
+1798851280 #   preflight OK: 1.5B       goinfer    cold_start=2572 ms decode_path=cuda-resident (q4k)
+1798851288 #   preflight OK: 1.5B       goinfer_old cold_start=5611 ms decode_path=cuda-resident (int4)
+1798851302 #   preflight OK: 1.5B       ollama     cold_start=10088 ms decode_path=-
+1798851306 #   preflight OK: 1.5B       llamacpp   cold_start=1039 ms decode_path=-
+1798851315 #   preflight OK: 7B         goinfer    cold_start=5763 ms decode_path=cuda-resident (q4k)
+1798851327 #   preflight OK: 7B         goinfer_old cold_start=9282 ms decode_path=cuda-resident (int4)
+1798851339 #   preflight OK: 7B         ollama     cold_start=8565 ms decode_path=-
+1798851344 #   preflight OK: 7B         llamacpp   cold_start=1598 ms decode_path=-
+1798851349 #   preflight OK: gemma3-1b  goinfer    cold_start=2551 ms decode_path=cuda-resident (q4k)
+1798851357 #   preflight OK: gemma3-1b  goinfer_old cold_start=4553 ms decode_path=cuda-resident (int4)
+1798851403 #   preflight OK: gemma3-1b  ollama     cold_start=42493 ms decode_path=-
+1798851407 #   preflight OK: gemma3-1b  llamacpp   cold_start=1054 ms decode_path=-
+1798851407 # preflight-only complete: all checks passed

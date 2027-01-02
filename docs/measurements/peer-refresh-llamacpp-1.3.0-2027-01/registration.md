@@ -136,3 +136,9 @@ held 40 slots a layer on the 26B and 52 on the 35B (54 in December).
 **The x86 clock check failed:** median 800 MHz over 77 samples with 16 or more CPUs busy. **`x86` is not run.** The published x86 rows stay.
 
 **Expected:** `dense`, `phi3`, `moe`, `moe-fit`, `long` in that order, start about 17:10 PST, finish about 17:55.
+
+## Record note, 2027-01-01 (after the run)
+
+- **Ran 17:08 to 17:36 PST.** The first `moe-fit` session was VOID: goinfer's server swapped 122.1 MiB. The part was run again at 17:36 to 17:39 under the same rules, and only
+  that run is graded. The re-run was decided on the void alone.
+- Nothing else was void, no kernel error was logged, and no rule changed. Results: [`README.md`](README.md).

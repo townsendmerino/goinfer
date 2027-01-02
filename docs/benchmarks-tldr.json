@@ -2,15 +2,15 @@
   "rows": [
     {
       "surface": "**CUDA decode, short context** (RTX 2070 SUPER 8 GB)",
-      "setting": "default (`q4k`), depth 128, greedy vs Ollama 0.40.25 / llama.cpp v1.2.0",
-      "date": "2026-12-23",
-      "build": "`4169173a6` (post-v0.27.0)",
-      "source": "§B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md)",
+      "setting": "default (`q4k`), depth 128, greedy vs Ollama 0.40.26 / llama.cpp v1.3.0",
+      "date": "2027-01-01",
+      "build": "`e0e51e4d0` (post-v0.28.0)",
+      "source": "§B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md)",
       "cells": [
         {
           "label": "0.5B",
           "kind": "peer_decode",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense.txt",
           "model": "0.5B",
           "depth": 128,
           "peers": ["ollama", "llamacpp"]
@@ -18,7 +18,7 @@
         {
           "label": "1.5B",
           "kind": "peer_decode",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense.txt",
           "model": "1.5B",
           "depth": 128,
           "peers": ["ollama", "llamacpp"]
@@ -26,7 +26,7 @@
         {
           "label": "7B",
           "kind": "peer_decode",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense.txt",
           "model": "7B",
           "depth": 128,
           "peers": ["ollama", "llamacpp"]
@@ -34,7 +34,7 @@
         {
           "label": "gemma3-1b",
           "kind": "peer_decode",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense.txt",
           "model": "gemma3-1b",
           "depth": 128,
           "peers": ["ollama", "llamacpp"]
@@ -42,7 +42,7 @@
         {
           "label": "phi3-mini",
           "kind": "peer_decode",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-phi3.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-phi3.txt",
           "model": "phi3-mini",
           "depth": 128,
           "peers": ["ollama", "llamacpp"]
@@ -51,15 +51,15 @@
     },
     {
       "surface": "**CUDA decode, short context** (RTX 2070 SUPER 8 GB)",
-      "setting": "`--quant int4`, depth 128, greedy vs Ollama 0.40.25 / llama.cpp v1.2.0",
-      "date": "2026-12-23",
-      "build": "`4169173a6` (post-v0.27.0)",
-      "source": "§B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md)",
+      "setting": "`--quant int4`, depth 128, greedy vs Ollama 0.40.26 / llama.cpp v1.3.0",
+      "date": "2027-01-01",
+      "build": "`e0e51e4d0` (post-v0.28.0)",
+      "source": "§B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md)",
       "cells": [
         {
           "label": "0.5B",
           "kind": "peer_decode",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense-int4.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense-int4.txt",
           "model": "0.5B",
           "depth": 128,
           "peers": ["ollama", "llamacpp"]
@@ -67,7 +67,7 @@
         {
           "label": "1.5B",
           "kind": "peer_decode",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense-int4.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense-int4.txt",
           "model": "1.5B",
           "depth": 128,
           "peers": ["ollama", "llamacpp"]
@@ -75,7 +75,7 @@
         {
           "label": "7B",
           "kind": "peer_decode",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense-int4.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense-int4.txt",
           "model": "7B",
           "depth": 128,
           "peers": ["ollama", "llamacpp"]
@@ -83,7 +83,7 @@
         {
           "label": "gemma3-1b",
           "kind": "peer_decode",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense-int4.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense-int4.txt",
           "model": "gemma3-1b",
           "depth": 128,
           "peers": ["ollama", "llamacpp"]
@@ -92,15 +92,15 @@
     },
     {
       "surface": "**CUDA decode, deep context** (RTX 2070 SUPER 8 GB)",
-      "setting": "default (`q4k`), depth 3,900 (`phi3-mini` at 1,024), greedy vs Ollama 0.40.25 / llama.cpp v1.2.0",
-      "date": "2026-12-23",
-      "build": "`4169173a6` (post-v0.27.0)",
-      "source": "§B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md)",
+      "setting": "default (`q4k`), depth 3,900 (`phi3-mini` at 1,024), greedy vs Ollama 0.40.26 / llama.cpp v1.3.0",
+      "date": "2027-01-01",
+      "build": "`e0e51e4d0` (post-v0.28.0)",
+      "source": "§B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md)",
       "cells": [
         {
           "label": "0.5B",
           "kind": "peer_decode",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense.txt",
           "model": "0.5B",
           "depth": 3900,
           "peers": ["ollama", "llamacpp"]
@@ -108,7 +108,7 @@
         {
           "label": "1.5B",
           "kind": "peer_decode",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense.txt",
           "model": "1.5B",
           "depth": 3900,
           "peers": ["ollama", "llamacpp"]
@@ -116,7 +116,7 @@
         {
           "label": "7B",
           "kind": "peer_decode",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense.txt",
           "model": "7B",
           "depth": 3900,
           "peers": ["ollama", "llamacpp"]
@@ -124,7 +124,7 @@
         {
           "label": "gemma3-1b",
           "kind": "peer_decode",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense.txt",
           "model": "gemma3-1b",
           "depth": 3900,
           "peers": ["ollama", "llamacpp"]
@@ -132,7 +132,7 @@
         {
           "label": "phi3-mini@1024",
           "kind": "peer_decode",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-phi3.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-phi3.txt",
           "model": "phi3-mini",
           "depth": 1024,
           "peers": ["ollama", "llamacpp"]
@@ -141,15 +141,15 @@
     },
     {
       "surface": "**CUDA decode, deep context** (RTX 2070 SUPER 8 GB)",
-      "setting": "`--quant int4`, depth 3,900, greedy vs Ollama 0.40.25 / llama.cpp v1.2.0",
-      "date": "2026-12-23",
-      "build": "`4169173a6` (post-v0.27.0)",
-      "source": "§B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md)",
+      "setting": "`--quant int4`, depth 3,900, greedy vs Ollama 0.40.26 / llama.cpp v1.3.0",
+      "date": "2027-01-01",
+      "build": "`e0e51e4d0` (post-v0.28.0)",
+      "source": "§B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md)",
       "cells": [
         {
           "label": "0.5B",
           "kind": "peer_decode",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense-int4.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense-int4.txt",
           "model": "0.5B",
           "depth": 3900,
           "peers": ["ollama", "llamacpp"]
@@ -157,7 +157,7 @@
         {
           "label": "1.5B",
           "kind": "peer_decode",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense-int4.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense-int4.txt",
           "model": "1.5B",
           "depth": 3900,
           "peers": ["ollama", "llamacpp"]
@@ -165,7 +165,7 @@
         {
           "label": "7B",
           "kind": "peer_decode",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense-int4.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense-int4.txt",
           "model": "7B",
           "depth": 3900,
           "peers": ["ollama", "llamacpp"]
@@ -173,7 +173,7 @@
         {
           "label": "gemma3-1b",
           "kind": "peer_decode",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense-int4.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense-int4.txt",
           "model": "gemma3-1b",
           "depth": 3900,
           "peers": ["ollama", "llamacpp"]
@@ -182,15 +182,15 @@
     },
     {
       "surface": "**CUDA prefill (TTFT)** (RTX 2070 SUPER 8 GB)",
-      "setting": "default (`q4k`), 512 tokens vs Ollama 0.40.25 / llama.cpp v1.2.0",
-      "date": "2026-12-23",
-      "build": "`4169173a6` (post-v0.27.0)",
-      "source": "§B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md)",
+      "setting": "default (`q4k`), 512 tokens vs Ollama 0.40.26 / llama.cpp v1.3.0",
+      "date": "2027-01-01",
+      "build": "`e0e51e4d0` (post-v0.28.0)",
+      "source": "§B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md)",
       "cells": [
         {
           "label": "0.5B",
           "kind": "peer_prefill",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense.txt",
           "model": "0.5B",
           "k": 512,
           "peers": ["ollama", "llamacpp"]
@@ -198,7 +198,7 @@
         {
           "label": "1.5B",
           "kind": "peer_prefill",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense.txt",
           "model": "1.5B",
           "k": 512,
           "peers": ["ollama", "llamacpp"]
@@ -206,7 +206,7 @@
         {
           "label": "7B",
           "kind": "peer_prefill",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense.txt",
           "model": "7B",
           "k": 512,
           "peers": ["ollama", "llamacpp"]
@@ -214,7 +214,7 @@
         {
           "label": "gemma3-1b",
           "kind": "peer_prefill",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense.txt",
           "model": "gemma3-1b",
           "k": 512,
           "peers": ["ollama", "llamacpp"]
@@ -222,7 +222,7 @@
         {
           "label": "phi3-mini",
           "kind": "peer_prefill",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-phi3.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-phi3.txt",
           "model": "phi3-mini",
           "k": 512,
           "peers": ["ollama", "llamacpp"]
@@ -231,15 +231,15 @@
     },
     {
       "surface": "**CUDA prefill (TTFT)** (RTX 2070 SUPER 8 GB)",
-      "setting": "default (`q4k`), 3,900 tokens (`phi3-mini` at 1,024) vs Ollama 0.40.25 / llama.cpp v1.2.0",
-      "date": "2026-12-23",
-      "build": "`4169173a6` (post-v0.27.0)",
-      "source": "§B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md)",
+      "setting": "default (`q4k`), 3,900 tokens (`phi3-mini` at 1,024) vs Ollama 0.40.26 / llama.cpp v1.3.0",
+      "date": "2027-01-01",
+      "build": "`e0e51e4d0` (post-v0.28.0)",
+      "source": "§B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md)",
       "cells": [
         {
           "label": "0.5B",
           "kind": "peer_prefill",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense.txt",
           "model": "0.5B",
           "k": 3900,
           "peers": ["ollama", "llamacpp"]
@@ -247,7 +247,7 @@
         {
           "label": "1.5B",
           "kind": "peer_prefill",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense.txt",
           "model": "1.5B",
           "k": 3900,
           "peers": ["ollama", "llamacpp"]
@@ -255,7 +255,7 @@
         {
           "label": "7B",
           "kind": "peer_prefill",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense.txt",
           "model": "7B",
           "k": 3900,
           "peers": ["ollama", "llamacpp"]
@@ -263,7 +263,7 @@
         {
           "label": "gemma3-1b",
           "kind": "peer_prefill",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense.txt",
           "model": "gemma3-1b",
           "k": 3900,
           "peers": ["ollama", "llamacpp"]
@@ -271,7 +271,7 @@
         {
           "label": "phi3-mini@1024",
           "kind": "peer_prefill",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-phi3.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-phi3.txt",
           "model": "phi3-mini",
           "k": 1024,
           "peers": ["ollama", "llamacpp"]
@@ -280,15 +280,15 @@
     },
     {
       "surface": "**CUDA prefill (TTFT)** (RTX 2070 SUPER 8 GB)",
-      "setting": "`--quant int4`, 512 tokens vs Ollama 0.40.25 / llama.cpp v1.2.0",
-      "date": "2026-12-23",
-      "build": "`4169173a6` (post-v0.27.0)",
-      "source": "§B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md)",
+      "setting": "`--quant int4`, 512 tokens vs Ollama 0.40.26 / llama.cpp v1.3.0",
+      "date": "2027-01-01",
+      "build": "`e0e51e4d0` (post-v0.28.0)",
+      "source": "§B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md)",
       "cells": [
         {
           "label": "0.5B",
           "kind": "peer_prefill",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense-int4.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense-int4.txt",
           "model": "0.5B",
           "k": 512,
           "peers": ["ollama", "llamacpp"]
@@ -296,7 +296,7 @@
         {
           "label": "1.5B",
           "kind": "peer_prefill",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense-int4.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense-int4.txt",
           "model": "1.5B",
           "k": 512,
           "peers": ["ollama", "llamacpp"]
@@ -304,7 +304,7 @@
         {
           "label": "7B",
           "kind": "peer_prefill",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense-int4.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense-int4.txt",
           "model": "7B",
           "k": 512,
           "peers": ["ollama", "llamacpp"]
@@ -312,7 +312,7 @@
         {
           "label": "gemma3-1b",
           "kind": "peer_prefill",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense-int4.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense-int4.txt",
           "model": "gemma3-1b",
           "k": 512,
           "peers": ["ollama", "llamacpp"]
@@ -321,15 +321,15 @@
     },
     {
       "surface": "**CUDA prefill (TTFT)** (RTX 2070 SUPER 8 GB)",
-      "setting": "`--quant int4`, 3,900 tokens vs Ollama 0.40.25 / llama.cpp v1.2.0",
-      "date": "2026-12-23",
-      "build": "`4169173a6` (post-v0.27.0)",
-      "source": "§B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md)",
+      "setting": "`--quant int4`, 3,900 tokens vs Ollama 0.40.26 / llama.cpp v1.3.0",
+      "date": "2027-01-01",
+      "build": "`e0e51e4d0` (post-v0.28.0)",
+      "source": "§B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md)",
       "cells": [
         {
           "label": "0.5B",
           "kind": "peer_prefill",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense-int4.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense-int4.txt",
           "model": "0.5B",
           "k": 3900,
           "peers": ["ollama", "llamacpp"]
@@ -337,7 +337,7 @@
         {
           "label": "1.5B",
           "kind": "peer_prefill",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense-int4.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense-int4.txt",
           "model": "1.5B",
           "k": 3900,
           "peers": ["ollama", "llamacpp"]
@@ -345,7 +345,7 @@
         {
           "label": "7B",
           "kind": "peer_prefill",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense-int4.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense-int4.txt",
           "model": "7B",
           "k": 3900,
           "peers": ["ollama", "llamacpp"]
@@ -353,7 +353,7 @@
         {
           "label": "gemma3-1b",
           "kind": "peer_prefill",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-dense-int4.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-dense-int4.txt",
           "model": "gemma3-1b",
           "k": 3900,
           "peers": ["ollama", "llamacpp"]
@@ -362,58 +362,116 @@
     },
     {
       "surface": "**26B MoE on an 8 GB card**",
-      "setting": "all-experts-on-GPU int4 sidecar vs CPU-offload Q4_K_M, ctx 2,048 vs Ollama 0.40.25",
-      "date": "2026-12-23",
-      "build": "`4169173a6` (post-v0.27.0)",
-      "source": "§B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md)",
+      "setting": "all-experts-on-GPU int4 sidecar vs CPU-offload Q4_K_M, ctx 2,048 vs Ollama 0.40.26 / llama.cpp v1.3.0",
+      "date": "2027-01-01",
+      "build": "`e0e51e4d0` (post-v0.28.0)",
+      "source": "§B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md)",
       "cells": [
         {
           "label": "decode@128",
           "kind": "peer_decode",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-moe.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-moe.txt",
           "model": "M26",
           "depth": 128,
-          "peers": ["ollama"]
+          "peers": ["ollama", "llamacpp"]
         },
         {
           "label": "TTFT@512",
           "kind": "peer_prefill",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-moe.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-moe.txt",
           "model": "M26",
           "k": 512,
-          "peers": ["ollama"]
+          "peers": ["ollama", "llamacpp"]
+        }
+      ]
+    },
+    {
+      "surface": "**26B MoE on an 8 GB card**",
+      "setting": "all-experts-on-GPU int4 sidecar vs Q4_K_M with an expert cache, ctx 2,048 vs llama.cpp v1.3.0 `--moe-cache-fit`",
+      "date": "2027-01-01",
+      "build": "`e0e51e4d0` (post-v0.28.0)",
+      "source": "§B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md)",
+      "cells": [
+        {
+          "label": "decode@128",
+          "kind": "peer_decode",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-moe-fit.txt",
+          "model": "M26",
+          "depth": 128,
+          "peers": ["llamacpp"]
+        },
+        {
+          "label": "TTFT@512",
+          "kind": "peer_prefill",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-moe-fit.txt",
+          "model": "M26",
+          "k": 512,
+          "peers": ["llamacpp"]
         }
       ]
     },
     {
       "surface": "**35B MoE conversation on 8 GB**",
-      "setting": "Qwen3.6-35B-A3B 4-turn conversation vs llama.cpp v1.2.0",
-      "date": "2026-12-23",
-      "build": "`4169173a6` (post-v0.27.0)",
-      "source": "§B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md)",
+      "setting": "Qwen3.6-35B-A3B 4-turn conversation vs llama.cpp v1.3.0 at its defaults",
+      "date": "2027-01-01",
+      "build": "`e0e51e4d0` (post-v0.28.0)",
+      "source": "§B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md)",
       "cells": [
         {
           "label": "r1 (16,375 tok)",
           "kind": "long_kept",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-long-kept.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-long.txt",
           "request": "r1"
         },
         {
           "label": "r2",
           "kind": "long_kept",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-long-kept.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-long.txt",
           "request": "r2"
         },
         {
           "label": "r3",
           "kind": "long_kept",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-long-kept.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-long.txt",
           "request": "r3"
         },
         {
           "label": "r4 (repeat)",
           "kind": "long_kept",
-          "grade_file": "docs/measurements/peer-refresh-post-v0.27.0-2026-12/results-cuda-2026-12-23/grade-long-kept.txt",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-long.txt",
+          "request": "r4"
+        }
+      ]
+    },
+    {
+      "surface": "**35B MoE conversation on 8 GB**",
+      "setting": "Qwen3.6-35B-A3B 4-turn conversation vs llama.cpp v1.3.0 `--moe-cache-fit`",
+      "date": "2027-01-01",
+      "build": "`e0e51e4d0` (post-v0.28.0)",
+      "source": "§B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md)",
+      "cells": [
+        {
+          "label": "r1 (16,375 tok)",
+          "kind": "long_kept",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-long-fit.txt",
+          "request": "r1"
+        },
+        {
+          "label": "r2",
+          "kind": "long_kept",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-long-fit.txt",
+          "request": "r2"
+        },
+        {
+          "label": "r3",
+          "kind": "long_kept",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-long-fit.txt",
+          "request": "r3"
+        },
+        {
+          "label": "r4 (repeat)",
+          "kind": "long_kept",
+          "grade_file": "docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/results-cuda-2027-01-01/grade-long-fit.txt",
           "request": "r4"
         }
       ]

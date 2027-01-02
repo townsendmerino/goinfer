@@ -241,10 +241,14 @@ this paragraph said "about 1.7× at 0.5B... parity at 1.5B," from a pairing whos
 a methodology mismatch; both figures are withdrawn — see `docs/benchmarks.md`'s own note on it.)* One CUDA row was
 still behind there: Phi-3 mini at its real default, 0.90× at 128 tokens and 0.72× at 3,900.
 
-The newest reading, on 2026-12-23, is of a build after v0.27.0 against Ollama 0.40.25, and it is closer. At the defaults, which now load these files at `q4k`, goinfer is
+The reading of 2026-12-23 is of a build after v0.27.0 against Ollama 0.40.25, and it is closer. At the defaults, which now load these files at `q4k`, goinfer is
 ahead at 128 tokens on all five dense models read, Phi-3 mini included (1.04–1.13×), and after 3,900 tokens it is ahead only on the 1.5B. Its first token is the
 weak side: behind Ollama on every model after 3,900 tokens at `q4k`, and ahead there with `--quant int4` on the 1.5B, the 7B and Gemma 3 1B
 ([`docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](https://github.com/townsendmerino/goinfer/blob/main/docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md)).
+
+The newest CUDA reading, on 2027-01-01 against Ollama 0.40.26 and llama.cpp v1.3.0, keeps the lead over Ollama at 128 tokens (1.03–1.12×) and has none after 3,900. llama.cpp got faster: on the 0.5B and
+Gemma 3 1B it is now level at 128 tokens. Its new expert cache, off by default, also puts it well ahead on a mixture-of-experts model larger than the card: on a 35B's long conversation goinfer reads
+0.41–0.62× of it ([`docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](https://github.com/townsendmerino/goinfer/blob/main/docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md)).
 
 **Decode on Apple Silicon's GPU moved from behind to ahead.** Rewriting the int4 matrix-vector kernels in MLX's form
 (2026-09-26) put the 1.5B at 1.03–1.06× and the 7B at 1.06–1.19× of Ollama from 128 to 3,900 tokens. That is a

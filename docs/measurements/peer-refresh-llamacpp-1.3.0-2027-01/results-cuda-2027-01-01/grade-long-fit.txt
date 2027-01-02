@@ -1,0 +1,4 @@
+{"request": "r1", "goinfer_s": [30.962633, 31.077648], "llamacpp_s": [12.712771, 12.698209], "pairs": [0.411, 0.409], "outcome": "BEHIND"}
+{"request": "r2", "goinfer_s": [17.292841, 17.292971], "llamacpp_s": [7.677199, 7.674964], "pairs": [0.444, 0.444], "outcome": "BEHIND"}
+{"request": "r3", "goinfer_s": [4.905139, 4.917018], "llamacpp_s": [2.739988, 2.747438], "pairs": [0.559, 0.559], "outcome": "BEHIND"}
+{"request": "r4", "goinfer_s": [2.575173, 2.571803], "llamacpp_s": [1.603327, 1.60327], "pairs": [0.623, 0.623], "outcome": "BEHIND"}
