@@ -1,0 +1,26 @@
+started   2027-01-01 16:52:03 PST mode check parts none
+host      AMD Ryzen 9 5900XT 16-Core Processor; Linux 7.3.8-201.nobara.fc44.x86_64; 62 GiB at 2133 MT/s; booted 2027-01-01 16:19:39
+gpu       NVIDIA GeForce RTX 2070 SUPER, 620.85.02, 8192 MiB; others: /usr/bin/kwin_wayland, 15 MiB;
+clock     boost 1, read and left alone; governor powersave; max 4981510 kHz
+photos    photo_ml Up 32 minutes;photo_redis Up 32 minutes (healthy);photo_postgres Up 32 minutes;photo_server Exited (0) 43 hours ago;
+goinfer   e0e51e4d00949bc86ffe672f2ac261cce3e67357; aikit v2.4.0
+ollama    Warning: client version is 0.40.26
+llama.cpp version: 1.3.0-dev (build 1, commit f1abd29)
+state     load 3.28 6.80 4.57; MemAvailable 60946 MiB; swap 0 MiB; VRAM 604 MiB; boost 1
+1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  ~/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046  ~/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
+65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423  ~/models/qwen2.5-7b-instruct-q4_k_m.gguf
+8a83c7fb9049a9b2e92266fa7ad04933bb53aa1e85136b7b30f1b8000ff2edef  ~/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+05a265bb814e415e4bb23140238c0c8c49b830e3d1f4034989dbb6d914be67b6  ~/goinfer-bench/lc-peer-2027-01/bin/repotool
+c733b7631f84f48a354e945145da510947fa8c611f9e8939a3b3cad41a14c1df  ~/goinfer-bench/lc-peer-2027-01/bin/serve-cuda
+8828cc76392283dff5def8e21f79cd40886aa1fd4ad865fd2f45058cb18f8289  ~/goinfer-bench/lc-peer-2027-01/bin/serve-cpu
+e9bad463f7d2416b99f744ed01e32062593644e643b0387077eeef7c8729cb5c  ~/goinfer-bench/peers/ollama-0.40.26/bin/ollama
+9b7cab93ca6e139012a6c2ed8a74cee8101b3ef670cca7ed30e793510621e2d0  ~/goinfer-bench/peers/llama.cpp-v1.3.0/build-cuda/bin/llama-server
+fdbc8880bc526a459c58274fefbc3395d86e57481bf84bd18e1e2b834b2f37c9  ~/models/gemma3-1b-q4_k_m.gguf
+b8ab035cc6d71cfd69aaa43446aa6686f082b93f00dcbf9d5872d4900f2ccfd1  ~/models/gemma4-26b-int4.giw
+f55fc9ef13305ea4af7993ee4a400cab4ecc59bbc947a103a879e9292e3d0f11  ~/models/gemma4-26b-q4_k_m.gguf
+189db23d9eda5b48f0e1614fb492a62b7ba453122588208a9c9d08f815125305  ~/models/qwen3.6-35b-a3b-q4_k_m.gguf
+4f07c0bfd05e446a60d63c1a80c70aaa8d905594bc4b3ce6c6b88f4820b54a67  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/prompts-m26-512.json
+32c4aabc9885d815649087911943b5dd7f8062731d90ddc5bebecd046f548eae  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/p16384.txt
+c948a0b75b62495a2835ce3683dc33c6352d1ead6b30537521b45f0297c044d7  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/p24576.txt
+b64f73b03f5a382392488f8349a26fd1ce2baabadad9920e90fc0dd016519629  ~/goinfer-bench/pt17-cuda-2026-12-13/prompts/p26624.txt

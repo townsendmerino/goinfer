@@ -1,0 +1,8 @@
+1798852593 # preflight OK: gate instant · loadavg [2.22 2.48 3.22] · gpu map[driver:620.85.02 mem_total_mib:8192 mem_used_mib:604 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2304, 15 MiB]
+1798852633 # suite session phi3-mini/goinfer done in 40.9s (phases=map[decode_s:13.54 multi_turn_s:0.19 prefill_s:5.7 sampled_s:11.7 start_to_listening_s:3.01 teardown_s:3.22 warmup_s:0.14])
+1798852682 # system swap (recorded, never a void): grew +3.6 MB, swap-ins +0 MB, swap-outs +0 MB
+1798852682 # suite session phi3-mini/ollama done in 48.4s (phases=map[decode_s:13.56 multi_turn_s:5.11 prefill_s:4.59 sampled_s:12.01 start_to_listening_s:0.5 teardown_s:3.14 warmup_s:6.14])
+1798852720 # system swap (recorded, never a void): grew +77.9 MB, swap-ins +0 MB, swap-outs +0 MB
+1798852720 # suite session phi3-mini/llamacpp done in 38.4s (phases=map[decode_s:13.5 multi_turn_s:0.08 prefill_s:4.45 sampled_s:11.97 start_to_listening_s:2.01 teardown_s:3.25 warmup_s:0.08])
+1798852720 
+1798852720 wrote ~/goinfer-bench/lc-peer-2027-01/results/phi3/decode.json, ~/goinfer-bench/lc-peer-2027-01/results/phi3/prefill.json, ~/goinfer-bench/lc-peer-2027-01/results/phi3/suite-summary.json (127.7s, 3 server starts vs ~18 legacy)

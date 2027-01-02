@@ -1,0 +1,1 @@
+~/goinfer-bench/lc-peer-2027-01/bin/serve-cuda -addr 127.0.0.1:18087 -ctx 32768 -backend cuda -quant int4 -moe-cache-experts -model m=~/models/qwen3.6-35b-a3b-q4_k_m.gguf -log-requests 

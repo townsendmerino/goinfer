@@ -19,26 +19,28 @@
      ABOVE the "What this page is" blockquote? The Apple Silicon rows below already exist either
      way (§A) — this is a pure ordering/presentation call, maintainer's judgment. -->
 
-**Latest: the CUDA and Apple Silicon peer rows were read on 2026-12-21 and 2026-12-23 against current releases of every peer (§B17, §B18); the x86 CPU rows are from 2026-12-19 (§B14), and speech recognition from 2026-12-18/19 (§B12).** Earlier re-anchor chronology and superseded readings live verbatim in [`legacy-benchmarks.md`](legacy-benchmarks.md). Regenerate the peer table below with `go run ./cmd/repotool benchmarks-tldr -write`.
+**Latest: the CUDA peer rows were read on 2027-01-01 against llama.cpp v1.3.0 and Ollama 0.40.26 (§B19), and the Apple Silicon rows on 2026-12-21 and 2026-12-23 (§B17, §B18); the x86 CPU rows are from 2026-12-19 (§B14), and speech recognition from 2026-12-18/19 (§B12).** Earlier re-anchor chronology and superseded readings live verbatim in [`legacy-benchmarks.md`](legacy-benchmarks.md). Regenerate the peer table below with `go run ./cmd/repotool benchmarks-tldr -write`.
 
 > **Note, 2026-12-19: phi3-mini at 3,900 tokens.** Phi-3-mini figures at prompts past 2,047 tokens were measured with full attention, on a file that omits the model's
 > 2,047-token window and whose replies break down at that length; they have not been re-measured with the window.
-> In this table it covers the x86 row's phi3-mini figures at 3,900 tokens; the CUDA and Apple rows of 2026-12-23 stop at 1,024. Record:
+> In this table it covers the x86 row's phi3-mini figures at 3,900 tokens; the CUDA rows of 2027-01-01 and the Apple rows of 2026-12-23 stop at 1,024. Record:
 > [`measurements/pf10-steel-vs-fused-gate-2026-12-18/README.md`](measurements/pf10-steel-vs-fused-gate-2026-12-18/README.md).
 
 <!-- begin generated benchmarks-tldr -->
 | surface | setting | readings (goinfer ÷ peer) | date & build | source |
 |---|---|---|---|---|
-| **CUDA decode, short context** (RTX 2070 SUPER 8 GB) | default (`q4k`), depth 128, greedy vs Ollama 0.40.25 / llama.cpp v1.2.0 | 0.5B 1.07× / 1.12× (AHEAD) · 1.5B 1.13× / 1.13× (AHEAD) · 7B 1.04× / 1.04× (AHEAD) · gemma3-1b 1.06× / 1.09× (AHEAD) · phi3-mini 1.05× / 1.05× (AHEAD) | 2026-12-23, `4169173a6` (post-v0.27.0) | §B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
-| **CUDA decode, short context** (RTX 2070 SUPER 8 GB) | `--quant int4`, depth 128, greedy vs Ollama 0.40.25 / llama.cpp v1.2.0 | 0.5B 1.33× / 1.40× (AHEAD) · 1.5B 1.11× / 1.11× (AHEAD) · 7B 1.04× / 1.05× (AHEAD) · gemma3-1b 1.28× / 1.31× (AHEAD) | 2026-12-23, `4169173a6` (post-v0.27.0) | §B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
-| **CUDA decode, deep context** (RTX 2070 SUPER 8 GB) | default (`q4k`), depth 3,900 (`phi3-mini` at 1,024), greedy vs Ollama 0.40.25 / llama.cpp v1.2.0 | 0.5B 0.93× / 0.97× (BEHIND / LEVEL) · 1.5B 1.03× / 1.04× (AHEAD) · 7B 0.96× / 0.97× (BEHIND) · gemma3-1b 0.88× / 0.89× (BEHIND) · phi3-mini@1024 1.00× / 1.00× (LEVEL) | 2026-12-23, `4169173a6` (post-v0.27.0) | §B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
-| **CUDA decode, deep context** (RTX 2070 SUPER 8 GB) | `--quant int4`, depth 3,900, greedy vs Ollama 0.40.25 / llama.cpp v1.2.0 | 0.5B 1.11× / 1.17× (AHEAD) · 1.5B 1.02× / 1.03× (LEVEL / no claim) · 7B 0.97× / 0.97× (BEHIND / LEVEL) · gemma3-1b 1.02× / 1.04× (LEVEL / AHEAD) | 2026-12-23, `4169173a6` (post-v0.27.0) | §B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
-| **CUDA prefill (TTFT)** (RTX 2070 SUPER 8 GB) | default (`q4k`), 512 tokens vs Ollama 0.40.25 / llama.cpp v1.2.0 | 0.5B 0.68× / 0.74× (no claim) · 1.5B 0.85× / 0.91× (no claim) · 7B 0.78× / 0.83× (BEHIND) · gemma3-1b 0.66× / 0.68× (BEHIND) · phi3-mini 0.92× / 0.92× (no claim) | 2026-12-23, `4169173a6` (post-v0.27.0) | §B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
-| **CUDA prefill (TTFT)** (RTX 2070 SUPER 8 GB) | default (`q4k`), 3,900 tokens (`phi3-mini` at 1,024) vs Ollama 0.40.25 / llama.cpp v1.2.0 | 0.5B 0.57× / 0.56× (BEHIND) · 1.5B 0.95× / 0.93× (BEHIND) · 7B 0.86× / 0.84× (BEHIND) · gemma3-1b 0.56× / 0.55× (BEHIND) · phi3-mini@1024 0.90× / 0.89× (no claim) | 2026-12-23, `4169173a6` (post-v0.27.0) | §B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
-| **CUDA prefill (TTFT)** (RTX 2070 SUPER 8 GB) | `--quant int4`, 512 tokens vs Ollama 0.40.25 / llama.cpp v1.2.0 | 0.5B 1.44× / 1.57× (no claim) · 1.5B 1.24× / 1.31× (no claim) · 7B 1.03× / 1.10× (no claim / AHEAD) · gemma3-1b 1.28× / 1.32× (no claim) | 2026-12-23, `4169173a6` (post-v0.27.0) | §B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
-| **CUDA prefill (TTFT)** (RTX 2070 SUPER 8 GB) | `--quant int4`, 3,900 tokens vs Ollama 0.40.25 / llama.cpp v1.2.0 | 0.5B 1.03× / 1.02× (no claim / LEVEL) · 1.5B 1.29× / 1.26× (AHEAD) · 7B 1.10× / 1.08× (AHEAD) · gemma3-1b 1.16× / 1.15× (AHEAD) | 2026-12-23, `4169173a6` (post-v0.27.0) | §B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
-| **26B MoE on an 8 GB card** | all-experts-on-GPU int4 sidecar vs CPU-offload Q4_K_M, ctx 2,048 vs Ollama 0.40.25 | decode@128 1.57× (AHEAD) · TTFT@512 0.70× (BEHIND) | 2026-12-23, `4169173a6` (post-v0.27.0) | §B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
-| **35B MoE conversation on 8 GB** | Qwen3.6-35B-A3B 4-turn conversation vs llama.cpp v1.2.0 | r1 (16,375 tok) 1.17× (AHEAD) · r2 1.12× (AHEAD) · r3 1.08× (AHEAD) · r4 (repeat) 0.70× (BEHIND) | 2026-12-23, `4169173a6` (post-v0.27.0) | §B18; [`measurements/peer-refresh-post-v0.27.0-2026-12/README.md`](measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
+| **CUDA decode, short context** (RTX 2070 SUPER 8 GB) | default (`q4k`), depth 128, greedy vs Ollama 0.40.26 / llama.cpp v1.3.0 | 0.5B 1.06× / 0.98× (AHEAD / LEVEL) · 1.5B 1.12× / 1.11× (AHEAD) · 7B 1.03× / 1.03× (AHEAD) · gemma3-1b 1.05× / 0.99× (AHEAD / LEVEL) · phi3-mini 1.05× / 1.04× (AHEAD) | 2027-01-01, `e0e51e4d0` (post-v0.28.0) | §B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md) |
+| **CUDA decode, short context** (RTX 2070 SUPER 8 GB) | `--quant int4`, depth 128, greedy vs Ollama 0.40.26 / llama.cpp v1.3.0 | 0.5B 1.33× / 1.23× (AHEAD) · 1.5B 1.11× / 1.10× (AHEAD) · 7B 1.04× / 1.04× (AHEAD / no claim) · gemma3-1b 1.27× / 1.20× (AHEAD) | 2027-01-01, `e0e51e4d0` (post-v0.28.0) | §B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md) |
+| **CUDA decode, deep context** (RTX 2070 SUPER 8 GB) | default (`q4k`), depth 3,900 (`phi3-mini` at 1,024), greedy vs Ollama 0.40.26 / llama.cpp v1.3.0 | 0.5B 0.92× / 0.86× (BEHIND) · 1.5B 1.03× / 1.02× (no claim / LEVEL) · 7B 0.96× / 0.96× (BEHIND) · gemma3-1b 0.87× / 0.81× (BEHIND) · phi3-mini@1024 1.00× / 0.99× (LEVEL) | 2027-01-01, `e0e51e4d0` (post-v0.28.0) | §B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md) |
+| **CUDA decode, deep context** (RTX 2070 SUPER 8 GB) | `--quant int4`, depth 3,900, greedy vs Ollama 0.40.26 / llama.cpp v1.3.0 | 0.5B 1.10× / 1.03× (AHEAD) · 1.5B 1.01× / 1.01× (LEVEL) · 7B 0.97× / 0.97× (BEHIND) · gemma3-1b 1.01× / 0.95× (LEVEL / BEHIND) | 2027-01-01, `e0e51e4d0` (post-v0.28.0) | §B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md) |
+| **CUDA prefill (TTFT)** (RTX 2070 SUPER 8 GB) | default (`q4k`), 512 tokens vs Ollama 0.40.26 / llama.cpp v1.3.0 | 0.5B 0.69× / 0.70× (no claim) · 1.5B 0.86× / 0.90× (no claim) · 7B 0.79× / 0.84× (BEHIND) · gemma3-1b 0.65× / 0.67× (no claim / BEHIND) · phi3-mini 0.94× / 0.90× (no claim) | 2027-01-01, `e0e51e4d0` (post-v0.28.0) | §B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md) |
+| **CUDA prefill (TTFT)** (RTX 2070 SUPER 8 GB) | default (`q4k`), 3,900 tokens (`phi3-mini` at 1,024) vs Ollama 0.40.26 / llama.cpp v1.3.0 | 0.5B 0.57× / 0.56× (BEHIND) · 1.5B 0.95× / 0.92× (BEHIND) · 7B 0.86× / 0.84× (BEHIND) · gemma3-1b 0.56× / 0.55× (BEHIND) · phi3-mini@1024 0.89× / 0.90× (no claim) | 2027-01-01, `e0e51e4d0` (post-v0.28.0) | §B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md) |
+| **CUDA prefill (TTFT)** (RTX 2070 SUPER 8 GB) | `--quant int4`, 512 tokens vs Ollama 0.40.26 / llama.cpp v1.3.0 | 0.5B 1.45× / 1.47× (no claim) · 1.5B 1.22× / 1.27× (no claim) · 7B 1.03× / 1.10× (no claim / AHEAD) · gemma3-1b 1.31× / 1.32× (no claim) | 2027-01-01, `e0e51e4d0` (post-v0.28.0) | §B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md) |
+| **CUDA prefill (TTFT)** (RTX 2070 SUPER 8 GB) | `--quant int4`, 3,900 tokens vs Ollama 0.40.26 / llama.cpp v1.3.0 | 0.5B 1.02× / 1.02× (no claim / LEVEL) · 1.5B 1.30× / 1.26× (AHEAD) · 7B 1.10× / 1.08× (AHEAD) · gemma3-1b 1.17× / 1.14× (no claim) | 2027-01-01, `e0e51e4d0` (post-v0.28.0) | §B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md) |
+| **26B MoE on an 8 GB card** | all-experts-on-GPU int4 sidecar vs CPU-offload Q4_K_M, ctx 2,048 vs Ollama 0.40.26 / llama.cpp v1.3.0 | decode@128 1.57× / 1.56× (AHEAD) · TTFT@512 0.70× / 0.76× (BEHIND) | 2027-01-01, `e0e51e4d0` (post-v0.28.0) | §B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md) |
+| **26B MoE on an 8 GB card** | all-experts-on-GPU int4 sidecar vs Q4_K_M with an expert cache, ctx 2,048 vs llama.cpp v1.3.0 `--moe-cache-fit` | decode@128 1.26× (no claim) · TTFT@512 0.67× (BEHIND) | 2027-01-01, `e0e51e4d0` (post-v0.28.0) | §B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md) |
+| **35B MoE conversation on 8 GB** | Qwen3.6-35B-A3B 4-turn conversation vs llama.cpp v1.3.0 at its defaults | r1 (16,375 tok) 1.75× (AHEAD) · r2 1.58× (AHEAD) · r3 1.45× (AHEAD) · r4 (repeat) 0.73× (BEHIND) | 2027-01-01, `e0e51e4d0` (post-v0.28.0) | §B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md) |
+| **35B MoE conversation on 8 GB** | Qwen3.6-35B-A3B 4-turn conversation vs llama.cpp v1.3.0 `--moe-cache-fit` | r1 (16,375 tok) 0.41× (BEHIND) · r2 0.44× (BEHIND) · r3 0.56× (BEHIND) · r4 (repeat) 0.62× (BEHIND) | 2027-01-01, `e0e51e4d0` (post-v0.28.0) | §B19; [`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md) |
 | **x86 CPU decode** (Ryzen 9 5900XT, 16 cores) | depth 128, greedy, boost off, 2,133 MT/s vs Ollama 0.40.24 / llama.cpp v1.2.0 | 0.5B 0.97× / 0.93× (no claim / BEHIND) · 1.5B 0.85× / 0.85× (BEHIND) · 7B 0.96× / 0.96× (BEHIND) · phi3-mini 0.85× / 0.85× (BEHIND) · gpt-oss 20B 0.94× / 0.94× (BEHIND) | 2026-12-19, `v0.27.0` | §B14; [`measurements/peer-refresh-v0.27.0-2026-12/README.md`](measurements/peer-refresh-v0.27.0-2026-12/README.md) |
 | **x86 CPU decode** (Ryzen 9 5900XT, 16 cores) | depth 3,900, greedy, boost off, 2,133 MT/s vs Ollama 0.40.24 / llama.cpp v1.2.0 | 0.5B 0.88× / 1.16× (BEHIND / AHEAD) · 1.5B 0.82× / 1.04× (BEHIND / AHEAD) · phi3-mini 0.90× / 0.93× (BEHIND) | 2026-12-19, `v0.27.0` | §B14; [`measurements/peer-refresh-v0.27.0-2026-12/README.md`](measurements/peer-refresh-v0.27.0-2026-12/README.md) |
 | **x86 CPU prefill (TTFT)** (Ryzen 9 5900XT, 16 cores) | 512 tokens, boost off, 2,133 MT/s vs Ollama 0.40.24 / llama.cpp v1.2.0 | 0.5B 1.14× / 1.20× (no claim) · 1.5B 0.79× / 0.89× (BEHIND) · 7B 0.72× / 0.82× (no claim) · phi3-mini 0.82× / 0.86× (BEHIND) · gpt-oss 20B 0.53× / 0.54× (BEHIND) | 2026-12-19, `v0.27.0` | §B14; [`measurements/peer-refresh-v0.27.0-2026-12/README.md`](measurements/peer-refresh-v0.27.0-2026-12/README.md) |
@@ -64,9 +66,11 @@
 | **goinfer does not have** | continuous batching as the native servers do it (a dense model's concurrent generations do batch their decode steps on Metal, CUDA and CPU since 2026-09-26/27, MC3; MoE, recurrent and hybrid families serve one generation at a time; `docs/server.md`) · GPU breadth · broad multimodal (images and audio in on some families, text out only: no image generation, speech output or video; [`multimodal.md`](multimodal.md)) · 73 architectures ʲ vs peers' dozens | Table 1 |
 
 **One-line reading:** goinfer is a single-request-first engine that trades breadth for a static binary,
-no native dependency, and a decode you can reproduce bit-for-bit. **On an RTX 2070 SUPER at its defaults** it decodes faster than Ollama and llama.cpp after a
-short prompt on all five dense models read (1.04–1.13×), and after 3,900 tokens only on the 1.5B; its first token is behind them, or has no graded claim, in every
-cell. With `--quant int4` it leads on short-prompt decode by 1.04–1.40× on the four models read, and on the first token after 3,900 tokens on the 1.5B, 7B and gemma3-1b (1.08–1.29×).
+no native dependency, and a decode you can reproduce bit-for-bit. **On an RTX 2070 SUPER at its defaults** (2027-01-01, §B19) it decodes faster than Ollama
+after a short prompt on all five dense models read (1.03–1.12×), and than llama.cpp v1.3.0 on three of them, level on the other two; after 3,900 tokens it is ahead of neither on any, and its first token
+is behind them, or has no graded claim, in every cell. With `--quant int4` it leads on short-prompt decode by 1.04–1.33× on the four models read, with no claim against llama.cpp on the 7B, and on the first
+token after 3,900 tokens on the 1.5B and 7B (1.08–1.30×). **On a mixture-of-experts model larger than that card** it decodes the 26B faster than Ollama and than llama.cpp at its defaults (1.57× and 1.56×) and
+starts its reply later; on the 35B's long conversation it is ahead of llama.cpp at its defaults on three requests of four, and behind llama.cpp with `--moe-cache-fit` on all four (0.41–0.62×).
 **On an M1 Pro's GPU** it decodes faster than Ollama on the 1.5B and 7B (1.27–1.54×) and its first token after 3,900 tokens is ahead of Ollama and llama.cpp on
 all three Qwens (1.14–1.28×); mlx-lm is ahead of it on the 1.5B's and 7B's first token there and on the 7B's decode. On phi3-mini goinfer is behind, or has no graded claim,
 in every cell. **On a CPU it is mostly behind:** decode at depth 128 reads 0.85–0.96× llama.cpp on x86 (2026-12-19, §B14) and 0.57–0.88× on the M1 Pro (§B17, §B18).
@@ -74,15 +78,15 @@ Where it loses it loses honestly, and the losses are in this table rather than b
 
 > **The lane.** goinfer runs open-weight model weights *in-process, in pure Go* — the
 > single-file, zero-install, HF-parity-gated lane. The native engines (llama.cpp,
-> Ollama, vLLM, mistral.rs) are far broader, and — against **current** Ollama (0.40.25, 2026-12) —
-> faster or at parity on most surfaces. The GPU backends are the exception on decode: against current peers (2026-12-23, §B18) the cgo-free CUDA backend is
-> ahead of Ollama and llama.cpp at depth 128 on all five dense models read, and Metal is ahead of both on the 1.5B and 7B and mixed against mlx-lm.
+> Ollama, vLLM, mistral.rs) are far broader, and — against **current** Ollama (0.40.25 and 0.40.26, 2026-12 and 2027-01) —
+> faster or at parity on most surfaces. The GPU backends are the exception on decode: against current peers (CUDA 2027-01-01, §B19; Metal 2026-12-23, §B18) the cgo-free CUDA backend is
+> ahead of Ollama at depth 128 on all five dense models read, and of llama.cpp v1.3.0 on three and level on two, and Metal is ahead of both on the 1.5B and 7B and mixed against mlx-lm.
 > The first token is the weak side on CUDA at the default quant. Its durable wins are
 > peer-independent: pure-Go/no-native-dep, model-in-binary, bit-identical decode, and running a 26B
 > **fully GPU-resident** on an 8 GB card (§B4 — current Ollama also runs it on 8 GB, via CPU
 > offload; goinfer's distinction is all-experts-on-GPU, not that peers can't run it. It also
 > decodes faster than Ollama there, 1.57× at ctx 2048, and starts its reply later — an architecture comparison,
-> 2026-12-23, §B18). The Go *bindings*
+> 2027-01-01, §B19). The Go *bindings*
 > (gollama.cpp, yzma) reach llama.cpp's speed but still ship its native `.so`.
 > **The pure-Go lane is occupied.** `goccy/go-llama` (MIT, active) runs llama.cpp in-process with
 > no cgo, no shared library and no wasm runtime at execution time, by compiling it to
@@ -99,7 +103,7 @@ Where it loses it loses honestly, and the losses are in this table rather than b
 > boots in ~0.5 s.
 
 > **Anchor stack for the CUDA rows of §B1 to §B10: driver `595.91.07`, Nobara 44 / kernel 7.2.0, CUDA 13.2, since
-> 2026-08-26. §B16 and §B18 are on driver `620.70.06`, kernel 7.3.4.** The box's OS and driver stack was replaced on 2026-08-25, which under this repo's
+> 2026-08-26. §B16 is on driver `620.70.06`, kernel 7.3.4, and §B19 on `620.85.02`, kernel 7.3.8.** The box's OS and driver stack was replaced on 2026-08-25, which under this repo's
 > rules forced a deliberate re-anchor of every Linux row; that work is **finished** (closed
 > 2026-08-31) and parity was re-established before any timing — `gate gpu` PASS at `a161bd6`,
 > 24/24 PTX byte-identical. The chronology, per-leg discharge notes and the retirements are in
@@ -2290,7 +2294,7 @@ Medians, with the ratios read as in §B14: under 1 is behind, and the range over
 
 ### B16 — CUDA at v0.27.0 against Ollama and llama.cpp (2026-12-13)
 
-goinfer v0.27.0 at `int4`, its default then, is ahead of both peers on decode at depth 128 on the 0.5B, 1.5B and 7B, and behind them, or without a graded claim, in every first-token cell. **§B18 has the newer readings.**
+goinfer v0.27.0 at `int4`, its default then, is ahead of both peers on decode at depth 128 on the 0.5B, 1.5B and 7B, and behind them, or without a graded claim, in every first-token cell. **§B19 has the newer readings.**
 The record, its void cells and the raw data are in [`measurements/peer-refresh-v0.27.0-2026-12/README.md`](measurements/peer-refresh-v0.27.0-2026-12/README.md), the two "RTX 2070 SUPER" sections.
 
 Medians, with the ratios read as in §B14: under 1 is behind, and the range over the pairs is in brackets. Decode figures are means of three runs, as that record prints them.
@@ -2362,56 +2366,7 @@ the same peer runs. The rules were registered before the run. The record, every 
 
 Medians, with the ratios read as in §B14: under 1 is behind, and the range over the pairs is in brackets.
 
-**RTX 2070 SUPER, at the defaults (`q4k`; the 26B at `int4`):**
-
-| model | cell | goinfer | Ollama 0.40.25 | ratio | llama.cpp v1.2.0 | ratio |
-|---|---|---:|---:|---|---:|---|
-| 0.5B | first token, 512 tokens, ms | 50.2 | 34.2 | 0.68 (0.648–0.729) no graded claim | 37.2 | 0.74 (0.687–0.820) no graded claim |
-| 1.5B | first token, 512 tokens, ms | 80.3 | 68.4 | 0.85 (0.847–0.897) no graded claim | 72.8 | 0.91 (0.893–0.963) no graded claim |
-| 7B | first token, 512 tokens, ms | 322 | 250 | 0.78 (0.766–0.798) **BEHIND** | 268 | 0.83 (0.821–0.842) **BEHIND** |
-| gemma3-1b | first token, 512 tokens, ms | 93.3 | 61.5 | 0.66 (0.647–0.686) **BEHIND** | 63.0 | 0.68 (0.667–0.704) **BEHIND** |
-| phi3-mini | first token, 512 tokens, ms | 214 | 195 | 0.92 (0.826–0.922) no graded claim | 197 | 0.92 (0.831–0.940) no graded claim |
-| Gemma 4 26B-A4B | first token, 512 tokens, ms | 1,749 | 1,226 | 0.70 (0.687–0.715) **BEHIND** | | not measured |
-| phi3-mini | first token, 1,024 tokens, ms | 427 | 386 | 0.90 (0.844–1.051) no graded claim | 380 | 0.89 (0.831–1.009) no graded claim |
-| 0.5B | first token, 3,900 tokens, ms | 422 | 240 | 0.57 (0.558–0.570) **BEHIND** | 237 | 0.56 (0.547–0.566) **BEHIND** |
-| 1.5B | first token, 3,900 tokens, ms | 590 | 562 | 0.95 (0.931–0.956) **BEHIND** | 546 | 0.93 (0.901–0.931) **BEHIND** |
-| 7B | first token, 3,900 tokens, ms | 2,352 | 2,024 | 0.86 (0.826–0.867) **BEHIND** | 1,983 | 0.84 (0.809–0.846) **BEHIND** |
-| gemma3-1b | first token, 3,900 tokens, ms | 658 | 369 | 0.56 (0.558–0.563) **BEHIND** | 364 | 0.55 (0.549–0.554) **BEHIND** |
-| 0.5B | decode at 128, tok/s | 429.4 | 402.4 | 1.07 (1.063–1.072) **AHEAD** | 384.3 | 1.12 (1.115–1.118) **AHEAD** |
-| 1.5B | decode at 128, tok/s | 268.1 | 238.1 | 1.13 (1.125–1.147) **AHEAD** | 237.6 | 1.13 (1.127–1.132) **AHEAD** |
-| 7B | decode at 128, tok/s | 82.1 | 79.3 | 1.04 (1.034–1.045) **AHEAD** | 79.0 | 1.04 (1.039–1.039) **AHEAD** |
-| gemma3-1b | decode at 128, tok/s | 244.3 | 230.1 | 1.06 (1.060–1.063) **AHEAD** | 224.0 | 1.09 (1.083–1.095) **AHEAD** |
-| phi3-mini | decode at 128, tok/s | 137.6 | 131.2 | 1.05 (1.049–1.049) **AHEAD** | 131.5 | 1.05 (1.046–1.048) **AHEAD** |
-| Gemma 4 26B-A4B | decode at 128, tok/s | 48.1 | 30.5 | 1.57 (1.537–1.581) **AHEAD** | | not measured |
-| 0.5B | decode at 128, tok/s, sampled | 420.6 | 402.6 | 1.04 (1.044–1.045) **AHEAD** | 385.0 | 1.09 (1.091–1.094) **AHEAD** |
-| phi3-mini | decode at 128, tok/s, sampled | 136.8 | 130.8 | 1.04 (1.045–1.045) **AHEAD** | 131.3 | 1.04 (1.040–1.041) **AHEAD** |
-| phi3-mini | decode at 1,024, tok/s | 109.3 | 108.9 | 1.00 (1.002–1.005) **LEVEL** | 109.4 | 1.00 (0.997–0.999) **LEVEL** |
-| 0.5B | decode at 3,900, tok/s | 352.7 | 380.7 | 0.93 (0.925–0.930) **BEHIND** | 362.5 | 0.97 (0.973–0.975) **LEVEL** |
-| 1.5B | decode at 3,900, tok/s | 227.9 | 221.0 | 1.03 (1.031–1.033) **AHEAD** | 218.7 | 1.04 (1.042–1.043) **AHEAD** |
-| 7B | decode at 3,900, tok/s | 72.6 | 75.6 | 0.96 (0.959–0.960) **BEHIND** | 75.2 | 0.97 (0.965–0.967) **BEHIND** |
-| gemma3-1b | decode at 3,900, tok/s | 198.2 | 225.9 | 0.88 (0.876–0.878) **BEHIND** | 221.6 | 0.89 (0.893–0.897) **BEHIND** |
-
-**RTX 2070 SUPER, `--quant int4`:**
-
-| model | cell | goinfer | Ollama 0.40.25 | ratio | llama.cpp v1.2.0 | ratio |
-|---|---|---:|---:|---|---:|---|
-| 0.5B | first token, 512 tokens, ms | 23.9 | 34.2 | 1.44 (1.363–1.517) no graded claim | 37.2 | 1.57 (1.446–1.784) no graded claim |
-| 1.5B | first token, 512 tokens, ms | 55.6 | 68.4 | 1.24 (1.217–1.278) no graded claim | 72.8 | 1.31 (1.282–1.424) no graded claim |
-| 7B | first token, 512 tokens, ms | 244 | 250 | 1.03 (1.020–1.054) no graded claim | 268 | 1.10 (1.083–1.108) **AHEAD** |
-| gemma3-1b | first token, 512 tokens, ms | 47.6 | 61.5 | 1.28 (1.268–1.420) no graded claim | 63.0 | 1.32 (1.306–1.456) no graded claim |
-| 0.5B | first token, 3,900 tokens, ms | 232 | 240 | 1.03 (1.016–1.037) no graded claim | 237 | 1.02 (0.997–1.030) **LEVEL** |
-| 1.5B | first token, 3,900 tokens, ms | 433 | 562 | 1.29 (1.266–1.301) **AHEAD** | 546 | 1.26 (1.226–1.269) **AHEAD** |
-| 7B | first token, 3,900 tokens, ms | 1,843 | 2,024 | 1.10 (1.084–1.106) **AHEAD** | 1,983 | 1.08 (1.061–1.078) **AHEAD** |
-| gemma3-1b | first token, 3,900 tokens, ms | 317 | 369 | 1.16 (1.158–1.168) **AHEAD** | 364 | 1.15 (1.136–1.150) **AHEAD** |
-| 0.5B | decode at 128, tok/s | 536.7 | 402.4 | 1.33 (1.332–1.334) **AHEAD** | 384.3 | 1.40 (1.390–1.396) **AHEAD** |
-| 1.5B | decode at 128, tok/s | 264.8 | 238.1 | 1.11 (1.109–1.113) **AHEAD** | 237.6 | 1.11 (1.094–1.115) **AHEAD** |
-| 7B | decode at 128, tok/s | 82.7 | 79.3 | 1.04 (1.039–1.044) **AHEAD** | 79.0 | 1.05 (1.033–1.047) **AHEAD** |
-| gemma3-1b | decode at 128, tok/s | 294.6 | 230.1 | 1.28 (1.280–1.281) **AHEAD** | 224.0 | 1.31 (1.309–1.321) **AHEAD** |
-| 0.5B | decode at 128, tok/s, sampled | 523.7 | 402.6 | 1.30 (1.299–1.302) **AHEAD** | 385.0 | 1.36 (1.358–1.361) **AHEAD** |
-| 0.5B | decode at 3,900, tok/s | 422.7 | 380.7 | 1.11 (1.109–1.110) **AHEAD** | 362.5 | 1.17 (1.162–1.167) **AHEAD** |
-| 1.5B | decode at 3,900, tok/s | 225.2 | 221.0 | 1.02 (1.019–1.019) **LEVEL** | 218.7 | 1.03 (1.029–1.031) no graded claim |
-| 7B | decode at 3,900, tok/s | 73.1 | 75.6 | 0.97 (0.967–0.967) **BEHIND** | 75.2 | 0.97 (0.972–0.974) **LEVEL** |
-| gemma3-1b | decode at 3,900, tok/s | 230.0 | 225.9 | 1.02 (1.018–1.019) **LEVEL** | 221.6 | 1.04 (1.038–1.041) **AHEAD** |
+**The CUDA rows were read again on 2027-01-01 (§B19);** the ones read here are in [`legacy-benchmarks.md`](legacy-benchmarks.md) § "§B18's CUDA rows". The Apple Silicon rows below are current.
 
 **M1 Pro, Metal (`int4`; phi3-mini at `q4k`):**
 
@@ -2447,15 +2402,6 @@ Medians, with the ratios read as in §B14: under 1 is behind, and the range over
 | phi3-mini | decode at 128, tok/s, sampled | 22.7 | 38.7 | 0.59 (0.583–0.596) **BEHIND** | 38.9 | 0.58 (0.578–0.604) **BEHIND** |
 | phi3-mini | decode at 1,024, tok/s | 16.6 | 25.7 | 0.63 (0.562–0.674) no graded claim | 23.0 | 0.72 (0.621–0.729) no graded claim |
 
-**RTX 2070 SUPER, Qwen3.6-35B-A3B at `int4` in one conversation, context 32,768, against llama.cpp v1.2.0,** seconds a request, two passes each:
-
-| request | goinfer | llama.cpp | ratio |
-|---|---|---|---|
-| a 16,375-token prompt, one token out | 44.95, 44.89 | 52.67, 52.59 | 1.17 **AHEAD** |
-| 8,178 tokens added, one token out | 24.54, 24.47 | 27.42, 27.38 | 1.12 **AHEAD** |
-| 2,070 tokens added, one token out | 6.61, 6.59 | 7.11, 7.09 | 1.08 **AHEAD** |
-| the same prompt again, 64 tokens out | 2.57, 2.56 | 1.80, 1.79 | 0.70 **BEHIND** |
-
 - **Machines:** the RTX 2070 SUPER (8 GB, driver 620.70.06) with a Ryzen 9 5900XT, boost on, 64 GB of DDR4 at 2,133 MT/s, Linux 7.3.4; and a MacBook Pro M1 Pro 16 GB, macOS 26.7.3, AC power, desktop apps open. Checkpoints on local SSDs.
 - **Builds:** goinfer `4169173a6` with aikit v2.4.0; Ollama 0.40.25; llama.cpp v1.2.0 (`7b923e6`); mlx-lm 0.32.2 with mlx 0.32.5, on its own 4-bit conversions. The others read one `Q4_K_M` file per model, except that goinfer read an int4 `.giw` of the 26B.
 - **Sampling:** greedy, seed 1, context 4,096 (2,048 on the 26B); "sampled" is temperature 0.8, top-k 40, top-p 0.9. 3 runs a decode cell, 6 requests a first-token cell, one server session an engine.
@@ -2466,6 +2412,86 @@ Medians, with the ratios read as in §B14: under 1 is behind, and the range over
 - **In the last request of the conversation** llama.cpp stopped at 60 tokens, and goinfer's text differs from its earlier reference, for a cause not known.
 - **Against v0.27.0** (the 1.5B on CUDA, each build at its own default, not graded): decode 1.01×, first token at 512 tokens 1.11×.
 - **No x86 row:** that machine's clock fell to about 0.7 GHz whenever a prompt was read on 16 or more threads, so the run was stopped.
+
+### B19 — CUDA against llama.cpp v1.3.0 and Ollama 0.40.26 (2027-01-01)
+
+**These are readings of a build after v0.28.0 (`e0e51e4d0`), not of a release.** llama.cpp v1.3.0 adds an expert cache for models larger than the card. It is off by default and `--moe-cache-fit` turns it
+on, so both MoE models were read against llama.cpp both ways. The rules were registered before the run. The record, with §B18's ratio beside each new one and the raw data, is in
+[`measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md`](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md).
+
+Medians, with the ratios read as in §B14: under 1 is behind, and the range over the pairs is in brackets.
+
+**Qwen3.6-35B-A3B at `int4` in one conversation, context 32,768,** seconds a request, two passes each:
+
+| request | goinfer | llama.cpp v1.3.0 | ratio | llama.cpp v1.3.0 `--moe-cache-fit` | ratio |
+|---|---|---|---|---|---|
+| a 16,375-token prompt, one token out | 30.96, 31.08 | 55.75, 52.74 | 1.75 **AHEAD** | 12.71, 12.70 | 0.41 **BEHIND** |
+| 8,178 tokens added, one token out | 17.29, 17.29 | 27.29, 27.25 | 1.58 **AHEAD** | 7.68, 7.67 | 0.44 **BEHIND** |
+| 2,070 tokens added, one token out | 4.91, 4.92 | 7.15, 7.06 | 1.45 **AHEAD** | 2.74, 2.75 | 0.56 **BEHIND** |
+| the same prompt again, 64 tokens out | 2.58, 2.57 | 1.95, 1.79 | 0.73 **BEHIND** | 1.60, 1.60 | 0.62 **BEHIND** |
+
+**Gemma 4 26B-A4B against llama.cpp `--moe-cache-fit`** (its other peers are in the next table): decode at 128 tokens 47.9 against 38.0 tok/s, 1.26 (1.259–1.302), no graded claim because llama.cpp's
+runs spread 5.4%; first token at 512 tokens 1,752 against 1,174 ms, 0.67 (0.652–0.684) **BEHIND**.
+
+**At the defaults (`q4k`; the 26B at `int4`):**
+
+| model | cell | goinfer | Ollama 0.40.26 | ratio | llama.cpp v1.3.0 | ratio |
+|---|---|---:|---:|---|---:|---|
+| 0.5B | first token, 512 tokens, ms | 50.0 | 35.4 | 0.69 (0.611–0.735) no graded claim | 35.0 | 0.70 (0.690–0.733) no graded claim |
+| 1.5B | first token, 512 tokens, ms | 80.5 | 68.9 | 0.86 (0.842–0.877) no graded claim | 72.5 | 0.90 (0.887–0.948) no graded claim |
+| 7B | first token, 512 tokens, ms | 321 | 252 | 0.79 (0.775–0.809) **BEHIND** | 269 | 0.84 (0.829–0.851) **BEHIND** |
+| gemma3-1b | first token, 512 tokens, ms | 93.8 | 61.1 | 0.65 (0.642–0.688) no graded claim | 63.0 | 0.67 (0.659–0.675) **BEHIND** |
+| phi3-mini | first token, 512 tokens, ms | 218 | 206 | 0.94 (0.826–1.054) no graded claim | 198 | 0.90 (0.835–0.940) no graded claim |
+| Gemma 4 26B-A4B | first token, 512 tokens, ms | 1,754 | 1,235 | 0.70 (0.700–0.708) **BEHIND** | 1,329 | 0.76 (0.746–0.761) **BEHIND** |
+| phi3-mini | first token, 1,024 tokens, ms | 428 | 381 | 0.89 (0.846–0.899) no graded claim | 383 | 0.90 (0.835–0.898) no graded claim |
+| 0.5B | first token, 3,900 tokens, ms | 423 | 240 | 0.57 (0.562–0.575) **BEHIND** | 237 | 0.56 (0.551–0.564) **BEHIND** |
+| 1.5B | first token, 3,900 tokens, ms | 594 | 568 | 0.95 (0.931–0.959) **BEHIND** | 549 | 0.92 (0.901–0.928) **BEHIND** |
+| 7B | first token, 3,900 tokens, ms | 2,364 | 2,038 | 0.86 (0.844–0.874) **BEHIND** | 1,990 | 0.84 (0.829–0.843) **BEHIND** |
+| gemma3-1b | first token, 3,900 tokens, ms | 663 | 372 | 0.56 (0.557–0.564) **BEHIND** | 365 | 0.55 (0.543–0.554) **BEHIND** |
+| 0.5B | decode at 128, tok/s | 429.1 | 406.4 | 1.06 (1.056–1.059) **AHEAD** | 440.4 | 0.98 (0.974–0.977) **LEVEL** |
+| 1.5B | decode at 128, tok/s | 268.1 | 239.1 | 1.12 (1.121–1.143) **AHEAD** | 241.1 | 1.11 (1.112–1.116) **AHEAD** |
+| 7B | decode at 128, tok/s | 81.8 | 79.1 | 1.03 (1.033–1.042) **AHEAD** | 79.2 | 1.03 (1.032–1.034) **AHEAD** |
+| gemma3-1b | decode at 128, tok/s | 243.9 | 231.3 | 1.05 (1.053–1.057) **AHEAD** | 246.8 | 0.99 (0.986–0.988) **LEVEL** |
+| phi3-mini | decode at 128, tok/s | 137.3 | 130.9 | 1.05 (1.049–1.050) **AHEAD** | 131.4 | 1.04 (1.045–1.045) **AHEAD** |
+| Gemma 4 26B-A4B | decode at 128, tok/s | 48.0 | 30.6 | 1.57 (1.532–1.569) **AHEAD** | 30.7 | 1.56 (1.555–1.593) **AHEAD** |
+| 0.5B | decode at 128, tok/s, sampled | 421.3 | 405.8 | 1.04 (1.038–1.040) **AHEAD** | 441.1 | 0.95 (0.954–0.957) **BEHIND** |
+| phi3-mini | decode at 128, tok/s, sampled | 136.2 | 130.6 | 1.04 (1.043–1.044) **AHEAD** | 131.0 | 1.04 (1.037–1.041) **AHEAD** |
+| phi3-mini | decode at 1,024, tok/s | 108.6 | 108.6 | 1.00 (0.999–1.000) **LEVEL** | 109.3 | 0.99 (0.993–0.994) **LEVEL** |
+| 0.5B | decode at 3,900, tok/s | 352.8 | 382.9 | 0.92 (0.919–0.926) **BEHIND** | 409.8 | 0.86 (0.861–0.863) **BEHIND** |
+| 1.5B | decode at 3,900, tok/s | 227.8 | 222.1 | 1.03 (1.024–1.031) no graded claim | 222.7 | 1.02 (1.023–1.025) **LEVEL** |
+| 7B | decode at 3,900, tok/s | 72.3 | 75.4 | 0.96 (0.959–0.961) **BEHIND** | 75.4 | 0.96 (0.959–0.961) **BEHIND** |
+| gemma3-1b | decode at 3,900, tok/s | 197.5 | 226.7 | 0.87 (0.870–0.874) **BEHIND** | 243.1 | 0.81 (0.811–0.816) **BEHIND** |
+
+**With `--quant int4`:**
+
+| model | cell | goinfer | Ollama 0.40.26 | ratio | llama.cpp v1.3.0 | ratio |
+|---|---|---:|---:|---|---:|---|
+| 0.5B | first token, 512 tokens, ms | 23.9 | 35.4 | 1.45 (1.322–1.515) no graded claim | 35.0 | 1.47 (1.407–1.638) no graded claim |
+| 1.5B | first token, 512 tokens, ms | 56.7 | 68.9 | 1.22 (1.211–1.265) no graded claim | 72.5 | 1.27 (1.262–1.350) no graded claim |
+| 7B | first token, 512 tokens, ms | 244 | 252 | 1.03 (1.022–1.050) no graded claim | 269 | 1.10 (1.076–1.122) **AHEAD** |
+| gemma3-1b | first token, 512 tokens, ms | 47.5 | 61.1 | 1.31 (1.277–1.320) no graded claim | 63.0 | 1.32 (1.295–1.375) no graded claim |
+| 0.5B | first token, 3,900 tokens, ms | 234 | 240 | 1.02 (1.012–1.048) no graded claim | 237 | 1.02 (0.993–1.028) **LEVEL** |
+| 1.5B | first token, 3,900 tokens, ms | 436 | 568 | 1.30 (1.268–1.309) **AHEAD** | 549 | 1.26 (1.228–1.270) **AHEAD** |
+| 7B | first token, 3,900 tokens, ms | 1,850 | 2,038 | 1.10 (1.082–1.117) **AHEAD** | 1,990 | 1.08 (1.062–1.076) **AHEAD** |
+| gemma3-1b | first token, 3,900 tokens, ms | 319 | 372 | 1.17 (1.046–1.173) no graded claim | 365 | 1.14 (1.018–1.153) no graded claim |
+| 0.5B | decode at 128, tok/s | 539.6 | 406.4 | 1.33 (1.326–1.328) **AHEAD** | 440.4 | 1.23 (1.223–1.225) **AHEAD** |
+| 1.5B | decode at 128, tok/s | 264.5 | 239.1 | 1.11 (1.105–1.106) **AHEAD** | 241.1 | 1.10 (1.078–1.097) **AHEAD** |
+| 7B | decode at 128, tok/s | 82.2 | 79.1 | 1.04 (1.035–1.040) **AHEAD** | 79.2 | 1.04 (1.027–1.039) no graded claim |
+| gemma3-1b | decode at 128, tok/s | 295.0 | 231.3 | 1.27 (1.275–1.278) **AHEAD** | 246.8 | 1.20 (1.193–1.196) **AHEAD** |
+| 0.5B | decode at 128, tok/s, sampled | 525.3 | 405.8 | 1.30 (1.293–1.296) **AHEAD** | 441.1 | 1.19 (1.191–1.192) **AHEAD** |
+| 0.5B | decode at 3,900, tok/s | 423.6 | 382.9 | 1.10 (1.100–1.109) **AHEAD** | 409.8 | 1.03 (1.030–1.034) **AHEAD** |
+| 1.5B | decode at 3,900, tok/s | 224.5 | 222.1 | 1.01 (1.011–1.014) **LEVEL** | 222.7 | 1.01 (1.008–1.011) **LEVEL** |
+| 7B | decode at 3,900, tok/s | 72.8 | 75.4 | 0.97 (0.965–0.967) **BEHIND** | 75.4 | 0.97 (0.965–0.966) **BEHIND** |
+| gemma3-1b | decode at 3,900, tok/s | 229.8 | 226.7 | 1.01 (1.011–1.015) **LEVEL** | 243.1 | 0.95 (0.945–0.948) **BEHIND** |
+
+- **Machine:** RTX 2070 SUPER (8 GB, driver 620.85.02) with a Ryzen 9 5900XT, boost on, 64 GB of DDR4 at 2,133 MT/s, Linux 7.3.8, a desktop session using 604 MiB of the card. The machine had stopped uncleanly earlier that
+  day and its home disk was 99% full; no hardware error was logged.
+- **Builds:** goinfer `e0e51e4d0` with aikit v2.4.0; llama.cpp v1.3.0 (`f1abd29`); Ollama 0.40.26. Every engine read one `Q4_K_M` file per model, except that goinfer read an int4 `.giw` of the 26B.
+- **Sampling and sample size** are §B18's.
+- **Against §B18:** the driver, the kernel and every build differ, so a ratio that moved has no single cause. On the 0.5B's decode at 3,900 tokens the ratio to llama.cpp went from 0.97 (LEVEL) to 0.86 (**BEHIND**).
+- **What the fit sets:** a cache of 27% of the 26B's experts and 20% of the 35B's, and a prompt batch of 2,048 and 4,096 tokens. How much of its gain is the cache and how much the batch was not read.
+- **One session was void** (goinfer's server swapped on the 26B) and was run again. **No x86 row:** the processor's clock still falls to about 0.8 GHz when a prompt is read on 16 threads, so §B14 stands.
+- **Memory:** goinfer uses more graphics memory than either peer in every cell, at either quant.
 
 ## Peer matrix 2026-09 — tier 1/2, first pass (2026-09-04/05, IN PROGRESS)
 
