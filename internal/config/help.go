@@ -111,6 +111,10 @@ const moeCPUMissesHelp = "with -moe-cache-experts on CUDA: compute the experts t
 	"depends on what the cache already holds (docs/measurements/moe-cpu-misses-2026-12/). int4 SiLU experts only; a load it cannot serve says so " +
 	"and runs without it."
 
+const moeWidePrefillHelp = "with the expert cache (-moe-cache-experts) on CUDA: read a long prompt in passes of up to 4096 tokens by lending them part " +
+	"of the cache's memory until the prompt is read, instead of the narrower passes that fit beside the whole cache. Replies are the same and the " +
+	"card's peak memory is no higher; the first tokens after a long prompt reload a few experts. =false keeps every slot and the narrower passes."
+
 const nativeDenseHelp = "keep a GGUF's dense attention and MLP tensors stored as Q2_0, MXFP4, NVFP4, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, " +
 	"IQ3_XXS, IQ3_S, IQ4_NL or IQ4_XS as the file's own blocks, mapped in place, instead of re-quantizing them to --quant: less memory and the file's exact weights. " +
 	"CPU, Metal and CUDA run all twelve kinds natively (including NVFP4 scalar .scale companions). " +

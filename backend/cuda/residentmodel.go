@@ -35,6 +35,7 @@ type residentModel interface {
 	MoECacheExperts() bool
 	MoECacheExpertsDefault() bool
 	MoECPUMisses() bool
+	MoEWidePrefill() bool
 	MoECacheSlotsRequest() int
 	MoEExpertsUnpinned() bool
 	MmapByteOffset(b []byte) (int64, bool)

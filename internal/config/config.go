@@ -99,6 +99,7 @@ var Settings = []Setting{
 	{Name: "moe-cache-experts", Flag: "moe-cache-experts", Apps: Chat | Serve, Env: "GOINFER_MOE_CACHE_EXPERTS", EnvRole: EnvKnob, Option: "MoECacheExperts", Default: "false", Doc: "docs/flags.md", Help: moeCacheExpertsHelp},
 	{Name: "moe-experts-unpinned", Flag: "moe-experts-unpinned", Apps: Chat | Serve, Option: "MoEExpertsUnpinned", Default: "false", Doc: "docs/flags.md", Help: moeExpertsUnpinnedHelp},
 	{Name: "moe-cpu-misses", Flag: "moe-cpu-misses", Apps: Chat | Serve, Option: "MoECPUMisses", Default: "false", Doc: "docs/flags.md", Help: moeCPUMissesHelp},
+	{Name: "moe-wide-prefill", Flag: "moe-wide-prefill", Apps: Chat | Serve, Option: "MoEWidePrefill", Default: "true", Doc: "docs/flags.md", Help: moeWidePrefillHelp},
 	{Name: "moe-cache-slots", Flag: "moe-cache-slots", Apps: Chat | Serve, Env: "GOINFER_MOE_CACHE_SLOTS", EnvRole: EnvKnob, Option: "MoECacheSlots", Default: "0", Doc: "docs/flags.md", Help: moeCacheSlotsHelp},
 	{Name: "native-experts", Flag: "native-experts", Apps: Chat | Serve, Option: "NativeExperts", Default: "true", Doc: "docs/flags.md", Help: nativeExpertsHelp},
 	{Name: "native-dense", Flag: "native-dense", Apps: Chat | Serve, Option: "NativeDense", Default: "false", Doc: "docs/flags.md", Help: nativeDenseHelp},

@@ -468,6 +468,7 @@ type expertStream struct {
 	hostSlot   []uint32 // C′: scratch for the per-token slot ids uploaded to slotIdx
 	// cacheSlotsAsked is the slot count the load asked for, before allocSlots capped it to free VRAM: the ceiling a resize grows to.
 	cacheSlotsAsked int
+	loan            expertLoan
 	cacheSlotsReq   int   // slots REQUESTED (pre-cap), so errors can name both
 	dbgAllocSizes   []int // every requested slot-buffer size, recording only
 	// planSlotGeom is the expert-cache geometry the memory plan supplies from the planned stacks (expertSlotGeom); nil in a build.
@@ -801,9 +802,9 @@ func (r *cudaResident) loadRoutedExperts(L *cudaLayer) error {
 }
 
 // ResizeExpertCache implements decoder.ResidentRuntimeSubsystem: it sizes the C′ cache to what fits in free VRAM with reserve
-// bytes left over for an allocation that comes after it, up to the slot count the load asked for. A resize frees and
-// reallocates every routed layer's slot stacks, so the cache restarts empty; the hit and miss counts carry over. It runs on
-// the executor between forwards. It refuses under CUDA graphs, whose captured segments hold the stacks' addresses. A fit
+// bytes left over for an allocation that comes after it, up to the slot count the load asked for. The most recently used experts
+// stay resident (resizeSlotStacks) and the hit and miss counts carry over. Memory lent to a prompt's passes comes back first. It
+// runs on the executor between forwards. It refuses under CUDA graphs, whose captured segments hold the stacks' addresses. A fit
 // below top-k is an error, and the cache is left as it was.
 func (r *cudaResident) ResizeExpertCache(reserve int64) (slots int, err error) {
 	err = r.do(func() error {
@@ -813,18 +814,11 @@ func (r *cudaResident) ResizeExpertCache(reserve int64) (slots int, err error) {
 		if r.graphs {
 			return fmt.Errorf("cuda: the expert cache cannot be resized under CUDA graphs")
 		}
-		var moeLayers []int
-		for i := range r.layers {
-			if r.layers[i].expCache != nil {
-				moeLayers = append(moeLayers, i)
-			}
-		}
+		moeLayers := r.cachedLayers()
 		if len(moeLayers) == 0 {
 			return fmt.Errorf("cuda: no routed layer holds an expert cache")
 		}
-		if err := r.drainCPUCopies(); err != nil { // before the slot stacks are freed
-			return err
-		}
+		r.loan.ledger.Recall(expertSlots{r})
 		nGeom, strides := r.slotLayerGeom(moeLayers)
 		nL := int64(nGeom)
 		free, _, e := r.dev.Context().MemInfo()
@@ -837,37 +831,7 @@ func (r *cudaResident) ResizeExpertCache(reserve int64) (slots int, err error) {
 		if decline {
 			return fmt.Errorf("cuda: the expert cache cannot keep %d slots/layer beside %s reserved (%d fit)", r.topK, mem.GiB(reserve), fit)
 		}
-		if fit == r.cacheSlots {
-			return nil
-		}
-		if e := r.stream.Sync(); e != nil {
-			return e
-		}
-		if r.overlap {
-			if e := r.dmaQ.Sync(); e != nil {
-				return e
-			}
-		}
-		for _, i := range moeLayers {
-			L := &r.layers[i]
-			for _, w := range []*cudaWQ{&L.expGU, &L.expDown} {
-				r.dev.ReleaseBuf(w.W)
-				r.dev.ReleaseBuf(w.ws16)
-				w.W, w.ws16 = Buffer{}, Buffer{}
-			}
-		}
-		r.cacheSlots = fit
-		r.allocSlotStacks(moeLayers, false)
-		for _, i := range moeLayers {
-			old := r.layers[i].expCache
-			c := moecache.NewSlotCache(r.nE, fit)
-			c.CopyStatsFrom(old)
-			r.layers[i].expCache = c
-		}
-		if r.cpu.ident != (Buffer{}) {
-			return r.initCPUSlots()
-		}
-		return nil
+		return r.resizeSlotStacks(moeLayers, fit, int64(free)-allocFloorBytes)
 	})
 	return r.cacheSlots, err
 }

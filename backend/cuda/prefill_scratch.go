@@ -48,18 +48,24 @@ func (r *cudaResident) choosePrefillWidth() {
 }
 
 // prefillWidthChoice is choosePrefillWidth's decision over the free VRAM it read: the width (prefillWidthFor over a pass's scratch plus
-// its span bound at the full context, beside the margin kept beside a pass and the companion reserve) and the line the build logs.
+// its span bound at the full context, beside the margin kept beside a pass and the companion reserve) and the lines the build logs.
+// A load with an expert cache prices the routed experts' share of the pass too (passPrice), beside the allocation floor
+// alone: the margin's other parts are decode's, and this price leaves nothing of a pass out. It also sets the room its loans are planned from.
 func (r *cudaResident) prefillWidthChoice(free uint64) (int, string) {
-	pass := func(rows int) int64 { return r.PrefillScratchBytes(rows) + r.PrefillSpanScratchBytes(rows, r.ctxCap) }
-	keep := r.marginBesidePass()
+	pass, keep := r.passPrice, r.marginBesidePass()
+	if r.loan.priced {
+		keep = allocFloorBytes
+		r.loan.room, r.loan.roomSlots = int64(free)-keep-r.extraBytes, r.cacheSlots
+	}
 	w := prefillWidthFor(int64(free), keep, r.extraBytes, pass)
 	return w, fmt.Sprintf("cuda: prefill width %d rows (%.0f MiB of scratch; %.0f MiB free beyond the %.0f MiB kept beside a pass); passes take up to %d rows\n",
 		w, float64(pass(w))/(1<<20), float64(int64(free)-keep-r.extraBytes)/(1<<20), float64(keep)/(1<<20),
-		min(r.prefillPassRowsAt(w), r.ctxCap))
+		min(r.prefillPassRowsAt(w), r.ctxCap)) + r.loanLine(w)
 }
 
 // prefillBaseRows is a pass's width before the per-prompt bounds: GOINFER_PREFILL_CHUNK when it parses to a positive integer, else
-// the build's choice, lowered to the width a previous prompt learned the card can hold. An unusable knob value is ignored, not an
+// the build's choice, lowered to the width a previous prompt learned the card can hold. Beside an expert cache the knob's width
+// is lowered to one that fits (fitPassRows). An unusable knob value is ignored, not an
 // error: a typo must not take a model off the fast path.
 func (r *cudaResident) prefillBaseRows() int { return r.prefillBaseRowsAt(r.prefillWidth) }
 
@@ -70,7 +76,7 @@ func (r *cudaResident) prefillBaseRowsAt(width int) int {
 		chunk = width
 	}
 	if n, err := strconv.Atoi(r.knobValue("GOINFER_PREFILL_CHUNK")); err == nil && n > 0 {
-		chunk = n
+		chunk = r.fitPassRows(n)
 	}
 	if learned := int(r.prefillChunkCap.Load()); learned > 0 && learned < chunk {
 		chunk = learned // a previous prompt already found the default too wide for this card
@@ -92,6 +98,8 @@ func (r *cudaResident) prefillPassRowsAt(width int) int {
 }
 
 // PrefillChunkRows (decoder.ResidentPrefillSubsystem, matched structurally: TestKV3_residentReportsItsChunks holds the wiring) is the most rows one pass of a long prompt's prefill takes.
+// A long prompt's passes can be wider on memory the expert cache lends (expertLoan), which takes no more device memory than a pass
+// of this width beside the whole cache.
 func (r *cudaResident) PrefillChunkRows() int { return r.prefillPassRows() }
 
 // PrefillTailMinRows (decoder.ResidentCaps.TailMinRows) is the fewest rows a prefill's last pass may have: a shorter one runs the

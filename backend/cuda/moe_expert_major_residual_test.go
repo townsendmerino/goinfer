@@ -4,6 +4,7 @@ package cuda
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"math"
@@ -12,12 +13,16 @@ import (
 	"runtime/debug"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	gc "github.com/eitamring/gocudrv/cuda"
+	"github.com/townsendmerino/goinfer/backend/cuda/internal/expertloan"
+	"github.com/townsendmerino/goinfer/backend/cuda/internal/fitdecide"
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
@@ -430,4 +435,285 @@ func TestMoEExpertMajorCUDA_queuedCopiesFromUnpinnedStacksAreStaged(t *testing.T
 		stage = len(r.pfStage.Slice())
 	}
 	t.Logf("pageableStacks=%d, staging buffer %d bytes; async copies waited=%d queued=%d; pageable-source copies waited=%d queued=%d; %d residual elements compared", r.pageableStacks, stage, q0, q1, p0, p1, total)
+}
+
+// loanFixture loads dir with a 4-slot expert cache and passes of 16 rows, and returns its resident and n prompt rows.
+func loanFixture(t *testing.T, dir string, n int) (*decoder.Model, *cudaResident, [][]float32) {
+	t.Helper()
+	if _, err := os.Stat(dir + "/model.safetensors"); err != nil {
+		t.Skipf("no fixture: %v", err)
+	}
+	m, err := decoder.Load(dir, decoder.Options{Backend: "cuda", Quant: "int4", MoECacheExperts: true, MoECacheSlots: 4, MoEWidePrefill: true,
+		Knobs: &decoder.Knobs{"GOINFER_PREFILL_CHUNK": "16"}})
+	if err != nil {
+		t.Skipf("cuda load: %v", err)
+	}
+	t.Cleanup(func() { m.Close() })
+	r := mustResident(t, m)
+	if ok, why := r.PrefillPath(); !ok || !r.cacheExperts || r.cacheSlots != 4 {
+		t.Fatalf("batched %v (%s), expert cache %v of %d slots", ok, why, r.cacheExperts, r.cacheSlots)
+	}
+	return m, r, loanRows(m, n)
+}
+
+func loanRows(m *decoder.Model, n int) [][]float32 {
+	_, _, _, _, _, _, vocab := m.Dims()
+	rows := make([][]float32, n)
+	s := uint32(4242)
+	for i := range rows {
+		s = s*1664525 + 1013904223
+		rows[i] = slices.Clone(m.EmbedResidentForTest(int(s>>8) % (vocab - 1)))
+	}
+	return rows
+}
+
+func loanSameBits(a, b []float32) bool {
+	return slices.EqualFunc(a, b, func(x, y float32) bool { return math.Float32bits(x) == math.Float32bits(y) })
+}
+
+// TestExpertLoan_bitExactTiny: a prompt read in one wide pass on lent memory gives the logits of its 16-row passes, and so do the
+// decode steps after it; the cache shrinks for the pass and is whole when the prefill returns, with the experts it kept.
+func TestExpertLoan_bitExactTiny(t *testing.T) {
+	for _, dir := range []string{"../../testdata/qwen3moe-tiny", "../../testdata/gemma4-moe-kv-tiny32", "../../testdata/qwen3next-tiny", "../../testdata/glm-tiny"} {
+		t.Run(dir, func(t *testing.T) {
+			m, r, rows := loanFixture(t, dir, 48)
+			prompt, steps := rows[:40], rows[40:]
+			topK := r.topK
+			run := func(force expertloan.Plan) (out [][]float32, widest, fewest int) {
+				r.loan.force = force
+				r.Reset()
+				fewest = r.cacheSlots
+				testgate.SetForTest(t, &prefillPassDoneForTest, func() { fewest = min(fewest, r.cacheSlots) })
+				testgate.SetForTest(t, &prefillScratchSeenForTest, func(b int64) { widest = max(widest, int(b)/4/r.hidden) })
+				lg, err := r.PrefillLast(context.Background(), prompt, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				prefillPassDoneForTest, prefillScratchSeenForTest = nil, nil
+				out = append(out, slices.Clone(lg))
+				if r.cacheSlots != 4 || r.loan.ledger.Rows() != 0 {
+					t.Fatalf("after the prompt: %d slots, a loan of %d rows", r.cacheSlots, r.loan.ledger.Rows())
+				}
+				for i, e := range steps {
+					lg, err := r.Forward(e, len(prompt)+i)
+					if err != nil {
+						t.Fatal(err)
+					}
+					out = append(out, slices.Clone(lg))
+				}
+				return out, widest, fewest
+			}
+			narrow, w0, s0 := run(expertloan.Plan{})
+			if s0 != 4 {
+				t.Fatalf("with no loan the cache went to %d slots", s0)
+			}
+			wide, w1, _ := run(expertloan.Plan{Rows: 64, Slots: topK})
+			two, _, s2 := run(expertloan.Plan{Rows: 32, Slots: topK})
+			if w1 <= w0 {
+				t.Errorf("the widest buffer held %d rows with a loan, %d without: no wide pass ran", w1, w0)
+			}
+			if s2 != topK {
+				t.Errorf("between two wide passes the cache had %d slots, want the loan's %d", s2, topK)
+			}
+			for i := range narrow {
+				if !loanSameBits(narrow[i], wide[i]) || !loanSameBits(narrow[i], two[i]) {
+					t.Fatalf("output %d of %d differs with a loan", i, len(narrow))
+				}
+			}
+			_ = m
+		})
+	}
+}
+
+// TestExpertLoan_resizeKeepsExperts: an expert that stays resident through a shrink and a growth is not uploaded again, and
+// reads the same bytes.
+func TestExpertLoan_resizeKeepsExperts(t *testing.T) {
+	_, r, rows := loanFixture(t, "../../testdata/qwen3moe-tiny", 4)
+	want, err := r.Forward(rows[0], 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = slices.Clone(want)
+	r.Reset()
+	before, _ := r.ExpertCacheStats()
+	for _, n := range []int{2, 4} {
+		if err := r.do(func() error { _, e := expertSlots{r}.Resize(n); return e }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := r.Forward(rows[0], 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, _ := r.ExpertCacheStats()
+	if after.Misses != before.Misses {
+		t.Errorf("the same token missed %d experts after a shrink to its own top-k and back, want 0", after.Misses-before.Misses)
+	}
+	if !loanSameBits(want, got) {
+		t.Error("the experts a resize carried over give other logits")
+	}
+}
+
+// TestExpertLoan_endsOnEveryPath: a cancelled prompt and a resize by another caller in the middle of one both end the loan.
+func TestExpertLoan_endsOnEveryPath(t *testing.T) {
+	m, r, rows := loanFixture(t, "../../testdata/qwen3moe-tiny", 60)
+	r.loan.force = expertloan.Plan{Rows: 32, Slots: 2}
+	ctx, cancel := context.WithCancel(context.Background())
+	testgate.SetForTest(t, &prefillPassDoneForTest, func() { cancel() })
+	if _, err := r.PrefillLast(ctx, rows, 0); !errors.Is(err, context.Canceled) {
+		t.Fatalf("a cancelled prompt: %v", err)
+	}
+	if r.cacheSlots != 4 || r.loan.ledger.Rows() != 0 {
+		t.Errorf("after a cancelled prompt: %d slots, a loan of %d rows", r.cacheSlots, r.loan.ledger.Rows())
+	}
+	prefillPassDoneForTest = nil
+	r.Reset()
+	want, err := r.PrefillLast(context.Background(), rows, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	passes := 0
+	prefillPassDoneForTest = func() {
+		if passes++; passes == 1 {
+			if n, err := m.ResizeExpertCache(0); err != nil || n != 4 {
+				t.Errorf("a resize during the loan: %d slots, %v; want the whole cache", n, err)
+			}
+		}
+	}
+	r.Reset()
+	got, err := r.PrefillLast(context.Background(), rows, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if passes != 3 || r.cacheSlots != 4 { // 32 rows, then 16 and 12 once the loan is gone
+		t.Errorf("%d passes and %d slots, want 3 and 4", passes, r.cacheSlots)
+	}
+	if !loanSameBits(want, got) {
+		t.Error("the prompt's logits changed when its loan ended half way")
+	}
+}
+
+// TestExpertLoan_markFiresAtOrdinaryBoundaries: a mark on the ordinary pass grid fires inside a wide pass's span.
+func TestExpertLoan_markFiresAtOrdinaryBoundaries(t *testing.T) {
+	_, r, rows := loanFixture(t, "../../testdata/qwen3moe-tiny", 60)
+	r.loan.force = expertloan.Plan{Rows: 64, Slots: 2}
+	for _, mark := range []int{16, 32, 17} {
+		r.Reset()
+		var at []int
+		if _, err := r.PrefillLastMarked(context.Background(), rows, 0, mark, func(pos int) { at = append(at, pos) }); err != nil {
+			t.Fatal(err)
+		}
+		want := []int{mark}
+		if mark%16 != 0 {
+			want = nil
+		}
+		if !slices.Equal(at, want) {
+			t.Errorf("a mark at %d fired at %v, want %v", mark, at, want)
+		}
+	}
+}
+
+// peakLeaser records the most device bytes leased at once on the scratch line.
+type peakLeaser struct {
+	gpu.Leaser
+	now, peak int64
+}
+
+func (p *peakLeaser) Lease(onDevice bool, line string, requested, charged int64) func() {
+	done := func() {}
+	if p.Leaser != nil {
+		done = p.Leaser.Lease(onDevice, line, requested, charged)
+	}
+	if !onDevice || line != mem.LineScratch {
+		return done
+	}
+	p.now += charged
+	p.peak = max(p.peak, p.now)
+	return func() { p.now -= charged; done() }
+}
+
+// TestExpertLoan_passIsPriced: a pass leases no more scratch than passPrice's terms at its own length, which a loan makes room for, and the
+// experts' share of the price is most of what the M-row buffers leave out.
+func TestExpertLoan_passIsPriced(t *testing.T) {
+	for _, dir := range []string{"../../testdata/qwen3moe-tiny", "../../testdata/gemma4-moe-kv-tiny32", "../../testdata/qwen3next-tiny", "../../testdata/glm-tiny"} {
+		t.Run(dir, func(t *testing.T) {
+			_, r, rows := loanFixture(t, dir, 48)
+			r.loan.force = expertloan.Plan{Rows: 48, Slots: r.topK}
+			p := &peakLeaser{Leaser: r.dev.Leaser()}
+			r.dev.SetLeaser(p)
+			defer r.dev.SetLeaser(p.Leaser)
+			if _, err := r.PrefillLast(context.Background(), rows, 0); err != nil {
+				t.Fatal(err)
+			}
+			plain := r.PrefillScratchBytes(48)
+			price := plain + r.PrefillSpanScratchBytes(48, 48) + r.expertPassBytes(48)
+			t.Logf("a 48-row pass: %d B leased at once, priced %d B, %d B of it the experts'", p.peak, price, r.expertPassBytes(48))
+			if p.peak > price {
+				t.Errorf("the pass leased %d B, over its price %d", p.peak, price)
+			}
+			if p.peak <= plain {
+				t.Errorf("the pass leased %d B, within the M-row buffers' %d: the experts' share was not seen", p.peak, plain)
+			}
+		})
+	}
+}
+
+// loanPlanResident is a resident with a 35B-like expert cache (40 routed layers, 52 slots, top-k 8) and no device.
+func loanPlanResident(knob string, on bool) *cudaResident {
+	r := &cudaResident{hidden: 2048, inter: 2048, nH: 16, ctxCap: 32768, layers: make([]cudaLayer, 40)}
+	r.moeInter, r.sharedInter, r.nE, r.topK = 512, 512, 256, 8
+	r.cacheExperts, r.cacheSlots = true, 52
+	r.loan = expertLoan{on: on, priced: true}
+	r.planSlotGeom = &slotGeom{n: 40, strides: []int64{1 << 20, 128 << 10, 512 << 10, 64 << 10}}
+	for l := range r.layers {
+		r.layers[l].qDim, r.layers[l].kvDim = 4096, 512
+	}
+	r.knob = func(name string) (string, bool) { return knob, knob != "" && name == "GOINFER_PREFILL_CHUNK" }
+	return r
+}
+
+// tight is free VRAM after a build that holds a 1,024-row pass beside the whole cache of loanPlanResident and not a 2,048-row one.
+const tight = 400 << 20
+
+// TestExpertLoan_bannerNamesWhatFits: whatever width the operator names, the width the build's line and the path report give for
+// a pass beside the whole cache is one the card has room for, and the loan's line gives a width that fits beside the slots it names.
+func TestExpertLoan_bannerNamesWhatFits(t *testing.T) {
+	const free = tight
+	for _, c := range []struct {
+		knob string
+		on   bool
+		loan int // the loan's pass width, 0 for none
+	}{{"", true, 4096}, {"4096", true, 4096}, {"2048", true, 2048}, {"256", true, 0}, {"", false, 0}, {"2048", false, 0}, {"4096", false, 0}} {
+		r := loanPlanResident(c.knob, c.on)
+		w, line := r.prefillWidthChoice(free)
+		r.prefillWidth = w
+		base, room := r.PrefillChunkRows(), int64(free)-allocFloorBytes
+		if got := r.passPrice(base); got > room {
+			t.Errorf("knob %q, loan %v: passes of %d rows take %d MiB, and %d are free", c.knob, c.on, base, got>>20, room>>20)
+		}
+		if want := fmt.Sprintf("passes take up to %d rows\n", base); !strings.Contains(line, want) {
+			t.Errorf("knob %q, loan %v: the line %q does not say %q", c.knob, c.on, line, want)
+		}
+		p := r.loanPlan(r.ctxCap, base)
+		if p.Rows != c.loan {
+			t.Errorf("knob %q, loan %v: a loan of %d rows, want %d", c.knob, c.on, p.Rows, c.loan)
+		}
+		if said := strings.Contains(line, fmt.Sprintf("keeps %d of its 52 slots/layer", p.Slots)); said != (c.loan > 0) {
+			t.Errorf("knob %q, loan %v: the line %q, the loan %+v", c.knob, c.on, line, p)
+		}
+		if said := strings.Contains(r.loanNote(), fmt.Sprint(p.Rows)); said != (c.loan > 0) {
+			t.Errorf("knob %q, loan %v: the path report says %q", c.knob, c.on, r.loanNote())
+		}
+		if freed := fitdecide.SlotRequirement(52, 40, r.planSlotGeom.strides) - fitdecide.SlotRequirement(p.Slots, 40, r.planSlotGeom.strides); c.loan > 0 && r.passPrice(p.Rows) > room+freed {
+			t.Errorf("knob %q: the loan %+v does not fit", c.knob, p)
+		}
+	}
+	// The same width with the experts' scratch left out of the price: the line then names passes the card has no room for.
+	r := loanPlanResident("2048", false)
+	r.loan.priced = false
+	r.loan.roomSlots = 0
+	r.prefillWidth, _ = r.prefillWidthChoice(tight)
+	if rows := r.PrefillChunkRows(); loanPlanResident("2048", false).passPrice(rows) <= tight-allocFloorBytes {
+		t.Errorf("unpriced, passes of %d rows fit: this test cannot fail", rows)
+	}
 }

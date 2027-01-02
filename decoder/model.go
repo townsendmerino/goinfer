@@ -385,6 +385,9 @@ func (m *Model) MoEExpertsUnpinned() bool { return m.opts.MoEExpertsUnpinned }
 // MoECPUMisses reports Options.MoECPUMisses (`--moe-cpu-misses`): a CUDA expert cache computes its misses on the host CPU.
 func (m *Model) MoECPUMisses() bool { return m.opts.MoECPUMisses }
 
+// MoEWidePrefill reports Options.MoEWidePrefill (`--moe-wide-prefill`): a CUDA expert cache lends memory to a long prompt's passes.
+func (m *Model) MoEWidePrefill() bool { return m.opts.MoEWidePrefill }
+
 // FlashDecodeSoftcap reports Options.FlashDecodeSoftcap: a model with an attention softcap may take CUDA's flash-decode lane, in its capped
 // variant. Off by default.
 func (m *Model) FlashDecodeSoftcap() bool { return m.opts.FlashDecodeSoftcap }

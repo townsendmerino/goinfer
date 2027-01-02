@@ -20,6 +20,7 @@ func DefaultOptions() Options {
 		NativeExperts:          true,
 		NativeExpertsDefault:   true,
 		MoECacheExpertsDefault: true,
+		MoEWidePrefill:         true,
 		FlashDecodeHD96:        true,
 		FlashDecodeHD96Default: true,
 		ResidentMoEStep:        true,

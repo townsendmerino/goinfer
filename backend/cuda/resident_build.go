@@ -366,6 +366,7 @@ func (s *buildState) newResident(planOnly bool, mp *memPlanRun) (*cudaResident, 
 	if attnCap != 0 && mlaOK {
 		return nil, decline(fmt.Errorf("an attention softcap on a latent-attention model: mla_attn has no cap"))
 	}
+	_, _, isGptOss := bv.GptOssAct()
 	r := &cudaResident{
 		prog:      m.Program(),
 		loadAbort: loadAbort,
@@ -386,6 +387,7 @@ func (s *buildState) newResident(planOnly bool, mp *memPlanRun) (*cudaResident, 
 		// C′: DMA the routed int4 experts host→VRAM slots per token (device read, correct). The
 		// path to running a model whose experts exceed VRAM. Off by default; byte-identical when off.
 		cacheExperts: m.MoECacheExperts(),
+		loan:         expertLoan{on: m.MoEWidePrefill(), priced: m.MoECacheExperts() && s.inkP == nil && (isG4MoE || isMoE && !isGptOss)},
 		// MoEExpertsUnpinned: the slots upload from pageable pages (a packed-experts file, or the .giw mapping: fillFromGIW), not a pinned copy.
 		unpinnedExperts: m.MoEExpertsUnpinned(), unpinnedDir: modelDir(m.SourcePath()),
 		giwExperts: m.MoEExpertsUnpinned() && s.inkP != nil, giwOffset: m.MmapByteOffset,

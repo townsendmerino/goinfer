@@ -1256,6 +1256,7 @@
       "site/internal/site"
     ],
     "backend/cuda": [
+      "backend/cuda/internal/expertloan",
       "backend/cuda/internal/fitdecide",
       "backend/cuda/internal/gpudev",
       "backend/cuda/internal/launchgeom",
@@ -1294,6 +1295,9 @@
     "backend/cuda/cmd/serve": [
       "backend/cuda",
       "internal/app/serveapp"
+    ],
+    "backend/cuda/internal/expertloan": [
+      "backend/cuda/internal/fitdecide"
     ],
     "backend/cuda/internal/fitdecide": [
       "internal/runtime/mem"
@@ -2079,6 +2083,8 @@
       "server"
     ],
     "backend/cuda": [
+      "backend/cuda/internal/expertloan",
+      "backend/cuda/internal/fitdecide",
       "backend/cuda/internal/gpudev",
       "backend/cuda/internal/launchgeom",
       "backend/cuda/internal/wpack",
@@ -2117,6 +2123,9 @@
       "internal/wrappedupload",
       "multimodal",
       "tokenizer"
+    ],
+    "backend/cuda/internal/expertloan": [
+      "backend/cuda/internal/fitdecide"
     ],
     "backend/cuda/internal/towers": [
       "backend/cuda/internal/gpudev",
