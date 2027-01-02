@@ -401,9 +401,9 @@ There is one sidecar per backend: loading the same model on another backend writ
 and `goinfer-chat cache prune-sidecars` reclaims those in a format this build no longer reads ([one version at a time](docs/giw-bundles.md#one-version)).
 
 **GPU — `-moe-cache-experts`.** The non-expert core stays in VRAM and experts stream host→VRAM on
-demand: 48.1 tok/s at ctx 2048 for `gemma-4-26b-a4b` on an 8 GB RTX 2070 SUPER (2026-12-23;
-[docs/benchmarks.md](docs/benchmarks.md) §B4 and §B18,
-[peer refresh](docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md)).
+demand: 48.0 tok/s at ctx 2048 for `gemma-4-26b-a4b` on an 8 GB RTX 2070 SUPER (2027-01-01;
+[docs/benchmarks.md](docs/benchmarks.md) §B4 and §B19,
+[peer refresh](docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md)).
 That figure is bound by PCIe transfer. A dense model bigger than your card has no partial-GPU path here.
 
 ```bash
@@ -430,17 +430,20 @@ Every row is a dated record on one machine, not a promise for yours.
 | measure | result | date | record |
 | --- | --- | --- | --- |
 | Nothing → first answer, M1 Pro / 16 GB | 25 s against Ollama's 33 s, from that day's 8 MB binary with no daemon | 2026-09-06 | [cold-user run](docs/measurements/cold-user-2026-09-06.md), scenario E |
-| Greedy decode, CUDA (RTX 2070 SUPER) at the defaults, depth 128, five dense models | ahead of Ollama on all five: 0.5B 1.07×, 1.5B 1.13×, 7B 1.04×, gemma3-1b 1.06×, phi3-mini 1.05× | 2026-12-23 | [peer refresh](docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
-| The same at depth 3,900 | ahead on the 1.5B (1.03×); behind on the 0.5B, 7B and gemma3-1b (0.93×, 0.96×, 0.88×); phi3-mini level at 1,024 | 2026-12-23 | [peer refresh](docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
-| CUDA with `--quant int4` | decode at depth 128 ahead on the 0.5B, 1.5B, 7B and gemma3-1b, 1.04–1.33×; first token after 3,900 tokens ahead on the last three, 1.10–1.29× | 2026-12-23 | [peer refresh](docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
-| Gemma 4 26B-A4B on that 8 GB card | decode 1.57× Ollama, with every expert run on the card; first token 0.70× | 2026-12-23 | [peer refresh](docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
+| Greedy decode, CUDA (RTX 2070 SUPER) at the defaults, depth 128, five dense models | ahead of Ollama on all five: 0.5B 1.06×, 1.5B 1.12×, 7B 1.03×, gemma3-1b 1.05×, phi3-mini 1.05× | 2027-01-01 | [peer refresh](docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md) |
+| The same at depth 3,900 | behind on the 0.5B, 7B and gemma3-1b (0.92×, 0.96×, 0.87×); the 1.5B reads 1.03×, too close to grade; phi3-mini level at 1,024 | 2027-01-01 | [peer refresh](docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md) |
+| CUDA with `--quant int4` | decode at depth 128 ahead on the 0.5B, 1.5B, 7B and gemma3-1b, 1.04–1.33×; first token after 3,900 tokens ahead on the 1.5B and 7B, 1.30× and 1.10× | 2027-01-01 | [peer refresh](docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md) |
+| Gemma 4 26B-A4B on that 8 GB card | decode 1.57× Ollama, with every expert run on the card; first token 0.70× | 2027-01-01 | [peer refresh](docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md) |
+| Qwen3.6-35B-A3B on that card, a 16,375-token prompt and three follow-ups, against llama.cpp v1.3.0 | with its expert cache on (`--moe-cache-fit`), llama.cpp is ahead on all four requests: goinfer 0.41–0.62×. Against its defaults goinfer is ahead on the first three, 1.45–1.75×, and behind on the fourth, 0.73× | 2027-01-01 | [peer refresh](docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md) |
 | Greedy decode, Apple Metal (M1 Pro), 1.5B / 7B | ahead of Ollama: 1.54× / 1.48× at depth 128, 1.27× / 1.34× at 3,900 | 2026-12-23 | [peer refresh](docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
 | First token after 3,900 tokens, Apple Metal, 0.5B / 1.5B / 7B | ahead of Ollama, 1.27× / 1.15× / 1.14× | 2026-12-23 | [peer refresh](docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md) |
 
-The 2026-12-23 rows are readings of a build after v0.27.0 (`4169173a6`), not of a release, against Ollama 0.40.25. Every arm was sent the same seed, context and sampling fields.
-The same run read llama.cpp v1.2.0 and, on the Mac, mlx-lm 0.32.2 ([benchmarks §B18](docs/benchmarks.md#b18--cuda-and-apple-silicon-after-v0270-against-current-peers-2026-12-23)).
+The 2027-01-01 rows are readings of a build after v0.28.0 (`e0e51e4d0`) against Ollama 0.40.26, and the 2026-12-23 rows of a build after v0.27.0 (`4169173a6`) against Ollama 0.40.25; neither is a release. Every arm was sent the same seed, context and sampling fields.
+The CUDA run also read llama.cpp v1.3.0 ([benchmarks §B19](docs/benchmarks.md#b19--cuda-against-llamacpp-v130-and-ollama-04026-2027-01-01)): at the defaults goinfer's decode at depth 128 is ahead of it on the 1.5B, 7B and phi3-mini (1.03–1.11×) and level
+on the 0.5B and gemma3-1b, and at 3,900 tokens behind it on the 0.5B, 7B and gemma3-1b (0.81–0.96×). The Mac run read llama.cpp v1.2.0 and mlx-lm 0.32.2
+([benchmarks §B18](docs/benchmarks.md#b18--cuda-and-apple-silicon-after-v0270-against-current-peers-2026-12-23)).
 
-Where it is behind: the first token on CUDA at the default quant, 0.56–0.95× Ollama after 3,900 tokens, where `--quant int4` is ahead or too close to grade; graphics memory on CUDA, where it uses more than
+Where it is behind: the first token on CUDA at the default quant, 0.56–0.95× Ollama after 3,900 tokens, where `--quant int4` is ahead or has no graded claim; long prompts on a mixture-of-experts model larger than the card, against llama.cpp with `--moe-cache-fit`; graphics memory on CUDA, where it uses more than
 Ollama and llama.cpp on every model; Phi-3 mini on Apple Metal (decode 0.87× Ollama and 0.88× llama.cpp at depth 1,024, first token after 512 tokens 0.87× and 0.88×); and most of the CPU path on both machines.
 On x86 (Ryzen 9 5900XT, clock boost off, so a 3.3 GHz ceiling), v0.27.0 decodes at depth 128 at 0.85× Ollama and 0.85× llama.cpp on the 1.5B and on phi3-mini, and at 0.93× llama.cpp on the 0.5B (0.97× Ollama, too close to grade).
 At 3,900 tokens it decodes at 0.82–0.90× Ollama on the three, and ahead of llama.cpp on the 0.5B (1.16×) and the 1.5B (1.04×), behind it on phi3-mini (0.93×). Its first token comes at 0.79–0.89× either peer's speed on the 1.5B and
@@ -453,7 +456,7 @@ Metal, because that path does not take an int4 embedding table yet
 ([docs/quantization.md](docs/quantization.md)).
 
 Phi-3-mini figures at prompts past 2,047 tokens were measured with full attention, on a file that omits the model's
-2,047-token window and whose replies break down at that length. In this section that is its x86 decode and first token at 3,900 tokens; the 2026-12-23 figures stay inside the window.
+2,047-token window and whose replies break down at that length. In this section that is its x86 decode and first token at 3,900 tokens; the 2026-12-23 and 2027-01-01 figures stay inside the window.
 
 Steady-state results are mixed and machine-dependent. Every figure names its machine, checkpoint,
 quant and date in [docs/benchmarks.md](docs/benchmarks.md). To measure on your own hardware:

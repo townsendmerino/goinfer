@@ -1,0 +1,38 @@
+Fri Jan  1 16:44:10 PST 2027
+Fri Jan  1 16:44:10 2027       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 620.85.02              KMD Version: 620.85.02     CUDA UMD Version: 13.5     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GeForce RTX 2070 ...    Off |   00000000:2D:00.0  On |                  N/A |
+|  0%   48C    P8             29W /  235W |     604MiB /   8192MiB |      3%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A            2304    C+G   /usr/bin/kwin_wayland                    15MiB |
+|    0   N/A  N/A            2371      G   /usr/bin/plasmashell                    132MiB |
+|    0   N/A  N/A            2934      G   /usr/bin/plasma-keyboard                 84MiB |
+|    0   N/A  N/A            2993      G   /usr/bin/Xwayland                         3MiB |
+|    0   N/A  N/A            4415      G   /usr/libexec/kscreenlocker_greet        178MiB |
++-----------------------------------------------------------------------------------------+
+nvme-pci-0100
+Adapter: PCI adapter
+Composite:    +36.9 C  (low  =  -0.1 C, high = +76.8 C)
+                       (crit = +79.8 C)
+
+k10temp-pci-00c3
+Adapter: PCI adapter
+Tctl:         +41.0 C  
+Tccd1:        +35.2 C  
+Tccd2:        +39.0 C  
+
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/nvme0n1p3  1.8T  1.8T   31G  99% /home

@@ -1,0 +1,7 @@
+1798853837 # preflight OK: gate instant · loadavg [1.12 1.55 2.29] · gpu map[driver:620.85.02 mem_total_mib:8192 mem_used_mib:604 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2304, 15 MiB]
+1798853906 # system swap (recorded, never a void): grew +0.1641 MB, swap-ins +0 MB, swap-outs +0 MB
+1798853906 # suite session M26/goinfer done in 68.2s (phases=map[decode_s:17.32 multi_turn_s:2.02 prefill_s:18.76 start_to_listening_s:19.05 teardown_s:4.98 warmup_s:0.94])
+1798853973 # system swap (recorded, never a void): grew +13.5 MB, swap-ins +0 MB, swap-outs +0 MB
+1798853973 # suite session M26/llamacpp done in 67.0s (phases=map[decode_s:24.03 multi_turn_s:1.66 prefill_s:12.41 start_to_listening_s:17.68 teardown_s:5.11 warmup_s:1.05])
+1798853973 
+1798853973 wrote ~/goinfer-bench/lc-peer-2027-01/results/moe-fit/decode.json, ~/goinfer-bench/lc-peer-2027-01/results/moe-fit/prefill.json, ~/goinfer-bench/lc-peer-2027-01/results/moe-fit/suite-summary.json (135.2s, 2 server starts vs ~6 legacy)
