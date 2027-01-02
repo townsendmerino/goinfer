@@ -4,12 +4,14 @@ package cuda
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/testgate"
@@ -29,7 +31,9 @@ type kv2Turn struct {
 	prompt, ids    []int
 	reused, shared int
 	declined       string
-	own            bool     // it continued its own slot: it reused at least the previous turn's prompt
+	own            bool          // it continued its own slot: it reused at least the previous turn's prompt
+	waited         time.Duration // for another prompt's prefill (Options.KVShareWait)
+	err            error
 	kv             [][]byte // the bound slot's rows [0, len(prompt)+len(ids)-1) after the turn, per buffer
 }
 
@@ -365,4 +369,185 @@ func kv2ScheduleWindowedDecline(t *testing.T, fx string) {
 	c1 = s.gen(g, s.first(2))
 	t.Logf("A1 B1 A2 C1 on 3 slots: C reused %d, copied %d, declined %q; slot bases %v", c1.reused, c1.shared, c1.declined, g.r.kvBases)
 	coldOK("C1 (3 slots)", c1)
+}
+
+// kv2WaitRig is a three-slot resident with the batched decode on and conversation C decoding: what makes another prompt's prefill
+// run in chunks. C's consumer takes tokens only while flow is open, so C is still decoding whenever a test needs it to be.
+type kv2WaitRig struct {
+	*kv2Rig
+	s    *kv2Sched
+	c    <-chan kv2Turn
+	flow func() // lets C run to its end
+
+	held   chan struct{} // closed once A's prefill has stopped between two chunks
+	resume func()
+}
+
+const kv2WaitCToks = 96
+
+func (s *kv2Sched) startWait(t *testing.T, wait bool, a []int) *kv2WaitRig {
+	t.Helper()
+	s.opts.KVShareWait = wait
+	w := &kv2WaitRig{kv2Rig: s.load(3), s: s, held: make(chan struct{})}
+	if got := w.m.EnableResidentConcurrency(3); got != 3 {
+		t.Fatalf("EnableResidentConcurrency(3) = %d", got)
+	}
+	resumed, flow := make(chan struct{}), make(chan struct{})
+	w.resume, w.flow = sync.OnceFunc(func() { close(resumed) }), sync.OnceFunc(func() { close(flow) })
+	stop := sync.OnceFunc(func() { close(w.held) })
+	decoder.ResidentBatcherForTest(w.m).ChunkHookForTest = func(prompt []int, from int) {
+		if from > 0 && slices.Equal(prompt, a) {
+			stop()
+			<-resumed
+		}
+	}
+	t.Cleanup(func() { w.resume(); w.flow() }) // before the load's own Close, which waits for the generations
+	c := w.toks(40, 9)
+	ch, gen := w.m.Generate(w.ctx, c, kv2WaitCToks, decoder.SamplingParams{}) // greedy in every arm: a sampled C can stop early
+	first := make(chan struct{})
+	out := make(chan kv2Turn, 1)
+	go func() {
+		x := kv2Turn{prompt: c}
+		for id := range ch {
+			if x.ids = append(x.ids, id); len(x.ids) == 4 {
+				close(first)
+				<-flow
+			}
+		}
+		x.err = gen.Err()
+		out <- x
+	}()
+	w.c = out
+	kv2Await(t, "C to decode", first)
+	return w
+}
+
+// start runs prompt in the background.
+func (w *kv2WaitRig) start(ctx context.Context, prompt []int) <-chan kv2Turn {
+	ch, gen := w.m.Generate(ctx, prompt, w.s.maxTok, w.s.sp)
+	out := make(chan kv2Turn, 1)
+	go func() {
+		x := kv2Turn{prompt: prompt}
+		for id := range ch {
+			x.ids = append(x.ids, id)
+		}
+		x.err, x.reused, x.shared, x.waited = gen.Err(), gen.PrefillReused, gen.PrefillShared, gen.KVShareWait
+		out <- x
+	}()
+	return out
+}
+
+func kv2Await[T any](t *testing.T, what string, ch <-chan T) (x T) {
+	t.Helper()
+	select {
+	case x = <-ch:
+	case <-time.After(time.Minute):
+		t.Fatalf("timed out waiting for %s", what)
+	}
+	return x
+}
+
+// kv2WaitRun holds A between two chunks of its prefill, sends B, and lets A go (cancelled first, under cancelA) once B has either
+// begun to wait for A or finished. It returns the three replies and how many requests waited; A's and B's K/V rows are checked against
+// each prompt's cold reference.
+func (s *kv2Sched) kv2WaitRun(t *testing.T, wait, cancelA bool) (a, b, c kv2Turn, waits int) {
+	t.Helper()
+	s.t = t // the loads below end with this subtest
+	pa, pb := s.first(0), s.first(1)
+	w := s.startWait(t, wait, pa)
+	ctxA, cancel := context.WithCancel(w.ctx)
+	defer cancel()
+	ra := w.start(ctxA, pa)
+	kv2Await(t, "A to stop between two chunks", w.held)
+	rb := w.start(w.ctx, pb)
+	flights := &decoder.ResidentBatcherForTest(w.m).Flights
+	for end := time.Now().Add(time.Minute); len(rb) == 0 && flights.Waits() == 0; time.Sleep(200 * time.Microsecond) {
+		if time.Now().After(end) {
+			t.Fatal("B neither waited nor finished with A held")
+		}
+	}
+	if len(w.c) > 0 || len(ra) > 0 {
+		t.Fatal("A or C ended while A's prefill was held: B did not arrive during a chunked prefill")
+	}
+	if cancelA {
+		cancel()
+	}
+	w.resume()
+	a, b = kv2Await(t, "A", ra), kv2Await(t, "B", rb)
+	w.flow()
+	c = kv2Await(t, "C", w.c)
+	for _, x := range []struct {
+		who string
+		kv2Turn
+	}{{"A", a}, {"B", b}} {
+		if cancelA && x.who == "A" {
+			continue
+		}
+		if x.err != nil {
+			t.Fatalf("%s: %v", x.who, x.err)
+		}
+		found, want := false, s.cold(x.prompt)
+		for slot := range 3 {
+			found = found || kv2SameRaw(w.rows(slot, len(x.prompt)+len(want.ids)-1), want.kv)
+		}
+		if !found || !slices.Equal(x.ids, want.ids) {
+			t.Errorf("wait %v: %s (reused %d, copied %d) replied %v, cold %v; its cold K/V rows are in a slot: %v", wait, x.who, x.reused, x.shared, x.ids, want.ids, found)
+		}
+	}
+	if c.err != nil || len(c.ids) != kv2WaitCToks {
+		t.Errorf("C emitted %d of %d tokens (err %v)", len(c.ids), kv2WaitCToks, c.err)
+	}
+	waits = flights.Waits()
+	_ = w.m.Close()
+	return a, b, c, waits
+}
+
+// TestKV2_shareWait is Options.KVShareWait on a CUDA resident. C decodes, A's prompt is prefilled in chunks, and B, which shares
+// A's 1,000-token preamble, arrives between two of them. With the option B waits for A, copies the preamble's 15 whole blocks and
+// prefills its other 110 rows; without it B prefills all 1,070. A, B and C reply the same either way, and A's and B's K/V rows are
+// each prompt's own cold rows. Where A is cancelled while B waits, B copies nothing and still replies as it does alone.
+func TestKV2_shareWait(t *testing.T) {
+	const dir = "../../testdata/llama-attnfa-tiny"
+	requireDeviceAndFixture(t, dir)
+	for _, arm := range []struct {
+		name, kv string
+		sp       decoder.SamplingParams
+	}{
+		{"greedy-f32", "f32", decoder.SamplingParams{}},
+		{"greedy-f16", "f16", decoder.SamplingParams{}},
+		{"sampled-f16", "f16", decoder.SamplingParams{Temperature: 0.8, TopK: 40, Seed: 7}},
+	} {
+		t.Run(arm.name, func(t *testing.T) {
+			s := &kv2Sched{t: t, path: dir, opts: decoder.Options{ResidentContext: 2048, KVPrecision: arm.kv, ResidentPrefillChunk: 256},
+				sp: arm.sp, maxTok: 16, pre: kv2Preamble(1000), own: 70, vocab: 256, colds: map[string]kv2Turn{}}
+			const copied = 1000 / 64 * 64
+			a0, b0, c0, waits := s.kv2WaitRun(t, false, false)
+			if waits != 0 || b0.waited != 0 || b0.reused != 0 {
+				t.Errorf("off: %d waits, B waited %v and reused %d rows; want none", waits, b0.waited, b0.reused)
+			}
+			a1, b1, c1, waits := s.kv2WaitRun(t, true, false)
+			if waits != 1 || b1.waited <= 0 || a1.waited != 0 {
+				t.Errorf("on: %d waits, B waited %v, A %v; want B's alone", waits, b1.waited, a1.waited)
+			}
+			if b1.shared != copied || b1.reused != copied {
+				t.Errorf("on: B reused %d rows, %d of them copied; want %d of both", b1.reused, b1.shared, copied)
+			}
+			if !slices.Equal(a0.ids, a1.ids) || !slices.Equal(b0.ids, b1.ids) || !slices.Equal(c0.ids, c1.ids) {
+				t.Errorf("replies differ, off then on: A %v, %v; B %v, %v; C %v, %v", a0.ids, a1.ids, b0.ids, b1.ids, c0.ids, c1.ids)
+			}
+			t.Run("A cancelled", func(t *testing.T) {
+				a, b, c, waits := s.kv2WaitRun(t, true, true)
+				if !errors.Is(a.err, context.Canceled) || len(a.ids) != 0 {
+					t.Errorf("A emitted %v with error %v; it was meant to be cancelled inside its prefill", a.ids, a.err)
+				}
+				if waits != 1 || b.waited <= 0 || b.shared != 0 || b.reused != 0 {
+					t.Errorf("%d waits, B waited %v, reused %d rows, copied %d; want one wait and no rows", waits, b.waited, b.reused, b.shared)
+				}
+				if !slices.Equal(b.ids, b0.ids) || !slices.Equal(c.ids, c0.ids) {
+					t.Errorf("B %v, off %v; C %v, off %v", b.ids, b0.ids, c.ids, c0.ids)
+				}
+			})
+			t.Logf("B waited %v and copied %d of %d rows", b1.waited, b1.shared, len(b1.prompt))
+		})
+	}
 }
