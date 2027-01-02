@@ -143,7 +143,7 @@ var Settings = []Setting{
 	{Name: "kv-disk-bytes", Flag: "kv-disk-bytes", Apps: Serve, Option: "KVDiskBytes", Default: "0", Doc: "docs/flags.md"},
 	{Name: "kv-disk-dir", Flag: "kv-disk-dir", Apps: Serve, Option: "KVDiskDir", Doc: "docs/flags.md"},
 	{Name: "kv-share", Flag: "kv-share", Apps: Serve, Option: "KVShareOff", Default: "on", Doc: "docs/flags.md"},
-	{Name: "kv-share-wait", Flag: "kv-share-wait", Apps: Serve, Option: "KVShareWait", Default: "false", Doc: "docs/flags.md"},
+	{Name: "kv-share-wait", Flag: "kv-share-wait", Apps: Serve, Option: "KVShareWait", Default: "true", Doc: "docs/flags.md"},
 	{Name: "kv-sessions", Flag: "kv-sessions", Apps: Serve, Option: "ResidentKVSlots", Default: "4", Doc: "docs/flags.md"},
 	{Name: "session-dir", Flag: "session-dir", Apps: Serve, Doc: "docs/flags.md"},
 	{Name: "kv-idle-demote", Flag: "kv-idle-demote", Apps: Serve, Default: "0s", Doc: "docs/flags.md"},

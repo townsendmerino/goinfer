@@ -204,7 +204,7 @@ type Options struct {
 	// KVShareWait, under the batched decode (EnableResidentConcurrency), makes a request whose prompt shares a long prefix with one
 	// another slot is still prefilling wait for that prefill and copy its rows, instead of prefilling them a second time. Replies are
 	// unchanged. The wait ends with that prefill, however it ends, and is not taken where it would save few rows or none
-	// (internal/runtime/residency's Host.AwaitPrefill). It needs sharing: KVShareOff turns it off. serve sets it for -kv-share-wait.
+	// (internal/runtime/residency's Host.AwaitPrefill). It needs sharing: KVShareOff turns it off. serve sets it unless -kv-share-wait=false.
 	KVShareWait bool
 	// KVHostBytes is the host memory budget for prefix snapshots: after a cold
 	// first prefill of a long prompt a GPU-resident backend that implements KVSnapshotterAvailable copies the prompt's KV to pinned

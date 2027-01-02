@@ -1,6 +1,9 @@
 package serveapp
 
-import "testing"
+import (
+	"flag"
+	"testing"
+)
 
 // TestKVShareOffFor is G4(c)'s serve half (docs/measurements/kv2-2026-10-14.md): sharing is off under -kv-share off,
 // and whenever the server answers the network without an API key; otherwise every request is one scope.
@@ -30,6 +33,23 @@ func TestKVShare_reachesTheModel(t *testing.T) {
 		cfg := config{kvShareOff: off}
 		if got := (&modelSpec{}).options(&cfg).KVShareOff; got != off {
 			t.Errorf("kvShareOff %v: decoder.Options.KVShareOff = %v", off, got)
+		}
+	}
+}
+
+// TestKVShareWait_onByDefault: serve loads its models with Options.KVShareWait unless -kv-share-wait=false.
+func TestKVShareWait_onByDefault(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want bool
+	}{{nil, true}, {[]string{"-kv-share-wait=false"}, false}} {
+		fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+		sf := registerFlags(fs)
+		if err := fs.Parse(tc.args); err != nil {
+			t.Fatal(err)
+		}
+		if got := (&modelSpec{}).options(&sf.cfg).KVShareWait; got != tc.want {
+			t.Errorf("serve %v: decoder.Options.KVShareWait = %v, want %v", tc.args, got, tc.want)
 		}
 	}
 }
