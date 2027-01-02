@@ -129,9 +129,11 @@ at ~24.5 tok/s until this release's DMA overlap; the pre-registered sweep, re-ru
 [docs/measurements/peer-reanchor-2026-11-19/README.md](measurements/peer-reanchor-2026-11-19/README.md), cell c. Against Ollama 0.40.25 on
 2026-12-23 it is 48.1 against 30.5, still AHEAD, with the first token BEHIND —
 [docs/measurements/peer-refresh-post-v0.27.0-2026-12/README.md](measurements/peer-refresh-post-v0.27.0-2026-12/README.md). On 2027-01-01 it is
-48.0 against 30.6 for Ollama 0.40.26, AHEAD, and against llama.cpp v1.3.0 with its own expert cache on (`--moe-cache-fit`) 47.9 against 38.0, with no graded claim; that cache puts llama.cpp ahead on
-the 35B's long prompts —
-[docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md).)*
+48.0 against 30.6 for Ollama 0.40.26, AHEAD, and against llama.cpp v1.3.0 with its own expert cache on (`--moe-cache-fit`) 47.9 against 38.0, with no graded claim. With that flag
+llama.cpp is ahead on the 35B's long prompts —
+[docs/measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md](measurements/peer-refresh-llamacpp-1.3.0-2027-01/README.md). The flag also raises the prompt batch to 4,096 tokens, and a
+diagnostic reading of the first prompt puts nearly all of the gain there, not in the cache —
+[docs/measurements/llamacpp-1.3-batch-vs-cache-2027-01/README.md](measurements/llamacpp-1.3-batch-vs-cache-2027-01/README.md).)*
 
 > **Running a model larger than your card is opt-in, and the runtime does the sizing.** Gemma 4
 > residency is on by default; host→VRAM expert streaming is not. Without it the 26B's experts must
