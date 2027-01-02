@@ -24,11 +24,12 @@ type Cell struct {
 	KVPrec, KVQuant string // Options.KVPrecision and Options.KVQuant
 }
 
-// Cells is layer D's option cells, in its order.
+// Cells is layer D's option cells, in its order. The f32 cells leave the quant unset, which is the same mode and the only one a
+// single-precision family (BitNet) loads at.
 var Cells = []Cell{
 	{"int4", "int4", 0, "", "", ""}, {"int4/g32", "int4", 32, "", "", ""},
 	{"int8int8", "int8int8", 0, "", "", ""}, {"int8int8/g32", "int8int8", 32, "", "", ""},
-	{"f32", "f32", 0, "", "", ""}, {"f32/g32", "f32", 32, "", "", ""},
+	{"f32", "", 0, "", "", ""}, {"f32/g32", "", 32, "", "", ""},
 	{"int4/ssm", "int4", 0, "1", "", ""},
 	{"int4/kv-f16", "int4", 0, "", "f16", ""}, {"int4/kv-i8", "int4", 0, "", "", "i8"},
 }

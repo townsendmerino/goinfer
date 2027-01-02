@@ -67,9 +67,7 @@ func estimateSafetensorsParams(dir string) int64 {
 	defer st.Close()
 	r := fit.Rates{Matrix: 1, Embedding: 1, Int8: 1}
 	if cfg, cerr := loadConfig(os.DirFS(dir), "config.json"); cerr == nil {
-		if qc, qerr := wbuild.ParseCheckpointQuantConfig(cfg); qerr == nil && qc != nil && qc.Method == "mlx" {
-			r.MLXBits = qc.Bits
-		}
+		r.MLXBits, r.Kept = wbuild.StoredRates(cfg, nil, 1)
 	}
 	return fit.SafetensorsWeightBytes(st.Names(), wbuild.TensorShapes(st), r)
 }

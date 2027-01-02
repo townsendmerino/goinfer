@@ -31,8 +31,8 @@ import (
 // residual back to the host; the argmax and all-logits heads read it on the device, and the last-row tails upload one
 // row. This gate hashes the output of EVERY tail mode the resident exposes, per fixture, and compares it with the hashes
 // recorded from the code before the residual download was dropped (testdata/prefill_tails_baseline.json). It is
-// device-specific for the same reason keqv_copy_baseline.json is (the PTX is JIT-compiled to the card's own SASS), so the
-// baseline is compared only on the device and driver that recorded it.
+// device-specific for the same reason keqv_copy_baseline.json is (the PTX is JIT-compiled to the card's own SASS), so on
+// another device or driver the test fails until it is re-anchored (checkBaselineAnchor).
 //
 //	go test -tags 'cuda goinfer_testhooks' -run TestPrefillTails -v ./cuda/
 //	GOINFER_TAILS_RECORD=1 go test ...   # (re)writes the baseline: only from code whose tails are the reference
@@ -166,7 +166,7 @@ func TestPrefillTails_bitIdenticalToTheRecordedBaseline(t *testing.T) {
 	if c, err := exec.Command("git", "rev-parse", "--short", "HEAD").Output(); err == nil {
 		out.Commit = strings.TrimSpace(string(c))
 	}
-	ran, compared := 0, 0
+	ran, compared, differ := 0, 0, 0
 	for _, fx := range fixtures {
 		got, ok := tailsRun(t, "../../testdata/"+fx.dir, fx.moeCache)
 		if !ok {
@@ -178,7 +178,7 @@ func TestPrefillTails_bitIdenticalToTheRecordedBaseline(t *testing.T) {
 		for tail, hsh := range got {
 			t.Logf("%s %-20s %.16s", fx.dir, tail, hsh)
 		}
-		if haveBase && base.Device == dev && base.Driver == drv {
+		if haveBase {
 			for tail, hsh := range got {
 				want, has := base.Fixture[fx.dir][tail]
 				if !has {
@@ -187,6 +187,7 @@ func TestPrefillTails_bitIdenticalToTheRecordedBaseline(t *testing.T) {
 				}
 				compared++
 				if hsh != want {
+					differ++
 					t.Errorf("%s %s DIFFERS from the pre-change baseline recorded at %s: %s vs %s", fx.dir, tail, base.Commit, hsh, want)
 				}
 			}
@@ -204,12 +205,8 @@ func TestPrefillTails_bitIdenticalToTheRecordedBaseline(t *testing.T) {
 		t.Logf("recorded %s on %s, driver %s, from %d fixtures", tailsBaselinePath, dev, drv, ran)
 	case !haveBase:
 		t.Errorf("no %s: record it from the pre-change code with GOINFER_TAILS_RECORD=1", tailsBaselinePath)
-	case base.Device != dev || base.Driver != drv:
-		t.Logf("baseline is for %s / %s, this is %s / %s: the bit comparison was NOT made", base.Device, base.Driver, dev, drv)
-	case compared == 0:
-		t.Fatal("the baseline matched this device but nothing was compared")
 	default:
-		t.Logf("compared %d tail outputs with the baseline recorded at %s: bit-identical", compared, base.Commit)
+		checkBaselineAnchor(t, tailsBaselinePath, base.Device, base.Driver, dev, drv, base.Commit, compared, differ)
 	}
 }
 
@@ -337,8 +334,8 @@ func TestPrefillLaunch_sequencesHoldTheGolden(t *testing.T) {
 	if built < 40 || steps < 10 {
 		t.Errorf("%d resident builds, %d with a step: a gate that barely runs covers little", built, steps)
 	}
-	// newLaunchTrace names a pipeline by its cudaResident field (a Pipeline, or an array of them, in the struct or one it
-	// embeds). Any other launch is recorded by an ordinal, which a different kernel in the same place would also get.
+	// newLaunchTrace names a pipeline by its cudaResident field (a Pipeline, or an array of them, in the struct, one it
+	// embeds, or ink). Any other launch is recorded by an ordinal, which a different kernel in the same place would also get.
 	if unnamed > 0 {
 		t.Errorf("%d call(s) launch a pipeline that is no Pipeline field of cudaResident, so the golden cannot name it; first: %s", unnamed, firstUnnamed)
 	}
@@ -505,7 +502,7 @@ func prefillLaunchCalls(t *testing.T, mc *decoder.Model, rf *cudaResident, step 
 }
 
 // launchTrace records the device work one prefill call issues, as text a refactor can be held to: every kernel launch (its
-// pipeline's field name on cudaResident, its geometry, every argument), every copy and every allocation and free, in issue order.
+// pipeline's field name on cudaResident (Inkling 2's as ink.name), its geometry, every argument), every copy and every allocation and free, in issue order.
 //
 // A device address is not stable from run to run, so an argument names it by what it points into: "aN+off" for byte off of the
 // N-th allocation made during the trace, "pN+off" for an address in the N-th buffer that existed before the trace started (one
@@ -563,6 +560,13 @@ func newLaunchTrace(r *cudaResident) *launchTrace {
 		}
 	}
 	fields(v)
+	// Inkling 2's pipelines sit behind a pointer, so they are named under it.
+	if r.ink != nil {
+		ink := reflect.ValueOf(r.ink).Elem()
+		for i := range ink.NumField() {
+			walk("ink."+ink.Type().Field(i).Name, ink.Field(i))
+		}
+	}
 	return t
 }
 

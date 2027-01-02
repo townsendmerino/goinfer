@@ -9,7 +9,7 @@
     "internal/runtime/families/arch_modern_dense_wave4.go",
     "internal/runtime/families/arch_wave7_dense.go"
   ],
-  "deps_hash": "sha256:fbfc067e4d06fa7a56c363e6f80474a44e1df4f3972763bb07dfaa71614bdb38",
+  "deps_hash": "sha256:e1a50bd405c8b37c79f35a01dc4cdbd30aea890b13c05b4a3670f483dcac975a",
   "status": "validated",
   "validated_at": "24f3f7604",
   "date": "2026-12-08",

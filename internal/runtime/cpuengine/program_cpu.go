@@ -209,6 +209,9 @@ func (m *Engine) walkTokenProjO(o *op, l, nH, hd int, ctx, h []float32, scr *Dec
 	cache.applyHeadAblations(l, ctx, nH, hd)
 	out := m.reg(o.Out, h, scr)
 	t.oStart()
+	if eps := o.Proj.SubNormEps; eps != 0 {
+		normact.RMS(ctx, lw.PostAttnNorm, 1, len(ctx), eps, false)
+	}
 	MatmulInto(scr.WS, m.Be, &lw.OProj, ctx, out, 1)
 	t.o()
 	if ld != nil {
@@ -491,7 +494,7 @@ func (m *Engine) ffnToken(p *ffnParams, x, out []float32, lw *darch.LayerWeights
 		}
 		return nonGatedMLPWith(x, out, lw, p.Act, lw.UpProj.Rows(), arch.HiddenDim, m.Be, mid, cache, layer)
 	}
-	return gatedMLPActTrace(x, out, lw, p.Act, m.Be, scr, ld, cache, layer)
+	return gatedMLPActTrace(x, out, lw, p.Act, p.SubNormEps, m.Be, scr, ld, cache, layer)
 }
 
 // residualToken is opResidual on one position: the sublayer's contribution in scr.sub (and scr.sub2 for a parallel block) added

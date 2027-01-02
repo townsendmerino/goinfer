@@ -56,6 +56,10 @@ func (a *Architecture) ValidateResolved() error {
 		return fmt.Errorf("decoder(%s): NumHeads=%d is not a multiple of NumKVHeads=%d; "+
 			"grouped-query attention divides one into the other", a.Name, a.NumHeads, a.NumKVHeads)
 	}
+	// The sub-norms belong to the generic attention and the gated dense FFN: any other sublayer would load them and never apply them.
+	if a.SubNorm && (a.Norm != NormRMS || a.NormPlacement != NormPre2 || a.NormPlacementLinear != nil || a.NonGatedMLP || a.MoE != nil || a.MLA != nil || a.Qwen35 != nil || a.Gemma4 != nil || a.AttnGate != GateNone) {
+		return fmt.Errorf("decoder(%s): SubNorm is implemented for pre-norm RMSNorm with the generic attention and a gated dense FFN only", a.Name)
+	}
 	if a.Gemma4 != nil {
 		return a.validateGemma4()
 	}

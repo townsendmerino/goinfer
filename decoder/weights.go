@@ -70,6 +70,9 @@ func loadWeights(dir string, o weightLoadOpts) (*darch.Weights, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := wbuild.CheckNamedQuant(cfg, o.named); err != nil {
+		return nil, err
+	}
 	arch, schema, err := resolveArchitecture(cfg) // selects + validates the family descriptor
 	if err != nil {
 		return nil, err
@@ -239,6 +242,7 @@ func buildWeightsFromSafetensors(cfg *Config, arch *darch.Architecture, s *archp
 // the row4 fallback skipped (skipRow4), the LoRA adapter to merge, and the load's abort channel.
 type weightLoadOpts struct {
 	quant                                         quantMode
+	named                                         string // Options.Quant as given: "f32" and "" are both quantNone
 	embedInt4, needCanonical, skipRow4, amd64Row4 bool
 	nativeExperts, nativeDense                    bool // Options.NativeExperts, Options.NativeDense
 	widenQ8_0                                     bool // wbuild.Hooks.WidenQ8_0

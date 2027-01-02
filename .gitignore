@@ -338,6 +338,8 @@ decoder/testdata/.spark2-5-code/
 decoder/testdata/spark2-5-tiny/*.py
 !decoder/testdata/spark2-5-tiny/model.safetensors
 !decoder/testdata/olmicro-tiny/model.safetensors
+# BitNet (bitnet) tiny fixture (53 KB, scripts/pin_bitnet.py tiny): weights and config.json tracked for CI T1 parity.
+!decoder/testdata/bitnet-tiny/model.safetensors
 
 # LFM3 (lfm3) tiny fixture: weights and config.json tracked for CI T1 parity.
 !decoder/testdata/lfm3-tiny/model.safetensors

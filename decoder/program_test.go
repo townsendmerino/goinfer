@@ -446,6 +446,7 @@ var programParamUnreached = map[string]string{
 	"ffn.MoE.PerExpertScale": "Gemma 4's router extra in MoEConfig: its MoE block (opGemma4MoE) reads the router from its weights, and no other MoE reads it",
 	"ffn.MoE.RouterPreNorm":  "Gemma 4's router extra in MoEConfig: its MoE block (opGemma4MoE) reads the router from its weights, and no other MoE reads it",
 	"head.Norm.Slot":         "the head has one norm weight; the slot names it and is not read",
+	"proj-qkv.SubNormEps":    "ProjParams serves both projection operations; the norm is on the output projection's input (proj-o.SubNormEps), and the builder leaves it 0 here",
 }
 
 // programParamNeeds names the fixture that alone reaches a pair. Where that fixture is absent (it is gitignored), the pair is

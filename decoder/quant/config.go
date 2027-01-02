@@ -38,7 +38,7 @@ type RowStreamReconstructor interface {
 // Config is the resolved quantization_config (or MLX top-level quantization) for
 // a pre-quantized safetensors checkpoint.
 type Config struct {
-	Method    string // "gptq" | "awq" | "fp8" | "nvfp4" | "mlx"
+	Method    string // "gptq" | "awq" | "fp8" | "nvfp4" | "mlx" | "bitnet"
 	Bits      int
 	GroupSize int
 	DescAct   bool   // gptq act-order
@@ -63,6 +63,8 @@ func (c *Config) Reconstructor() Reconstructor {
 		return NVFP4Reconstructor{}
 	case "mlx":
 		return MLXReconstructor{}
+	case "bitnet":
+		return bitnetReconstructor{}
 	case "awq":
 		return AWQReconstructor{}
 	default:
@@ -191,6 +193,10 @@ func ParseConfig(raw json.RawMessage) (*Config, error) {
 			QuantAlgo string `json:"quant_algo"`
 			GroupSize int    `json:"group_size"`
 		} `json:"quantized_layers"`
+		// BitNet: which linear class the weights were written for, and whether they are packed ("offline").
+		LinearClass      string `json:"linear_class"`
+		QuantizationMode string `json:"quantization_mode"`
+		UseRMSNorm       bool   `json:"use_rms_norm"`
 	}
 	if err := json.Unmarshal(raw, &obj); err != nil {
 		return nil, fmt.Errorf("quantization_config: %w", err)
@@ -208,6 +214,14 @@ func ParseConfig(raw json.RawMessage) (*Config, error) {
 				"(need a 2-element block, e.g. [128,128]); per-tensor/per-channel fp8 is a different layout", obj.WeightBlock)
 		}
 		return &Config{Method: "fp8", BlockR: obj.WeightBlock[0], BlockC: obj.WeightBlock[1], ScaleFmt: obj.ScaleFmt}, nil
+	}
+	if obj.QuantMethod == "bitnet" {
+		// The other class, bitlinear, divides by weight_scale where autobitlinear multiplies; online holds unpacked float weights.
+		if obj.LinearClass != "autobitlinear" || obj.QuantizationMode != "offline" || obj.UseRMSNorm {
+			return nil, fmt.Errorf("quantization_config(bitnet): linear_class %q, quantization_mode %q, use_rms_norm %t unsupported "+
+				"(have: autobitlinear, offline, false: packed ternary weights)", obj.LinearClass, obj.QuantizationMode, obj.UseRMSNorm)
+		}
+		return &Config{Method: "bitnet"}, nil
 	}
 	// NVIDIA ModelOpt / compressed-tensors NVFP4.
 	if obj.QuantMethod == "nvfp4" || obj.QuantMethod == "modelopt" {
@@ -282,7 +296,7 @@ func ParseConfig(raw json.RawMessage) (*Config, error) {
 		return &Config{Method: "mlx", Bits: bits, GroupSize: gs, Mode: mode}, nil
 	}
 	if obj.QuantMethod != "gptq" && obj.QuantMethod != "awq" {
-		return nil, fmt.Errorf("quantization_config: method %q unsupported (have: gptq, awq, fp8, nvfp4, mlx)", obj.QuantMethod)
+		return nil, fmt.Errorf("quantization_config: method %q unsupported (have: gptq, awq, fp8, nvfp4, mlx, bitnet)", obj.QuantMethod)
 	}
 	if obj.Bits != 4 {
 		return nil, fmt.Errorf("quantization_config(%s): %d-bit unsupported (have: 4-bit)", obj.QuantMethod, obj.Bits)

@@ -171,7 +171,7 @@ func (m *Engine) decomposeAttnHeads(prog *program.Program, tr *interp.StepTrace,
 			wDown[i] = wHat[i] * scaleL * resScale
 		}
 		wPreO := wDown
-		if len(lw.PostAttnNorm) == hidden {
+		if !a.SubNorm && len(lw.PostAttnNorm) == hidden { // a sub-norm is already in sub.Ctx, o_proj's input
 			z := make([]float32, hidden)
 			row := make([]float32, qDim)
 			for r := range hidden {

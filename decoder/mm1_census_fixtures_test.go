@@ -84,6 +84,7 @@ var censusFixtures = []string{
 	"selftestdata/qwen35vl-tiny",
 	"testdata/aion-instruct-tiny",
 	"testdata/arcee-tiny",
+	"testdata/bitnet-tiny",
 	"testdata/dots1-tiny",
 	"testdata/ernie4-5-tiny",
 	"testdata/exaone4-tiny",
