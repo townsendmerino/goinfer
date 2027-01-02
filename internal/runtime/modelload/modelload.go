@@ -529,10 +529,17 @@ func dirCanSidecar(src string, opts decoder.Options) bool {
 //   - int8int8 with per-32 activation scales anywhere else (WebGPU: no Q4_K kernel), which WebGPU's
 //     decode runner implements.
 //
+// A family whose weights have one precision (decoder.FixedWeightPrecision: BitNet) loads at it in place of any default; an
+// explicit quant is left for the loader to refuse.
+//
 // An explicit int8int8 gets per-32 too. An explicit int4/int4mix is honoured with a warning, because
 // per-32 does not clear int4's weight error. msg is "" when nothing applies.
 func activationSafeQuant(src, quant string, group int, explicitQuant, backend string) (string, int, string) {
-	why := decoder.ActivationQuantHazard(decoder.PeekModelType(src))
+	modelType := decoder.PeekModelType(src)
+	if why := decoder.FixedWeightPrecision(modelType); why != "" && explicitQuant == "" && quant != "" && quant != "f32" {
+		return "", group, fmt.Sprintf("note: loading at the checkpoint's own precision instead of the default %s: %s.", quant, why)
+	}
+	why := decoder.ActivationQuantHazard(modelType)
 	if why == "" || !decoder.QuantizesActivations(quant) || group == 32 && quant == "int8int8" || quant == "q4k" {
 		// q4k is per-32 throughout by construction (decoder.modelFromOptions stamps it).
 		return quant, group, ""

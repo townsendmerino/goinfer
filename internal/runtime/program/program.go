@@ -65,7 +65,11 @@ type NormParams struct {
 	Bias   bool // LayerNorm's bias; RMSNorm has none
 }
 
-type ProjParams struct{ Bias bool }
+type ProjParams struct {
+	Bias bool
+	// SubNormEps, when not 0, is the epsilon of an RMSNorm on an opProjO's input (LayerWeights.AttnSubNorm).
+	SubNormEps float64 `fp:"SubNormEps,omitzero"`
+}
 
 // QKNormForm is the QK-norm an opQKNorm computes.
 type QKNormForm uint8
@@ -138,6 +142,9 @@ type FFNParams struct {
 	Act          ActKind
 	MoE          MoEConfig // ffnMoE and ffnGptOss
 	Alpha, Limit float64   // ffnGptOss: the gate's sigmoid gain and the clamp bound
+	// SubNormEps, when not 0, is the epsilon of an RMSNorm on the gated product before DownProj (LayerWeights.FFNSubNorm);
+	// ffnGated only.
+	SubNormEps float64 `fp:"SubNormEps,omitzero"`
 }
 
 // ResidualParams are a residual operation's parameters: Two adds regA and regB, the parallel block's single residual; Scale, when not 0, multiplies what is added

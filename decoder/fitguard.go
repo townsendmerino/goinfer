@@ -550,10 +550,15 @@ func estimateSafetensorsWeightBytesWith(dir string, q quantMode, needCanonical b
 	// The token embedding and LM head are held at q.Embedding() (int8 under int4), not at q.
 	r.Embedding = quantBytesPerElemFor(q.Embedding(), needCanonical)
 	if cfg, cerr := loadConfig(os.DirFS(dir), "config.json"); cerr == nil {
-		if qc, qerr := wbuild.ParseCheckpointQuantConfig(cfg); qerr == nil && qc != nil && qc.Method == "mlx" {
-			r.MLXBits = qc.Bits
-		}
 		r.Kept = wbuild.Qwen4NgramKept(cfg)
+		if qc, qerr := wbuild.ParseCheckpointQuantConfig(cfg); qerr == nil && qc != nil {
+			switch qc.Method {
+			case "mlx":
+				r.MLXBits = qc.Bits
+			case "bitnet":
+				r.Kept = wbuild.BitNetKept(quantBytesPerElem(quantInt8I8))
+			}
+		}
 	}
 	return fit.SafetensorsWeightBytes(st.Names(), wbuild.TensorShapes(st), r)
 }

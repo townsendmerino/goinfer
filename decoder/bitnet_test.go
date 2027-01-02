@@ -1,0 +1,168 @@
+package decoder
+
+import (
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
+)
+
+const bitnetTiny = "testdata/bitnet-tiny"
+
+// TestBitNetTiny_textParity holds the CPU forward to transformers' BitNetForCausalLM on a random packed checkpoint
+// (scripts/pin_bitnet.py tiny): the unpacked ternary codes, the per-token int8 inputs, both sub-norms and the ReLU² gate.
+func TestBitNetTiny_textParity(t *testing.T) {
+	runTinyTextParity(t, "bitnet", bitnetTiny, "testdata/bitnet_tiny_text_golden.json")
+}
+
+// TestBitNetTiny_walkersAgree holds the batched prefill walker and the multi-sequence walker bit-identical to the per-token
+// one on BitNet: each applies the sub-norms and the ReLU² gate in its own code.
+func TestBitNetTiny_walkersAgree(t *testing.T) {
+	m, err := Load(bitnetTiny, Options{Backend: "cpu"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	ids := []int{1, 7, 13, 42, 99, 200, 5, 31}
+	e := m.cpuEngine()
+	if !e.CanBatchN(len(ids)) {
+		t.Fatal("bitnet does not take the batched prefill")
+	}
+	if err := m.cpuBatchModelEligible(); err != nil {
+		t.Fatalf("bitnet does not take the multi-sequence step: %v", err)
+	}
+	got, err := m.forwardN(t.Context(), ids, m.NewCache(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok := m.NewCache(0)
+	for p, id := range ids {
+		want, err := m.forward(id, tok)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(got[p], want) {
+			t.Fatalf("batched prefill: position %d differs from the per-token walker", p)
+		}
+	}
+
+	seqs := [][]int{ids, {3, 8, 21, 77, 140, 6, 250, 12}}
+	batch, alone := []*KVCache{m.NewCache(0), m.NewCache(0)}, []*KVCache{m.NewCache(0), m.NewCache(0)}
+	for p := range ids {
+		logits, err := m.decodeMultiStep([]int{seqs[0][p], seqs[1][p]}, batch)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for s := range seqs {
+			one, err := m.forward(seqs[s][p], alone[s])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(logits[s], one) {
+				t.Fatalf("multi-sequence step: sequence %d position %d differs from the sequence alone", s, p)
+			}
+		}
+	}
+}
+
+// TestBitNet_refusals: a load that would not be the model is an error that says so, never a wrong model.
+func TestBitNet_refusals(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(bitnetTiny, "config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	weights, err := filepath.Abs(filepath.Join(bitnetTiny, "model.safetensors"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := func(edit func(cfg, quant map[string]any)) string {
+		var cfg map[string]any
+		if err := json.Unmarshal(raw, &cfg); err != nil {
+			t.Fatal(err)
+		}
+		edit(cfg, cfg["quantization_config"].(map[string]any))
+		dir := t.TempDir()
+		out, err := json.Marshal(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "config.json"), out, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(weights, filepath.Join(dir, "model.safetensors")); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	for _, q := range []string{"int8int8", "int8", "int4", "bf16", "f16"} {
+		if m, err := Load(bitnetTiny, Options{Backend: "cpu", Quant: q}); err == nil {
+			m.Close()
+			t.Errorf("--quant %s loaded; the weights have one precision", q)
+		} else if !strings.Contains(err.Error(), "leave the weight quant unset") {
+			t.Errorf("--quant %s: %v", q, err)
+		}
+	}
+	for _, tc := range []struct {
+		name, want string
+		edit       func(cfg, quant map[string]any)
+	}{
+		{"bitlinear divides by the scale", "linear_class", func(_, q map[string]any) { q["linear_class"] = "bitlinear" }},
+		{"online weights are not packed", "quantization_mode", func(_, q map[string]any) { q["quantization_mode"] = "online" }},
+		{"an input norm in the linear", "use_rms_norm", func(_, q map[string]any) { q["use_rms_norm"] = true }},
+		{"no packed weights declared", "quant_method bitnet", func(c, _ map[string]any) { delete(c, "quantization_config") }},
+		{"packed weights under another type", "model_type bitnet only", func(c, _ map[string]any) { c["model_type"], c["hidden_act"] = "llama", "silu" }},
+		{"another activation", "hidden_act", func(c, _ map[string]any) { c["hidden_act"] = "silu" }},
+	} {
+		if m, err := Load(edited(tc.edit), Options{Backend: "cpu"}); err == nil {
+			m.Close()
+			t.Errorf("%s: loaded", tc.name)
+		} else if !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: %v, want it to name %q", tc.name, err, tc.want)
+		}
+	}
+}
+
+// TestBitNet_noGIW: the .giw format has no field for the sub-norms, so the writer refuses the family and a directory load
+// never tries to build a sidecar for it.
+func TestBitNet_noGIW(t *testing.T) {
+	m, err := Load(bitnetTiny, Options{Backend: "cpu"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	if giwcodec.CanSerialize(m.w.Arch) == nil {
+		t.Error("CanSerialize accepts bitnet")
+	}
+	if _, err := SerializeWeights(m.w, "bitnet"); err == nil {
+		t.Error("SerializeWeights wrote a bundle without the sub-norms")
+	}
+	if DirSidecarApplies(bitnetTiny, Options{}) {
+		t.Error("DirSidecarApplies sends a bitnet directory to a sidecar build")
+	}
+	if !DirSidecarApplies("testdata/arcee-tiny", Options{}) {
+		t.Error("DirSidecarApplies no longer sends an ordinary directory to its sidecar")
+	}
+}
+
+// TestBitNet_priceMatchesLoad: the fit guard prices the packed projections at four weights a byte on disk and one byte each
+// resident, so its estimate is what the load holds.
+func TestBitNet_priceMatchesLoad(t *testing.T) {
+	m, err := Load(bitnetTiny, Options{Backend: "cpu"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	est, got := estimateSafetensorsWeightBytes(bitnetTiny, quantNone), m.ResidentWeightBytes()
+	if math.Abs(float64(est-got)) > 0.02*float64(got) {
+		t.Errorf("estimate %d bytes, the load holds %d", est, got)
+	}
+	// 2 layers of q, o [64,64], k, v [32,64], gate, up [96,64] and down [64,96], and the [256,64] embedding.
+	if want := int64(2*(2*64*64+2*32*64+3*96*64) + 256*64); estimateSafetensorsParams(bitnetTiny) < want || estimateSafetensorsParams(bitnetTiny) > want+want/20 {
+		t.Errorf("parameter count %d, want about %d", estimateSafetensorsParams(bitnetTiny), want)
+	}
+}

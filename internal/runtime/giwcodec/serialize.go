@@ -129,14 +129,15 @@ type SerializeError struct{ Reason string }
 func (e *SerializeError) Error() string { return "decoder: serialized weights: " + e.Reason }
 
 // CanSerialize reports why a model's per-layer state cannot round-trip through the .giw format, or nil if it can. It
-// returns nil for every registered family today. Refusing a family up front beats emitting a CRC-valid bundle that
+// refuses an architecture with sub-norms (BitNet), which the format has no field for. Refusing a family up front beats emitting a CRC-valid bundle that
 // nil-derefs at the first forward.
 func CanSerialize(a *darch.Architecture) *SerializeError {
-	// Empty on purpose: every registered family is representable. A hand-maintained blocklist drifted silently (a family could
-	// ride it while the writer dropped state, so bundles loaded clean and generated wrong text); the guard against drift is
-	// TestSerializeCensus_noSilentFieldDrop, which asks the struct whether a round-trip lost anything. Keep the function: a
-	// future family may genuinely be unrepresentable (a new per-layer state with no field here), and refusing is the correct
-	// answer for it.
+	// Keyed on the state the format cannot hold, never on a family list: a hand-maintained blocklist drifted silently (a family
+	// could ride it while the writer dropped state, so bundles loaded clean and generated wrong text). The guard against drift is
+	// TestSerializeCensus_noSilentFieldDrop, which asks the struct whether a round-trip lost anything.
+	if a.SubNorm {
+		return &SerializeError{Reason: a.Name + " has norms inside its sublayers (attn_sub_norm, ffn_sub_norm), which the .giw format does not hold; load the safetensors directory itself"}
+	}
 	return nil
 }
 

@@ -24,6 +24,15 @@ func ActivationQuantHazard(modelType string) string {
 	return ""
 }
 
+// FixedWeightPrecision names why a family's checkpoint loads at its own precision only, or "". The loader refuses any weight
+// quant for it, so a caller whose quant is a default rather than a request passes none.
+func FixedWeightPrecision(modelType string) string {
+	if modelType == "bitnet" {
+		return "BitNet's weights are ternary with int8 inputs and have no other precision"
+	}
+	return ""
+}
+
 // QuantizesActivations reports whether a --quant runs its projections with int8 activations.
 // "int8" (weight-only) and f32 keep activations in f32 on the CPU.
 func QuantizesActivations(quant string) bool {

@@ -645,6 +645,14 @@
       "note": "zen-E/NSA-1B (LlamaNSAForCausalLM, native sparse attention), ~2.8 GB bf16. The prompt ids are read from the golden."
     },
     {
+      "env": "GOINFER_BITNET_2B",
+      "kind": "dir",
+      "members": ["config.json", "model.safetensors"],
+      "candidates": ["$MODELS/bitnet-b1.58-2B-4T"],
+      "used_by": ["TestBitNetReal_gate"],
+      "note": "microsoft/bitnet-b1.58-2B-4T (BitNetForCausalLM, packed ternary weights), ~1.2 GB. Not the -bf16 repo, which holds the unpacked masters and is refused. The prompt ids are read from the golden."
+    },
+    {
       "env": "GOINFER_HELIUM_2B",
       "kind": "dir",
       "members": ["config.json", "tokenizer.json"],

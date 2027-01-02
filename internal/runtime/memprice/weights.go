@@ -120,7 +120,7 @@ func DenseVectorBytes(w *darch.Weights) int64 {
 			}
 		}
 		n += F32SliceBytes(l.QBias, l.KBias, l.VBias, l.OBias, l.QNorm, l.KNorm, l.PreAttnNorm, l.PreAttnNormBias, l.PostAttnNorm,
-			l.UpBias, l.DownBias, l.PreMLPNorm, l.PreMLPNormBias, l.PostMLPNorm, l.RouterBias, l.AttnSinks, l.PostPLENorm,
+			l.UpBias, l.DownBias, l.PreMLPNorm, l.PreMLPNormBias, l.PostMLPNorm, l.AttnSubNorm, l.FFNSubNorm, l.RouterBias, l.AttnSinks, l.PostPLENorm,
 			l.SharedExpert.GateBias, l.SharedExpert.UpBias, l.SharedExpert.DownBias)
 		if q := l.QAttn; q != nil {
 			n += F32SliceBytes(q.QNorm, q.KNorm)

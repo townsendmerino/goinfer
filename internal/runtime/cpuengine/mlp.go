@@ -326,6 +326,14 @@ func parallelRows(rows, width int, fn func(lo, hi int)) {
 // expression bit for bit, four elements at a time on arm64.
 func Swiglu(gate, up []float32) { elem.SwiGLUAcc64(gate, up[:len(gate)]) }
 
+// reglu2 is the ReLU²-gated unit, gate[i] = relu(gate[i])² * up[i], in place over gate (BitNet).
+func reglu2(gate, up []float32) {
+	up = up[:len(gate)]
+	for i, g := range gate {
+		gate[i] = normact.ReLU2(g) * up[i]
+	}
+}
+
 func geglu(gate, up []float32) {
 	n := len(gate)
 	if n == 0 {
@@ -533,10 +541,12 @@ func nonGatedMLPWith(h, out []float32, lw *darch.LayerWeights, act darch.ActKind
 //	mid  = act(gate) ⊙ up        // [IntermediateDim]
 //	out  = DownProj·mid          // [HiddenDim]
 func GatedMLPAct(h, out []float32, lw *darch.LayerWeights, act darch.ActKind, be Backend, scr *DecodeScratch, lora *LoRALayerDelta) error {
-	return gatedMLPActTrace(h, out, lw, act, be, scr, lora, nil, 0)
+	return gatedMLPActTrace(h, out, lw, act, 0, be, scr, lora, nil, 0)
 }
 
-func gatedMLPActTrace(h, out []float32, lw *darch.LayerWeights, act darch.ActKind, be Backend, scr *DecodeScratch, lora *LoRALayerDelta, cache *Cache, layer int) error {
+// gatedMLPActTrace is GatedMLPAct with the interpretability capture, and with BitNet's norm on mid before DownProj when
+// subNormEps is not 0. The capture and the neuron clamps see mid before that norm.
+func gatedMLPActTrace(h, out []float32, lw *darch.LayerWeights, act darch.ActKind, subNormEps float64, be Backend, scr *DecodeScratch, lora *LoRALayerDelta, cache *Cache, layer int) error {
 	gate, up := scr.gate, scr.up // [inter] scratch; Matmul fully overwrites each
 	fusedAct := false            // set when the fused path already applied the activation
 	// The fused kernel is the CPU W4A8 one: it runs only where gate and up would take that kernel anyway (CPUW4A8), so a backend
@@ -622,6 +632,9 @@ func gatedMLPActTrace(h, out []float32, lw *darch.LayerWeights, act darch.ActKin
 			cache.applyNeuronClamps(layer, interp.ExpertDense, gate[:n])
 			cache.recordNeurons(layer, interp.ExpertDense, gate[:n])
 		}
+		if subNormEps != 0 {
+			normact.RMS(gate, lw.FFNSubNorm, 1, lw.GateProj.Rows(), subNormEps, false)
+		}
 		MatmulInto(scr.WS, be, &lw.DownProj, gate, out, 1)
 		return nil
 	}
@@ -654,8 +667,10 @@ func gatedMLPActTrace(h, out []float32, lw *darch.LayerWeights, act darch.ActKin
 				gegluExact(gate[lo:hi], up[lo:hi])
 			})
 		}
+	case darch.ActReLU2:
+		reglu2(gate, up)
 	default:
-		return fmt.Errorf("decoder: unsupported activation %d (have GeGLU/SwiGLU/exact-GELU-GLU)", act)
+		return fmt.Errorf("decoder: unsupported activation %d (have GeGLU/SwiGLU/exact-GELU-GLU/ReLU²-GLU)", act)
 	}
 	if activeHooks().DecodeTiming {
 		activeHooks().DecodeTimingStats.add(func() *int64 {
@@ -669,6 +684,9 @@ func gatedMLPActTrace(h, out []float32, lw *darch.LayerWeights, act darch.ActKin
 		n := lw.GateProj.Rows()
 		cache.applyNeuronClamps(layer, interp.ExpertDense, gate[:n])
 		cache.recordNeurons(layer, interp.ExpertDense, gate[:n])
+	}
+	if subNormEps != 0 {
+		normact.RMS(gate, lw.FFNSubNorm, 1, lw.GateProj.Rows(), subNormEps, false)
 	}
 	MatmulInto(scr.WS, be, &lw.DownProj, gate, out, 1) // [1,hidden] = mid · DownProjᵀ (gate now holds the activated mid)
 	if lora != nil {

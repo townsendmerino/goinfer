@@ -188,6 +188,9 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
 				}
 			case opProjO:
 				out := reg(o.Out)
+				if eps := o.Proj.SubNormEps; eps != 0 {
+					normact.RMS(ctx, lw.AttnSubNorm, K, qDim, eps, false)
+				}
 				MatmulWS(be, ws, &lw.OProj, ctx, out, K)
 				if o.Proj.Bias {
 					parallelRows(K, hidden, func(lo, hi int) {
@@ -403,6 +406,9 @@ func (m *Engine) ffnBatch(p *ffnParams, x, out []float32, outReg opReg, lw *darc
 	if err := activateRows(p.Act, gate, up); err != nil {
 		return err
 	}
+	if p.SubNormEps != 0 {
+		normact.RMS(gate, lw.FFNSubNorm, K, lw.GateProj.Rows(), p.SubNormEps, false)
+	}
 	MatmulWS(be, ws, &lw.DownProj, gate, out, K)
 	return nil
 }
@@ -438,6 +444,8 @@ func activateRows(act darch.ActKind, gate, up []float32) error {
 				}
 			})
 		}
+	case darch.ActReLU2:
+		reglu2(gate, up)
 	default:
 		return ErrNotImplemented
 	}
@@ -585,6 +593,9 @@ func (m *Engine) WalkMulti(prog *layerProgram, h []float32, caches []*Cache) ([]
 				}
 			case opProjO:
 				out := reg(o.Out)
+				if eps := o.Proj.SubNormEps; eps != 0 {
+					normact.RMS(ctx, lw.AttnSubNorm, B, qDim, eps, false)
+				}
 				Matmul(be, &lw.OProj, ctx, out, B)
 				if o.Proj.Bias {
 					for b := range B {
@@ -613,6 +624,9 @@ func (m *Engine) WalkMulti(prog *layerProgram, h []float32, caches []*Cache) ([]
 				}
 				if err := activateRows(o.FFN.Act, gate, up); err != nil {
 					return nil, err
+				}
+				if eps := o.FFN.SubNormEps; eps != 0 {
+					normact.RMS(gate, lw.FFNSubNorm, B, lw.GateProj.Rows(), eps, false)
 				}
 				Matmul(be, &lw.DownProj, gate, out, B)
 			case opResidual:
