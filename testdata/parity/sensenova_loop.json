@@ -11,7 +11,7 @@
     "internal/runtime/cpuengine/sensenova_mhc.go",
     "internal/runtime/families/arch_sensenova_loop.go"
   ],
-  "deps_hash": "sha256:d32d6ae1ea9c059ee91a6859b4772e5a276843f57523b53942b0304b2259a15f",
+  "deps_hash": "sha256:d3359c6764dcf0eca9719a78f1786cc08972ef6ae77f735f4a2c2df2a9d0c083",
   "status": "validated",
   "validated_at": "HEAD",
   "date": "2026-12-21",

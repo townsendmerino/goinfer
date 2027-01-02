@@ -12,7 +12,7 @@
     "internal/runtime/families/arch_modern_dense_wave4.go",
     "internal/runtime/wbuild/bitnet.go"
   ],
-  "deps_hash": "sha256:4a4567336f613457d0af23dc5509fa1ef53ad78957c264da7e7e09e76591de6e",
+  "deps_hash": "sha256:7eb3968e2e5dcdcf56cb2b810866d825715108caa25abde898aa1aa5590bb96d",
   "status": "validated",
   "validated_at": "b9a01d21a",
   "date": "2027-01-01",
