@@ -223,7 +223,9 @@ graded. The void session is kept in `results-cuda-2027-01-01/moe-fit-void1`. Not
 ## x86 CPU
 
 Not run. The registered check read a 3,900-token prompt with llama.cpp at its default threads. Over 77 samples with 16 or more processors busy the clock's median was 800 MHz and its
-lowest 569, under the registered 2.0 GHz floor. The maintainer decides what happens next.
+lowest 569, under the registered 2.0 GHz floor.
+
+**2027-01-01:** the maintainer decided to keep the 2026-12-19 x86 rows until the clock fault is fixed.
 
 ## Files
 

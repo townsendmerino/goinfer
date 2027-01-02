@@ -142,3 +142,4 @@ held 40 slots a layer on the 26B and 52 on the 35B (54 in December).
 - **Ran 17:08 to 17:36 PST.** The first `moe-fit` session was VOID: goinfer's server swapped 122.1 MiB. The part was run again at 17:36 to 17:39 under the same rules, and only
   that run is graded. The re-run was decided on the void alone.
 - Nothing else was void, no kernel error was logged, and no rule changed. Results: [`README.md`](README.md).
+- **Maintainer's decision, 2027-01-01:** the 2026-12-19 x86 rows stay until the clock fault is fixed. `x86` is not run under this registration until then.
