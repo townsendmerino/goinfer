@@ -41,6 +41,13 @@ const fitUsage = `%[1]s fit <path> — show how this checkpoint would be placed 
                                  is not on disk yet is refused with the pull command that fetches it
   fit <file.gguf|dir> -ctx 32768 report at a specific context (refused if it doesn't fit, not
                                   silently shrunk — pass a smaller -ctx to see what DOES fit)
+  fit <file.gguf|dir> -json      write one live report as a single JSON line (incompatible with -measure).
+                                 checkpoint.path is the resolved path and checkpoint.model_type is the
+                                 model family (empty if unknown). host.available_bytes is available RAM
+                                 before loading (0 if unknown). backends contains one object per compiled
+                                 backend, with backend, placement, ctx (planned positions, 0 if none),
+                                 and reason. placement is resident, expert-cached, weight-paged, decline,
+                                 skipped (no memory probe), or error (load failed).
   fit <file.gguf|dir> -quant int8int8
   fit <file.gguf> -direct-load   price the cpu line as the load -direct-load makes (the weights built in
                                  the heap) instead of the default load through a sidecar .giw
@@ -100,7 +107,7 @@ func parseFitOptions(args []string) (fitOptions, int, bool) {
 	backend := fs.String("backend", "", "with -profile: the backend the load will use (cpu, cuda, metal, webgpu); what Load prices depends on it and on the backends linked into this binary")
 	moeCache := fs.Bool("moe-cache-experts", false, "with -profile: the load builds a CUDA expert cache")
 	stream := fs.Bool("stream-weights", false, "with -profile: the load streams its weights")
-	asJSON := fs.Bool("json", false, "with -profile: print the answer as one line of JSON")
+	asJSON := fs.Bool("json", false, "print the live report or recorded profile verdict as one line of JSON")
 	directLoad := fs.Bool("direct-load", false, "price the cpu line (and -profile on the cpu backend) as the load -direct-load makes, the weights built in the heap, instead of the default load through a sidecar .giw")
 	measure := fs.Bool("measure", false, "self-measure decode rate on the best admitted backend — a real load + short decode, not free")
 
@@ -124,6 +131,10 @@ func parseFitOptions(args []string) (fitOptions, int, bool) {
 		path: operands[0], ctx: *ctx, quant: *quant, slots: *slots,
 		profile: *profile, backend: *backend, moeCache: *moeCache, stream: *stream,
 		asJSON: *asJSON, directLoad: *directLoad, measure: *measure,
+	}
+	if fo.profile == "" && fo.measure && fo.asJSON {
+		fmt.Fprintf(os.Stderr, "%s: live fit cannot combine -measure and -json\n", self())
+		return fitOptions{}, 2, true
 	}
 	kvSet := false
 	fs.Visit(func(f *flag.Flag) {
@@ -208,17 +219,9 @@ func Run(args []string) int {
 
 	// Each backend is planned on what a load on it opens (sourceFor). Every probe is read before any load, which on unified
 	// memory takes from what the GPU probe reports too.
-	type line struct {
-		backend string
-		free    int64
-		known   bool
-		src     fitSource
-		plan    fit.Plan
-		loadErr error
-	}
-	var lines []line
+	var lines []fitLine
 	for _, backend := range decoder.CompiledBackends() {
-		l := line{backend: backend}
+		l := fitLine{backend: backend}
 		if l.free, l.known = freeBytesFor(backend, hostFreeBeforeLoad); l.known {
 			src, err := sourceFor(fo.path, fo.quant, fo.explicitQuant, backend, residentCtx, fo.directLoad)
 			if err != nil {
@@ -261,6 +264,9 @@ func Run(args []string) int {
 		}
 	}
 
+	if fo.asJSON {
+		return writeLiveJSON(fo.path, hostFreeBeforeLoad, lines)
+	}
 	fmt.Printf("%s, ctx=%d%s\n\n", fo.path, fo.ctx, ctxNote(fo.ctxPinned))
 	printed := map[string]bool{}
 	failed := false
@@ -304,6 +310,15 @@ func Run(args []string) int {
 		return 1
 	}
 	return 0
+}
+
+type fitLine struct {
+	backend string
+	free    int64
+	known   bool
+	src     fitSource
+	plan    fit.Plan
+	loadErr error
 }
 
 // fitSource is what `fit` opens to plan one backend, and at which quant.

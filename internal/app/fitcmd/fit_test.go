@@ -2,6 +2,7 @@ package fitcmd
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -106,6 +107,94 @@ func TestRun_helpSaysWhatAnUnsetCtxPlans(t *testing.T) {
 func TestRun_missingCheckpointFails(t *testing.T) {
 	if code := Run([]string{"/no/such/checkpoint/dir"}); code != 1 {
 		t.Errorf("Run(missing path) = %d, want 1 (load error)", code)
+	}
+}
+
+func TestRun_liveJSON(t *testing.T) {
+	const path = "../../../testdata/llama-tiny"
+	var code int
+	out := captureStdout(t, func() { code = Run([]string{path, "-json", "-ctx", "64"}) })
+	if code != 0 {
+		t.Fatalf("fit -json exited %d: %s", code, out)
+	}
+	var report struct {
+		Checkpoint struct {
+			Path      string `json:"path"`
+			ModelType string `json:"model_type"`
+		} `json:"checkpoint"`
+		Host struct {
+			AvailableBytes *int64 `json:"available_bytes"`
+		} `json:"host"`
+		Backends []struct {
+			Backend   string `json:"backend"`
+			Placement string `json:"placement"`
+			Ctx       int    `json:"ctx"`
+			Reason    string `json:"reason"`
+		} `json:"backends"`
+	}
+	if err := json.Unmarshal([]byte(out), &report); err != nil {
+		t.Fatalf("decode live fit stdout: %v\n%s", err, out)
+	}
+	if strings.ContainsAny(strings.TrimSuffix(out, "\n"), "\r\n") {
+		t.Errorf("want a single JSON line, got %q", out)
+	}
+	if report.Checkpoint.Path != path || report.Checkpoint.ModelType != "llama" {
+		t.Errorf("checkpoint = %+v, want %s (llama)", report.Checkpoint, path)
+	}
+	avail := report.Host.AvailableBytes
+	if avail == nil || *avail < 0 || (*avail == 0 && decoder.HostRAMAvailableBytes() > 0) {
+		t.Fatalf("invalid host available_bytes in %s", out)
+	}
+	seen := make(map[string]bool)
+	for _, row := range report.Backends {
+		if seen[row.Backend] {
+			t.Errorf("duplicate backend %q", row.Backend)
+		}
+		seen[row.Backend] = true
+		if row.Reason == "" {
+			t.Errorf("missing fit or skip reason for %q", row.Backend)
+		}
+		if row.Backend == "cpu" && *avail > 0 && (row.Placement != "resident" || row.Ctx != 64) {
+			t.Errorf("cpu plan = %+v, want resident at pinned context 64", row)
+		}
+	}
+	compiled := decoder.CompiledBackends()
+	if len(seen) != len(compiled) {
+		t.Errorf("reported backends %v, want %v", seen, compiled)
+	}
+	for _, backend := range compiled {
+		if !seen[backend] {
+			t.Errorf("missing compiled backend %q", backend)
+		}
+	}
+}
+
+func TestRun_liveJSONRejectsMeasure(t *testing.T) {
+	var code int
+	var stderr string
+	stdout := captureStdout(t, func() {
+		stderr = captureStderr(t, func() {
+			code = Run([]string{"../../../testdata/llama-tiny", "-measure", "-json"})
+		})
+	})
+	if code != 2 || stdout != "" || !strings.Contains(stderr, "-measure") || !strings.Contains(stderr, "-json") {
+		t.Fatalf("fit -measure -json: exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+}
+
+func TestRun_liveDefaultText(t *testing.T) {
+	const path = "../../../testdata/llama-tiny"
+	var code int
+	out := captureStdout(t, func() { code = Run([]string{path}) })
+	if code != 0 {
+		t.Fatalf("fit exited %d: %s", code, out)
+	}
+	header := fmt.Sprintf("%s, ctx=%d (fit's default, not the model's window; -ctx N plans another)\n\n", path, defaultCtx)
+	if !strings.HasPrefix(out, header) {
+		t.Errorf("want default fit header %q, got %q", header, out)
+	}
+	if !strings.Contains(out, "\ncpu     RESIDENT @ ") && !strings.Contains(out, "\ncpu     no memory probe available (driver/device not found) — skipped\n") {
+		t.Errorf("missing default cpu report line:\n%s", out)
 	}
 }
 
