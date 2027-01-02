@@ -337,8 +337,8 @@ func TestPrefillLaunch_sequencesHoldTheGolden(t *testing.T) {
 	if built < 40 || steps < 10 {
 		t.Errorf("%d resident builds, %d with a step: a gate that barely runs covers little", built, steps)
 	}
-	// newLaunchTrace names a pipeline by its cudaResident field (a Pipeline, or an array of them, in the struct or one it
-	// embeds). Any other launch is recorded by an ordinal, which a different kernel in the same place would also get.
+	// newLaunchTrace names a pipeline by its cudaResident field (a Pipeline, or an array of them, in the struct, one it
+	// embeds, or ink). Any other launch is recorded by an ordinal, which a different kernel in the same place would also get.
 	if unnamed > 0 {
 		t.Errorf("%d call(s) launch a pipeline that is no Pipeline field of cudaResident, so the golden cannot name it; first: %s", unnamed, firstUnnamed)
 	}
@@ -505,7 +505,7 @@ func prefillLaunchCalls(t *testing.T, mc *decoder.Model, rf *cudaResident, step 
 }
 
 // launchTrace records the device work one prefill call issues, as text a refactor can be held to: every kernel launch (its
-// pipeline's field name on cudaResident, its geometry, every argument), every copy and every allocation and free, in issue order.
+// pipeline's field name on cudaResident (Inkling 2's as ink.name), its geometry, every argument), every copy and every allocation and free, in issue order.
 //
 // A device address is not stable from run to run, so an argument names it by what it points into: "aN+off" for byte off of the
 // N-th allocation made during the trace, "pN+off" for an address in the N-th buffer that existed before the trace started (one
@@ -563,6 +563,13 @@ func newLaunchTrace(r *cudaResident) *launchTrace {
 		}
 	}
 	fields(v)
+	// Inkling 2's pipelines sit behind a pointer, so they are named under it.
+	if r.ink != nil {
+		ink := reflect.ValueOf(r.ink).Elem()
+		for i := range ink.NumField() {
+			walk("ink."+ink.Type().Field(i).Name, ink.Field(i))
+		}
+	}
 	return t
 }
 

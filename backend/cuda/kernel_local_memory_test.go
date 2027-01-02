@@ -215,6 +215,7 @@ func TestKernelLocalMemoryCensus(t *testing.T) {
 		"mla_q_rope":               32, // mla.ptx (FeatMLA)
 		"mla_latent_store":         32, // mla.ptx (FeatMLA)
 		"mamba_conv":               32, // mamba.ptx (Mamba-2 conv); the same 1.2 MiB at full occupancy as the 32 B rope kernels above
+		"ink2_conv_win_update":     32, // inkling2.ptx: a float[8] shift buffer
 		// deltanet.ptx, the batched Gated-DeltaNet prefill: the
 		// scan holds its 128-float state row in registers across the rows and spills 24 floats of it at 255
 		// registers (launch_bounds(128, 1) gives the same 96 B). That is 3.8 MiB at full occupancy, accepted
