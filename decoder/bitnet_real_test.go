@@ -59,7 +59,7 @@ func TestBitNetReal_gate(t *testing.T) {
 		}
 		if p == 0 {
 			for i, v := range got {
-				if d := math.Abs(float64(v - g.SampleLogits[0][i])); d > 1e-3 {
+				if d := math.Abs(float64(v - g.SampleLogits[0][i])); !(d <= 1e-3) { // not d > 1e-3: a NaN must fail
 					t.Fatalf("position 0: logit %d is %v, reference %v", g.SampleIDs[i], v, g.SampleLogits[0][i])
 				}
 			}
@@ -76,7 +76,7 @@ func TestBitNetReal_gate(t *testing.T) {
 	}
 	mean := sumCos / float64(len(logits))
 	t.Logf("teacher-forced: %d/%d argmax, cosine min %.6f mean %.6f over %d ids a position", agree, len(logits), minCos, mean, len(g.SampleIDs))
-	if minCos < 0.99 || mean < 0.999 {
+	if !(minCos >= 0.99 && mean >= 0.999) { // a NaN must fail
 		t.Errorf("cosine min %.6f mean %.6f, want at least 0.99 and 0.999", minCos, mean)
 	}
 
@@ -88,11 +88,13 @@ func TestBitNetReal_gate(t *testing.T) {
 		}
 	}
 	var out []int
-	for range g.ContinuationIDs {
-		out = append(out, argmaxF32(last))
-		if last, err = m.forward(out[len(out)-1], c); err != nil {
-			t.Fatal(err)
+	for i := range g.ContinuationIDs {
+		if i > 0 {
+			if last, err = m.forward(out[i-1], c); err != nil {
+				t.Fatal(err)
+			}
 		}
+		out = append(out, argmaxF32(last))
 	}
 	if !slices.Equal(out, g.ContinuationIDs) {
 		t.Errorf("greedy continuation %v, reference %v", out, g.ContinuationIDs)

@@ -349,7 +349,7 @@
     "rope_style": "full",
     "norm": "RMSNorm, pre-norm",
     "activation": "ReLU² (gated)",
-    "tied_lm_head": false,
+    "tied_lm_head": true,
     "loaders": "safetensors",
     "modality": "text",
     "gpu_residency_eligible": false,

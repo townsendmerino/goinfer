@@ -179,7 +179,7 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Aion 1.0 Instruct | `aion_instruct` | dense | interleave | yes | full | RMSNorm, pre-norm | SwiGLU | yes | safetensors | text | yes | full-oracle 100.0%/1.00000 |
 | Arcee AFM | `arcee` | dense | none | no | full | RMSNorm, pre-norm | ReLU² (non-gated) | no | safetensors, GGUF | text | yes | full-oracle 100.0%/0.99915 |
-| BitNet b1.58 | `bitnet` | dense | none | no | full | RMSNorm, pre-norm | ReLU² (gated) | no | safetensors | text | no | full-oracle 100.0%/0.99381 |
+| BitNet b1.58 | `bitnet` | dense | none | no | full | RMSNorm, pre-norm | ReLU² (gated) | yes | safetensors | text | no | full-oracle 100.0%/0.99381 |
 | Command-R | `cohere` | dense | none | no | full | LayerNorm, parallel | SwiGLU | yes | safetensors | text | yes | full-oracle 100.0%/1.00000 |
 | Command-R7B | `cohere2` | dense | interleave | no | full | LayerNorm, parallel | SwiGLU | yes | safetensors | text | yes | full-oracle 100.0%/1.00000 |
 | ERNIE 4.5 | `ernie4_5` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |

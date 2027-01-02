@@ -27,6 +27,8 @@ func TestActivationSafeQuant(t *testing.T) {
 		{bitnet, "int4", "", "", 0, "note: loading at the checkpoint's own precision instead of the default int4"},
 		{bitnet, "int4", "int4", "int4", 0, ""}, // the loader refuses it
 		{bitnet, "", "", "", 0, ""},
+		{bitnet, "f32", "", "", 0, "note: loading at the checkpoint's own precision instead of the default f32"},
+		{bitnet, "f32", "f32", "f32", 0, ""}, // the loader refuses it
 		{"../../../testdata/nonexistent-model-dir", "int4", "", "int4", 0, ""},
 	} {
 		q, g, msg := activationSafeQuant(c.src, c.quant, 0, c.explicit, "cpu")

@@ -60,15 +60,18 @@ func loadWeights(dir string, o weightLoadOpts) (*darch.Weights, error) {
 	if strings.HasSuffix(dir, ".gguf") {
 		return loadGGUFWeights(dir, quant, embedInt4, needCanonical, skipRow4, o.nativeExperts, o.nativeDense, o.widenQ8_0, o.amd64Row4, abort, o.seams) // quantized llama.cpp checkpoint; LoRA guarded in Load
 	}
+	cfg, err := loadConfig(os.DirFS(dir), "config.json")
+	if err != nil {
+		return nil, err
+	}
+	if err := wbuild.CheckNamedQuant(cfg, o.named); err != nil {
+		return nil, err
+	}
 	if quant == quantInt4Mix {
 		return nil, fmt.Errorf("decoder: int4mix is GGUF-only (got safetensors %s)", dir)
 	}
 	if quant == quantQ4K {
 		return nil, fmt.Errorf("decoder: q4k keeps a GGUF's Q4_K tensors as they are, so it is GGUF-only (got safetensors %s)", dir)
-	}
-	cfg, err := loadConfig(os.DirFS(dir), "config.json")
-	if err != nil {
-		return nil, err
 	}
 	arch, schema, err := resolveArchitecture(cfg) // selects + validates the family descriptor
 	if err != nil {
@@ -239,6 +242,7 @@ func buildWeightsFromSafetensors(cfg *Config, arch *darch.Architecture, s *archp
 // the row4 fallback skipped (skipRow4), the LoRA adapter to merge, and the load's abort channel.
 type weightLoadOpts struct {
 	quant                                         quantMode
+	named                                         string // Options.Quant as given: "f32" and "" are both quantNone
 	embedInt4, needCanonical, skipRow4, amd64Row4 bool
 	nativeExperts, nativeDense                    bool // Options.NativeExperts, Options.NativeDense
 	widenQ8_0                                     bool // wbuild.Hooks.WidenQ8_0

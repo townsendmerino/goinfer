@@ -12,6 +12,20 @@ import (
 	"github.com/townsendmerino/goinfer/decoder/quant"
 )
 
+// errOnePrecision refuses a weight quant for a BitNet checkpoint.
+func errOnePrecision() error {
+	return fmt.Errorf("decoder(bitnet): the weights are ternary with int8 inputs and have no other precision: leave the weight quant unset")
+}
+
+// CheckNamedQuant refuses a weight quant named for a BitNet checkpoint, "f32" included: that name resolves to the same mode as
+// none at all, and would run int8 inputs under it. name is Options.Quant, "" when the caller set none.
+func CheckNamedQuant(cfg *config.Config, name string) error {
+	if cfg.ModelType == "bitnet" && name != "" {
+		return errOnePrecision()
+	}
+	return nil
+}
+
 // checkBitNetLoad refuses a BitNet load that would not be the model: packed ternary weights under another architecture or
 // the architecture without them, a requested weight quant (the projections are already at their only precision), and a LoRA
 // merge (there is no float weight to add a delta to).
@@ -21,7 +35,7 @@ func checkBitNetLoad(arch *darch.Architecture, qc *quant.Config, q QuantMode, lo
 	case packed != (arch.Name == "bitnet"):
 		return fmt.Errorf("decoder(%s): packed BitNet weights (quantization_config quant_method bitnet) load with model_type bitnet only, and that type with nothing else", arch.Name)
 	case packed && q != QuantNone:
-		return fmt.Errorf("decoder(bitnet): the weights are ternary with int8 inputs and have no other precision: leave the weight quant unset")
+		return errOnePrecision()
 	case packed && lora:
 		return fmt.Errorf("decoder(bitnet): LoRA merge unsupported: a ternary projection has no float weight to merge into")
 	}

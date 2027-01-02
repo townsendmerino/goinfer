@@ -25,6 +25,7 @@ func bitnetArchitecture(cfg *Config) (*darch.Architecture, *archparts.TensorSche
 	}
 	a.Act = darch.ActReLU2
 	a.SubNorm = true
+	a.TiedLMHead = true // finalized from lm_head.weight presence at load
 	s := LlamaTensorSchema
 	s.AttnSubNorm = "self_attn.attn_sub_norm.weight"
 	s.FFNSubNorm = "mlp.ffn_sub_norm.weight"

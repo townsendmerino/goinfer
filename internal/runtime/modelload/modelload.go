@@ -536,7 +536,7 @@ func dirCanSidecar(src string, opts decoder.Options) bool {
 // per-32 does not clear int4's weight error. msg is "" when nothing applies.
 func activationSafeQuant(src, quant string, group int, explicitQuant, backend string) (string, int, string) {
 	modelType := decoder.PeekModelType(src)
-	if why := fixedWeightPrecision(modelType); why != "" && explicitQuant == "" && quant != "" && quant != "f32" {
+	if why := fixedWeightPrecision(modelType); why != "" && explicitQuant == "" && quant != "" {
 		return "", group, fmt.Sprintf("note: loading at the checkpoint's own precision instead of the default %s: %s.", quant, why)
 	}
 	why := decoder.ActivationQuantHazard(modelType)

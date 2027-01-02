@@ -99,7 +99,7 @@ func TestBitNet_refusals(t *testing.T) {
 		}
 		return dir
 	}
-	for _, q := range []string{"int8int8", "int8", "int4", "bf16", "f16"} {
+	for _, q := range []string{"f32", "int8int8", "int8", "int4", "int4mix", "q4k", "bf16", "f16"} {
 		if m, err := Load(bitnetTiny, Options{Backend: "cpu", Quant: q}); err == nil {
 			m.Close()
 			t.Errorf("--quant %s loaded; the weights have one precision", q)
@@ -116,6 +116,7 @@ func TestBitNet_refusals(t *testing.T) {
 		{"an input norm in the linear", "use_rms_norm", func(_, q map[string]any) { q["use_rms_norm"] = true }},
 		{"no packed weights declared", "quant_method bitnet", func(c, _ map[string]any) { delete(c, "quantization_config") }},
 		{"packed weights under another type", "model_type bitnet only", func(c, _ map[string]any) { c["model_type"], c["hidden_act"] = "llama", "silu" }},
+		{"a projection bias", "attention_bias", func(c, _ map[string]any) { c["attention_bias"] = true }},
 		{"another activation", "hidden_act", func(c, _ map[string]any) { c["hidden_act"] = "silu" }},
 	} {
 		if m, err := Load(edited(tc.edit), Options{Backend: "cpu"}); err == nil {
@@ -124,6 +125,27 @@ func TestBitNet_refusals(t *testing.T) {
 		} else if !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: %v, want it to name %q", tc.name, err, tc.want)
 		}
+	}
+}
+
+// TestBitNet_refusesLoRA: a ternary projection has no float weight, so an adapter that fits every shape is still refused.
+func TestBitNet_refusesLoRA(t *testing.T) {
+	dir := t.TempDir()
+	const r = 2
+	// q_proj is [64,64].
+	writeSafetensors(t, filepath.Join(dir, "adapter_model.safetensors"), map[string]stTensor{
+		"base_model.model.model.layers.0.self_attn.q_proj.lora_A.weight": {[]int{r, 64}, make([]float32, r*64)},
+		"base_model.model.model.layers.0.self_attn.q_proj.lora_B.weight": {[]int{64, r}, make([]float32, 64*r)},
+	})
+	cfg := `{"peft_type":"LORA","r":2,"lora_alpha":4,"target_modules":["q_proj"]}`
+	if err := os.WriteFile(filepath.Join(dir, "adapter_config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if m, err := Load(bitnetTiny, Options{Backend: "cpu", LoRA: dir}); err == nil {
+		m.Close()
+		t.Error("the adapter merged into ternary weights")
+	} else if !strings.Contains(err.Error(), "LoRA merge unsupported: a ternary projection") {
+		t.Errorf("LoRA: %v", err)
 	}
 }
 

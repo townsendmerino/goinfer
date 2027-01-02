@@ -73,6 +73,9 @@ func cachedLoad(r probe.Reader, path, quant, kv string) (*Model, error) {
 		return nil, v.(error)
 	}
 	knobs := Knobs{"GOINFER_METAL_DECODE_LANE": ""}
+	if quant == "f32" {
+		quant = "" // the same mode, and the only one a single-precision family (BitNet) loads at
+	}
 	m, err := Load(path, Options{Backend: "cpu", Quant: quant, KVPrecision: kv, Knobs: &knobs})
 	if err != nil {
 		loadedModels.Store(key, err)
