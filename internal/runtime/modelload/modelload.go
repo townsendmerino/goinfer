@@ -529,14 +529,14 @@ func dirCanSidecar(src string, opts decoder.Options) bool {
 //   - int8int8 with per-32 activation scales anywhere else (WebGPU: no Q4_K kernel), which WebGPU's
 //     decode runner implements.
 //
-// A family whose weights have one precision (decoder.FixedWeightPrecision: BitNet) loads at it in place of any default; an
+// A family whose weights have one precision (fixedWeightPrecision: BitNet) loads at it in place of any default; an
 // explicit quant is left for the loader to refuse.
 //
 // An explicit int8int8 gets per-32 too. An explicit int4/int4mix is honoured with a warning, because
 // per-32 does not clear int4's weight error. msg is "" when nothing applies.
 func activationSafeQuant(src, quant string, group int, explicitQuant, backend string) (string, int, string) {
 	modelType := decoder.PeekModelType(src)
-	if why := decoder.FixedWeightPrecision(modelType); why != "" && explicitQuant == "" && quant != "" && quant != "f32" {
+	if why := fixedWeightPrecision(modelType); why != "" && explicitQuant == "" && quant != "" && quant != "f32" {
 		return "", group, fmt.Sprintf("note: loading at the checkpoint's own precision instead of the default %s: %s.", quant, why)
 	}
 	why := decoder.ActivationQuantHazard(modelType)
@@ -557,6 +557,15 @@ func activationSafeQuant(src, quant string, group int, explicitQuant, backend st
 		return quant, 32, fmt.Sprintf("note: using per-32 activation scales for --quant int8int8: %s.", why)
 	}
 	return quant, group, fmt.Sprintf("warning: --quant %s quantizes activations to int8, and %s; expect degraded output (--quant int8int8 runs it with per-32 activation scales).", quant, why)
+}
+
+// fixedWeightPrecision names why a family's checkpoint loads at its own precision only, or "". The loader refuses any weight
+// quant for it, so a caller whose quant is a default rather than a request passes none.
+func fixedWeightPrecision(modelType string) string {
+	if modelType == "bitnet" {
+		return "BitNet's weights are ternary with int8 inputs and have no other precision"
+	}
+	return ""
 }
 
 // loadGuarded is decoder.Load under the load-time swap tripwire (internal/guard/swapguard).

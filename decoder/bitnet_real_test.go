@@ -97,4 +97,6 @@ func TestBitNetReal_gate(t *testing.T) {
 	if !slices.Equal(out, g.ContinuationIDs) {
 		t.Errorf("greedy continuation %v, reference %v", out, g.ContinuationIDs)
 	}
+	emitParityRow(t, "bitnet", "full-forward-oracle", "transformers 5.11 BitNetForCausalLM float32 (microsoft/bitnet-b1.58-2B-4T)",
+		100*float64(agree)/float64(len(logits)), minCos, mean)
 }

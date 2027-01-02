@@ -8,6 +8,7 @@ import (
 	"github.com/townsendmerino/aikit/v2/safetensors"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/decoder/config"
 	"github.com/townsendmerino/goinfer/decoder/quant"
 )
 
@@ -42,9 +43,26 @@ func loadBitNetProj(st *safetensors.SafetensorsFile, name string, out, in int) (
 	return linalg.WrapInt8(codes, scales, out, in, true), nil
 }
 
-// BitNetKept is fit.Rates.Kept for a BitNet checkpoint: a packed projection holds four weights a byte on disk and one a
+// StoredRates is what a checkpoint's own quantization_config says of its price, as fit.Rates' MLXBits and Kept: an MLX file's
+// bits (0 for none), and for a BitNet file its projections at int8Rate bytes an element in place of kept. A config that does
+// not parse changes nothing: the load reports it.
+func StoredRates(cfg *config.Config, kept func(string, []int) (float64, bool), int8Rate float64) (mlxBits int, _ func(string, []int) (float64, bool)) {
+	qc, err := ParseCheckpointQuantConfig(cfg)
+	if err != nil || qc == nil {
+		return 0, kept
+	}
+	switch qc.Method {
+	case "mlx":
+		mlxBits = qc.Bits
+	case "bitnet":
+		kept = bitNetKept(int8Rate)
+	}
+	return mlxBits, kept
+}
+
+// bitNetKept is fit.Rates.Kept for a BitNet checkpoint: a packed projection holds four weights a byte on disk and one a
 // byte resident, at int8Rate bytes an element with the row scales.
-func BitNetKept(int8Rate float64) func(name string, dims []int) (float64, bool) {
+func bitNetKept(int8Rate float64) func(name string, dims []int) (float64, bool) {
 	return func(name string, dims []int) (float64, bool) {
 		if len(dims) != 2 || !strings.HasSuffix(name, "_proj.weight") {
 			return 0, false

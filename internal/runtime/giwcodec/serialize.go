@@ -141,6 +141,16 @@ func CanSerialize(a *darch.Architecture) *SerializeError {
 	return nil
 }
 
+// HoldsConfig is CanSerialize for a config.json. A nil config, or one that resolves to no architecture, answers true: the
+// load itself reports it.
+func HoldsConfig(cfg *config.Config) bool {
+	if cfg == nil {
+		return true
+	}
+	a, _, err := families.Resolve(cfg)
+	return err != nil || CanSerialize(a) == nil
+}
+
 // SerializeWeights writes the resident weight bundle (already quantized to its
 // current precision) to a flat little-endian blob suitable for embedding. id is
 // an opaque model-identity string (e.g. the source filename) stored for tooling.

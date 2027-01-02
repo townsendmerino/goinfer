@@ -161,25 +161,14 @@ func sidecarRoute(src string, opts Options) (string, error) {
 
 // DirSidecarApplies reports whether a safetensors directory source takes the sidecar default: not with a LoRA to merge
 // (the merge needs the safetensors base, and a plain sidecar would drop the adapter), not at q4k, bf16 or f16 (no .giw
-// form), not under StreamWeights, which streams only a .gguf's sidecar, and not for a family the format cannot hold
-// (giwcodec.CanSerialize).
+// form), not under StreamWeights, which streams only a .gguf's sidecar, and not for a family the format cannot hold.
 func DirSidecarApplies(src string, opts Options) bool {
 	if opts.LoRA != "" || opts.Quant == "q4k" || opts.Quant == "bf16" || opts.Quant == "f16" || opts.StreamWeights || !sidecar.IsDir(src) {
 		return false
 	}
 	m, _ := filepath.Glob(filepath.Join(src, "*.safetensors"))
-	return len(m) > 0 && dirHasGIWForm(src)
-}
-
-// dirHasGIWForm is false when the directory's architecture is one a .giw cannot hold. A config that does not resolve answers
-// true: the load itself reports it.
-func dirHasGIWForm(src string) bool {
-	cfg, err := loadConfig(os.DirFS(src), "config.json")
-	if err != nil {
-		return true
-	}
-	arch, _, err := resolveArchitecture(cfg)
-	return err != nil || giwcodec.CanSerialize(arch) == nil
+	cfg, _ := loadConfig(os.DirFS(src), "config.json")
+	return len(m) > 0 && giwcodec.HoldsConfig(cfg)
 }
 
 // selfCheck verifies a bundle loads through the real mmap path: the weights deserialize and their shapes validate

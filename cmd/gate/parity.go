@@ -151,6 +151,7 @@ var parityRealckptGates = []gateCheck{
 	{"qwen1-real", "TestQwen1Real_gate"},
 	{"llama-nsa-real", "TestLlamaNSAReal_gate"},
 	{"helium-real", "TestHeliumReal_gate"},
+	{"bitnet-real", "TestBitNetReal_gate"},
 }
 
 // Not listed here or in realckptNotRequired: cuda/qwen25vl_resident_real_test.go's
@@ -187,6 +188,7 @@ var emitGates = []gateCheck{
 	{"qwen", "TestQwen1Real_gate"},
 	{"llama-nsa", "TestLlamaNSAReal_gate"},
 	{"helium", "TestHeliumReal_gate"},
+	{"bitnet", "TestBitNetReal_gate"},
 }
 
 // assetNeverBuilt names required gates whose asset has NEVER been built anywhere, so no invocation can
@@ -546,6 +548,7 @@ var awaitingFirstConfirmation = map[string]string{
 	"TestGPTBigCodeReal_gate": "2026-12-21: registered; passes on its own (linux-amd64, f32), not yet in a sweep",
 	"TestQwen1Real_gate":      "2026-12-21: registered; passes on its own (linux-amd64, f32), not yet in a sweep",
 	"TestLlamaNSAReal_gate":   "2026-12-21: registered; passes on its own (linux-amd64, f32), not yet in a sweep",
+	"TestBitNetReal_gate":     "2027-01-01: registered; passes on its own (linux-amd64, int8 ternary codes), not yet in a sweep",
 	"TestHeliumReal_gate":     "2026-12-21: registered; passes on its own (linux-amd64, f32), not yet in a sweep",
 }
 
