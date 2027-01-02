@@ -247,8 +247,8 @@ func (r *cudaResident) PrefillPath() (bool, string) {
 	if err == nil {
 		// Say rows per pass, not "one pass": the report is read as a promise about how a long prompt is ingested, and a prompt
 		// past the chunk width is several weight-stationary passes (TestPrefillChunked_bitIdentical).
-		return true, fmt.Sprintf("batched (weight-stationary CUDA passes of up to %d rows)%s",
-			r.prefillPassRows(), r.fusedAttnNote())
+		return true, fmt.Sprintf("batched (weight-stationary CUDA passes of up to %d rows%s)%s",
+			r.prefillPassRows(), r.loanNote(), r.fusedAttnNote())
 	}
 	// Detail without the wrapped sentinel, which says nothing a user can act on.
 	detail := strings.TrimPrefix(strings.TrimSuffix(err.Error(), ": "+errPrefillDeclined.Error()), "cuda prefill: ")

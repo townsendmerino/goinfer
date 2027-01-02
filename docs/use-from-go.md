@@ -185,6 +185,7 @@ the binaries set when no flag is given (`internal/app/loadflags`), and what each
 | `NativeExperts` | `true` | a GGUF's low-bit MoE experts re-quantized to `Quant` rather than kept as the file's blocks |
 | `NativeExpertsDefault` | `true` | marks `NativeExperts` as a default, so a file with no native experts is not refused |
 | `MoECacheExpertsDefault` | `true` | a Metal MoE whose experts do not fit declines to the CPU rather than taking the expert cache |
+| `MoEWidePrefill` | `true` | CUDA reads a long prompt of an expert-cached MoE in the narrower passes that fit beside the whole cache |
 | `FlashDecodeHD96` | `true` | the exact attention path for head dimension 96 on CUDA and Metal |
 | `FlashDecodeHD96Default` | `true` | marks `FlashDecodeHD96` as a default, which CUDA applies only at a context of 4096 or less |
 | `ResidentMoEStep` | `true` | Metal decodes each MoE generation alone rather than in a batched step |

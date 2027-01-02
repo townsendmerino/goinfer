@@ -43,6 +43,7 @@ type Flags struct {
 	MoECacheExpertsSet bool                // --moe-cache-experts was given on the command line, not left at its default
 	MoEExpertsUnpinned bool                // --moe-experts-unpinned
 	MoECPUMisses       bool                // --moe-cpu-misses
+	MoEWidePrefill     bool                // --moe-wide-prefill
 	MoECacheSlots      int                 // --moe-cache-slots
 	NativeExperts      bool                // --native-experts
 	NativeExpertsSet   bool                // --native-experts was given on the command line, not left at its default
@@ -96,6 +97,7 @@ func register(fs *flag.FlagSet, app App, goos string, ggufDirect bool) *Flags {
 	fs.Var(givenBool{&f.MoECacheExperts, &f.MoECacheExpertsSet}, "moe-cache-experts", use("moe-cache-experts"))
 	fs.BoolVar(&f.MoEExpertsUnpinned, "moe-experts-unpinned", boolDef("moe-experts-unpinned"), use("moe-experts-unpinned"))
 	fs.BoolVar(&f.MoECPUMisses, "moe-cpu-misses", boolDef("moe-cpu-misses"), use("moe-cpu-misses"))
+	fs.BoolVar(&f.MoEWidePrefill, "moe-wide-prefill", boolDef("moe-wide-prefill"), use("moe-wide-prefill"))
 	fs.IntVar(&f.MoECacheSlots, "moe-cache-slots", intDef("moe-cache-slots"), use("moe-cache-slots"))
 	f.NativeExperts = boolDef("native-experts")
 	fs.Var(givenBool{&f.NativeExperts, &f.NativeExpertsSet}, "native-experts", use("native-experts"))
@@ -192,6 +194,7 @@ func Resolve(f Flags, m Machine, ov Overrides) decoder.Options {
 		MoECacheExpertsDefault: !f.MoECacheExpertsSet,
 		MoEExpertsUnpinned:     f.MoEExpertsUnpinned,
 		MoECPUMisses:           f.MoECPUMisses,
+		MoEWidePrefill:         f.MoEWidePrefill,
 		MoECacheSlots:          f.MoECacheSlots,
 		NativeExperts:          f.NativeExperts,
 		NativeExpertsDefault:   !f.NativeExpertsSet,

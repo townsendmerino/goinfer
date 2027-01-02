@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/townsendmerino/goinfer/backend/cuda/internal/expertloan"
 	"github.com/townsendmerino/goinfer/backend/cuda/internal/fitdecide"
 )
 
@@ -59,6 +60,7 @@ type memPlan struct {
 	KVSlack      int
 	CacheSlots   int
 	PrefillWidth int
+	PrefillLoan  expertloan.Plan // a long prompt's passes on lent expert-cache memory, and the slots kept beside them
 	Logs         []string
 	declineErr   error // the error behind Decline, as the build returns it
 	// ResidentExperts is the routed experts' device bytes the build uploads whole (residentExpertBytes), priced in the weights
@@ -265,6 +267,7 @@ func (r *cudaResident) postAllocPlan(hls []hlayer, mp *memPlanRun) {
 	if !r.kvWin && in.PrefillOK && !plant("prefill") {
 		w, line := r.prefillWidthChoice(uint64(max(in.Prefill, 0)))
 		out.PrefillWidth, out.Logs = w, append(out.Logs, line)
+		out.PrefillLoan = r.loanPlan(r.ctxCap, r.prefillPassRowsAt(w), r.cacheSlots)
 	}
 }
 

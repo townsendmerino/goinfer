@@ -248,3 +248,38 @@ func TestAdmissionOrder_laterPassHitsTheCache(t *testing.T) {
 		t.Fatalf("AdmissionOrder took %d hits after the first pass, want %d (every slot, every later pass)", h, want)
 	}
 }
+
+// TestSlotCache_resized: a smaller cache holds the most recently used experts, a larger one every expert in its own slot, and
+// both go on evicting in the original's order.
+func TestSlotCache_resized(t *testing.T) {
+	c := NewSlotCache(16, 4)
+	for _, e := range []uint32{3, 5, 7, 9, 3} { // recency, oldest first: 5 7 9 3
+		c.Admit(e)
+	}
+	small, moves := c.Resized(2)
+	if want := []SlotMove{{From: 0, To: 0}, {From: 3, To: 1}}; !slices.Equal(moves, want) {
+		t.Errorf("shrink moves %v, want %v", moves, want)
+	}
+	if !small.Resident(3) || !small.Resident(9) || small.Resident(5) || small.Resident(7) {
+		t.Error("the smaller cache does not hold exactly the two most recently used experts")
+	}
+	if small.Hits() != c.Hits() || small.Misses() != c.Misses() || !c.Resident(5) {
+		t.Error("the counters moved, or the original changed")
+	}
+	if slot, hit := small.Admit(11); hit || slot != 1 { // 9 is older than 3
+		t.Errorf("after a shrink expert 11 took slot %d (hit %v), want the older expert's, 1", slot, hit)
+	}
+	big, moves := small.Resized(5)
+	if want := []SlotMove{{From: 0, To: 0}, {From: 1, To: 1}}; !slices.Equal(moves, want) {
+		t.Errorf("grow moves %v, want %v", moves, want)
+	}
+	if slot, hit := big.Admit(3); !hit || slot != 0 {
+		t.Errorf("expert 3 after the growth: slot %d, hit %v", slot, hit)
+	}
+	if slot, hit := big.Admit(1); hit || slot != 2 {
+		t.Errorf("a new expert took slot %d, want the first empty one, 2", slot)
+	}
+	if _, moves := NewSlotCache(8, 3).Resized(2); len(moves) != 0 {
+		t.Errorf("an empty cache moved %v", moves)
+	}
+}

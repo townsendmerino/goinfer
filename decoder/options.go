@@ -48,6 +48,11 @@ type Options struct {
 	// sums differently from the card and which side computes an expert depends on what the cache holds, so tokens can differ from the card's own
 	// and between two runs (docs/measurements/moe-cpu-misses-2026-12/README.md). Off by default; int4 SiLU experts only.
 	MoECPUMisses bool
+	// MoEWidePrefill lets a CUDA expert cache (MoECacheExperts) lend part of its slots' memory to a long prompt's prefill: the prompt
+	// is read in passes of up to 4096 rows, which the card has no room for beside the full cache, and the slots come back before the
+	// first token. Replies are the same and the device peak is no higher. A prompt of one ordinary pass lends nothing. Chat and serve
+	// set it from --moe-wide-prefill, on by default.
+	MoEWidePrefill bool
 	// FlashDecodeSoftcap lets a model with an attention softcap (Gemma 2) take CUDA's flash-decode lane, in its capped variant, for decode and
 	// verify rows past the lane's key floor. Off by default: such a model decodes on the exact split-KV lane, and the flash-decode lane's
 	// outputs differ from it; whether it becomes the default is the owner's call (docs/measurements/op1o2-fa-softcap-2026-11/README.md). No

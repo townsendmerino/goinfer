@@ -131,6 +131,12 @@
    "summary": "With `--moe-cache-experts` on CUDA, compute the experts that miss the expert cache on the host CPU while their copies run behind, instead of waiting for them: faster decode where that wait dominates, at the cost of CPU cores. Tokens can differ from the card's own, and between two runs at temperature 0. int4 SiLU experts only. Off by default."
   },
   {
+   "name": "moe-wide-prefill",
+   "group": "Memory and swap safety",
+   "type": "bool",
+   "summary": "With the expert cache (`--moe-cache-experts`) on CUDA, read a long prompt in passes of up to 4096 tokens by lending them part of the cache's memory until the prompt is read. Replies are the same and the card's peak memory is no higher. `=false` keeps every slot and the narrower passes that fit beside the whole cache."
+  },
+  {
    "name": "native-dense",
    "group": "Memory and swap safety",
    "type": "bool",

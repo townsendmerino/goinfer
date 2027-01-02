@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/townsendmerino/goinfer/backend/cuda/internal/expertloan"
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
@@ -150,6 +151,7 @@ func (r *cudaResident) PrefillLast(ctx context.Context, embeddings [][]float32, 
 var markLatePlantForTest bool
 
 // PrefillMarkAlign (decoder.ResidentPrefillSubsystem) is the width of this prefill's passes: a mark fires only at startPos plus a multiple of it.
+// A wider pass on lent memory (expertLoan) is cut to end at a mark on that grid.
 func (r *cudaResident) PrefillMarkAlign() int { return r.prefillPassRows() }
 
 // PrefillLastMarked (decoder.ResidentPrefillSubsystem) is PrefillLast that calls at(mark) between two of its passes, after the one that ends exactly at
@@ -252,11 +254,13 @@ func (r *cudaResident) prefillChunkedRows(ctx context.Context, M int, rows func(
 	if e := ctx.Err(); e != nil {
 		return nil, e
 	}
-	chunk := r.prefillPassRows()
+	base := r.prefillPassRows()
 	if e := r.prefillStaticDecline(); e != nil {
 		return nil, e
 	}
-	if M <= chunk {
+	chunk, giveBack := r.lendForPrompt(M, base)
+	defer giveBack()
+	if M <= base {
 		outs, _, err := r.prefillCore(ctx, rows(0, M), startPos, finalTail, nil, mropePos, nil)
 		if err != nil {
 			return nil, err
@@ -279,9 +283,15 @@ func (r *cudaResident) prefillChunkedRows(ctx context.Context, M int, rows func(
 		if e := ctx.Err(); e != nil {
 			return nil, e
 		}
+		if chunk > base && r.loan.ledger.Rows() == 0 {
+			chunk = base // the cache took its memory back (ResizeExpertCache)
+		}
 		n := chunk
 		if i+n > M {
 			n = M - i
+		}
+		if to := mark - startPos; chunk > base && i < to && to < i+n && to%base == 0 {
+			n = to - i // a wide pass ends where an ordinary pass would fire the mark
 		}
 		// A prefill never ends in a pass of fewer than attnFusedMinRows rows: such a pass runs the exact kernels while every row
 		// before it ran the fast ones, so the prompt would depend on where its last chunk fell (the 16-row rule), and past
@@ -305,7 +315,7 @@ func (r *cudaResident) prefillChunkedRows(ctx context.Context, M int, rows func(
 		}
 		if err != nil {
 			if errors.Is(err, errPrefillOOM) && chunk > prefillMinChunk {
-				chunk = max(chunk/2, prefillMinChunk)
+				chunk = max(expertloan.Narrower(chunk), prefillMinChunk)
 				r.prefillChunkCap.Store(int64(chunk)) // remember: do not re-OOM on the next prompt
 				continue                              // same i: nothing was committed by the pass that failed to allocate
 			}

@@ -1,5 +1,10 @@
 package moecache
 
+import (
+	"cmp"
+	"slices"
+)
+
 // PendingAdmit records one provisional slot claim made before its host-to-device transfer completes.
 type PendingAdmit struct {
 	Slot   int
@@ -129,3 +134,40 @@ func (c *SlotCache) CopyStatsFrom(src *SlotCache) {
 func (c *SlotCache) ResetStats() {
 	c.hits, c.misses, c.stages, c.distinct = 0, 0, 0, 0
 }
+
+// SlotMove is one expert's slot before and after a resize.
+type SlotMove struct{ From, To int }
+
+// Resized returns a cache of nSlots slots that holds c's most recently used experts, with c's recency and counters, and the
+// moves, by rising From, that carry their weights from c's stacks to the new ones. Growing keeps every expert in its slot. c is
+// unchanged.
+func (c *SlotCache) Resized(nSlots int) (*SlotCache, []SlotMove) {
+	out := NewSlotCache(len(c.slotOf), nSlots)
+	out.clock = c.clock
+	out.CopyStatsFrom(c)
+	var kept []int
+	for s, e := range c.inSlot {
+		if e >= 0 {
+			kept = append(kept, s)
+		}
+	}
+	if len(kept) > nSlots {
+		slices.SortFunc(kept, func(a, b int) int { return cmp.Compare(c.used[b], c.used[a]) })
+		kept = kept[:nSlots]
+		slices.Sort(kept)
+	}
+	moves := make([]SlotMove, 0, len(kept))
+	for i, s := range kept {
+		to := i
+		if nSlots >= c.nSlots {
+			to = s
+		}
+		e := c.inSlot[s]
+		out.inSlot[to], out.slotOf[e], out.used[to] = e, int32(to), c.used[s]
+		moves = append(moves, SlotMove{From: s, To: to})
+	}
+	return out, moves
+}
+
+// Slots returns how many experts c holds at most.
+func (c *SlotCache) Slots() int { return c.nSlots }

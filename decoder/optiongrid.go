@@ -247,6 +247,16 @@ var ogGrid = map[string]map[ogPath]ogCell{
 			pathSessionLifecycle: ogNACell("a session's prefix, KV and snapshot hold no expert bytes; copies in flight are drained before the slots are freed"),
 		},
 	),
+	// The CUDA expert cache's memory lent to a long prompt's passes: a prefill option.
+	"MoEWidePrefill": ogMerge(
+		ogCPUNA("a CUDA expert-cache option (with MoECacheExperts); the CPU's expert paging is StreamWeights"),
+		map[ogPath]ogCell{
+			pathResidentDecode:   ogTestedBy("TestExpertLoan_bitExactTiny"),
+			pathResidentPrefill:  ogTestedBy("TestExpertLoan_bitExactTiny"),
+			pathSpecVerify:       ogNACell("a verify step is one pass of a few rows, under the length a loan starts at"),
+			pathSessionLifecycle: ogNACell("a session's prefix, KV and snapshot hold no expert bytes; the slots are whole again before the prefill returns"),
+		},
+	),
 	"MoEExpertsUnpinned": ogMerge(
 		ogCPUNA("a CUDA expert-cache option (with MoECacheExperts); the CPU's expert paging is StreamWeights"),
 		map[ogPath]ogCell{
