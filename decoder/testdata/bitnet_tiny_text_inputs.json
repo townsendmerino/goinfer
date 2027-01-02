@@ -1,0 +1,31 @@
+{
+ "meta": {
+  "note": "tiny-random BitNetForCausalLM with packed ternary weights, built by scripts/pin_bitnet.py (tiny). float64 reference logits from refforward (go generate -run refforward ./decoder/). The first golden was transformers' float32 logits, which that script writes to a path you name; it is refforward's anchor (its docs/anchors.md, \"BitNet b1.58\").",
+  "prompt_ids": [
+   1,
+   7,
+   13,
+   42,
+   99,
+   200
+  ]
+ },
+ "key_order": [
+  "note",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ],
+ "expect_continuation_ids": [
+  60,
+  60,
+  60,
+  150,
+  240,
+  145,
+  139,
+  80
+ ]
+}

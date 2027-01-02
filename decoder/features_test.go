@@ -46,6 +46,7 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	"glm4":             {darch.FeatPairwiseRoPE, darch.FeatPartialRotary, darch.FeatSandwichNorm},
 	"starcoder2":       {darch.FeatLayerNorm, darch.FeatNonGatedGELUTanh, darch.FeatNonGatedMLP, darch.FeatOutBias, darch.FeatSlidingWindow},
 	"granitemoe":       {darch.FeatLogitScale, darch.FeatMoE},
+	"bitnet":           {darch.FeatGatedActUnknown, darch.FeatSubNorm},
 	"arcee":            {darch.FeatNonGatedMLP, darch.FeatNonGatedReLU2},
 	"seed_oss":         {},
 	"ernie4_5":         {darch.FeatPairwiseRoPE},
@@ -297,6 +298,7 @@ var admissionGolden = map[string][]string{
 	"glm4":             {"cuda", "metal", "webgpu"},
 	"starcoder2":       {"cuda", "metal", "webgpu"}, // LayerNorm bias, OutBias, and non-gated GELU-tanh on all three GPU backends
 	"granitemoe":       {"cuda", "metal", "webgpu"}, // Granite's residual_multiplier (0.22) is folded in OProj scales + MoE routedScale on all three backends
+	"bitnet":           {},                          // the norms before o_proj and down_proj and the gated ReLU² have no kernel on any backend: CPU only
 	"arcee":            {"cuda", "metal", "webgpu"},
 	"seed_oss":         {"cuda", "metal", "webgpu"},
 	"ernie4_5":         {"cuda", "metal", "webgpu"},
@@ -550,6 +552,7 @@ func TestResidentFeatures_derivation(t *testing.T) {
 		{"attn-softcap", func(a *darch.Architecture) { a.AttnLogitSoftcap = 30 }, darch.FeatAttnLogitSoftcap},
 		{"sandwich", func(a *darch.Architecture) { a.NormPlacement = darch.NormSandwich4 }, darch.FeatSandwichNorm},
 		{"post-norm-eps", func(a *darch.Architecture) { a.NormEps = 1e-5; a.PostNormEps = 1e-8 }, darch.FeatPostNormEps},
+		{"sub-norm", func(a *darch.Architecture) { a.SubNorm = true }, darch.FeatSubNorm},
 		{"looped-layers", func(a *darch.Architecture) { a.Loop = &darch.Loop{PhysLayers: 2} }, darch.FeatLoopedLayers},
 		{"layer-norm", func(a *darch.Architecture) { a.Norm = darch.NormLayer }, darch.FeatLayerNorm},
 		{"parallel-block", func(a *darch.Architecture) { a.NormPlacement = darch.NormParallel }, darch.FeatParallelBlock},

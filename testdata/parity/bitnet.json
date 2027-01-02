@@ -1,0 +1,25 @@
+{
+  "uses": [
+    "core",
+    "loaders",
+    "quant"
+  ],
+  "own": [
+    "decoder/bitnet_test.go",
+    "decoder/quant/bitnet.go",
+    "internal/runtime/families/arch_bitnet.go",
+    "internal/runtime/wbuild/bitnet.go"
+  ],
+  "deps_hash": "",
+  "status": "validated",
+  "validated_at": "b9a01d21a",
+  "date": "2027-01-01",
+  "reference": "transformers 5.11 BitNetForCausalLM float32 (microsoft/bitnet-b1.58-2B-4T: 44 teacher-forced positions, 24-token greedy continuation exact); tiny golden: refforward v0.30.1-0.20270102030214-01821370ab5b f64, anchored to the transformers float32 golden (BitNetForCausalLM, tiny random)",
+  "machine": "linux-amd64",
+  "method": "full-forward-oracle",
+  "metrics": {
+    "argmax_pct": 100.0,
+    "cosine_min": 0.993812,
+    "cosine_mean": 0.999582
+  }
+}

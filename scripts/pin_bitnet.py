@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """BitNet b1.58 reference goldens from transformers' BitNetForCausalLM, in float32.
 
-  pin_bitnet.py tiny                 writes decoder/testdata/bitnet-tiny/ and decoder/testdata/bitnet_tiny_text_golden.json
+  pin_bitnet.py tiny <anchor.json>   writes decoder/testdata/bitnet-tiny/, and its float32 golden to <anchor.json>: the anchor of
+                                     refforward, which writes decoder/testdata/bitnet_tiny_text_golden.json
   pin_bitnet.py real <checkpoint>    writes decoder/testdata/bitnet_real_golden.json.gz
 
 AutoModelForCausalLM.from_pretrained does not load the packed checkpoint's rotary table and head correctly, so the model is
@@ -72,7 +73,7 @@ def greedy(m, ids, n):
     return out
 
 
-def tiny():
+def tiny(anchor):
     out = os.path.join(TD, "bitnet-tiny")
     os.makedirs(out, exist_ok=True)
     g = torch.Generator().manual_seed(158)
@@ -116,7 +117,7 @@ def tiny():
     with torch.no_grad():
         last = m(torch.tensor([ids])).logits[0, -1].float()
     rec = {"prompt_ids": ids, "argmax": int(last.argmax()), "last_logits": last.tolist(), "continuation_ids": greedy(m, ids, 8)}
-    with open(os.path.join(TD, "bitnet_tiny_text_golden.json"), "w") as fh:
+    with open(anchor, "w") as fh:
         json.dump(rec, fh)
         fh.write("\n")
     print(rec["argmax"], rec["continuation_ids"])
@@ -143,8 +144,8 @@ def real(path):
     print(len(ids), repr(tok.decode(rec["continuation_ids"])))
 
 
-if sys.argv[1:] == ["tiny"]:
-    tiny()
+if len(sys.argv) == 3 and sys.argv[1] == "tiny":
+    tiny(sys.argv[2])
 elif len(sys.argv) == 3 and sys.argv[1] == "real":
     real(sys.argv[2])
 else:

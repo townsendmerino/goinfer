@@ -61,7 +61,7 @@
 | **Apple Silicon CPU prefill vs our own past** | **8.61× faster than the pre-2026-09-01 record at 3020 tokens** (334.9 s → 38.9 s); the rate no longer falls with length (78.4 → 77.7 tok/s where it used to collapse 51.5 → 9.0) | §A |
 | **Cold start & footprint** | **goinfer alone** — first token in **0.48 s**, **77 MB** resident, model compiled *into* the binary | §A, Table 1 |
 | **Peer-independent** | pure Go, `CGO_ENABLED=0` (no libcuda/libnvrtc linked), **bit-identical** decode, HF logit-parity gate as a contract | Table 1 |
-| **goinfer does not have** | continuous batching as the native servers do it (a dense model's concurrent generations do batch their decode steps on Metal, CUDA and CPU since 2026-09-26/27, MC3; MoE, recurrent and hybrid families serve one generation at a time; `docs/server.md`) · GPU breadth · broad multimodal (images and audio in on some families, text out only: no image generation, speech output or video; [`multimodal.md`](multimodal.md)) · 72 architectures ʲ vs peers' dozens | Table 1 |
+| **goinfer does not have** | continuous batching as the native servers do it (a dense model's concurrent generations do batch their decode steps on Metal, CUDA and CPU since 2026-09-26/27, MC3; MoE, recurrent and hybrid families serve one generation at a time; `docs/server.md`) · GPU breadth · broad multimodal (images and audio in on some families, text out only: no image generation, speech output or video; [`multimodal.md`](multimodal.md)) · 73 architectures ʲ vs peers' dozens | Table 1 |
 
 **One-line reading:** goinfer is a single-request-first engine that trades breadth for a static binary,
 no native dependency, and a decode you can reproduce bit-for-bit. **On an RTX 2070 SUPER at its defaults** it decodes faster than Ollama and llama.cpp after a
@@ -95,7 +95,7 @@ Where it loses it loses honestly, and the losses are in this table rather than b
 > carries multi-threaded CPU decode, a GPU backend, checkpoint formats beyond GGUF (safetensors,
 > GPTQ, AWQ), and compiling the model **into** the binary. No head-to-head numbers exist in either
 > direction; neither project has published any. It trades peak throughput and breadth (no continuous batching,
-> image and audio input on some families only, CPU-slow — 72 architectures ʲ) for a static binary that
+> image and audio input on some families only, CPU-slow — 73 architectures ʲ) for a static binary that
 > boots in ~0.5 s.
 
 > **Anchor stack for the CUDA rows of §B1 to §B10: driver `595.91.07`, Nobara 44 / kernel 7.2.0, CUDA 13.2, since
@@ -436,7 +436,7 @@ absent — this pass read the engine and packaging, not the library surface.
 | GPU | ~ WebGPU (broad residency) + **cgo-free CUDA & Metal** (dense + MoE; `features.go`-gated) ⁱ | ✓ CUDA/Metal/Vulkan | ✓ CUDA/ROCm/Vulkan/Metal | ✓ CUDA/Metal | ✓ CUDA/TPU/+ | ✓ inherits llama.cpp | ✗ CPU only | ✗ no GPU backend ᵏ |
 | Continuous batching | ✗ | ✓ | ~ parallel slots via llama-server ᵇ | ✓ | ✓ PagedAttention | — | ✗ | — |
 | Multimodal (vision/audio) | ~ **vision in** (Gemma 3 VL + Qwen2.5-VL, pure-Go SigLIP/ViT → serve + agent; **31.3 s/image CPU** (SigLIP) — 2026-09-08 row, §A; `-tags gpu` webgpu resident figure (18.8 s) not re-measured at this row's date; no audio; **2026-10-02: five families now (Gemma 3, Gemma 4, Qwen2.5-VL, Qwen3.5+ dense, GLM-OCR), and a CUDA Gemma 3 tower is 4.1 s/image since 2026-09-21, `docs/multimodal.md` status; audio input since then (Whisper, Gemma 4 E2B/E4B, Qwen3-ASR, Voxtral), its peer comparison is §B12: on CUDA, 2026-12-18, Qwen3-ASR AHEAD and Whisper BEHIND; on the CPU, 2026-12-19, Whisper large-v3-turbo AHEAD, Qwen3-ASR level, Whisper small BEHIND**) | ✓ | ✓ | ✓ | ✓ | ~ (yzma VLMs; gollama —) | ✗ | — |
-| Model coverage | ~ **72 architectures** ʲ | ✓ dozens | ✓ broad | ✓ broad | ✓ 200+ | ✓ inherits llama.cpp | ✗ Llama-2 toy | ✓ inherits llama.cpp (GGUF only) ᵏ |
+| Model coverage | ~ **73 architectures** ʲ | ✓ dozens | ✓ broad | ✓ broad | ✓ 200+ | ✓ inherits llama.cpp | ✗ Llama-2 toy | ✓ inherits llama.cpp (GGUF only) ᵏ |
 | Multi-threaded CPU decode | ✓ | — | — | — | — | — | — | ✗ single-threaded ᵏ |
 
 **Reading it:** *no-native-dep pure-Go execution* is no longer goinfer's alone — `go-llama`
@@ -484,7 +484,7 @@ merged at load) · ⁱ `ARCHITECTURE.md` §3 + `docs/completed/gpu-assessment.md
 residency; cgo quarantined behind `-tags gpu`) + §B2/§B3 below (`cuda/`, `metal/`:
 driver-JIT / MSL, **CGO_ENABLED=0**, admission-gated by
 `decoder/features.go`) ·
-ʲ **72 architectures** (M-57, audit-2026-09-10.md: this footnote's own "13 keys, 11
+ʲ **73 architectures** (M-57, audit-2026-09-10.md: this footnote's own "13 keys, 11
 architectures" was stale) — `docs/capability-matrix.json`'s row count, generated from
 `decoder/registry.go` by `go test ./decoder -run CapabilityMatrix -update`; one row per family,
 `model_type` aliases (e.g. `gemma3_text`/`qwen3_5_moe_text`) grouped rather than counted twice.
