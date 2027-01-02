@@ -2614,7 +2614,8 @@
     ],
     "internal/runtime/residency": [
       "decoder/arch",
-      "internal/runtime/kvmgr"
+      "internal/runtime/kvmgr",
+      "internal/runtime/kvsnap"
     ],
     "internal/runtime/rope": [
       "internal/testpath"
