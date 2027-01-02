@@ -694,7 +694,7 @@ func TestExpertLoan_bannerNamesWhatFits(t *testing.T) {
 		if want := fmt.Sprintf("passes take up to %d rows\n", base); !strings.Contains(line, want) {
 			t.Errorf("knob %q, loan %v: the line %q does not say %q", c.knob, c.on, line, want)
 		}
-		p := r.loanPlan(r.ctxCap, base)
+		p := r.loanPlan(r.ctxCap, base, r.cacheSlots)
 		if p.Rows != c.loan {
 			t.Errorf("knob %q, loan %v: a loan of %d rows, want %d", c.knob, c.on, p.Rows, c.loan)
 		}
@@ -711,7 +711,6 @@ func TestExpertLoan_bannerNamesWhatFits(t *testing.T) {
 	// The same width with the experts' scratch left out of the price: the line then names passes the card has no room for.
 	r := loanPlanResident("2048", false)
 	r.loan.priced = false
-	r.loan.roomSlots = 0
 	r.prefillWidth, _ = r.prefillWidthChoice(tight)
 	if rows := r.PrefillChunkRows(); loanPlanResident("2048", false).passPrice(rows) <= tight-allocFloorBytes {
 		t.Errorf("unpriced, passes of %d rows fit: this test cannot fail", rows)

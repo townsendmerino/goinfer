@@ -267,7 +267,7 @@ func (r *cudaResident) postAllocPlan(hls []hlayer, mp *memPlanRun) {
 	if !r.kvWin && in.PrefillOK && !plant("prefill") {
 		w, line := r.prefillWidthChoice(uint64(max(in.Prefill, 0)))
 		out.PrefillWidth, out.Logs = w, append(out.Logs, line)
-		out.PrefillLoan = r.loanPlan(r.ctxCap, r.prefillPassRowsAt(w))
+		out.PrefillLoan = r.loanPlan(r.ctxCap, r.prefillPassRowsAt(w), r.cacheSlots)
 	}
 }
 

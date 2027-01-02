@@ -55,7 +55,7 @@ func (r *cudaResident) prefillWidthChoice(free uint64) (int, string) {
 	pass, keep := r.passPrice, r.marginBesidePass()
 	if r.loan.priced {
 		keep = allocFloorBytes
-		r.loan.room, r.loan.roomSlots = int64(free)-keep-r.extraBytes, r.cacheSlots
+		r.loan.room, r.loan.slots = int64(free)-keep-r.extraBytes, r.cacheSlots
 	}
 	w := prefillWidthFor(int64(free), keep, r.extraBytes, pass)
 	return w, fmt.Sprintf("cuda: prefill width %d rows (%.0f MiB of scratch; %.0f MiB free beyond the %.0f MiB kept beside a pass); passes take up to %d rows\n",

@@ -23,10 +23,12 @@ type expertLoan struct {
 	on     bool // Options.MoEWidePrefill
 	priced bool // the load caches experts and its prefill groups rows by expert, whose scratch expertPassBytes prices
 	ledger expertloan.Ledger
-	// room is the bytes a pass may take beside a cache of roomSlots slots, read after the build; roomSlots 0 is unread.
-	room      int64
-	roomSlots int
-	force     expertloan.Plan // tests only: the loan of every prompt longer than an ordinary pass, when not zero
+	// room is the bytes a pass may take beside the whole cache, and slots the whole cache's slots per layer, both read after the
+	// build; slots 0 is unread. Neither changes afterwards, so any goroutine reads them: a resize for another allocation
+	// (ResizeExpertCache) hands the slots' memory to that allocation, not to a pass.
+	room  int64
+	slots int
+	force expertloan.Plan // tests only: the loan of every prompt longer than an ordinary pass, when not zero
 }
 
 // expertSlots is the resident's expert cache as the ledger resizes it. Executor goroutine.
@@ -195,36 +197,22 @@ func (r *cudaResident) passPrice(rows int) int64 {
 	return r.PrefillScratchBytes(rows) + r.PrefillSpanScratchBytes(rows, r.ctxCap) + r.expertPassBytes(rows)
 }
 
-// passRoom is the bytes a pass may take beside a cache of slots slots; ok is false when the build read no figure.
-func (r *cudaResident) passRoom(slots int) (room int64, ok bool) {
-	if !r.loan.priced || r.loan.roomSlots == 0 {
-		return 0, false
-	}
-	n, strides := r.expertSlotGeom()
-	if n == 0 {
-		return 0, false
-	}
-	return r.loan.room + fitdecide.SlotRequirement(r.loan.roomSlots, int64(n), strides) - fitdecide.SlotRequirement(slots, int64(n), strides), true
-}
-
 // fitPassRows is the widest pass of at most rows rows that fits beside the whole expert cache, halved from rows as a pass that
 // runs out of memory is; rows itself on a load without one. The default width is never narrowed.
 func (r *cudaResident) fitPassRows(rows int) int {
-	room, ok := r.passRoom(r.loan.ledger.Full(expertSlots{r}))
-	for ok && rows > prefillDefaultChunk && r.passPrice(rows) > room {
+	for r.loan.slots > 0 && rows > prefillDefaultChunk && r.passPrice(rows) > r.loan.room {
 		rows = max(expertloan.Narrower(rows), prefillDefaultChunk)
 	}
 	return rows
 }
 
-// loanPlan is the loan a prefill of rows rows takes when its ordinary passes are base rows; the zero Plan for none.
-func (r *cudaResident) loanPlan(rows, base int) expertloan.Plan {
+// loanPlan is the loan a prefill of rows rows takes from a whole cache of slots slots when its ordinary passes are base rows; the
+// zero Plan for none.
+func (r *cudaResident) loanPlan(rows, base, slots int) expertloan.Plan {
 	if r.loan.force.Rows > 0 && rows > base {
 		return r.loan.force
 	}
-	slots := r.loan.ledger.Full(expertSlots{r})
-	room, ok := r.passRoom(slots)
-	if !ok || !r.loan.on || r.kvWin || r.graphs || rows <= base || !r.prefillExpertMajorEnabled() {
+	if r.loan.slots == 0 || !r.loan.on || r.kvWin || r.graphs || rows <= base || !r.prefillExpertMajorEnabled() {
 		return expertloan.Plan{}
 	}
 	limit := expertloan.MaxRows
@@ -235,24 +223,27 @@ func (r *cudaResident) loanPlan(rows, base int) expertloan.Plan {
 		limit = min(limit, learned)
 	}
 	n, strides := r.expertSlotGeom()
-	return expertloan.Terms{Room: room, Slots: slots, MinSlots: max(r.topK, slots/2), Layers: int64(n), Strides: strides,
+	if n == 0 {
+		return expertloan.Plan{}
+	}
+	return expertloan.Terms{Room: r.loan.room, Slots: slots, MinSlots: max(r.topK, slots/2), Layers: int64(n), Strides: strides,
 		Base: base, Pass: r.passPrice}.For(rows, limit)
 }
 
 // loanLine is the build's line for the loans a long prompt takes when the chosen width is width, or "" when it takes none.
 func (r *cudaResident) loanLine(width int) string {
 	base := r.prefillPassRowsAt(width)
-	p := r.loanPlan(r.ctxCap, base)
+	p := r.loanPlan(r.ctxCap, base, r.loan.slots)
 	if p == (expertloan.Plan{}) {
 		return ""
 	}
 	return fmt.Sprintf("cuda: a prompt of more than %d rows is read in passes of up to %d rows (%.0f MiB of scratch): the expert cache keeps %d of its %d slots/layer until the prompt is read\n",
-		base, p.Rows, float64(r.passPrice(p.Rows))/(1<<20), p.Slots, r.cacheSlots)
+		base, p.Rows, float64(r.passPrice(p.Rows))/(1<<20), p.Slots, r.loan.slots)
 }
 
 // loanNote is loanLine's clause in the prefill path report.
 func (r *cudaResident) loanNote() string {
-	if p := r.loanPlan(r.ctxCap, r.prefillPassRows()); p.Rows > 0 {
+	if p := r.loanPlan(r.ctxCap, r.prefillPassRows(), r.loan.slots); p.Rows > 0 {
 		return fmt.Sprintf(", up to %d for a long prompt on memory the expert cache lends", p.Rows)
 	}
 	return ""
@@ -266,7 +257,8 @@ func (r *cudaResident) lendForPrompt(rows, base int) (width int, giveBack func()
 	}
 	width = base
 	if err := r.do(func() error {
-		width = max(base, r.loan.ledger.Lend(expertSlots{r}, r.loanPlan(rows, base)))
+		c := expertSlots{r}
+		width = max(base, r.loan.ledger.Lend(c, r.loanPlan(rows, base, r.loan.ledger.Full(c))))
 		return nil
 	}); err != nil {
 		return base, func() {}
@@ -276,9 +268,12 @@ func (r *cudaResident) lendForPrompt(rows, base int) (width int, giveBack func()
 			if cap(r.xhostBuf) > base*r.hidden {
 				r.xhostBuf = nil // a wide pass's staging is not kept
 			}
-			return r.loan.ledger.Return(expertSlots{r})
+			if err := r.loan.ledger.Return(expertSlots{r}); err != nil {
+				return fmt.Errorf("the expert cache has %d slots/layer: %w", r.cacheSlots, err)
+			}
+			return nil
 		}); err != nil {
-			logs.Warnf("cuda: the expert cache has %d slots/layer after a long prompt: %v", r.cacheSlots, err)
+			logs.Warnf("cuda: after a long prompt: %v", err)
 		}
 	}
 }

@@ -10,7 +10,7 @@ import (
 
 const mib = int64(1) << 20
 
-// terms35B is a 40-layer cache of 52 slots on an 8 GB card: 384 MiB of room, and a pass of about 0.3 MiB a row.
+// terms35B is a 40-layer cache of 52 slots whose room holds a Base pass and not the next width.
 func terms35B() Terms {
 	return Terms{Room: 384 * mib, Slots: 52, MinSlots: 26, Layers: 40, Strides: []int64{1 << 20, 128 << 10, 512 << 10, 64 << 10}, Base: 1024,
 		Pass: func(rows int) int64 { return 65*mib + int64(rows)*305*1024 }}
