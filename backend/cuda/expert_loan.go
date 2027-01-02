@@ -31,6 +31,13 @@ type expertLoan struct {
 	force expertloan.Plan // tests only: the loan of every prompt longer than an ordinary pass, when not zero
 }
 
+// newExpertLoan is the loan state of a resident built from s. An Inkling 2 pass and gpt-oss's route their experts by paths
+// expertPassBytes does not price, so those loads lend nothing.
+func newExpertLoan(m residentModel, s *buildState) expertLoan {
+	_, _, isGptOss := m.BackendView().GptOssAct()
+	return expertLoan{on: m.MoEWidePrefill(), priced: m.MoECacheExperts() && s.inkP == nil && (s.isG4MoE || s.isMoE && !isGptOss)}
+}
+
 // expertSlots is the resident's expert cache as the ledger resizes it. Executor goroutine.
 type expertSlots struct{ r *cudaResident }
 
