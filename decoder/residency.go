@@ -27,13 +27,6 @@ import (
 // History: docs/code-notes/decoder.md#isWebGPUBackend.
 func isWebGPUBackend(name string) bool { return strings.HasPrefix(name, "webgpu") }
 
-// stagedOnHost reports whether a load that is not resident runs every matmul on the CPU: always on cuda and metal, which have
-// no staged device path, and on webgpu for an architecture with sub-norms (BitNet), whose staged path no device has been
-// compared on.
-func stagedOnHost(be string, a *darch.Architecture) bool {
-	return !isWebGPUBackend(be) || a != nil && a.SubNorm
-}
-
 // GPU full-residency decode support. When a backend implements ResidencyBackend (cuda, metal, webgpu) and admits the
 // model (withResidency → Admit), the whole per-token forward runs on the device through the backend's
 // ResidentForward. This file is the decoder-side seam: the interfaces the backends implement, the admission gates, and

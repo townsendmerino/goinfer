@@ -3,8 +3,10 @@ package decoder
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 )
 
@@ -56,6 +58,13 @@ func syncCPUHooks() {
 		DefaultKnobs:      (*knobSet)(nil),
 	}
 	cpuengine.SyncHooks(h)
+}
+
+// stagedOnHost reports whether a load that is not resident runs every matmul on the CPU: always on cuda and metal, which have
+// no staged device path, and on webgpu for an architecture with sub-norms (BitNet), whose staged path no device has been
+// compared on.
+func stagedOnHost(be string, a *darch.Architecture) bool {
+	return !strings.HasPrefix(be, "webgpu") || a != nil && a.SubNorm
 }
 
 func (m *Model) cpuEngine() cpuengine.Engine {
