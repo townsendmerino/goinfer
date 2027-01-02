@@ -60,7 +60,7 @@ func syncCPUHooks() {
 
 // stagedOnHost reports whether a load that is not resident keeps every matmul on the CPU whatever its backend: an architecture
 // with sub-norms (BitNet), whose staged WebGPU path no device has been compared on.
-func (m *Model) stagedOnHost() bool { return m.w != nil && m.w.Arch != nil && m.w.Arch.SubNorm }
+func stagedOnHost(w *Weights) bool { return w != nil && w.Arch != nil && w.Arch.SubNorm }
 
 func (m *Model) cpuEngine() cpuengine.Engine {
 	syncCPUHooks()
@@ -77,7 +77,7 @@ func (m *Model) cpuEngine() cpuengine.Engine {
 		ks = m.knobs
 	}
 	var be cpuengine.Backend = m.be
-	if m.stagedOnHost() {
+	if stagedOnHost(m.w) {
 		be = &cpuBackend{}
 	}
 	if m.seams.int4FloatAct {
