@@ -8,6 +8,7 @@
     "decoder/bitnet_test.go",
     "decoder/quant/bitnet.go",
     "internal/runtime/families/arch_bitnet.go",
+    "internal/runtime/families/arch_modern_dense_wave4.go",
     "internal/runtime/wbuild/bitnet.go"
   ],
   "deps_hash": "",
