@@ -4,13 +4,16 @@ package metal
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/tokenizer"
@@ -217,4 +220,184 @@ func TestMC3_concurrentSampledMatchesAloneOnMetal(t *testing.T) {
 		t.Error("no batched step ran: the sampled tokens never joined one")
 	}
 	t.Logf("steps %d serving %d tokens, sizes %v, solo %d", st.Steps, st.StepTokens, st.StepSizes[:6], st.SoloTokens)
+}
+
+// swReply is one generation's result.
+type swReply struct {
+	ids []int
+	gen *decoder.Generation
+}
+
+// swRun is what TestKVShareWait_metal's three conversations did in one run.
+type swRun struct {
+	a, b, c swReply
+	waited  bool  // B began to wait while A was held
+	bChunks []int // the row each chunk B cut starts at
+}
+
+// swConversations runs C, A and B on a Metal resident with three KV slots: C decodes throughout; A's prefill is held after its first
+// chunk; B, over the same preamble, starts then, and A goes on only once B has begun to wait or has finished. With cancelA, A is
+// cancelled at that point instead of going on.
+func swConversations(t *testing.T, path string, wait, cancelA bool, pa, pb, pc []int) swRun {
+	t.Helper()
+	const slots, chunk, maxTok, cTok = 3, 256, 24, 1500
+	m, err := decoder.Load(path, decoder.Options{Backend: "metal", Quant: mc3TestQuant, ResidentContext: 2048, ResidentKVSlots: slots,
+		ResidentPrefillChunk: chunk, KVShareWait: wait})
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	defer m.Close()
+	if !m.ResidentActive() {
+		t.Fatalf("not resident: %s", m.ResidentDecline())
+	}
+	if got := m.EnableResidentConcurrency(slots); got != slots {
+		t.Fatalf("EnableResidentConcurrency(%d) = %d", slots, got)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+
+	var out swRun
+	bt := decoder.ResidentBatcherForTest(m)
+	reached, opened := make(chan struct{}), make(chan struct{})
+	open := sync.OnceFunc(func() { close(opened) })
+	defer open()
+	hold := sync.OnceFunc(func() { close(reached); <-opened })
+	bt.ChunkHookForTest = func(prompt []int, from int) {
+		switch {
+		case slices.Equal(prompt, pa) && from > 0:
+			hold()
+		case slices.Equal(prompt, pb):
+			out.bChunks = append(out.bChunks, from)
+		}
+	}
+	start := func(ctx context.Context, prompt []int, n int) (reply <-chan swReply, tokens *atomic.Int64) {
+		ch, gen := m.Generate(ctx, prompt, n, decoder.SamplingParams{})
+		done := make(chan swReply, 1)
+		tokens = new(atomic.Int64)
+		go func() {
+			var ids []int
+			for id := range ch {
+				ids = append(ids, id)
+				tokens.Add(1)
+			}
+			done <- swReply{ids, gen}
+		}()
+		return done, tokens
+	}
+	until := func(what string, ok func() bool) {
+		t.Helper()
+		for !ok() {
+			if ctx.Err() != nil {
+				t.Fatalf("timed out waiting until %s", what)
+			}
+			time.Sleep(200 * time.Microsecond)
+		}
+	}
+	rc, decoded := start(ctx, pc, cTok)
+	until("C decodes", func() bool { return decoded.Load() > 0 })
+	ctxA, stopA := context.WithCancel(ctx)
+	defer stopA()
+	ra, _ := start(ctxA, pa, maxTok)
+	select {
+	case <-reached:
+	case <-ctx.Done():
+		t.Fatal("A never reached its second chunk")
+	}
+	rb, _ := start(ctx, pb, maxTok)
+	until("B has waited or finished", func() bool { return len(rb) > 0 || bt.Flights.Waits() > 0 })
+	out.waited = bt.Flights.Waits() > 0
+	if len(ra) > 0 {
+		t.Error("A finished while it was held")
+	}
+	if cancelA {
+		stopA()
+	}
+	open()
+	out.a, out.b = <-ra, <-rb
+	if len(rc) > 0 {
+		t.Error("C finished before A and B, so it did not decode throughout")
+	}
+	out.c = <-rc
+	for who, r := range map[string]swReply{"A": out.a, "B": out.b, "C": out.c} {
+		if err := r.gen.Err(); err != nil && !(who == "A" && cancelA && errors.Is(err, context.Canceled)) {
+			t.Errorf("%s: %v", who, err)
+		}
+	}
+	if len(out.b.ids) != maxTok || len(out.c.ids) != cTok {
+		t.Errorf("B emitted %d tokens and C %d, want %d and %d", len(out.b.ids), len(out.c.ids), maxTok, cTok)
+	}
+	return out
+}
+
+// TestKVShareWait_metal drives Options.KVShareWait on a Metal resident. A and B share a 1,000-token preamble (fifteen whole blocks,
+// 960 rows) and B arrives between two chunks of A's prefill while C decodes. With the option B waits, copies the 960 rows and
+// prefills its own tail in one pass; without it B prefills its whole prompt, in chunks, while A is held. If A is cancelled during
+// the wait, B prefills its whole prompt. Every reply is the one of the run without the option, token for token.
+func TestKVShareWait_metal(t *testing.T) {
+	if _, err := CreateSystemDefaultDevice(); err != nil {
+		t.Skipf("no metal device: %v", err)
+	}
+	const pre, own, shared = 1000, 70, 960
+	path := mc3FixtureWriter(t, 4096)
+	preamble := make([]int, pre)
+	for i := range preamble {
+		preamble[i] = 100 + (i*37)%15000
+	}
+	conv := func(c int) []int {
+		p := slices.Clone(preamble)
+		for i := range own {
+			p = append(p, 16000+c*500+i)
+		}
+		return p
+	}
+	pa, pb := conv(0), conv(1)
+	pc := make([]int, 40)
+	for i := range pc {
+		pc[i] = 19000 + i*11
+	}
+
+	off := swConversations(t, path, false, false, pa, pb, pc)
+	if off.waited || off.b.gen.KVShareWait != 0 || off.b.gen.PrefillReused != 0 {
+		t.Errorf("without the option B waited (%v, %v) or reused %d rows", off.waited, off.b.gen.KVShareWait, off.b.gen.PrefillReused)
+	}
+	if len(off.bChunks) == 0 {
+		t.Error("without the option B cut no chunk, so the runs with it show no prefill saved")
+	}
+	if slices.Equal(off.a.ids, off.b.ids) {
+		t.Error("A and B reply alike, so a reply does not show whose rows it was computed from")
+	}
+	same := func(t *testing.T, who string, got, want swReply) {
+		t.Helper()
+		if !slices.Equal(got.ids, want.ids) {
+			t.Errorf("%s replied %v, without the option %v", who, got.ids, want.ids)
+		}
+	}
+	for _, tc := range []struct {
+		name    string
+		cancelA bool
+		shared  int
+	}{{"A publishes", false, shared}, {"A is cancelled", true, 0}} {
+		t.Run(tc.name, func(t *testing.T) {
+			on := swConversations(t, path, true, tc.cancelA, pa, pb, pc)
+			g := on.b.gen
+			if !on.waited || g.KVShareWait <= 0 {
+				t.Errorf("B did not wait for A's prefill (began to wait: %v, reported %v)", on.waited, g.KVShareWait)
+			}
+			if g.PrefillShared != tc.shared || g.PrefillReused != tc.shared {
+				t.Errorf("B copied %d rows and reused %d, want %d of both", g.PrefillShared, g.PrefillReused, tc.shared)
+			}
+			if cut := len(on.bChunks) > 0; cut == (tc.shared > 0) {
+				t.Errorf("B cut chunks at %v with %d rows copied", on.bChunks, tc.shared)
+			}
+			if tc.cancelA {
+				if len(on.a.ids) != 0 || !errors.Is(on.a.gen.Err(), context.Canceled) {
+					t.Errorf("A emitted %v with error %v; it was meant to be cancelled inside its prefill", on.a.ids, on.a.gen.Err())
+				}
+			} else {
+				same(t, "A", on.a, off.a)
+			}
+			same(t, "B", on.b, off.b)
+			same(t, "C", on.c, off.c)
+		})
+	}
 }
