@@ -320,6 +320,11 @@
    "summary": "on|off: whether a new conversation on a GPU-resident model copies KV rows another conversation computed (a shared system prompt) instead of prefilling them. Off whatever this says when the server answers the network without -api-key."
   },
   {
+   "name": "kv-share-wait",
+   "group": "Sessions and KV cache",
+   "summary": "On a GPU-resident model running several generations at once, a request that shares a long prefix with a prompt still being prefilled waits for it and copies the shared rows instead of prefilling them again, where that saves at least 256 tokens. Replies are unchanged. Off by default."
+  },
+  {
    "name": "kv-sessions",
    "group": "Sessions and KV cache",
    "summary": "Conversations kept prefilled in RAM for prompt-prefix reuse. 0 disables. On GPU backends this is also how many resident KV slots a model keeps, clamped by its memory guard. Metal keeps 2 slots unless this flag is given (each slot's KV is resident from the first token on unified memory)."

@@ -435,7 +435,7 @@ func (h *Host) CheckNoEvictVL(prompt []int, imgs []ImageClaim, sc KVScope) error
 		pickScore = h.ReuseLenOf(pick, prompt, imgs, 0, sc.Namespace, false)
 	}
 	donorSlot, sharedRows := -1, 0
-	if kv.KVCopierAvailable() && !sc.Off && !h.ShareOff && !h.ReuseDisabled && !h.hasRecurrentState() {
+	if h.canShare(sc) {
 		cm := h.KVClassMap()
 		hits := a.Hits(kvmgr.Request{Root: h.KVRootIn(0, sc.Namespace), Tokens: prompt, Images: KVSpansOfClaims(imgs)}, cm.ColdClasses(len(prompt)))
 		if src, hit, _ := KVChooseDonor(h.Resident, hits, cm, len(prompt), pick, pickScore); src >= 0 {
@@ -544,7 +544,7 @@ func (h *Host) AcquireSlotAll(prompt []int, imgs []ImageClaim, adapterID uint64,
 	pick := kvmgr.PickSlotEphemeral(scores, lens, firsts, uses, busy, ephem, h.KVRollbackAllowance())
 	if pick >= 0 && sc.ReadOnly && !ephem[pick] && scores[pick] > 0 {
 		if spare := kvmgr.PickSpareSlot(lens, uses, busy, ephem); spare >= 0 && spare != pick &&
-			h.resKV().KVCopierAvailable() && !sc.Off && !h.ShareOff && !h.ReuseDisabled && !h.hasRecurrentState() {
+			h.canShare(sc) {
 			cm := h.KVClassMap()
 			hits := a.Hits(kvmgr.Request{Root: h.KVRootIn(adapterID, sc.Namespace), Tokens: prompt, Images: KVSpansOfClaims(imgs)}, cm.ColdClasses(len(prompt)))
 			_, hit, _ := KVChooseDonor(h.Resident, hits, cm, len(prompt), spare, 0)
@@ -601,7 +601,7 @@ func (h *Host) acquireNoEvictSlot(n int, a *kvmgr.Slots, prompt []int, imgs []Im
 		pickScore = h.ReuseLenOf(pick, prompt, imgs, adapterID, sc.Namespace, CheckpointEnabled(sc) && h.CheckpointHeld(pick))
 	}
 	donorSlot, sharedRows := -1, 0
-	if kv.KVCopierAvailable() && !sc.Off && !h.ShareOff && !h.ReuseDisabled && !h.hasRecurrentState() {
+	if h.canShare(sc) {
 		cm := h.KVClassMap()
 		hits := a.Hits(kvmgr.Request{Root: h.KVRootIn(adapterID, sc.Namespace), Tokens: prompt, Images: KVSpansOfClaims(imgs)}, cm.ColdClasses(len(prompt)))
 		if src, hit, _ := KVChooseDonor(h.Resident, hits, cm, len(prompt), pick, pickScore); src >= 0 {
@@ -668,13 +668,18 @@ func KVOtherDonors(rk resident.KVSubsystem, hits []int, cm kvmgr.ClassMap, n, sr
 	return fmt.Sprintf("; other slots that could serve: %d", k)
 }
 
+// canShare reports whether a request under sc may take rows another slot computed, on a resident that can copy them.
+func (h *Host) canShare(sc KVScope) bool {
+	return h.resKV().KVCopierAvailable() && !sc.Off && !h.ShareOff && !h.ReuseDisabled && !h.hasRecurrentState()
+}
+
 // Share copies into the bound slot acq.Slot the longest run of prompt another slot's published blocks hold
 // (kvmgr.Slots.Hits, capped by kvmgr.ClassMap.CapHit), when that is more than acq.Reuse, the rows the slot itself
 // holds. It does nothing under an Off scope or Options.KVShareOff, for a recurrent family, without KVCopierAvailable, or when the source's
 // window no longer holds the rows. A decline or an error leaves acq.Reuse at what the slot can still trust.
 func (h *Host) Share(prompt []int, imgs []ImageClaim, adapterID uint64, sc KVScope, acq *KVAcquired) {
 	kv := h.resKV()
-	if !kv.KVCopierAvailable() || sc.Off || h.ShareOff || h.ReuseDisabled || h.hasRecurrentState() {
+	if !h.canShare(sc) {
 		return
 	}
 	a, dst, cm := h.KVSlots(), acq.Slot, h.KVClassMap()

@@ -37,6 +37,7 @@ func optionsCases() []optionsCase {
 		{"kv-sessions default", cpu, "m=/p", func(c *config) { c.kvSessions = 4 }},
 		{"prefill-chunk", cpu, "m=/p", func(c *config) { c.prefillChunk = 512 }},
 		{"kv-share off", cpu, "m=/p", func(c *config) { c.kvShareOff = true }},
+		{"kv-share-wait", cpu, "m=/p", func(c *config) { c.kvShareWait = true }},
 		{"kv-host-bytes", cpu, "m=/p", func(c *config) { c.kvHostBytes = 1 << 30 }},
 		{"kv-host-bytes named", cpu, "m=/p", func(c *config) { c.kvHostBytes, c.kvDemote = 1<<30, kvDemoteAsked("1G") }},
 		{"cpu-batch on", cpu, "m=/p", func(c *config) { c.cpuBatch = 1 /* decoder.CPUBatchOn */ }},

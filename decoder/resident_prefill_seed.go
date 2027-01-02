@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
+	"github.com/townsendmerino/goinfer/internal/runtime/residency"
 )
 
 // prefillDeclineDigitsRE normalizes a decline error's varying numbers (prompt length, floor, byte counts) out of the dedup
@@ -232,8 +233,9 @@ func (m *Model) residentPrefillSeedMRoPE(ctx context.Context, prompt []int, from
 // mc3Prefill prefills prompt[from:] into a batched generation's slot and returns the seed logits. A long suffix is taken
 // in chunks while other generations are decoding (prefillChunkTokens; mc3_batch.go), each chunk in its own exclusive
 // section with one decode step yielded between them; otherwise — a short suffix, nobody decoding, or a resident whose
-// batched prefill declines — the rest goes through residentPrefillSeed in one section, exactly as before.
-func (m *Model) mc3Prefill(ctx context.Context, mc3 *residentBatcher, slot int, prompt []int, from int) ([]float32, error) {
+// batched prefill declines — the rest goes through residentPrefillSeed in one section, exactly as before. flight (nil: none)
+// is told of each chunk's end.
+func (m *Model) mc3Prefill(ctx context.Context, mc3 *residentBatcher, slot int, prompt []int, from int, flight *residency.PrefillFlight) ([]float32, error) {
 	if from < 0 || from >= len(prompt) {
 		from = 0 // never skip the seed token (residentPrefillSeed's own rule)
 	}
@@ -267,6 +269,7 @@ func (m *Model) mc3Prefill(ctx context.Context, mc3 *residentBatcher, slot int, 
 			c := &chunkReq{Seq: ResidentRaggedSeq{Slot: slot, Pos: from, Embs: embs, Prefill: &ResidentRaggedPrefill{PromptLen: len(prompt)}}}
 			if err = mc3.RideChunk(c); err == nil {
 				from = end
+				flight.Advance(from)
 				continue
 			}
 			// The ragged step did not take the chunk (a family it declines, a full KV pool): this chunk and the rest alternate.
@@ -275,6 +278,9 @@ func (m *Model) mc3Prefill(ctx context.Context, mc3 *residentBatcher, slot int, 
 		mc3.PrefillExclusive(func() {
 			if err = m.resHost().Bind(slot); err == nil {
 				_, err = m.step(stepBatch{Pass: passRows, Ctx: ctx, Emb: embs, Pos: from})
+			}
+			if err == nil {
+				flight.Advance(end)
 			}
 		})
 		if err != nil {
@@ -298,6 +304,7 @@ func (m *Model) mc3Prefill(ctx context.Context, mc3 *residentBatcher, slot int, 
 			// ours (see generateInto's mc3Logits).
 			if err == nil {
 				logits = slices.Clone(logits)
+				flight.Advance(len(prompt))
 			}
 		}
 	})

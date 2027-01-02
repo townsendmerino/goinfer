@@ -15,7 +15,7 @@ type Report struct {
 
 	PrefillReused, PrefillSlot, PrefillMatch int
 	PrefillShared                            int
-	KVCopy                                   time.Duration
+	KVCopy, KVShareWait                      time.Duration
 	KVCopyDeclined                           string
 	KVSnapRestored                           int
 	KVPromotedBlocks, KVPromotedRows         int
@@ -57,7 +57,7 @@ func reportOf(gen *decoder.Generation) *Report {
 	r := &Report{
 		Budget: gen.Budget, BudgetClamped: gen.BudgetClamped, Logprobs: gen.Logprobs,
 		PrefillReused: gen.PrefillReused, PrefillSlot: gen.PrefillSlot, PrefillMatch: gen.PrefillMatch,
-		PrefillShared: gen.PrefillShared, KVCopy: gen.KVCopy, KVCopyDeclined: gen.KVCopyDeclined,
+		PrefillShared: gen.PrefillShared, KVCopy: gen.KVCopy, KVShareWait: gen.KVShareWait, KVCopyDeclined: gen.KVCopyDeclined,
 		KVSnapRestored: gen.KVSnapRestored, KVPromotedBlocks: gen.KVPromotedBlocks, KVPromotedRows: gen.KVPromotedRows,
 		CheckpointRestored: gen.CheckpointRestored, CheckpointRestore: gen.CheckpointRestore,
 		CheckpointDeclined: gen.CheckpointDeclined, CheckpointSaved: gen.CheckpointSaved, CheckpointSave: gen.CheckpointSave,

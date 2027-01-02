@@ -201,6 +201,11 @@ type Options struct {
 	// KVShareOff stops a request taking KV rows another conversation computed: a resident request reuses only a
 	// continuation of a slot's own sequence (KVScope.Off for every request). serve sets it for -kv-share off and when it answers the network without an API key.
 	KVShareOff bool
+	// KVShareWait, under the batched decode (EnableResidentConcurrency), makes a request whose prompt shares a long prefix with one
+	// another slot is still prefilling wait for that prefill and copy its rows, instead of prefilling them a second time. Replies are
+	// unchanged. The wait ends with that prefill, however it ends, and is not taken where it would save few rows or none
+	// (internal/runtime/residency's Host.AwaitPrefill). It needs sharing: KVShareOff turns it off. serve sets it for -kv-share-wait.
+	KVShareWait bool
 	// KVHostBytes is the host memory budget for prefix snapshots: after a cold
 	// first prefill of a long prompt a GPU-resident backend that implements KVSnapshotterAvailable copies the prompt's KV to pinned
 	// host memory, and a later request that starts with the same ids restores it instead of prefilling it. 0 turns it off, and

@@ -2613,6 +2613,7 @@
       "internal/runtime/rope"
     ],
     "internal/runtime/residency": [
+      "decoder/arch",
       "internal/runtime/kvmgr"
     ],
     "internal/runtime/rope": [

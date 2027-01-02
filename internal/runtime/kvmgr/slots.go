@@ -390,6 +390,15 @@ func (a *Slots) Commit(slot int, root Root, tokens []int, images []ImageSpan, pr
 	a.commit(slot, root, tokens, images, promptLen, cm)
 }
 
+// turnClasses is the class of each row of tokens, a prompt of promptLen tokens and its decoded reply, as the generation p
+// announced writes them; nil when p did not announce that prompt.
+func (p pending) turnClasses(tokens []int, promptLen int, cm ClassMap) []ClassRun {
+	if !p.ok || p.promptLen != promptLen || promptLen > len(tokens) || p.reuse > promptLen || p.sum != fingerprint(tokens[:promptLen]) {
+		return nil
+	}
+	return RecordTurnClasses(p.prefix, p.reuse, promptLen, len(tokens), cm.PassAt(p.reuse, promptLen-p.reuse, promptLen))
+}
+
 func (a *Slots) commit(slot int, root Root, tokens []int, images []ImageSpan, promptLen int, cm ClassMap) {
 	p := a.pend[slot]
 	a.pend[slot] = pending{}
@@ -401,9 +410,7 @@ func (a *Slots) commit(slot int, root Root, tokens []int, images []ImageSpan, pr
 	if p.ok && p.first > 0 && p.reuse >= p.first-1 {
 		s.first = p.first // a continuation of the same conversation: it kept that conversation's first prompt
 	}
-	if p.ok && p.promptLen == promptLen && promptLen <= len(tokens) && p.reuse <= promptLen && p.sum == fingerprint(tokens[:promptLen]) {
-		s.classes = RecordTurnClasses(p.prefix, p.reuse, promptLen, len(tokens), cm.PassAt(p.reuse, promptLen-p.reuse, promptLen))
-	}
+	s.classes = p.turnClasses(tokens, promptLen, cm)
 	if p.keep > 0 && p.keep <= len(tokens) && checkpointKey(s.rootHash, tokens[:p.keep]) == p.keepKey &&
 		slices.Equal(imagesBefore(images, p.keep), p.keepImgs) {
 		s.ckpt, s.ckptKey, s.ckptSeed = p.keep, p.keepKey, p.keepSeed

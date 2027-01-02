@@ -12,7 +12,7 @@ import (
 var resolvedFields = []string{"Backend", "BackendAuto", "Quant", "LoRA", "KVPrecision", "KVQuant", "ResidentContext",
 	"StreamWeights", "WeightCacheBytes", "MoECacheExperts", "MoECacheSlots", "MoEPager", "AcceptSlowMoE", "EmbedInt4",
 	"DisableFit", "ExactPrefill", "ResidentWindowedKV", "Knobs", "ResidentKVSlots", "ResidentKVSlotsDefault",
-	"ResidentPrefillChunk", "KVShareOff", "KVHostBytes", "CPUBatchDecode"}
+	"ResidentPrefillChunk", "KVShareOff", "KVShareWait", "KVHostBytes", "CPUBatchDecode"}
 
 // oneMergeExceptions are assignments that derive a field from something other than configuration.
 var oneMergeExceptions = map[string]string{

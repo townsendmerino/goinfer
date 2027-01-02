@@ -901,6 +901,19 @@ giving up less than one 64-token block of it. **Known limit:** a client that alr
 of another conversation can learn from its time to first token how far its guess matched. It learns nothing about a
 conversation it cannot already reproduce up to that tail. API keys do not remove this limit: a continuation is
 recognised by its tokens, not by who sent it. The design is a private task doc.
+
+**Waiting for a prefix in flight** (`--kv-share-wait`, off by default). A conversation's rows can be reused once its whole
+prompt is prefilled, and while another conversation is decoding that prefill runs in chunks. A second request that shares
+its prefix and arrives in between therefore finds nothing to copy and prefills the shared part again. With this flag it
+waits for the prefill in flight and copies the rows:
+- it waits only where that saves it at least 256 tokens of prefill, so a short request never waits out a much longer prompt;
+- it holds no KV slot while it waits, so other requests are not held up, though it counts against `--max-concurrent` as
+  any running request does;
+- if the prefill fails or its client disconnects, the waiting request goes on at once and prefills its own prompt;
+- it never waits under `--kv-share off`, outside its sharing scope, or for recurrent state, which cannot be copied.
+
+Replies are the same with and without it. The log names each wait (`kv share: waited ... ms`).
+
 - **On WebGPU**, each slot is the full f32 KV at the resident context (~0.94 GB for Qwen2.5-1.5B at the default 16k).
   WebGPU has no free-memory query. On a Mac, slots are clamped to 70% of RAM and to what was available before the
   build, and **slots come before context there as on CUDA** (owner decision 2026-09-27): when `--ctx` is not set, the
