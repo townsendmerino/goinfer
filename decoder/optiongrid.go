@@ -351,6 +351,15 @@ var ogGrid = map[string]map[ogPath]ogCell{
 			pathSessionLifecycle: ogTestedBy("TestSessionLRU_sharesAPreamble"),
 		},
 	),
+	"KVShareWait": ogMerge(
+		ogCPUNA("the wait is the batched resident decode's, before a request takes its slot; a CPU session never waits for another's prefill"),
+		map[ogPath]ogCell{
+			pathResidentDecode:   ogNACell("the wait ends before the request takes its slot and prefills; decode extends the slot's own rows"),
+			pathResidentPrefill:  ogTestedBy("TestKVShareWait_sharesPrefixInFlight"),
+			pathSpecVerify:       ogNACell("a speculative generation neither waits nor is waited for"),
+			pathSessionLifecycle: ogNACell("a session's own KV is the CPU path's; this is the resident slot's"),
+		},
+	),
 	"KVHostBytes": ogMerge(
 		ogCPUNA("snapshots hold a GPU resident's KV in host memory; the CPU path keeps its own session LRU"),
 		map[ogPath]ogCell{

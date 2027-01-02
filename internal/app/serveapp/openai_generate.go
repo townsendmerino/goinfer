@@ -1050,6 +1050,9 @@ func (lm *loadedModel) logExpertCache(before decoder.ExpertCacheStats, ok bool) 
 }
 
 func logKVCopy(rep *genReport) {
+	if rep.KVShareWait > 0 {
+		fmt.Fprintf(os.Stderr, "kv share: waited %.0f ms for another conversation's prefill of a shared prefix\n", float64(rep.KVShareWait.Microseconds())/1000)
+	}
 	if rep.PrefillShared > 0 {
 		fmt.Fprintf(os.Stderr, "kv share: copied %d rows from another conversation in %.2f ms\n", rep.PrefillShared, float64(rep.KVCopy.Microseconds())/1000)
 	}

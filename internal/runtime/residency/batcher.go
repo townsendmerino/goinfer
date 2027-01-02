@@ -76,6 +76,11 @@ type Batcher struct {
 	// holding: the one holder, decoding alone, keeps the resident (busy) across its tokens (holdSolo), so a chained forward
 	// stays queued on the device between them; guarded by mu.
 	holding bool
+
+	// Flights are the prefills other requests may wait for (Options.KVShareWait).
+	Flights PrefillFlights
+	// ChunkHookForTest, when a test sets it before any generation starts, runs at each of NextChunk's boundaries and may block there.
+	ChunkHookForTest func(prompt []int, from int)
 }
 
 // BatchStats counts what the resident batcher did (Model.BatchStats): runs, the tokens batched steps served

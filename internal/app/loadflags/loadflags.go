@@ -159,6 +159,7 @@ type ServeLoad struct {
 	KVSessionsSet bool   // --kv-sessions was given; without it Metal keeps its own slot default
 	PrefillChunk  int    // --prefill-chunk; 0 = off
 	KVShareOff    bool   // no request takes KV rows another conversation computed
+	KVShareWait   bool   // a request waits for another slot's prefill of a prefix it shares
 	KVHostBytes   int64  // the prefix-snapshot budget; 0 = off
 	KVDemote      bool   // keep a released conversation's rows under that budget
 	KVDiskBytes   int64  // local SSD spillover budget for evicted host prefix snapshots; 0 = off
@@ -229,6 +230,7 @@ func Resolve(f Flags, m Machine, ov Overrides) decoder.Options {
 		}
 		o.ResidentPrefillChunk = sv.PrefillChunk
 		o.KVShareOff = sv.KVShareOff
+		o.KVShareWait = sv.KVShareWait
 		o.KVHostBytes = sv.KVHostBytes
 		o.KVDemote = sv.KVDemote
 		o.KVDiskBytes = sv.KVDiskBytes
