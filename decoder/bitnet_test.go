@@ -100,10 +100,14 @@ func TestBitNet_refusals(t *testing.T) {
 		return dir
 	}
 	for _, q := range []string{"f32", "int8int8", "int8", "int4", "int4mix", "q4k", "bf16", "f16"} {
+		want := "leave the weight quant unset"
+		if q == "int4mix" || q == "q4k" {
+			want = "GGUF-only" // refused for any safetensors directory, before its config is read
+		}
 		if m, err := Load(bitnetTiny, Options{Backend: "cpu", Quant: q}); err == nil {
 			m.Close()
 			t.Errorf("--quant %s loaded; the weights have one precision", q)
-		} else if !strings.Contains(err.Error(), "leave the weight quant unset") {
+		} else if !strings.Contains(err.Error(), want) {
 			t.Errorf("--quant %s: %v", q, err)
 		}
 	}
